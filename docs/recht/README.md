@@ -21,7 +21,7 @@ Die PDFs zeigen die Seiten so, wie sie am **12.12.** laufen sollen: **Zahlungen 
 2. In der Worker-Datenbank `payments_enabled` und `card_payments_enabled` in der Tabelle `settings` auf `false` setzen.
 3. Build: `APPLE_LOGIN_ENABLED=1 AUTH_APPLE_ID=<dummy> AUTH_APPLE_SECRET=<dummy> TURNIER_ONLY=1 npm run build`.
 4. Start auf dem Worker-Port: `ENABLE_SCHEDULER=0 APPLE_LOGIN_ENABLED=1 AUTH_APPLE_ID=<dummy> AUTH_APPLE_SECRET=<dummy> TURNIER_ONLY=1 NODE_ENV=production npx next start -p <Worker-Port>`.
-5. Mit Playwright (Chromium) je Seite `/impressum`, `/datenschutz`, `/agb`, `/hausordnung`, `/hilfe` öffnen (`waitUntil: networkidle`), auf der Hilfe alle `details` aufklappen, Medium `print`, `page.pdf` mit A4, `printBackground`, Rand 18 mm oben/unten, 16 mm seitlich.
+5. Mit Playwright (Chromium) je Seite `/impressum`, `/datenschutz`, `/agb`, `/hausordnung`, `/hilfe` öffnen (`waitUntil: networkidle`), auf der Hilfe alle `details` aufklappen, **vor `page.pdf` alle `<a href>` per `page.evaluate` auf `https://socaz.de/<pfad>` umschreiben** (sonst enthalten die PDFs tote Links auf `http://localhost:<Port>/...`), Medium `print`, `page.pdf` mit A4, `printBackground`, Rand 18 mm oben/unten, 16 mm seitlich.
 6. Server beenden, ihn **ohne** `APPLE_LOGIN_ENABLED` neu starten, Schritt 5 wiederholen und die Texte vergleichen (`innerText`); nur abweichende Seiten als „apple-aus“ ablegen.
 7. Hash des `main`-Stands im Dateinamen und in dieser README nachtragen.
 
