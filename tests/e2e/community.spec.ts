@@ -146,10 +146,12 @@ test("Spielerprofil, Teamseite, Rangliste und Spieler des Spiels", async ({ brow
   await expect(anon.getByText(`${homeName} 3:1 ${awayName}`)).toBeVisible();
 
   // Rangliste: Monatswertung und Torjäger
-  await anon.goto("/rangliste");
+  // Monat aus dem Anstoß in der DB (Berlin, wie berlinMonthRange): das Spiel liegt 3 h zurück und damit am Monatsanfang noch im Vormonat, ohne Parameter zeigt die Seite den aktuellen Monat
+  const [{ monat }] = await query<{ monat: string }>("select to_char(starts_at at time zone 'Europe/Berlin', 'YYYY-MM') as monat from matches where id = $1", [matchId]);
+  await anon.goto(`/rangliste?monat=${monat}`);
   await expect(anon.getByRole("link", { name: homeName })).toBeVisible();
   await expect(anon.getByRole("link", { name: `Torjaeger ${run}` })).toHaveCount(0); // Gäste: nur Initialen, kein Link auf den Spieler
-  await viewer.goto("/rangliste");
+  await viewer.goto(`/rangliste?monat=${monat}`);
   await expect(viewer.getByRole("link", { name: `Torjaeger ${run}` })).toBeVisible(); // Angemeldete: Name mit Link
 
   // Spieler des Spiels: Mitspieler stimmt ab, Gegner nicht auf der Liste der eigenen Wahl
