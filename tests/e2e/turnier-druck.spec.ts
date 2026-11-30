@@ -48,6 +48,20 @@ test("OHNE JavaScript: Tabelle und Bracket sind SICHTBAR (nicht nur im HTML), le
   await expect(page.getByTestId("druck-bracket-spiel").first()).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
   await expect(page.locator("body > p").filter({ hasText: "Lädt" })).toBeHidden(); // der Ladehinweis steht nicht auf dem Blatt
+  // Ohne JavaScript im DRUCK: Kopf, Menü, Fußzeile und Sprachwahl dürfen nicht mit aufs Blatt (sie liegen dann in versteckten DIVs, die body > header/footer-Regeln greifen dort nicht)
+  await page.emulateMedia({ media: "print" });
+  for (const sel of ["header", "footer", "nav"]) {
+    const alle = page.locator(sel);
+    for (let i = 0; i < (await alle.count()); i++) await expect(alle.nth(i), `${sel} #${i} im Druck`).toBeHidden();
+  }
+  expect(await page.locator("footer").count(), "die Fußzeile steht im HTML, sonst prüft der Test nichts").toBeGreaterThan(0);
+  await expect(page.getByText("English")).toHaveCount(1);
+  await expect(page.getByText("English")).toBeHidden();
+  await expect(page.getByTestId("druck-tabelle")).toBeVisible();
+  await expect(page.getByTestId("druck-bracket-spiel")).toHaveCount(3);
+  // kein verschachtelter Streaming-Block bleibt INNERHALB der Druckseite versteckt (sonst fehlte ein Teil auf dem Blatt)
+  await expect(page.locator(".druck template")).toHaveCount(0);
+  await expect(page.locator(".druck [hidden]")).toHaveCount(0);
 });
 
 test("Druck-Ansicht: Kopf, Menü, Fußzeile und Hinweise weg, schwarz auf weiß auch bei dunklem Gerät, Querformat", async ({ browser }) => {
