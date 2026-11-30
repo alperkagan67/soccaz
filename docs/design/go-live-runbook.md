@@ -223,6 +223,8 @@ Erwartet: je Team eine Zeile „… 5 Konten, im Turnier angemeldet und bereit�
 | **(3) Notfall: die Spielstand-Anzeige stimmt nicht, das Turnier läuft weiter** | **Veranstalter** | Den **richtigen** Stand **extern notieren** (Zettel, Foto der Tafel) und das Turnier **auf Basis des notierten Stands** weiterführen. **Korrektur nach dem Turnier.** | Notizliste vollständig; nach dem Turnier meldet der Veranstalter sie dem Task Manager |
 **Echte Korrektur** eines endgültigen Ergebnisses (mit Rückrechnung von Elo, Statistik, Abzeichen und Folgespiel) gibt es **erst nach dem 12.12.** (Backlog); bis dahin gilt (2) und (3).
 
+**Eigenes Team:** Gehört der Veranstalter (oder Admin) zu einem der beiden Teams, kann er in diesem Spiel weder Ergebnis noch Golden Goal/Neunmeter noch Kampflos eintragen; das macht ein **Plattform-Admin ohne Bezug zu beiden Teams** (Admin 1 anrufen).
+
 ### 11.2 Kampflos werten (Gegner ist nicht erschienen)
 **Seit PR C (#387) vorhanden.** Im Bracket am Spiel **„Kampflos werten“** aufklappen, dann **„<Team> gewinnt kampflos (3:0)“** wählen und die Rückfrage bestätigen. **Erwartet:** Ergebnis 3:0, der Gegner rückt weiter, Audit-Eintrag. Vor der Entscheidung kurz abwarten (vereinbarte Wartezeit) und beide Captains fragen. Fällt der Knopf aus, geht es notfalls mit 11.1 (1) (Ergebnis 3:0, Begründung „kampflos“).
 

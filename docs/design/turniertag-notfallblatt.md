@@ -39,6 +39,8 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 | **Schon endgültig**, das nächste Spiel läuft noch nicht | **Nicht selbst herumklicken.** **Admin 1 anrufen**, der entscheidet das Vorgehen. |
 | **Notfall: Stand falsch, Turnier muss weiter** | **Richtigen Stand aufschreiben** (Zettel oder Foto der Turnierseite oder der Hallenanzeige; eine eigene Tafel-Seite gibt es nicht, die Tafeluhr ist Teil der Turnierseite) und **auf dessen Basis weiterspielen**. Korrektur **nach** dem Turnier (eine echte Korrektur gibt es erst nach dem 12.12.). |
 
+**Spiel deines eigenen Teams:** du kannst dort nichts entscheiden (Ergebnis, Golden Goal, Neunmeter, Kampflos): **Admin 1 anrufen** (Admin 1 darf nicht zu einem der beiden Teams gehören).
+
 ## 5. Ein Team fehlt (Kampflos oder entfernen)
 - **Vor dem Start** (Anmeldung noch offen): in der Turnierseite beim Team **„Team entfernen“**; mit weniger Teams: **„Anmeldung schließen und mit den N bereiten Teams starten“** (ab 4 bereiten Teams, siehe Abschnitt 8).
 - **Spiel läuft schon, ein Team ist nicht da:** im **Bracket** beim Spiel **„Kampflos werten“** aufklappen → **„<Team> gewinnt kampflos (3:0)“** antippen → Rückfrage bestätigen. **Ergebnis 3:0**, das andere Team rückt weiter. **Erst 5 Minuten warten** und beide Captains anrufen oder suchen.
