@@ -126,7 +126,7 @@ export default async function MatchPage({ params }: PageProps<"/spiele/[id]">) {
       {match.status === "played" && result?.autoConfirmed && <p className="card text-sm text-muted">Das Ergebnis wurde nach Ablauf der Frist automatisch bestätigt.</p>}
       {result?.disputed && <p className="card text-sm text-ink">Das Ergebnis ist strittig. Ein Plattform-Admin entscheidet.</p>}
 
-      {v?.eigenspiel && match.status !== "cancelled" && match.status !== "played" && (
+      {v?.eigenspiel && match.status !== "cancelled" && (match.status !== "played" || Boolean(tie?.offen)) && (
         <p className="card text-sm" role="note" data-testid="eigenspiel-hinweis">{EIGENSPIEL_TEXT}</p>
       )}
 

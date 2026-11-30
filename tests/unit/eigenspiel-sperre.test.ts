@@ -10,9 +10,18 @@ describe("Eigenspiel-Sperre: Meldung", () => {
     expect(EIGENSPIEL_TEXT).toContain("Plattform-Admin ein, der zu keinem der beiden Teams gehört.");
     expect(zahlungsWorte(EIGENSPIEL_TEXT)).toEqual([]);
   });
-  it("Spielseite zeigt den Hinweis bei gesetztem Merkmal, solange das Spiel nicht beendet oder abgesagt ist", () => {
+  it("Spielseite zeigt den Hinweis bei gesetztem Merkmal: solange das Spiel nicht beendet oder abgesagt ist, und beim offenen K.-o.-Gleichstand (Status played)", () => {
     const page = readFileSync("src/app/spiele/[id]/page.tsx", "utf8");
-    expect(page).toContain('{v?.eigenspiel && match.status !== "cancelled" && match.status !== "played" && (');
+    expect(page).toContain('{v?.eigenspiel && match.status !== "cancelled" && (match.status !== "played" || Boolean(tie?.offen)) && (');
     expect(page).toContain('data-testid="eigenspiel-hinweis">{EIGENSPIEL_TEXT}</p>');
+  });
+});
+
+describe("Eigenspiel-Sperre: Bracket", () => {
+  it("befangene Veranstalter/Admins sehen statt Entscheidung und Kampflos den Hinweis", () => {
+    const b = readFileSync("src/app/turniere/[id]/BracketView.tsx", "utf8");
+    expect(b).toContain('data-testid="eigenspiel-bracket">{EIGENSPIEL_TEXT}</p>');
+    expect(b).toContain("{m.pendingShootout && manage && !m.eigenspiel && m.teamA && m.teamB && (");
+    expect(b).toContain("{manage && !m.eigenspiel && !done && m.matchId && m.teamA && m.teamB && (");
   });
 });

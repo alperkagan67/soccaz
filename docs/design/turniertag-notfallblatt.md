@@ -9,6 +9,7 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 ## 0. Am Vorabend (10 Minuten)
 - [ ] **Spielplan sichern:** Turnierseite öffnen, den Spielplan (Bracket und „Spielplan“) mit **Screenshots** als Reserve speichern. **Hauptweg:** im Veranstalterkasten **„Spielplan drucken“** (Druckseite mit der Tabelle aller Spiele zum Ausfüllen, Querformat, siehe Abschnitt 9) und **am Vorabend ausdrucken** oder als PDF speichern.
 - [ ] **Zweitgerät:** Zweites Handy (oder Tablet) mit **deinem Google- oder Apple-Konto** einmal angemeldet, Turnierseite als Lesezeichen. **Powerbank** und Ladekabel einpacken.
+- [ ] **Entscheider ohne Teambezug prüfen:** gibt es mindestens **einen Plattform-Admin, der zu keinem Team im Turnier gehört** (weder Mitglied noch Spieler), den du am Spieltag erreichst? Spielst du selbst in einem Team mit: ohne diesen Admin bleibt ein Spiel deines Teams **hängen**.
 - [ ] **Zettel und Stift** für Ergebnisse. **Telefonnummer von Admin 1** (oben) im Handy gespeichert.
 - [ ] In der Halle prüfen: gibt es **WLAN**? Sonst **Mobilfunk** testen (Turnierseite laden).
 
@@ -40,6 +41,8 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 | **Notfall: Stand falsch, Turnier muss weiter** | **Richtigen Stand aufschreiben** (Zettel oder Foto der Turnierseite oder der Hallenanzeige; eine eigene Tafel-Seite gibt es nicht, die Tafeluhr ist Teil der Turnierseite) und **auf dessen Basis weiterspielen**. Korrektur **nach** dem Turnier (eine echte Korrektur gibt es erst nach dem 12.12.). |
 
 **Spiel deines eigenen Teams:** du kannst dort nichts entscheiden (Ergebnis, Golden Goal, Neunmeter, Kampflos): **Admin 1 anrufen** (Admin 1 darf nicht zu einem der beiden Teams gehören).
+
+**Unentschieden im Spiel deines eigenen Teams:** für Golden Goal oder Neunmeter braucht es einen **zweiten Plattform-Admin ohne Beteiligung** an beiden Teams.
 
 ## 5. Ein Team fehlt (Kampflos oder entfernen)
 - **Vor dem Start** (Anmeldung noch offen): in der Turnierseite beim Team **„Team entfernen“**; mit weniger Teams: **„Anmeldung schließen und mit den N bereiten Teams starten“** (ab 4 bereiten Teams, siehe Abschnitt 8).

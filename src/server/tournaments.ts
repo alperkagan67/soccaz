@@ -1050,6 +1050,8 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
   const myPlayer = viewer ? players.find((p) => p.userId === viewer.id) : undefined;
   const memberTeams = viewer ? (await db.select({ teamId: teamMembers.teamId, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.userId, viewer.id))) : [];
   const inTournament = memberTeams.some((m) => entries.some((e) => e.teamId === m.teamId));
+  // Eigenspiel-Sperre (Anzeige): Teams, zu denen die Person als Mitglied oder Turnier-Spieler gehört (gleiche Regel wie istBefangen)
+  const eigeneTeams = new Set<string>([...memberTeams.map((m) => m.teamId), ...(viewer ? players.filter((p) => p.userId === viewer.id).map((p) => p.teamId) : [])]);
   const tokenOk = tokenGueltig(t.inviteToken, token);
   // Öffentliche Turniere sieht jeder (auch ohne Konto); private nur Veranstalter/Admin, Mitglieder angemeldeter Teams und wer den Einladungslink hat. Mitmachen geht nur über den Einladungslink.
   // Privates Turnier ohne Zugang (kein Veranstalter/Admin, kein Mitglied eines angemeldeten Teams, kein gültiger Token): NICHTS (gleiche Antwort wie "gibt es nicht"), kein Zuschauer-Modus mehr.
@@ -1171,7 +1173,7 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
         }),
       })),
     },
-    stages: stages.map((stage) => ({ stage, matches: matchRows.filter((m) => m.stage === stage).map((m) => ({ ...m, court: courtOf(m.stage, m.slot)?.court ?? null, startIso: courtOf(m.stage, m.slot)?.startsAt.toISOString() ?? null, endIso: courtOf(m.stage, m.slot)?.endsAt.toISOString() ?? null, nameA: m.teamA ? nameOf.get(m.teamA) ?? "?" : null, nameB: m.teamB ? nameOf.get(m.teamB) ?? "?" : null, pendingShootout: m.scoreA !== null && m.scoreA === m.scoreB && !m.shootoutWinner && !m.decidedBy })) })),
+    stages: stages.map((stage) => ({ stage, matches: matchRows.filter((m) => m.stage === stage).map((m) => ({ ...m, court: courtOf(m.stage, m.slot)?.court ?? null, startIso: courtOf(m.stage, m.slot)?.startsAt.toISOString() ?? null, endIso: courtOf(m.stage, m.slot)?.endsAt.toISOString() ?? null, nameA: m.teamA ? nameOf.get(m.teamA) ?? "?" : null, nameB: m.teamB ? nameOf.get(m.teamB) ?? "?" : null, pendingShootout: m.scoreA !== null && m.scoreA === m.scoreB && !m.shootoutWinner && !m.decidedBy, eigenspiel: isOrganizer && [m.teamA, m.teamB].some((id) => id !== null && eigeneTeams.has(id)) })) })),
     tables: legacyTables.map((tb) => ({ ...tb, rows: tb.rows.map((r) => ({ ...r, name: nameOf.get(r.teamId) ?? "?", slug: entries.find((e) => e.teamId === r.teamId)?.slug ?? "" })) })),
     winner: t.winnerTeamId ? (nameOf.get(t.winnerTeamId) ?? null) : null,
   };

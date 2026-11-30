@@ -1,11 +1,11 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { asc, eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matchResults, matches, teamMembers } from "@/db/schema";
 import { tournamentMatches, tournamentPlayers, tournamentTeams, tournaments } from "@/db/schema-league";
 import { EIGENSPIEL_TEXT } from "@/lib/eigenspiel";
-import { decideResult, endMatch, getMatchPage, recordEvent, submitResult, submitScore, undoLastEvent } from "@/server/results";
-import { decideShootout, decideTie, forfeitTournamentMatch, maybeGenerateBracket } from "@/server/tournaments";
+import { confirmResult, decideResult, disputeResult, endMatch, getMatchPage, recordEvent, submitResult, submitScore, undoLastEvent } from "@/server/results";
+import { decideShootout, decideTie, forfeitTournamentMatch, getTournament, maybeGenerateBracket } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser } from "./helpers";
 
 // Eigenspiel-Sperre (Entscheid t2q 2026-12-01): In einem Turnierspiel eines eigenen Teams ist NIEMAND Schiedsrichter: nicht der Veranstalter, nicht der Plattform-Admin.
@@ -89,17 +89,72 @@ describe.each(["mitglied", "kader"] as const)("Eigenspiel-Sperre, Beteiligung al
   });
 });
 
-describe("Eigenspiel-Sperre: Captain", () => {
-  it("der Veranstalter als Team-Admin meldet wie jeder Captain (nicht endgültig), entscheidet aber nicht: kein Abpfiff als Schiedsrichter, keine Entscheidung, kein Kampflos, kein Tie-Break", async () => {
-    const { t, org } = await turnier();
-    const [eigen] = await halbfinale(t.id);
-    await db.insert(teamMembers).values({ teamId: eigen.teamA!, userId: org.id, role: "admin" });
+describe("Eigenspiel-Sperre: Captain (Entscheid t2q: melden und bestätigen mit Gegenbestätigung ja, endgültig nie)", () => {
+  async function captainSpiel() {
+    const ctx = await turnier();
+    const [eigen] = await halbfinale(ctx.t.id);
+    await db.insert(teamMembers).values({ teamId: eigen.teamA!, userId: ctx.org.id, role: "admin" });
     await db.update(matches).set({ startsAt: new Date(Date.now() - 3_600_000) }).where(eq(matches.id, eigen.matchId!));
+    const [gegner] = await db.select({ userId: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, eigen.teamB!), eq(teamMembers.role, "admin")));
+    const stand = async () => {
+      const [r] = await db.select().from(matchResults).where(eq(matchResults.matchId, eigen.matchId!));
+      const [m] = await db.select().from(matches).where(eq(matches.id, eigen.matchId!));
+      return { status: m.status, beide: Boolean(r?.confirmedHome && r?.confirmedAway), da: Boolean(r) };
+    };
+    return { ...ctx, eigen, gegner: gegner.userId, stand };
+  }
+  it("Abpfiff und Ergebnis melden nur; Entscheidung, Kampflos abgewiesen", async () => {
+    const { t, org, eigen, stand } = await captainSpiel();
     await expect(decideResult(org.id, eigen.matchId!, 5, 0, "Test Entscheidung")).rejects.toThrow(EIGENSPIEL_TEXT);
     await expect(forfeitTournamentMatch(org.id, t.id, eigen.id, eigen.teamA!)).rejects.toThrow(EIGENSPIEL_TEXT);
-    await submitResult(org.id, eigen.matchId!, 5, 0);
-    const [r] = await db.select().from(matchResults).where(eq(matchResults.matchId, eigen.matchId!));
-    expect([r.confirmedHome && r.confirmedAway, (await db.select().from(matches).where(eq(matches.id, eigen.matchId!)))[0].status]).toEqual([false, "confirmed"]); // wartet auf das andere Team
+    await endMatch(org.id, eigen.matchId!); // Abpfiff des Captains meldet nur
+    expect(await stand()).toEqual({ status: "confirmed", beide: false, da: true });
+  });
+  it("das gemeldete Ergebnis bestätigt der Gegner; umgekehrt bestätigt der befangene Captain die Meldung des Gegners", async () => {
+    const eins = await captainSpiel();
+    await submitResult(eins.org.id, eins.eigen.matchId!, 5, 0);
+    await confirmResult(eins.gegner, eins.eigen.matchId!);
+    expect(await eins.stand()).toEqual({ status: "played", beide: true, da: true });
+    const zwei = await captainSpiel();
+    await submitResult(zwei.gegner, zwei.eigen.matchId!, 0, 2);
+    await confirmResult(zwei.org.id, zwei.eigen.matchId!);
+    expect(await zwei.stand()).toEqual({ status: "played", beide: true, da: true });
+  });
+  it("offener Gleichstand: auch der Captain-Veranstalter entscheidet nicht (decideTie, decideShootout)", async () => {
+    const { t, org, admin, eigen } = await captainSpiel();
+    await submitResult(admin.id, eigen.matchId!, 0, 0);
+    await expect(decideTie(org.id, t.id, eigen.id, "gg", eigen.teamA!)).rejects.toThrow(EIGENSPIEL_TEXT);
+    await expect(decideShootout(org.id, t.id, eigen.id, eigen.teamA!)).rejects.toThrow(EIGENSPIEL_TEXT);
+  });
+  it("strittiges Spiel: der Befangene entscheidet nicht (weder als Captain noch als Mitglied); ein Admin ohne Bezug entscheidet", async () => {
+    const { org, admin, eigen, gegner, stand } = await captainSpiel();
+    await submitResult(gegner, eigen.matchId!, 0, 2);
+    await disputeResult(org.id, eigen.matchId!, "Stimmt nicht");
+    expect((await stand()).status).toBe("disputed");
+    await expect(decideResult(org.id, eigen.matchId!, 2, 0, "Test Entscheidung")).rejects.toThrow(EIGENSPIEL_TEXT);
+    const befangenerAdmin = await makeUser("es-adm3", "admin");
+    await db.insert(teamMembers).values({ teamId: eigen.teamB!, userId: befangenerAdmin.id, role: "player" });
+    await expect(decideResult(befangenerAdmin.id, eigen.matchId!, 0, 2, "Test Entscheidung")).rejects.toThrow(EIGENSPIEL_TEXT);
+    await expect(submitResult(befangenerAdmin.id, eigen.matchId!, 0, 2)).rejects.toThrow(EIGENSPIEL_TEXT);
+    await decideResult(admin.id, eigen.matchId!, 1, 2, "Test Entscheidung");
+    expect((await stand()).status).toBe("played");
+  });
+});
+
+describe("Eigenspiel-Sperre: Ansichten des Veranstalters", () => {
+  it("Spielseite und Bracket kennzeichnen nur das eigene Spiel; wer nicht verwaltet, bekommt kein Kennzeichen", async () => {
+    const { t, org } = await turnier();
+    const [eigen, fremd] = await halbfinale(t.id);
+    await beteiligen(org.id, t.id, eigen.teamA!, "kader");
+    const seite = (await getMatchPage(eigen.matchId!, { id: org.id, role: "player" }))!.viewer!;
+    expect([seite.eigenspiel, seite.canDecide, seite.canRecord]).toEqual([true, false, false]);
+    expect((await getMatchPage(fremd.matchId!, { id: org.id, role: "player" }))!.viewer!.canDecide).toBe(true);
+    const alle = (await getTournament(t.id, { id: org.id, role: "player" }))!.stages.flatMap((s) => s.matches);
+    expect(alle.find((m) => m.id === eigen.id)!.eigenspiel).toBe(true);
+    expect(alle.find((m) => m.id === fremd.id)!.eigenspiel).toBe(false);
+    const [captain] = await db.select({ userId: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, eigen.teamA!), eq(teamMembers.role, "admin")));
+    const andere = (await getTournament(t.id, { id: captain.userId, role: "player" }))!.stages.flatMap((s) => s.matches);
+    expect(andere.some((m) => m.eigenspiel)).toBe(false);
   });
 });
 
