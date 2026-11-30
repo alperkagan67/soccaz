@@ -1,5 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { closeContexts, run } from "./helpers";
+import { closeContexts, run, seedUser } from "./helpers";
 import { query } from "./helpers-db";
 import { expectCleanPhonePage, loginPhone, phonePage, seedFreeTournament, seedOrganizer, seedTeam } from "./turnier-tag-helpers";
 import { knockout } from "@/lib/tournament";
@@ -29,22 +29,38 @@ async function ohneJs(browser: Browser) {
   return (await browser.newContext({ javaScriptEnabled: false })).newPage();
 }
 
-test("öffentliches Turnier: Gast sieht Tabelle aller Spiele und Bracket, auch OHNE JavaScript; hell, noindex, ohne Kopf im Druck", async ({ browser }) => {
+test("OHNE JavaScript: Tabelle und Bracket sind SICHTBAR (nicht nur im HTML), leeres Ergebnisfeld, noindex", async ({ browser }) => {
   const { t, teams } = await seedPlan("dr1", false);
   const page = await ohneJs(browser);
   await page.goto(`/turniere/${t.id}/druck`);
+  // Streaming: ohne JavaScript bleibt der nachgeladene Inhalt in versteckten Blöcken; die Druckseite hebt das über <noscript> auf (sonst bliebe das Blatt leer)
+  await expect(page.getByTestId("druck-titel")).toBeVisible();
   await expect(page.getByTestId("druck-titel")).toContainText(`${t.name}: Spielplan`);
+  await expect(page.getByTestId("druck-tabelle")).toBeVisible();
   // 4 Teams: 2 Halbfinals + Finale + Spaßspiel = 4 Zeilen in der Tabelle
-  const zeilen = page.getByTestId("druck-spiel");
-  await expect(zeilen).toHaveCount(4);
+  await expect(page.getByTestId("druck-spiel")).toHaveCount(4);
   const text = (await page.getByTestId("druck-tabelle").textContent()) ?? "";
   expect(text).toContain(teams[0].name);
   expect(text).toContain(teams[3].name);
   expect(text).toContain("____ : ____"); // leeres Ergebnisfeld zum Ausfüllen
   expect(text).toContain("GG ["); // Platz für Golden Goal / Neunmeter
   await expect(page.getByTestId("druck-bracket-spiel")).toHaveCount(3); // 2 Halbfinals + Finale
+  await expect(page.getByTestId("druck-bracket-spiel").first()).toBeVisible();
   await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
-  // Druck-Ansicht: Kopf, Menü und Fußzeile weg, schwarz auf weiß (auch bei dunklem Gerät)
+  await expect(page.locator("body > p").filter({ hasText: "Lädt" })).toBeHidden(); // der Ladehinweis steht nicht auf dem Blatt
+});
+
+test("Druck-Ansicht: Kopf, Menü, Fußzeile und Hinweise weg, schwarz auf weiß auch bei dunklem Gerät, Querformat", async ({ browser }) => {
+  const { t } = await seedPlan("dr1b", false);
+  const page = await (await browser.newContext()).newPage();
+  await page.goto(`/turniere/${t.id}/druck`);
+  await expect(page.getByTestId("druck-tabelle")).toBeVisible({ timeout: 30_000 });
+  // toBeHidden besteht auch ohne Element: erst Anzahl 1 und im Bildschirm sichtbar, dann im Druck unsichtbar
+  await page.emulateMedia({ media: "screen", colorScheme: "dark" });
+  for (const sel of ["body > header", "body > footer"]) {
+    await expect(page.locator(sel)).toHaveCount(1);
+    await expect(page.locator(sel)).toBeVisible();
+  }
   await page.emulateMedia({ media: "print", colorScheme: "dark" });
   await expect(page.locator("body > header")).toBeHidden();
   await expect(page.locator("body > footer")).toBeHidden();
@@ -84,6 +100,16 @@ test("PRIVATES Turnier: ohne Token neutrale Seite ohne Teamnamen; mit gültigem 
   await expect(veranst.getByTestId("druck-tabelle")).toContainText(teams[1].name);
   await veranst.goto(`/turniere/${t.id}`);
   await expect(veranst.getByTestId("druck-link")).toHaveAttribute("href", `/turniere/${t.id}/druck`); // privat, Veranstalter: Link ohne Token nötig
+  // eingeloggter FREMDER (kein Mitglied, kein Veranstalter) ohne Token: neutrale Seite, kein Teamname
+  await seedUser("dr3x", "Fremder Dr3");
+  const fremder = await loginPhone(browser, `dr3x-${run}@test.local`, "Fremder Dr3");
+  await fremder.goto(`/turniere/${t.id}/druck`);
+  await expect(fremder.getByTestId("einladung-ungueltig")).toBeVisible();
+  expect(await fremder.content()).not.toContain(teams[0].name);
+  // Captain eines angemeldeten Teams ohne Token: Mitglied-Regel, Tabelle sichtbar
+  const captain = await loginPhone(browser, teams[0].captainEmail, "Captain Dr3");
+  await captain.goto(`/turniere/${t.id}/druck`);
+  await expect(captain.getByTestId("druck-tabelle")).toContainText(teams[1].name);
 });
 
 test("Turnier ohne Spielplan (Anmeldung läuft): Hinweis statt Tabelle", async ({ browser }) => {

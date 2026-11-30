@@ -29,6 +29,10 @@ export default async function TurnierDruckPage({ params, searchParams }: PagePro
   return (
     <div className="druck space-y-4" data-testid="druck">
       <style>{"@page { size: A4 landscape; margin: 10mm; }"}</style>
+      {/* Ohne JavaScript bleibt nachgeladener Inhalt (Streaming) in versteckten Blöcken: hier aufheben (in @layer base: Tailwinds [hidden]-Regel ist dort !important und schlägt sonst jede Regel außerhalb der Ebene), sonst druckt ein Browser ohne Skripte ein leeres Blatt; der Ladehinweis aus dem Layout entfällt */}
+      <noscript>
+        <style>{"@layer base { div[hidden] { display: block !important; } body > p { display: none !important; } }"}</style>
+      </noscript>
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="space-y-0.5">
           <h1 className="text-2xl font-bold" data-testid="druck-titel">{t.name}: Spielplan</h1>

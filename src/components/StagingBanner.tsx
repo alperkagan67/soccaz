@@ -9,7 +9,7 @@ export async function StagingBanner() {
   await connection();
   if (!isStaging()) return null;
   return (
-    <div role="note" data-testid="staging-banner" className="border-b border-line bg-panel2 px-4 py-1 text-center text-sm font-semibold text-ink">
+    <div role="note" data-testid="staging-banner" className="print-hide border-b border-line bg-panel2 px-4 py-1 text-center text-sm font-semibold text-ink">
       <span aria-hidden="true">⚠ </span>
       {STAGING_BANNER_TEXT}
     </div>

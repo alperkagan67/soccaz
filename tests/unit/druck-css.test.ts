@@ -20,6 +20,9 @@ describe("Druck-CSS und Druckseite", () => {
     expect(seite).not.toContain('"use client"');
     expect(seite).toContain("getTournament(id, user ? { id: user.id, role: user.role } : null, token)");
     expect(seite).toContain("if (!data) return <EinladungUngueltig />");
-    expect(seite).not.toMatch(/organizerName|veranstalterLabel/); // keine Personennamen
+    expect(seite).not.toMatch(/organizerName|veranstalterLabel|players|userId|captain/i); // keine Personennamen, keine Spielerlisten, keine Kennungen im Render
+    const turnierSeite = readFileSync("src/app/turniere/[id]/page.tsx", "utf8");
+    expect(turnierSeite).toContain('target="_blank" rel="noopener noreferrer" className="btn btn-ghost !min-h-11 !px-4 text-sm" data-testid="druck-link"');
+    for (const f of ["src/components/StagingBanner.tsx", "src/components/InstallHint.tsx"]) expect(readFileSync(f, "utf8"), f).toContain("print-hide");
   });
 });
