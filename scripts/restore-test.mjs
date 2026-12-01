@@ -6,6 +6,8 @@
 //   --keep        Wegwerf-Datenbank nicht löschen (zum Nachsehen)      --strict   auch WARN zählt als Fehler      --show-errors   psql/pg_restore-Fehlertext ausgeben (kann Zeilendaten enthalten)
 // Exit 0 = bestanden, 1 = Befund, 2 = falsche Benutzung/Schutz. Ausgaben: nur Tabellennamen und Zahlen. Zugangsdaten stehen nur in RESTORE_ADMIN_URL (nie in Argumenten, nie in der Ausgabe); .env* wird nicht gelesen.
 // Schutz: Server nur lokal (gleiche Prüfung wie der db-guard), die Wegwerf-Datenbank heißt immer restore_check_*; die Quelle/Produktion wird nie berührt. Braucht psql (und für custom-Dumps pg_restore); Pfad per PG_BIN.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { createReadStream, existsSync, openSync, readSync, closeSync, readFileSync, statSync } from "node:fs";
@@ -16,6 +18,9 @@ import pg from "pg";
 import { dbUrlAllowed } from "./db-roles.mjs";
 import { verifyNdjson } from "./lib/evidence-chain.mjs";
 import { MANIFEST_SQL, SCRATCH_PREFIX, scratchNameOk, connEnv, withDatabase, detectFormat, compareManifest, compareMigrations, restoreHint, chainResult, triggerResult, formatReport, exitCode } from "./lib/restore-checks.mjs";
+
+/** Eigene Abbruchmeldung (selbst geschrieben, ohne Datenbankwerte): die Skripte geben sie aus. @param {string} text */
+const abbruch = (text) => Object.assign(new Error(text), { eigene: true });
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const die = (msg, code = 2) => {
@@ -56,18 +61,18 @@ export function parseArgs(argv) {
     else if (a === "--help" || a === "-h") o.help = true;
     else if (a === "--manifest" || a === "--head-hash" || a === "--count") {
       const v = argv[++i];
-      if (v === undefined || v.startsWith("--")) throw new Error(`${a} braucht einen Wert`);
+      if (v === undefined || v.startsWith("--")) throw abbruch(`${a} braucht einen Wert`);
       if (a === "--manifest") o.manifest = v;
       else if (a === "--head-hash") o.headHash = v;
       else {
-        if (!/^\d+$/.test(v)) throw new Error("--count braucht eine ganze Zahl");
+        if (!/^\d+$/.test(v)) throw abbruch("--count braucht eine ganze Zahl");
         o.count = Number(v);
       }
-    } else if (a.startsWith("--")) throw new Error(`unbekannte Option ${a}`);
+    } else if (a.startsWith("--")) throw abbruch(`unbekannte Option ${a}`);
     else if (o.file === null) o.file = a;
-    else throw new Error("nur eine Sicherung angeben");
+    else throw abbruch("nur eine Sicherung angeben");
   }
-  if ((o.headHash === undefined) !== (o.count === undefined)) throw new Error("--head-hash und --count nur zusammen (beide aus der externen Kopie)");
+  if ((o.headHash === undefined) !== (o.count === undefined)) throw abbruch("--head-hash und --count nur zusammen (beide aus der externen Kopie)");
   return o;
 }
 
@@ -115,7 +120,7 @@ async function main() {
   try {
     args = parseArgs(process.argv.slice(2));
   } catch (e) {
-    die(`${e.message}\nAufruf: node scripts/restore-test.mjs <sicherung> [--manifest <datei>] [--head-hash <hash> --count <n>] [--keep] [--strict] [--show-errors]`);
+    die(`${sichereFehlerzeile(e)}\nAufruf: node scripts/restore-test.mjs <sicherung> [--manifest <datei>] [--head-hash <hash> --count <n>] [--keep] [--strict] [--show-errors]`);
   }
   if (args.help || !args.file) die("Aufruf: RESTORE_ADMIN_URL=postgres://<konto>@127.0.0.1:5432/postgres node scripts/restore-test.mjs <sicherung> [--manifest <datei>] [--head-hash <hash> --count <n>] [--keep] [--strict] [--show-errors]", args.help ? 0 : 2);
 
@@ -233,7 +238,7 @@ async function checks(pool, scratchUrl, manifest, args, results) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((e) => {
-    console.error(`Restore-Probe abgebrochen: ${e instanceof Error ? e.message.split("\n")[0] : "Fehler"}`);
+    console.error(`Restore-Probe abgebrochen: ${sichereFehlerzeile(e)}`);
     process.exit(2);
   });
 }

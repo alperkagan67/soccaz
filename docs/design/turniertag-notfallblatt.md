@@ -8,6 +8,8 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 
 **Telefon Admin 2 (ohne Teambezug):** [PLATZHALTER: Name und Nummer des zweiten Plattform-Admins, vor dem 12.12. eintragen] · **Erreichbar am Turniertag von:** [PLATZHALTER: Uhrzeit]
 
+**Schon beim Anlegen des Turniers (nicht erst am Vorabend):** **ohne Partnerhalle** (Feld „Partnerhalle“ leer lassen; bei ausgeschaltetem Kartenschalter erscheint es nicht), Halle nur als Text unter **„Spielort“**. Direkt danach muss auf der Turnierseite **„kostenlos“** stehen; sonst **„Turnier absagen“** und neu anlegen (vorher Admin 1 fragen: die Zahlungsschalter müssen AUS sein).
+
 ## 0. Am Vorabend (10 Minuten)
 - **Benachrichtigungen erscheinen nur in der App** (keine Mail, kein Push): **Spielzeiten und Aufrufe** gibst du über **WhatsApp** und den **Aushang** (Druckseite, unten) bekannt.
 - [ ] **Spielplan sichern:** Turnierseite öffnen, den Spielplan (Bracket und „Spielplan“) mit **Screenshots** als Reserve speichern. **Hauptweg:** im Veranstalterkasten **„Spielplan drucken“** (Druckseite mit der Tabelle aller Spiele zum Ausfüllen, Querformat, siehe Abschnitt 9) und **am Vorabend ausdrucken** oder als PDF speichern.

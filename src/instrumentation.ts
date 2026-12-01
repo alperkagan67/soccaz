@@ -1,4 +1,5 @@
 import type { Instrumentation } from "next";
+import { erlaubeFesteMeldung, installiereLogFilter, nurEreignisse, fehlerZeile, SENTRY_FILTER, sentryIntegrationen, sichererFehler } from "@/lib/log-filter";
 import { turnierOnlyWarnung } from "@/lib/turnier-only";
 import { STARTSPERRE_MELDUNG, startVerboten } from "./lib/startsperre";
 
@@ -6,13 +7,19 @@ import { STARTSPERRE_MELDUNG, startVerboten } from "./lib/startsperre";
 export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
+  // Zuerst: in Produktion und Staging geht keine Protokollzeile (auch nicht die von Next.js selbst) ungefiltert hinaus; im Dev-Server bleiben die vollen Meldungen sichtbar
+  if (process.env.NODE_ENV === "production") installiereLogFilter();
+  erlaubeFesteMeldung(STARTSPERRE_MELDUNG);
+
   if (process.env.SENTRY_DSN) {
     const Sentry = await import("@sentry/node");
     Sentry.init({
       dsn: process.env.SENTRY_DSN,
       environment: process.env.NODE_ENV,
       tracesSampleRate: 0,
-      sendDefaultPii: false,
+      ...SENTRY_FILTER,
+      integrations: sentryIntegrationen(Sentry), // ohne Sitzungspakete (an der Allowlist vorbei), Ablehnungen nie als Text auf die Konsole
+      transport: nurEreignisse(Sentry.makeNodeTransport), // nur Ereignisse verlassen das Programm
     });
   }
 
@@ -35,19 +42,19 @@ export async function register() {
   const enabled = process.env.ENABLE_SCHEDULER ?? (process.env.NODE_ENV === "production" ? "1" : "0");
   if (enabled === "1" && process.env.DATABASE_URL) {
     const { startScheduler } = await import("./server/scheduler");
-    await startScheduler().catch((error) => console.error("[scheduler] Start fehlgeschlagen:", error));
+    await startScheduler().catch((error) => console.error("[scheduler] Start fehlgeschlagen:", fehlerZeile(error)));
   }
 }
 
 /** Jeder unbehandelte Serverfehler landet strukturiert im Protokoll und, falls konfiguriert, in Sentry. */
 export const onRequestError: Instrumentation.onRequestError = async (error, request, context) => {
-  const err = error as Error & { digest?: string };
+  // Nie message, detail oder den Request-Pfad (Einladungstoken in ?t= und /einladung/<token>): nur Klasse, Code, digest, Stack-Stellen und die Route als Muster
+  const fehler = sichererFehler(error);
   console.error(
     JSON.stringify({
       level: "error",
-      message: err.message,
-      digest: err.digest,
-      path: request.path,
+      error: fehler,
+      digest: fehler.digest,
       method: request.method,
       route: context.routePath,
       type: context.routeType,
@@ -55,6 +62,6 @@ export const onRequestError: Instrumentation.onRequestError = async (error, requ
   );
   if (process.env.SENTRY_DSN) {
     const Sentry = await import("@sentry/node");
-    Sentry.captureException(err, { tags: { route: context.routePath, routeType: context.routeType }, extra: { digest: err.digest } });
+    Sentry.captureException(error, { tags: { route: context.routePath, routeType: context.routeType, method: request.method }, extra: { digest: fehler.digest } });
   }
 };

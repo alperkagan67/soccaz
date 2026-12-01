@@ -84,10 +84,10 @@ Eine Cookie-Banner-Komponente gibt es im Code **nicht**; die Datenschutzseite sa
 ## 10. Server-Protokolle und IP-Adressen
 | Quelle | Inhalt | Wie lange | Wo |
 |---|---|---|---|
-| Anwendungs-Fehlerprotokoll (`onRequestError`, `src/instrumentation.ts:43-60`) | JSON auf der Standardausgabe: Meldung, Digest, **Pfad**, Methode, Route, Typ; kein Query-String-Filter (**NICHT GEREGELT**) | Docker-Protokolle begrenzt auf 3 Dateien à 10 MB (Runbook 1f) | Server (Hetzner) |
+| Anwendungs-Fehlerprotokoll (`onRequestError`, `src/instrumentation.ts:49-67`, Stand mit #437) | JSON auf der Standardausgabe: Fehlerklasse, Fehlercode, Constraint-Name, Stack-Stellen (auch der Ursachen), Digest, Methode, Route als Muster, Typ; **ohne** Fehlermeldung (Ausnahme: feste, selbst geschriebene Meldungen) und **ohne** Anfrage-Pfad. Übrige Ausgaben über die üblichen `console`-Methoden (`log`, `info`, `warn`, `error`, `debug`, `trace`, `dir`, `table`, `group`) werden in Produktion und Staging gefiltert (`src/lib/log-filter.ts`); freier Text nur nach bekannten Mustern, keine Garantie; Ausgaben an `console` vorbei sowie die Protokolle von Datenbank und Sicherungsdienst filtert die App nicht | Docker-Protokolle begrenzt auf 3 Dateien à 10 MB (Runbook 1f) | Server (Hetzner) |
 | Webserver Caddy | in `Caddyfile`/`Caddyfile.staging` **keine** `log`-Direktive: kein konfiguriertes Zugriffsprotokoll (Verhalten laut Caddy-Doku: **zu prüfen**) | – | Server |
 | IP-Adresse | **nirgends** im Anwendungscode gespeichert oder geloggt (kein Treffer für `x-forwarded-for`/`remoteAddress`; `audit_log` ohne IP-Spalte); Hetzner-Netz-/Firewall-Protokolle: **zu prüfen** | – | – |
-| Sentry (nur wenn `SENTRY_DSN` gesetzt) | Fehlertext, Route, Digest; `sendDefaultPii: false`, `tracesSampleRate 0`; ein Filter für personenbezogene Inhalte der Fehlermeldung: **NICHT GEREGELT**; nur serverseitig, kein Sentry im Browser | **zu prüfen** (Dienstleister) | Sentry |
+| Sentry (nur wenn `SENTRY_DSN` gesetzt) | Stand mit #437 (`src/lib/log-filter.ts`): Ereignis wird neu aufgebaut aus Kennung, Zeit, Stufe, Plattform, Umgebung, Release, SDK-Angabe, Fehlerklasse, Fehlercode, Constraint-Name, Stack-Stellen (Datei, Funktion, Zeile, Spalte, `in_app` = eigener Code ja/nein), `mechanism` (Art der Erfassung, `handled`), Route als Muster, Routentyp, Methode, Digest; **ohne** Fehlermeldung (Ausnahme: feste, selbst geschriebene Meldungen), Anfrage (URL, Kopfzeilen, Cookies), Nutzer, Kontexte, Breadcrumbs, lokale Variablen; nur Ereignisse (keine Sitzungspakete); `sendDefaultPii: false`, `tracesSampleRate 0`; nur serverseitig, kein Sentry im Browser | **zu prüfen** (Dienstleister) | Sentry |
 | Ratenbegrenzung | je Nutzer (Sperren in der Datenbank), **nicht** je IP | – | Postgres |
 
 ## 11. Sicherungen
@@ -96,6 +96,9 @@ Eine Cookie-Banner-Komponente gibt es im Code **nicht**; die Datenschutzseite sa
 | Täglicher `pg_dump` (03:30 UTC) mit Manifest | gesamte Datenbank | 14 Tage (`backup-loop.sh`) | Server, `~/soccaz/backups` |
 | Spiegel auf Hetzner Storage Box | dieselben Dateien, `--delete` | folgt dem Server (14 Tage), plus bis zu 10 Box-Snapshots (laut Hetzner-Seite) | Hetzner Storage Box (Deutschland wählbar) |
 | Hetzner-Server-Backup, Snapshots | ganze Platte | 7 Plätze (Backup), Snapshots nach Bedarf | Hetzner |
+
+**Zugriffsrechte:** die Sicherungen sind unverschlüsselt (gzip). Die Sicherungsdateien und Manifeste auf dem Server sind für jedes Konto des Servers lesbar, das den Pfad betreten darf (Dateirechte `0644`, `scripts/backup-loop.sh`); das Skript schränkt das Verzeichnis nicht ein, der Zugang hängt an den Rechten von `/home/deploy` (auf keinem Server geprüft; Runbook 12.3). Änderung vorgesehen nach dem 12.12. (Backlog 275).
+
 Gelöschte oder anonymisierte Daten bleiben bis zum Ablauf dieser Fristen in den Sicherungen; Löschungen erreichen Backups nicht (so auch im Code vermerkt für den Begründungs-Klartext, `evidence-head.ts:49`).
 
 ## 12. Daten ohne Personenbezug (der Vollständigkeit halber)
