@@ -41,17 +41,3 @@ export async function notifyCoverTaken(matchId: string, payerId: string, targetI
     console.error("notifyCoverTaken", logName(error));
   }
 }
-
-/** B hat die Übernahme zurückgenommen: A ist wieder offen. Der Übernehmer selbst bekommt keine Nachricht (eigene Aktion). */
-export async function notifyCoverReleased(matchId: string, payerId: string, targetId: string): Promise<void> {
-  try {
-    const c = await context(matchId, payerId, targetId);
-    if (!c) return;
-    const [payer, target] = [c.byId.get(payerId), c.byId.get(targetId)];
-    const input = (title: string, body: string) => ({ type: "system" as const, title, body, url: c.url });
-    if (target) await notifyUsers([targetId], input("Dein Anteil wird nicht mehr übernommen", `Die Übernahme deines Anteils für ${c.label} wurde zurückgenommen. Hinterlege eine Karte, damit du dabei bist.`));
-    if (c.captains.length > 0) await notifyUsers(c.captains, input("Übernahme zurückgenommen", `${nameOf(payer)} nimmt die Übernahme für ${nameOf(target)} zurück (${c.label}). ${nameOf(target)} braucht wieder eine eigene Karte.`));
-  } catch (error) {
-    console.error("notifyCoverReleased", logName(error));
-  }
-}

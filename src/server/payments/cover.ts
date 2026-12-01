@@ -109,13 +109,16 @@ export async function releaseCover(payerId: string, matchId: string, now: Date =
       const awayLifted = target.teamId === match.awayTeamId && match.awayFinalAt !== null;
       if (homeLifted) await tx.update(matches).set({ homeFinalAt: null }).where(eq(matches.id, matchId));
       if (awayLifted) await tx.update(matches).set({ awayFinalAt: null }).where(eq(matches.id, matchId));
-      // Klare Meldung an die Betroffenen: Captains des Teams (nur wenn eine Bestätigung aufgehoben wurde) und der Platz selbst. Nie Name oder Betrag des Übernehmers.
+      // Genau EINE Meldung je Empfänger, ohne Namen oder Betrag des Übernehmers: die Captains des Teams (ohne den Übernehmer selbst) und der freigewordene Platz.
       const label = `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)}`;
       const lifted = homeLifted || awayLifted;
-      if (lifted && target.teamId) {
-        outbox.push({ to: await teamAdminIds(tx, target.teamId), title: "Bestätigung aufgehoben", body: `${label}: Ein Platz in deinem Team ist nicht mehr gedeckt, die Übernahme des Anteils wurde zurückgenommen. Eure Bestätigung gilt nicht mehr. Sobald der Platz wieder bereit ist, bestätigt bitte neu.`, url: `/lobby/${matchId}` });
+      if (target.teamId) {
+        const captains = (await teamAdminIds(tx, target.teamId)).filter((id) => id !== payerId && id !== freed[0].userId);
+        outbox.push(lifted
+          ? { to: captains, title: "Bestätigung aufgehoben", body: `${label}: Ein Platz in deinem Team ist nicht mehr gedeckt, die Übernahme des Anteils wurde zurückgenommen. Eure Bestätigung gilt nicht mehr. Sobald der Platz wieder bereit ist, bestätigt bitte neu.`, url: `/lobby/${matchId}` }
+          : { to: captains, title: "Übernahme zurückgenommen", body: `${label}: Eine Übernahme wurde zurückgenommen. Ein Platz in deinem Team braucht wieder eine eigene Karte.`, url: `/lobby/${matchId}` });
       }
-      outbox.push({ to: [freed[0].userId], title: "Bestätigung aufgehoben", body: `${label}: Die Übernahme deines Anteils wurde zurückgenommen. Du bist nicht mehr bereit; hinterlege eine Karte oder bitte einen Mitspieler, deinen Anteil zu übernehmen.${lifted ? " Die Bestätigung deines Teams gilt dadurch nicht mehr." : ""}`, url: `/lobby/${matchId}` });
+      outbox.push({ to: [freed[0].userId], title: "Dein Anteil wird nicht mehr übernommen", body: `${label}: Die Übernahme deines Anteils wurde zurückgenommen. Du bist nicht mehr bereit: Hinterlege eine Karte oder bitte einen Mitspieler, deinen Anteil zu übernehmen.${lifted ? " Die Bestätigung deines Teams gilt dadurch nicht mehr." : ""}`, url: `/lobby/${matchId}` });
     }
     await audit(payerId, "cover.released", "match", matchId, { after: { targetUserId: freed[0].userId } }, tx);
     return freed[0].userId; // der Platz, dessen Übernahme wirklich zurückgenommen wurde (nie ein Wert vom Client)
