@@ -81,6 +81,12 @@ const oeffnungszeiten = (venueId: string, exec: Pick<Tx, "select">): Promise<Ope
     .where(eq(venueOpeningHours.venueId, venueId))
     .orderBy(asc(venueOpeningHours.weekday));
 
+/** Für die Admin-Übersicht (nur lesend, ohne Personenbezug): je Halle die Zahl der Tage mit Öffnungszeiten; Hallen ohne Eintrag fehlen in der Karte (= Zeiten auf Anfrage). */
+export async function hallenMitOeffnungszeiten(exec: Pick<Tx, "select"> = db): Promise<Map<string, number>> {
+  const rows = await exec.select({ id: venueOpeningHours.venueId, tage: sql<number>`count(*)::int` }).from(venueOpeningHours).groupBy(venueOpeningHours.venueId);
+  return new Map(rows.map((r) => [r.id, r.tage]));
+}
+
 /** Die eigenen Hallen mit Namen und der Angabe, ob Öffnungszeiten eingetragen sind (Hinweis "Zeiten auf Anfrage" auf der Hallenseite). */
 export async function meineHallenKalender(userId: string): Promise<{ id: string; name: string; aufAnfrage: boolean }[]> {
   const ids = await venueIdsOf(userId);

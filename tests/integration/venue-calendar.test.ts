@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { auditLog, matches, users } from "@/db/schema";
 import { venueAccess, venueClosures, venueOpeningHours, venues } from "@/db/schema-finance";
-import { addClosure, KEIN_ZUGANG, removeClosure, setOpeningHours, venueCalendar } from "@/server/venue-calendar";
+import { addClosure, hallenMitOeffnungszeiten, KEIN_ZUGANG, meineHallenKalender, removeClosure, setOpeningHours, venueCalendar } from "@/server/venue-calendar";
 import { cleanup, grantVenueAccess, makeMatch, makeUser } from "./helpers";
 
 let seq = 0;
@@ -81,6 +81,20 @@ describe("Sperrzeiten", () => {
       await expect(addClosure(u.id, v.id, t(a), t(b), NOW), `${a} bis ${b}`).rejects.toThrow();
     }
     expect(await sperren(v.id)).toEqual([]);
+  });
+});
+
+describe("Übersichten", () => {
+  it("Admin-Karte: Zahl der Tage je Halle, Halle ohne Zeiten fehlt; eigene Hallen mit Kennzeichen auf Anfrage", async () => {
+    const mit = await betreiber();
+    const ohne = await betreiber();
+    await setOpeningHours(mit.u.id, mit.v.id, [{ weekday: 1, opensMin: 600, closesMin: 700 }, { weekday: 4, opensMin: 600, closesMin: 700 }]);
+    const karte = await hallenMitOeffnungszeiten();
+    expect(karte.get(mit.v.id)).toBe(2);
+    expect(karte.has(ohne.v.id)).toBe(false);
+    expect(await meineHallenKalender(mit.u.id)).toEqual([{ id: mit.v.id, name: mit.v.name, aufAnfrage: false }]);
+    expect(await meineHallenKalender(ohne.u.id)).toEqual([{ id: ohne.v.id, name: ohne.v.name, aufAnfrage: true }]);
+    expect(await meineHallenKalender(mit.u.id)).not.toContainEqual(expect.objectContaining({ id: ohne.v.id })); // fremde Halle nie in der eigenen Liste
   });
 });
 
