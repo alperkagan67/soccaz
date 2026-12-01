@@ -64,7 +64,8 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
 
   // Neuversuch: der Fake-Anbieter erstattet, die Zeile wird succeeded (neuer Schlüssel)
   await clickReady(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("button", { name: "Erstattung neu versuchen" }));
-  await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("status")).toContainText("Neuversuch angefordert");
+  // nach dem Neuversuch gilt die Zeile als erledigt: sie verschwindet aus der Liste der offenen Fälle
+  await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`)).toHaveCount(0, { timeout: 30_000 });
   await expect
     .poll(async () => (await query<{ s: string; k: string }>("select status as s, idempotency_key as k from payment_refunds where id = $1", [zeilen[0]]))[0], { timeout: 30_000 })
     .toMatchObject({ s: "succeeded" });
