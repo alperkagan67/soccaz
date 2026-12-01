@@ -1,4 +1,5 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { offenesZiel } from "@/lib/benachrichtigungs-ziel";
 import { connection } from "next/server";
 import { db } from "@/db";
 import {
@@ -66,7 +67,7 @@ export async function notifyUsers(userIds: string[], input: NotificationInput, e
   }
   if (targets.length === 0) return 0;
 
-  await exec.insert(notifications).values(targets.map((userId) => ({ userId, type: input.type, title: input.title, body: input.body, url: safeInternalPath(input.url, null) })));
+  await exec.insert(notifications).values(targets.map((userId) => ({ userId, type: input.type, title: input.title, body: input.body, url: offenesZiel(safeInternalPath(input.url, null)) }))); // TURNIER_ONLY: nie ein Link in einen gesperrten Bereich
   return targets.length;
 }
 

@@ -1,0 +1,76 @@
+import { afterAll, describe, expect, it } from "vitest";
+import { and, eq, inArray } from "drizzle-orm";
+import { db } from "@/db";
+import { matches, notifications, teamMembers } from "@/db/schema";
+import { tournamentMatches, tournaments } from "@/db/schema-league";
+import { pfadGesperrt } from "@/lib/turnier-only";
+import { createTournament, joinAsPlayer, registerTeam, setOrganizer, setRosterComplete } from "@/server/tournaments";
+import { decideResult } from "@/server/results";
+import { cancelMatchTx } from "@/server/lobby";
+import { sendMatchReminders } from "@/server/scheduled";
+import { setSetting } from "@/server/settings";
+import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+
+// Ein ganzes Turnier in beiden Betriebsarten: Spielplan, Anstoß-Erinnerung, Ergebnis, Absage. Mitteilungen zu Turnierspielen zeigen auf /spiele/<id>; bei TURNIER_ONLY=1 zeigt KEIN Link in einen gesperrten Bereich.
+const alt = process.env.TURNIER_ONLY;
+afterAll(async () => {
+  if (alt === undefined) delete process.env.TURNIER_ONLY;
+  else process.env.TURNIER_ONLY = alt;
+  await cleanup();
+});
+
+const DAY = 86_400_000;
+
+async function ablauf(name: string) {
+  await setSetting(null, "payments_enabled", false);
+  await setSetting(null, "card_payments_enabled", false);
+  const org = await makeUser("org");
+  const admin = await makeUser("tadmin", "admin");
+  await setOrganizer(admin.id, org.id, true);
+  const t = await createTournament(org.id, { name, city: "Essen", startsAt: new Date(Date.now() + 5 * DAY), registrationDeadline: new Date(Date.now() + 3 * DAY), maxTeams: 4, durationMin: 120, hourlyCents: 0 } as Parameters<typeof createTournament>[1]);
+  await db.update(tournaments).set({ totalCents: 0, hourlyCents: 0 }).where(eq(tournaments.id, t.id));
+  const leute = [org.id];
+  for (let n = 0; n < 4; n++) {
+    const captain = await makeUser("cap");
+    const tm = await makeTeam(captain.id, "Turnier");
+    await registerTeam(captain.id, t.id, tm.id, await tokenOf(t.id));
+    leute.push(captain.id);
+    for (let i = 1; i < 5; i++) {
+      const p = await makeUser("pl");
+      leute.push(p.id);
+      await db.insert(teamMembers).values({ teamId: tm.id, userId: p.id, role: "player" });
+      await joinAsPlayer(p.id, t.id, tm.id);
+    }
+    await setRosterComplete(captain.id, t.id, true);
+  }
+  const spiele = (await db.select().from(tournamentMatches).where(eq(tournamentMatches.tournamentId, t.id))).filter((r) => r.matchId);
+  const ids = spiele.map((s) => s.matchId!);
+  // Anstoß in 20 Minuten: die Erinnerung ist fällig
+  await db.update(matches).set({ startsAt: new Date(Date.now() + 20 * 60_000) }).where(inArray(matches.id, ids));
+  await sendMatchReminders(new Date());
+  // Absage eines einzelnen Turnierspiels (der gemeinsame Absageweg aller Spiele), danach Ergebnis im anderen Halbfinale
+  await db.transaction(async (tx) => {
+    const [spiel] = await tx.select().from(matches).where(eq(matches.id, ids[1]));
+    await cancelMatchTx(tx, spiel, null, "Test: Absage");
+  });
+  await decideResult(org.id, ids[0], 2, 1, "Test: Ergebnis vom Veranstalter");
+  const mitteilungen = await db.select().from(notifications).where(inArray(notifications.userId, leute));
+  return { ids, mitteilungen, leute };
+}
+
+describe.each(["0", "1"])("TURNIER_ONLY=%s", (flag) => {
+  it("Erinnerung auf /spiele/<id>, kein Link in eine Lobby", async () => {
+    process.env.TURNIER_ONLY = flag;
+    const { ids, mitteilungen, leute } = await ablauf(`Link-Cup ${flag}`);
+    const erinnerungen = await db.select().from(notifications).where(and(eq(notifications.type, "match.reminder"), inArray(notifications.userId, leute)));
+    expect(erinnerungen.length).toBeGreaterThan(0);
+    for (const e of erinnerungen) expect(ids.map((i) => `/spiele/${i}`)).toContain(e.url);
+    const typen = new Set(mitteilungen.map((m) => m.type));
+    for (const typ of ["system", "match.scheduled", "match.reminder", "match.cancelled", "result.final"]) expect([...typen], typ).toContain(typ);
+    for (const m of mitteilungen.filter((x) => x.type === "match.cancelled")) expect(m.url).toBe(`/spiele/${ids[1]}`);
+    for (const m of mitteilungen) {
+      expect(m.url, `${m.type} ${m.title}`).not.toMatch(/^\/lobby/);
+      if (flag === "1" && m.url) expect(pfadGesperrt(m.url.split("?")[0]), `${m.type} ${m.title} ${m.url}`).toBe(false);
+    }
+  });
+});

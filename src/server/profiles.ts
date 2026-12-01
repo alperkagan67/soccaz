@@ -135,6 +135,7 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
 
 export type ScheduleRow = {
   matchId: string;
+  kind: string;
   startsAt: Date;
   status: string;
   teamName: string;
@@ -162,7 +163,7 @@ export async function playerSchedule(userId: string, seesPrivate: boolean, page 
   const privacy = seesPrivate ? sql`true` : sql`m.visibility = 'public'`;
   const base = (statusFilter: ReturnType<typeof sql>, order: ReturnType<typeof sql>, limit: number, offset: number) =>
     db.execute(sql`
-      select m.id as match_id, m.starts_at, m.status, m.venue_text as venue, m.scheduling_open, m.visibility = 'private' as is_private, m.mvp_user_id = ${userId} as mvp,
+      select m.id as match_id, m.kind, m.starts_at, m.status, m.venue_text as venue, m.scheduling_open, m.visibility = 'private' as is_private, m.mvp_user_id = ${userId} as mvp,
         t.name as team_name, o.name as opponent_name,
         case when mp.team_id = m.home_team_id then r.home_score else r.away_score end as goals_for,
         case when mp.team_id = m.home_team_id then r.away_score else r.home_score end as goals_against,
@@ -176,9 +177,10 @@ export async function playerSchedule(userId: string, seesPrivate: boolean, page 
       left join match_results r on r.match_id = m.id
       where mp.user_id = ${userId} and mp.team_id is not null and mp.no_show = false and ${statusFilter} and ${privacy}
       order by ${order} limit ${limit} offset ${offset}`);
-  type Raw = { match_id: string; starts_at: Date; status: string; venue: string | null; scheduling_open: boolean; is_private: boolean; mvp: boolean; team_name: string; opponent_name: string; goals_for: number | null; goals_against: number | null; goals: number; yellow: number; red: number };
+  type Raw = { match_id: string; kind: string; starts_at: Date; status: string; venue: string | null; scheduling_open: boolean; is_private: boolean; mvp: boolean; team_name: string; opponent_name: string; goals_for: number | null; goals_against: number | null; goals: number; yellow: number; red: number };
   const map = (r: Raw): ScheduleRow => ({
     matchId: r.match_id,
+    kind: r.kind,
     startsAt: new Date(r.starts_at),
     status: r.status,
     teamName: r.team_name,

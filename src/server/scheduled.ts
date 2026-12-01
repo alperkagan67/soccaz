@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { invites, matchParticipants, matchRequests, matchResults, matches, notifications, remindersSent } from "@/db/schema";
 import { abortDeadline, dueReminders, dueWithGrace, fixDeadline, hasLongLead, lobbyDeadline, REMINDER_TEXT } from "@/lib/deadlines";
 import { users } from "@/db/schema";
+import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { payments, settings } from "@/db/schema-finance";
 import { getAlerts } from "./finance";
 import { cancelMatchTx } from "./lobby";
@@ -41,7 +42,7 @@ export async function sendMatchReminders(now: Date = new Date()): Promise<number
       const where = match.venueText ? ` in ${match.venueText}` : "";
       await notifyUsers(
         await matchParticipantIds(tx, match.id),
-        { type: "match.reminder", title: REMINDER_TEXT[mostUrgent], body: `${home} gegen ${away}${where}. Bist du bereit?`, url: `/lobby/${match.id}` },
+        { type: "match.reminder", title: REMINDER_TEXT[mostUrgent], body: `${home} gegen ${away}${where}. Bist du bereit?`, url: spielLink(match.kind, match.id) },
         tx,
       );
       sent += 1;

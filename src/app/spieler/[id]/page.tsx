@@ -9,6 +9,7 @@ import { BADGES, type BadgeCode } from "@/lib/badges";
 import { accentCss } from "@/lib/profile-options";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { getPlayerProfile, playerSchedule, type ScheduleRow } from "@/server/profiles";
+import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { getCurrentUser } from "@/server/session";
 
 // AC-17 (Entscheid t2q 2026-11-24): Das Profil ist für Gäste nicht öffentlich (Weiterleitung zur Anmeldung) und nie indexierbar; der Name steht nur im Titel, wenn der Betrachter angemeldet ist (nie im Head für Gäste oder Suchmaschinen).
@@ -28,7 +29,7 @@ function Chip({ children }: { children: React.ReactNode }) {
 function UpcomingRow({ m }: { m: ScheduleRow }) {
   return (
     <li>
-      <Link href={m.status === "lobby" || m.status === "confirmed" ? `/lobby/${m.matchId}` : `/spiele/${m.matchId}`} className="card flex items-center justify-between gap-3 hover:border-accent/50" data-testid="upcoming-match">
+      <Link href={m.status === "lobby" || m.status === "confirmed" ? spielLink(m.kind, m.matchId) : `/spiele/${m.matchId}`} className="card flex items-center justify-between gap-3 hover:border-accent/50" data-testid="upcoming-match">
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold">
             {m.teamName} gegen {m.opponentName}

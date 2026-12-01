@@ -6,7 +6,7 @@ import { BottomNav } from "@/components/BottomNav";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
-import { InstallHint } from "@/components/InstallHint";
+import { InstallHintMitStand } from "@/components/InstallHintMitStand";
 import { StagingBanner } from "@/components/StagingBanner";
 import { PwaRegister } from "@/components/PwaRegister";
 import { HtmlLang } from "@/components/HtmlLang";
@@ -62,7 +62,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Suspense fallback={<p className="mx-auto max-w-3xl p-6 text-muted">Lädt…</p>}>
           <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-6 pt-4 sm:px-6">
-            <InstallHint />
+            <Suspense fallback={null}>
+              <InstallHintMitStand />
+            </Suspense>
             {children}
           </main>
         </Suspense>
