@@ -210,7 +210,7 @@ Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufna
 
 **Zustände.** Bis der Baustein im Browser aktiv ist, sind Felder und Knöpfe gesperrt. Ein Serverfehler springt zum Schritt mit dem betroffenen Feld. Eingaben bleiben beim Neuladen erhalten (nur in der Browser-Sitzung); sensible Werte werden nie gespeichert.
 
-**Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts.
+**Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts. **Ausnahme (Vorschau, nicht abgenommen):** Auf der Musterseite „Turnier anlegen“ gleitet der Schrittwechsel (nur `transform` und `opacity`, bei `prefers-reduced-motion` ohne Bewegung); Look, zweite Schrift und Abweichungen stehen in `docs/design/musterseite-look.md`.
 
 **Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wann“: „Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt. Kläre den Termin mit der Halle.“ Solange das gilt, darf die Seite nicht behaupten, sie zeige nur Freies.
 

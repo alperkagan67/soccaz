@@ -46,6 +46,7 @@ const anzeige = localFont({
   ],
   variable: "--font-anzeige",
   display: "swap",
+  adjustFontFallback: "Arial", // Ersatzschrift mit angepassten Maßen: kein Umbruchsprung beim Laden
 });
 
 export type TurnierAssistentProps = {
@@ -90,7 +91,7 @@ function TeamsSchritt({ p }: { p: SchrittProps }) {
         fehler={p.fehler.maxTeams}
         optionen={TEAMS_WAHL.map((n) => ({
           value: String(n),
-          testid: `teams-${n}`,
+          testId: `teams-${n}`,
           children: (
             <>
               <span className="ak-ecke" aria-hidden />
@@ -170,7 +171,7 @@ function HallenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) 
         optionen={[
           ...hallen.map((h) => ({
             value: h.id,
-            testid: "halle-option",
+            testId: "halle-option",
             children: (
               <>
               <FeldSymbol />
@@ -188,7 +189,7 @@ function HallenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) 
           })),
           {
             value: EIGENE_HALLE,
-            testid: "halle-eigen",
+            testId: "halle-eigen",
             className: "ak-karte-gestrichelt",
             children: (
               <span className="min-w-0">
@@ -243,7 +244,7 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
           onAendere={(n) => p.setze("dauer", String(n))}
           anzeige={dauerText(minuten)}
           fehler={p.fehler.dauer}
-          testid="hallenzeit"
+          testId="hallenzeit"
         />
         <p className="ak-hilfe" data-testid="kosten-hinweis">
           Der Spielplan dauert höchstens {plan} Minuten. {kostenSatz(p, a)}
@@ -340,7 +341,7 @@ function PruefenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps })
       >
         <input type="datetime-local" step={900} min={a.min} value={anmeldeschluss(w, a.min)} onChange={(e) => p.setze("registrationDeadline", e.target.value)} />
       </Kachel>
-      <Schalter titel="Öffentlich in der Turnierliste zeigen" text="Standard ist privat: Das Turnier ist nur über den Einladungslink erreichbar." an={w.public === "on"} onAendere={(an) => p.setze("public", an ? "on" : "")} testid="public-schalter" />
+      <Schalter titel="Öffentlich in der Turnierliste zeigen" text="Standard ist privat: Das Turnier ist nur über den Einladungslink erreichbar." an={w.public === "on"} onAendere={(an) => p.setze("public", an ? "on" : "")} testId="public-schalter" />
     </>
   );
 }

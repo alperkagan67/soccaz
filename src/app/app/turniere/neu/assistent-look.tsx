@@ -59,7 +59,7 @@ export function Fehlerzeile({ id, name, children }: { id: string; name: string; 
   );
 }
 
-export type KartenOption = { value: string; children: ReactNode; testid?: string; className?: string };
+export type KartenOption = { value: string; children: ReactNode; testId?: string; className?: string };
 
 /** Gruppe großer Auswahlkarten: ein Wert aus mehreren, native Radiofelder (Pfeiltasten, Leertaste), Fehler unter der Gruppe. */
 export function Karten({
@@ -89,7 +89,7 @@ export function Karten({
       <legend className={legendSichtbar ? undefined : "sr-only"}>{legend}</legend>
       <div className={`ak-raster ${raster}`}>
         {optionen.map((o, i) => (
-          <label key={o.value} className={`ak-karte ${wert === o.value ? "ak-an" : ""} ${kartenKlasse} ${o.className ?? ""}`} style={{ "--i": i } as CSSProperties} data-testid={o.testid}>
+          <label key={o.value} className={`ak-karte ${wert === o.value ? "ak-an" : ""} ${kartenKlasse} ${o.className ?? ""}`} style={{ "--i": i } as CSSProperties} data-testid={o.testId}>
             <input
               type="radio"
               name={name}
@@ -162,7 +162,7 @@ export function Zaehler({
   onAendere,
   anzeige,
   einheit,
-  testid,
+  testId,
   fehler,
   name,
 }: {
@@ -174,14 +174,14 @@ export function Zaehler({
   onAendere: (neu: number) => void;
   anzeige: string;
   einheit?: string;
-  testid?: string;
+  testId?: string;
   fehler?: string;
   name: string;
 }) {
   const id = useId();
   const klemme = (n: number) => Math.min(max, Math.max(min, n));
   return (
-    <div className="ak-feld" data-fehler={fehler ? "true" : undefined} data-field={name} data-testid={testid}>
+    <div className="ak-feld" data-fehler={fehler ? "true" : undefined} data-field={name} data-testid={testId}>
       <p id={`${id}-label`} className="ak-feld-label" style={{ marginBottom: "0.5rem" }}>
         {label}
       </p>
@@ -207,9 +207,9 @@ export function Zaehler({
 }
 
 /** Schalter (an/aus) als große Zeile. */
-export function Schalter({ titel, text, an, onAendere, testid }: { titel: ReactNode; text: ReactNode; an: boolean; onAendere: (an: boolean) => void; testid?: string }) {
+export function Schalter({ titel, text, an, onAendere, testId }: { titel: ReactNode; text: ReactNode; an: boolean; onAendere: (an: boolean) => void; testId?: string }) {
   return (
-    <label className="ak-schalter" data-testid={testid}>
+    <label className="ak-schalter" data-testid={testId}>
       <span>
         <span className="ak-schalter-titel">{titel}</span>
         <span className="ak-schalter-text">{text}</span>
