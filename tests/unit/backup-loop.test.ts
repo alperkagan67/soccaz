@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -17,7 +17,7 @@ afterEach(() => {
 const KOMPLETT = `i=0; while [ $i -lt 400 ]; do echo "INSERT INTO beispiel VALUES ($i, 'abcdefghijklmnopqrstuvwxyz');"; i=$((i+1)); done
 printf -- '--\\n-- PostgreSQL database dump complete\\n--\\n\\n\\\\unrestrict abc\\n\\n'`;
 
-function lauf(pgDump: string, env: Record<string, string> = {}, vorher: (backups: string, zwischen: string) => void = () => {}, modus: "once" | "schleife" = "once") {
+function lauf(pgDump: string, env: Record<string, string> = {}, vorher: (backups: string, zwischen: string) => void = () => {}, modus: "once" | "schleife" = "once", extra: { stubs?: Record<string, string>; lebt?: string } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "backup-loop-"));
   dirs.push(root);
   const bin = path.join(root, "bin");
@@ -37,14 +37,20 @@ function lauf(pgDump: string, env: Record<string, string> = {}, vorher: (backups
     stub("date", 'case "$2" in +%H) echo 03 ;; +%M) echo 30 ;; *) exec /bin/date "$@" ;; esac');
     stub("sleep", "kill -9 $PPID");
   }
+  for (const [name, body] of Object.entries(extra.stubs ?? {})) stub(name, body);
   vorher(backups, zwischen);
+  // fremder, noch laufender Sicherungslauf: ein echter Prozess, dessen Nummer in seinen Zwischendateien steht
+  const fremd = extra.lebt
+    ? `/bin/sleep 8 >/dev/null 2>&1 & p=$!; : > "$DUMP_TMP/.socaz-${extra.lebt}-$p.sql.part"; : > "$BACKUP_DIR/.socaz-${extra.lebt}-$p.sql.gz.part"; : > "$BACKUP_DIR/socaz-${extra.lebt}.manifest.json"; `
+    : "";
+  const start = Date.now();
   // PATH erst in der Shell setzen (unter Windows wandelt cd+pwd den Pfad um)
-  const r = spawnSync("sh", ["-c", 'PATH="$(cd "$1" && pwd):/usr/bin:/bin:$PATH"; export PATH; BACKUP_DIR="$(cd "$2" && pwd)"; export BACKUP_DIR; DUMP_TMP="$(cd "$4" && pwd)"; export DUMP_TMP; exec sh "$3" $5', "x", bin, backups, SCRIPT, zwischen, modus === "once" ? "once" : ""], {
+  const r = spawnSync("sh", ["-c", 'PATH="$(cd "$1" && pwd):/usr/bin:/bin:$PATH"; export PATH; BACKUP_DIR="$(cd "$2" && pwd)"; export BACKUP_DIR; DUMP_TMP="$(cd "$4" && pwd)"; export DUMP_TMP; ' + fremd + 'exec sh "$3" $5', "x", bin, backups, SCRIPT, zwischen, modus === "once" ? "once" : ""], {
     encoding: "utf8",
     env: { ...process.env, ...env },
     timeout: 60_000,
   });
-  return { code: r.status, out: `${r.stdout}${r.stderr}`, files: readdirSync(backups).sort(), backups, zwischen, rest: readdirSync(zwischen).sort() };
+  return { code: r.status, out: `${r.stdout}${r.stderr}`, files: readdirSync(backups).sort(), backups, zwischen, rest: readdirSync(zwischen).sort(), ms: Date.now() - start };
 }
 
 const alteSicherung = (backups: string) => {
@@ -81,16 +87,61 @@ describe.skipIf(!hatSh)("backup-loop.sh once", () => {
     expect(r.out).not.toMatch(/\[backup\] .*socaz-\d{8}-\d{6}\.sql\.gz \(/);
   });
 
-  it("liegengebliebene Zwischendateien eines abgebrochenen Laufs werden entfernt (der Offsite-Lauf würde sie mitkopieren); frische bleiben", () => {
-    const r = lauf(KOMPLETT, {}, (backups) => {
-      const alt = new Date(Date.now() - 5 * 3_600_000);
-      writeFileSync(path.join(backups, ".socaz-20260101-033000.sql.gz.part"), "rest");
-      utimesSync(path.join(backups, ".socaz-20260101-033000.sql.gz.part"), alt, alt);
-      writeFileSync(path.join(backups, ".socaz-gerade-eben.sql.part"), "laeuft vielleicht noch");
+  it("Reste toter Läufe werden sofort entfernt: Zwischendateien und Manifeste ohne Sicherung (sonst spiegelt sie der Offsite-Lauf); Manifest mit Sicherung bleibt", () => {
+    const r = lauf(KOMPLETT, {}, (backups, zwischen) => {
+      writeFileSync(path.join(backups, ".socaz-20260101-050000-999999.sql.gz.part"), "rest");
+      writeFileSync(path.join(zwischen, ".socaz-20260101-050000-999999.sql.part"), "rest");
+      writeFileSync(path.join(backups, "socaz-20260101-050000.manifest.json"), "verwaist");
+      writeFileSync(path.join(backups, "socaz-20260101-060000.manifest.json.part"), "halb");
+      writeFileSync(path.join(backups, "socaz-20260101-070000.manifest.json"), "hat Sicherung");
+      writeFileSync(path.join(backups, "socaz-20260101-070000.sql.gz"), "gut");
     });
     expect(r.code, r.out).toBe(0);
-    expect(existsSync(path.join(r.backups, ".socaz-20260101-033000.sql.gz.part"))).toBe(false);
-    expect(existsSync(path.join(r.backups, ".socaz-gerade-eben.sql.part"))).toBe(true);
+    expect(r.rest).toEqual([]);
+    expect(r.files.filter((f) => f.includes("20260101"))).toEqual(["socaz-20260101-070000.manifest.json", "socaz-20260101-070000.sql.gz"]);
+  });
+
+  it("einem gleichzeitig laufenden zweiten Lauf wird nichts weggenommen", () => {
+    const r = lauf(KOMPLETT, {}, () => {}, "once", { lebt: "20260101-080000" });
+    expect(r.code, r.out).toBe(0);
+    expect(r.files.filter((f) => f.includes("20260101-080000"))).toHaveLength(2); // Manifest und gepackte Zwischendatei
+    expect(r.rest).toHaveLength(1);
+  });
+
+  it.each([
+    ["Packen scheitert", 'case "$1" in -9) exit 1 ;; *) exec /bin/gzip "$@" ;; esac', "Packen ist fehlgeschlagen"],
+    ["gepackte Datei beschädigt", 'case "$1" in -t) exit 1 ;; *) exec /bin/gzip "$@" ;; esac', "gepackte Datei ist beschaedigt"],
+  ])("%s: laut, Exit 1, nichts bleibt", (_name, gzip, meldung) => {
+    const r = lauf(KOMPLETT, {}, alteSicherung, "once", { stubs: { gzip } });
+    expect(r.code, r.out).toBe(1);
+    expect(r.out).toContain(meldung);
+    expect(r.files).toEqual(ALT);
+    expect(r.rest).toEqual([]);
+  });
+});
+
+// docker stop: der Container bekommt SIGINT; die Shell muss SOFORT reagieren (nicht erst nach dem laufenden Befehl), das Kind beenden und aufräumen.
+describe.skipIf(!hatSh)("backup-loop.sh: Abbruch während eines langen Befehls", () => {
+  // Signal erst, NACHDEM die Attrappe zum langen Befehl geworden ist (exec), wie beim echten pg_dump
+  const haengt = `p=$PPID; (/bin/sleep 1; kill -INT $p) >/dev/null 2>&1 &
+exec /bin/sleep 20`;
+  it.each([
+    ["pg_dump", `echo "teil von users"
+${haengt}`, {}],
+    ["gzip", KOMPLETT, { gzip: `case "$1" in -9) ${haengt} ;; *) exec /bin/gzip "$@" ;; esac` }],
+    ["psql (Manifest)", KOMPLETT, { psql: haengt }],
+  ])("während %s: Ende sofort mit 130, kein Kind läuft weiter, nichts bleibt liegen", (_name, pgDump, stubs) => {
+    const r = lauf(pgDump, {}, alteSicherung, "once", { stubs });
+    expect(r.code, r.out).toBe(130);
+    expect(r.ms).toBeLessThan(10_000); // das Kind (20 s) wurde beendet, nicht abgewartet
+    expect(r.files).toEqual(ALT);
+    expect(r.rest).toEqual([]);
+  });
+
+  it("im Leerlauf (sleep der Schleife): Ende sofort mit 130", () => {
+    const r = lauf(KOMPLETT, {}, () => {}, "schleife", { stubs: { date: 'case "$2" in +%H) echo 11 ;; +%M) echo 11 ;; *) exec /bin/date "$@" ;; esac', sleep: haengt } });
+    expect(r.code, r.out).toBe(130);
+    expect(r.ms).toBeLessThan(10_000);
   });
 });
 
