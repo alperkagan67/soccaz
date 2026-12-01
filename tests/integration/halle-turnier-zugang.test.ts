@@ -19,6 +19,8 @@ const { answerHallAction, declineHallAction } = await import("@/server/matchmaki
 const { requestVenueAction } = await import("@/server/venue-request-actions");
 const { confirmTournamentVenueAction } = await import("@/server/tournament-confirm-actions");
 const { listTournamentConfirmations } = await import("@/server/tournament-confirm");
+const { declineTournamentVenueFormAction } = await import("@/server/tournament-confirm-actions");
+const { default: HalleSeite } = await import("@/app/halle/page");
 
 const DAY = 86_400_000;
 let n = 0;
@@ -87,11 +89,11 @@ afterAll(async () => {
 
 describe("halleGesperrt je Rolle (TURNIER_ONLY=1)", () => {
   it.each([
-    ["Gast", null, true],
+    ["Gast (die Seite schickt ihn zur Anmeldung)", null, false],
     ["Spieler ohne Zugang", "ohne", true],
     ["nur eingeladen", "eingeladen", true],
     ["Zugang entzogen", "entzogen", true],
-    ["Konto gesperrt", "gesperrt", true],
+    ["Konto gesperrt (gilt wie abgemeldet: die Seite schickt zur Anmeldung)", "gesperrt", false],
     ["aktiver Hallenzugang", "aktiv", false],
     ["Plattform-Admin", "admin", false],
   ] as const)("%s", async (_name, art, gesperrt) => {
@@ -112,7 +114,53 @@ describe("halleGesperrt je Rolle (TURNIER_ONLY=1)", () => {
   });
 });
 
+describe("Gast auf /halle", () => {
+  const aufruf = () => HalleSeite({ searchParams: Promise.resolve({}) } as never);
+  it("Anmeldung mit Rückkehr zu /halle, identisch ob es Hallen mit Zugang gibt oder nicht und mit oder ohne TURNIER_ONLY", async () => {
+    const antworten: string[] = [];
+    for (const betrieb of ["1", "0"]) {
+      process.env.TURNIER_ONLY = betrieb;
+      currentUserId = "";
+      antworten.push(await aufruf().then(() => "Seite", (e: Error) => e.message));
+      await konto("aktiv"); // jetzt gibt es eine Halle mit Zugang
+      antworten.push(await aufruf().then(() => "Seite", (e: Error) => e.message));
+    }
+    expect(new Set(antworten).size).toBe(1);
+    expect(antworten[0]).toBe("REDIRECT:/anmelden?next=%2Fhalle");
+  });
+  it("gesperrtes Konto mit Hallenzugang sieht nichts: gleiche Weiterleitung wie ein Gast", async () => {
+    currentUserId = (await konto("gesperrt")).id;
+    await expect(aufruf()).rejects.toThrow("REDIRECT:/anmelden?next=%2Fhalle");
+  });
+  it("Spieler ohne Zugang bleibt bei der Ruheseite (TURNIER_ONLY) und bekommt ohne die Sperre 404", async () => {
+    currentUserId = (await konto("ohne")).id;
+    expect(await halleGesperrt()).toBe(true);
+    await expect(aufruf()).rejects.toThrow("NOT_FOUND");
+  });
+});
+
 describe("Aktionen bei TURNIER_ONLY mit Hallenzugang", () => {
+  it("fremde Halle kann nicht ablehnen; die eigene kann", async () => {
+    const eigene = await halle();
+    const t = await wartendesTurnier(eigene.id);
+    const betreiber = await konto("aktiv", eigene.id);
+    const andere = await konto("aktiv", (await halle()).id);
+    const formular = () => {
+      const f = new FormData();
+      f.set("reasonCode", "belegt");
+      return f;
+    };
+    const zeile = async () => (await db.select().from(tournaments).where(eq(tournaments.id, t.id)))[0];
+    for (const wer of [andere.id, (await konto("ohne")).id]) {
+      currentUserId = wer;
+      expect((await declineTournamentVenueFormAction(t.id, undefined, formular()))?.error).toBeTruthy();
+      expect((await zeile()).venueDeclinedAt).toBeNull();
+    }
+    currentUserId = betreiber.id;
+    expect(await declineTournamentVenueFormAction(t.id, undefined, formular())).toEqual({ ok: true });
+    expect((await zeile()).venueDeclinedAt).not.toBeNull();
+  });
+
   it("Spielanfragen und Hallen-Onboarding bleiben gesperrt", async () => {
     const v = await halle();
     currentUserId = (await konto("aktiv", v.id)).id;
