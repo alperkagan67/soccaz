@@ -5,7 +5,6 @@ import { invoiceDeliveries, invoiceLines, invoiceNumberCounters, invoices, venue
 import { invoiceNumber, isPeriod, parseVatMode, previousPeriod, vatCentsOf, vatPercentOf, type VatMode } from "@/lib/invoice";
 import { operator } from "@/lib/legal";
 import { audit } from "./audit";
-import { monthPeriod } from "./finance";
 import { notifyUsers } from "./notifications";
 import { sendEmail } from "./providers/email";
 import { getSetting } from "./settings";
@@ -98,7 +97,8 @@ async function createForVenue(venueId: string, period: string, until: Date, s: I
  */
 export async function createInvoicesForMonth(period: string, now: Date = new Date()): Promise<{ created: number; venues: number }> {
   if (!isPeriod(period)) throw new DomainError("Ungültiger Zeitraum (JJJJ-MM).");
-  const range = monthPeriod(period)!;
+  // Rechnungen schneiden den Monat weiter in UTC (Audit G33-009), bis der Rechnungsmonat entschieden ist.
+  const range = { to: new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 1)) };
   const res = await db.execute(sql`
     select distinct mc.venue_id
     from ledger_entries l join match_commissions mc on mc.match_id = l.match_id

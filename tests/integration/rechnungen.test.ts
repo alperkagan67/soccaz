@@ -35,7 +35,7 @@ const env = { OPERATOR_NAME: "Soccaz Test GmbH", OPERATOR_ADDRESS: "Teststr. 1, 
 let seq = 0;
 const nid = () => `${Date.now().toString(36)}${++seq}`;
 const period = currentMonth();
-const year = new Date().getUTCFullYear();
+const year = Number(period.slice(0, 4)); // Rechnungsjahr und Folgemonat kommen aus dem Zeitraum, nicht aus der UTC-Uhr: an Monatsenden sind beide verschieden
 
 async function dropVenues() {
   await db.transaction(async (tx) => {
@@ -173,7 +173,7 @@ describe("Monatssammelrechnung (AC-6)", () => {
     expect(lines).toHaveLength(1);
     expect(lines[0].matchId).toBe(a.row.id);
     await booked(v.id, 4000);
-    const next = new Date(Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth() + 1, 1));
+    const next = new Date(Date.UTC(year, Number(period.slice(5, 7)), 1)); // Monat ist 1-basiert: das ist der Folgemonat von period
     const nextPeriod = `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`;
     await createInvoicesForMonth(nextPeriod);
     const second = (await invoicesOf(v.id)).find((i) => i.period === nextPeriod)!;
@@ -340,6 +340,18 @@ describe("Rechnungsnummer und Erzeugung (Review-Fixes)", () => {
     await createInvoicesForMonth("2099-12", new Date("2100-01-02T03:00:00Z"));
     const [inv] = await invoicesOf(v.id);
     expect(inv.number).toMatch(/^RE-2099-\d{6}$/);
+    await db.execute(sql`delete from invoice_number_counters where year = 2099`);
+  });
+
+  it("Rechnungen schneiden den Monat weiter in UTC (Audit G33-009): eine Buchung am letzten Tag um 23:30 UTC gehört noch zu diesem Monat", async () => {
+    const v = await venue();
+    const { row } = await booked(v.id);
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local socaz.ledger_maintenance = 'on'`);
+      await tx.execute(sql`update ledger_entries set at = '2099-02-28T23:30:00Z' where match_id = ${row.id}`);
+    });
+    await createInvoicesForMonth("2099-02");
+    expect((await invoicesOf(v.id)).map((i) => i.period)).toEqual(["2099-02"]);
     await db.execute(sql`delete from invoice_number_counters where year = 2099`);
   });
 
