@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { currentMonth, getAlerts, listMatchFinance, monthPeriod, overview, venueCommissionOverview } from "@/server/finance";
+import { listTournamentsWithFailedRefunds } from "@/server/payments/refund";
 import { requirePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Admin: Finanzen" };
@@ -15,7 +16,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
   const month = raw && monthPeriod(raw) ? raw : currentMonth();
   const period = monthPeriod(month)!;
 
-  const [o, alerts, matchRows, venueRows] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period)]);
+  const [o, alerts, matchRows, venueRows, turnierErstattungen] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period), listTournamentsWithFailedRefunds()]);
   const cards: [string, number, string?][] = [
     ["Einnahmen (netto nach Erstattungen)", o.revenueCents],
     ["Hallenkosten", o.venueCostCents],
@@ -61,6 +62,17 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
           </ul>
         )}
       </section>
+
+      {turnierErstattungen.length > 0 && (
+        <section className="card space-y-2" aria-label="Turnier-Erstattungen" data-testid="tournament-refunds-open">
+          <h2 className="text-lg font-semibold">Turniere mit gescheiterter Erstattung</h2>
+          <ul className="space-y-1 text-sm">
+            {turnierErstattungen.map((t) => (
+              <li key={t.id}><Link href={`/admin/finanzen/turnier/${t.id}`} className="underline">{t.name}</Link> ({t.n})</li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section aria-label="Kennzahlen">
         <dl className="grid grid-cols-2 gap-3">
