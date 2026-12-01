@@ -28,7 +28,7 @@ Neu abrufen: `node scripts/fetch-venues-osm.mjs` (braucht Internet, dauert eine 
 
 ## Überwachung
 
-- **Fehler:** Sentry (`SENTRY_DSN` in der `.env`).
+- **Fehler:** Containerprotokoll; Sentry (`SENTRY_DSN` in der `.env`) erst nach Entscheidung des Nutzers (**PAUSE**, `design/go-live-runbook.md`, Abschnitt 13.3).
 - **Erreichbarkeit:** Uptime Kuma als optionaler Dienst: `docker compose --profile monitoring up -d`. Er lauscht nur auf dem Server (Port 3001) und ist per SSH-Tunnel erreichbar: `ssh -L 3001:127.0.0.1:3001 <server>`. Beim ersten Öffnen Konto anlegen, dann einen HTTP-Monitor auf `https://<domain>/api/health` (Antwort `{"status":"ok"}`) und Benachrichtigung per E-Mail oder Telegram einrichten.
 - **Geschäftszahlen** (Spiele, Umsatz, Guthaben, Auszahlungen) stehen im Admin-Bereich unter Finanzen. Prometheus und Grafana sind bewusst nicht dabei: Sie lohnen sich erst, wenn mehrere Server laufen.
 
@@ -63,8 +63,11 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 ```
 git switch main && git pull && docker compose up -d --build
+docker compose up -d --force-recreate caddy
 docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
+
+Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
 
 Staging: `sh scripts/staging-compose.sh` statt `docker compose`.
 
@@ -92,7 +95,7 @@ Prüft, dass aus einer Sicherung ein **konsistenter** Stand entsteht (nicht nur,
 | Stufe | Werkzeug | Einrichtung |
 |---|---|---|
 | Sofort | Uptime Kuma | eigener Container, Monitor auf `/api/health`, Benachrichtigung aufs Handy |
-| Sofort | Fehlerprotokoll | `SENTRY_DSN` in `.env` setzen; ohne Wert gehen Fehler nur ins Containerprotokoll (`docker compose logs app`) |
+| Sofort | Fehlerprotokoll | Containerprotokoll (`docker compose logs app`). Sentry (`SENTRY_DSN`) **PAUSE**: erst einschalten, wenn der Nutzer entschieden hat (`design/go-live-runbook.md`, Abschnitt 13.3) |
 | Bei echten Nutzern | Plausible | datenschutzfreundliche Statistik |
 | Vor dem Geld-System | Prometheus und Grafana | Serverwerte, Alarme |
 
@@ -173,7 +176,7 @@ docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
 - **Nachrücker: Alter und Einrichtung (R-T183):** Kandidaten der Warteliste brauchen `onboarded_at` UND `age_confirmed_at` (Alterspruefung beim Onboarding, `MIN_AGE`) zusätzlich zum Beitritts-Gate. Plattform-Mitarbeiter (`ensureStaffOnboarded`: Admin, Finanzen, Buchung, Moderation) bekommen `onboarded_at` ohne Alterspruefung, haben aber kein `age_confirmed_at` und spielen nicht mit; sie sind nie Nachrücker. Der Nachrücker rückt in das Team des ersetzten Platzes (`slot_team_id`, Heim oder Auswärts); die neutrale Nachricht „Kader geändert“ geht an die Captains genau dieses Teams.
 - **Konto-Löschung bei laufender Abbuchung (DSGVO Art. 17):** Hat ein offenes Spiel (`lobby`/`confirmed`) des Nutzers Abbuchungszeilen, lehnt `deleteAccount` ab ("Bitte wende dich an den Support; die Löschung wird nach Klärung der Abbuchung durchgeführt"). Die Zeilen bleiben bis M3 offen, das Spiel wird nie automatisch abgesagt; die Löschung läuft deshalb **manuell über den Support**, sobald die Abbuchung geklärt ist (Zeilen terminal oder erstattet). Zahlungsnachweise (Belege, Hauptbuch, Abbuchungszeilen) bleiben nach Handels- und Steuerrecht aufbewahrt, die Löschung anonymisiert nur personenbezogene Angaben (Frist: unverzüglich nach Klärung, spätestens innerhalb eines Monats). Nur relevant, solange `card_payments_enabled` AN ist; der Schalter geht in Produktion erst nach M3/M4 an.
 - **Bekannter Rest-Zyklus (sehr eng):** `mergeTeams` sperrt Team -> Spiele, `deleteAccount` Spiel -> Team (archiviert das Team, wenn der Löschende dessen einziger Admin ohne Mitglieder ist). Treffen beide im selben Moment dasselbe Team, bricht Postgres eine der Transaktionen ab (Deadlock-Erkennung); nichts wird beschädigt, die Aktion lässt sich wiederholen.
-- `PAYMENTS_FAKE` darf in Staging und Produktion nie gesetzt sein (nur Tests/CI). In Produktion mit `PAYMENTS_FAKE=1` bricht die Kartenzahlung mit einem harten Fehler ab. Ohne Stripe-Schlüssel und ohne `PAYMENTS_FAKE` ist die Kartenzahlung ausgeschaltet (Webhook antwortet 503).
+- `PAYMENTS_FAKE` darf in Staging und Produktion nie gesetzt sein (nur Tests/CI). Mit `PAYMENTS_FAKE=1` in Produktion oder Staging antwortet die **ganze App** auf jede Anfrage mit 500, der Prozess beendet sich aber nicht: `docker compose ps` zeigt `Up`, nach etwa 2 Minuten `(unhealthy)`, ohne automatischen Neustart; die Meldung steht im Log (Prüfung: Runbook Schritt 3 und 4). Ohne Stripe-Schlüssel und ohne `PAYMENTS_FAKE` ist die Kartenzahlung ausgeschaltet (Webhook antwortet 503).
 
 Hinweise: Das Buchungsjournal ist unveränderlich (Datenbank-Trigger). Korrekturen sind Gegenbuchungen. Die Zahlungsgebühr wird beim Verbuchen **geschätzt** (Einstellung oben); die echten Gebühren stehen im Stripe-Dashboard und sollten monatlich abgeglichen werden.
 
