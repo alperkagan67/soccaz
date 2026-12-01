@@ -132,7 +132,7 @@ describe("nach der Bestätigung beider Captains: Lobby bleibt, solange eine gesc
 describe("Warteliste: ein Platz ohne Team kann in der Lobby eine Karte hinterlegen (AC-8)", () => {
   const html = async (c: Record<string, unknown> | null) => {
     const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
-    return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: false, card: c as never }));
+    return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: false, card: (c && { waitlist: true, ...c }) as never }));
   };
   it("ohne Karte: Hinweis Warteliste und Kartenformular mit Zustimmung", async () => {
     const out = await html(card(null, { ready: false }));
@@ -147,6 +147,23 @@ describe("Warteliste: ein Platz ohne Team kann in der Lobby eine Karte hinterleg
   });
   it("kostenlos oder ohne Kartenmodell: kein Kartenformular", async () => {
     for (const c of [card(null, { ready: false, priceCents: 0 }), null]) expect(await html(c)).not.toContain('data-testid="card-mandate"');
+  });
+  it("der Hinweis nennt Betrag, sofortige Abbuchung ohne weitere Bestätigung und wann Abmelden nicht mehr geht", async () => {
+    for (const ready of [false, true]) {
+      const out = await html(card(null, { ready, estimateCents: 1000 }));
+      for (const teil of ["10,00", "sofort", "ohne weitere Bestätigung", "kurz vor Anstoß", "nicht mehr abmelden"]) expect(out).toContain(teil);
+    }
+  });
+  it("wer nicht mehr nachrücken kann, bekommt weder Hinweis noch Formular noch die Zusage", async () => {
+    for (const ready of [false, true]) {
+      const out = await html(card(null, { ready, waitlist: false }));
+      expect(out).not.toContain("nachrücken");
+      expect(out).not.toContain('data-testid="card-mandate"');
+    }
+  });
+  it("Abmelden wird Wartenden nicht angeboten, wenn es nicht geht", async () => {
+    expect(await html(card(null, { ready: true, canLeave: false }))).not.toContain(">Abmelden<");
+    expect(await html(card(null, { ready: true, canLeave: true }))).toContain(">Abmelden<");
   });
   it("die Lobby bleibt nach beiden Bestätigungen für Wartende ohne Karte offen", () => {
     expect(lobbyBleibtOffen({ vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: true })).toBe(true);

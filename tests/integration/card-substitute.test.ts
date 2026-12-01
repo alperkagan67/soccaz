@@ -7,7 +7,7 @@ import { joinLobby } from "@/server/lobby";
 import { createCardSetup } from "@/server/payments/card-setup";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
-import { runSubstitutes } from "@/server/payments/substitute";
+import { canMoveUp, runSubstitutes } from "@/server/payments/substitute";
 import { handleStripeWebhook } from "@/server/payments/webhook";
 import { setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch } from "./helpers";
@@ -324,5 +324,28 @@ describe("Wartender hinterlegt die Karte für diese Lobby (Platz ohne Team)", ()
 
     await runSubstitutes({ matchId: g.match.id });
     expect((await seatOf(g, w.id)).teamId).toBe(g.home.id);
+  });
+});
+
+describe("canMoveUp: dieselben Bedingungen wie der Nachrück-Job", () => {
+  async function wartender() {
+    const g = await slotGame({ waitlist: 1 });
+    return { g, id: g.waiters[0].id };
+  }
+  it("offenes Spiel ohne eigene Abbuchungszeile: ja", async () => {
+    const { g, id } = await wartender();
+    expect(await canMoveUp(g.match.id, id)).toBe(true);
+  });
+  it("gescheiterter Nachrücker (eigene Abbuchungszeile): nein", async () => {
+    const { g, id } = await wartender();
+    await db.insert(paymentCharges).values({ matchId: g.match.id, userId: id, amountCents: 800, status: "failed", failureCode: "card_declined", idempotencyKey: nid("charge_sb_f") });
+    expect(await canMoveUp(g.match.id, id)).toBe(false);
+  });
+  it("abgerechnet, Absage angefordert oder Anstoß erreicht: nein", async () => {
+    for (const set of [{ settledAt: new Date() }, { cancelRequestedAt: new Date() }, { startsAt: new Date(Date.now() - MIN) }]) {
+      const { g, id } = await wartender();
+      await db.update(matches).set(set).where(eq(matches.id, g.match.id));
+      expect(await canMoveUp(g.match.id, id)).toBe(false);
+    }
   });
 });
