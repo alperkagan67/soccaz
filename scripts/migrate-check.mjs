@@ -5,6 +5,7 @@
 //     Ist die letzte Migration die Auflösung der Teilrollen ("teilrollen" im Namen), wird geprüft: die drei Teilrollen sind player, je Konto steht ein Protokolleintrag (user.role, actor_id leer, Grund in after), andere Rollen sind unverändert.
 // Danach werden die Strukturen der letzten Migration geprüft (Spalte is_owner, Teilindex users_one_owner, CHECK users_owner_is_admin) und die Datenbanken gelöscht.
 // Es werden nur lokale Server zugelassen (wie die Integrationstests); die Wegwerf-Datenbanken heißen soccaz_migcheck_*.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";

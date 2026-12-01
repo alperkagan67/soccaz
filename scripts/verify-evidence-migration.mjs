@@ -4,6 +4,8 @@
 // Turniere bereinigt (+ audit_log), Altklartext in evidence_legacy_plaintext, Einstellungen/Schalter, genau eine Funktion je Name.
 // Mit --write-golden schreibt der Lauf (Stand 0053!) die Golden-Vektoren der Version 1 nach tests/fixtures/evidence-golden-v1.json (feste Literale, nicht zirkulaer).
 // Aufruf: node scripts/verify-evidence-migration.mjs [--write-golden]    (DATABASE_URL aus .env.local, wird nur im Prozess umgeschrieben und nie ausgegeben; lokale DB Pflicht)
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { spawnSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -48,7 +50,7 @@ try {
         const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1 });
         await migrate(drizzle(pool), { migrationsFolder: ${JSON.stringify(folder)} });
         await pool.end();
-      }).catch((e) => { console.error(e); process.exit(1); });`], { env: { ...process.env, DATABASE_URL: testUrl.toString() }, encoding: "utf8" });
+      }).catch((e) => { console.error("Abfrage fehlgeschlagen:", e?.code ?? e?.name); process.exit(1); });`], { env: { ...process.env, DATABASE_URL: testUrl.toString() }, encoding: "utf8" });
   const m1 = runMigrate(tmp);
   if (m1.status !== 0) throw new Error("Migration bis 0053 fehlgeschlagen: " + (m1.stderr || "").slice(0, 400));
 
@@ -144,7 +146,7 @@ try {
   check(ev[0].n >= 0, "evidence_reconcile() laeuft");
   await db2.end();
 } catch (e) {
-  console.error("FEHLER:", e instanceof Error ? e.message : e);
+  console.error("FEHLER:", sichereFehlerzeile(e));
   exitCode = 1;
 } finally {
   await admin.query(`drop database if exists "${name}" with (force)`);
