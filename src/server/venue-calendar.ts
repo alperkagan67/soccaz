@@ -5,6 +5,7 @@ import { audit } from "./audit";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
 import { hasVenueAccess } from "./venue-access-rules";
+import { venueHasBookings } from "./venue-availability";
 
 // Pflege des Hallen-Kalenders (Vertrag 011 AC-12): Öffnungszeiten und Sperrzeiten. Jede Funktion prüft den Zugang aus der Datenbank innerhalb derselben Transaktion;
 // eine fremde und eine nicht vorhandene Halle geben dieselbe Meldung.
@@ -53,6 +54,8 @@ export async function addClosure(userId: string, venueId: string, startsAt: Date
   if (endsAt.getTime() - startsAt.getTime() > MAX_DAUER_MS) throw new DomainError("Eine Sperrzeit dauert höchstens ein Jahr.");
   return db.transaction(async (tx) => {
     await eigeneHalle(tx, venueId, userId);
+    // AC-12: auf eine schon gebuchte oder angefragte Zeit gibt es keine Sperre (bereits vergangene Zeit zählt nicht)
+    if (await venueHasBookings(venueId, startsAt > now ? startsAt : now, endsAt, tx)) throw new DomainError("In dieser Zeit gibt es schon eine Buchung oder Anfrage. Bitte klärt sie zuerst mit den Teams.");
     const offen = await tx.select({ id: venueClosures.id }).from(venueClosures).where(and(eq(venueClosures.venueId, venueId), gt(venueClosures.endsAt, now)));
     if (offen.length >= MAX_SPERREN) throw new DomainError("Es sind schon sehr viele Sperrzeiten eingetragen. Bitte entferne zuerst alte Einträge.");
     const [row] = await tx.insert(venueClosures).values({ venueId, startsAt, endsAt }).returning({ id: venueClosures.id });

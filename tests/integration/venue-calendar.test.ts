@@ -1,10 +1,10 @@
 import { and, asc, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { auditLog, users } from "@/db/schema";
+import { auditLog, matches, users } from "@/db/schema";
 import { venueAccess, venueClosures, venueOpeningHours, venues } from "@/db/schema-finance";
 import { addClosure, KEIN_ZUGANG, removeClosure, setOpeningHours, venueCalendar } from "@/server/venue-calendar";
-import { cleanup, grantVenueAccess, makeUser } from "./helpers";
+import { cleanup, grantVenueAccess, makeMatch, makeUser } from "./helpers";
 
 let seq = 0;
 const halle = async () => (await db.insert(venues).values({ name: `E2E Kal ${++seq}-${Math.random().toString(36).slice(2, 6)}`, city: "Kalenderort", source: "manual" }).returning())[0];
@@ -81,6 +81,20 @@ describe("Sperrzeiten", () => {
       await expect(addClosure(u.id, v.id, t(a), t(b), NOW), `${a} bis ${b}`).rejects.toThrow();
     }
     expect(await sperren(v.id)).toEqual([]);
+  });
+});
+
+describe("Sperre auf gebuchte Zeit (AC-12)", () => {
+  it("auf ein Spiel mit Halle wird abgelehnt, daneben und auf ein abgesagtes erlaubt", async () => {
+    const { v, u } = await betreiber();
+    const g = await makeMatch({ ledgerModel: "legacy" });
+    await db.update(matches).set({ venueId: v.id, startsAt: t("2027-04-02T18:00:00Z"), durationMin: 60 }).where(eq(matches.id, g.match.id));
+    await expect(addClosure(u.id, v.id, t("2027-04-02T17:30:00Z"), t("2027-04-02T18:30:00Z"), NOW)).rejects.toThrow(/Buchung oder Anfrage/);
+    await expect(addClosure(u.id, v.id, t("2027-04-01T00:00:00Z"), t("2027-04-10T00:00:00Z"), NOW)).rejects.toThrow(/Buchung oder Anfrage/);
+    await addClosure(u.id, v.id, t("2027-04-02T19:00:00Z"), t("2027-04-02T20:00:00Z"), NOW); // direkt danach: frei
+    await db.update(matches).set({ status: "cancelled" }).where(eq(matches.id, g.match.id));
+    await addClosure(u.id, v.id, t("2027-04-02T17:30:00Z"), t("2027-04-02T18:30:00Z"), NOW);
+    expect(await sperren(v.id)).toHaveLength(2);
   });
 });
 
