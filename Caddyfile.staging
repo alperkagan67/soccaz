@@ -3,6 +3,7 @@
 # fehlt eine der Variablen, verweigert schon docker compose (siehe docker-compose.staging.yml), und Caddy lehnt eine leere Angabe ebenfalls ab. Staging startet nie offen.
 # Protokolle ohne Token: Es gibt KEIN Zugriffsprotokoll (keine log-Anweisung im Seitenblock; nie ohne diesen Filter einschalten). Fehlermeldungen des Standard-Protokolls (z. B. 502, App nicht erreichbar)
 # enthielten sonst die volle Adresse (/einladung/<token>, /spiel/<token>, ?t=, ?next=, ?code=) und Köpfe wie Referer: diese Felder werden gelöscht.
+# Eine Änderung an dieser Datei wirkt erst nach: docker compose up -d --force-recreate caddy (Staging: sh scripts/staging-compose.sh up -d --force-recreate caddy).
 {
 	log default {
 		format filter {

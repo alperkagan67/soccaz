@@ -84,9 +84,10 @@ Eine Cookie-Banner-Komponente gibt es im Code **nicht**; die Datenschutzseite sa
 ## 10. Server-Protokolle und IP-Adressen
 | Quelle | Inhalt | Wie lange | Wo |
 |---|---|---|---|
-| Anwendungs-Fehlerprotokoll (`onRequestError`, `src/instrumentation.ts:43-60`) | JSON auf der Standardausgabe: Meldung, Digest, **Pfad**, Methode, Route, Typ; kein Query-String-Filter (**NICHT GEREGELT**) | Docker-Protokolle begrenzt auf 3 Dateien à 10 MB (Runbook 1f) | Server (Hetzner) |
-| Webserver Caddy | in `Caddyfile`/`Caddyfile.staging` **keine** `log`-Direktive: kein konfiguriertes Zugriffsprotokoll (Verhalten laut Caddy-Doku: **zu prüfen**) | – | Server |
-| IP-Adresse | **nirgends** im Anwendungscode gespeichert oder geloggt (kein Treffer für `x-forwarded-for`/`remoteAddress`; `audit_log` ohne IP-Spalte); Hetzner-Netz-/Firewall-Protokolle: **zu prüfen** | – | – |
+| Anwendungs-Fehlerprotokoll (`onRequestError`, `src/instrumentation.ts:43-60`) | JSON auf der Standardausgabe: Meldung, Digest, **Pfad**, Methode, Route, Typ; kein Query-String-Filter (**NICHT GEREGELT**) | Docker-Protokolle je Dienst begrenzt auf 3 Dateien à 10 MB (`docker-compose.yml`, Runbook 1f) | Server (Hetzner) |
+| Webserver Caddy | kein Zugriffsprotokoll (keine `log`-Direktive im Seitenblock); Fehlerprotokoll ohne Adresse, Anfrage- und Antwort-Köpfe (`Caddyfile`, `Caddyfile.staging`); Methode, Host und IP-Adresse der Anfrage stehen darin | wie oben | Server |
+| Datenbank (Postgres) | Fehlermeldungen ohne Detailzeile und ohne Anweisung (`docker-compose.yml`, Dienst `db`); eine Meldung kann im Einzelfall einen Wert enthalten | wie oben | Server |
+| IP-Adresse | **nirgends** im Anwendungscode gespeichert oder geloggt (kein Treffer für `x-forwarded-for`/`remoteAddress`; `audit_log` ohne IP-Spalte); im Fehlerprotokoll von Caddy steht sie (Zeile oben); Hetzner-Netz-/Firewall-Protokolle: **zu prüfen** | – | – |
 | Sentry (nur wenn `SENTRY_DSN` gesetzt) | Fehlertext, Route, Digest; `sendDefaultPii: false`, `tracesSampleRate 0`; ein Filter für personenbezogene Inhalte der Fehlermeldung: **NICHT GEREGELT**; nur serverseitig, kein Sentry im Browser | **zu prüfen** (Dienstleister) | Sentry |
 | Ratenbegrenzung | je Nutzer (Sperren in der Datenbank), **nicht** je IP | – | Postgres |
 

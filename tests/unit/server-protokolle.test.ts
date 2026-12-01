@@ -17,6 +17,7 @@ describe("Postgres-Protokoll", () => {
     "log_parameter_max_length_on_error=0",
     "log_statement=none",
     "log_min_duration_statement=-1",
+    "log_line_prefix=%m [%p] %e ", // Fehlerkennung (SQLSTATE) je Zeile: Fehlersuche ohne Details
   ])("Dienst db startet mit -c %s", (einstellung) => {
     expect(db).toContain(`"-c", "${einstellung}"`);
   });
@@ -38,6 +39,30 @@ describe.each(["Caddyfile", "Caddyfile.staging"])("%s", (datei) => {
     expect(c.slice(global.length)).not.toMatch(/^\s*(log|log_append)\b/m);
     expect(c).not.toContain("log_credentials");
     expect(c).not.toMatch(/^\s*debug\b/m);
+  });
+});
+
+describe("Protokoll-Begrenzung (Docker)", () => {
+  const compose = ohneKommentare(src("docker-compose.yml"));
+  const dienste = compose.slice(compose.indexOf("\nservices:\n"), compose.indexOf("\nvolumes:\n"));
+  const namen = [...dienste.matchAll(/^ {2}([a-z][a-z0-9_-]*):$/gm)].map((m) => m[1]);
+  it("höchstens 3 Dateien zu 10 MB je Dienst", () => {
+    expect(compose).toMatch(/x-protokoll: &protokoll\s+driver: json-file\s+options:\s+max-size: "10m"\s+max-file: "3"/);
+  });
+  it("jeder Dienst nutzt die Begrenzung (auch ein neu dazukommender); das Staging-Override ändert sie nicht", () => {
+    expect(namen).toEqual(["db", "migrate", "app", "caddy", "backup", "uptime"]);
+    expect(dienste.match(/^ {4}logging: \*protokoll$/gm)).toHaveLength(namen.length);
+    expect(src("docker-compose.staging.yml")).not.toContain("logging");
+  });
+});
+
+describe("Ausrollen", () => {
+  it("Update-Anleitung und beide Caddyfiles nennen das Neu-Erstellen von Caddy (sonst bleibt der Filter bei laufenden Stacks aus)", () => {
+    const betrieb = src("docs/BETRIEB.md");
+    const update = betrieb.slice(betrieb.indexOf("## Update"), betrieb.indexOf("## Sicherung und Wiederherstellung"));
+    expect(update).toMatch(/docker compose up -d --build\ndocker compose up -d --force-recreate caddy\n/);
+    expect(update).toContain("scripts/staging-compose.sh");
+    for (const f of ["Caddyfile", "Caddyfile.staging"]) expect(src(f), f).toContain("docker compose up -d --force-recreate caddy");
   });
 });
 

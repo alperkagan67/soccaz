@@ -62,9 +62,12 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 ```
 git pull
 docker compose up -d --build
+docker compose up -d --force-recreate caddy
 ```
 
-Rückgängig: `git checkout <vorheriger-commit>` und erneut `docker compose up -d --build`. Datenbankänderungen sind nur vorwärts, deshalb vorher sichern.
+Die dritte Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Auf Staging statt `docker compose` immer `sh scripts/staging-compose.sh`. Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
+
+Rückgängig: `git checkout <vorheriger-commit>` und erneut `docker compose up -d --build` und `docker compose up -d --force-recreate caddy`. Datenbankänderungen sind nur vorwärts, deshalb vorher sichern.
 
 ## Sicherung und Wiederherstellung
 
