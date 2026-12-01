@@ -42,6 +42,8 @@ import { zahlungenAus } from "@/server/zahlungen-aus";
 import { TIEBREAK_REGEL } from "@/lib/tiebreak-regeln";
 import { tieBreakHinweis } from "@/lib/turnier-grenzen";
 import { KontoHinweis, kontoSatz } from "@/components/KontoHinweis";
+import { getLocale } from "@/server/locale";
+import { NoTeamHint } from "./NoTeamHint";
 
 export const metadata: Metadata = { title: "Turnier", robots: { index: false } };
 
@@ -146,10 +148,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       {venueOptions && <TournamentVenuePick tournamentId={t.id} options={venueOptions} declinedCode={declined && declinedCode ? DECLINE_LABELS[declinedCode] : null} />}
       {v && v.registerableTeams.length > 0 && !data.deadlinePassed && <RegisterForm tournamentId={t.id} teams={v.registerableTeams} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} />}
       {v && data.registrationOpen && !v.isOrganizer && !v.captainTeamId && !v.myTeamId && v.registerableTeams.length === 0 && v.joinableTeamIds.length === 0 && (
-        <section className="card space-y-2" data-testid="no-team-hint">
-          <p className="text-sm">Du hast kein Team, das sich anmelden kann. Gründe ein Team, danach kommst du direkt hierher zurück und meldest es an.</p>
-          <Link href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} className="btn btn-primary w-full">Team gründen</Link>
-        </section>
+        <NoTeamHint locale={await getLocale()} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} />
       )}
 
       {(inRegistration || inPayment) && free && (

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { setupLobby } from "./flows";
 import { closeContexts, newUser, run } from "./helpers";
-import { query } from "./helpers-db";
+import { query, setPlatformSetting } from "./helpers-db";
 
 // 013 M3 PR 4: „Meine Spiele“ (/app): Dein Stand mit der einen Hauptaktion, Fehlerzustand der eigenen Abbuchung, Gruppen nach Spielart mit Zustandswort, Handy 390 px (AC-3: Touch >= 44 px, kein Scrollen), AC-5 (Test-IDs).
 test.describe.configure({ mode: "serial" });
@@ -61,12 +61,22 @@ test("Fehlgeschlagene Abbuchung: nur die Person selbst sieht den Fehlerzustand m
   const { a, b, matchId } = await setupLobby(browser, "m3f");
   const idA = await userIdOf(`m3fa-${run}@test.local`);
   await query("insert into match_participants (match_id, user_id, team_id, card_status) values ($1, $2, (select home_team_id from matches where id = $1), 'failed') on conflict (match_id, user_id) do update set card_status = 'failed'", [matchId, idA]);
+  // Zahlungen AUS (Standard): keine Zahlungsaussage auf /app, auch nicht zu einer alten Abbuchung
   await a.goto("/app");
-  const fehler = a.getByTestId("charge-failed-self");
-  await expect(fehler).toBeVisible();
-  await expect(fehler.getByRole("alert")).toContainText("Abbuchung fehlgeschlagen");
-  await expect(fehler.getByRole("link", { name: "Karte in der Lobby ändern" })).toHaveAttribute("href", `/lobby/${matchId}`);
-  // Dritte (der andere Captain) sehen den Fehlerzustand von A nicht
-  await b.goto("/app");
-  await expect(b.getByTestId("charge-failed-self")).toHaveCount(0);
+  await expect(a.getByTestId("my-matches")).toBeVisible();
+  await expect(a.getByTestId("charge-failed-self")).toHaveCount(0);
+  await setPlatformSetting("payments_enabled", true);
+  try {
+    await a.goto("/app");
+    const fehler = a.getByTestId("charge-failed-self");
+    await expect(fehler).toBeVisible();
+    await expect(fehler.getByRole("alert")).toContainText("Abbuchung fehlgeschlagen");
+    await expect(fehler.getByRole("link", { name: "Karte in der Lobby ändern" })).toHaveAttribute("href", `/lobby/${matchId}`);
+    // Dritte (der andere Captain) sehen den Fehlerzustand von A nicht
+    await b.goto("/app");
+    await expect(b.getByTestId("my-matches")).toBeVisible();
+    await expect(b.getByTestId("charge-failed-self")).toHaveCount(0);
+  } finally {
+    await setPlatformSetting("payments_enabled", false); // Standard der Umgebung wiederherstellen
+  }
 });
