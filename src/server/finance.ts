@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { berlinMonthRange } from "@/lib/time";
 import { UNMATCHED_THRESHOLD, unmatchedAlertData } from "./payments/unmatched";
 import { frozenStage, frozenTournaments } from "./tournaments";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
@@ -112,17 +113,15 @@ export async function getRefundAlerts(now: Date = new Date()) {
 
 export type Period = { from: Date; to: Date };
 
-/** "2026-11" -> Anfang und Ende des Monats (UTC). */
+/** "2026-11" -> Anfang und Ende des Berliner Kalendermonats als UTC-Zeitpunkte (Backlog 267). Nicht darstellbare Jahre ergeben null. */
 export function monthPeriod(month: string): Period | null {
-  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
-  if (!m) return null;
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  return { from: new Date(Date.UTC(y, mo - 1, 1)), to: new Date(Date.UTC(y, mo, 1)) };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null; // berlinMonthRange nähme sonst still den aktuellen Monat
+  const { from, to } = berlinMonthRange(month);
+  return from && to ? { from, to } : null;
 }
 
 export function currentMonth(now = new Date()): string {
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  return berlinMonthRange(undefined, now).month;
 }
 
 export async function overview(period: Period) {
