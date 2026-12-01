@@ -7,6 +7,7 @@
       "spieler-profil-gast.spec.ts",
       "community2.spec.ts",
       "kommentar-namen.spec.ts",
+      "halle-ablehnen.spec.ts",
       "halle-uebersicht.spec.ts",
       "halle-onboarding.spec.ts",
       "kontrast-390.spec.ts",
