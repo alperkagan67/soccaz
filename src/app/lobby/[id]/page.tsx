@@ -27,7 +27,7 @@ import { graceText } from "@/lib/grace";
 import { lobbySicht, personRef } from "@/lib/lobby-namen";
 import { lobbyStand, mainTermOption } from "@/lib/lobby-stand";
 import { istZahlungspflichtig, preisZustand } from "@/lib/zahlungspflicht";
-import { lobbyFehlerFall } from "@/lib/lobby-fehler";
+import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
@@ -107,8 +107,10 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const coverAmounts = coverPost !== null ? { own: formatEuro(coverPost), target: formatEuro(coverPost), total: formatEuro(coverPost * 2), estimated: !finalDone } : null;
   const coverMandate = translate(DEFAULT_LOCALE, "cover.mandate.v1.entwurf"); // Entwurf, Rechtstext durch Anwalt
   const seatName = (id: string) => participants.find((p) => p.userId === id)?.name ?? "Mitspieler";
-  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten
-  if (finalDone && match.status !== "cancelled" && user && (v.participant || v.membershipTeamId || v.platformAdmin)) redirect(`/lobby/${match.id}/uebersicht`);
+  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist oder ein Wartender noch keine Karte hat
+  const zurUebersicht = finalDone && match.status !== "cancelled" && Boolean(user && (v.participant || v.membershipTeamId || v.platformAdmin));
+  const wartetOhneKarte = cardOn && Boolean(v.participant && !v.participant.teamId) && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = STATUS[match.status] ?? STATUS.lobby;
   const scheduling = await getScheduling(match);
@@ -239,6 +241,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           Spielstärke: {match.homeName} Elo {strength[match.homeId].elo}, {match.awayName} Elo {strength[match.awayId].elo} · Siegchance {winChanceHome} % zu {100 - winChanceHome} %
         </p>}
       </header>
+
+      {zurUebersicht && <Link href={`/lobby/${match.id}/uebersicht`} className="btn btn-ghost w-full sm:w-auto" data-testid="to-overview">Zur Spielübersicht</Link>}
 
       <section className="card space-y-2" aria-label="Dein Stand" data-testid="lobby-stand" data-aktion={stand.aktion ?? "keine"}>
         <h2 className="font-semibold">Dein Stand</h2>

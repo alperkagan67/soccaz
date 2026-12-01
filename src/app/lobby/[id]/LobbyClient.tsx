@@ -139,7 +139,19 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
               )}
             </>
           ) : (
-            <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Team-Admin.</p>
+            <>
+              <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Team-Admin.</p>
+              {/* Warteliste (AC-8): nachrücken kann nur, wer eine Karte hinterlegt hat. ENTWURF, Rechtsprüfung wie die übrigen Bezahltexte. */}
+              {payable && card && !card.ready && (
+                <>
+                  <p className="text-sm text-muted" data-testid="waitlist-card-hint">
+                    Mit hinterlegter Karte kannst du nachrücken, wenn ein Platz frei wird. Abgebucht wird erst, wenn du einen Platz bekommst.
+                  </p>
+                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet />
+                </>
+              )}
+              {payable && card?.ready && <p className="text-sm text-accent-fg" data-testid="card-ready-text">Deine Karte ist hinterlegt. Du kannst nachrücken.</p>}
+            </>
           )}
           <button className={`btn btn-ghost w-full ${busy}`} disabled={pending} onClick={() => confirm("Wirklich abmelden?") && run(() => leaveLobbyAction(matchId))}>
             Abmelden
