@@ -7,6 +7,8 @@ KEEP_DAYS="${KEEP_DAYS:-14}"
 BACKUP_HOUR="${BACKUP_HOUR:-03}"
 BACKUP_MINUTE="${BACKUP_MINUTE:-30}"
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
+# Ablage des UNGEPACKTEN Dumps (Personendaten): im Container, nie im gespiegelten Ordner
+DUMP_TMP="${DUMP_TMP:-/tmp}"
 # Untergrenze für den UNGEPACKTEN Dump: schon das leere Schema ist ein Vielfaches davon
 MIN_DUMP_BYTES="${MIN_DUMP_BYTES:-10000}"
 
@@ -16,26 +18,41 @@ select json_build_object('format', 1, 'at', to_char(now() at time zone 'utc', 'Y
 SQL
 )"
 
+# Zwischendateien des laufenden Dumps: auch bei Abbruch (Signal, Container-Stopp) weg; ein Manifest ohne Sicherung ebenso
+raw="" tmp="" out="" manifest=""
+aufraeumen() {
+  if [ -n "$manifest" ]; then
+    rm -f "$raw" "$tmp" "$manifest.part"
+    [ -e "$out" ] || rm -f "$manifest"
+  fi
+}
+trap aufraeumen EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
+
 # Ein Fehlschlag hinterlässt NICHTS: keine socaz-*-Datei (der Offsite-Lauf würde sie spiegeln, die Wiederherstellung sie für die neueste halten) und kein Manifest.
 abbruch() {
   echo "[backup] FEHLGESCHLAGEN: $1 (keine Sicherung gespeichert, alte Sicherungen bleiben)" >&2
-  rm -f "$raw" "$tmp" "$manifest" "$manifest.part"
+  aufraeumen # in der Schleife endet das Skript nicht, der EXIT-trap griffe dort erst viel später
   return 1
 }
 
 # Jeder Schritt wird ausdrücklich geprüft: in "do_backup || ..." wirkt "set -e" nicht.
 do_backup() {
   stamp="$(date -u +%Y%m%d-%H%M%S)"
-  raw="$BACKUP_DIR/.socaz-$stamp.sql.part"
-  tmp="$BACKUP_DIR/.socaz-$stamp.sql.gz.part"
+  raw="$DUMP_TMP/.socaz-$stamp-$$.sql.part"
+  tmp="$BACKUP_DIR/.socaz-$stamp-$$.sql.gz.part"
   out="$BACKUP_DIR/socaz-$stamp.sql.gz"
   manifest="$BACKUP_DIR/socaz-$stamp.manifest.json"
   # Reste eines hart abgebrochenen Laufs (älter als 2 Stunden; ein gerade laufender Dump bleibt)
   find "$BACKUP_DIR" -maxdepth 1 \( -name '.socaz-*.part' -o -name 'socaz-*.manifest.json.part' \) -mmin +120 -delete
+  find "$DUMP_TMP" -maxdepth 1 -name '.socaz-*.sql.part' -mmin +120 -delete
   # Manifest VOR der Sicherung: Buchungen und Beweiskette wachsen nur, nach dem Restore dürfen sie also nicht kleiner sein. Ein Fehler hier lässt die Sicherung nicht scheitern.
   if psql -X -At -v ON_ERROR_STOP=1 -c "$MANIFEST_SQL" > "$manifest.part" 2>/dev/null; then mv "$manifest.part" "$manifest"; else rm -f "$manifest.part"; echo "[backup] Manifest fehlgeschlagen (die Sicherung selbst läuft weiter)"; fi
   # Erst in eine Datei, dann packen: in einer Pipe meldet sh nur den Status von gzip, ein gescheiterter pg_dump sähe wie eine Sicherung aus.
-  pg_dump --no-owner --clean --if-exists > "$raw" || { abbruch "pg_dump ist fehlgeschlagen (Exit $?)"; return 1; }
+  # umask nur in der Subshell: der Rohdump gehört nur dem Besitzer, die fertige Sicherung bleibt für den Spiegel-Auftrag lesbar
+  ( umask 077; exec pg_dump --no-owner --clean --if-exists > "$raw" ) || { abbruch "pg_dump ist fehlgeschlagen (Exit $?)"; return 1; }
   size="$(wc -c < "$raw" | tr -d ' ')"
   [ "$size" -ge "$MIN_DUMP_BYTES" ] || { abbruch "Dump zu klein ($size Bytes, mindestens $MIN_DUMP_BYTES)"; return 1; }
   # Schlusszeile von pg_dump (neuere Versionen schreiben danach noch eine unrestrict-Zeile, darum die letzten 20 Zeilen)
@@ -46,8 +63,8 @@ do_backup() {
   rm -f "$raw"
   echo "[backup] $out ($(wc -c < "$out" | tr -d ' ') Bytes)"
   # Aufräumen NUR nach einer guten neuen Sicherung: bei Fehlschlägen wird nie etwas Altes gelöscht
-  find "$BACKUP_DIR" -name 'socaz-*.sql.gz' -mtime "+$KEEP_DAYS" -delete
-  find "$BACKUP_DIR" -name 'socaz-*.manifest.json' -mtime "+$KEEP_DAYS" -delete
+  find "$BACKUP_DIR" -name 'socaz-*.sql.gz' -mtime "+$KEEP_DAYS" -delete || echo "[backup] WARNUNG: Aufraeumen alter Sicherungen fehlgeschlagen" >&2
+  find "$BACKUP_DIR" -name 'socaz-*.manifest.json' -mtime "+$KEEP_DAYS" -delete || echo "[backup] WARNUNG: Aufraeumen alter Sicherungen fehlgeschlagen" >&2
 }
 
 if [ "${1:-}" = "once" ]; then

@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
@@ -17,27 +17,34 @@ afterEach(() => {
 const KOMPLETT = `i=0; while [ $i -lt 400 ]; do echo "INSERT INTO beispiel VALUES ($i, 'abcdefghijklmnopqrstuvwxyz');"; i=$((i+1)); done
 printf -- '--\\n-- PostgreSQL database dump complete\\n--\\n\\n\\\\unrestrict abc\\n\\n'`;
 
-function lauf(pgDump: string, env: Record<string, string> = {}, vorher: (backups: string) => void = () => {}) {
+function lauf(pgDump: string, env: Record<string, string> = {}, vorher: (backups: string, zwischen: string) => void = () => {}, modus: "once" | "schleife" = "once") {
   const root = mkdtempSync(path.join(tmpdir(), "backup-loop-"));
   dirs.push(root);
   const bin = path.join(root, "bin");
   const backups = path.join(root, "backups");
   mkdirSync(bin);
   mkdirSync(backups);
+  const zwischen = path.join(root, "tmp"); // Ablage des ungepackten Dumps: ausserhalb des gespiegelten Ordners
+  mkdirSync(zwischen);
   const stub = (name: string, body: string) => {
     writeFileSync(path.join(bin, name), `#!/bin/sh\n${body}\n`);
     chmodSync(path.join(bin, name), 0o755);
   };
   stub("pg_dump", pgDump);
   stub("psql", `echo '{"format":1}'`);
-  vorher(backups);
+  if (modus === "schleife") {
+    // genau ein Durchlauf: die Uhr steht auf der Sicherungszeit, das erste sleep danach beendet das Skript hart (ohne EXIT-trap)
+    stub("date", 'case "$2" in +%H) echo 03 ;; +%M) echo 30 ;; *) exec /bin/date "$@" ;; esac');
+    stub("sleep", "kill -9 $PPID");
+  }
+  vorher(backups, zwischen);
   // PATH erst in der Shell setzen (unter Windows wandelt cd+pwd den Pfad um)
-  const r = spawnSync("sh", ["-c", 'PATH="$(cd "$1" && pwd):/usr/bin:/bin:$PATH"; export PATH; BACKUP_DIR="$(cd "$2" && pwd)"; export BACKUP_DIR; exec sh "$3" once', "x", bin, backups, SCRIPT], {
+  const r = spawnSync("sh", ["-c", 'PATH="$(cd "$1" && pwd):/usr/bin:/bin:$PATH"; export PATH; BACKUP_DIR="$(cd "$2" && pwd)"; export BACKUP_DIR; DUMP_TMP="$(cd "$4" && pwd)"; export DUMP_TMP; exec sh "$3" $5', "x", bin, backups, SCRIPT, zwischen, modus === "once" ? "once" : ""], {
     encoding: "utf8",
     env: { ...process.env, ...env },
     timeout: 60_000,
   });
-  return { code: r.status, out: `${r.stdout}${r.stderr}`, files: readdirSync(backups).sort(), backups };
+  return { code: r.status, out: `${r.stdout}${r.stderr}`, files: readdirSync(backups).sort(), backups, zwischen, rest: readdirSync(zwischen).sort() };
 }
 
 const alteSicherung = (backups: string) => {
@@ -84,6 +91,63 @@ describe.skipIf(!hatSh)("backup-loop.sh once", () => {
     expect(r.code, r.out).toBe(0);
     expect(existsSync(path.join(r.backups, ".socaz-20260101-033000.sql.gz.part"))).toBe(false);
     expect(existsSync(path.join(r.backups, ".socaz-gerade-eben.sql.part"))).toBe(true);
+  });
+});
+
+const GEHEIM = "geheim@beispiel.test";
+const ENTWEDER = `i=0; while [ $i -lt 400 ]; do echo "INSERT INTO users VALUES ('${GEHEIM}', $i);"; i=$((i+1)); done`;
+const inhalte = (dir: string) => readdirSync(dir).map((f) => readFileSync(path.join(dir, f), "latin1")).join(String.fromCharCode(10));
+
+describe.skipIf(!hatSh)("backup-loop.sh: ungepackter Dump (Personendaten)", () => {
+  it("harter Abbruch (SIGKILL, kein Aufraeumen moeglich): im gespiegelten Ordner liegt kein Klartext; der gespiegelte Ordner bekommt ihn nie", () => {
+    const r = lauf(`${ENTWEDER}
+kill -9 $PPID`);
+    expect(r.code).not.toBe(0);
+    expect(inhalte(r.backups)).not.toContain(GEHEIM);
+    expect(r.files.filter((f) => f.endsWith(".sql.part") || f.endsWith(".sql.gz"))).toEqual([]);
+    expect(r.rest).toHaveLength(1); // der Rohdump liegt ausserhalb
+    expect(inhalte(r.zwischen)).toContain(GEHEIM);
+  });
+
+  it("Abbruch per Signal: trap raeumt Rohdump, Zwischendatei und Manifest weg", () => {
+    const r = lauf(`${ENTWEDER}
+kill -TERM $PPID`, {}, alteSicherung);
+    expect(r.code, r.out).not.toBe(0);
+    expect(r.rest).toEqual([]);
+    expect(r.files).toEqual(ALT);
+  });
+
+  it("nach Erfolg und nach Fehlschlag bleibt in der Zwischenablage nichts; alte Reste eines harten Abbruchs werden dort entfernt", () => {
+    const r = lauf(KOMPLETT, {}, (_b, zwischen) => {
+      const rest = path.join(zwischen, ".socaz-20260101-033000-1.sql.part");
+      writeFileSync(rest, "alter Rohdump");
+      const alt = new Date(Date.now() - 5 * 3_600_000);
+      utimesSync(rest, alt, alt);
+    });
+    expect(r.code, r.out).toBe(0);
+    expect(r.rest).toEqual([]);
+    expect(lauf(`${ENTWEDER}
+exit 1`).rest).toEqual([]);
+  });
+
+  it.skipIf(process.platform === "win32")("Rechte: Rohdump nur fuer den Besitzer, die fertige Sicherung bleibt fuer den Spiegel-Auftrag lesbar", () => {
+    const r = lauf(`stat -L -c 'rechte=%a' /proc/$$/fd/1 >&2
+${KOMPLETT}`);
+    expect(r.code, r.out).toBe(0);
+    expect(r.out).toContain("rechte=600");
+    const dump = r.files.find((f) => f.endsWith(".sql.gz"))!;
+    expect(statSync(path.join(r.backups, dump)).mode & 0o044).toBe(0o044);
+  });
+});
+
+describe.skipIf(!hatSh)("backup-loop.sh: Fehlschlag in der Schleife", () => {
+  it("auch ohne Skriptende bleibt nichts liegen (keine Sicherung, kein Manifest, kein Rohdump); alte Sicherung bleibt", () => {
+    const r = lauf(`${ENTWEDER}
+exit 1`, {}, alteSicherung, "schleife");
+    expect(r.out).toContain("[backup] FEHLGESCHLAGEN: pg_dump ist fehlgeschlagen (Exit 1)");
+    expect(r.out).toContain("[backup] naechster Versuch morgen");
+    expect(r.files).toEqual(ALT);
+    expect(r.rest).toEqual([]);
   });
 });
 
