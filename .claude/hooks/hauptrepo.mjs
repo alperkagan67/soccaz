@@ -58,7 +58,10 @@ function parse(s, ps) {
     while (i < len) {
       const c = s[i];
       const n = s[i + 1];
-      if (ps && c === "@" && (n === "'" || n === '"') && /^\r?\n/.test(s.slice(i + 2, i + 4))) {
+      if (ps && c === "<" && n === "#") {
+        const end = s.indexOf("#>", i + 2);
+        i = end < 0 ? len : end + 2;
+      } else if (ps && c === "@" && (n === "'" || n === '"') && /^\r?\n/.test(s.slice(i + 2, i + 4))) {
         // Here-String: reiner Text
         const end = s.indexOf("\n" + n + "@", i + 2);
         i = end < 0 ? len : end + 3;
@@ -114,7 +117,8 @@ function parse(s, ps) {
       } else if (c === "#" && word === null) {
         while (i < len && s[i] !== "\n") i++;
       } else if (c === "\n") {
-        endCmd(";");
+        endWord();
+        endCmd(!words.length && ["&&", "||", "|"].includes(out[out.length - 1]?.op) ? undefined : ";");
         i++;
         for (const p of pending) {
           // Ohne Schlusszeile (auch "(( 1 << 2 ))") werden die Folgezeilen weiter als Befehle geprueft
@@ -227,6 +231,10 @@ function inMain(dir, root) {
   }
 }
 
+const MAX_DIRS = 32;
+/** Zu viele Moeglichkeiten: als unsicher behandeln, also den Hauptordner annehmen. */
+const begrenzt = (dirs, root) => (dirs.size > MAX_DIRS ? new Set([root]) : dirs);
+
 /** Moegliche Verzeichnisse nach einem cd: gelingt es sicher, nur das Ziel; sonst altes und neues. */
 function changeDir(dirs, target) {
   const out = new Set();
@@ -299,7 +307,14 @@ function checkDrizzle(args, dirs, root) {
 }
 
 function checkScript(args, dirs, root) {
-  if (args.includes("--check")) return null; // nur Syntaxpruefung
+  // "node --check <skript>" prueft nur die Syntax; nach dem Skriptnamen gehoert der Schalter dem Skript und schaltet nichts ab
+  const script = args.findIndex((a) => !a.startsWith("-"));
+  if (args.slice(0, script < 0 ? args.length : script).some((a) => a === "--check" || a === "-c")) return null;
+  const run = args.findIndex((a) => a === "--run" || a.startsWith("--run="));
+  if (run >= 0) {
+    const name = args[run] === "--run" ? args[run + 1] : args[run].slice(6);
+    return /^db:(migrate|push)$|seed/i.test(name ?? "") && [...dirs].some((d) => inMain(d, root)) ? `Skript ${name} (Datenbank). ${HINT}` : null;
+  }
   const drizzle = args.findIndex((a) => /(^|[\\/])drizzle-kit([\\/]|$)/.test(a));
   if (drizzle >= 0) return checkDrizzle(args.slice(drizzle + 1), dirs, root);
   for (const a of args) {
@@ -312,6 +327,17 @@ function checkScript(args, dirs, root) {
   return null;
 }
 
+/** "-c <text>" / "--call=<text>" bei npm exec und npx: der Text laeuft in einer Shell. */
+function shellCall(args) {
+  for (let k = 0; k < args.length; k++) {
+    const a = args[k];
+    if (a === "-c" || a === "--call") return args[k + 1] ?? "";
+    if (a.startsWith("--call=")) return a.slice(7);
+    if (!a.startsWith("-")) return undefined;
+  }
+  return undefined;
+}
+
 function checkPackageManager(name, args, dirs, root) {
   let at = dirs;
   const rest = [];
@@ -319,13 +345,17 @@ function checkPackageManager(name, args, dirs, root) {
     const a = args[k];
     if (a === "--prefix" || a === "--dir" || a === "--cwd" || (a === "-C" && rest.length === 0)) at = apply(at, args[++k]);
     else if (/^--(prefix|dir|cwd)=/.test(a)) at = apply(at, a.slice(a.indexOf("=") + 1));
-    else if (a === "--loglevel" || a === "--workspace" || a === "-w") k++;
+    else if (a === "--loglevel" || (name === "npm" && (a === "--workspace" || a === "-w"))) k++;
     else if (a === "--") continue;
     else if (a.startsWith("-") && rest.length === 0) continue;
     else rest.push(a);
   }
   const [first, ...more] = rest;
   if (first === undefined) return null;
+  if (first === "exec" || first === "x" || first === "dlx") {
+    const call = shellCall(more);
+    if (call !== undefined) return run(call, false, new Set(at), root, 1);
+  }
   if (first === "exec" || first === "x" || first === "dlx") return checkWords(more.filter((a) => a !== "--"), "", { dirs: at, root, ps: false, depth: 1 });
   if (baseName(first) === "drizzle-kit") return checkDrizzle(more, at, root);
   const isRun = ["run", "run-script", "rum", "urn"].includes(first);
@@ -375,8 +405,10 @@ function checkWords(words, heredoc, ctx) {
 
   if (name === "git") return checkGit(args, dirs, root);
   if (name === "start-process" || name === "saps" || name === "start") {
-    const inner = args.filter((a) => !/^-/.test(a)).flatMap((a) => a.split(/[,\s]+/)).filter(Boolean);
-    return inner.length ? checkWords(inner, "", { ...ctx, depth: depth + 1 }) : null;
+    const at = args.findIndex((a) => /^-wo[a-z]*$/i.test(a));
+    const rest = at < 0 ? args : args.filter((_, i) => i !== at && i !== at + 1);
+    const inner = rest.filter((a) => !/^-/.test(a)).flatMap((a) => a.split(/[,\s]+/)).filter(Boolean);
+    return inner.length ? checkWords(inner, "", { ...ctx, dirs: at < 0 ? dirs : apply(dirs, args[at + 1]), depth: depth + 1 }) : null;
   }
   if (name === "gh") {
     if (args[0] === "-R" || args[0] === "--repo") args.splice(0, 2);
@@ -385,6 +417,8 @@ function checkWords(words, heredoc, ctx) {
   }
   if (name === "npm" || name === "pnpm" || name === "yarn" || name === "bun") return checkPackageManager(name, args, dirs, root);
   if (name === "npx" || name === "bunx") {
+    const call = shellCall(args);
+    if (call !== undefined) return nested(call, false);
     let a = 0;
     while (a < args.length && args[a].startsWith("-")) a += args[a] === "-p" || args[a] === "--package" ? 2 : 1;
     return checkWords(args.slice(a), "", ctx);
@@ -413,7 +447,7 @@ function checkWords(words, heredoc, ctx) {
 
 /** Laeuft die Befehlsfolge ab und verfolgt dabei die moeglichen Arbeitsverzeichnisse. */
 function walk(tokens, start, ctx) {
-  const union = (a, b) => new Set([...a, ...b]);
+  const union = (a, b) => begrenzt(new Set([...a, ...b]), ctx.root);
   let dirs = start;
   let listStart = start;
   let conditional = false;
@@ -456,17 +490,25 @@ function walk(tokens, start, ctx) {
         k++;
       }
       const name = k < words.length ? baseName(words[k]) : "";
-      const next = tokens.slice(t + 1).find((x) => x.op)?.op;
       if (CD.has(name) || name === "cd.." || POPD.has(name)) {
+        let u = t + 1;
+        while (u < tokens.length && !tokens[u].op) u++;
+        const next = tokens[u]?.op;
         if (previous === "&&" || previous === "||") conditional = true;
         if (previous === "|" || next === "|" || next === "&") continue; // eigene Subshell: wirkt nicht weiter
         if (words[k + 1] === "-") [dirs, before] = [before ?? union(dirs, start), dirs];
         else if (POPD.has(name)) dirs = pushed.pop() ?? union(dirs, listStart);
         else {
-          const args = ohneUmleitung(words.slice(k + 1)).filter((a) => !/^(-L|-P|-e|--|\/d|-Path|-LiteralPath|-PassThru)$/i.test(a));
+          const all = ohneUmleitung(words.slice(k + 1));
+          const named = all.findIndex((a) => /^-(path|literalpath|lp|pspath)$/i.test(a));
+          // Parameter mit Wert ueberspringen, sonstige Schalter fallen weg ("-" allein = vorheriges Verzeichnis)
+          const args =
+            named >= 0
+              ? [all[named + 1]]
+              : all.filter((a, i) => !/^(-[A-Za-z]+(:.*)?|--|\/d)$/.test(a) && !/^-(erroraction|ea|warningaction|wa|errorvariable|ev|stackname)$/i.test(all[i - 1] ?? ""));
           if (name === "pushd" || name === "push-location") pushed.push(dirs);
           before = dirs;
-          dirs = changeDir(dirs, name === "cd.." ? ".." : (args[0] ?? "~"));
+          dirs = begrenzt(changeDir(dirs, name === "cd.." ? ".." : (args[0] ?? "~")), ctx.root);
         }
       } else {
         const r = checkWords(words, token.heredoc, { ...ctx, dirs });

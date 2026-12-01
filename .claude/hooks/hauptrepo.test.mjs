@@ -29,6 +29,7 @@ function hook(command, { cwd = main, tool = "Bash", von = main } = {}) {
   const r = spawnSync(process.execPath, [join(von, ".claude", "hooks", "hauptrepo.mjs")], {
     input: JSON.stringify({ tool_name: tool, cwd, tool_input: { command } }),
     encoding: "utf8",
+    timeout: 20_000, // ein haengender Hook ist ein Fehler, kein endloser Test
   });
   return { code: r.status, stderr: r.stderr };
 }
@@ -118,7 +119,22 @@ IM_HAUPTORDNER_GESPERRT.push(
   "gh -R o/r pr checkout 12",
 );
 
+// Delta-Review zu PR 448: --check hinter dem Skript schaltet nichts ab
+IM_HAUPTORDNER_GESPERRT.push(
+  "node scripts/migrate.mjs --check",
+  "node scripts/seed-demo.mjs --check",
+  "node --env-file=.env.local scripts/migrate.mjs -c",
+  "node node_modules/drizzle-kit/bin.cjs migrate --check",
+  "npx drizzle-kit migrate --check",
+  "echo a\nnode scripts/migrate.mjs --check",
+  "pnpm -w db:migrate",
+  "pnpm -w run db:push",
+);
+
 const IM_HAUPTORDNER_ERLAUBT = [
+  "node -c scripts/migrate.mjs",
+  "node --env-file=.env.local --check scripts/seed-demo.mjs",
+  "git status &&\ngit log -1",
   "node scripts/migrate-check.mjs",
   "node --check scripts/seed-demo.mjs",
   'grep x <<< "git switch -c y"',
@@ -282,6 +298,65 @@ test("cd - und der Zweig nach || fuehren zurueck in den Hauptordner", () => {
   blockiert(`(cd "${W}"; true || false); git switch -c x`); // "||" in der Subshell wirkt nicht nach aussen
   blockiert(`(cd "${W}" && cd /); cd -; git switch -c x`);
   erlaubt(`false || (cd "${W}"; git switch -c x)`); // das "||" davor gilt nicht in der Subshell
+});
+
+test("Zeilenumbruch nach || oder && setzt die Liste fort", () => {
+  blockiert(`cd "${W}" &&\ntrue ||\nnpm run db:migrate`);
+  blockiert(`cd "${W}" ||\necho fehlt ||\ngit switch -c x`);
+  erlaubt(`cd "${W}" &&\nnpm run db:migrate`);
+  erlaubt(`cd "${W}" ||\nexit 1\nnpm run db:migrate`);
+});
+
+test("Start-Process mit -WorkingDirectory", () => {
+  blockiert(`Start-Process npm -ArgumentList "run","db:migrate" -WorkingDirectory "${main}"`, { tool: "PowerShell", cwd: wt });
+  erlaubt(`Start-Process npm -ArgumentList "run","db:migrate" -WorkingDirectory "${wt}"`, { tool: "PowerShell" });
+});
+
+test("w1: PowerShell-Parameter vor dem Pfad bei Set-Location", () => {
+  const imWt = { tool: "PowerShell", cwd: wt };
+  blockiert(`Set-Location -ErrorAction Stop "${main}"; git switch -c x`, imWt);
+  blockiert(`Set-Location -ea SilentlyContinue -Path "${main}"; npm run db:migrate`, imWt);
+  blockiert(`Set-Location -PassThru -LiteralPath "${main}"; npm run db:migrate`, imWt);
+  blockiert(`Set-Location -UnbekannterSchalter wert -Path "${main}"; git switch -c x`, imWt);
+  erlaubt(`Set-Location -ErrorAction Stop "${wt}"; npm run db:migrate`, { tool: "PowerShell" });
+});
+
+test("w1: PowerShell-Blockkommentar mit Apostroph verschluckt nichts", () => {
+  const ps = { tool: "PowerShell" };
+  blockiert("<# don't #>\ngit switch -c x", ps);
+  blockiert("<#\n Zeile mit ' und \"\n#>\nnpm run db:migrate", ps);
+  erlaubt("<# git switch -c x #>\ngit status", ps);
+});
+
+test("w1: node --run, npm exec -c und npx -c", () => {
+  blockiert("node --run db:migrate");
+  blockiert("node --env-file=.env.local --run=db:push");
+  blockiert('npm exec -c "drizzle-kit migrate"');
+  blockiert('npm exec --call="drizzle-kit push"');
+  blockiert('npx -c "drizzle-kit migrate"');
+  blockiert('npx --yes --call "git switch -c x"');
+  erlaubt("node --run lint");
+  erlaubt('npx -c "drizzle-kit generate"');
+  erlaubt("node --run db:migrate", { cwd: wt });
+});
+
+const schnell = (fn) => {
+  const t = Date.now();
+  fn();
+  assert.ok(Date.now() - t < 8000, "zu langsam: " + (Date.now() - t) + " ms");
+};
+
+test("w1: viele cd auf fehlende Ziele: kein Haenger, der Befehl danach bleibt gesperrt", () => {
+  const viele = Array.from({ length: 40 }, (_, i) => "cd fehlt" + i).join("; ");
+  schnell(() => blockiert(viele + "; git switch -c x"));
+  schnell(() => erlaubt(viele + "; git status"));
+  schnell(() => blockiert(viele + "; git switch -c x", { cwd: wt })); // zu viele Moeglichkeiten: unsicher, also gesperrt
+  schnell(() => erlaubt(viele + `; cd "${W}" && git switch -c x`));
+});
+
+test("w1: sehr lange Befehlsfolgen laufen in begrenzter Zeit", () => {
+  schnell(() => blockiert("echo a;".repeat(4000) + "git switch -c x"));
+  schnell(() => blockiert("(( 1 << 2 ))\n".repeat(1000) + "git switch -c x"));
 });
 
 test("die Sperrmeldung wiederholt den Befehl nicht (keine Zugangsdaten im Protokoll)", () => {
