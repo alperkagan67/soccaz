@@ -392,7 +392,7 @@ Hetzner, Staging und Server bedient **der Nutzer**; hier steht nur die Vorbereit
 - **Ausnahme nur bei Störung** (Seite nicht nutzbar): **der Nutzer entscheidet**, vorher Sicherung (13.2).
 
 ### 13.1a NUTZERENTSCHEID (noch OFFEN): automatische Updates und Neustarts vom 10.12. bis 13.12. pausieren
-**UNGETESTET (auf keinem Server ausgeführt).** Gilt für `apt-get` und `systemctl` samt „Erwartet“.
+**UNGETESTET (auf keinem Server ausgeführt).**
 Dafür spricht: ein automatisches Update (z. B. von Docker) kann mitten im Turnier die Container neu starten. Dagegen: vier Tage keine automatischen Sicherheitsupdates. **Nur ausführen, wenn der Nutzer das entschieden hat** (ohne Entscheid bleibt alles, wie es ist).
 
 **Vorher, bis Mo 7.12.** (einmal aktualisieren und prüfen; ein dabei nötiger Neustart ist der letzte geplante aus Abschnitt 12.5):
@@ -454,6 +454,7 @@ Erwartet: „Soccaz Probe“ erscheint **in der Sentry-Oberfläche**. Nur das z�
 - Ohne Sentry: am Turniertag `docker compose logs -f --since 10m app` mitlaufen lassen.
 
 ### 13.4 Trichter 12.12.: Wo bleiben Spieler hängen? (nur lesend, nur Zahlen)
+**UNGETESTET auf dem Server** (nur lokal gegen eine Testdatenbank ausgeführt).
 **Zeitpunkt:** vor dem Anmeldeschluss zum Erinnern, und **unmittelbar bevor der Veranstalter „Anmeldung schließen“ drückt** (das geht jederzeit). **Grenze:** beim Schließen und beim Abmelden werden Team und Kader **gelöscht**; danach zeigen die Spalten nur noch die verbliebenen Teams. Die letzte Abfrage zählt, wie viele Teams so verschwunden sind.
 
 Der Nutzer führt es selbst auf dem Server aus. `<turnier-id>` wie in 10b (UUID ohne `?t=…`). Die Transaktion ist **nur lesend**; es erscheinen keine Namen oder Adressen. Staging: `sh scripts/staging-compose.sh exec -T db` statt `docker compose exec -T db`.
