@@ -21,11 +21,15 @@ vi.mock("@/server/tournament-confirm", () => ({
   listTournamentConfirmations: async () =>
     Array.from({ length: stand.zusagen }, () => ({ tournamentId: "t1", name: "Hallencup", venueName: "Halle Nord", startsAt: new Date("2030-02-01T10:00:00Z"), durationMin: 120, teams: 4, rentCents: 16000, due: null, declined: false, chargesStarted: false })),
 }));
+vi.mock("@/server/venue-reporting", () => ({
+  listVenueBookings: async () => ({ venues: [], monat: null, monate: [], standard: [], rows: [] }),
+  listVenuePayouts: async () => ({ venues: [], monat: null, monate: [], standard: [], rows: [], totalNetCents: 0 }),
+}));
 vi.mock("@/server/matchmaking-actions", () => ({ answerHallAction: async () => undefined, declineHallAction: async () => undefined }));
 vi.mock("@/server/tournament-confirm-actions", () => ({ confirmTournamentVenueAction: async () => undefined, declineTournamentVenueFormAction: async () => undefined }));
 
 const { default: Seite } = await import("@/app/halle/page");
-const html = async () => renderToStaticMarkup((await Seite()) as ReactElement);
+const html = async () => renderToStaticMarkup((await Seite({ searchParams: Promise.resolve({}) } as never)) as ReactElement);
 const lies = (f: string) => readFileSync(f, "utf8");
 
 beforeEach(() => Object.assign(stand, { gesperrt: false, zusagen: 1, anfragenGelesen: 0 }));
