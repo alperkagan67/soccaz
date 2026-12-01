@@ -213,6 +213,28 @@ sh scripts/staging-compose.sh run --rm -e APP_URL=https://<staging-adresse> -e S
 ```
 Erwartet: je Team eine Zeile „… 5 Konten, im Turnier angemeldet und bereit“ und am Ende „Fertig: 20 erfundene Konten (@staging.invalid, nie zustellbar), 4 Teams.“. Ohne `--turnier` entstehen nur Konten und Teams. `--turnier` verlangt ein **Gratis-Turnier** (Hallenkosten **genau 0**; ein Altturnier ohne Preisangabe zählt nicht) in der Anmeldung mit mindestens vier freien Plätzen. **REIHENFOLGE (wichtig):** erst die Teams anmelden lassen, **dann seeden, DANACH** melden die echten Teams 1 und 2 „vollzählig“: das **letzte** „vollzählig“ löst den Preisschritt und damit das Bracket aus. Der Seed setzt „vollzählig“ direkt in der Datenbank und ruft die Turnierlogik nicht auf; sind echte Teams schon vollzählig, **verweigert** das Skript (Meldung „erst den Seed laufen lassen“): ein echter Captain nimmt „vollzählig“ zurück (aus und wieder an), dann seeden. Sonst startet das Bracket nie von selbst und „Anmeldung schließen“ meldet, dass alle Plätze belegt sind. Die vier Teams stehen dann auf „vollzählig“ und „Bereit“ (**Annahme**, bei der Generalprobe belegen: der Ablauf der echten Captains danach bis zum Bracket). Aufräumen nach der Probe: dasselbe mit `--clean` statt `--turnier`; **sobald mit den Probe-Teams Turnierspiele gespielt wurden, scheitert `--clean`** (Datenbank-Verweise, nichts geht verloren): dann die gesamte Staging-Datenbank zurücksetzen oder den Server nach der Generalprobe löschen. Eine Staging-Sicherung darf **nie** in Produktion eingespielt werden (sie enthält die Marke). **Mail:** Die erfundenen Konten (`@staging.invalid`) bekommen In-App-Benachrichtigungen; auf **Staging darf kein Mailanbieter konfiguriert sein** (keine Zugangsdaten eines Mailanbieters in die Staging-`.env`), sonst gäbe es Fehlzustellungen und eine schlechtere Reputation des Absenders. Gibt es später einen Mailversand (Backlog 211), muss er auf Staging aus sein oder `.invalid`-Adressen verwerfen, ohne zu senden. Verweigert das Skript („Staging-Seed verweigert: …“), **nichts umgehen**: Marke, Adresse oder Bestätigung prüfen und melden.
 
+## 10b. PFLICHT vor dem Turniertag: zweiter Plattform-Admin ohne Beteiligung
+**Pflichtpunkt (bis spätestens am Vorabend, Fr 11.12.):**
+- [ ] Es gibt **mindestens einen ZWEITEN Plattform-Admin** (zusätzlich zu Admin 1), der **zu keinem Team im Turnier gehört** (weder Mitglied noch Turnier-Kader), und er **kann sich anmelden**.
+
+**Warum:** In Spielen eines eigenen Teams darf niemand entscheiden, auch nicht der Veranstalter oder ein Admin (Ergebnis, Abpfiff, Golden Goal, Neunmeter, Kampflos). Ohne unbeteiligten Admin kann ein solches Spiel stehen bleiben.
+
+**Anlegen:** Die Person meldet sich **einmal** an (damit das Konto existiert). **Admin 1** öffnet `/admin/nutzer`, sucht die Person und wählt bei „Rolle“ **Admin** (nur Admin 1 darf Rollen vergeben).
+
+**Prüfweg:**
+1. Die Person meldet sich **auf dem Gerät, das sie am Turniertag dabei hat**, an und öffnet `/admin`: die Seite erscheint (keine Ablehnung).
+2. Auf dem Server die Zahl der **unbeteiligten** Admins abfragen (nur Zahlen, keine Namen; `<turnier-id>` ist die **UUID** aus der Turnier-Adresse, **ohne** `?t=…` bei privaten Turnieren). Produktion mit `docker compose`; auf **Staging/Generalprobe** beginnt der Befehl stattdessen mit `sh scripts/staging-compose.sh exec -T db`:
+```
+docker compose exec -T db psql -U socaz -d socaz -v tid=<turnier-id> <<'SQL'
+select u.is_owner as admin_1, count(*) from users u where u.role = 'admin' and u.banned_at is null
+  and not exists (select 1 from tournament_players p where p.tournament_id = :'tid' and p.user_id = u.id)
+  and not exists (select 1 from team_members m join tournament_teams t on t.team_id = m.team_id where t.tournament_id = :'tid' and m.user_id = u.id)
+group by u.is_owner;
+SQL
+```
+Erwartet: eine Zeile mit `admin_1 = f` und einer Zahl **ab 1**. Fehlt sie, ist der Pflichtpunkt **nicht erfüllt**.
+3. **Nach der letzten Anmeldung eines Teams** (und wenn sich ein Kader ändert) Schritt 2 wiederholen.
+
 ## 11. Am Turniertag: falsches Ergebnis, Kampflos, Rückzug (Entscheidungsbaum)
 **Grundregel:** **Kein Agent ändert Produktionsdaten** (kein SQL, kein Skript, kein „kurz geradeziehen“). Korrekturen macht der **Veranstalter in der Oberfläche** oder der **Nutzer als Admin 1**; jeder Eingriff steht im Protokoll (Audit). Im Zweifel: **nichts anfassen**, Stand notieren, melden.
 
