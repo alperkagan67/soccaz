@@ -234,6 +234,7 @@ Das **Apple-Client-Secret läuft ab** (Apple erlaubt höchstens 6 Monate). **Ern
 - **Zweites Ziel (Hetzner Storage Box), Server-Backup und Wiederherstellungsprobe mit Skript: Abschnitt 12.3 und 12.4.**
 
 ## 8. Rollback (zurück auf den vorigen Stand)
+**Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET).
 ```
 git checkout <vorheriger-commit>
 docker compose up -d --build
@@ -248,6 +249,8 @@ docker compose exec -T db psql -U socaz -d socaz -c "select count(*) from tourna
 Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen oder auf Staging neu aufsetzen).
 
 `git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
+
+**Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET).
 
 ## 9a. Turniertag: Ergebnis falsch eingetragen
 **Entscheidungsbaum: siehe Abschnitt 11.1** (eine Quelle). Eine Ergebnis-Korrektur NACH der Finalisierung gibt es bis nach dem 12.12. nicht in der Oberfläche (Elo, Statistik, Abzeichen, Ligatabellen und das Bracket lassen sich nicht zurückrechnen; Backlog 262). **Vorbeugung:** der Veranstalter trägt Endergebnisse nur über den Dialog „Endergebnis eintragen“ ein (große Anzeige „A 3 : 2 B“, „endgültig“) oder über „Abpfiff“; ein Team, das nicht antritt, wird mit „Kampflos werten“ (3:0) gewertet.
@@ -342,7 +345,8 @@ sudo tee /usr/local/bin/soccaz-offsite.sh >/dev/null <<'EOF'
 # Spiegelt die Sicherungen auf die Hetzner Storage Box (zweites Ziel). Nur Zielname und Schluesseldatei stehen hier, keine Passwoerter.
 set -eu
 SRC="/home/deploy/soccaz/backups/"
-DEST="uXXXXXX@uXXXXXX.your-storagebox.de:soccaz-backups/"
+HOST="uXXXXXX@uXXXXXX.your-storagebox.de"
+DEST="$HOST:soccaz-backups/"
 KEY="/home/deploy/.ssh/storagebox_ed25519"
 # nie spiegeln, wenn lokal nichts liegt oder die neueste Sicherung aelter als 26 Stunden ist (sonst loescht --delete die gute Kopie auf der Box und es wuerde ein stehender Dump gespiegelt)
 NEUESTE="$(ls -1t "$SRC"socaz-*.sql.gz 2>/dev/null | head -1)"
@@ -351,6 +355,20 @@ NEUESTE="$(ls -1t "$SRC"socaz-*.sql.gz 2>/dev/null | head -1)"
 # Inhalt pruefen: eine abgebrochene oder leere Sicherung nie spiegeln (sonst loescht --delete die guten Kopien nach und nach)
 gzip -t "$NEUESTE" || { echo "[offsite] neueste Sicherung ist beschaedigt: abgebrochen"; exit 1; }
 gunzip -c "$NEUESTE" | tail -n 20 | grep -q '^-- PostgreSQL database dump complete' || { echo "[offsite] neueste Sicherung ist unvollstaendig: abgebrochen"; exit 1; }
+# Schutz vor Datenverlust (neuer oder zurueckgesetzter Server): --delete wuerde Kopien loeschen, die es hier nicht gibt. Darum vorher die Box ansehen.
+ALLE="$(ssh -p 23 -i "$KEY" -o StrictHostKeyChecking=yes "$HOST" ls -1)" || { echo "[offsite] Box nicht erreichbar: abgebrochen"; exit 1; }
+BOX=""
+if printf '%s\n' "$ALLE" | grep -qx 'soccaz-backups'; then BOX="$(ssh -p 23 -i "$KEY" -o StrictHostKeyChecking=yes "$HOST" ls -1 soccaz-backups)" || { echo "[offsite] Box nicht lesbar: abgebrochen"; exit 1; }; fi
+GRENZE="$(date -u -d '13 days ago' +%Y%m%d)"
+anzahl=0; gemeinsam=0
+for d in $BOX; do
+  case "$d" in socaz-????????-??????.sql.gz) ;; *) continue ;; esac
+  anzahl=$((anzahl + 1))
+  if [ -e "$SRC$d" ]; then gemeinsam=$((gemeinsam + 1)); continue; fi
+  tag="${d#socaz-}"; tag="${tag%%-*}"
+  [ "$tag" -lt "$GRENZE" ] || { echo "[offsite] auf der Box liegt $d, hier fehlt sie: abgebrochen (erst holen, Runbook 12.4)"; exit 1; }
+done
+[ "$anzahl" -eq 0 ] || [ "$gemeinsam" -gt 0 ] || { echo "[offsite] keine Sicherung der Box liegt hier: abgebrochen (neuer Server? erst holen, Runbook 12.4)"; exit 1; }
 # Punktdateien und *.part sind unfertige Reste: nie spiegeln, schon gespiegelte auf der Box entfernen (--delete-excluded)
 rsync -a --delete --delete-excluded --exclude='.socaz-*' --exclude='*.part' -e "ssh -p 23 -i $KEY -o StrictHostKeyChecking=yes" "$SRC" "$DEST"
 echo "[offsite] ok $(date -u +%Y-%m-%dT%H:%M:%SZ)"
@@ -360,6 +378,16 @@ sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
 /usr/local/bin/soccaz-offsite.sh
 ```
    Erwartet: `[offsite] ok <Zeit>`; in der Box liegen `soccaz-backups/socaz-…sql.gz` und `….manifest.json`. Der Auftrag läuft täglich um 03:45 UTC, **nach** dem Dump um 03:30. Die Box hält zusätzlich **Snapshots** (laut Hetzner-Seite bis zu 10 manuelle und 10 automatische Plätze bei BX11): einen **täglichen automatischen Snapshot** in der Console einschalten, damit eine versehentlich gelöschte Sicherung wiederkommt. Nach dem Einrichten **am nächsten Tag** prüfen: `tail -3 ~/offsite.log`.
+
+**ACHTUNG Datenverlust: neuer oder aus altem Stand wiederhergestellter Server** **UNGETESTET (auf keinem Server ausgeführt).**
+Der Spiegel löscht auf der Box, was lokal fehlt (`--delete`): **eine** frische Sicherung, auch einer leeren Datenbank, kann um 03:45 UTC alle guten Kopien ersetzen. Darum **zuerst** den Auftrag entfernen bzw. gar nicht einrichten, **dann** die alten Kopien holen (12.4), **dann** erst wieder spiegeln:
+```
+crontab -l 2>/dev/null | grep -v soccaz-offsite.sh | crontab -
+crontab -l | grep -c soccaz-offsite.sh
+```
+Erwartet: `0`. Auf einem **neuen** Server den Block oben erst ausführen, **nachdem** die alten Kopien in `~/soccaz/backups` liegen. Ein aus dem Hetzner-Backup wiederhergestellter Server bringt den Auftrag **mit**: sofort entfernen. Das Skript hat zusätzlich einen Schutz: es bricht ab, wenn auf der Box eine höchstens 13 Tage alte Sicherung liegt, die hier fehlt, oder wenn keine einzige Box-Sicherung lokal vorhanden ist. Er ersetzt die Reihenfolge oben nicht. Die Box-Snapshots sind die letzte Rückfallebene.
+
+Ein Manifest ohne gleichnamige `.sql.gz` ist ein Rest eines abgebrochenen Laufs (keine Personendaten); es wird mitgespiegelt und verschwindet mit der Rotation.
 
 **Einmalig: alle vorhandenen Sicherungen auf dem Server prüfen** **UNGETESTET (auf keinem Server ausgeführt).**
 Ältere Läufe konnten einen gescheiterten Dump als Sicherung ablegen.
@@ -373,15 +401,15 @@ Erwartet: jede Zeile `ok`. `DEFEKT`: diese Datei taugt nicht zum Zurückspielen;
 cd ~/soccaz && docker compose up -d --force-recreate backup
 docker compose logs --tail 3 backup
 ```
-Ohne das läuft im Container weiter **das alte Skript**. Erwartet: eine Zeile `[backup] läuft täglich um 03:30 UTC …`. (Staging: `sh scripts/staging-compose.sh`.)
+Ohne das läuft im Container weiter **das alte Skript**. Erwartet: eine Zeile `[backup] läuft täglich um 03:30 UTC …`. Die Zeile gibt auch das alte Skript aus; Beleg für das neue: `docker compose exec -T backup grep -c FEHLGESCHLAGEN /backup-loop.sh` zeigt eine Zahl **über 0**. Das Neuerzeugen verwirft das bisherige Container-Log: vorher nachsehen. (Staging: `sh scripts/staging-compose.sh`.)
 
-**Niemand wird benachrichtigt:** ein Fehlschlag der Sicherung oder des Spiegelns steht **nur im Container-Log** bzw. in `~/offsite.log`. Regelmäßig nachsehen, vor dem Turnier täglich:
+**Niemand wird benachrichtigt.** **UNGETESTET (auf keinem Server ausgeführt).** Ein Fehlschlag der **zeitgesteuerten** Läufe steht nur im Container-Log (Sicherung) bzw. in `~/offsite.log` (Spiegel). Bei **Handläufen** (`backup-loop.sh once`, `soccaz-offsite.sh` von Hand, z. B. 13.2) steht er **nur im Terminal**: dort die Ausgabe lesen. Regelmäßig nachsehen, vor dem Turnier täglich:
 ```
 docker compose logs --since 48h backup | grep -i -E "fehlgeschlagen|error"; tail -3 ~/offsite.log
 ```
 Erwartet: keine Fehlerzeile und `[offsite] ok` von heute.
 
-**Zugriffsrechte der Sicherungen** **UNGETESTET (auf keinem Server ausgeführt).** Die Sicherungen sind **unverschlüsselt** (reines gzip). Sie und die Manifeste in `backups` sind für **jedes Konto auf dem Server lesbar** (`0644`; die Dateien legt der Container als `root` an, der Spiegel-Auftrag liest sie als `deploy`). Das Skript schränkt das Verzeichnis **nicht** ein: wer hineinkommt, hängt allein an den Rechten des Wegs dorthin. `root` und Mitglieder der Gruppe `docker` kommen immer heran.
+**Zugriffsrechte der Sicherungen** **UNGETESTET (auf keinem Server ausgeführt).** Die Sicherungen sind **unverschlüsselt** (reines gzip). Sie und die Manifeste in `backups` haben die Rechte `0644`, also **lesbar für jedes Konto, das den Pfad betreten darf** (die Dateien legt der Container als `root` an, der Spiegel-Auftrag liest sie als `deploy`). Das Skript schränkt das Verzeichnis **nicht** ein: wer hineinkommt, hängt allein an den Rechten des Wegs dorthin. `root` und Mitglieder der Gruppe `docker` kommen immer heran.
 ```
 namei -l /home/deploy/soccaz/backups
 ```
@@ -396,6 +424,8 @@ ls -1 ~/soccaz-restore | tail -4
 RESTORE_ADMIN_URL=postgres://<konto>@127.0.0.1:5432/postgres node scripts/restore-test.mjs ~/soccaz-restore/socaz-<zeit>.sql.gz
 ```
 Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen (`BETRIEB.md`, „Wiederherstellen in die echte Datenbank“).
+
+**Vor jedem Neuaufbau oder Zurückspielen eines Server-Backups:** ZUERST die Kopien von der Box holen (Befehle oben) und auf dem neuen Server den Offsite-Auftrag **nicht einrichten**, auf einem wiederhergestellten **sofort entfernen**, bis die alten Kopien wieder in `~/soccaz/backups` liegen (12.3, „ACHTUNG Datenverlust“).
 
 ### 12.5 Updates, Neustart, Protokolle
 - **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
