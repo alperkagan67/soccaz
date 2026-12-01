@@ -101,6 +101,20 @@ describe.skipIf(!hatSh)("backup-loop.sh once", () => {
     expect(r.files.filter((f) => f.includes("20260101"))).toEqual(["socaz-20260101-070000.manifest.json", "socaz-20260101-070000.sql.gz"]);
   });
 
+  it("das Manifest einer vorhandenen Sicherung bleibt, auch bei umbenannten Dateien (Punkt im Namen) und anderen Formaten", () => {
+    const behalten = ["socaz-20260204-000000.vor-pilot", "socaz-20260205-000000", "socaz-20260206-000000"];
+    const r = lauf(KOMPLETT, {}, (backups) => {
+      for (const [i, endung] of [".sql.gz", ".sql", ".dump"].entries()) {
+        writeFileSync(path.join(backups, behalten[i] + endung), "gut");
+        writeFileSync(path.join(backups, behalten[i] + ".manifest.json"), "gehoert dazu");
+      }
+      writeFileSync(path.join(backups, "socaz-20260207-000000.vor-pilot.manifest.json"), "ohne Sicherung");
+    });
+    expect(r.code, r.out).toBe(0);
+    const alt = r.files.filter((f) => /socaz-2026020/.test(f));
+    expect(alt).toEqual([behalten[0] + ".manifest.json", behalten[0] + ".sql.gz", behalten[1] + ".manifest.json", behalten[1] + ".sql", behalten[2] + ".dump", behalten[2] + ".manifest.json"]);
+  });
+
   it("einem gleichzeitig laufenden zweiten Lauf wird nichts weggenommen", () => {
     const r = lauf(KOMPLETT, {}, () => {}, "once", { lebt: "20260101-080000" });
     expect(r.code, r.out).toBe(0);
@@ -170,7 +184,7 @@ kill -TERM $PPID`, {}, alteSicherung);
 
   it("nach Erfolg und nach Fehlschlag bleibt in der Zwischenablage nichts; alte Reste eines harten Abbruchs werden dort entfernt", () => {
     const r = lauf(KOMPLETT, {}, (_b, zwischen) => {
-      const rest = path.join(zwischen, ".socaz-20260101-033000-1.sql.part");
+      const rest = path.join(zwischen, ".socaz-20260101-033000-999999.sql.part" /* sicher unbenutzte Prozessnummer: als root im Container lebt PID 1 */);
       writeFileSync(rest, "alter Rohdump");
       const alt = new Date(Date.now() - 5 * 3_600_000);
       utimesSync(rest, alt, alt);

@@ -67,7 +67,9 @@ reste_weg() {
     [ -e "$m" ] || continue
     zeit="${m##*/socaz-}"
     zeit="${zeit%%.*}"
-    if [ "${m%.part}" = "$m" ] && [ -e "$BACKUP_DIR/socaz-$zeit.sql.gz" ]; then continue; fi
+    # fertiges Manifest: gehört zur Datei mit DEMSELBEN Namen (auch umbenannt, z. B. mit Punkt; auch entpackt oder custom-Format, beides prüft restore-test.mjs)
+    basis="${m%.manifest.json}"
+    if [ "${m%.part}" = "$m" ] && { [ -e "$basis.sql.gz" ] || [ -e "$basis.sql" ] || [ -e "$basis.dump" ]; }; then continue; fi
     laeuft "$zeit" || rm -f "$m"
   done
 }
