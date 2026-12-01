@@ -10,11 +10,14 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matches, paymentCharges, paymentProfiles, paymentRefunds, users } from "@/db/schema";
-import { canUser } from "@/lib/roles";
+import { ledgerEntries } from "@/db/schema-finance";
+import { formatEuro } from "@/lib/money";
+import { canUser, isOwner } from "@/lib/roles";
 import { audit } from "../audit";
-import { post } from "../ledger";
+import { post, reverseEntry } from "../ledger";
 import { chargeAccountFor } from "../commission";
 import { cancelMatchTx } from "../lobby";
+import { notifyUsers } from "../notifications";
 import { DomainError } from "../teams";
 import type { Tx } from "../tx";
 import { applyChargeInTx, bookChargeFee, ensureRefundRow } from "./charge";
@@ -54,13 +57,38 @@ export type ApplyRefundResult = { status: "applied" | "already" | "ignored"; rea
 /**
  * Verbucht das Ergebnis einer Erstattung. Läuft in der Transaktion des Aufrufers. Sperrreihenfolge wie überall: Spiel, dann Zeile.
  * Gebucht wird nur für eigene Erstattungszeilen und nur bei passendem Betrag, EUR, PaymentIntent und Metadaten; sonst NICHTS (ignoriert + Audit).
- * succeeded gewinnt und wird nie überschrieben (auch nicht von einem verspäteten failed); ein failed kann später noch succeeded werden.
+ * succeeded gewinnt gegen pending und gegen einen früheren Fehlschlag. Einzige Ausnahme: Stripe meldet NACH dem Erfolg per Webhook den Fehlschlag derselben
+ * Erstattung (refund.failed); dann wird die Rückbuchung aufgehoben (reverseLateFailure) und ein späteres 'succeeded' derselben Erstattung zählt nicht mehr.
  */
 /** true, wenn refundId die Stripe-Erstattung eines FRUEHEREN Versuchs dieser Zeile ist (Audit refund.retry mit previousRefundId, vor einem Neuversuch durch Admin 1). */
 async function isPreviousAttempt(tx: Tx, matchId: string, rowId: string, refundId: string): Promise<boolean> {
   // entity/entity_id nutzen den vorhandenen Index von audit_log (der Retry-Audit steht mit entity 'match' und der Spiel-id)
   const [hit] = (await tx.execute(sql`select 1 from audit_log where entity = 'match' and entity_id = ${matchId} and action = 'refund.retry' and after ->> 'refundRowId' = ${rowId} and after ->> 'previousRefundId' = ${refundId} limit 1`)).rows;
   return Boolean(hit);
+}
+
+/** Schlüssel der Gegenbuchung zu einer nachträglich gescheiterten Erstattung; ihr Vorhandensein sperrt jede spätere Erfolgsmeldung dieser Stripe-Erstattung. */
+export const reversalKey = (refundId: string) => `refund-reversal:${refundId}`;
+
+/**
+ * Stripe meldet nach "erfolgreich" den Fehlschlag derselben Erstattung: Das Geld ist nicht beim Zahler. Gegenbuchung zur Rückbuchung, Zeile failed (der Alarm
+ * "Erstattung fehlgeschlagen" greift, Neuversuch oder Abschreiben nur durch Admin 1) und sofort eine Mitteilung an Admin 1. Aufrufer hält Spiel- und Zeilensperre.
+ */
+export async function reverseLateFailure(tx: Tx, row: typeof paymentRefunds.$inferSelect, refundId: string, failureCode: string | null): Promise<ApplyRefundResult> {
+  const target = row.tournamentId !== null ? { entity: "tournament" as const, id: row.tournamentId, url: `/turniere/${row.tournamentId}` } : { entity: "match" as const, id: matchIdOf(row), url: `/admin/finanzen/spiel/${matchIdOf(row)}` };
+  const [booked] = await tx.select({ id: ledgerEntries.id }).from(ledgerEntries).where(eq(ledgerEntries.idempotencyKey, `refund:${refundId}`));
+  if (!booked) throw new Error("Rückbuchung zur erfolgreichen Erstattung fehlt"); // 500: Stripe stellt erneut zu, nichts wird halb geändert
+  await reverseEntry(tx, booked.id, { reason: "Erstattung nachträglich gescheitert", idempotencyKey: reversalKey(refundId) });
+  const code = cleanCode(failureCode) ?? "refund_failed";
+  await tx.update(paymentRefunds).set({ status: "failed", failureCode: code, updatedAt: new Date() }).where(eq(paymentRefunds.id, row.id));
+  await audit(null, "refund.failed_after_success", target.entity, target.id, { after: { refundRowId: row.id, amountCents: row.amountCents, code } }, tx);
+  const marked = await tx.select({ id: users.id, role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.isOwner, true));
+  await notifyUsers(
+    marked.filter((u) => isOwner(u) && !u.bannedAt).map((u) => u.id),
+    { type: "admin.task", title: "Erstattung nachträglich gescheitert", body: `Eine als erfolgreich gemeldete Erstattung über ${formatEuro(row.amountCents)} ist bei Stripe gescheitert. Bitte neu versuchen oder klären.`, url: target.url },
+    tx,
+  );
+  return { status: "applied", matchId: row.matchId ?? undefined };
 }
 
 export async function applyRefundInTx(tx: Tx, r: RefundReport): Promise<ApplyRefundResult> {
@@ -107,7 +135,14 @@ export async function applyRefundInTx(tx: Tx, r: RefundReport): Promise<ApplyRef
   if (!charge || charge.status !== "succeeded") return ignore("charge_not_succeeded");
   if (r.paymentIntentId !== null && r.paymentIntentId !== (row.paymentIntentId ?? charge.paymentIntentId)) return ignore("payment_intent_mismatch");
 
+  // Stripe kann Ereignisse in anderer Reihenfolge zustellen: Wurde diese Erstattung schon als nachträglich gescheitert zurückgenommen, zählt ihr "succeeded" nicht mehr
+  if (r.outcome === "succeeded" && r.refundId) {
+    const [reversed] = await tx.select({ id: ledgerEntries.id }).from(ledgerEntries).where(eq(ledgerEntries.idempotencyKey, reversalKey(r.refundId)));
+    if (reversed) return { status: "already", matchId: matchIdOf(row) };
+  }
+
   if (row.status === "succeeded") {
+    if (r.outcome === "failed" && !r.direct && r.refundId && r.refundId === row.refundId) return reverseLateFailure(tx, row, r.refundId, r.failureCode);
     // zweiter Erfolg mit ANDERER Stripe-id (alter Versuch A UND Neuversuch B): nie ein zweites Mal buchen; Hinweis an Admin 1, in Stripe auf eine moegliche Doppelerstattung zu pruefen (Stripe begrenzt die Summe der Erstattungen auf den Zahlungsbetrag)
     if (r.outcome === "succeeded" && r.refundId && row.refundId !== null && row.refundId !== r.refundId) {
       const [seen] = (await tx.execute(sql`select 1 from audit_log where entity = 'match' and entity_id = ${matchIdOf(row)} and action = 'refund.duplicate_success' and after ->> 'refundRowId' = ${row.id} and after ->> 'secondRefundId' = ${r.refundId} limit 1`)).rows;

@@ -12,7 +12,7 @@ import { UNKNOWN_OUTCOME } from "./charge-run";
 import { OPEN_DISPUTE_STATUSES } from "./dispute";
 import { getPaymentProvider, PaymentIdempotencyError } from "./provider";
 import type { ApplyRefundResult, RefundReport } from "./refund";
-import { REFUND_ATTEMPT_MAX_AGE_MS, REFUND_LEASE_MS } from "./refund";
+import { REFUND_ATTEMPT_MAX_AGE_MS, REFUND_LEASE_MS, reversalKey, reverseLateFailure } from "./refund";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cleanCode = (c: string | null) => (typeof c === "string" && /^[a-z0-9_.-]{1,64}$/i.test(c) ? c : c ? "unknown" : null);
@@ -161,7 +161,15 @@ export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<Ap
   if (r.paymentIntentId !== null && r.paymentIntentId !== pi) return ignore("payment_intent_mismatch");
   const tid = row.tournamentId;
 
-  if (row.status === "succeeded") return { status: "already" };
+  // wie im Spielpfad (refund.ts): eine als nachträglich gescheitert zurückgenommene Erstattung zählt nie wieder als Erfolg
+  if (r.outcome === "succeeded" && r.refundId) {
+    const [reversed] = await tx.select({ id: ledgerEntries.id }).from(ledgerEntries).where(eq(ledgerEntries.idempotencyKey, reversalKey(r.refundId)));
+    if (reversed) return { status: "already" };
+  }
+  if (row.status === "succeeded") {
+    if (r.outcome === "failed" && !r.direct && r.refundId && r.refundId === row.refundId) return reverseLateFailure(tx, row, r.refundId, r.failureCode);
+    return { status: "already" };
+  }
   if (r.outcome === "succeeded") {
     if (!r.refundId) return ignore("missing_refund_id");
     // dorthin zurueck, wo die Abbuchung gelandet ist (Konto aus dem Hauptbuch; Standard venue_payable)
