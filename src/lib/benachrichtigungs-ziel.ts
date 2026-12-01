@@ -3,8 +3,14 @@ import { pfadGesperrt, turnierOnlyOn } from "./turnier-only";
 
 export const spielLink = (kind: string, matchId: string): string => (kind === "tournament" ? `/spiele/${matchId}` : `/lobby/${matchId}`);
 
-/** Sicherung beim Speichern: bei TURNIER_ONLY nie ein Link in einen gesperrten Bereich ("Kommt bald"). Lieber kein Link als ein toter. */
-export function offenesZiel(url: string | null, env: Record<string, string | undefined> = process.env): string | null {
+const pfad = (url: string) => url.split(/[?#]/)[0].replace(/(.)\/+$/, "$1");
+
+/** Die EINE Ausnahme von der Sperrliste: die Seite /halle selbst ist für Konten mit Hallenzugang offen (halleGesperrt); Unterseiten wie /halle/anfragen bleiben gesperrt. */
+export const istHallenSeite = (url: string | null): boolean => Boolean(url) && pfad(url!) === "/halle";
+
+/** Sicherung beim Speichern: bei TURNIER_ONLY nie ein Link in einen gesperrten Bereich ("Kommt bald"). Lieber kein Link als ein toter. `hallenzugang` gilt für DIESEN Empfänger. */
+export function offenesZiel(url: string | null, env: Record<string, string | undefined> = process.env, opts: { hallenzugang?: boolean } = {}): string | null {
   if (!url || !turnierOnlyOn(env)) return url;
-  return pfadGesperrt(url.split(/[?#]/)[0]) ? null : url;
+  if (opts.hallenzugang && istHallenSeite(url)) return url;
+  return pfadGesperrt(pfad(url)) ? null : url;
 }

@@ -20,11 +20,36 @@ afterEach(() => {
   else process.env.TURNIER_ONLY = alt.t;
 });
 
+/** Datenbank-Attrappe: keine abgeschalteten Typen; Hallenzugänge nach Vorgabe (accessHolders liest über innerJoin). */
+const attrappe = (zeilen: { userId?: string; url: string | null }[], hallen: string[] = []) => ({
+  select: () => ({ from: () => ({ where: async () => [], innerJoin: () => ({ where: async () => hallen.map((userId, i) => ({ venueId: `v${i}`, userId })) }) }) }),
+  insert: () => ({ values: async (v: { userId: string; url: string | null }[]) => void zeilen.push(...v) }),
+});
+
+describe("Ausnahme /halle für Empfänger mit Hallenzugang", () => {
+  const an = { TURNIER_ONLY: "1" };
+  it("offenesZiel: nur die Seite /halle selbst, nur mit Zugang", () => {
+    for (const url of ["/halle", "/halle/", "/halle?monat=2026-12", "/halle#x"]) {
+      expect(offenesZiel(url, an, { hallenzugang: true }), url).toBe(url);
+      expect(offenesZiel(url, an), url).toBeNull();
+      expect(offenesZiel(url, an, { hallenzugang: false }), url).toBeNull();
+    }
+    for (const url of ["/halle/anfragen", "/halle/anfragen?erneut=1", "/hallen", `/lobby/${ID}`]) expect(offenesZiel(url, an, { hallenzugang: true }), url).toBeNull();
+  });
+  it("notifyUsers an mehrere Empfänger: jede Zeile richtet sich nur nach dem eigenen Zugang", async () => {
+    process.env.TURNIER_ONLY = "1";
+    const { notifyUsers } = await import("@/server/notifications");
+    const zeilen: { userId?: string; url: string | null }[] = [];
+    await notifyUsers(["halle", "spieler"], { type: "system", title: "t", body: "b", url: "/halle" }, attrappe(zeilen, ["halle"]) as never);
+    expect(Object.fromEntries(zeilen.map((z) => [z.userId, z.url]))).toEqual({ halle: "/halle", spieler: null });
+  });
+});
+
 describe("notifyUsers: über ALLE Mitteilungstypen mit TURNIER_ONLY=1", () => {
   async function gespeichert(type: NotificationType, url: string) {
     const { notifyUsers } = await import("@/server/notifications");
     const zeilen: { url: string | null }[] = [];
-    const exec = { select: () => ({ from: () => ({ where: async () => [] }) }), insert: () => ({ values: async (v: { url: string | null }[]) => void zeilen.push(...v) }) };
+    const exec = attrappe(zeilen); // ohne Hallenzugang
     await notifyUsers(["u1"], { type, title: "t", body: "b", url }, exec as never);
     return zeilen[0].url;
   }

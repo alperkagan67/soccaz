@@ -11,7 +11,9 @@ import { sendMatchReminders } from "@/server/scheduled";
 import { setSetting } from "@/server/settings";
 import { deliverPending, listNotifications } from "@/server/notifications";
 import { playerSchedule } from "@/server/profiles";
-import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { venueAccess, venues } from "@/db/schema-finance";
+import { notifyUsers } from "@/server/notifications";
+import { cleanup, grantVenueAccess, makeTeam, makeUser, tokenOf } from "./helpers";
 
 // Versand abfangen: was wirklich per Mail und Push hinausginge
 const gesendet = vi.hoisted(() => ({ mail: [] as { to: string; text: string }[], push: [] as { url: string }[] }));
@@ -88,6 +90,52 @@ describe("alte und noch nicht zugestellte Zeilen mit gesperrtem Link", () => {
     else expect(mail[0].text).not.toContain("/lobby/");
     expect(gesendet.push.map((p) => p.url)).toContain(erwartet ?? "/app");
     if (!erwartet) expect(gesendet.push.map((p) => p.url)).not.toContain(alt);
+  });
+});
+
+describe("Mitteilungen nach /halle im Turnier-Betrieb: der Link bleibt nur für Konten mit Hallenzugang", () => {
+  const geraet = (userId: string) => db.insert(pushSubscriptions).values({ userId, endpoint: `https://push.example.test/${userId}`, p256dh: "p", auth: "a" });
+  const zustellen = async () => {
+    gesendet.mail.length = 0;
+    gesendet.push.length = 0;
+    for (let i = 0; i < 20 && (await deliverPending(500)) > 0; i++);
+  };
+  const mailAn = (email: string) => gesendet.mail.filter((m) => m.to === email).map((m) => m.text).join("\n");
+
+  it("Speichern, Anzeigen und Zustellen je Empfänger; Entzug nimmt den Link wieder weg", async () => {
+    process.env.TURNIER_ONLY = "1";
+    const halle = await makeUser("hl-mit");
+    const ohne = await makeUser("hl-ohne");
+    const spieler = await makeUser("hl-spieler");
+    const entzogen = await makeUser("hl-entzogen");
+    const [v] = await db.insert(venues).values({ name: `E2E Linkhalle ${halle.id.slice(0, 8)}`, city: "Essen", isPartner: true }).returning();
+    const [w] = await db.insert(venues).values({ name: `E2E Linkhalle ${ohne.id.slice(0, 8)}`, city: "Essen", isPartner: true }).returning();
+    await grantVenueAccess(v.id, halle.id);
+    await grantVenueAccess(w.id, entzogen.id);
+    await db.insert(venueAccess).values({ venueId: v.id, userId: ohne.id, status: "revoked" }); // früherer Zugang zählt nicht
+    for (const u of [halle, ohne, spieler, entzogen]) await geraet(u.id);
+    try {
+      await notifyUsers([halle.id, ohne.id, spieler.id, entzogen.id], { type: "system", title: "Zusage der Halle gefragt", body: "b", url: "/halle" });
+      const gespeichert = async (id: string) => (await db.select({ url: notifications.url }).from(notifications).where(eq(notifications.userId, id))).map((n) => n.url);
+      expect(await gespeichert(halle.id)).toEqual(["/halle"]);
+      expect(await gespeichert(entzogen.id)).toEqual(["/halle"]);
+      expect(await gespeichert(ohne.id)).toEqual([null]);
+      expect(await gespeichert(spieler.id)).toEqual([null]);
+
+      await db.update(venueAccess).set({ status: "revoked", revokedAt: new Date() }).where(eq(venueAccess.userId, entzogen.id));
+      // auch eine ALTE Zeile mit Link (etwa von Hand) zeigt Konten ohne Zugang nichts
+      await db.update(notifications).set({ url: "/halle" }).where(eq(notifications.userId, spieler.id));
+      expect((await listNotifications(halle.id)).map((n) => n.url)).toEqual(["/halle"]);
+      for (const u of [ohne, spieler, entzogen]) expect((await listNotifications(u.id)).map((n) => n.url)).toEqual([null]);
+
+      await zustellen();
+      expect(mailAn(halle.email)).toContain("/halle");
+      for (const u of [ohne, spieler, entzogen]) expect(mailAn(u.email), u.email).not.toContain("/halle");
+      expect(gesendet.push.filter((p) => p.url === "/halle")).toHaveLength(1);
+    } finally {
+      await db.delete(venueAccess).where(inArray(venueAccess.venueId, [v.id, w.id]));
+      await db.delete(venues).where(inArray(venues.id, [v.id, w.id]));
+    }
   });
 });
 
