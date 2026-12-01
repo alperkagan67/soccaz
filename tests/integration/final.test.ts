@@ -50,15 +50,15 @@ describe("Letzte Bestätigung der Captains", () => {
     expect(cur.awayFinalAt).not.toBeNull();
   });
 
-  it("mit eingeschalteten Zahlungen müssen alle bezahlt haben", async () => {
+  it("Zahlungen AN ohne Kartenfluss: keine Bestätigung, auch nicht mit Altgeld in den Plätzen (es gibt keinen Guthaben-Weg)", async () => {
     await setSetting(null, "payments_enabled", true);
     try {
       const m = await fullMatch();
       await db.update(matchParticipants).set({ readyAt: new Date() }).where(eq(matchParticipants.matchId, m.match.id)); // bereit, aber nicht bezahlt
-      await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(/bereit und bezahlt/);
+      await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(/gerade nicht möglich/);
       await db.update(matchParticipants).set({ paidCents: 1000, paidAt: new Date() }).where(eq(matchParticipants.matchId, m.match.id));
-      await finalConfirm(m.adminA.id, m.match.id);
-      expect((await reloadMatch(m.match.id)).homeFinalAt).not.toBeNull();
+      await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(/gerade nicht möglich/);
+      expect((await reloadMatch(m.match.id)).homeFinalAt).toBeNull();
     } finally {
       await setSetting(null, "payments_enabled", false);
     }
