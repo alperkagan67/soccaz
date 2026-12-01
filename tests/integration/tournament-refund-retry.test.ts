@@ -150,7 +150,9 @@ describe("Turnier: gescheiterte Erstattung mit Begründung abschließen", () => 
     expect((await getRefundAlerts()).failedRefunds.some((x) => x.id === e.row.id)).toBe(false);
     const [eintrag] = await auditVon(e, "refund.written_off");
     expect(eintrag.actorId).toBe(owner.id);
-    expect(eintrag.after).toMatchObject({ reason: "außerhalb erstattet", amountCents: e.row.amountCents });
+    expect(eintrag.after).toMatchObject({ reasonLength: "außerhalb erstattet".length, amountCents: e.row.amountCents });
+    expect(JSON.stringify(eintrag.after)).not.toContain("außerhalb"); // im Protokoll nur Hash und Länge
+    expect((await zeile(e)).reason).toContain("außerhalb erstattet"); // Klartext nur am Erstattungsdatensatz
     await expect(writeOffFailedRefund(owner.id, e.row.id, "nochmal")).rejects.toThrow(/abgeschrieben/);
     await expect(retryFailedRefund(owner.id, e.row.id)).rejects.toThrow(/abgeschrieben/);
     expect(await buchungen(e).then((b) => b.filter((x) => x.kind === "refund" && x.amountCents === e.row.amountCents && x.creditAccount === "clearing").length)).toBeGreaterThanOrEqual(0);

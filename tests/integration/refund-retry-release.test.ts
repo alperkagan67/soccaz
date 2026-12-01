@@ -252,7 +252,10 @@ describe("Abschreiben einer fehlgeschlagenen Erstattung (nur Buchungsmarkierung)
     const logs = await auditOf(m.match.id, "refund.written_off");
     expect(logs).toHaveLength(1);
     expect(logs[0].actorId).toBe(owner.id);
-    expect(JSON.stringify(logs[0])).toContain("Erstattung ausserhalb von Stripe erledigt");
+    expect(JSON.stringify(logs[0])).not.toContain("Erstattung ausserhalb von Stripe erledigt"); // im Protokoll nur Hash und Länge
+    expect(logs[0].after).toMatchObject({ reasonLength: "Erstattung ausserhalb von Stripe erledigt".length });
+    expect(String((logs[0].after as { reasonSha256?: string }).reasonSha256)).toMatch(/^[0-9a-f]{64}$/);
+    expect((await db.select().from(paymentRefunds).where(eq(paymentRefunds.id, row.id)))[0].reason).toContain("Erstattung ausserhalb von Stripe erledigt"); // Klartext nur am Erstattungsdatensatz
   });
 
   it("Pflicht-Grund: zu kurz oder zu lang abgelehnt, nichts geaendert; zweites Abschreiben und Neuversuch einer abgeschriebenen Zeile abgewiesen", async () => {

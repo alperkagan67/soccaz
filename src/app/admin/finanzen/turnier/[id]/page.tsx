@@ -41,6 +41,7 @@ export default async function TournamentRefundsPage({ params }: PageProps<"/admi
                 <ActionForm action={writeOffTournamentRefundAction.bind(null, id, r.id)} submit="Abschließen" className="grid grid-cols-[1fr_auto] items-end gap-2" successText="Abgeschlossen.">
                   <div>
                     <label className="label" htmlFor={`wo-${r.id}`}>Grund zum Abschließen</label>
+                    <p className="text-xs text-muted">Keine Namen und keine Gesundheitsdaten eintragen.</p>
                     <input id={`wo-${r.id}`} name="reason" className="field" required minLength={3} maxLength={200} />
                   </div>
                 </ActionForm>

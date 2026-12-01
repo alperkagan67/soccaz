@@ -7,6 +7,7 @@
 //  4  (Tx, Spielsperre)  Sind alle Zeilen aufgelöst und alle Erstattungen erfolgreich: Spiel abgesagt. Nie "abgesagt" ohne Erstattung.
 // Regel: Eine Abbuchung, die NACH der Absage noch gelingt (Webhook), wird sofort erstattet (applyChargeInTx legt die Erstattungszeile an).
 // Die Stripe-Gebühr der Abbuchung wird nicht zurückgebucht (Soccaz trägt sie). Erstattet wird der gezahlte Betrag je Spieler (inkl. Mindestbetrag-Anhebung).
+import { createHash } from "node:crypto";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, matches, paymentCharges, paymentProfiles, paymentRefunds, users } from "@/db/schema";
@@ -482,11 +483,12 @@ export async function writeOffFailedRefund(actorId: string, refundRowId: string,
     const { row, matchId: mId, tournamentId: tId } = await lockFailedRefund(tx, refundRowId);
     const changed = await tx
       .update(paymentRefunds)
-      .set({ failureCode: REFUND_WRITTEN_OFF, updatedAt: new Date() })
+      // Der Grund im Klartext steht nur am Erstattungsdatensatz (Freitext des Admins, kann Namen oder Gesundheitsdaten enthalten); im Protokoll nur Hash und Länge
+      .set({ failureCode: REFUND_WRITTEN_OFF, reason: sql`coalesce(${paymentRefunds.reason} || ' · ', '') || ${"abgeschlossen: " + text}`, updatedAt: new Date() })
       .where(and(eq(paymentRefunds.id, row.id), eq(paymentRefunds.status, "failed"), sql`${paymentRefunds.failureCode} is distinct from ${REFUND_WRITTEN_OFF}`))
       .returning({ id: paymentRefunds.id });
     if (changed.length !== 1) throw new DomainError("Diese Erstattung wurde gerade von jemand anderem bearbeitet.");
-    await audit(actorId, "refund.written_off", tId !== null ? "tournament" : "match", (tId ?? mId) as string, { after: { refundRowId: row.id, previousCode: row.failureCode, amountCents: row.amountCents, reason: text } }, tx);
+    await audit(actorId, "refund.written_off", tId !== null ? "tournament" : "match", (tId ?? mId) as string, { after: { refundRowId: row.id, previousCode: row.failureCode, amountCents: row.amountCents, reasonSha256: createHash("sha256").update(text, "utf8").digest("hex"), reasonLength: text.length } }, tx);
     return { matchId: mId };
   });
   // Eine Absage, die nur auf diese Zeile wartete, jetzt abschließen (ohne Netzaufruf; finalizeCancel ist idempotent); bei Turnieren gibt es das nicht
