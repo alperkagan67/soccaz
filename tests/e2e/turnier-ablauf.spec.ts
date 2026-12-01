@@ -91,6 +91,8 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
 
   // --- AC-12: kein Team -> Hinweis mit Link "Team gründen", nach der Gründung zurück im Turnier
   await expect(fresh.getByTestId("no-team-hint")).toBeVisible();
+  await expect(fresh.getByTestId("no-team-player")).toContainText("Bitte deinen Captain um den Teamlink."); // zwei Wege: Spieler ohne Knopf, Captain mit "Team gründen"
+  await expect(fresh.getByTestId("no-team-player").getByRole("link")).toHaveCount(0);
   await fresh.getByTestId("no-team-hint").getByRole("link", { name: "Team gründen" }).click();
   await expect(fresh).toHaveURL(/\/app\/teams\/neu\?next=/);
   const team4 = `Ablauf ta4 ${run}`;
