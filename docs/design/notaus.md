@@ -21,9 +21,7 @@ Auf dem Server; **auf Staging im ganzen Abschnitt** `sh scripts/staging-compose.
 ```
 cd ~/soccaz && git rev-parse HEAD | tee ~/letzter-guter-stand
 docker image tag socaz-app:latest socaz-app:vorher
-docker compose exec -T backup sh /backup-loop.sh once </dev/null
-f="$(ls -1t backups/socaz-*.sql.gz | head -1)"
-find "$f" -mmin -10 | grep -q . && gunzip -c "$f" | tail -n 10 | grep -q "PostgreSQL database dump complete" && echo "$f" | tee ~/letzte-gute-sicherung || echo STOPP
+touch ~/vor-sicherung && docker compose exec -T backup sh /backup-loop.sh once </dev/null && f="$(ls -1t backups/socaz-*.sql.gz | head -1)" && [ "$f" -nt ~/vor-sicherung ] && gunzip -c "$f" | tail -n 10 | grep -q "PostgreSQL database dump complete" && echo "$f" | tee ~/letzte-gute-sicherung || echo STOPP
 ```
 Erwartet: der Dateiname; bei `STOPP` **nicht deployen**. Scheitert ein Deploy, die Vorbereitung **nicht wiederholen** (sie würde den nie gelaufenen Stand merken). **Zurück:** erst prüfen, ob Migrationen dazukamen:
 ```
@@ -38,7 +36,7 @@ docker compose ps app
 ```
  Fehlt das Image: Zeile 2 und 3 durch `docker compose up -d --build` ersetzen. Wenn `app` „healthy“ ist, **auf dem eigenen Rechner** im Projektordner (Server hat kein Node): `node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus`, **mit `--apple`, wenn Apple eingeschaltet ist**. Für die Korrektur später: **erst** die Vorbereitung oben, **dann** `git switch main && git pull && docker compose up -d --build && docker compose up -d --force-recreate backup`.
 - **Ausgabe nicht leer:** Migrationen laufen **nur vorwärts**. **Nicht** blind zurücksetzen; niemand zum Klären da: `docker compose stop app` (Seite ist dann aus, Daten bleiben).
-- **Sicherung zurückspielen** (oder neuer Server): nur bei beschädigten Daten oder wenn der alte Code nicht läuft; **alles seit der Sicherung geht verloren**. Schritte: [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md).
+- **Sicherung zurückspielen** (oder neuer Server): nur bei beschädigten Daten oder wenn der alte Code nicht läuft; **alles seit der Sicherung geht verloren**. Schritte (**mit ausdrucken**): [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md).
 
 ## 4. Erreichbarkeits-Check (Handy)
 UptimeRobot auf `https://socaz.de/api/health`, mit **Testalarm**: Einrichtung und Vergleich in [`erreichbarkeit-check.md`](erreichbarkeit-check.md).

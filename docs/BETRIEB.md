@@ -66,6 +66,8 @@ git switch main && git pull && docker compose up -d --build
 docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
 
+Staging: `sh scripts/staging-compose.sh` statt `docker compose`.
+
 Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
 ## Sicherung und Wiederherstellung
