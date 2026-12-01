@@ -72,6 +72,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - Schreibende Befehle (`git checkout`, `git merge`, `npm run db:migrate`, `npm install`) nie hinter einem `cd`, das scheitern kann: `cd <worktree> && <Befehl>`; vorher `pwd` und `git branch --show-current` prüfen (Anlass: `db:migrate` im Hauptrepo nach fehlgeschlagenem `cd`).
 - PR-Texte haben die Überschriften `## Anlass`, `## Änderung`, `## Risiko`, `## Beleg` (PR-Text-Check).
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (Herzschlag, `AGENTS-SETUP.md` 2.1/2.2).
+- Skill `codeguard` ist nur eine Prüf-Checkliste; `CLAUDE.md`, Verträge und Datenschutzvorgaben gehen vor; Ausnahmen in `.claude/skills/codeguard/HERKUNFT.md` vor Anwendung lesen; keine IP-/Browser-Fingerprint-Speicherung, keine Scans/Installationen daraus.
 
 ## Verweise
 
