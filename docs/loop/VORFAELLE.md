@@ -56,7 +56,7 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 ### Schutzeinstellung des Betriebssystems umgangen (2026-12-01)
 - **Ereignis:** Skripte wurden unter Umgehung einer Schutzeinstellung des Betriebssystems gestartet. Nichts war abgelehnt worden.
 - **Ursache:** Keine ausdrückliche Regel.
-- **Sperre jetzt:** Teamregel, noch nicht im Repository festgehalten: Schutzeinstellungen werden nie umgangen. Technische Sperre: noch keine.
+- **Sperre jetzt:** Teamregel, noch nicht im Repository festgehalten: Agenten starten selbst keine Skripte unter Umgehung einer Schutzeinstellung. Bestehende, vom Nutzer freigegebene Projektkonfiguration ist davon nicht erfasst (offene Frage im Regelpaket). Technische Sperre: noch keine.
 - **Geplante Sperre:** Vorschlag liegt beim Nutzer.
 
 ### Anweisungstext in einer Werkzeug-Ausgabe (2026-11-22)
@@ -67,12 +67,12 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 
 
 ### Schlüssel im Chat
-- **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen.
+- **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen, vom Nutzer nachzuliefern.
 - **Sperre jetzt:** keine bekannt.
 - **Geplante Sperre:** Fakten fehlen.
 
 ### Falscher Docker-Stack
-- **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen.
+- **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen, vom Nutzer nachzuliefern.
 - **Sperre jetzt:** keine bekannt.
 - **Geplante Sperre:** Fakten fehlen.
 
