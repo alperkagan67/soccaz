@@ -311,6 +311,24 @@ Das Skript ist idempotent (zweiter Aufruf für dasselbe Konto: „Unverändert�
 - **Migrationsbericht (nur lesend):** `node --env-file=.env.local scripts/venue-access-report.mjs` zeigt vor dem Rollout (Vorhersage) und danach die Hallen ohne aktiven Zugang mit Grund und offenen Anfragen, nie E-Mail-Adressen.
 - **Rückfall:** `venues.manager_user_id` wird in jedem Pfad mitgeschrieben und bleibt bis 011 M4 bestehen; gelesen wird `venue_access` (hasVenueAccess).
 
+### Hallenbereich `/halle` (011 M3, Turnier-Betrieb)
+- **Was die Halle sieht:** offene Zusagen zu Turnieren, Spielanfragen (nicht im Turnier-Betrieb), "Buchungen" und "Durchlaufgeld (vorgemerkt)" der eigenen Hallen, je ohne Namen von Spielern. Zeitraum: aktueller und letzter Monat oder ein gewählter Monat (`?monat=JJJJ-MM`), jeweils nach dem **Spieltag** (Europe/Berlin), nicht nach dem Buchungstag.
+- **Turnier-Betrieb (`TURNIER_ONLY=1`):** `/halle` ist für Konten mit aktivem Zugang offen (Menü "Meine Halle"); Gäste werden zur Anmeldung geschickt und kommen zurück. Spielanfragen und das Hallen-Onboarding (`/halle/anfragen`) bleiben gesperrt. Mitteilungen zur Hallenzusage tragen den Link nach `/halle`. `/halle` steht aber in der Liste der gesperrten Pfade: die Link-Prüfung des Turnier-Betriebs (#436) muss ihn für Konten mit Hallenzugang erhalten, sonst verliert die Halle den Link.
+- **Durchlaufgeld ist keine Auszahlung:** angezeigt wird der Saldo des Kontos `venue_payable` (Anteile minus Provision, Bonus, Erstattungen). Eine automatische Auszahlung gibt es nicht.
+- **Abgleich mit dem Hauptbuch (nur lesend, über alle Monate):**
+```
+docker compose exec -T db psql -U socaz -d socaz <<'SQL'
+select v.name, sum(case when l.credit_account = 'venue_payable' then l.amount_cents else -l.amount_cents end) as cent
+from ledger_entries l
+left join matches m on m.id = l.match_id
+left join tournaments t on t.id = l.tournament_id
+join venues v on v.id = coalesce(m.venue_id, t.venue_id)
+where l.credit_account = 'venue_payable' or l.debit_account = 'venue_payable'
+group by v.id, v.name order by v.name;
+SQL
+```
+- **Rechnungen** kann die Halle noch nicht abrufen (Backlog 256, wartet auf die Steuerberater-Freigabe der Vorlage).
+
 ## Beweispflicht einschalten (011 M2a, nur Admin 1)
 
 - **Reihenfolge beim Ausrollen:** (1) Version mit 011 M2a-2 deployen (die App prüft Frist mit der Datenbankzeit, Ablehnung nur mit Grund). (2) Admin 1 öffnet `/admin/beweis` und wählt **„Uhrenquelle auf Datenbank stellen“** (Grund Pflicht). (3) danach **„Beweispflicht einschalten“** (Grund Pflicht). Erst dann lehnt die Datenbank Ablehnungen ohne Grund und Antworten nach der Frist selbst ab.
