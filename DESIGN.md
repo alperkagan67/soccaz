@@ -212,7 +212,7 @@ Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufna
 
 **Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts.
 
-**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wann“: „Zwischenstand: Sperr- und Öffnungszeiten der Halle werden noch nicht berücksichtigt. Kläre den Termin mit der Halle.“ Solange das gilt, darf die Seite nicht behaupten, sie zeige nur Freies.
+**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wann“: „Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt. Kläre den Termin mit der Halle.“ Solange das gilt, darf die Seite nicht behaupten, sie zeige nur Freies.
 
 **Heute noch nicht im Baustein** (`src/components/ui/Assistent.tsx`): bedingte Schritte, Vorbelegung aus Serverdaten zwischen Schritten, „Ändern“ aus der Zusammenfassung, Zurück-Taste des Browsers als Schritt zurück.
 

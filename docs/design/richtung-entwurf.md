@@ -30,9 +30,16 @@ Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut**
 | 4 Wann | **Hallenzeit zuerst**, dann Tag und Startzeit | den Anmeldeschluss | Hallenzeit aus der Plandauer vorbelegt (auf 15 Minuten aufgerundet, 30 bis 720), änderbar; Warnung, wenn kürzer als die Plandauer. Startzeiten gelten für diese Dauer; bis Kalender und Öffnungszeiten da sind, ungefiltert und als Zwischenstand ausgewiesen |
 | 5 Prüfen | Name, Anmeldeschluss, öffentlich zeigen | | Anmeldeschluss 4 Tage vor Beginn vorgeschlagen (liegt der Beginn näher, bleibt das Feld leer mit Erklärung); Zusammenfassung mit „Ändern“ je Angabe; Knopf „Turnier anlegen“, danach „Link teilen“ |
 
-**Preis.** Angezeigt wird: 60-Minuten-Preis der Halle mal Hallenzeit. Eingetippt wird nichts. Der Browser sendet nur die Kennung der Halle; der **Server** liest den 60-Minuten-Preis selbst und gibt ihn an die bestehende Rechnung. Die Regeln des Servers bleiben unverändert. Der preislose Fall bleibt anlegbar: Bei ausgeschalteten Zahlungen ist jedes Turnier kostenlos. Das heutige Formular mit selbst eingetipptem Preis bleibt unverändert.
+**Preis.** Angezeigt wird: 60-Minuten-Preis der Halle mal Hallenzeit. Eingetippt wird nichts. Der Browser sendet nur die Kennung der Halle; der **Server** liest den 60-Minuten-Preis selbst und gibt ihn an die bestehende Rechnung. Die Regeln des Servers bleiben unverändert. Das heutige Formular mit selbst eingetipptem Preis bleibt unverändert.
 
-**Eigene Halle.** Der Freitext ist bei eingeschalteter Kartenzahlung nur für ein kostenloses Turnier möglich: Kostet es etwas, verlangt der Server eine Partnerhalle. Das steht dann bei der Option.
+| Zahlungen | Halle | Preis des Turniers |
+|---|---|---|
+| AUS | jede | kostenlos (0), keine Preise sichtbar |
+| AN | Partnerhalle aus der Liste | 60-Minuten-Preis der Halle mal Hallenzeit; **ein kostenloses Turnier ist mit einer Partnerhalle nicht möglich**, das steht schon bei der Hallenauswahl |
+| AN, ohne Kartenzahlung | eigene Halle | Standardpreis mal Hallenzeit |
+| AN, mit Kartenzahlung | eigene Halle | **0**: die Aktion des Assistenten setzt ihn selbst, sonst lehnte der Server mit „Bitte wähle eine Partnerhalle“ ab |
+
+**Eigene Halle.** Bei eingeschalteter Kartenzahlung verlangt der Server für ein Turnier mit Hallenkosten eine Partnerhalle (Freitext nur ohne Kosten). Der Assistent lässt darum keine Sackgasse am Ende entstehen: Die Option „Meine Halle ist nicht dabei“ sagt schon in der Hallenauswahl, dass dann nur ein Turnier ohne Hallenkosten möglich ist, die Zusammenfassung nennt es noch einmal, und die Aktion setzt den Preis dann auf 0. Wer die Halle über die App bezahlen will, wählt eine Halle aus der Liste.
 
 **Ausgeblendete Hallen.** Hallen ohne eigenen Preis oder ohne Platzzahl (oder mit nur einem Platz, weil der Spielplan zwei braucht) erscheinen nicht; ein Plattform-Admin sieht, welche und warum. Die Hallenliste erscheint auch bei ausgeschalteter Kartenzahlung.
 
