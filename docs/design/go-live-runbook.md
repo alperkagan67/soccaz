@@ -381,9 +381,9 @@ docker compose logs --since 48h backup | grep -i -E "fehlgeschlagen|error"; tail
 ```
 Erwartet: keine Fehlerzeile und `[offsite] ok` von heute.
 
-**Zugriffsrechte der Sicherungen** **UNGETESTET (auf keinem Server ausgeführt).** Sicherungen und Manifeste in `backups` sind für **jedes Konto auf dem Server lesbar** (`0644`; die Dateien legt der Container als `root` an, der Spiegel-Auftrag liest sie als `deploy`). Das Skript schränkt das Verzeichnis **nicht** ein: wer hineinkommt, hängt allein an den Rechten des Wegs dorthin. `root` und Mitglieder der Gruppe `docker` kommen immer heran.
+**Zugriffsrechte der Sicherungen** **UNGETESTET (auf keinem Server ausgeführt).** Die Sicherungen sind **unverschlüsselt** (reines gzip). Sie und die Manifeste in `backups` sind für **jedes Konto auf dem Server lesbar** (`0644`; die Dateien legt der Container als `root` an, der Spiegel-Auftrag liest sie als `deploy`). Das Skript schränkt das Verzeichnis **nicht** ein: wer hineinkommt, hängt allein an den Rechten des Wegs dorthin. `root` und Mitglieder der Gruppe `docker` kommen immer heran.
 ```
-namei -l ~/soccaz/backups
+namei -l /home/deploy/soccaz/backups
 ```
 Erwartet: bei `/home/deploy` haben **andere keine Rechte** (`drwxr-x---`). Steht dort für andere `r` oder `x`: `chmod 750 /home/deploy`, erneut prüfen. Eine Änderung der Dateirechte folgt erst nach dem 12.12. (Backlog 275).
 
