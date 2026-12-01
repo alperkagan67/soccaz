@@ -1,6 +1,6 @@
 # Richtungs-Entwurf: F „Spielerkarte“ mit Schritt-für-Schritt
 
-Status: **ENTWURF zur Entscheidung durch den Orchestrator.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite und die offenen Entscheidungen.
+Status: **ENTWURF; die fünf Punkte unten sind entschieden.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite und die offenen Entscheidungen.
 
 ## Grundlage
 
@@ -9,11 +9,11 @@ Status: **ENTWURF zur Entscheidung durch den Orchestrator.** Keine Prototypen, k
 
 ## Gestaltungsidee für Abläufe
 
-Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut** (Start, „Mein Bereich“, Karten, Ergebnisse). Abläufe, in denen man etwas **erledigt**, sind still: keine Kartensilhouette um Formulare, kein Glow, keine Stufenfarben. Die Leuchtfarbe markiert dort nur den einen Knopf, der weiterführt.
+Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut** (Start, „Mein Bereich“, Karten, Ergebnisse). Abläufe, in denen man etwas **erledigt**, sind still: keine Kartensilhouette um Eingaben, kein Glow, keine Stufenfarben. Die Leuchtfarbe markiert dort nur den einen Knopf, der weiterführt. **Ausnahme:** Zusammenfassung bzw. Veröffentlichen darf die Anmutung der Spielerkarte zeigen, als Moment, in dem das Ergebnis sichtbar wird.
 
 ## Stand im Code
 
-- `DESIGN.md` enthält die Tokens der Richtung F als Entwurf; `src/app/globals.css` hat noch die Werte der Richtung E.
+- `DESIGN.md` enthält die Tokens der Richtung F als Entwurf; `src/app/globals.css` hat noch die Werte der Richtung E und bleibt für die laufende App so.
 - Vorhanden: `Assistent` (zwei Abläufe nutzen ihn), `Button`, `PageShell`, `StateMessage`, `StatusBadge`, `ConfirmDialog`, `Form`; Karten-Bausteine aus M2c.
 
 ## Musterseite „Turnier anlegen“
@@ -27,14 +27,18 @@ Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut**
 
 Name des Turniers: im ersten Schritt zusammen mit dem Termin (höchstens drei Eingaben je Schritt). Ein Turnier mit Preis braucht zusätzlich den Hallenpreis in Schritt 2.
 
-## Offene Entscheidungen (Orchestrator)
+## Entschieden
 
-1. **Farben der Musterseite:** Bis `globals.css` auf F umgestellt ist, erscheint die Musterseite in den Farben der Richtung E. Empfehlung: so bauen (Anordnung und Verhalten zuerst, Farben kommen später über die Tokens), nichts doppelt einfärben. Die Umstellung auf F ist eigene Arbeit (M2c) und in den bisherigen Paketen der Musterseite **nicht** enthalten.
-2. **Kein Glow und keine Kartenform in Abläufen** (oben „Gestaltungsidee“). Empfehlung: ja.
-3. **Höchstens drei Eingaben je Schritt.** Empfehlung: ja; Ausnahmen begründen.
-4. **Zurück-Taste des Browsers:** geht einen Schritt zurück (Vertrag 013 erlaubt Zustand oder `?schritt=`). Empfehlung: ja, als Teil der Baustein-Erweiterung.
-5. **Anmeldeschluss vorschlagen** auch bei Turnieren mit Preis, passend zu den Server-Regeln. Empfehlung: ja.
+1. **Farben der Musterseite: Richtung F**, nicht E. Die F-Werte gelten nur lokal auf der Musterseite hinter dem Schalter; `globals.css` und damit die laufende App bleiben unverändert. Kopfzeile und Navigation um die Musterseite herum behalten deshalb die Farben der Richtung E.
+2. **Kein Glow und keine Kartenform in Abläufen**; Zusammenfassung bzw. Veröffentlichen darf die Spielerkarten-Anmutung zeigen.
+3. **Höchstens drei Eingaben je Schritt.**
+4. **Zurück im Browser = ein Schritt zurück.**
+5. **Anmeldeschluss-Vorschlag auch bei Turnieren mit Preis**; die Regeln des Servers bleiben unverändert.
+
+## Mehraufwand für F nur auf der Musterseite
+
+Etwa **1,25 Task-Tage** (Schätzung): F-Werte für Dunkel und Hell auf den Seitenbereich begrenzen (die Variablennamen in `globals.css` sind dieselben), Knöpfe, Felder, Status und Fokus darin prüfen, Karten-Anmutung der Zusammenfassung, Test gegen die Werte in `DESIGN.md`, Kontrastmessung und Bilder (390 und 1280 px, hell und dunkel).
 
 ## Nicht Teil dieses Entwurfs
 
-Neue Farben oder Schriften, Änderungen an Karten und Bewegung, weitere Turniermodi, Anzeige freier Plätze, Umsetzung im Code.
+Neue Farben oder Schriften, Umstellung der laufenden App auf F, Änderungen an Karten und Bewegung, weitere Turniermodi, Anzeige freier Plätze, Umsetzung im Code.

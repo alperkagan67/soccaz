@@ -178,7 +178,9 @@ Die Stufe ist ein **Chip** mit Wort und Rahmen (`rim`) in der Stufenfarbe; sie s
 
 ### Schritt für Schritt (Regel R1, ENTWURF)
 
-Grundlage: Vertrag 013 Version 3, Abschnitt 4 (Baustein `Assistent`). Begründung und offene Entscheidungen: `docs/design/richtung-entwurf.md`. Diese Regeln gelten für die Anordnung, die Farben kommen aus den Tokens der jeweils umgesetzten Richtung.
+Grundlage: Vertrag 013 Version 3, Abschnitt 4 (Baustein `Assistent`). Begründung und offene Entscheidungen: `docs/design/richtung-entwurf.md`. Die Farben kommen aus den Tokens der Richtung F. Solange `globals.css` noch nicht umgestellt ist, gelten die F-Werte **nur lokal auf der Musterseite hinter ihrem Schalter** (dieselben Variablennamen, auf den Seitenbereich begrenzt); die laufende App bleibt unverändert.
+
+**Ruhige Abläufe.** In den Eingabeschritten gibt es keinen Glow und keine Kartenform. Nur die Zusammenfassung bzw. das Veröffentlichen darf die Anmutung der Spielerkarte zeigen (Silhouette mit Kerbe, Leuchtfarbe als Akzent).
 
 **Die Ein-Gedanke-Regel.** Ein Ablauf mit mehr als einer Entscheidung ist ein `Assistent`: je Bildschirm eine Frage mit höchstens drei Eingaben. Was das System weiß oder berechnen kann, wird nicht abgefragt, sondern vorbelegt und änderbar angezeigt.
 
@@ -191,6 +193,10 @@ Grundlage: Vertrag 013 Version 3, Abschnitt 4 (Baustein `Assistent`). Begründun
 3. Überschrift des Schritts (die Frage), optional ein Satz Erklärung.
 4. Die Felder, untereinander, jedes mit Beschriftung; Fehler am Feld.
 5. Knopfzeile: „Zurück“ ruhig, „Weiter“ als **einzige** Hauptaktion in der Leuchtfarbe, beide mindestens 44 px.
+
+**Zurück im Browser** geht genau einen Schritt zurück, nicht aus dem Ablauf; Eingaben bleiben erhalten.
+
+**Vorschläge statt leerer Felder.** Der Anmeldeschluss wird auch bei Turnieren mit Preis vorgeschlagen, passend zu den Regeln des Servers; die Regeln selbst bleiben unverändert.
 
 **Abschluss.** Der letzte Schritt ist eine Zusammenfassung; jede Angabe lässt sich von dort ändern. Der Knopf benennt die Wirkung („Turnier anlegen“, nicht „Fertig“). Danach folgt genau ein nächster Schritt (zum Beispiel „Link teilen“).
 
