@@ -8,7 +8,9 @@ cd ~/soccaz && cat ~/letzte-gute-sicherung; ls -lt backups | head -5
 ```
 `~/letzte-gute-sicherung` stammt von **vor** dem letzten Deploy. Eine neuere geprüfte Sicherung (Runbook 13.2) so eintragen: `echo backups/<Datei> > ~/letzte-gute-sicherung`.
 
-**Neuer Server** (der alte ist verloren): zuerst Runbook 1 bis 4. Die Datei vom zweiten Ziel auf Ihren Rechner holen (Runbook 12.4), von dort auf den Server bringen, dann eintragen:
+**ACHTUNG Datenverlust (neuer oder aus einem Hetzner-Backup wiederhergestellter Server):** der Spiegel-Auftrag löscht auf der Storage Box, was lokal fehlt; **eine** frische Sicherung kann um 03:45 UTC alle alten Kopien ersetzen. **Zuerst** den Auftrag entfernen (`crontab -l | grep -v soccaz-offsite.sh | crontab -`, auf neuem Server gar nicht einrichten), **dann alle** alten Kopien von der Box holen (Runbook 12.4) und nach `~/soccaz/backups` legen, erst danach wieder einrichten (Runbook 12.3).
+
+**Neuer Server** (der alte ist verloren): zuerst Runbook 1 bis 4, **ohne** den Offsite-Auftrag. Die Datei vom zweiten Ziel auf Ihren Rechner holen (Runbook 12.4), von dort auf den Server bringen, dann eintragen:
 ```
 scp socaz-<zeit>.sql.gz deploy@<Server-IP>:
 ssh deploy@<Server-IP> 'sudo mkdir -p soccaz/backups && sudo cp socaz-<zeit>.sql.gz soccaz/backups/ && echo backups/socaz-<zeit>.sql.gz > letzte-gute-sicherung'
