@@ -344,7 +344,7 @@ Alle Preise **netto** aus den öffentlichen Hetzner-Seiten, Abruf 2026-11-24/25;
 | Ausweichtyp | CPX22 (2 vCPU, 4 GB, 80 GB): 19,99 € (NBG1) | CPX22 | hetzner.com/cloud/regular-performance |
 | Server-Backup (täglich, 7 Plätze) | ab 1,098 €/Monat | ab 1,098 €/Monat | wie oben („Backups, ab“; Prozentsatz nicht angegeben) |
 | Snapshot (manuell) | 0,0143 €/GB/Monat | 0,0143 €/GB/Monat | wie oben |
-| Storage Box **BX11** (1 TB, zweites Ziel der Datenbank-Sicherung) | 3,20 €/Monat netto, keine Mindestlaufzeit, Standort Deutschland wählbar | (eine Box für beide Server genügt) | hetzner.com/storage/storage-box |
+| Storage Box **BX11** (1 TB, zweites Ziel der Datenbank-Sicherung) | 3,20 €/Monat netto, keine Mindestlaufzeit, Standort Deutschland wählbar | (eine Box genügt; Staging nur in einen **eigenen** Ordner, 12.3) | hetzner.com/storage/storage-box |
 | Öffentliche IPv4 | laut Hetzner-Doku 0,50 €/Monat netto: **vor der Bestellung prüfen**, ob im Serverpreis enthalten | dto. | docs.hetzner.com |
 **Rechnung (Mindestsumme, netto, ohne IPv4 und Snapshots):** 5,99 + 8,99 + 2 × 1,10 + 3,20 ≈ **20,40 €/Monat**. Die Typen CX23/CAX11/CX33 zeigten auf der Seite „currently unavailable“ (Stand 2026-11-24): bei der Bestellung prüfen, sonst CPX22. Größe ändern geht (kurzer Neustart): nur für die Turniertage größer, danach zurück.
 
@@ -366,7 +366,9 @@ Erwartet: im `docker compose ps` hat `db` **keine** veröffentlichte Adresse (`5
 
 **VOR dem Block, auf einem neuen oder aus einem Hetzner-Backup wiederhergestellten Server:** den Auftrag anhalten bzw. noch nicht einrichten (`crontab -l 2>/dev/null | grep -v soccaz-offsite.sh | crontab -`). Der Block startet den Lauf **sofort**, und ein neuer Server hat bis zur nächsten Sicherung (03:30 UTC) nur eine **leere** zum Kopieren: sie läge dann als neueste Datei auf der Box. **Erst** nach dem Einspielen `docker compose exec -T backup sh /backup-loop.sh once </dev/null`, **dann** den Auftrag einrichten.
 
-**Schon eine ältere Fassung installiert?** Das Skript kommt **nicht** mit `git pull`, und die ältere Fassung **löscht** auf der Box, was lokal fehlt. Den Block erneut ausführen (er überschreibt die installierte Fassung; `uXXXXXX` wieder durch Ihren Benutzernamen ersetzen), **spätestens bis Mi 9.12.**
+**Schon eine ältere Fassung installiert?** Das Skript kommt **nicht** mit `git pull`, und die ältere Fassung **löscht** auf der Box, was lokal fehlt (ihre Meldung „siehe … Offsite bricht wegen Box-Bestand ab“ verweist auf einen Abschnitt, den es nicht mehr gibt: auch dann neu installieren). Den Block erneut ausführen (er überschreibt die installierte Fassung; `uXXXXXX` wieder durch Ihren Benutzernamen ersetzen), **spätestens bis Mi 9.12.**
+
+**VOR dem Block, auf Staging:** Staging darf **nie** in den Produktionsordner kopieren (gleiche Dateinamen, nichts wird dort je gelöscht, ein Staging-Dump könnte beim Neuaufbau in Produktion landen). Entweder den Block auf Staging **gar nicht** ausführen, oder **vor dem Einfügen** die Zeile `DEST=` ändern auf `DEST="$HOST:soccaz-backups-staging/"`.
 
 **UNGETESTET auf dem Server und gegen die Storage Box.** `uXXXXXX` ersetzen:
 ```
@@ -396,7 +398,7 @@ grep -c -e '--delete' /usr/local/bin/soccaz-offsite.sh
 ```
    Erwartet: `[offsite] ok <Zeit>`, zuletzt **`0`** (eine Zahl über 0 = noch die alte, löschende Fassung: **STOPP**). In der Box liegen `soccaz-backups/socaz-…sql.gz` und `….manifest.json`. Der Auftrag läuft täglich um 03:45 UTC, **nach** dem Dump um 03:30. Die Box hält zusätzlich **Snapshots** (laut Hetzner-Seite bis zu 10 manuelle und 10 automatische Plätze bei BX11): einen **täglichen automatischen Snapshot** in der Console einschalten, damit eine von Hand gelöschte Sicherung wiederkommt. Nach dem Einrichten **am nächsten Tag** prüfen: `tail -3 ~/offsite.log`.
 
-**Nie ergänzen:** `--delete` (löscht gute Kopien), `--partial`, `-P` oder `--inplace` (eine halbe Datei bliebe unter dem richtigen Namen, und `--ignore-existing` behielte sie dauerhaft). **Staging und Produktion nie in denselben Ordner:** beide sichern um 03:30; bei gleichem Dateinamen wird der zweite **still übersprungen**. Spiegelt Staging auf dieselbe Box, braucht es einen eigenen Zielordner.
+**Nie ergänzen:** `--delete` (löscht gute Kopien), `--partial`, `-P` oder `--inplace` (eine halbe Datei bliebe unter dem richtigen Namen, und `--ignore-existing` behielte sie dauerhaft). **Staging und Produktion nie in denselben Ordner** (Warnung oben): beide sichern um 03:30; bei gleichem Dateinamen wird der zweite **still übersprungen**.
 
 **Beleg (lokal, Wegwerf-Container mit `sshd` und echtem `rsync` auf beiden Seiten, nicht gegen die Box):** leere Quelle, gelöschte und geänderte lokale Datei ändern das Ziel nicht; nach getrennter Leitung, beendetem oder hart beendetem Sender bzw. Empfänger und bei voller Platte gab es **keine** Datei unter dem Zielnamen, der nächste Lauf holte sie vollständig nach. Nach hartem Beenden des Empfängers bleibt eine versteckte Zwischendatei (`.socaz-…`) auf der Box liegen; sie stört nicht.
 
@@ -416,14 +418,14 @@ gunzip -c ~/box-kopien/socaz-<zeit>.sql.gz | tail -n 20 | grep -c '^-- PostgreSQ
 echo ~/box-kopien/socaz-<zeit>.sql.gz > ~/letzte-gute-sicherung
 ```
 Erwartet: die Prüfung meldet `1`.
-3. Einspielen nach [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md). **Danach** neu sichern (`cd ~/soccaz && docker compose exec -T backup sh /backup-loop.sh once </dev/null`) und **erst dann** Offsite-Skript und Auftrag einrichten (Block oben).
+3. Einspielen nach [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md). **Danach** neu sichern (`cd ~/soccaz && docker compose exec -T backup sh /backup-loop.sh once </dev/null`) und **erst dann** Offsite-Skript und Auftrag einrichten (Block oben). Erwartet: eine Zeile `[backup] …socaz-…sql.gz (<Zahl> Bytes)`; bei `FEHLGESCHLAGEN` **STOPP**, Offsite nicht einrichten (sonst wäre die leere Sicherung die neueste und der Lauf meldete trotzdem `ok`).
 
 **Aufräumen auf der Box (bewusst von Hand, nach dem 12.12.)** **UNGETESTET.** Die Box wächst, weil nichts automatisch gelöscht wird; wie lange die Fremdkopien aufbewahrt werden, ist **OFFEN** (Nutzer/Anwalt, `docs/recht/datenliste.md` 11). Ansehen, dann **jede Datei einzeln mit vollem Namen** löschen (keine Platzhalter; vorher prüfen, dass eine neuere gute Sicherung auf der Box liegt):
 ```
 ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls -l soccaz-backups
 ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de rm soccaz-backups/socaz-<zeit>.sql.gz soccaz-backups/socaz-<zeit>.manifest.json
 ```
-Gelöschte Dateien bleiben in vorhandenen Box-Snapshots, bis diese ersetzt oder gelöscht sind. Automatische Aufbewahrung: Backlog 279.
+**Liegt die Datei noch auf dem Server** (bis etwa 14 Tage), lädt der nächste Lauf sie wieder hoch: beim bewussten Löschen von Personendaten auch dort prüfen. Kopien in `~/box-kopien`, `~/restore-quelle.sql.gz` und auf Ihrem Rechner (`~/soccaz-restore`) enthalten die **ganze Datenbank**: nach Gebrauch von Hand löschen. Gelöschte Dateien bleiben in vorhandenen Box-Snapshots, bis diese ersetzt oder gelöscht sind. Automatische Aufbewahrung: Backlog 279.
 
 Ein Manifest ohne gleichnamige `.sql.gz` ist ein Rest eines abgebrochenen Laufs (keine Personendaten); lokal verschwindet es beim nächsten Lauf, auf der Box bleibt es liegen.
 
@@ -543,9 +545,9 @@ cd ~/soccaz && git log --oneline | grep -c "(#437)"
 ```
 Erwartet: `1`. Der Befehl belegt nur den ausgecheckten Stand: danach muss `docker compose up -d --build` gelaufen sein. `0` = alter Stand: Fehlermeldungen gehen ungefiltert samt Werten hinaus, **nicht einschalten**.
 1. Sentry-Konto und Projekt je Umgebung anlegen (Nutzer; Region und Vertrag zur Auftragsverarbeitung sind Nutzer-/Anwaltsfragen).
-2. `SENTRY_DSN` in die `.env`. **Danach NICHT einfach `docker compose up -d` tippen:** auf Staging startet das die Seite ohne Zugangsschutz, noindex und Banner. Dieser Befehl wählt selbst richtig (Staging erkennt er an `STAGING_BASIC_AUTH_USER` in der `.env`, ohne Werte zu zeigen):
+2. `SENTRY_DSN` in die `.env`. **Danach NICHT einfach `docker compose up -d` tippen:** auf Staging startet das die Seite ohne Zugangsschutz, noindex und Banner. Dieser Befehl wählt selbst richtig (Staging erkennt er an einem **ausgefüllten** `STAGING_BASIC_AUTH_USER` in der `.env`, ohne Werte zu zeigen; auf socaz.de dürfen die `STAGING_…`-Namen nicht ausgefüllt sein):
 ```
-cd ~/soccaz && if grep -q '^STAGING_BASIC_AUTH_USER=' .env; then sh scripts/staging-compose.sh up -d; else docker compose up -d; fi
+cd ~/soccaz && if grep -q '^STAGING_BASIC_AUTH_USER=.' .env; then sh scripts/staging-compose.sh up -d; else docker compose up -d; fi
 ```
 Prüfen ohne den Wert zu zeigen (auf Staging auch hier und in Schritt 3 `sh scripts/staging-compose.sh` statt `docker compose`):
 ```
