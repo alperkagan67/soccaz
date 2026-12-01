@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 // Backlog 154: Rückmeldung nach der Antwort der Halle. Nur ein Erfolg wird gemeldet; der Bereich role="status" steht von Anfang an im Dokument.
 vi.mock("next/navigation", () => ({ useRouter: () => ({}), usePathname: () => "/halle" }));
-const { AntwortRahmen, beiErfolg } = await import("@/app/halle/Antwort");
+const { AntwortRahmen, beiErfolg, naechsteMeldung } = await import("@/app/halle/Antwort");
 const lies = (f: string) => readFileSync(f, "utf8");
 
 describe("beiErfolg", () => {
@@ -25,6 +25,18 @@ describe("AntwortRahmen", () => {
   it("leerer Status-Bereich vor den Karten, kein Text ohne Meldung", () => {
     const m = renderToStaticMarkup(createElement(AntwortRahmen, null, createElement("p", null, "Karten")));
     expect(m).toBe('<div role="status" data-testid="halle-antwort"></div><p>Karten</p>');
+  });
+});
+
+describe("zweimal derselbe Wortlaut", () => {
+  it("bekommt eine neue Nummer, und die Nummer ist der key der Meldung (neuer Knoten, wird erneut angesagt)", () => {
+    const eins = naechsteMeldung({ text: "", nr: 0 }, "Die Halle ist als belegt gemeldet.");
+    const zwei = naechsteMeldung(eins, "Die Halle ist als belegt gemeldet.");
+    expect(zwei.text).toBe(eins.text);
+    expect(zwei.nr).toBe(eins.nr + 1);
+    const f = lies("src/app/halle/Antwort.tsx");
+    expect(f).toContain("<p key={nr} ");
+    expect(f).toContain("setStand((alt) => naechsteMeldung(alt, neu))");
   });
 });
 

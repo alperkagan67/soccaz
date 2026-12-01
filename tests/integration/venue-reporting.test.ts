@@ -1,3 +1,4 @@
+import { matchHallRequests } from "@/db/schema-matchmaking";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { eq, sql } from "drizzle-orm";
@@ -114,6 +115,43 @@ describe("Betreiber-Ansichten Buchungen und Durchlaufgeld (AC-5)", () => {
     const r = await listVenueBookings(op.id, { now: NOW });
     const stand = Object.fromEntries(r.rows.map((x) => [x.status, x.hall]));
     expect(stand).toEqual({ registration: "offen", payment: "offen", running: "keine-anfrage", finished: "keine-anfrage", cancelled: "keine-anfrage" });
+  });
+
+  it("Spiel mit offener Anfrage: nach dem Termin nicht mehr offen", async () => {
+    const v = await venue();
+    const op = await makeUser("reps");
+    await grantVenueAccess(v.id, op.id);
+    for (const [startsAt, soll] of [[new Date("2027-03-14T18:00:00Z"), "keine-anfrage"], [new Date("2027-03-16T18:00:00Z"), "offen"]] as const) {
+      const g = await makeMatch({ ledgerModel: "commission" });
+      await db.update(matches).set({ venueId: v.id, startsAt }).where(eq(matches.id, g.match.id));
+      await db.insert(matchHallRequests).values({ matchId: g.match.id, venueId: v.id, position: 0, status: "pending" });
+      const r = await listVenueBookings(op.id, { now: NOW });
+      expect(r.rows.find((x) => x.matchId === g.match.id)?.hall, startsAt.toISOString()).toBe(soll);
+    }
+  });
+
+  it("Zusage offen nicht mehr, wenn der Termin vorbei ist; ohne Uhrzeit zählt der Berliner Kalendertag", async () => {
+    const v = await venue();
+    const op = await makeUser("repv");
+    await grantVenueAccess(v.id, op.id);
+    const org = await makeUser("reporgv");
+    // NOW = 2027-03-15T12:00Z (Berlin 13:00 Uhr)
+    const faelle: [string, string, Date | null, string][] = [
+      ["gestern mit Uhrzeit", "2027-03-14", new Date("2027-03-14T18:00:00Z"), "keine-anfrage"],
+      ["heute frueher", "2027-03-15", new Date("2027-03-15T09:00:00Z"), "keine-anfrage"],
+      ["heute spaeter", "2027-03-15", new Date("2027-03-15T18:00:00Z"), "offen"],
+      ["gestern ohne Uhrzeit", "2027-03-14", null, "keine-anfrage"],
+      ["heute ohne Uhrzeit", "2027-03-15", null, "offen"],
+    ];
+    for (const [name, startsOn, startsAt] of faelle) {
+      await db.insert(tournaments).values({ organizerId: org.id, name: `E2E Rep ${name}`, city: "Reportort", startsOn, startsAt, format: "knockout", maxTeams: 4, venueId: v.id, status: "payment" });
+    }
+    const r = await listVenueBookings(op.id, { now: NOW });
+    expect(Object.fromEntries(r.rows.map((x) => [x.title, x.hall]))).toEqual(Object.fromEntries(faelle.map(([name, , , soll]) => [`E2E Rep ${name}`, soll])));
+    // 23:30 Uhr UTC am 14.3. ist in Berlin schon der 15.3.: der 14.3. ohne Uhrzeit ist dann vorbei, der 15.3. noch nicht
+    const nacht = await listVenueBookings(op.id, { now: new Date("2027-03-14T23:30:00Z") });
+    expect(nacht.rows.find((x) => x.title === "E2E Rep gestern ohne Uhrzeit")?.hall).toBe("keine-anfrage");
+    expect(nacht.rows.find((x) => x.title === "E2E Rep heute ohne Uhrzeit")?.hall).toBe("offen");
   });
 
   it("Turnier: nur Turniername, Teamzahl, Termin; kein Veranstalter; Stand offen (Zusage schreibt Beweisprotokoll, dann nicht löschbar); Entzug wirkt sofort", async () => {

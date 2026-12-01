@@ -101,7 +101,7 @@ export async function listVenueBookings(userId: string | null, opts: { venueId?:
   const turniere = await db.execute(sql`
     select t.id as "tournamentId", v.id as "venueId", v.name as "venueName", coalesce(t.starts_at, t.starts_on::timestamp at time zone 'Europe/Berlin') as "startsAt", t.duration_min as "durationMin", t.status, t.total_cents as "rentCents", t.name,
       (select count(*)::int from tournament_teams x where x.tournament_id = t.id) as count,
-      case when t.venue_declined_at is not null then 'abgelehnt' when t.venue_confirmed_at is not null then 'zugesagt' when t.status in ('registration', 'payment') then 'offen' else 'keine-anfrage' end as hall
+      case when t.venue_declined_at is not null then 'abgelehnt' when t.venue_confirmed_at is not null then 'zugesagt' when t.status in ('registration', 'payment') and (case when t.starts_at is not null then t.starts_at > ${now.toISOString()}::timestamptz else t.starts_on >= (${now.toISOString()}::timestamptz at time zone 'Europe/Berlin')::date end) then 'offen' else 'keine-anfrage' end as hall
     from tournaments t
     join venues v on v.id = t.venue_id
     where t.venue_id in (${venueList(vs)})
@@ -122,7 +122,7 @@ export async function listVenueBookings(userId: string | null, opts: { venueId?:
       count: Number(g.count),
       countLabel: "Spieler",
       status: String(g.status),
-      hall: hall === "confirmed" ? "zugesagt" : hall === "declined" ? "abgelehnt" : hall === "pending" && g.status !== "cancelled" && g.status !== "played" ? "offen" : "keine-anfrage", // abgesagt/gespielt: nichts mehr offen
+      hall: hall === "confirmed" ? "zugesagt" : hall === "declined" ? "abgelehnt" : hall === "pending" && g.status !== "cancelled" && g.status !== "played" && new Date(g.startsAt as string) > now ? "offen" : "keine-anfrage", // abgesagt, gespielt oder vorbei: nichts mehr offen
       rentCents: g.rentCents as number | null,
     });
   }
