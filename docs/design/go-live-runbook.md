@@ -64,7 +64,7 @@ cp .env.example .env && chmod 600 .env && nano .env
 Erwartet: letzte Zeile ist der **abgestimmte Stand** (Nummer nennt der Task Manager). **Hinweis:** Eine eigene Produktionsvorlage (`.env.production.example`, wie sie `BETRIEB.md` nennt) liegt **nicht** im Repository; `.env.example` ist die einzige Vorlage und enthält Entwicklungswerte. Ersetzen Sie **jeden** Wert durch einen Produktionswert und ergänzen Sie fehlende Namen aus der Tabelle als Zeile `NAME=Wert`; Zeilen, die Sie nicht einordnen können, vor dem Start melden (nicht stehen lassen). In `.env` nur auf dem Server eintragen (Namen):
 | Name | Wert |
 |---|---|
-| `POSTGRES_PASSWORD` | langes Zufallspasswort |
+| `POSTGRES_PASSWORD` | neu erzeugt, siehe 3b |
 | `APP_URL` | `https://socaz.de` |
 | `SITE_ADDRESS` | `socaz.de` (ohne `https://`) |
 | `AUTH_SECRET` | `openssl rand -base64 32` (je Umgebung ein eigener) |
@@ -72,7 +72,7 @@ Erwartet: letzte Zeile ist der **abgestimmte Stand** (Nummer nennt der Task Mana
 | `APPLE_LOGIN_ENABLED` | `1` nur, wenn die Apple-Anmeldung eingerichtet ist (Nutzerentscheid: **Google und Apple**); sonst nicht setzen, dann gilt **nur Google** (Rückfall) |
 | `JOB_SECRET` | Zufallswert |
 | `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | Impressum (Rechtstexte sind Entwürfe, Anwaltsprüfung) |
-| **`TURNIER_ONLY`** | **`1` (Pflicht in Produktion):** nur Turniere; die übrigen Bereiche (Spiele, Suche, Hallen, Rangliste, Ligen u. a.) zeigen „Kommt bald“, ihre Live-Kanäle antworten 403. `0` = ausdrücklich alles offen. **Ohne die Variable** bleibt alles offen und die App schreibt beim Start diese Warnung ins Log: `[start] WARNUNG: TURNIER_ONLY ist in Produktion nicht gesetzt (1 = nur Turniere, 0 = alles offen). Pflichtvariable im Betriebsablauf.` Plattform-Admins sehen immer alles (Betrieb, Prüfung). |
+| **`TURNIER_ONLY`** | **`1` (Pflicht auf Staging UND Produktion, Prüfung 3c):** nur Turniere; die übrigen Bereiche (Spiele, Suche, Hallen, Rangliste, Ligen u. a.) zeigen „Kommt bald“, ihre Live-Kanäle antworten 403. `0` = ausdrücklich alles offen. **Ohne die Variable** bleibt alles offen und die App schreibt beim Start diese Warnung ins Log: `[start] WARNUNG: TURNIER_ONLY ist in Produktion nicht gesetzt (1 = nur Turniere, 0 = alles offen). Pflichtvariable im Betriebsablauf.` Plattform-Admins sehen immer alles (Betrieb, Prüfung). |
 | `STRIPE_*`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | **leer lassen**: Zahlungen sind aus. Kein `PAYMENTS_FAKE`. |
 Prüfen, ohne Werte zu zeigen:
 ```
@@ -94,6 +94,52 @@ sh scripts/staging-compose.sh exec -T db psql -U socaz -d socaz -c "insert into 
 sh scripts/staging-compose.sh exec -T db psql -U socaz -d socaz -c "select key, value from settings where key = 'environment'"
 ```
 Erwartet: `INSERT 0 1`, dann eine Zeile `environment | "staging"`. **Auf Produktion wird diese Marke nie gesetzt**; dort muss die zweite Abfrage **0 Zeilen** liefern (Prüfpunkt im Go-live).
+
+## 3b. PFLICHT: alle Geheimnisse je Server NEU erzeugen
+Gilt für **Staging und socaz.de**. Jeder Wert wird **neu für diesen Server** erzeugt, **nie** aus der lokalen `.env.local` oder einer Entwicklungsvorlage übernommen und **nie** von Staging nach socaz.de kopiert. Werte stehen nur in der `.env` des Servers (und im Passwortspeicher des Nutzers).
+| Name | Woher (je Umgebung ein eigener Wert) |
+|---|---|
+| `POSTGRES_PASSWORD` | auf dem Server: `openssl rand -hex 32` (hex, weil der Wert in eine Verbindungsadresse eingesetzt wird; Zeichen wie `/` oder `@` zerbrechen sie). Wirkt **nur beim ersten Start** mit leerer Datenbank: also **vor** Schritt 4 setzen |
+| `AUTH_SECRET` | auf dem Server: `openssl rand -base64 32` |
+| `JOB_SECRET` | auf dem Server: `openssl rand -hex 32` |
+| `STAGING_BASIC_AUTH_USER`, `STAGING_BASIC_AUTH_HASH` (nur Staging) | eigenes, neues Passwort; Hash auf dem Server: `docker run --rm -it caddy:2-alpine caddy hash-password` (Eingabe verdeckt), Hash in einfachen Anführungszeichen in die `.env` |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | in der Google-Konsole **je Umgebung ein eigener OAuth-Client** |
+| `AUTH_APPLE_ID`, `AUTH_APPLE_SECRET` | Ausnahme: das Secret wird mit `scripts/apple-client-secret.mjs` **auf dem eigenen Rechner** erzeugt (der private Apple-Schlüssel kommt nicht auf den Server), je Umgebung neu |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (nur für Push) | auf dem Server: `docker compose run --rm migrate npx --no-install web-push generate-vapid-keys` (Staging: `sh scripts/staging-compose.sh run …`) |
+| `SENTRY_DSN` (falls eingeschaltet, Abschnitt 13.3) | je Umgebung ein eigenes Sentry-Projekt (die App meldet auf Staging **und** Produktion die Umgebung `production`) |
+| `RESEND_API_KEY`, `STRIPE_*` | **leer lassen** (Staging: nie ein Mailanbieter) |
+
+Prüfen, ohne Werte zu zeigen (auf **beiden** Servern ausführen und die Kurzzeichen vergleichen):
+```
+for n in POSTGRES_PASSWORD AUTH_SECRET JOB_SECRET AUTH_GOOGLE_SECRET AUTH_APPLE_SECRET VAPID_PRIVATE_KEY; do printf '%s ' "$n"; grep "^$n=" .env | sha256sum | cut -c1-8; done
+```
+Erwartet: je Name **verschiedene** Kurzzeichen auf Staging und socaz.de. `e3b0c442` heißt: die Zeile fehlt (bei den Pflichtwerten **STOPP**).
+
+## 3c. PFLICHT: `TURNIER_ONLY=1` auf Staging UND socaz.de
+**Vor dem Start** (in `~/soccaz`):
+```
+grep -c "^TURNIER_ONLY=1" .env
+```
+Erwartet: `1`. **Nach dem Start** (Schritt 4), Staging mit `sh scripts/staging-compose.sh` statt `docker compose`:
+```
+docker compose exec -T app sh -c 'test "$TURNIER_ONLY" = 1 && echo OK || echo STOPP'
+```
+Erwartet: `OK`. **Danach im privaten Fenster, NICHT angemeldet** (Plattform-Admins sehen immer alles, eine Prüfung mit Admin-Konto beweist nichts; auf Staging zuerst den Zugangsschutz eingeben):
+- [ ] `/suche`, `/spiele`, `/matchmaking`, `/rangliste` zeigen „Dieser Bereich kommt bald. Im Moment gibt es auf Soccaz Turniere.“
+- [ ] `/turniere`, `/teams`, `/hilfe` funktionieren normal.
+
+## 3d. Wann wirkt eine Änderung: Neubau oder Neustart?
+| Einstellung | Schon beim Build nötig? | Nach einer Änderung |
+|---|---|---|
+| `TURNIER_ONLY` | **nein** | `docker compose up -d` |
+| `APPLE_LOGIN_ENABLED`, `AUTH_APPLE_ID`, `AUTH_APPLE_SECRET` | **nein** | `docker compose up -d` |
+| `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | **nein** | `docker compose up -d` |
+| Zahlungsschalter `payments_enabled`, `card_payments_enabled` (Datenbank, nicht `.env`) | **nein** | sofort, kein Neustart |
+| übrige Geheimnisse, `APP_URL`, `SENTRY_DSN` | **nein** | `docker compose up -d` |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (leer lassen) | **JA** (Build-Argument) | `docker compose up -d --build` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | **nein** im Docker-Betrieb (der Build bekommt die `.env` nicht zu sehen) | `docker compose up -d` |
+
+**Wichtig:** `docker compose restart` liest eine geänderte `.env` **nicht** neu; immer `docker compose up -d` (Staging: `sh scripts/staging-compose.sh up -d`).
 
 ## 4. Starten und Migration
 ```
@@ -196,7 +242,7 @@ docker compose exec -T db psql -U socaz -d socaz -c "select count(*) from tourna
 ```
 Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen oder auf Staging neu aufsetzen).
 
-`git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor.
+`git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
 
 ## 9a. Turniertag: Ergebnis falsch eingetragen
 **Entscheidungsbaum: siehe Abschnitt 11.1** (eine Quelle). Eine Ergebnis-Korrektur NACH der Finalisierung gibt es bis nach dem 12.12. nicht in der Oberfläche (Elo, Statistik, Abzeichen, Ligatabellen und das Bracket lassen sich nicht zurückrechnen; Backlog 262). **Vorbeugung:** der Veranstalter trägt Endergebnisse nur über den Dialog „Endergebnis eintragen“ ein (große Anzeige „A 3 : 2 B“, „endgültig“) oder über „Abpfiff“; ein Team, das nicht antritt, wird mit „Kampflos werten“ (3:0) gewertet.
@@ -326,3 +372,86 @@ Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet di
 - **Kein Domain-Umzug** (AuthInfo-Code, Wechsel zu einem anderen Anbieter) **vor dem 12.12.**: ein Umzug kann DNS und E-Mail kurz stören, genau in der heißen Phase. Bis dahin bleibt `socaz.de` bei ALL-INKL, nur die A-Einträge zeigen auf Hetzner.
 - **Danach:** erst den Umzug durchführen, dann **E-Mail prüfen** (Postfächer, Weiterleitungen, `MX`/`SPF`/`DKIM` unverändert, Testmail hin und zurück), und **erst dann ALL-INKL kündigen**. Vor der Kündigung alle Postfächer und Weiterleitungen exportieren oder dokumentieren.
 - **TTL:** vor dem Go-live auf 300 Sekunden (Schritt 2), nach ruhigem Betrieb zurück.
+
+## 13. Turnierwoche und Turniertag 12.12.
+Hetzner, Staging und Server bedient **der Nutzer**; hier steht nur die Vorbereitung.
+
+### 13.1 Freeze ab Do 10.12. bis nach dem Turnier: komplett
+- [ ] **Keine Merges, kein `git pull`, kein Build, kein Deploy**, keine Abhängigkeits- oder Dependabot-Updates, keine Migrationen.
+- [ ] **Keine Änderung** an `.env`, DNS, Firewall, Google- oder Apple-Konsole; **kein Neustart** von Server oder Containern.
+- [ ] Alles, was noch geändert werden soll (auch `SENTRY_DSN`), ist **bis Mi 9.12.** erledigt und geprüft.
+- **Erlaubt:** Sicherungen ziehen, Protokolle lesen, die nur lesenden Abfragen (10b, 13.4), das Turnier in der Oberfläche führen.
+- **Ausnahme nur bei Störung** (Seite nicht nutzbar): **der Nutzer entscheidet**, vorher Sicherung (13.2).
+
+### 13.2 PFLICHT am 12.12.: Datensicherung VOR dem Anstoß (spätestens 1 Stunde vorher)
+```
+cd ~/soccaz && docker compose exec backup sh /backup-loop.sh once
+ls -l backups | tail -3
+/usr/local/bin/soccaz-offsite.sh
+```
+Erwartet: `[backup] /backups/socaz-<zeit>.sql.gz (… Bytes)`, in `backups` eine Datei von eben mit Größe über 0, dann `[offsite] ok <Zeit>`. Zusätzlich in der Hetzner-Konsole einen **Snapshot** anlegen. Schlägt etwas fehl: **vor dem Anstoß** melden. Die Wiederherstellungsprobe (12.4) muss **vorher** schon einmal gelungen sein.
+
+### 13.3 Fehlerüberwachung AN (bis Mi 9.12.)
+**PAUSE: erst einschalten, wenn der Nutzer den Datenschutz-Punkt entschieden hat.** Unerwartete Datenbankfehler enthalten in der Fehlermeldung die Abfrage **samt Werten** (Bibliothek `drizzle-orm`); `src/instrumentation.ts` gibt sie ungefiltert an Sentry und ins Containerprotokoll weiter.
+1. Sentry-Konto und Projekt je Umgebung anlegen (Nutzer; Region und Vertrag zur Auftragsverarbeitung sind Nutzer-/Anwaltsfragen).
+2. `SENTRY_DSN` in die `.env`, dann `docker compose up -d`. Prüfen ohne den Wert zu zeigen:
+```
+docker compose exec -T app sh -c 'test -n "$SENTRY_DSN" && echo OK || echo FEHLT'
+```
+3. Zustellung prüfen (eine Probemeldung ohne Personendaten, vom Server aus):
+```
+docker compose run --rm -e SENTRY_DSN="$(grep '^SENTRY_DSN=' .env | cut -d= -f2- | tr -d "\"'")" migrate node -e 'const S=require("@sentry/node");S.init({dsn:process.env.SENTRY_DSN});S.captureMessage("Soccaz Probe");S.flush(5000)'
+```
+Erwartet: „Soccaz Probe“ erscheint **in der Sentry-Oberfläche**. Nur das zählt: der Befehl selbst meldet auch dann keinen Fehler, wenn nichts ankommt.
+- Gemeldet werden **nur Serverfehler**, keine Fehler im Browser. Zusätzlich Alarm bei Ausfall: Uptime Kuma (optional, `BETRIEB.md`).
+- Ohne Sentry: am Turniertag `docker compose logs -f --since 10m app` mitlaufen lassen.
+
+### 13.4 Trichter 12.12.: Wo bleiben Spieler hängen? (nur lesend, nur Zahlen)
+Der Nutzer führt es selbst auf dem Server aus. `<turnier-id>` wie in 10b (UUID ohne `?t=…`). Die Transaktion ist **nur lesend**; es erscheinen keine Namen oder Adressen. Staging: `sh scripts/staging-compose.sh exec -T db` statt `docker compose exec -T db`.
+```
+docker compose exec -T db psql -U socaz -d socaz -v ON_ERROR_STOP=1 -v tid=<turnier-id> <<'SQL'
+begin transaction read only;
+with konto as (
+  select id, onboarded_at is not null as onboarded from users
+  where banned_at is null and email not like '%@geloescht.invalid' and email not like '%@staging.invalid'
+), stufen as (
+  select k.id, k.onboarded,
+    k.onboarded and exists (select 1 from team_members m join teams t on t.id = m.team_id
+      where m.user_id = k.id and t.kind = 'team' and t.archived_at is null) as im_team,
+    exists (select 1 from team_members m join tournament_teams tt on tt.team_id = m.team_id
+      where m.user_id = k.id and tt.tournament_id = :'tid') as im_turnierteam,
+    exists (select 1 from tournament_players p where p.user_id = k.id and p.tournament_id = :'tid') as im_kader
+  from konto k
+)
+select count(*) as konten,
+  count(*) filter (where onboarded) as onboarded,
+  count(*) filter (where im_team) as im_team,
+  count(*) filter (where im_turnierteam) as in_angemeldetem_team,
+  count(*) filter (where im_kader) as im_kader,
+  count(*) filter (where im_turnierteam and not im_kader) as fehlt_im_kader
+from stufen;
+select count(*) as teams_angemeldet, count(*) filter (where ready_at is not null) as teams_vollzaehlig
+from tournament_teams where tournament_id = :'tid';
+rollback;
+SQL
+```
+Erwartet: zwei Tabellen mit je einer Zeile, dann `ROLLBACK`.
+| Spalte | Bedeutung |
+|---|---|
+| `konten` | alle Konten (ohne gelöschte, gesperrte und Staging-Seed), auch Veranstalter und Admins |
+| `onboarded` | Ersteinrichtung abgeschlossen |
+| `im_team` | eingerichtet und in irgendeinem Team |
+| `in_angemeldetem_team` | Mitglied eines Teams, das in **diesem** Turnier angemeldet ist |
+| `im_kader` | im Turnier-Kader |
+| `fehlt_im_kader` | Mitglied eines angemeldeten Teams, aber **nicht** im Kader: diese Spieler über den Captain erinnern (`captain-anleitung.md`) |
+| `teams_angemeldet`, `teams_vollzaehlig` | Teams im Turnier und davon „vollzählig“ |
+
+Sinnvoll: einmal vor dem Anmeldeschluss (Erinnern) und einmal nach dem Turnier.
+
+### 13.5 Kurze Spieler-Umfrage (Entwurf, ohne neues Werkzeug)
+Mündlich nach dem Turnier oder auf Zetteln, **freiwillig, ohne Namen**; nichts davon wird in Soccaz gespeichert.
+1. Hat die Anmeldung auf Anhieb geklappt? Wenn nein: woran lag es?
+2. Wusstest du, dass du nach dem Teambeitritt noch dem Turnier-Kader beitreten musst?
+3. Hast du Spielplan und Ergebnisse am Turniertag schnell gefunden?
+4. Was hat genervt oder gefehlt?
+5. Würdest du Soccaz beim nächsten Turnier wieder nutzen? (ja / eher ja / eher nein / nein)
