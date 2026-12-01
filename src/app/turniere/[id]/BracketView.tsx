@@ -5,6 +5,7 @@ import { roundTitle } from "@/lib/tournament";
 import { LiveBadge } from "./LiveBadge";
 import { forfeitMatchAction } from "@/server/tournament-actions";
 import { TIEBREAK_OFFEN_GAST, tieMarke } from "@/lib/tiebreak-regeln";
+import { EIGENSPIEL_TEXT } from "@/lib/eigenspiel";
 import { TieBreakForm } from "./TieBreakForm";
 
 type Match = {
@@ -25,6 +26,8 @@ type Match = {
   startIso?: string | null;
   endIso?: string | null;
   pendingShootout: boolean;
+  /** Veranstalter/Admin gehört selbst zu einem der beiden Teams: keine Schiedsrichter-Knöpfe (Eigenspiel-Sperre). */
+  eigenspiel?: boolean;
 };
 type Stage = { stage: string; matches: Match[] };
 
@@ -93,7 +96,10 @@ export function BracketView({ tournamentId, stages, manage, info }: { tournament
                       <Link href={`/spiele/${m.matchId}`} className="text-accent-fg underline">Zum Spiel</Link>
                     </p>
                   )}
-                  {m.pendingShootout && manage && m.teamA && m.teamB && (
+                  {manage && m.eigenspiel && m.teamA && m.teamB && (m.pendingShootout || !done) && (
+                    <p className="border-t border-line px-3 py-1 text-center text-xs text-muted" data-testid="eigenspiel-bracket">{EIGENSPIEL_TEXT}</p>
+                  )}
+                  {m.pendingShootout && manage && !m.eigenspiel && m.teamA && m.teamB && (
                     <details className="border-t border-line px-3 py-1 text-xs" data-testid="shootout" open>
                       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Gleichstand: Entscheidung eintragen</summary>
                       <div className="pb-2">
@@ -101,7 +107,7 @@ export function BracketView({ tournamentId, stages, manage, info }: { tournament
                       </div>
                     </details>
                   )}
-                  {manage && !done && m.matchId && m.teamA && m.teamB && (
+                  {manage && !m.eigenspiel && !done && m.matchId && m.teamA && m.teamB && (
                     <details className="border-t border-line px-3 py-1 text-xs" data-testid="forfeit">
                       <summary className="flex min-h-11 cursor-pointer items-center text-muted underline">Kampflos werten</summary>
                       <div className="flex flex-col gap-1 pb-2">
