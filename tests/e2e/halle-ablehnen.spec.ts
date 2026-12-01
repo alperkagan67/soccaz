@@ -16,10 +16,11 @@ async function aufbau(page: Page, key: string, turnier: string) {
   const boss = await userIdByEmail(`${key}-${run}@test.local`);
   const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, true) returning id", [`E2E Ablehnhalle ${key} ${run}`]);
   await query("insert into venue_access (venue_id, user_id, status, assigned_at) values ($1, $2, 'active', now())", [v.id, boss]);
+  const [org] = await query<{ id: string }>("insert into users (email, name, city, onboarded_at) values ($1, $2, 'Essen', now()) returning id", [`org-${key}-${run}@test.local`, `Veranstalterin Geheim ${key}`]);
   const [t] = await query<{ id: string }>(
     `insert into tournaments (organizer_id, name, city, starts_on, format, max_teams, total_cents, hourly_cents, duration_min, status, registration_deadline, starts_at, is_private, venue_id, venue_access_required_snapshot, commission_percent_snapshot, final_share_cents)
      values ($1, $2, 'Essen', (now() + interval '6 days')::date, 'knockout', 4, 16000, 8000, 120, 'payment', now() + interval '4 days', now() + interval '6 days', false, $3, true, 10.00, 1000) returning id`,
-    [boss, turnier, v.id],
+    [org.id, turnier, v.id],
   );
   return { boss, venueId: v.id, tournamentId: t.id };
 }
@@ -56,11 +57,18 @@ test("Ablehnen per Tastatur: Pflichtfelder mit Fokus, 44 px, Rückmeldung bleibt
   await karte.getByRole("button", { name: "Ablehnung senden" }).focus();
   await page.keyboard.press("Space");
   const anmerkung = karte.getByRole("textbox", { name: /Anmerkung/ });
+  // leer: die Pflichtprüfung des Browsers hält das Formular an und setzt den Fokus auf das Feld
+  await expect(anmerkung).toBeFocused();
+  expect(await anmerkung.evaluate((el: HTMLTextAreaElement) => el.validity.valueMissing)).toBe(true);
+  // zu kurz: die App prüft selbst und zeigt den Fehler am Feld
+  await anmerkung.fill("ab");
+  await clickReady(karte.getByRole("button", { name: "Ablehnung senden" }));
   await expect(anmerkung).toHaveAttribute("aria-invalid", "true");
+  await expect(anmerkung).toHaveValue("ab");
   await expect(anmerkung).toBeFocused();
   await expect(karte.getByRole("radio", { name: "Sonstiges" })).toBeChecked();
 
-  expect(await (await page.request.get("/halle")).text()).not.toContain("Spieler hab");
+  expect(await (await page.request.get("/halle")).text()).not.toContain("Veranstalterin Geheim");
 
   await anmerkung.fill("Hallendach wird repariert");
   await clickReady(karte.getByRole("button", { name: "Ablehnung senden" }));
