@@ -201,7 +201,7 @@ describe("EIN: Anteil und Fixierung (Gegenstück zum Guthaben-Neumodell)", () =>
 describe("Doppelbelastungs-Schutz: ein bezahlter Platz (paid_cents > 0, Altgeld bis PR 2) macht das Spiel zum Nicht-Kartenspiel", () => {
   const sw = (on: boolean) => setSetting(null, "card_payments_enabled", on);
 
-  it("unbezahltes Spiel läuft im Kartenmodell; sobald dort ein Platz bezahlt wäre, gilt es nicht mehr, und wenn der letzte bezahlte Platz geht, wird es wieder Kartenmodell", async () => {
+  it("unbezahltes Spiel läuft im Kartenmodell; sobald dort ein Platz Altgeld trägt, gilt es nicht mehr, und dieser Platz lässt sich nicht löschen", async () => {
     await sw(false);
     const g = await game(72, 6);
     const payer = g.all[2];
@@ -210,8 +210,8 @@ describe("Doppelbelastungs-Schutz: ein bezahlter Platz (paid_cents > 0, Altgeld 
     expect(await cardModeActive(db, await reloadMatch(g.match.id))).toBe(false); // Doppelbelastungs-Schutz: kein Kartenspiel
     const other = await game(72, 6);
     expect(await cardModeActive(db, await reloadMatch(other.match.id))).toBe(true);
-    await leaveLobby(payer.id, g.match.id); // letzter bezahlter Platz geht
-    expect(await cardModeActive(db, await reloadMatch(g.match.id))).toBe(true);
+    await expect(leaveLobby(payer.id, g.match.id)).rejects.toThrow(/früheren Guthaben/); // der Platz ist der Beleg für den Anspruch
+    expect(await cardModeActive(db, await reloadMatch(g.match.id))).toBe(false);
   });
 
 });
@@ -266,7 +266,7 @@ describe("Schalter und Rückwärtsverträglichkeit", () => {
 
   it("Altspiel ist auch bei eingeschaltetem Kartenmodell stillgelegt (1c-ii a-1): Bereit und Bestaetigen werden abgewiesen, nichts gebucht", async () => {
     const m = await makeMatch({ legacy: true, hoursAhead: 72 });
-    await expect(setReady(m.adminA.id, m.match.id, true)).rejects.toThrow(/zahle zuerst/); // Bereit braucht weiter die Zahlung, die es nicht mehr gibt
+    await expect(setReady(m.adminA.id, m.match.id, true)).rejects.toThrow(/gerade nicht möglich/); // ein anderer Zahlweg als die Karte existiert nicht
     await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(/alten Zahlungsmodell/);
     expect((await seat(m.match.id, m.adminA.id)).paidCents).toBe(0);
   });

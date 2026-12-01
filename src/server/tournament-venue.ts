@@ -1,4 +1,4 @@
-// Turnier und Halle (Vertrag 012, M5-1): Partnerhalle (Pflicht im Kartenmodell), Zusage der Halle (Schnittstelle mit Attrappe) und der Provisions-Snapshot.
+// Turnier und Halle (Vertrag 012, M5-1): Partnerhalle (Pflicht im Kartenmodell), Zusage der Halle und der Provisions-Snapshot.
 // M5-7a/b: Zugang und Provisionssatz kommen aus den echten Quellen (011 M1: venue-access-rules.ts, 009 M2: venues.commission_percent); die Zusage der Halle fuer Turniere steht in tournament-confirm.ts.
 import { and, eq, isNotNull, or } from "drizzle-orm";
 import { db } from "@/db";

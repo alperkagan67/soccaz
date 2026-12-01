@@ -193,7 +193,7 @@ describe("Kernversprechen: Zahlungen AN + Karte AUS (pausiert)", () => {
     await db.insert(teamMembers).values({ teamId: m.home.id, userId: p.id, role: "player" });
     await joinLobby(p.id, m.match.id); // Beitritt ueber den echten Pfad: moeglich
     const ledgerBefore = (await db.select().from(ledgerEntries).where(eq(ledgerEntries.matchId, m.match.id))).length;
-    await expect(setReady(p.id, m.match.id, true)).rejects.toThrow(/zahle zuerst[\s\S]*Support/);
+    await expect(setReady(p.id, m.match.id, true)).rejects.toThrow(/Bezahlung ist gerade nicht möglich/);
     const seat = (await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, m.match.id), eq(matchParticipants.userId, p.id))))[0];
     expect(seat.readyAt).toBeNull();
     expect(seat.paidCents).toBe(0);

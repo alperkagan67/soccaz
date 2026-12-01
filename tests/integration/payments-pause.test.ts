@@ -13,7 +13,7 @@ import { handleStripeWebhook } from "@/server/payments/webhook";
 import { closeLobbiesAtDeadline, sendMatchReminders } from "@/server/scheduled";
 import { setSetting } from "@/server/settings";
 import { resumeCycle } from "./pause-helpers";
-import { addPlayer, cardGame, cleanup, makeMatch, makeUser } from "./helpers";
+import { addPlayer, cardGame, cleanup, makeMatch } from "./helpers";
 import { nid } from "./slot-helpers";
 import { slotGame } from "./slot-helpers";
 
@@ -81,14 +81,14 @@ describe("pausiert: der Frist-Job sagt nicht ab", () => {
   });
 });
 
-describe("pausiert: die benannte Ausnahme (Platz mit Guthaben, Altmodell)", () => {
-  it("liegt Guthaben im Spiel (paid_cents > 0), bleibt der alte Pfad: das Spiel wird zur Frist wie bisher abgesagt (und erstattet)", async () => {
+describe("pausiert: auch ein Spiel mit Altgeld wird nicht angefasst (kein Guthaben-Weg mehr)", () => {
+  it("liegt Altgeld im Spiel (paid_cents > 0), sagt der Frist-Job in der Pause trotzdem nicht ab", async () => {
     const g = await cardGame({ hoursAhead: 72, n: 6, confirmed: false });
     await db.update(matchParticipants).set({ paidCents: 1000 }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.adminA.id)));
     await pause();
     const start = (await stateOf(g.match.id)).startsAt;
     await closeLobbiesAtDeadline(new Date(fixDeadline(start).getTime() + 60_000));
-    expect((await stateOf(g.match.id)).status).toBe("cancelled");
+    expect((await stateOf(g.match.id)).status).not.toBe("cancelled");
   });
 });
 
@@ -215,7 +215,7 @@ describe("Karenz ab Wiedereinschalten: Fristen, die in der Pause abliefen, brauc
     expect(m.status).toBe("cancelled");
     expect(m.cancelReason).toMatch(/Bezahlung war pausiert/);
     const notes = await db.select().from(notifications).where(and(eq(notifications.userId, g.adminA.id), eq(notifications.type, "match.cancelled")));
-    expect(notes.some((n) => /Bezahlung war pausiert.*Erstattung folgt/.test(n.body))).toBe(true);
+    expect(notes.some((n) => /Bezahlung war pausiert.*nichts abgebucht/.test(n.body))).toBe(true);
   });
 
   it("mehrere Einschaltungen: massgeblich ist die LETZTE Pause (erste lange her, zweite ueber die Frist hinweg -> Karenz)", async () => {
