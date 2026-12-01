@@ -508,6 +508,48 @@ describe("Anteil übernehmen ist keine Sackgasse (Backlog 103, AC-13)", () => {
     expect((await seatOf(g, g.a)).readyAt).toBeNull();
     expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].homeFinalAt).toBeNull();
   });
+
+  const meldungen = async (userId: string) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.title, "Bestätigung aufgehoben")))).map((n) => n.body);
+
+  it("die Aufhebung der Bestätigung benachrichtigt die Captains des Teams und den Platz, ohne Namen oder Betrag des Übernehmers; das andere Team erfährt nichts", async () => {
+    const g = await vorBestaetigung();
+    await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    await setReady(g.a.id, g.match.id, true);
+    await finalConfirm(g.adminA.id, g.match.id);
+    await releaseCover(g.b.id, g.match.id);
+    const fuerCaptain = await meldungen(g.adminA.id);
+    expect(fuerCaptain).toHaveLength(1);
+    expect(fuerCaptain[0]).toMatch(/Bestätigung/);
+    expect(fuerCaptain[0]).not.toContain(g.b.name);
+    expect(fuerCaptain[0]).not.toMatch(/€|\d,\d\d/);
+    expect(await meldungen(g.a.id)).toHaveLength(1);
+    expect(await meldungen(g.adminB.id)).toHaveLength(0);
+    expect(await meldungen(g.b.id)).toHaveLength(0); // der Übernehmer hat es selbst getan
+    await expect(releaseCover(g.b.id, g.match.id)).rejects.toThrow(/keinen Anteil/); // Wiederholung: keine Doppelmeldung
+    expect(await meldungen(g.adminA.id)).toHaveLength(1);
+    expect(await meldungen(g.a.id)).toHaveLength(1);
+  });
+
+  it("auch bei einem fixierten Privatspiel wird die Bestätigung aufgehoben und gemeldet (Abweichung von revalidateFinal)", async () => {
+    const g = await vorBestaetigung();
+    await db.update(matches).set({ kind: "private" }).where(eq(matches.id, g.match.id));
+    await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    await setReady(g.a.id, g.match.id, true);
+    await finalConfirm(g.adminA.id, g.match.id);
+    await db.update(matches).set({ finalShareCents: 800 }).where(eq(matches.id, g.match.id)); // Preis fest (Privatspiel nach dem Fixieren: revalidateFinal ließe die Bestätigung stehen)
+    await releaseCover(g.b.id, g.match.id);
+    expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].homeFinalAt).toBeNull();
+    expect(await meldungen(g.adminA.id)).toHaveLength(1);
+  });
+
+  it("ohne bestehende Bestätigung wird nur der Platz benachrichtigt", async () => {
+    const g = await vorBestaetigung();
+    await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    await setReady(g.a.id, g.match.id, true);
+    await releaseCover(g.b.id, g.match.id);
+    expect(await meldungen(g.adminA.id)).toHaveLength(0);
+    expect(await meldungen(g.a.id)).toHaveLength(1);
+  });
 });
 
 describe("Freigabe für einen übernommenen Anteil (AC-7)", () => {
