@@ -6,11 +6,16 @@
 // Passwoerter: NUR aus Umgebungsvariablen DB_PASSWORD_MIGRATE, DB_PASSWORD_APP, DB_PASSWORD_OPS, DB_PASSWORD_BACKUP (nie im Repository, nie in der Ausgabe). Sie werden als SCRAM-SHA-256-Verifier
 // clientseitig gebildet (der Klartext erscheint nie in einer Anweisung, im Serverlog oder in pg_stat_statements). Fehlt eine Variable, bleibt die Rolle OHNE Passwort: dann darf pg_hba.conf fuer diese Rollen
 // kein "trust" erlauben (BETRIEB). Hinweis: soccaz_backup (pg_read_all_data) liest clusterweit in jeder Datenbank, in der CONNECT offen ist.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import pg from "pg";
 import { parse as parsePgUrl } from "pg-connection-string";
+
+/** Eigene Abbruchmeldung (selbst geschrieben, ohne Datenbankwerte): die Skripte geben sie aus. @param {string} text */
+const abbruch = (text) => Object.assign(new Error(text), { eigene: true });
 
 export const ROLES = ["soccaz_owner", "soccaz_maintenance", "soccaz_migrate", "soccaz_app", "soccaz_ops", "soccaz_backup"];
 export const LOGIN_ROLES = { soccaz_migrate: "DB_PASSWORD_MIGRATE", soccaz_app: "DB_PASSWORD_APP", soccaz_ops: "DB_PASSWORD_OPS", soccaz_backup: "DB_PASSWORD_BACKUP" };
@@ -53,13 +58,13 @@ export function dbUrlAllowed(url, env = process.env) {
 export function assertDatabaseAllowed(dbName, allow, env = process.env) {
   if (allow !== undefined && allow === dbName) return;
   const standard = /^soccaz_w[1-4]$/.test(dbName) || /^soccaz_(dbroles_test|owner_test|measure|verify)\w*$/.test(dbName) || (dbName === "socaz" && env.GITHUB_ACTIONS === "true");
-  if (!standard) throw new Error(`Datenbank ${dbName} ist nicht freigegeben: Anwenden nur mit --allow-database ${dbName} (ausdruecklich, exakter Name)`);
+  if (!standard) throw abbruch(`Datenbank ${dbName} ist nicht freigegeben: Anwenden nur mit --allow-database ${dbName} (ausdruecklich, exakter Name)`);
 }
 
 /** SCRAM-SHA-256-Verifier (RFC 5802/7677, wie PostgreSQL): der Server akzeptiert ihn als PASSWORD; der Klartext verlaesst den Prozess nicht. */
 export function scramVerifier(password, salt = randomBytes(16), iterations = 4096) {
   // SASLprep wird nicht nachgebaut: nur druckbares ASCII ist erlaubt (BETRIEB), sonst koennte der Server ein anderes Ergebnis erwarten
-  if (!/^[\x21-\x7e]+$/.test(password)) throw new Error("Passwort: nur druckbare ASCII-Zeichen ohne Leerzeichen erlaubt (SASLprep wird nicht nachgebaut)");
+  if (!/^[\x21-\x7e]+$/.test(password)) throw abbruch("Passwort: nur druckbare ASCII-Zeichen ohne Leerzeichen erlaubt (SASLprep wird nicht nachgebaut)");
   const salted = pbkdf2Sync(password.normalize("NFKC"), salt, iterations, 32, "sha256");
   const clientKey = createHmac("sha256", salted).update("Client Key").digest();
   const storedKey = createHash("sha256").update(clientKey).digest();
@@ -123,7 +128,7 @@ async function enforceMemberships(client) {
     if ("inherit" in row && (row.inherit === false || row.set === false)) await client.query(`GRANT ${r} TO ${m} WITH INHERIT TRUE, SET TRUE`);
   }
   const bad = (await memberships(client)).filter((row) => !expected.has(`${row.member}>${row.role}`) || row.admin || ("inherit" in row && (row.inherit === false || row.set === false)));
-  if (bad.length) throw new Error(`Mitgliedschaften weichen von der Soll-Liste ab: ${bad.map((b) => `${b.member} in ${b.role} (Grantor ${b.grantor ?? "?"}${b.admin ? ", ADMIN OPTION" : ""})`).join(", ")}`);
+  if (bad.length) throw abbruch(`Mitgliedschaften weichen von der Soll-Liste ab: ${bad.map((b) => `${b.member} in ${b.role} (Grantor ${b.grantor ?? "?"}${b.admin ? ", ADMIN OPTION" : ""})`).join(", ")}`);
 }
 
 /** Rollenbezogene Einstellungen (ALTER ROLE ... SET, auch je Datenbank) werden entfernt: eine Einstellung wie role oder session_replication_role fuer soccaz_app hebelte das Modell aus. */
@@ -145,14 +150,14 @@ async function resetRoleSettings(client) {
  * @param {{ url?: string, apply?: boolean, database?: string, allowDatabase?: string, cluster?: boolean, env?: Record<string, string | undefined>, log?: (s: string) => void }} [opts]
  */
 export async function setupRoles({ url = process.env.DATABASE_URL, apply = false, database, allowDatabase, cluster = true, env = process.env, log = console.log } = {}) {
-  if (!dbUrlAllowed(url, env)) throw new Error("DATABASE_URL: nur lokale Datenbank (db-guard)");
+  if (!dbUrlAllowed(url, env)) throw abbruch("DATABASE_URL: nur lokale Datenbank (db-guard)");
   const client = new pg.Client({ connectionString: url, statement_timeout: 60_000 });
   await client.connect();
   try {
     const current = (await client.query("select current_database() as d")).rows[0].d;
-    if (database !== undefined && database !== current) throw new Error(`--database ${database} ist nicht die Datenbank der Verbindung (${current})`);
+    if (database !== undefined && database !== current) throw abbruch(`--database ${database} ist nicht die Datenbank der Verbindung (${current})`);
     const dbName = current;
-    for (const [role, v] of Object.entries(LOGIN_ROLES)) if (cluster && env[v] !== undefined && env[v] === "") throw new Error(`${v} ist leer (Rolle ${role}): Variable setzen oder entfernen`);
+    for (const [role, v] of Object.entries(LOGIN_ROLES)) if (cluster && env[v] !== undefined && env[v] === "") throw abbruch(`${v} ist leer (Rolle ${role}): Variable setzen oder entfernen`);
     const stmts = [...(cluster ? clusterStatements() : []), ...databaseStatements(client, dbName)];
     const passwords = cluster ? Object.entries(LOGIN_ROLES).filter(([, v]) => env[v]) : [];
     if (!apply) {
@@ -163,7 +168,7 @@ export async function setupRoles({ url = process.env.DATABASE_URL, apply = false
     }
     assertDatabaseAllowed(dbName, allowDatabase, env); // nur beim Anwenden
     const sup = (await client.query("select rolsuper from pg_roles where rolname = current_user")).rows[0]?.rolsuper;
-    if (!sup) throw new Error("db-roles braucht einen Superuser (Rollen anlegen und Mitgliedschaften vergeben)");
+    if (!sup) throw abbruch("db-roles braucht einen Superuser (Rollen anlegen und Mitgliedschaften vergeben)");
     await client.query("select pg_advisory_lock(hashtext('soccaz_db_roles'))");
     try {
       for (const s of stmts) await client.query(s);
@@ -192,7 +197,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const r = await setupRoles({ apply, database, allowDatabase, cluster: !args.includes("--no-cluster") });
     console.log(apply ? `Rollen angewendet (${r.statements} Anweisungen, ${r.passwordsSet} Passwoerter aus der Umgebung als Verifier gesetzt).` : `Trockenlauf: ${r.statements} Anweisungen (nichts ausgefuehrt, --apply zum Anwenden).`);
   } catch (e) {
-    console.error("FEHLER:", e instanceof Error ? e.message : e);
+    console.error("FEHLER:", sichereFehlerzeile(e));
     process.exitCode = 1;
   }
 }

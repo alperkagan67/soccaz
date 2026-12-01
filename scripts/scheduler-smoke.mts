@@ -1,4 +1,5 @@
 // Prüft, dass der Zeitplaner startet, Jobs annimmt und ausführt. Aufruf: npx tsx --env-file=.env.local scripts/scheduler-smoke.ts
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { startScheduler } from "../src/server/scheduler";
 import { Client } from "pg";
 

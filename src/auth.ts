@@ -1,4 +1,5 @@
 import NextAuth from "next-auth";
+import { AUTH_LOGGER, fehlerZeile } from "@/lib/log-filter";
 import Google from "next-auth/providers/google";
 import Apple from "next-auth/providers/apple";
 import Credentials from "next-auth/providers/credentials";
@@ -28,6 +29,8 @@ async function upsertUser(input: { email: string; name: string; googleId?: strin
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
   pages: { signIn: "/anmelden" },
+  // In Produktion und Staging eigener Logger: der Standard gibt Meldung, Stack der Ursache und Details als Text aus
+  ...(process.env.NODE_ENV === "production" ? { logger: AUTH_LOGGER } : {}),
   // Apple liefert das Ergebnis per cross-site POST: state, pkce und nonce brauchen dann SameSite=None; Secure (nur bei aktivem Apple und in Produktion über https)
   ...(appleCookies(process.env, process.env.NODE_ENV === "production") ? { cookies: appleCookies(process.env, true) } : {}),
   providers: [
@@ -91,7 +94,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           await redeemVenueInvites({ userId: user.id, email: user.email, provider: "google", emailVerified: profile.email_verified === true });
         } catch (e) {
-          console.error("Einlösen der Betreiber-Einladung fehlgeschlagen", e);
+          console.error("Einlösen der Betreiber-Einladung fehlgeschlagen", fehlerZeile(e));
         }
       }
       return true;

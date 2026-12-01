@@ -25,7 +25,7 @@ function wanted(min: number | null, max: number | null): string {
   return lo === hi ? `Stufe ${lo} (${STRENGTH_LABELS[lo]})` : `Stufe ${lo} bis ${hi}`;
 }
 
-function TeamColumn({ team, players, ready, free, loggedIn }: { team: BoardTeam; players: BoardPlayer[]; ready: number; free: number; loggedIn: boolean }) {
+function TeamColumn({ team, players, ready, free, loggedIn, paymentsOn }: { team: BoardTeam; players: BoardPlayer[]; ready: number; free: number; loggedIn: boolean; paymentsOn: boolean }) {
   return (
     <div className="space-y-2" data-testid="board-team">
       <div>
@@ -55,7 +55,7 @@ function TeamColumn({ team, players, ready, free, loggedIn }: { team: BoardTeam;
               ) : (
                 <span className="min-w-0 truncate">{p.name}</span>
               )}
-              {p.light !== null && <PlayerLight light={p.light} />}
+              {p.light !== null && <PlayerLight light={p.light} paymentsOn={paymentsOn} />}
             </li>
           ))}
         </ul>
@@ -67,7 +67,7 @@ function TeamColumn({ team, players, ready, free, loggedIn }: { team: BoardTeam;
   );
 }
 
-function MatchCard({ m, mine, shareBase, loggedIn }: { m: BoardMatch; mine: Mine[]; shareBase: string; loggedIn: boolean }) {
+function MatchCard({ m, mine, shareBase, loggedIn, paymentsOn }: { m: BoardMatch; mine: Mine[]; shareBase: string; loggedIn: boolean; paymentsOn: boolean }) {
   const targetAdmin = m.challengePending && mine.some((t) => t.id === m.away.id);
   const status = m.challengePending ? "Herausforderung: wartet auf Annahme" : m.vetoRunning ? "Hallen-Veto läuft" : m.schedulingOpen ? "Termin wird gewählt" : m.confirmed ? "Bestätigt" : "Wartet auf Spieler";
   const tone = m.confirmed ? "text-accent-fg" : "text-ink";
@@ -84,8 +84,8 @@ function MatchCard({ m, mine, shareBase, loggedIn }: { m: BoardMatch; mine: Mine
         </span>
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
-        <TeamColumn team={m.home} players={m.homePlayers} ready={m.readyHome} free={m.freeHome} loggedIn={loggedIn} />
-        <TeamColumn team={m.away} players={m.awayPlayers} ready={m.readyAway} free={m.freeAway} loggedIn={loggedIn} />
+        <TeamColumn team={m.home} players={m.homePlayers} ready={m.readyHome} free={m.freeHome} loggedIn={loggedIn} paymentsOn={paymentsOn} />
+        <TeamColumn team={m.away} players={m.awayPlayers} ready={m.readyAway} free={m.freeAway} loggedIn={loggedIn} paymentsOn={paymentsOn} />
       </div>
       <div aria-label="Siegchance">
         <div className="flex h-2 overflow-hidden rounded-full bg-white/10">
@@ -243,7 +243,7 @@ export function LobbyBoard({ entries, mine, myWaitingTeamIds, loggedIn, shareBas
       <ul className="space-y-3">
         {entries.map((e) =>
           e.kind === "match" ? (
-            <MatchCard key={`m-${e.id}`} m={e} mine={mine} shareBase={shareBase} loggedIn={loggedIn} />
+            <MatchCard key={`m-${e.id}`} m={e} mine={mine} shareBase={shareBase} loggedIn={loggedIn} paymentsOn={paymentsOn} />
           ) : (
             <SearchCard key={`${e.sub}-${e.id}`} s={e} loggedIn={loggedIn} mine={mine} myWaitingTeamIds={myWaitingTeamIds} shareBase={shareBase} />
           ),

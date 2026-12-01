@@ -1,6 +1,7 @@
 // Spielt data/nrw-hallen-osm.json in die Tabelle venues ein (mehrfach ausführbar).
 // Neue Hallen kommen als "ungeprüft" hinein; bereits geprüfte oder bearbeitete Hallen werden nicht überschrieben.
 // Aufruf: node --env-file=.env.local scripts/import-venues.mjs   (im Container: DATABASE_URL ist gesetzt)
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { readFileSync } from "node:fs";
 import pg from "pg";
 

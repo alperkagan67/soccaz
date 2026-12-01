@@ -3,6 +3,8 @@
 //          node --env-file=.env.local scripts/close-legacy-games.mjs --apply    schließt die gelisteten Spiele (idempotent: Marker 'legacy.close' in audit_log)
 // Schutz wie bei den Seed-Skripten (scripts/lib/seed-guard.ts): nur localhost:5433 mit soccav2 oder soccaz_w1 bis soccaz_w4, keine Query, nicht bei NODE_ENV=production.
 // Braucht zur Laufzeit `tsx` (devDependency): nach `npm ci`, nicht mit `npm ci --omit=dev`.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import pg from "pg";
 import { tsImport } from "tsx/esm/api";
 
@@ -18,7 +20,7 @@ let target;
 try {
   target = assertSeedAllowed({ nodeEnv: process.env.NODE_ENV, databaseUrl: process.env.DATABASE_URL });
 } catch (e) {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(sichereFehlerzeile(e));
   process.exit(1);
 }
 const { closeLegacyGames } = await tsImport("./lib/close-legacy-games.ts", import.meta.url);

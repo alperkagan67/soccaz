@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { berlinMonthRange, toBerlinInputValue } from "@/lib/time";
 import { UNMATCHED_THRESHOLD, unmatchedAlertData } from "./payments/unmatched";
 import { frozenStage, frozenTournaments } from "./tournaments";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
@@ -112,17 +113,15 @@ export async function getRefundAlerts(now: Date = new Date()) {
 
 export type Period = { from: Date; to: Date };
 
-/** "2026-11" -> Anfang und Ende des Monats (UTC). */
+/** "2026-11" -> Anfang und Ende des Berliner Kalendermonats als UTC-Zeitpunkte (Backlog 267). Nicht darstellbare Jahre ergeben null. */
 export function monthPeriod(month: string): Period | null {
-  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
-  if (!m) return null;
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  return { from: new Date(Date.UTC(y, mo - 1, 1)), to: new Date(Date.UTC(y, mo, 1)) };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null; // berlinMonthRange nähme sonst still den aktuellen Monat
+  const { from, to } = berlinMonthRange(month);
+  return from && to ? { from, to } : null;
 }
 
 export function currentMonth(now = new Date()): string {
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  return berlinMonthRange(undefined, now).month;
 }
 
 export async function overview(period: Period) {
@@ -143,7 +142,11 @@ export async function overview(period: Period) {
         (coalesce(sum(case when debit_account = 'fees' then amount_cents else 0 end), 0) - coalesce(sum(case when credit_account = 'fees' then amount_cents else 0 end), 0))::int as fees,
         (coalesce(sum(case when debit_account = 'promo' then amount_cents else 0 end), 0) - coalesce(sum(case when credit_account = 'promo' then amount_cents else 0 end), 0))::int as promo,
         coalesce(sum(case when kind = 'topup' then amount_cents else 0 end), 0)::int as topups,
-        coalesce(sum(case when kind = 'refund' then amount_cents else 0 end), 0)::int as refunds,
+        -- Erstattungen netto: eine spaet gescheiterte Erstattung wird per adjustment mit reverses_entry_id zurueckgenommen und zaehlt dann nicht mehr (im Monat der Ruecknahme abgezogen)
+        coalesce(sum(case
+          when kind = 'refund' then amount_cents
+          when kind = 'adjustment' and exists (select 1 from ledger_entries o where o.id = ledger_entries.reverses_entry_id and o.kind = 'refund') then -amount_cents
+          else 0 end), 0)::int as refunds,
         coalesce(sum(case when kind = 'chargeback' then amount_cents else 0 end), 0)::int as chargebacks
       from ledger_entries where at >= ${period.from} and at < ${period.to}`),
   );
@@ -435,8 +438,9 @@ export async function exportLedgerCsv(period: Period): Promise<string> {
       order by l.at, l.id`),
   );
   return toCsv([
-    ["Datum", "Buchungs-ID", "Art", "Soll", "Haben", "Betrag EUR", "Spiel", "Zahlungs-ID", "Nutzer", "Grund"],
-    ...rows.map((r) => [new Date(r.at).toISOString(), r.id, r.kind, r.debit_account, r.credit_account, euroForCsv(r.amount_cents), r.match, r.payment_id, r.email, r.reason]),
+    // "Datum" bleibt unveraendert UTC (Steuerberater); "Datum Berlin" steht am Ende und passt zur Monatsauswahl
+    ["Datum", "Buchungs-ID", "Art", "Soll", "Haben", "Betrag EUR", "Spiel", "Zahlungs-ID", "Nutzer", "Grund", "Datum Berlin"],
+    ...rows.map((r) => [new Date(r.at).toISOString(), r.id, r.kind, r.debit_account, r.credit_account, euroForCsv(r.amount_cents), r.match, r.payment_id, r.email, r.reason, toBerlinInputValue(new Date(r.at)).replace("T", " ")]),
   ]);
 }
 
