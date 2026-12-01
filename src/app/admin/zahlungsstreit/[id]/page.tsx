@@ -51,7 +51,7 @@ export default async function DisputeDetailPage({ params }: PageProps<"/admin/za
           {match && ` · ${formatDateTime(match.startsAt)} Uhr`}
         </p>
         <p>Abbuchung: {charge ? `${formatEuro(charge.amountCents)}, ${formatDateTime(charge.createdAt)}` : "–"}</p>
-        <p className="text-sm text-muted">Eine Sperre des Spielers gibt es nicht automatisch. Sie setzt nur Admin 1 von Hand unter Nutzer (protokolliert).</p>
+        <p className="text-sm text-muted">Eine Sperre des Spielers gibt es nicht automatisch. Sie setzt ein Admin von Hand unter Nutzer (protokolliert).</p>
       </section>
 
       <section className="card space-y-2" aria-label="Beweise">

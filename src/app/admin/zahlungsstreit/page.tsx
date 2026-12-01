@@ -22,8 +22,8 @@ export default async function DisputesPage({ searchParams }: PageProps<"/admin/z
       <header className="space-y-1">
         <h1 className="text-2xl font-bold">Zahlungsstreit</h1>
         <p className="text-sm text-muted">
-          Angefochtene Kartenzahlungen. Es gibt keine automatische Sperre; Beweise reichst du im Stripe-Dashboard ein (Frist beachten). Eine Sperre setzt nur Admin 1 von Hand unter{" "}
-          <Link href="/admin/nutzer" className="underline">Nutzer</Link>.
+          Angefochtene Kartenzahlungen. Es gibt keine automatische Sperre; Beweise reichst du im Stripe-Dashboard ein (Frist beachten). Eine Sperre setzt ein Admin von Hand unter{" "}
+          <Link href="/admin/nutzer" className="underline">Nutzer</Link> (protokolliert).
         </p>
       </header>
 
