@@ -5,7 +5,7 @@
 // Nur Oberfläche und Texte: Rechnen und Prüfen in src/lib/turnier-assistent.ts, Anlegen in src/server/turnier-assistent-actions.ts (der Browser schickt nie einen Preis).
 import "./assistent-look.css";
 import { useMemo, useState, type ReactNode } from "react";
-import { Barlow_Condensed } from "next/font/google";
+import localFont from "next/font/local";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
 import { formatEuro } from "@/lib/money";
@@ -37,8 +37,16 @@ import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
 import { FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, Zaehler } from "./assistent-look";
 
-// Zweite Schrift nur für die Musterseite: Zahlen und Überschriften (kondensiert, SIL Open Font License 1.1, über next/font selbst gehostet).
-const anzeige = Barlow_Condensed({ subsets: ["latin"], weight: ["700", "800"], variable: "--font-anzeige", display: "swap" });
+// Zweite Schrift nur für die Musterseite: Zahlen und Überschriften (Barlow Condensed 700 und 800, Latin, SIL Open Font License 1.1, Lizenztext in ./fonts/OFL.txt).
+// Aus dem Repository selbst gehostet (next/font/local): kein Abruf bei Build oder Laufzeit, keine Anfrage an Google.
+const anzeige = localFont({
+  src: [
+    { path: "./fonts/BarlowCondensed-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/BarlowCondensed-800.woff2", weight: "800", style: "normal" },
+  ],
+  variable: "--font-anzeige",
+  display: "swap",
+});
 
 export type TurnierAssistentProps = {
   min: string;

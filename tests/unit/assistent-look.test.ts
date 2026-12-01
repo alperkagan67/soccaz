@@ -150,3 +150,24 @@ describe("Look der Musterseite: Bewegung und Tippflächen", () => {
     expect(nurRegeln).toMatch(/\.ak-feld-kachel:focus-within \{ border-color: var\(--focus\)/);
   });
 });
+
+describe("Look der Musterseite: Schrift aus dem Repository (kein Google-Abruf)", () => {
+  const neu = path.join(root, "src/app/app/turniere/neu");
+  it("die Anzeigeschrift kommt per next/font/local aus Dateien im Repository, mit Lizenztext", () => {
+    const code = readFileSync(path.join(neu, "TurnierAssistent.tsx"), "utf8");
+    expect(code).toContain('from "next/font/local"');
+    expect(code).not.toMatch(/next\/font\/google/);
+    for (const datei of ["BarlowCondensed-700.woff2", "BarlowCondensed-800.woff2"]) {
+      expect(code).toContain(datei);
+      const kopf = readFileSync(path.join(neu, "fonts", datei)).subarray(0, 4).toString("latin1");
+      expect(kopf, datei).toBe("wOF2"); // echte WOFF2-Datei
+    }
+    const lizenz = readFileSync(path.join(neu, "fonts/OFL.txt"), "utf8");
+    expect(lizenz).toMatch(/SIL OPEN FONT LICENSE Version 1\.1/);
+    expect(lizenz).toMatch(/Copyright 2017 The Barlow Project Authors/);
+  });
+  it("kein Stil und keine Komponente des Ablaufs lädt etwas von außen (kein @import, keine fremde URL)", () => {
+    expect(nurRegeln.replace("xmlns='http://www.w3.org/2000/svg'", "")).not.toMatch(/@import|https?:\/\//); // der Namensraum im eingebetteten SVG ist keine Anfrage
+    for (const f of ["TurnierAssistent.tsx", "assistent-look.tsx"]) expect(readFileSync(path.join(neu, f), "utf8")).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+  });
+});
