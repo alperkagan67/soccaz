@@ -137,6 +137,7 @@
 
 ### Phase 6 – Review
 - **Wer:** Ein **frischer Prüfer** (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle)
+- **Prüf-Subagent:** Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager. Ist der Prüfer ein Subagent, startet der Task Manager `code-reviewer` und `security-reviewer` als eigene Subagents; die Pflicht bleibt. Nur lesend heißt: keine Änderung an versionierten Dateien, Testläufe erlaubt; der Task Manager nennt Worktree, Port und DB.
 - **Prüft in dieser Reihenfolge:**
   1. Jedes Kriterium des Tasks: Gibt es einen Test, und ist er grün?
   2. Nichts außerhalb des Task-Umfangs geändert?
