@@ -5,7 +5,7 @@ import { audit } from "./audit";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
 import { hasVenueAccess } from "./venue-access-rules";
-import { venueHasBookings } from "./venue-availability";
+import { UUID, venueHasBookings } from "./venue-availability";
 
 // Pflege des Hallen-Kalenders (Vertrag 011 AC-12): Öffnungszeiten und Sperrzeiten. Jede Funktion prüft den Zugang aus der Datenbank innerhalb derselben Transaktion;
 // eine fremde und eine nicht vorhandene Halle geben dieselbe Meldung.
@@ -19,7 +19,7 @@ const MAX_DAUER_MS = 366 * 86_400_000;
 
 /** Sperrt die Hallenzeile (gleichzeitige Änderungen und spätere Buchungsprüfungen laufen nacheinander) und prüft dann den Zugang. */
 async function eigeneHalle(tx: Tx, venueId: string, userId: string) {
-  if (!/^[0-9a-f-]{36}$/i.test(venueId)) throw new DomainError(KEIN_ZUGANG);
+  if (!UUID.test(venueId)) throw new DomainError(KEIN_ZUGANG);
   await tx.execute(sql`select 1 from venues where id = ${venueId} for no key update`);
   if (!(await hasVenueAccess(venueId, userId, tx))) throw new DomainError(KEIN_ZUGANG);
 }
@@ -68,7 +68,7 @@ export async function addClosure(userId: string, venueId: string, startsAt: Date
 export async function removeClosure(userId: string, venueId: string, closureId: string): Promise<void> {
   await db.transaction(async (tx) => {
     await eigeneHalle(tx, venueId, userId);
-    if (!/^[0-9a-f-]{36}$/i.test(closureId)) return;
+    if (!UUID.test(closureId)) return;
     const [alt] = await tx.delete(venueClosures).where(and(eq(venueClosures.id, closureId), eq(venueClosures.venueId, venueId))).returning();
     if (alt) await audit(userId, "venue.calendar.closure.remove", "venue", venueId, { before: { closureId, startsAt: alt.startsAt.toISOString(), endsAt: alt.endsAt.toISOString() } }, tx);
   });
@@ -83,7 +83,7 @@ const oeffnungszeiten = (venueId: string, exec: Pick<Tx, "select">): Promise<Ope
 
 /** Kalender der eigenen Halle für die Hallenseite (laufende und künftige Sperrzeiten). */
 export async function venueCalendar(userId: string, venueId: string, now = new Date()): Promise<{ hours: OpeningHours[]; closures: Closure[] }> {
-  if (!/^[0-9a-f-]{36}$/i.test(venueId) || !(await hasVenueAccess(venueId, userId))) throw new DomainError(KEIN_ZUGANG);
+  if (!UUID.test(venueId) || !(await hasVenueAccess(venueId, userId))) throw new DomainError(KEIN_ZUGANG);
   const [hours, closures] = await Promise.all([
     oeffnungszeiten(venueId, db),
     db

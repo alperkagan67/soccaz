@@ -1,6 +1,6 @@
 // Turnier und Halle (Vertrag 012, M5-1): Partnerhalle (Pflicht im Kartenmodell), Zusage der Halle (Schnittstelle mit Attrappe) und der Provisions-Snapshot.
 // M5-7a/b: Zugang und Provisionssatz kommen aus den echten Quellen (011 M1: venue-access-rules.ts, 009 M2: venues.commission_percent); die Zusage der Halle fuer Turniere steht in tournament-confirm.ts.
-import { and, eq, isNotNull, or } from "drizzle-orm";
+import { and, eq, isNotNull, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { venues } from "@/db/schema-finance";
 import { paymentCharges } from "@/db/schema";
@@ -11,6 +11,7 @@ import { cardPaymentsEnabled } from "./settings";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
 import { venueHasActiveAccess, venueHasActiveAccessBefore } from "./venue-access-rules";
+import { TURNIER_PLAETZE, venueFreeAt } from "./venue-availability";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -109,6 +110,23 @@ export async function resetVenueConfirmationIfTermsChanged(tx: Tx, tournamentId:
   return reset.length > 0;
 }
 
+const KALENDER_TEXT = {
+  geschlossen: "Die Halle ist zu diesem Termin geschlossen. Bitte wähle eine andere Zeit oder eine andere Halle.",
+  gesperrt: "Die Halle hat diese Zeit gesperrt. Bitte wähle eine andere Zeit oder eine andere Halle.",
+  belegt: "Die Halle ist zu diesem Termin schon belegt. Bitte wähle eine andere Zeit oder eine andere Halle.",
+} as const;
+
+/**
+ * Hallen-Kalender (011 AC-12) fuer ein Turnier: Termin und Dauer muessen in die Oeffnungszeiten passen, ohne Sperrzeit und ohne Ueberschneidung mit anderen Buchungen (ein Turnier belegt zwei Plaetze).
+ * Eine Halle OHNE eingetragene Oeffnungszeiten ("Zeiten auf Anfrage") wird nicht abgelehnt; dort entscheidet die Zusage der Halle. In der Transaktion des Aufrufers: die Hallenzeile wird gesperrt,
+ * damit sich eine gleichzeitig eingetragene Sperrzeit und diese Pruefung nicht ueberholen (addClosure sperrt dieselbe Zeile).
+ */
+export async function assertHalleFrei(tx: Tx, venueId: string, startsAt: Date, durationMin: number, exceptTournamentId?: string): Promise<void> {
+  await tx.execute(sql`select 1 from venues where id = ${venueId}::uuid for no key update`);
+  const r = await venueFreeAt(venueId, startsAt, durationMin, TURNIER_PLAETZE, tx, { turnierId: exceptTournamentId });
+  if (!r.free && r.reason !== "auf-anfrage") throw new DomainError(KALENDER_TEXT[r.reason]);
+}
+
 /** Der Veranstalter (oder ein Plattform-Admin) waehlt die Partnerhalle, solange der Kader offen ist (der Preis steht noch nicht fest). */
 export async function setTournamentVenue(userId: string, isPlatformAdmin: boolean, tournamentId: string, venueId: string): Promise<void> {
   await db.transaction(async (tx) => {
@@ -117,6 +135,7 @@ export async function setTournamentVenue(userId: string, isPlatformAdmin: boolea
     if (t.organizerId !== userId && !isPlatformAdmin) throw new DomainError("Nur der Veranstalter kann die Halle wählen.");
     if (t.status !== "registration" || t.bracketGeneratedAt) throw new DomainError("Die Halle lässt sich nur wählen, solange der Kader offen ist.");
     if (!(await isPartnerVenue(tx, venueId))) throw new DomainError("Bitte wähle eine Partnerhalle.");
+    if (t.startsAt) await assertHalleFrei(tx, venueId, t.startsAt, t.durationMin ?? 120, t.id);
     await tx.update(tournaments).set({ venueId, venueConfirmedAt: null, venueConfirmedBy: null, venueDeclinedAt: null }).where(eq(tournaments.id, tournamentId)); // eine neue Halle braucht eine neue Zusage; eine Ablehnung (auch derselben Halle) ist erledigt
     await audit(userId, "tournament.venue", "tournament", tournamentId, { before: { venueId: t.venueId }, after: { venueId } }, tx);
   });

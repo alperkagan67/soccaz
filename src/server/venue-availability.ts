@@ -16,26 +16,32 @@ export type AvailabilityQuery = { city?: string; venueIds?: string[]; from: Date
 /** Ein Turnier spielt auf zwei Plätzen (Spielplan); eine Halle mit nur einem Platz ist dann ganz belegt. */
 export const TURNIER_PLAETZE = 2;
 export const MAX_TAGE = 31;
+export const MAX_HALLEN = 50;
 
 type Reader = Pick<Tx, "select" | "execute">;
 type Halle = { id: string; name: string; city: string; courtCount: number | null };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const idList = (ids: string[]) => sql.join(ids.map((id) => sql`${id}::uuid`), sql`, `);
 
-async function belegungen(ids: string[], from: Date, to: Date, exec: Reader): Promise<(Occupancy & { venueId: string })[]> {
+/** Eigene Buchung ausnehmen (sonst blockiert sich ein Turnier oder Spiel beim erneuten Prüfen selbst). */
+export type Ausnahme = { turnierId?: string; spielId?: string };
+
+async function belegungen(ids: string[], from: Date, to: Date, exec: Reader, ohne: Ausnahme = {}): Promise<(Occupancy & { venueId: string })[]> {
   const a = from.toISOString();
   const b = to.toISOString();
+  const ohneSpiel = ohne.spielId ? sql`and m.id <> ${ohne.spielId}::uuid` : sql``;
+  const ohneTurnier = ohne.turnierId ? sql`and t.id <> ${ohne.turnierId}::uuid` : sql``;
   const res = await exec.execute(sql`
     select m.venue_id as "venueId", m.starts_at as "startsAt", m.starts_at + make_interval(mins => m.duration_min) as "endsAt", 1 as courts
       from matches m
-      where m.venue_id in (${idList(ids)}) and m.kind <> 'tournament' and m.status <> 'cancelled'
+      where m.venue_id in (${idList(ids)}) and m.kind <> 'tournament' and m.status <> 'cancelled' ${ohneSpiel}
         and not exists (select 1 from match_hall_requests d where d.match_id = m.id and d.venue_id = m.venue_id and d.status = 'declined')
         and m.starts_at < ${b}::timestamptz and m.starts_at + make_interval(mins => m.duration_min) > ${a}::timestamptz
     union all
     select r.venue_id, m.starts_at, m.starts_at + make_interval(mins => m.duration_min), 1
       from match_hall_requests r join matches m on m.id = r.match_id
-      where r.venue_id in (${idList(ids)}) and m.venue_id is null and m.status = 'lobby' and m.veto_status in ('halls', 'running')
+      where r.venue_id in (${idList(ids)}) and m.venue_id is null and m.status = 'lobby' and m.veto_status in ('halls', 'running') ${ohneSpiel}
         and (r.status = 'confirmed' or (r.status = 'pending' and (m.veto_turn_deadline is null or m.veto_turn_deadline >= transaction_timestamp())))
         and m.starts_at < ${b}::timestamptz and m.starts_at + make_interval(mins => m.duration_min) > ${a}::timestamptz
     union all
@@ -47,7 +53,7 @@ async function belegungen(ids: string[], from: Date, to: Date, exec: Reader): Pr
           case when t.starts_at is not null and t.duration_min is not null then t.starts_at + make_interval(mins => t.duration_min)
                else (coalesce((t.starts_at at time zone 'Europe/Berlin')::date, t.starts_on) + 1)::timestamp at time zone 'Europe/Berlin' end as e
         from tournaments t
-        where t.venue_id in (${idList(ids)}) and t.status <> 'cancelled' and t.venue_declined_at is null
+        where t.venue_id in (${idList(ids)}) and t.status <> 'cancelled' and t.venue_declined_at is null ${ohneTurnier}
       ) x
       where x.s < ${b}::timestamptz and x.e > ${a}::timestamptz
   `);
@@ -67,7 +73,7 @@ export async function venueHasBookings(venueId: string, from: Date, to: Date, ex
 
 /** Nur freigeschaltete, aktive Hallen. */
 async function hallen(filter: { city?: string; venueIds?: string[] }, exec: Reader): Promise<Halle[]> {
-  const ids = filter.venueIds?.filter((id) => UUID.test(id));
+  const ids = filter.venueIds?.filter((id) => typeof id === "string" && UUID.test(id)).slice(0, MAX_HALLEN);
   if (ids && !ids.length) return [];
   return exec
     .select({ id: venues.id, name: venues.name, city: venues.city, courtCount: venues.courtCount })
@@ -80,10 +86,11 @@ async function hallen(filter: { city?: string; venueIds?: string[] }, exec: Read
         filter.city ? sql`lower(${venues.city}) = lower(${filter.city.trim()})` : undefined,
       ),
     )
-    .orderBy(venues.name, venues.id);
+    .orderBy(venues.name, venues.id)
+    .limit(MAX_HALLEN);
 }
 
-async function zustaende(liste: Halle[], from: Date, to: Date, exec: Reader): Promise<Map<string, VenueState>> {
+async function zustaende(liste: Halle[], from: Date, to: Date, exec: Reader, ohne: Ausnahme = {}): Promise<Map<string, VenueState>> {
   const out = new Map<string, VenueState>(liste.map((h) => [h.id, { courts: h.courtCount ?? 1, hours: [], closures: [], bookings: [] }]));
   if (!liste.length) return out;
   const ids = liste.map((h) => h.id);
@@ -92,27 +99,44 @@ async function zustaende(liste: Halle[], from: Date, to: Date, exec: Reader): Pr
     .select()
     .from(venueClosures)
     .where(and(inArray(venueClosures.venueId, ids), lt(venueClosures.startsAt, to), gt(venueClosures.endsAt, from)))) out.get(c.venueId)!.closures.push(c);
-  for (const b of await belegungen(ids, from, to, exec)) out.get(b.venueId)!.bookings.push(b);
+  for (const b of await belegungen(ids, from, to, exec, ohne)) out.get(b.venueId)!.bookings.push(b);
   return out;
 }
+
+const gueltigePlaetze = (n: number | undefined) => (Number.isInteger(n) && n! >= 1 && n! <= 10 ? n! : 1);
 
 export async function venueAvailability(q: AvailabilityQuery, exec: Reader = db): Promise<VenueAvailability[]> {
   const span = q.to.getTime() - q.from.getTime();
   if (!(span > 0) || span > MAX_TAGE * 86_400_000) throw new RangeError(`Zeitraum: höchstens ${MAX_TAGE} Tage`);
   if (!Number.isInteger(q.durationMin) || q.durationMin < 15 || q.durationMin > 1440) throw new RangeError("Dauer: 15 bis 1440 Minuten");
+  const q2 = { ...q, stepMin: q.stepMin === 30 ? 30 : 60, courtsNeeded: gueltigePlaetze(q.courtsNeeded) }; // Laufzeitwerte: nur 30 oder 60
   const liste = await hallen(q, exec);
   const staende = await zustaende(liste, q.from, new Date(q.to.getTime() + q.durationMin * 60_000), exec); // der letzte Beginn reicht über `to` hinaus
   return liste.map((h) => {
     const s = staende.get(h.id)!;
-    return { venueId: h.id, name: h.name, city: h.city, courts: s.courts, aufAnfrage: !s.hours.length, slots: freeSlots(s, q) };
+    return { venueId: h.id, name: h.name, city: h.city, courts: s.courts, aufAnfrage: !s.hours.length, slots: freeSlots(s, q2) };
   });
 }
 
-export async function venueFreeAt(venueId: string, startsAt: Date, durationMin: number, courtsNeeded = 1, exec: Reader = db): Promise<{ free: true } | { free: false; reason: SlotReason }> {
-  const [halle] = await hallen({ venueIds: [venueId] }, exec);
-  if (!halle) return { free: false, reason: "geschlossen" };
+export type FreeAt = { free: true } | { free: false; reason: SlotReason };
+
+/** Mehrere Hallen in einer Abfrage prüfen (Hallenwahl). Eine nicht freigeschaltete oder unbekannte Halle gilt als geschlossen. */
+export async function venuesFreeAt(venueIds: string[], startsAt: Date, durationMin: number, courtsNeeded = 1, exec: Reader = db, ohne: Ausnahme = {}): Promise<Map<string, FreeAt>> {
+  const out = new Map<string, FreeAt>(venueIds.map((id) => [id, { free: false, reason: "geschlossen" }]));
+  // ungueltige Angaben sind nie frei (kein Wurf, keine Abfrage)
+  if (!(startsAt instanceof Date) || Number.isNaN(startsAt.getTime()) || !Number.isInteger(durationMin) || durationMin < 15 || durationMin > 1440 || !Number.isInteger(courtsNeeded) || courtsNeeded < 1 || courtsNeeded > 10) return out;
   const span = { startsAt, endsAt: new Date(startsAt.getTime() + durationMin * 60_000) };
-  const staende = await zustaende([halle], span.startsAt, span.endsAt, exec);
-  const r = freeAt(staende.get(halle.id)!, span, courtsNeeded);
-  return r.free ? { free: true } : r;
+  for (let i = 0; i < venueIds.length; i += MAX_HALLEN) { // in Gruppen: jede Abfrage ist auf MAX_HALLEN Hallen begrenzt, die Hallenwahl prüft trotzdem alle
+    const liste = await hallen({ venueIds: venueIds.slice(i, i + MAX_HALLEN) }, exec);
+    const staende = await zustaende(liste, span.startsAt, span.endsAt, exec, ohne);
+    for (const h of liste) {
+      const r = freeAt(staende.get(h.id)!, span, courtsNeeded);
+      out.set(h.id, r.free ? { free: true } : r);
+    }
+  }
+  return out;
+}
+
+export async function venueFreeAt(venueId: string, startsAt: Date, durationMin: number, courtsNeeded = 1, exec: Reader = db, ohne: Ausnahme = {}): Promise<FreeAt> {
+  return (await venuesFreeAt([venueId], startsAt, durationMin, courtsNeeded, exec, ohne)).get(venueId)!;
 }

@@ -26,7 +26,7 @@ import { effectiveGraceEnd, NON_CARD_CODES } from "@/lib/grace";
 import { PAUSE_CANCEL_REASON_TOURNAMENT, resumeFloor, resumeUntil, windowEndSql } from "./pause-resume";
 import { notifyHolderOnFix } from "./tournament-holders";
 import { venueAccessHolderIds } from "./venue-access-rules";
-import { freezeVenueTerms, hallZusageOkLive, isPartnerVenue } from "./tournament-venue";
+import { assertHalleFrei, freezeVenueTerms, hallZusageOkLive, isPartnerVenue } from "./tournament-venue";
 import { venues } from "@/db/schema-finance";
 import { cardPaymentsEnabled, tournamentPaymentsActive } from "./settings";
 import { zahlungenAus } from "./zahlungen-aus";
@@ -115,7 +115,9 @@ export async function createTournament(userId: string, input: TournamentInput) {
   if (!Number.isInteger(matchMinutes) || matchMinutes < 5 || matchMinutes > 90) throw new DomainError("Eine Spielzeit dauert 5 bis 90 Minuten.");
   const gapMinutes = input.gapMinutes ?? GAP_STANDARD_MINUTEN;
   if (!Number.isInteger(gapMinutes) || gapMinutes < GAP_MIN_MINUTEN || gapMinutes > GAP_MAX_MINUTEN) throw new DomainError(`Der Puffer zwischen zwei Spielen dauert ${GAP_MIN_MINUTEN} bis ${GAP_MAX_MINUTEN} Minuten.`);
-  const [row] = await db
+  const row = await db.transaction(async (tx) => {
+    if (venueId) await assertHalleFrei(tx, venueId, input.startsAt, input.durationMin); // Hallen-Kalender (011 AC-12)
+    const [r] = await tx
     .insert(tournaments)
     .values({
       organizerId: userId,
@@ -138,6 +140,8 @@ export async function createTournament(userId: string, input: TournamentInput) {
       gapMinutes,
     })
     .returning();
+    return r;
+  });
   await audit(userId, "tournament.create", "tournament", row.id, { after: { ...row, inviteToken: undefined } });
   return row;
 }
