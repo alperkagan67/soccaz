@@ -107,9 +107,10 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const coverAmounts = coverPost !== null ? { own: formatEuro(coverPost), target: formatEuro(coverPost), total: formatEuro(coverPost * 2), estimated: !finalDone } : null;
   const coverMandate = translate(DEFAULT_LOCALE, "cover.mandate.v1.entwurf"); // Entwurf, Rechtstext durch Anwalt
   const seatName = (id: string) => participants.find((p) => p.userId === id)?.name ?? "Mitspieler";
-  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist
+  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist oder ein Wartender noch keine Karte hat
   const zurUebersicht = finalDone && match.status !== "cancelled" && Boolean(user && (v.participant || v.membershipTeamId || v.platformAdmin));
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length })) redirect(`/lobby/${match.id}/uebersicht`);
+  const wartetOhneKarte = cardOn && Boolean(v.participant && !v.participant.teamId) && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = STATUS[match.status] ?? STATUS.lobby;
   const scheduling = await getScheduling(match);

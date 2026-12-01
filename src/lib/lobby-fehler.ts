@@ -10,6 +10,7 @@ export function lobbyFehlerFall(f: { expired: boolean; authorize?: boolean }): L
 
 // Nach der Bestätigung beider Captains ist die Spielübersicht die Hauptseite. Dort gibt es keinen Zahlweg: Solange vor dem Anstoß eine gescheiterte
 // Abbuchung sichtbar ist (die eigene, oder für Captain/Veranstalter die der Mitspieler; was sichtbar ist, entscheidet card-visibility.ts), bleibt die Lobby.
-export function lobbyBleibtOffen(s: { vorAnstoss: boolean; eigenerFehler: boolean; sichtbareFehler: number }): boolean {
-  return s.vorAnstoss && (s.eigenerFehler || s.sichtbareFehler > 0);
+// Ebenso für Wartende ohne Karte: Nur mit Karte können sie nachrücken (AC-8), und hinterlegt wird sie hier.
+export function lobbyBleibtOffen(s: { vorAnstoss: boolean; eigenerFehler: boolean; sichtbareFehler: number; wartetOhneKarte: boolean }): boolean {
+  return s.vorAnstoss && (s.eigenerFehler || s.sichtbareFehler > 0 || s.wartetOhneKarte);
 }

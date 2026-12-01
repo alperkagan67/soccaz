@@ -122,9 +122,34 @@ describe("Fehlerzustand: Zugänglichkeit (R-T377)", () => {
 });
 
 describe("nach der Bestätigung beider Captains: Lobby bleibt, solange eine gescheiterte Abbuchung sichtbar ist (AC-6, 7, 20)", () => {
-  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0 };
+  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: false };
   it("eigene gescheiterte Abbuchung: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, eigenerFehler: true })).toBe(true));
   it("Captain sieht gescheiterte Abbuchungen: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, sichtbareFehler: 2 })).toBe(true));
   it("ohne Fehler: weiter zur Übersicht", () => expect(lobbyBleibtOffen(basis)).toBe(false));
-  it("ab Anstoß gibt es nichts mehr zu tun", () => expect(lobbyBleibtOffen({ vorAnstoss: false, eigenerFehler: true, sichtbareFehler: 1 })).toBe(false));
+  it("ab Anstoß gibt es nichts mehr zu tun", () => expect(lobbyBleibtOffen({ vorAnstoss: false, eigenerFehler: true, sichtbareFehler: 1, wartetOhneKarte: false })).toBe(false));
+});
+
+describe("Warteliste: ein Platz ohne Team kann in der Lobby eine Karte hinterlegen (AC-8)", () => {
+  const html = async (c: Record<string, unknown> | null) => {
+    const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
+    return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: false, card: c as never }));
+  };
+  it("ohne Karte: Hinweis Warteliste und Kartenformular mit Zustimmung", async () => {
+    const out = await html(card(null, { ready: false }));
+    expect(out).toContain('data-testid="waitlist-card-hint"');
+    expect(out).toContain('data-testid="card-mandate"');
+    expect(out).not.toContain("btn-primary");
+  });
+  it("mit Karte: bestätigt, kein Formular", async () => {
+    const out = await html(card(null, { ready: true }));
+    expect(out).toContain('data-testid="card-ready-text"');
+    expect(out).not.toContain('data-testid="card-mandate"');
+  });
+  it("kostenlos oder ohne Kartenmodell: kein Kartenformular", async () => {
+    for (const c of [card(null, { ready: false, priceCents: 0 }), null]) expect(await html(c)).not.toContain('data-testid="card-mandate"');
+  });
+  it("die Lobby bleibt nach beiden Bestätigungen für Wartende ohne Karte offen", () => {
+    expect(lobbyBleibtOffen({ vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: true })).toBe(true);
+    expect(lobbyBleibtOffen({ vorAnstoss: false, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: true })).toBe(false);
+  });
 });
