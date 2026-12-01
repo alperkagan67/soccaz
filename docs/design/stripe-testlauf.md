@@ -28,11 +28,21 @@ Installiert wird NUR vom Betreiber, nie von einem Agenten.
 Select-String -Path .\stripe-windows-checksums.txt -Pattern "windows_x86_64.zip"
 ```
 
-- Zip in einen eigenen Ordner entpacken und `stripe.exe` von dort starten (oder den Ordner in `PATH` aufnehmen). Danach `stripe version`: erwartet `1.55.11`.
-- Nicht das Installationsskript (`irm ... | iex`) und nicht `npm install -g` benutzen: Das Skript aktualisiert die CLI selbsttätig, damit wäre die Version nicht fest.
-- Anmeldung: `stripe login` (Browser, Code vergleichen). Laut Stripe muss bei neueren Versionen ein Administrator des Kontos den CLI-Zugriff freigeschaltet haben.
+- Zip in einen eigenen Ordner entpacken, zum Beispiel `$HOME\stripe-cli-1.55.11`. **Nicht** nach `$HOME\.stripe\bin`: Dort gilt die CLI als Skript-Installation und aktualisiert sich selbst.
+- **Pflichtschritt in JEDEM PowerShell-Fenster, das `stripe` benutzt** (auch im zweiten Fenster für `stripe listen`): den Ordner in `PATH` aufnehmen. Ohne das schlagen `stripe version`, `login` und `listen` fehl.
 
-Stand der Angaben: 01.12.2026 (Release-Liste des Repositorys, `https://docs.stripe.com/cli/login`).
+```powershell
+Expand-Archive .\stripe_1.55.11_windows_x86_64.zip -DestinationPath "$HOME\stripe-cli-1.55.11"
+$env:Path = "$HOME\stripe-cli-1.55.11;$env:Path"
+$env:STRIPE_NO_AUTO_UPDATE = "1"
+stripe version
+```
+
+  `Expand-Archive` nur beim ersten Mal; die beiden `$env:`-Zeilen in jedem neuen Fenster. `stripe version` muss `1.55.11` melden. `STRIPE_NO_AUTO_UPDATE` schaltet laut Anleitung im Repository die Selbstaktualisierung ab.
+- Nicht das Installationsskript (`irm ... | iex`) und nicht `npm install -g` benutzen: Das Skript aktualisiert die CLI selbsttätig, damit wäre die Version nicht fest.
+- Anmeldung: `stripe login` (Browser, Code vergleichen). Bei Versionen nach v1.50.0 muss vorher ein Administrator des Kontos den CLI-Zugriff freischalten: im Dashboard unter Settings, Team and security, MCP and CLI access (Konto und Testumgebung auswählen).
+
+Stand der Angaben: 01.12.2026 (Release-Liste und README des Repositorys, `https://docs.stripe.com/cli/login`).
 
 ## Start je Lauf (PowerShell, im Projektordner)
 
