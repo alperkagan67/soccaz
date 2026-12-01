@@ -18,14 +18,17 @@ Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut**
 
 ## Musterseite „Turnier anlegen“
 
-| Schritt | Frage | Vorbelegt oder berechnet | Hinweis |
-|---|---|---|---|
-| 1 Wann | Wann beginnt das Turnier? | Anmeldeschluss 4 Tage vorher, änderbar | Regeln prüft weiter der Server |
-| 2 Wo | Wo wird gespielt? | Stadt aus dem Profil | **Zwischenstand, sichtbar ausgewiesen:** freie Plätze werden nicht geprüft |
-| 3 Teams | Wie viele Teams? | 8 Teams, Spielzeit 15 Minuten, Standardpuffer; Plandauer und Hallenzeit berechnet | **Nur K.-o.-System**, als Angabe gezeigt, nicht als Auswahl |
-| 4 Prüfen | Stimmt alles? | Zusammenfassung, privat vorausgewählt | Knopf „Turnier anlegen“, danach „Link teilen“ |
+**Adresse und Schalter (Vorschlag):** dieselbe Adresse `/app/turniere/neu` (Vertrag 013 AC-5, keine neue URL). Schalter `TURNIER_ASSISTENT`: nur der Wert `1` schaltet ein, Standard AUS; ausgeschaltet bleibt das heutige Formular unverändert.
 
-Name des Turniers: im ersten Schritt zusammen mit dem Termin (höchstens drei Eingaben je Schritt). Ein Turnier mit Preis braucht zusätzlich den Hallenpreis in Schritt 2.
+| Schritt | Eingaben (höchstens drei) | Vorbelegt oder berechnet | Hinweis |
+|---|---|---|---|
+| 1 Wann | Name, Beginn, Anmeldeschluss | Anmeldeschluss 4 Tage vor Beginn, änderbar | Beginnt das Turnier in weniger als 4 Tagen, bleibt das Feld leer; dann steht darunter, was gilt. Regeln prüft der Server |
+| 2 Wo | Stadt, Partnerhalle, Spielort | Stadt aus dem Profil; Spielort bei gewählter Partnerhalle leer lassen (der Server übernimmt Name und Adresse) | Partnerhalle nur bei eingeschalteter Kartenzahlung, dann Pflicht, sobald das Turnier etwas kostet. **Zwischenstand, sichtbar ausgewiesen:** freie Plätze werden nicht geprüft |
+| 3 Teams und Spiele | Anzahl Teams, Spielzeit, Puffer | 8 Teams, 15 Minuten, Standardpuffer; Plandauer wird angezeigt | **Nur K.-o.-System**, als Angabe gezeigt, nicht als Auswahl |
+| 4 Hallenzeit | Hallenzeit, Hallenpreis pro Stunde (nur Turnier mit Preis) | Hallenzeit aus der Plandauer, auf 15 Minuten aufgerundet, mindestens 30 Minuten, änderbar; Hallenkosten werden berechnet | Server: 30 bis 720 Minuten in 15-Minuten-Schritten. Ist der Plan länger als die Hallenzeit, steht ein Hinweis da (kein Sperrgrund) |
+| 5 Prüfen | Öffentlich zeigen (ja oder nein) | Zusammenfassung mit „Ändern“ je Angabe; privat vorausgewählt | Knopf „Turnier anlegen“, danach „Link teilen“ |
+
+Ein kostenloses Turnier hat in Schritt 4 nur die Hallenzeit.
 
 ## Entschieden
 
@@ -37,7 +40,7 @@ Name des Turniers: im ersten Schritt zusammen mit dem Termin (höchstens drei Ei
 
 ## Mehraufwand für F nur auf der Musterseite
 
-Etwa **1,25 Task-Tage** (Schätzung): F-Werte für Dunkel und Hell auf den Seitenbereich begrenzen (die Variablennamen in `globals.css` sind dieselben), Knöpfe, Felder, Status und Fokus darin prüfen, Karten-Anmutung der Zusammenfassung, Test gegen die Werte in `DESIGN.md`, Kontrastmessung und Bilder (390 und 1280 px, hell und dunkel).
+Etwa **1,25 Task-Tage** (Schätzung): F-Werte für Dunkel und Hell auf den Seitenbereich begrenzen (die Variablennamen in `globals.css` sind dieselben), Knöpfe, Felder, Status und Fokus darin prüfen (heute nutzen `:focus-visible` und `.field:focus` die Leuchtfarbe; im Seitenbereich gilt `--focus`), Karten-Anmutung der Zusammenfassung, Test gegen die Werte in `DESIGN.md`, Kontrastmessung und Bilder (390 und 1280 px, hell und dunkel).
 
 ## Nicht Teil dieses Entwurfs
 
