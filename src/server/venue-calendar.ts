@@ -24,7 +24,7 @@ async function eigeneHalle(tx: Tx, venueId: string, userId: string) {
   if (!(await hasVenueAccess(venueId, userId, tx))) throw new DomainError(KEIN_ZUGANG);
 }
 
-function pruefeZeiten(zeiten: OpeningHours[]) {
+export function pruefeZeiten(zeiten: OpeningHours[]) {
   const tage = new Set<number>();
   for (const z of zeiten) {
     if (![z.weekday, z.opensMin, z.closesMin].every(Number.isInteger) || z.weekday < 1 || z.weekday > 7) throw new DomainError("Ungültige Öffnungszeiten.");
@@ -32,6 +32,13 @@ function pruefeZeiten(zeiten: OpeningHours[]) {
     if (z.opensMin < 0 || z.closesMin > 1440 || z.opensMin >= z.closesMin) throw new DomainError("Die Halle muss nach dem Öffnen schließen (spätestens um 24:00 Uhr).");
     tage.add(z.weekday);
   }
+}
+
+/** Ersetzt die Öffnungszeiten in der Transaktion des Aufrufers (prüft selbst): Hallen-Anfrage und Pflege nutzen dieselbe Stelle. */
+export async function ersetzeOeffnungszeiten(tx: Tx, venueId: string, zeiten: OpeningHours[]): Promise<void> {
+  pruefeZeiten(zeiten);
+  await tx.delete(venueOpeningHours).where(eq(venueOpeningHours.venueId, venueId));
+  if (zeiten.length) await tx.insert(venueOpeningHours).values(zeiten.map((z) => ({ venueId, weekday: z.weekday, opensMin: z.opensMin, closesMin: z.closesMin })));
 }
 
 /** Ersetzt alle Öffnungszeiten der Halle. Eine leere Liste heißt wieder "Zeiten auf Anfrage". */
