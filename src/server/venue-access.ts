@@ -46,7 +46,8 @@ async function releasePendingRequests(tx: Tx, venueId: string, now: Date = new D
   const ids = [...new Set(pending.map((r) => r.matchId))].sort();
   if (ids.length === 0) return;
   const locked = await tx.select().from(matches).where(inArray(matches.id, ids)).orderBy(asc(matches.id)).for("update");
-  await tx.update(matchHallRequests).set({ status: "unmanaged" }).where(and(eq(matchHallRequests.venueId, venueId), eq(matchHallRequests.status, "pending")));
+  // Nur die Zeilen der GESPERRTEN Spiele (Backlog 115): eine Anfrage, die zwischen Auswahl und hier neu entsteht, wird nie ohne Spielsperre geändert (sie läuft mit ihrer Frist aus).
+  await tx.update(matchHallRequests).set({ status: "unmanaged" }).where(and(eq(matchHallRequests.venueId, venueId), eq(matchHallRequests.status, "pending"), inArray(matchHallRequests.matchId, ids)));
   for (const m of locked) await settleHallCheck(tx, m, now);
 }
 

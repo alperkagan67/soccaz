@@ -1,11 +1,12 @@
 import webpush from "web-push";
 import type { SendResult } from "./email";
+import { pushSchluessel } from "@/lib/push-eingerichtet";
 
 let configured: boolean | undefined;
 
 export function isPushConfigured(): boolean {
   if (configured !== undefined) return configured;
-  const publicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? process.env.VAPID_PUBLIC_KEY;
+  const publicKey = pushSchluessel(); // dieselbe Quelle wie die Oberfläche
   const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (!publicKey || !privateKey) return (configured = false);
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:admin@socaz.de", publicKey, privateKey);

@@ -1,13 +1,17 @@
 import Link from "next/link";
+import type { Translator } from "@/lib/i18n";
 
-/** Die drei Spielarten, klar getrennt: Teamspiel, Privatspiel, Turnier. */
-export function GameModes({ signedIn, quiet = false, nurTurnier = false }: { signedIn: boolean; quiet?: boolean; nurTurnier?: boolean }) {
+/** Die drei Spielarten, klar getrennt: Teamspiel, Privatspiel, Turnier. aus = Zahlungen AUS (keine Zahlungsaussage). nurTurnier (Startseite, TURNIER_ONLY): nur die Turnier-Karte, Texte aus i18n (t). */
+export function GameModes({ signedIn, aus, quiet = false, nurTurnier = false, t }: { signedIn: boolean; aus: boolean; quiet?: boolean; nurTurnier?: boolean; t?: Translator }) {
   const card = "card flex flex-col gap-2";
   // !py-2: .btn hat keinen senkrechten Innenabstand; bricht ein Label in der schmalen Spalte (z. B. „Offene Lobbys ansehen“ bei 1280 px) in zwei Zeilen, saß der Text sonst bei 3,5 px am Rand (Impeccable-Lauf M3, cramped-padding)
   const main = quiet ? "btn btn-ghost !py-2" : "btn btn-primary !py-2"; // quiet: auf Seiten mit eigener Hauptaktion (/app) kein weiterer oranger Knopf
+  const turnier = nurTurnier && t
+    ? { section: t("modes.turnier.heading"), heading: t("modes.turnier.heading"), title: t("modes.turnier.title"), text: t("modes.turnier.text"), view: t("modes.turnier.view"), host: t("modes.turnier.host") }
+    : { section: "Spielarten", heading: "Was möchtest du spielen?", title: "Turnier", text: `Mehrere Teams, K.-o.-System${aus ? "" : ", Eintritt pro Spieler"}. Turniere sind privat und laufen über einen Einladungslink des Veranstalters.`, view: "Turniere ansehen", host: "Turnier veranstalten" };
   return (
-    <section className="space-y-3" aria-label="Spielarten" data-testid="game-modes">
-      <h2 className="text-lg font-semibold">Was möchtest du spielen?</h2>
+    <section className="space-y-3" aria-label={turnier.section} data-testid="game-modes">
+      <h2 className="text-lg font-semibold">{turnier.heading}</h2>
       <div className={nurTurnier ? "grid gap-3" : "grid gap-3 sm:grid-cols-3"}>
         {!nurTurnier && (
           <>
@@ -25,10 +29,10 @@ export function GameModes({ signedIn, quiet = false, nurTurnier = false }: { sig
           </>
         )}
         <div className={card} data-testid="mode-tournament">
-          <h3 className="font-bold">Turnier</h3>
-          <p className="flex-1 text-sm text-muted">Mehrere Teams, K.-o.-System, Eintritt pro Spieler. Turniere sind privat und laufen über einen Einladungslink des Veranstalters.</p>
-          <Link href="/turniere" className={main}>Turniere ansehen</Link>
-          <Link href={signedIn ? "/app/turniere/neu" : "/anmelden?next=/app/turniere/neu"} className="btn btn-ghost !py-2">Turnier veranstalten</Link>
+          <h3 className="font-bold">{turnier.title}</h3>
+          <p className="flex-1 text-sm text-muted">{turnier.text}</p>
+          <Link href="/turniere" className={main}>{turnier.view}</Link>
+          <Link href={signedIn ? "/app/turniere/neu" : "/anmelden?next=/app/turniere/neu"} className="btn btn-ghost !py-2">{turnier.host}</Link>
         </div>
       </div>
     </section>

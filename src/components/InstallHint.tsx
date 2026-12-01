@@ -25,8 +25,8 @@ function detect(): Env {
 
 const subscribe = () => () => {};
 
-/** Zeigt auf dem Handy einen Hinweis zum Installieren: Android per Knopf, iPhone mit Anleitung (Push geht dort nur installiert). */
-export function InstallHint() {
+/** Zeigt auf dem Handy einen Hinweis zum Installieren: Android per Knopf, iPhone mit Anleitung (Push geht dort nur installiert). push = Web-Push ist eingerichtet; ohne wird nichts versprochen. */
+export function InstallHint({ push }: { push: boolean }) {
   const env = useSyncExternalStore(subscribe, detect, (): Env => "server");
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [closed, setClosed] = useState(false);
@@ -57,10 +57,10 @@ export function InstallHint() {
       <div className="flex-1 space-y-1 text-sm">
         <p className="font-semibold">Socaz als App nutzen</p>
         {env === "ios" ? (
-          <p className="text-muted">Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. Nur so bekommst du auf dem iPhone Push-Nachrichten.</p>
+          <p className="text-muted">Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. {push ? "Nur so bekommst du auf dem iPhone Push-Nachrichten." : "So startest du Socaz wie eine App."}</p>
         ) : (
           <>
-            <p className="text-muted">Installiere Socaz auf deinem Startbildschirm für schnellen Zugriff und Push-Nachrichten.</p>
+            <p className="text-muted">Installiere Socaz auf deinem Startbildschirm für schnellen Zugriff{push ? " und Push-Nachrichten" : ""}.</p>
             <button
               className="btn btn-primary !min-h-9"
               onClick={async () => {

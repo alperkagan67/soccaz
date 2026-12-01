@@ -29,12 +29,15 @@ describe("zahlungsWorte: verbotene Wörter im Modus Zahlungen AUS", () => {
     "Zahlungen sind gerade pausiert",
     "Dein Anteil beträgt 12,50 €",
     "Eintritt 8 EUR",
+    "Mehrere Teams, K.-o.-System, Eintritt pro Spieler.",
+    "Das Eintrittsgeld ist fällig",
   ];
   const ERLAUBT = [
     "Alle Teams füllen ihren Kader. Der Captain meldet: „Team ist vollzählig“.",
     "Das Bracket erscheint, sobald alle Teams bereit sind.",
     "Teams angemeldet: 12 · Läuft",
     "Anmelden und mitmachen",
+    "Nach dem Beitritt und beim Wiedereintritt ins Team",
     `Hier steht der Hinweis: ${ZAHLUNGEN_AUS_HINWEIS}`,
     "Der Veranstalter wählt eine andere Halle oder sagt das Turnier ab.",
     "Das Spiel endete 3:1, Platz 2 für uns",

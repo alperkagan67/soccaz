@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
@@ -14,12 +15,11 @@ import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications"
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
 import { createBookingJob, withdrawBookingJob } from "./booking";
-import { hasLongLead } from "@/lib/deadlines";
 import { recordLateCancel } from "./stats";
-import { cardPaymentsEnabled, paymentsEnabled } from "./settings";
+import { paymentsEnabled } from "./settings";
 import { startChargesInBackground } from "./payments/charge-trigger";
 import { chargeAmount } from "./payments/charge-run";
-import { CHARGES_LOCKED, displayPriceCents, assertNotLegacyMoney, hasPaidSeat, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, leadStart, onParticipantLeaves, privateShareNow, settleMatch, recalcShares, refundOnCancel, reserveShare, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
+import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, assertNotLegacyMoney, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
@@ -265,13 +265,13 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
     const now = new Date(); // eine Uhr für die ganze Aktion (Fristen und Anstoß)
     if (match.startsAt.getTime() <= now.getTime()) throw new DomainError("Der Anstoß ist schon erreicht.");
     // Privatspiel vor dem Fixieren: Ändert die Aktion die Zahl der eingeteilten Spieler, wird der Anteil neu gerechnet
-    // Teamspiel (neues Modell): auch nach dem Fixieren, die Zahlenänderung hebt die Festschreibung auf (sofortige Erstattung, "Bereit" zurückgesetzt)
+    // Teamspiel (neues Modell): auch nach dem Fixieren, die Zahlenänderung hebt die Festschreibung auf ("Bereit" zurückgesetzt)
     const unfixOnChange = isDeadlineModel(match);
     const seatedBefore = usesFixedShareModel(match) && (match.finalShareCents === null || unfixOnChange) ? await seatedCount(tx, matchId) : null;
     await fn(tx, match, now);
     if (seatedBefore !== null && (await seatedCount(tx, matchId)) !== seatedBefore) {
       // Nach der Abrechnung (settledAt) ist die Liste im neuen Teamspiel zu: sonst würde erstattet, aber nie neu abgerechnet (Fristregeln folgen in M3).
-      // Der Fehler rollt die ganze Aktion zurück: keine Buchung, keine Entfestschreibung.
+      // Der Fehler rollt die ganze Aktion zurück: keine Entfestschreibung.
       if (unfixOnChange && match.settledAt !== null) throw new DomainError("Das Spiel ist schon abgerechnet: Die Teilnehmerliste kann nicht mehr geändert werden.");
       if (unfixOnChange && match.finalShareCents !== null) await tx.update(matches).set({ finalShareCents: null }).where(eq(matches.id, matchId));
       await recalcShares(tx, match, userId);
@@ -327,6 +327,8 @@ export async function finalConfirm(userId: string, matchId: string) {
     const card = await cardModeActive(tx, match);
     // Backlog 233 (R-T365d): im Kartenmodell nie bestaetigen (= zahlungspflichtig zusagen), solange der Preis unbekannt ist; der Preis, den die Seite zeigt, ist derselbe (displayPriceCents)
     if (preisZustand(card, await displayPriceCents(tx, match)) === "offen") throw new DomainError(ZP.finalPriceOpen);
+    // Zahlungen AN ohne Kartenfluss (Notschalter) und ein Preis: Bezahlen ist gerade nicht möglich, also auch keine Zusage (Backlog 209)
+    if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
     if (!(await teamComplete(tx, matchId, admin.teamId))) {
       throw new DomainError(card ? `Es müssen mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle in deinem Team bereit und bezahlt.`);
     }
@@ -345,17 +347,6 @@ export async function finalConfirm(userId: string, matchId: string) {
     // Privatspiel und neues Teamspiel: mit dem zweiten Bereit steht die Spielerzahl fest, der Anteil wird fixiert (genau einmal; zu wenig bezahlt -> Fehler, nichts wird bestätigt)
     if (bothDone) {
       await fixShare(tx, fresh);
-      // Anlage unter 48 Stunden Vorlauf: sofort buchen, sobald alle bezahlt haben und beide Captains bereit sind (genau einmal: Spielsperre plus settledAt)
-      // Kartenmodell (M1): keine Buchung und keine Abbuchung, das kommt mit M2; das zweite Bereit schreibt nur Preis und Spielerzahl fest
-      if (!card && isDeadlineModel(fresh) && !hasLongLead(fresh.startsAt, await leadStart(tx, fresh))) {
-        const [booked] = await tx.select().from(matches).where(eq(matches.id, matchId));
-        const free = !booked.priceCents || booked.finalShareCents === 0;
-        // Zahlungen an und Preis > 0: Lässt sich nicht buchen (z. B. Unterdeckung), scheitert die Bestätigung ganz; die Transaktion rollt zurück,
-        // es bleibt kein halbfixierter Zustand (weder Preis noch Bereit).
-        if (booked.settledAt === null && !free && (await paymentsEnabled(tx)) && !(await settleMatch(tx, booked))) {
-          throw new DomainError("Das Spiel lässt sich noch nicht buchen: Die Summe der Anteile deckt den Preis nicht (zu wenige eingeteilte Spieler oder nicht alle bezahlt). Teilt mehr Spieler ein oder lasst alle zahlen.");
-        }
-      }
     }
     await notifyUsers(
       [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
@@ -416,7 +407,7 @@ export function leaveLobby(userId: string, matchId: string) {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (!(await findParticipant(tx, matchId, userId))) throw new DomainError("Du bist nicht in dieser Lobby.");
     if (await leaveClosed(tx, match, now)) throw new DomainError(LIST_LOCKED);
-    await onParticipantLeaves(tx, match, userId, { removedByAdmin: false, actorId: userId });
+    await onParticipantLeaves(tx, match, userId);
     const me = await findParticipant(tx, matchId, userId);
     // Wertung bei kurzfristigem Austritt: nur Altspiele und Lobbys ohne Zahlungen; mit der neuen Frist-Regel sind Austritte unter 48 Stunden gesperrt (Backlog 10)
     if (match.kind === "team" && (match.legacyShareModel || !(await paymentsEnabled(tx))) && me?.readyAt && match.startsAt.getTime() - Date.now() < 24 * 3_600_000) await recordLateCancel(tx, userId, matchId);
@@ -426,20 +417,6 @@ export function leaveLobby(userId: string, matchId: string) {
       .returning({ userId: matchParticipants.userId });
     if (removed.length === 0) throw new DomainError("Du bist nicht in dieser Lobby.");
     await audit(userId, "lobby.leave", "match", matchId, {}, tx);
-  });
-}
-
-/** Erst bezahlen, dann bereit: Bucht den Anteil vom Guthaben (nur wenn Zahlungen eingeschaltet sind). */
-export function payShare(userId: string, matchId: string) {
-  return mutateLobby(userId, matchId, async (tx, match) => {
-    const me = await findParticipant(tx, matchId, userId);
-    if (!me) throw new DomainError("Tritt zuerst der Lobby bei.");
-    if (!me.teamId) throw new DomainError("Erst muss ein Team-Admin dich einem Team zuweisen.");
-    if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") throw new DomainError("Bezahlen geht, sobald Uhrzeit und Halle feststehen.");
-    // PAUSE (Entscheid D): Zahlungen AN + Karte AUS: kein Weg ueber das Guthaben (nichts wird gebucht). Altspiele sind ohnehin stillgelegt (assertNotLegacyMoney). Spiele mit Guthaben im Platz (paid_cents > 0) bleiben im alten Pfad, wie beim Frist-Job (sonst koennte der Zweite weder zahlen noch wuerde die Absage verhindert).
-    if (!match.legacyShareModel && (await paymentsEnabled(tx)) && !(await cardPaymentsEnabled(tx)) && !(await hasPaidSeat(tx, matchId))) throw new DomainError("Zahlungen sind gerade pausiert. Bitte versuche es später noch einmal.");
-    if (await cardModeActive(tx, match)) throw new DomainError("Bezahlt wird per Karte: Hinterlege eine Karte. Abgebucht wird erst, wenn der Anteil feststeht.");
-    await reserveShare(tx, match, userId);
   });
 }
 
@@ -453,7 +430,7 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
     if (ready && (await cardModeActive(tx, match))) {
       // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
       if (match.priceCents !== 0 && me.cardStatus !== "card_ready") throw new DomainError("Bitte hinterlege zuerst eine Karte.");
-    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError("Bitte zahle zuerst deinen Anteil. Das Aufladen von Guthaben gibt es nicht mehr: Bitte melde dich beim Support.");
+    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
     await tx
       .update(matchParticipants)
       .set({ readyAt: ready ? new Date() : null })
@@ -585,7 +562,7 @@ export function removeParticipant(actorId: string, matchId: string, targetUserId
       (target.teamId ? await isAdminOf(tx, actorId, target.teamId) : await canManageMatch(tx, actorId, match));
     if (!allowed) throw new DomainError("Dazu hast du keine Berechtigung.");
     if (await leaveClosed(tx, match, now)) throw new DomainError(LIST_LOCKED);
-    await onParticipantLeaves(tx, match, targetUserId, { removedByAdmin: true, actorId });
+    await onParticipantLeaves(tx, match, targetUserId);
     await tx
       .delete(matchParticipants)
       .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, targetUserId)));
@@ -609,14 +586,19 @@ export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | n
   // (die Erstattung auf die Karte kommt mit M3). Deshalb für ALLE Pfade (Captain, Admin, System/Job: actorId null) abgelehnt; kein Wallet-Eintrag, Status bleibt.
   // Einzige Ausnahme: der Erstattungs-Ablauf (refund.ts) ruft mit afterRefund auf, NACHDEM jede Abbuchung erstattet ist (finalizeCancel). Absage von Hand: nur Admin 1 über adminCancelMatch.
   if (!opts.afterRefund && (await hasChargeRows(tx, match.id))) throw new DomainError("Für dieses Spiel hat die Abbuchung begonnen: Absage und Erstattung folgen erst mit der Karten-Erstattung. Bitte kontaktiere den Support.");
+  // Altgeld aus dem früheren Guthaben wird nicht erstattet: Die Plätze bleiben als Beleg stehen, das Protokoll nennt Anzahl und Betrag (ohne Personendaten), der Grund sagt es.
+  const alt = await legacyMoney(tx, match.id); // auch bei abgerechneten Spielen: nie still übergehen
+  if (alt.rows > 0) {
+    reason = `${reason} ${ALTGELD_ABSAGE_HINWEIS}`;
+    await audit(null, "match.refund_skipped", "match", match.id, { after: { rows: alt.rows, amountCents: alt.cents, note: "keine Guthaben-Erstattung mehr (012 M6b): manuell klären" } }, tx);
+  }
   await tx.update(matches).set({ status: "cancelled", cancelReason: reason }).where(eq(matches.id, match.id)); // der Grund bleibt am Spiel (Anzeige in der Lobby); der Erstattungspfad (refund.ts) hat denselben Text schon gesetzt
-  await refundOnCancel(tx, match, actorId);
   await reverseCommission(tx, match.id); // Vertrag 009 M2 (Entscheid t9 P7): Absage -> Provision ganz storniert (ein ausgeloester 10er-Bonus bleibt)
   await withdrawBookingJob(tx, match.id);
   await audit(actorId, "match.cancel", "match", match.id, { before: { status: match.status }, after: { status: "cancelled", reason } }, tx);
   await notifyUsers(
     [...(await matchParticipantIds(tx, match.id)), ...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: `/lobby/${match.id}` },
+    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: spielLink(match.kind, match.id) },
     tx,
     actorId,
   );

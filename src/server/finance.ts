@@ -142,7 +142,11 @@ export async function overview(period: Period) {
         (coalesce(sum(case when debit_account = 'fees' then amount_cents else 0 end), 0) - coalesce(sum(case when credit_account = 'fees' then amount_cents else 0 end), 0))::int as fees,
         (coalesce(sum(case when debit_account = 'promo' then amount_cents else 0 end), 0) - coalesce(sum(case when credit_account = 'promo' then amount_cents else 0 end), 0))::int as promo,
         coalesce(sum(case when kind = 'topup' then amount_cents else 0 end), 0)::int as topups,
-        coalesce(sum(case when kind = 'refund' then amount_cents else 0 end), 0)::int as refunds,
+        -- Erstattungen netto: eine spaet gescheiterte Erstattung wird per adjustment mit reverses_entry_id zurueckgenommen und zaehlt dann nicht mehr (im Monat der Ruecknahme abgezogen)
+        coalesce(sum(case
+          when kind = 'refund' then amount_cents
+          when kind = 'adjustment' and exists (select 1 from ledger_entries o where o.id = ledger_entries.reverses_entry_id and o.kind = 'refund') then -amount_cents
+          else 0 end), 0)::int as refunds,
         coalesce(sum(case when kind = 'chargeback' then amount_cents else 0 end), 0)::int as chargebacks
       from ledger_entries where at >= ${period.from} and at < ${period.to}`),
   );
