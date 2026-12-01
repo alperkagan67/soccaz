@@ -335,7 +335,7 @@ Erwartet: im `docker compose ps` hat `db` **keine** veröffentlichte Adresse (`5
 3. **Zweites Ziel: Hetzner Storage Box** (unabhängig vom Server). Einrichtung (Nutzer, einmalig):
    - In der Hetzner-Konsole eine **Storage Box BX11** bestellen, **Standort Deutschland**, in den Einstellungen **„SSH Support“ einschalten** (aktiviert den Zugang auf **Port 23**; Port 22 kann nur SFTP/SCP; rsync läuft über SSH auf Port 23, laut Hetzner-Doku, bei der Einrichtung prüfen).
    - Auf dem Server einen **eigenen Schlüssel** nur dafür: `ssh-keygen -t ed25519 -f ~/.ssh/storagebox_ed25519 -N ""`; den öffentlichen Teil bei der Storage Box hinterlegen (Hetzner-Doku „Storage Box: SSH-Schlüssel“, Port 23, Befehl `install-ssh-key`). Einmal von Hand verbinden, um den Server-Fingerabdruck zu bestätigen: `ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls` (**`uXXXXXX` ist ein Platzhalter für Ihren Benutzernamen**; nie in Chat oder Repository).
-   - Das Skript (auf dem Server, nicht im Repository):
+   - Das Skript (auf dem Server, nicht im Repository; UNGETESTET, auf keinem Server ausgeführt). **Schon installiert?** Das Skript kommt **nicht** mit `git pull`: den Block unten erneut ausführen (er überschreibt die installierte Fassung; `uXXXXXX` wieder durch Ihren Benutzernamen ersetzen):
 ```
 sudo tee /usr/local/bin/soccaz-offsite.sh >/dev/null <<'EOF'
 #!/bin/sh
@@ -348,7 +348,11 @@ KEY="/home/deploy/.ssh/storagebox_ed25519"
 NEUESTE="$(ls -1t "$SRC"socaz-*.sql.gz 2>/dev/null | head -1)"
 [ -n "$NEUESTE" ] || { echo "[offsite] keine lokalen Sicherungen: abgebrochen"; exit 1; }
 [ -n "$(find "$NEUESTE" -mmin -1560)" ] || { echo "[offsite] neueste Sicherung ist aelter als 26 Stunden: abgebrochen"; exit 1; }
-rsync -a --delete -e "ssh -p 23 -i $KEY -o StrictHostKeyChecking=yes" "$SRC" "$DEST"
+# Inhalt pruefen: eine abgebrochene oder leere Sicherung nie spiegeln (sonst loescht --delete die guten Kopien nach und nach)
+gzip -t "$NEUESTE" || { echo "[offsite] neueste Sicherung ist beschaedigt: abgebrochen"; exit 1; }
+gunzip -c "$NEUESTE" | tail -n 20 | grep -q '^-- PostgreSQL database dump complete' || { echo "[offsite] neueste Sicherung ist unvollstaendig: abgebrochen"; exit 1; }
+# Punktdateien und *.part sind unfertige Reste: nie spiegeln, schon gespiegelte auf der Box entfernen (--delete-excluded)
+rsync -a --delete --delete-excluded --exclude='.socaz-*' --exclude='*.part' -e "ssh -p 23 -i $KEY -o StrictHostKeyChecking=yes" "$SRC" "$DEST"
 echo "[offsite] ok $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 EOF
 sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
@@ -356,6 +360,26 @@ sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
 /usr/local/bin/soccaz-offsite.sh
 ```
    Erwartet: `[offsite] ok <Zeit>`; in der Box liegen `soccaz-backups/socaz-…sql.gz` und `….manifest.json`. Der Auftrag läuft täglich um 03:45 UTC, **nach** dem Dump um 03:30. Die Box hält zusätzlich **Snapshots** (laut Hetzner-Seite bis zu 10 manuelle und 10 automatische Plätze bei BX11): einen **täglichen automatischen Snapshot** in der Console einschalten, damit eine versehentlich gelöschte Sicherung wiederkommt. Nach dem Einrichten **am nächsten Tag** prüfen: `tail -3 ~/offsite.log`.
+
+**Einmalig: alle vorhandenen Sicherungen auf dem Server prüfen** **UNGETESTET (auf keinem Server ausgeführt).**
+Ältere Läufe konnten einen gescheiterten Dump als Sicherung ablegen.
+```
+cd ~/soccaz && for f in backups/socaz-*.sql.gz; do if gzip -t "$f" 2>/dev/null && gunzip -c "$f" | tail -n 20 | grep -q '^-- PostgreSQL database dump complete'; then echo "ok     $f"; else echo "DEFEKT $f"; fi; done
+```
+Erwartet: jede Zeile `ok`. `DEFEKT`: diese Datei taugt nicht zum Zurückspielen; melden und prüfen, ob eine gute, ausreichend neue Sicherung da ist (sonst sofort neu sichern, 13.2).
+
+**Nach jedem `git pull`, der `scripts/backup-loop.sh` ändert** **UNGETESTET (auf keinem Server ausgeführt).**
+```
+cd ~/soccaz && docker compose up -d --force-recreate backup
+docker compose logs --tail 3 backup
+```
+Ohne das läuft im Container weiter **das alte Skript**. Erwartet: eine Zeile `[backup] läuft täglich um 03:30 UTC …`. (Staging: `sh scripts/staging-compose.sh`.)
+
+**Niemand wird benachrichtigt:** ein Fehlschlag der Sicherung oder des Spiegelns steht **nur im Container-Log** bzw. in `~/offsite.log`. Regelmäßig nachsehen, vor dem Turnier täglich:
+```
+docker compose logs --since 48h backup | grep -i -E "fehlgeschlagen|error"; tail -3 ~/offsite.log
+```
+Erwartet: keine Fehlerzeile und `[offsite] ok` von heute.
 
 ### 12.4 Wiederherstellungsprobe (Skript)
 Auf **Ihrem Rechner mit Postgres** (nicht auf dem Server; die Probe rührt keine echte Datenbank an). **Eigener Schlüssel für den Rechner** (der Server-Schlüssel `storagebox_ed25519` verlässt den Server nie): einmalig `ssh-keygen -t ed25519 -f ~/.ssh/storagebox_rechner_ed25519` (mit Passphrase) und den öffentlichen Teil **zusätzlich** bei der Storage Box hinterlegen (wie in 12.3); später lässt er sich einzeln wieder entfernen.
