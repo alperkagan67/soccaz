@@ -6,7 +6,7 @@ const SETUP_REQUEST = { timeout: 8_000, maxNetworkRetries: 1 } as const;
 
 /**
  * Gepinnte Stripe-API-Version (Backlog 183). Das ist die bisher wirksame Standardversion von stripe-node 23.1.0; ohne Pin würde ein Bump der Bibliothek die API-Version still mitwechseln.
- * Wechsel nur bewusst, mit Stripe-Testmodus-Nachweis (tests/unit/stripe-api-version.test.ts meldet jede Abweichung zur Standardversion der installierten Bibliothek).
+ * Seit stripe-node 23.2.0 (Bump, Weg A) weicht die Standardversion der Bibliothek (2026-11-18.endive) bewusst vom Pin ab: der Typ der Bibliothek kennt nur ihre neueste Version, deshalb der Cast an der einen Stelle unten; zur Laufzeit gilt der Pin. Wechsel nur bewusst, mit Stripe-Testmodus-Nachweis (tests/unit/stripe-api-version.test.ts: feste Bibliotheksversion, Pin, Header).
  */
 export const STRIPE_API_VERSION = "2026-10-28.endive" as const;
 
@@ -21,7 +21,7 @@ export class StripeProvider implements PaymentProvider {
   private stripe(): Stripe {
     const key = this.config.secretKey ?? process.env.STRIPE_SECRET_KEY;
     if (!key) throw new PaymentsUnavailableError();
-    this.client ??= new Stripe(key, { apiVersion: STRIPE_API_VERSION, maxNetworkRetries: 2, timeout: 15_000 });
+    this.client ??= new Stripe(key, { apiVersion: STRIPE_API_VERSION as unknown as Stripe.StripeConfig["apiVersion"], maxNetworkRetries: 2, timeout: 15_000 });
     return this.client;
   }
 
