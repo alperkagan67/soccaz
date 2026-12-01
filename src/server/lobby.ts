@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
@@ -602,7 +603,7 @@ export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | n
   await audit(actorId, "match.cancel", "match", match.id, { before: { status: match.status }, after: { status: "cancelled", reason } }, tx);
   await notifyUsers(
     [...(await matchParticipantIds(tx, match.id)), ...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: `/lobby/${match.id}` },
+    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: spielLink(match.kind, match.id) },
     tx,
     actorId,
   );
