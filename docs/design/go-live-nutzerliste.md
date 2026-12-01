@@ -36,7 +36,8 @@ Stand: 2026-11-24 (mit den Entscheiden t2q zur ersten Fassung) · Verfasser: wor
 
 ## Weitere Entscheidungen
 
-- **Sentry (Fehlerüberwachung), vorgemerkt:** beim Go-live einschalten. **Vorher:** AV-Vertrag mit Sentry abschließen und Sentry im Datenschutztext nennen lassen (Anwalt). Bis dahin **PAUSE** (Runbook 13.3).
+- **Offsite-Kopie auf Staging:** wird sie dort ausgelassen, Cron-Zeile **und** installiertes Skript entfernen (Runbook 10, **nur auf Staging**); Staging darf nie in den Produktionsordner kopieren.
+- **Sentry (Fehlerüberwachung), vorgemerkt:** beim Go-live einschalten. **Vorher:** AV-Vertrag mit Sentry abschließen und Sentry im Datenschutztext nennen lassen (Anwalt). Bis dahin und bis zu Ihrer Entscheidung **PAUSE** (Runbook 13.3).
 - **Fotos (Backlog 243, entschieden t2q):** **keine Fotos bis zum Social-Media-Teil**; die vorhandenen Medien-Endpunkte (`/api/media/<id>`) liefern Bilder nur noch an **Angemeldete**. Die Umsetzung ist Aufgabe des Teams (Backlog 243), kein Pilot-Blocker.
 - **Altbestand der Spielbericht-Karte** (G31): nur nötig, falls ein früherer Stand schon öffentlich war (vermutlich nein).
 - **Schriftart** (Backlog 239, nach dem Pilot) und **Nutzungsrecht am Hero-Video** (Herkunft und Lizenz klären).

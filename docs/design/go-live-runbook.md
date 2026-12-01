@@ -283,13 +283,13 @@ Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen 
 ## 10. Staging ist anders
 Staging nur mit `sh scripts/staging-compose.sh …` starten (Zugangsschutz, Banner, noindex); nur Stripe-Testschlüssel; nie auf dem Produktionsserver. Vollständiger Ablauf: `pilot-staging-checkliste.md`.
 
-**Offsite-Lauf auf Staging auslassen:** als `deploy` die Cron-Zeile entfernen **und** das alte Skript löschen (sonst läuft eine früher installierte, löschende Fassung weiter oder wird von Hand erneut gestartet):
+**Offsite-Lauf auf Staging auslassen. NUR auf Staging ausführen, NIE auf dem Produktionsserver** (die Befehle beenden dort sonst die Fremdkopien, ohne Meldung). Als `deploy` die Cron-Zeile entfernen **und** das alte Skript löschen (sonst läuft eine früher installierte, löschende Fassung weiter oder wird von Hand erneut gestartet):
 ```
 crontab -l 2>/dev/null | grep -v soccaz-offsite.sh | crontab -
 sudo rm -f /usr/local/bin/soccaz-offsite.sh
 crontab -l | grep -c soccaz-offsite.sh
 ```
-Erwartet: `0`. **Nur auf Staging**, nie auf dem Produktionsserver.
+Erwartet: `0`.
 
 **Veranstalter-Recht entzogen:** Entzug des Veranstalter-Rechts stoppt keine laufenden Turniere; zum Stoppen: Turnier absagen (Admin). Die Rechte im Turnier hängen am Veranstalter des Turniers, das Plattform-Recht steuert nur das Anlegen neuer Turniere.
 
