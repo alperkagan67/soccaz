@@ -59,15 +59,19 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 ## Update
 
+**Vor jedem Update** die Vorbereitung aus [`design/notaus.md`](design/notaus.md), Abschnitt 3, dann:
+
 ```
-git pull
-docker compose up -d --build
+git switch main && git pull && docker compose up -d --build
 docker compose up -d --force-recreate caddy
+docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
 
-Die dritte Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Auf Staging statt `docker compose` immer `sh scripts/staging-compose.sh`. Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
+Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
 
-Rückgängig: `git checkout <vorheriger-commit>` und erneut `docker compose up -d --build` und `docker compose up -d --force-recreate caddy`. Datenbankänderungen sind nur vorwärts, deshalb vorher sichern.
+Staging: `sh scripts/staging-compose.sh` statt `docker compose`.
+
+Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
 ## Sicherung und Wiederherstellung
 
@@ -75,7 +79,7 @@ Rückgängig: `git checkout <vorheriger-commit>` und erneut `docker compose up -
 - Sofort sichern: `docker compose exec backup sh /backup-loop.sh once`
 - **Monatlich testen:** `sh scripts/restore-test.sh` stellt die neueste Sicherung in einer Wegwerf-Datenbank wieder her und zählt Tabellen und Nutzer. Eine Sicherung ohne diesen Test gilt nicht als Sicherung.
 - Sicherungen zusätzlich außerhalb des Servers ablegen (z. B. Hetzner Storage Box per `rsync` oder `rclone`).
-- Wiederherstellen in die echte Datenbank: `gunzip -c backups/socaz-….sql.gz | docker compose exec -T db psql -U socaz -d socaz`
+- Wiederherstellen in die echte Datenbank: **nach [`design/notaus-wiederherstellen.md`](design/notaus-wiederherstellen.md)** (Sicherung prüfen, App stoppen, leere Datenbank, dann einspielen). Nie in die laufende, bestehende Datenbank einspielen.
 
 ### Restore-Probe (Go-live-Prüfpunkt E8): `scripts/restore-test.mjs`
 

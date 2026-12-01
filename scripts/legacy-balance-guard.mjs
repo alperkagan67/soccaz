@@ -3,6 +3,8 @@
 // Ausgang: 0 = alle Salden/paid_cents = 0, pending_refunds leer, keine offenen Altspiele mit Guthabenzahlung. 1 = Befund != 0: KEINE Löschung, Meldung mit Zahlen. 2 = Aufruf/Verbindung.
 // Anders als close-legacy-games darf das Skript auch gegen eine echte Datenbank laufen (rein lesend: `begin transaction read only`).
 // Braucht zur Laufzeit `tsx` (devDependency): nach `npm ci`, nicht mit `npm ci --omit=dev`.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import pg from "pg";
 import { tsImport } from "tsx/esm/api";
 
@@ -29,7 +31,7 @@ try {
     process.exitCode = 1;
   }
 } catch (e) {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(sichereFehlerzeile(e));
   process.exitCode = 2;
 } finally {
   await pool.end();

@@ -97,6 +97,9 @@ Eine Cookie-Banner-Komponente gibt es im Code **nicht**; die Datenschutzseite sa
 | Täglicher `pg_dump` (03:30 UTC) mit Manifest | gesamte Datenbank | 14 Tage (`backup-loop.sh`) | Server, `~/soccaz/backups` |
 | Spiegel auf Hetzner Storage Box | dieselben Dateien, `--delete` | folgt dem Server (14 Tage), plus bis zu 10 Box-Snapshots (laut Hetzner-Seite) | Hetzner Storage Box (Deutschland wählbar) |
 | Hetzner-Server-Backup, Snapshots | ganze Platte | 7 Plätze (Backup), Snapshots nach Bedarf | Hetzner |
+
+**Zugriffsrechte:** die Sicherungen sind unverschlüsselt (gzip). Die Sicherungsdateien und Manifeste auf dem Server sind für jedes Konto des Servers lesbar, das den Pfad betreten darf (Dateirechte `0644`, `scripts/backup-loop.sh`); das Skript schränkt das Verzeichnis nicht ein, der Zugang hängt an den Rechten von `/home/deploy` (auf keinem Server geprüft; Runbook 12.3). Änderung vorgesehen nach dem 12.12. (Backlog 275).
+
 Gelöschte oder anonymisierte Daten bleiben bis zum Ablauf dieser Fristen in den Sicherungen; Löschungen erreichen Backups nicht (so auch im Code vermerkt für den Begründungs-Klartext, `evidence-head.ts:49`).
 
 ## 12. Daten ohne Personenbezug (der Vollständigkeit halber)

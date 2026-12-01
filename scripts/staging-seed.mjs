@@ -8,9 +8,14 @@
 // Ausgabe: nur Anzahlen und Teamnamen; Fehlertexte der Datenbank-Bibliothek können bei Verbindungsfehlern Host und Port zeigen (nie das Passwort).
 //   --clean scheitert (fail safe, nichts geht verloren), sobald mit den Probe-Teams Turnierspiele gespielt wurden: dann die Staging-Datenbank zurücksetzen. Ende-Code 0 = fertig, 1 = verweigert oder Fehler.
 
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import pg from "pg";
 import { pathToFileURL } from "node:url";
 import { BESTAETIGUNG_NAME, MAIL_DOMAIN, MARKER_KEY, planStagingSeed, pruefeStagingSeed } from "./lib/staging-seed-guard.mjs";
+
+/** Eigene Abbruchmeldung (selbst geschrieben, ohne Datenbankwerte): die Skripte geben sie aus. @param {string} text */
+const abbruch = (text) => Object.assign(new Error(text), { eigene: true });
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -25,7 +30,7 @@ export async function lauf({ pool, env = process.env, args = [] }) {
   const ausgabe = [];
   const ti = args.indexOf("--turnier");
   const turnierId = ti >= 0 ? args[ti + 1] : null;
-  if (ti >= 0 && !(turnierId && UUID.test(turnierId))) throw new Error("--turnier braucht eine Turnier-id (UUID).");
+  if (ti >= 0 && !(turnierId && UUID.test(turnierId))) throw abbruch("--turnier braucht eine Turnier-id (UUID).");
 
   const client = await pool.connect();
   try {
@@ -39,15 +44,15 @@ export async function lauf({ pool, env = process.env, args = [] }) {
     }
     if (turnierId) {
       const [t] = (await client.query("select status, total_cents, max_teams from tournaments where id = $1 for update", [turnierId])).rows;
-      if (!t) throw new Error("Turnier nicht gefunden.");
-      if (t.status !== "registration") throw new Error("Das Turnier steht nicht in der Anmeldung.");
+      if (!t) throw abbruch("Turnier nicht gefunden.");
+      if (t.status !== "registration") throw abbruch("Das Turnier steht nicht in der Anmeldung.");
       // Gratis heisst: Hallenkosten GENAU 0. Ein Turnier ohne Preisangabe (null, Altturnier) gilt nicht als gratis (gleiche Regel wie src/lib/gratis.ts).
-      if (t.total_cents === null || Number(t.total_cents) !== 0) throw new Error("Das Turnier ist kein Gratis-Turnier (Hallenkosten nicht genau 0): der Seed legt nur Gratis-Turniere an (keine Zahlungsdaten).");
+      if (t.total_cents === null || Number(t.total_cents) !== 0) throw abbruch("Das Turnier ist kein Gratis-Turnier (Hallenkosten nicht genau 0): der Seed legt nur Gratis-Turniere an (keine Zahlungsdaten).");
       // Reihenfolge-Falle: der Seed setzt ready_at direkt und ruft die Turnierlogik NICHT auf. Sind echte Teams schon vollzählig, startete das Bracket nie von selbst: erst seeden, DANACH die echten Teams vollzählig melden.
       const bereit = Number((await client.query("select count(*)::int as n from tournament_teams where tournament_id = $1 and ready_at is not null", [turnierId])).rows[0].n);
-      if (bereit > 0) throw new Error("Im Turnier haben schon Teams „vollzählig“ gemeldet: erst den Seed laufen lassen, danach die echten Teams vollzählig melden (das letzte „vollzählig“ löst das Bracket aus), oder die echten Teams nehmen „vollzählig“ zurück.");
+      if (bereit > 0) throw abbruch("Im Turnier haben schon Teams „vollzählig“ gemeldet: erst den Seed laufen lassen, danach die echten Teams vollzählig melden (das letzte „vollzählig“ löst das Bracket aus), oder die echten Teams nehmen „vollzählig“ zurück.");
       const n = Number((await client.query("select count(*)::int as n from tournament_teams where tournament_id = $1", [turnierId])).rows[0].n);
-      if (n + 4 > Number(t.max_teams)) throw new Error("Im Turnier ist nicht genug Platz für vier weitere Teams.");
+      if (n + 4 > Number(t.max_teams)) throw abbruch("Im Turnier ist nicht genug Platz für vier weitere Teams.");
     }
     let konten = 0;
     for (const team of planStagingSeed()) {
@@ -99,7 +104,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     for (const zeile of await lauf({ pool, args: process.argv.slice(2) })) console.log(zeile);
   } catch (e) {
-    console.error(e instanceof Error ? e.message : "Fehler");
+    console.error(sichereFehlerzeile(e));
     process.exitCode = 1;
   } finally {
     await pool.end();

@@ -1,6 +1,7 @@
 // Mutationstest der Nachlieferung 009 M3 (Migration 0054): jede Mutation aendert EINE Funktion der Worker-Datenbank (Text aus der Migrationsdatei, gezielt veraendert), laeuft die zugehoerigen
 // Integrationstests und verlangt, dass sie ROT werden. Danach wird die Originalfunktion wiederhergestellt (auch bei Abbruch). NUR gegen eine Worker-/Testdatenbank (nie soccav2); nie parallel zu anderen
 // Integrationslaeufen (gemeinsame DB). Aufruf: node scripts/mutation-evidence.mjs [Nummer ...]   (DATABASE_URL aus .env.local, wird nicht ausgegeben)
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import pg from "pg";
