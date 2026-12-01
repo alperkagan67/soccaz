@@ -1,13 +1,14 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, newUser, run } from "./helpers";
 import { query } from "./helpers-db";
+import { axeMelden } from "./axe-meldung";
 
 // 013 M3 PR 2: Turnierliste. "Team anmelden" sieht nur ein Captain bei offener Anmeldung; Gäste und Spieler ohne eigenes Team lesen "Nur Captains melden Teams an". Der Server entscheidet beim Anmelden (Integration tournament-register-captain).
 test.afterAll(async ({ browser }) => {
   await closeContexts(browser);
 });
 
-test("Turnierliste: Team anmelden nur für Captains, Gast und Spieler sehen den Hinweis", async ({ browser }) => {
+test("Turnierliste: Team anmelden nur für Captains, Gast und Spieler sehen den Hinweis", async ({ browser }, testInfo) => {
   const orgPage = await (await browser.newContext()).newPage();
   await newUser(orgPage, "tl0");
   const org = (await query<{ id: string }>("select id from users where email = $1", [`tl0-${run}@test.local`]))[0].id;
@@ -41,6 +42,7 @@ test("Turnierliste: Team anmelden nur für Captains, Gast und Spieler sehen den 
   const register = row(captain).getByTestId("tournament-register");
   await expect(register).toBeVisible({ timeout: 60_000 });
   await expect(row(captain).getByTestId("tournament-captains-only")).toHaveCount(0);
+  await axeMelden(captain, testInfo, "Turnierliste als Captain");
   await register.click();
   await expect(captain).toHaveURL(new RegExp(`/turniere/${t.id}$`));
 });
