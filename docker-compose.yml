@@ -1,6 +1,6 @@
 # Socaz: App, Datenbank, Reverse Proxy mit automatischem HTTPS und tägliche Sicherung.
 # Start:   cp .env.example .env   (ALLE Werte durch Produktionswerte ersetzen: die Vorlage enthält Entwicklungswerte; Namen und Pflichtwerte: docs/design/go-live-runbook.md Schritt 3)   dann   docker compose up -d --build
-# Update:  git pull && docker compose up -d --build
+# Update:  git pull && docker compose up -d --build && docker compose up -d --force-recreate caddy   (ohne den letzten Befehl liest Caddy ein geändertes Caddyfile nicht; Staging: sh scripts/staging-compose.sh statt docker compose)
 name: socaz
 
 # Docker-Protokolle begrenzen: je Dienst höchstens 3 Dateien zu 10 MB (ältere werden überschrieben). Gilt für neu erstellte Container.
