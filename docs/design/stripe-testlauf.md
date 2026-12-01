@@ -12,8 +12,27 @@ In Staging und Produktion ändert dieser Lauf nichts: die Schalter bleiben dort 
 ## Einmalige Vorbereitung (Betreiber)
 
 1. Im Stripe-Dashboard den **Testmodus** wählen und in `.env.local` eintragen: `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`.
-2. Stripe CLI nach der Anleitung von Stripe installieren und mit `stripe login` anmelden.
+2. Stripe CLI in fester Version installieren (nächster Abschnitt) und mit `stripe login` anmelden.
 3. In `.env.local` prüfen: Ist ein Schlüssel für den Mail-Versand oder die Fehlerüberwachung eingetragen, für den Lauf auskommentieren (die Testkonten haben erfundene Adressen).
+
+## Stripe CLI: feste Version
+
+Installiert wird NUR vom Betreiber, nie von einem Agenten.
+
+- Version: **v1.55.11** (veröffentlicht am 11.11.2026; bewusst nicht die neueste, mindestens zwei Wochen alt).
+- Quelle: `https://github.com/stripe/stripe-cli/releases/tag/v1.55.11` (Repository von Stripe). Dateien: `stripe_1.55.11_windows_x86_64.zip` und `stripe-windows-checksums.txt`.
+- Prüfsumme vor dem Entpacken vergleichen (PowerShell, im Download-Ordner); beide Werte müssen gleich sein:
+
+```powershell
+(Get-FileHash .\stripe_1.55.11_windows_x86_64.zip -Algorithm SHA256).Hash.ToLower()
+Select-String -Path .\stripe-windows-checksums.txt -Pattern "windows_x86_64.zip"
+```
+
+- Zip in einen eigenen Ordner entpacken und `stripe.exe` von dort starten (oder den Ordner in `PATH` aufnehmen). Danach `stripe version`: erwartet `1.55.11`.
+- Nicht das Installationsskript (`irm ... | iex`) und nicht `npm install -g` benutzen: Das Skript aktualisiert die CLI selbsttätig, damit wäre die Version nicht fest.
+- Anmeldung: `stripe login` (Browser, Code vergleichen). Laut Stripe muss bei neueren Versionen ein Administrator des Kontos den CLI-Zugriff freigeschaltet haben.
+
+Stand der Angaben: 01.12.2026 (Release-Liste des Repositorys, `https://docs.stripe.com/cli/login`).
 
 ## Start je Lauf (PowerShell, im Projektordner)
 
