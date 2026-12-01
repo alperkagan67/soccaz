@@ -8,7 +8,7 @@ import { adminCancelMatch } from "@/server/payments/refund";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { handleStripeWebhook } from "@/server/payments/webhook";
-import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
+import { addPlayer, cleanup, makeMatch, makeUser, ownerUser } from "./helpers";
 
 // 012 M6b 1c-iii (b): Ausnahme-Erstattung per Stripe (payment_refunds) für die GANZE Abbuchung; keine Guthaben-Gutschrift mehr für Kartenzahlungen.
 let provider: FakeProvider;
@@ -163,7 +163,7 @@ describe("Ausnahme-Erstattung per Stripe (ganze Abbuchung)", () => {
     const m = await makeMatch({ hoursAhead: 72, priceCents: 8000, costCents: 8000, legacy: true });
     const u = await addPlayer(m.match.id, m.home.id, "mx");
     const charge = await paidCharge(m, u);
-    const admin = await makeUser("mradm", "admin");
+    const admin = await ownerUser("mradm");
     const results = await Promise.allSettled([adminCancelMatch(admin.id, m.match.id, "Absage parallel"), manualRefund(m.adminA.id, m.match.id, u.id, 800, "parallel zur Absage")]);
     for (const r of results) if (r.status === "rejected") expect(String(r.reason?.message ?? r.reason)).not.toMatch(/deadlock|40P01|could not serialize/i);
     expect(await refundsOf(charge.id)).toHaveLength(1);

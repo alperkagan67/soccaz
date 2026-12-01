@@ -7,7 +7,7 @@ import { recordExpense, updateBookingJob, type BookingPatch, type BookingStatus 
 import { setVenueCommission } from "./commission";
 import { parseVatMode } from "@/lib/invoice";
 import { manualRefund } from "./finance";
-import { retryFailedRefund, writeOffFailedRefund } from "./payments/refund";
+import { adminCancelMatch, retryFailedRefund, writeOffFailedRefund } from "./payments/refund";
 import { requirePermission } from "./session";
 import { setSetting } from "./settings";
 import { DomainError } from "./teams";
@@ -66,6 +66,16 @@ export async function manualRefundAction(matchId: string, userId: string, _prev:
   const cents = euro(fd, "amount");
   if (cents === null) return { error: "Bitte einen Betrag in Euro angeben." };
   const result = await guarded("finance", `/admin/finanzen/spiel/${matchId}`, (actor) => manualRefund(actor, matchId, userId, cents, text(fd, "reason")));
+  if (result?.ok) revalidatePath("/admin/finanzen");
+  return result;
+}
+
+/**
+ * Absage eines Spiels mit Abbuchungen durch Admin 1 (012 AC-21): Pflichtgrund, danach Erstattung auf alle Karten (adminCancelMatch prüft Admin 1 und Grund noch einmal).
+ * Der Grund geht an die Beteiligten (Anzeige in der Lobby) und ins Protokoll. Für den ConfirmDialog: (matchId, Grund) => Ergebnis.
+ */
+export async function cancelWithRefundAction(matchId: string, reason: string): Promise<ActionState> {
+  const result = await guarded("finance", `/admin/finanzen/spiel/${matchId}`, (actor) => adminCancelMatch(actor, matchId, typeof reason === "string" ? reason : "").then(() => undefined));
   if (result?.ok) revalidatePath("/admin/finanzen");
   return result;
 }

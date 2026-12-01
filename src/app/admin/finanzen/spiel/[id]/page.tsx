@@ -5,8 +5,9 @@ import { ActionForm } from "@/components/ActionForm";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { matchEntries, matchHeader, matchMoneyOf, playerFinance } from "@/server/finance";
-import { manualRefundAction, recordExpenseAction, retryRefundAction, writeOffRefundAction } from "@/server/admin-finance-actions";
-import { listFailedRefundsOfMatch } from "@/server/payments/refund";
+import { cancelWithRefundAction, manualRefundAction, recordExpenseAction, retryRefundAction, writeOffRefundAction } from "@/server/admin-finance-actions";
+import { CancelWithRefund } from "./CancelWithRefund";
+import { getCancelState, listFailedRefundsOfMatch } from "@/server/payments/refund";
 import { requirePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Admin: Spiel-Finanzen" };
@@ -19,6 +20,10 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
   const header = await matchHeader(id);
   if (!header) notFound();
   const [players, entries, money, failedRefunds] = await Promise.all([playerFinance(id), matchEntries(id), matchMoneyOf([id]), listFailedRefundsOfMatch(id)]);
+  const cancelState = await getCancelState(id);
+  const offen = header.status === "lobby" || header.status === "confirmed";
+  const refundCount = players.filter((p) => p.cardRefundableCents > 0).length;
+  const refundCents = players.reduce((s, p) => s + Math.max(p.cardRefundableCents, 0), 0);
   const { revenueCents: revenue, costCents: cost } = money.get(id)!; // dieselbe Rechenstelle wie die Spieleliste (Kartenmodell: Einnahmen aus den Hauptbuch-Konten, nicht aus den Spieler-Beträgen)
 
   return (
@@ -75,6 +80,20 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
           </ul>
         )}
       </section>
+
+      {offen && (
+        <section className="card space-y-2" data-testid="cancel-with-refund">
+          <h2 className="text-lg font-semibold">Spiel absagen und erstatten</h2>
+          {cancelState.requested ? (
+            <p className="text-sm" role="status" data-testid="cancel-requested">Die Absage ist angefordert, die Erstattungen laufen. Das Spiel gilt als abgesagt, sobald alle Erstattungen durch sind.</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted">Nur Admin 1. Alle Abbuchungen dieses Spiels gehen auf die Karten zurück, die Stripe-Gebühr bleibt bei Soccaz. Ein Captain kann nach der ersten Abbuchung nicht mehr absagen.</p>
+              <CancelWithRefund count={refundCount} amountText={formatEuro(refundCents)} cancelAction={cancelWithRefundAction.bind(null, id)} />
+            </>
+          )}
+        </section>
+      )}
 
       {failedRefunds.length > 0 && (
         <section className="space-y-2" data-testid="failed-refunds">

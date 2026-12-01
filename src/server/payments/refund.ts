@@ -216,14 +216,20 @@ export async function requestMatchCancel(actorId: string | null, matchId: string
   return { state: (await progressCancel(matchId, now)) ? "cancelled" : "pending" };
 }
 
-/** Absage durch Admin 1 (Plattform-Admin). Ein Captain kann nach der ersten Abbuchung nicht mehr absagen (cancelMatchTx lehnt das ab). */
+/** Absage durch Admin 1 (Rolle owner, Vertrag 012 AC-21). Ein Captain kann nach der ersten Abbuchung nicht mehr absagen (cancelMatchTx lehnt das ab). */
 export async function adminCancelMatch(actorId: string, matchId: string, reason: string) {
   const text = reason.trim();
   if (text.length < 3) throw new DomainError("Bitte gib einen Grund an (mindestens 3 Zeichen).");
   if (text.length > 200) throw new DomainError("Der Grund darf höchstens 200 Zeichen lang sein.");
-  const [actor] = await db.select({ role: users.role }).from(users).where(eq(users.id, actorId));
-  if (actor?.role !== "admin") throw new DomainError("Nur ein Admin kann ein Spiel mit laufender Abbuchung absagen.");
+  const [actor] = await db.select({ role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.id, actorId));
+  if (!isOwner(actor) || actor?.bannedAt) throw new DomainError("Nur Admin 1 kann ein Spiel mit Abbuchungen absagen."); // Vertrag 012 AC-21 (nicht jeder Admin)
   return requestMatchCancel(actorId, matchId, text);
+}
+
+/** Wurde die Absage schon angefordert (Erstattungen laufen)? Für die Anzeige im Finanzbereich. */
+export async function getCancelState(matchId: string): Promise<{ requested: boolean; since: Date | null }> {
+  const [m] = await db.select({ at: matches.cancelRequestedAt }).from(matches).where(eq(matches.id, matchId));
+  return { requested: Boolean(m?.at), since: m?.at ?? null };
 }
 
 /** Job: bringt alle angeforderten Absagen weiter (Wiederholung, Suche, Erstattung, Abschluss) und holt Erstattungen nach, die nach der Absage nötig wurden. */

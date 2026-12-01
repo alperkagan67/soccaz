@@ -11,7 +11,7 @@ import { adminCancelMatch, runRefunds } from "@/server/payments/refund";
 import { handleStripeWebhook } from "@/server/payments/webhook";
 import { runSubstitutes } from "@/server/payments/substitute";
 import { setSetting } from "@/server/settings";
-import { addPlayer, cleanup, makeUser, SHARE_ACCOUNT } from "./helpers";
+import { addPlayer, cleanup, makeUser, ownerUser, SHARE_ACCOUNT } from "./helpers";
 import { childrenOf, lateSuccess, nid, slotGame, withCard } from "./slot-helpers";
 
 // Vertrag 012, M3c-2b (Entscheid t9): Erfolg eines alten PaymentIntents NACH dem Ersatz des Platzes (oder ein zweiter erfolgreicher PaymentIntent zur selben Zeile) =>
@@ -143,7 +143,7 @@ describe("zweiter erfolgreicher PaymentIntent zur selben Zeile (Doppelabbuchung)
     const customer = (await db.select().from(paymentProfiles).where(eq(paymentProfiles.userId, mateRow.userId)))[0].stripeCustomerId;
     const second = nid("pi_dup2");
     await lateSuccess(provider, g, second, mateRow.userId, customer);
-    const admin = await makeUser("sl", "admin");
+    const admin = await ownerUser("sl");
     await adminCancelMatch(admin.id, g.match.id, "Absage Test");
     await runRefunds();
     expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].status).toBe("cancelled");
@@ -161,7 +161,7 @@ describe("zweiter erfolgreicher PaymentIntent zur selben Zeile (Doppelabbuchung)
     const second = nid("pi_dup3");
     await lateSuccess(provider, g, second, mateRow.userId, customer);
     await db.update(paymentRefunds).set({ status: "failed", failureCode: "refund_failed" }).where(and(eq(paymentRefunds.chargeId, mateRow.id), eq(paymentRefunds.paymentIntentId, second)));
-    const admin = await makeUser("sl", "admin");
+    const admin = await ownerUser("sl");
     await adminCancelMatch(admin.id, g.match.id, "Absage Test");
     await runRefunds();
     const m = (await db.select().from(matches).where(eq(matches.id, g.match.id)))[0];
