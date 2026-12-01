@@ -72,7 +72,7 @@ export async function Header() {
                 avatarUrl={user.avatarUrl ?? null}
                 unread={unread}
                 showAdmin={canUser(user, "dashboard")}
-                showVenue={isVenueManager && !nurTurnier}
+                showVenue={isVenueManager} // auch im Turnier-Betrieb: /halle ist für Konten mit Hallenzugang offen (halleGesperrt)
                 labels={{ games: t("menu.games"), profile: t("menu.profile"), venue: t("menu.venue"), settings: t("menu.settings"), notifications: t("nav.notifications"), admin: t("nav.admin"), signOut: t("nav.signOut"), help: t("footer.help"), account: t("menu.account"), unread: t("menu.unread") }}
                 signOutAction={async () => {
                   "use server";
