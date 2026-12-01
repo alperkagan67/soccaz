@@ -85,7 +85,12 @@ Erwartet: `1` und `0`. (`.env` nie ausgeben oder verschicken.)
 ```
 docker compose exec -T app sh -c 'test -z "$PAYMENTS_FAKE" && echo OK || echo STOPP'
 ```
-Erwartet: `OK`. `STOPP` = Variable aus `.env` und aus Compose-Dateien entfernen, neu starten, erneut prüfen. Die Anwendung selbst **startet in Produktion nicht**, wenn `PAYMENTS_FAKE=1` gesetzt ist (Startsperre; Meldung im Log `PAYMENTS_FAKE=1 ist in Produktion verboten`). Das gilt auch für Staging.
+Erwartet: `OK`. `STOPP` = Variable aus `.env` und aus Compose-Dateien entfernen, neu starten, erneut prüfen. **Was die Startsperre wirklich tut** (auf Staging genauso): mit `PAYMENTS_FAKE=1` beendet sich die App **nicht**. Der Prozess läuft weiter und beantwortet **jede** Anfrage mit 500; die Meldung steht nur im Log (sie endet mit „Start verweigert“, trotzdem läuft der Container). `docker compose up -d` meldet dabei keinen Fehler, `docker compose ps` zeigt `app` als `Up`, nach etwa 2 Minuten als `(unhealthy)`. Docker startet einen `unhealthy` Container **nicht** neu, und Caddy leitet weiter an ihn. Deshalb nach jedem Start prüfen (Schritt 4):
+```
+docker compose ps app
+docker compose logs app | grep -c "PAYMENTS_FAKE=1 ist in Produktion verboten"
+```
+Erwartet: `app` ist `(healthy)` (`health: starting` = noch warten und wiederholen; `Up` allein genügt nicht) und `0`. Sonst **STOPP** wie oben.
 
 ## 3a. Umgebungsmarke (NUR Staging, einmalig)
 Nur auf dem **Staging**-Server, nach dem ersten Start (Schritt 4), **einmal** (der Staging-Seed in Schritt 10 läuft ohne diese Marke nie):
@@ -156,7 +161,7 @@ docker compose logs app | grep -c "TURNIER_ONLY ist in Produktion nicht gesetzt"
 ```
 Erwartet: `0` (Variable ist gesetzt). `1` oder mehr = `TURNIER_ONLY` in der `.env` fehlt: eintragen, neu starten.
 
-Erwartet: `db`, `app`, `caddy`, `backup` laufen (`uptime` nur, wenn Sie die optionale Überwachung mit `--profile monitoring` gestartet haben); `migrate` ist beendet (`Exited (0)`). **Die Datenbank-Migrationen laufen automatisch bei jedem Start.** Die Log-Warnung „soccaz_ops existiert nicht“ ist vor dem Rollenmodell (A2, nach dem 12.12.) normal. Keine neuen Migrationen bis zum Turnier.
+Erwartet: `db`, `app`, `caddy`, `backup` laufen, `app` nach spätestens etwa 2 Minuten `(healthy)`; `(unhealthy)` = **STOPP**, `docker compose logs app` ansehen (Docker startet ihn nicht von selbst neu; mögliche Ursache `PAYMENTS_FAKE`, Schritt 3) (`uptime` nur, wenn Sie die optionale Überwachung mit `--profile monitoring` gestartet haben); `migrate` ist beendet (`Exited (0)`). **Die Datenbank-Migrationen laufen automatisch bei jedem Start.** Die Log-Warnung „soccaz_ops existiert nicht“ ist vor dem Rollenmodell (A2, nach dem 12.12.) normal. Keine neuen Migrationen bis zum Turnier.
 
 ## 4a. Betriebsregel Produktion: BEIDE Zahlungsschalter AUS
 Für das Turnier (12.12.) und bis ausdrücklich anders entschieden gilt: **`payments_enabled` AUS und `card_payments_enabled` AUS.** Beide stehen im Admin-Bereich auf **einer** Seite, `https://socaz.de/admin/einstellungen` (nur Admin): das Häkchen **„Zahlungen einschalten“** (muss leer sein) und der Kasten **„Notabschaltung Kartenzahlung“** (muss „Die Kartenzahlung ist **AUS**“ zeigen). Grund: Ist nur der erste aus und der Kartenschalter an, richten Teile des Kartenwegs weiter Karten ein (Backlog 257); kein Geld fließt, aber die Oberfläche wäre irreführend. Beide Schalter sind ab Werk AUS.
@@ -439,7 +444,11 @@ Erwartet: `[offsite] ok <Zeit>`. Zusätzlich in der Hetzner-Konsole einen **Snap
 
 ### 13.3 Fehlerüberwachung AN (bis Mi 9.12.)
 **UNGETESTET (auf keinem Server ausgeführt).**
-**PAUSE: erst einschalten, wenn der Nutzer den Datenschutz-Punkt entschieden hat.** Unerwartete Datenbankfehler enthalten in der Fehlermeldung die Abfrage **samt Werten** (Bibliothek `drizzle-orm`); `src/instrumentation.ts` gibt sie ungefiltert an Sentry und ins Containerprotokoll weiter (ins Protokoll auch **ohne** Sentry).
+**PAUSE: erst einschalten, wenn der Nutzer über Sentry entschieden hat** (Dienstleister, Vertrag zur Auftragsverarbeitung, Datenschutztext; `docs/recht/dienstleister.md`). Seit #437 filtert die App Fehler, **bevor** sie ins Containerprotokoll und an Sentry gehen (`src/lib/log-filter.ts`: von einem Fehler bleiben Klasse, Code, Constraint, Stack-Stellen, Route und digest, nicht die Meldung mit den Datenbankwerten; sonstiger freier Text wird nur nach bekannten Mustern geschwärzt, das ist keine Garantie). Das gilt erst, wenn der Server mit diesem Stand **neu gebaut** ist:
+```
+cd ~/soccaz && git log --oneline | grep -c "(#437)"
+```
+Erwartet: `1` (und danach `docker compose up -d --build` gelaufen). `0` = alter Stand: Fehlermeldungen gehen ungefiltert samt Werten hinaus, **nicht einschalten**.
 1. Sentry-Konto und Projekt je Umgebung anlegen (Nutzer; Region und Vertrag zur Auftragsverarbeitung sind Nutzer-/Anwaltsfragen).
 2. `SENTRY_DSN` in die `.env`, dann `docker compose up -d`. **Staging: immer `sh scripts/staging-compose.sh` statt `docker compose`** (sonst startet die Seite ohne Zugangsschutz, noindex und Banner), auch bei den Prüfbefehlen hier und in Schritt 3. Prüfen ohne den Wert zu zeigen:
 ```
