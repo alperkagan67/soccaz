@@ -312,7 +312,7 @@ Das Skript ist idempotent (zweiter Aufruf für dasselbe Konto: „Unverändert�
 
 ### Hallenbereich `/halle` (011 M3, Turnier-Betrieb)
 - **Was die Halle sieht:** offene Zusagen zu Turnieren, Spielanfragen (nicht im Turnier-Betrieb), "Buchungen" und "Durchlaufgeld (vorgemerkt)" der eigenen Hallen, je ohne Namen von Spielern. Zeitraum: aktueller und letzter Monat oder ein gewählter Monat (`?monat=JJJJ-MM`), jeweils nach dem **Spieltag** (Europe/Berlin), nicht nach dem Buchungstag.
-- **Turnier-Betrieb (`TURNIER_ONLY=1`):** `/halle` ist für Konten mit aktivem Zugang offen (Menü "Meine Halle"); Gäste werden zur Anmeldung geschickt und kommen zurück. Spielanfragen und das Hallen-Onboarding (`/halle/anfragen`) bleiben gesperrt. Mitteilungen an die Halle tragen noch keinen Link (folgt nach #436).
+- **Turnier-Betrieb (`TURNIER_ONLY=1`):** `/halle` ist für Konten mit aktivem Zugang offen (Menü "Meine Halle"); Gäste werden zur Anmeldung geschickt und kommen zurück. Spielanfragen und das Hallen-Onboarding (`/halle/anfragen`) bleiben gesperrt. Mitteilungen zur Hallenzusage tragen den Link nach `/halle`. `/halle` steht aber in der Liste der gesperrten Pfade: die Link-Prüfung des Turnier-Betriebs (#436) muss ihn für Konten mit Hallenzugang erhalten, sonst verliert die Halle den Link.
 - **Durchlaufgeld ist keine Auszahlung:** angezeigt wird der Saldo des Kontos `venue_payable` (Anteile minus Provision, Bonus, Erstattungen). Eine automatische Auszahlung gibt es nicht.
 - **Abgleich mit dem Hauptbuch (nur lesend, über alle Monate):**
 ```
