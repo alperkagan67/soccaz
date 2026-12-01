@@ -284,6 +284,14 @@ Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen 
 ## 10. Staging ist anders
 Staging nur mit `sh scripts/staging-compose.sh …` starten (Zugangsschutz, Banner, noindex); nur Stripe-Testschlüssel; nie auf dem Produktionsserver. Vollständiger Ablauf: `pilot-staging-checkliste.md`.
 
+**Offsite-Lauf auf Staging auslassen. NUR auf Staging ausführen, NIE auf dem Produktionsserver** (die Befehle beenden dort sonst die Fremdkopien, ohne Meldung). Als `deploy` die Cron-Zeile entfernen **und** das alte Skript löschen (sonst läuft eine früher installierte, löschende Fassung weiter oder wird von Hand erneut gestartet):
+```
+crontab -l 2>/dev/null | grep -v soccaz-offsite.sh | crontab -
+sudo rm -f /usr/local/bin/soccaz-offsite.sh
+crontab -l | grep -c soccaz-offsite.sh
+```
+Erwartet: `0`.
+
 **Veranstalter-Recht entzogen:** Entzug des Veranstalter-Rechts stoppt keine laufenden Turniere; zum Stoppen: Turnier absagen (Admin). Die Rechte im Turnier hängen am Veranstalter des Turniers, das Plattform-Recht steuert nur das Anlegen neuer Turniere.
 
 ## 10a. Staging-Seed für die Generalprobe (Teams 3 bis 6, nur Staging)
@@ -541,6 +549,7 @@ Erwartet: der Dateiname, dann `1` (von eben) und `1` (Dump vollständig). Sonst 
 Erwartet: `[offsite] ok <Zeit>`. Zusätzlich in der Hetzner-Konsole einen **Snapshot** anlegen. Schlägt etwas fehl: **vor dem Anstoß** melden. Die Wiederherstellungsprobe (12.4) muss **vorher** schon einmal gelungen sein.
 
 ### 13.3 Fehlerüberwachung AN (bis Mi 9.12.)
+**Vorgemerkt: Sentry beim Go-live einschalten. Vorher: AV-Vertrag (Auftragsverarbeitung) mit Sentry und Nennung von Sentry im Datenschutztext.** Die PAUSE unten bleibt, bis beides vorliegt und der Nutzer entschieden hat.
 **UNGETESTET (auf keinem Server ausgeführt).**
 **PAUSE: erst einschalten, wenn der Nutzer über Sentry entschieden hat** (Dienstleister, Vertrag zur Auftragsverarbeitung, Datenschutztext; `docs/recht/dienstleister.md`). Seit #437 filtert die App Fehler, **bevor** sie ins Containerprotokoll und an Sentry gehen (`src/lib/log-filter.ts`: von einem Fehler bleiben Klasse, Code, Constraint, Stack-Stellen, Route und digest, nicht die Meldung mit den Datenbankwerten; sonstiger freier Text wird nur nach bekannten Mustern geschwärzt, das ist keine Garantie). Das gilt erst, wenn der Server mit diesem Stand **neu gebaut** ist:
 ```
