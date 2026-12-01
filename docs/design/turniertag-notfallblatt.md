@@ -9,6 +9,7 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 **Telefon Admin 2 (ohne Teambezug):** [PLATZHALTER: Name und Nummer des zweiten Plattform-Admins, vor dem 12.12. eintragen] · **Erreichbar am Turniertag von:** [PLATZHALTER: Uhrzeit]
 
 ## 0. Am Vorabend (10 Minuten)
+- **Benachrichtigungen erscheinen nur in der App** (keine Mail, kein Push): **Spielzeiten und Aufrufe** gibst du über **WhatsApp** und den **Aushang** (Druckseite, unten) bekannt.
 - [ ] **Spielplan sichern:** Turnierseite öffnen, den Spielplan (Bracket und „Spielplan“) mit **Screenshots** als Reserve speichern. **Hauptweg:** im Veranstalterkasten **„Spielplan drucken“** (Druckseite mit der Tabelle aller Spiele zum Ausfüllen, Querformat, siehe Abschnitt 9) und **am Vorabend ausdrucken** oder als PDF speichern.
 - [ ] **Zweitgerät:** Zweites Handy (oder Tablet) mit **deinem Google- oder Apple-Konto** einmal angemeldet, Turnierseite als Lesezeichen. **Powerbank** und Ladekabel einpacken.
 - [ ] **Entscheider ohne Teambezug prüfen:** gibt es mindestens **einen Plattform-Admin, der zu keinem Team im Turnier gehört** (weder Mitglied noch Spieler), den du am Spieltag erreichst? Spielst du selbst in einem Team mit: ohne diesen Admin bleibt ein Spiel deines Teams **hängen**.
