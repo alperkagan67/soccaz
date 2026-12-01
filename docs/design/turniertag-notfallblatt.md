@@ -76,6 +76,7 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 ## 9. Spielplan auf Papier: die Druckseite (HAUPTFALLBACK)
 **Entscheid t2q: Option B.** Im Veranstalterkasten der Turnierseite gibt es den Knopf **„Spielplan drucken“**. Er öffnet die Seite **`/turniere/<id>/druck`**:
 - **Tabelle aller Spiele** (Zeit, Runde, Platz, Team A – Team B) mit **leerem Ergebnisfeld** („____ : ____“) und Platz für **Golden Goal / Neunmeter** zum Ausfüllen von Hand, dazu die **Bracket-Übersicht**.
+- **iPhone/iPad:** Safari übernimmt das Querformat nicht von selbst: **im Druckdialog „Querformat“ wählen**.
 - **Hell, Querformat, ohne Kopfzeile, Menü und Knöpfe**; druckt **auch ohne JavaScript** (Browser-Menü „Drucken“ oder am Handy „Teilen → Drucken“, „Als PDF speichern“). Im Notfall kannst du den Link auch einem Helfer schicken: er sieht dasselbe wie auf der Turnierseite (private Turniere nur mit dem Einladungslink).
 - **Am Vorabend einmal ausdrucken**, am Turniertag am Turnierort **neu drucken**, wenn sich der Plan geändert hat.
 **Reserve:** Screenshots von Bracket und Spielplan. **Hinweis zum Dunkelmodus:** ohne die neue Druckseite war helle Schrift auf weißem Papier zu **erwarten** (nicht getestet); die Druckseite erzwingt Schwarz auf Weiß.
