@@ -2,7 +2,8 @@
 
 **Wann:** täglich 12:00 Uhr (Europe/Berlin), bis So 13.12.
 **Auslösung:** Im Repository startet **nichts** den Planer von selbst, das ist so gewollt. Der Nutzer fügt dem Planer einmal den Satz ein: „Lies `git show origin/main:docs/loop/VOLLSTAENDIGKEIT.md`, richte die tägliche Aufgabe ein und führe den Check aus.“ Der Planer legt dann **selbst in seiner eigenen Sitzung** eine wiederkehrende Aufgabe an (`CronCreate`, Zeit `0 12 * * *` = Ortszeit des Rechners, Europe/Berlin; Inhalt: diese Anweisung aus `origin/main` neu lesen und ausführen) und nennt dem Nutzer die nächste Laufzeit. Das ist die einzige erlaubte Änderung.
-- Die Aufgabe gibt es **nur, solange diese Sitzung läuft**: nach einem Neustart den Satz erneut einfügen. Wiederkehrende Aufgaben **enden nach 30 Tagen** von selbst.
+- Die Aufgabe hängt an dieser Sitzung. **Nach `/clear` oder einem Neustart (auch `--resume`/`--continue`) zuerst `CronList` prüfen:** fehlt die Aufgabe, neu anlegen; ist sie da, **nie doppelt** anlegen. (Ob sie `/clear` übersteht, ist nicht belegt.) Wiederkehrende Aufgaben **enden nach 30 Tagen** von selbst (ältere Claude-Code-Versionen: nach 7 Tagen).
+- Der Cron-Auftrag beginnt mit `git fetch origin`, erst dann die Anweisung lesen.
 - Sie läuft nur, wenn der Planer gerade nichts anderes tut, und kann bis zu 30 Minuten später kommen.
 - Immer den Stand aus `origin/main` lesen, nie die Arbeitskopie. Fiel ein Lauf aus: nachholen, sobald es auffällt, und in der ersten Zeile „verspätet“ vermerken.
 
@@ -16,23 +17,23 @@
 ## Fristen
 | Frist | Was | Quelle |
 |---|---|---|
-| Mi 2.12. abends | Go/No-Go (Nutzer mit Task Manager) | Runbook, Generalprobe-Plan |
+| Mi 2.12. abends | Go/No-Go (Nutzer mit Task Manager) | Generalprobe-Plan |
 | Do 3.12. | Pakete A bis D gemergt | Auftrag 1.12. |
 | Do 3. / Fr 4.12. | Go-live (**Sa 5.12. ist nur der Puffer**, spätestens) | Runbook |
 | Fr 4.12. | Notaus-Seite, Log-Fix und Backup-Fix gemergt | Auftrag 1.12. |
 | Mo 7.12. | letzter geplanter Server-Neustart (Nutzer); Referenzbilder | Runbook 12.5; Auftrag 1.12. |
-| Mi 9.12. | alles vor dem Freeze: Änderungen am Server, Fehlerüberwachung, zweiter Plattform-Admin (steht erst nach dem Merge von #426 auf `main`; dort bisher Fr 11.12.) | Runbook 13, 10b |
-| ab Do 10.12. | Freeze bis nach dem Turnier (ersetzt den Code-Freeze mit Fehlerbehebungen vom 27.11.) | Runbook 13.1 (#426) |
+| Mi 9.12. | alles vor dem Freeze: Änderungen am Server, Fehlerüberwachung, zweiter Plattform-Admin | Runbook 13, 10b |
+| ab Do 10.12. | Freeze bis nach dem Turnier (ersetzt den Code-Freeze mit Fehlerbehebungen vom 27.11.; die Pakete bis 3.12. sind eine beauftragte Ausnahme davon) | Runbook 13.1; Auftrag 1.12. |
 | Sa 12.12. | Turnier | Runbook |
 
 ### Zuordnung der Pakete (Stand 1.12., Quelle: Auftrag Orchestrator; es gibt keine Plandatei)
 | Paket | Inhalt | PR | Frist |
 |---|---|---|---|
-| A | Startseite im Turnier-only- und Gratis-Betrieb | folgt | 3.12. |
+| A | Startseite im Turnier-only- und Gratis-Betrieb | #429 | 3.12. |
 | B | Turnierseite ohne Team: zwei Wege | #427 | 3.12. |
-| C | nach dem Teambeitritt Knopf zum Turnier-Kader | folgt | 3.12. |
+| C | nach dem Teambeitritt Knopf zum Turnier-Kader | #431 | 3.12. |
 | D | Captain-Anleitung; Runbook | #425; #426 | 3.12. |
-| Notaus | `docs/design/notaus.md` | folgt | 4.12. |
+| Notaus | `docs/design/notaus.md` | #432 | 4.12. |
 | Log-Fix | Fehlerprotokolle | folgt | 4.12. |
 | Backup-Fix | Sicherung meldet Fehlschlag | folgt | 4.12. |
 | Referenzbilder | gehören zum Umbau, keine Datei: als **OFFEN** ausweisen, bis ein PR oder der Nutzer sie belegt | – | 7.12. |
@@ -61,11 +62,11 @@ git show origin/main:docs/design/go-live-nutzerliste.md
 **Offene Punkte** (Backlog und Audit sind zu lang zum ganz Lesen):
 ```
 git show origin/main:docs/loop/FEHLT-NOCH.md
-git show origin/main:docs/loop/BACKLOG.md | grep -E "^\| *[0-9]+ " | grep -viE "\| *(erledigt|fertig|überholt)[^|]*\| *$" | grep -iE "12\.12|go-?live|turniertag" | grep -viE "(nach|nicht vor|kein Bau vor) dem 12\.12" | cut -c1-250
-git show origin/main:docs/loop/BACKLOG.md | grep -E "^\| *268 " | cut -c1-250
-git show origin/main:docs/loop/GO-LIVE-AUDIT.md | grep -iE "pause|vor go-?live|12\.12" | cut -c1-300
+git show origin/main:docs/loop/BACKLOG.md | grep -E "^\| *[0-9]+ " | grep -viE "\| *(\*\*)?(erledigt|fertig|überholt|entfällt|akzeptiert)[^|]*\| *$" | grep -iE "12\.12|go-?live|turniertag" | grep -viE "(nach|nicht vor|kein Bau vor|kein Fix vor) dem 12\.12" | awk -F'|' '{print $2"|"substr($3,1,90)"|"substr($(NF-1),1,60)}'
+git show origin/main:docs/loop/BACKLOG.md | grep -E "^\| *268 " | awk -F'|' '{print $2"|"substr($3,1,200)}'
+git show origin/main:docs/loop/GO-LIVE-AUDIT.md | grep -iE "pause|vor (dem )?go-?live|go-live-prüf|für das turnier|12\.12" | awk '{if (length($0)<=340) print; else print substr($0,1,170)" … "substr($0,length($0)-160)}'
 ```
-Die zweite BACKLOG-Zeile ist nötig, weil #268 keine Statusspalte hat. Liefert ein Filter **gar nichts**, ist das verdächtig: „nicht geprüft“ melden.
+Die Ausgabe zeigt Nummer, Anfang und Status bzw. Ende jeder Zeile; wo das nicht reicht, die ganze Zeile nachlesen (`… | grep -E "^\| *<nr> "`). Die zweite BACKLOG-Zeile ist nötig, weil #268 keine Statusspalte hat. Liefert ein Filter **gar nichts**, ist das verdächtig: „nicht geprüft“ melden. Wird eine lange Ausgabe (Runbook, Pilot-Plan) ausgelagert oder gekürzt: vollständig nachlesen.
 
 **PRs und CI:**
 ```
