@@ -147,6 +147,16 @@
 - **Wichtig:** Nur Funde melden, die Korrektheit, Sicherheit oder Vertragskriterien betreffen. Stilfragen sind optional. Sonst entsteht Über-Engineering.
 - **Ergebnis:** `REVIEW-OK` oder `REVIEW-CHANGES` mit konkreter Liste → zurück an Writer (max. 2 Runden, danach Eskalation an Orchestrator)
 
+#### Erstnutzer-Test (Pflicht je Ablauf)
+- **Wann:** Für jeden neuen oder geänderten Ablauf mit Oberfläche, vor dem Merge. Gilt ab dem Merge dieser Regel; Altabläufe werden im Umbau nachgeholt und blockieren nicht rückwirkend. Ein Auftrag ohne Vertrag (Fix, Härtung) nennt das Kriterium direkt im Task.
+- **Wer:** Ein **frischer Agent**, nie der Ersteller und ohne Vorwissen aus Diff, Code oder Vertrag. Ihn startet NUR der Task Manager; das Ergebnis geht direkt an den Task Manager.
+- **Er bekommt nur:** das Ziel in Nutzersprache, die Startadresse und ein Testkonto. Die Schrittzahl X bekommt er nicht; der Task Manager vergleicht sie mit der Belegtabelle.
+- **Wie:** Er spielt den Ablauf als neuer Nutzer im Browser nach (Playwright), nur gegen eine lokale Instanz mit Testdaten, ohne versionierte Dateien zu ändern. Speicherregeln unverändert (höchstens 2 Dev-Server, Chromium-Läufe nacheinander).
+- **Belegtabelle:** je Schritt: Schritt | was er sah | was er tat | Zeit/Klicks | Sackgasse ja/nein | Screenshot-Pfad. Screenshots bleiben außerhalb des Repos.
+- **Bestanden:** Ziel erreicht in höchstens X Schritten, ohne Hilfe und ohne Sackgasse. Sackgasse = kein erkennbarer nächster Schritt oder ein Fehler ohne Ausweg.
+- **Scheitern:** `REVIEW-CHANGES`. Der Test ersetzt weder das Review noch die Tests aus Phase 6.
+- **Ausnahme:** nur reine Backend-Fixes ohne Oberfläche, mit Begründung im Vertrag oder Task; der Prüfer bestätigt sie.
+
 ### Phase 7 – Integration
 - **Wer:** Task Manager
 - Branch auf aktuellen `main` rebasen, Konflikte lösen lassen
@@ -181,6 +191,7 @@
 - [ ] Alle ACs des Tasks durch grüne Tests belegt
 - [ ] `typecheck`, `lint`, `test` grün, Belege im Bericht
 - [ ] Review durch frischen Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle): `REVIEW-OK`
+- [ ] Neuer oder geänderter Ablauf mit Oberfläche: Erstnutzer-Test bestanden (Phase 6); ohne bestandenen Erstnutzer-Test gilt der Ablauf als NICHT fertig. Ausnahme nur für reine Backend-Fixes ohne Oberfläche, mit Begründung
 - [ ] Keine Änderungen außerhalb des Umfangs
 - [ ] Bei Bugfix: Regressionstest vorhanden
 
@@ -276,6 +287,15 @@ Zuschauer / Spieler / Team-Admin / Platform-Admin: wer ist betroffen?
 | ID | Gegeben | Wenn | Dann | Check (Testdatei) |
 |---|---|---|---|---|
 | AC-1 | … | … | … | tests/…/x.test.ts |
+
+## Erstnutzer-Test (Pflicht)
+Je Ablauf eine Zeile: „Ein neuer Nutzer schafft <Ablauf> in höchstens X Schritten, ohne Hilfe und ohne Sackgasse.“ Dazu, was als Schritt zählt. Ablauf: `docs/loop/LOOP-SPEC.md`, Phase 6.
+
+| Ablauf (in Nutzersprache) | Höchstens X Schritte | Startadresse | Testkonto (Rolle) |
+|---|---|---|---|
+| … | … | … | … |
+
+Ausnahme nur für reine Backend-Fixes ohne Oberfläche, mit Begründung hier.
 
 ## Meilensteine
 - M1: AC-1, AC-2

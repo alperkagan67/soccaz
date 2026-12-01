@@ -16,6 +16,15 @@ Zuschauer / Spieler / Team-Admin / Platform-Admin: wer ist betroffen?
 |---|---|---|---|---|
 | AC-1 | … | … | … | tests/…/x.test.ts |
 
+## Erstnutzer-Test (Pflicht)
+Je Ablauf eine Zeile: „Ein neuer Nutzer schafft <Ablauf> in höchstens X Schritten, ohne Hilfe und ohne Sackgasse.“ Dazu, was als Schritt zählt. Ablauf: `docs/loop/LOOP-SPEC.md`, Phase 6.
+
+| Ablauf (in Nutzersprache) | Höchstens X Schritte | Startadresse | Testkonto (Rolle) |
+|---|---|---|---|
+| … | … | … | … |
+
+Ausnahme nur für reine Backend-Fixes ohne Oberfläche, mit Begründung hier.
+
 ## Meilensteine
 - M1: AC-1, AC-2
 - M2: AC-3
