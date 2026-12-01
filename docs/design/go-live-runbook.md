@@ -625,7 +625,7 @@ Mündlich nach dem Turnier oder auf Zetteln, **freiwillig, ohne Namen**; nichts 
 ### 14.1 Ausrollen (bis Mi 9.12., nie im Freeze)
 Beim ersten Ausrollen werden **alle Container neu erstellt, auch `db`** (kurze Unterbrechung), und **die alten Container-Protokolle gehen verloren**. **Auf Staging** in allen Befehlen `sh scripts/staging-compose.sh` statt `docker compose`. Darum in dieser Reihenfolge:
 
-**0. Rückweg vorbereiten, noch im alten Stand, VOR `git pull`:** die Vorbereitung aus [`notaus.md`](notaus.md), Abschnitt 3 (Stand, Image und geprüfte Sicherung merken). Bei `STOPP` **nicht ausrollen**.
+**0. Rückweg vorbereiten, noch im alten Stand, VOR `git pull`:** die Vorbereitung aus [`notaus.md`](notaus.md), Abschnitt 3 (Stand, Image und geprüfte Sicherung merken). Bei `STOPP` **nicht ausrollen**. Außerdem vorher die Vorprüfung aus Abschnitt 9 (Ergebnis `0`), nachher den Smoke-Test (Schritt 5) und die Prüfung `app` = `(healthy)` (Schritt 4).
 
 **1. Datenbank sichern** (Schritt 7) und den Inhalt prüfen (13.2):
 ```

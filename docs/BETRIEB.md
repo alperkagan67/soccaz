@@ -80,7 +80,7 @@ Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (m
 - Täglich 03:30 UTC erzeugt der Dienst `backup` eine Sicherung in `./backups` (14 Tage Aufbewahrung).
 - Sofort sichern: `docker compose exec backup sh /backup-loop.sh once`
 - **Monatlich testen:** `sh scripts/restore-test.sh` stellt die neueste Sicherung in einer Wegwerf-Datenbank wieder her und zählt Tabellen und Nutzer. Eine Sicherung ohne diesen Test gilt nicht als Sicherung.
-- Sicherungen zusätzlich außerhalb des Servers ablegen (Hetzner Storage Box, Runbook 12.3). **Nur nie löschend und nie überschreibend kopieren** (`rsync -a --ignore-existing` ohne `--delete`, bzw. `rclone copy --ignore-existing`; **nie** `rclone sync`, das löscht).
+- Sicherungen zusätzlich außerhalb des Servers ablegen (Hetzner Storage Box). **Dafür nur das Skript aus `design/go-live-runbook.md`, Abschnitt 12.3, benutzen:** es löscht und überschreibt dort nie, lässt unfertige Dateien aus und legt bei Abbruch keine halbe Datei unter dem Zielnamen ab. Eigene Varianten (anderes Werkzeug, andere Schalter, **nie** `--delete` oder `rclone sync`) sind nicht geprüft.
 - Wiederherstellen in die echte Datenbank: **nach [`design/notaus-wiederherstellen.md`](design/notaus-wiederherstellen.md)** (Sicherung prüfen, App stoppen, leere Datenbank, dann einspielen). Nie in die laufende, bestehende Datenbank einspielen.
 
 ### Restore-Probe (Go-live-Prüfpunkt E8): `scripts/restore-test.mjs`
