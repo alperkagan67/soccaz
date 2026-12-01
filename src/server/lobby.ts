@@ -15,6 +15,7 @@ import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications"
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
 import { createBookingJob, withdrawBookingJob } from "./booking";
+import { validCovers } from "./payments/cover";
 import { recordLateCancel } from "./stats";
 import { paymentsEnabled } from "./settings";
 import { startChargesInBackground } from "./payments/charge-trigger";
@@ -288,12 +289,15 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
  */
 export async function teamComplete(tx: Tx, matchId: string, teamId: string): Promise<boolean> {
   const rows = await tx
-    .select({ ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
+    .select({ userId: matchParticipants.userId, ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
     .from(matchParticipants)
     .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.teamId, teamId)));
   const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, kind: matches.kind, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
   const free = m?.priceCents === 0; // kostenlos (0 €): keine Zahlungspflicht
-  if (m && (await cardModeActive(tx, m))) return rows.length >= MIN_READY_PER_TEAM && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card)));
+  if (m && (await cardModeActive(tx, m))) {
+    const covered = await validCovers(tx, matchId); // gültig übernommene Plätze zählen als gedeckt (Backlog 103)
+    return rows.length >= MIN_READY_PER_TEAM && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card) || covered.has(r.userId)));
+  }
   const pay = (await paymentsEnabled(tx)) && !free;
   return rows.length >= MIN_READY_PER_TEAM && rows.every((r) => r.ready !== null && (!pay || r.paid > 0));
 }
@@ -429,7 +433,8 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
     if (ready && match.schedulingOpen) throw new DomainError("Erst müssen die Teams Termin und Ort gemeinsam wählen.");
     if (ready && (await cardModeActive(tx, match))) {
       // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
-      if (match.priceCents !== 0 && me.cardStatus !== "card_ready") throw new DomainError("Bitte hinterlege zuerst eine Karte.");
+      // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
+      if (match.priceCents !== 0 && me.cardStatus !== "card_ready" && !(await validCovers(tx, matchId)).has(userId)) throw new DomainError("Bitte hinterlege zuerst eine Karte.");
     } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
     await tx
       .update(matchParticipants)
