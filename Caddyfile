@@ -1,5 +1,20 @@
 # SITE_ADDRESS ist in Produktion die Domain (z. B. socaz.de), Caddy holt dann selbst ein HTTPS-Zertifikat.
 # Lokal zum Testen ":80".
+# Protokolle ohne Token: Es gibt KEIN Zugriffsprotokoll (keine log-Anweisung im Seitenblock; nie ohne diesen Filter einschalten). Fehlermeldungen des Standard-Protokolls (z. B. 502, App nicht erreichbar)
+# enthielten sonst die volle Adresse (/einladung/<token>, /spiel/<token>, ?t=, ?next=, ?code=) und Köpfe wie Referer: diese Felder werden gelöscht.
+{
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri delete
+				request>headers delete
+				resp_headers delete
+			}
+		}
+	}
+}
+
 {$SITE_ADDRESS::80} {
 	encode zstd gzip
 
