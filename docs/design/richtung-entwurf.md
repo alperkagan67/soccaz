@@ -1,6 +1,6 @@
 # Richtungs-Entwurf: F „Spielerkarte“ mit Schritt-für-Schritt
 
-Status: **ENTWURF; die sechs Punkte unten sind entschieden.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite, die Entscheide und der Mehraufwand.
+Status: **ENTWURF; die Punkte unter „Entschieden“ gelten, die offenen Fragen nicht.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite, die Entscheide und der Mehraufwand.
 
 ## Grundlage
 
@@ -20,19 +20,46 @@ Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut**
 
 **Adresse und Schalter (Vorschlag):** dieselbe Adresse `/app/turniere/neu` (Vertrag 013 AC-5, keine neue URL). Schalter `TURNIER_ASSISTENT`: nur der Wert `1` schaltet ein, Standard AUS; ausgeschaltet bleibt das heutige Formular unverändert.
 
-| Schritt | Eingaben (höchstens drei) | Vorbelegt oder berechnet | Hinweis |
-|---|---|---|---|
-| 1 Wann | Name, Beginn, Anmeldeschluss | Anmeldeschluss 4 Tage vor Beginn, änderbar | Beginnt das Turnier in weniger als 4 Tagen, bleibt das Feld leer; dann steht darunter, was gilt. Regeln prüft der Server |
-| 2 Wo | Stadt, Partnerhalle, Spielort | Stadt aus dem Profil; Spielort bei gewählter Partnerhalle leer lassen (der Server übernimmt Name und Adresse) | Partnerhalle nur bei eingeschalteter Kartenzahlung, dann Pflicht, sobald das Turnier etwas kostet. **Zwischenstand, sichtbar ausgewiesen:** freie Plätze werden nicht geprüft |
-| 3 Teams und Spiele | Anzahl Teams, Spielzeit, Puffer | 8 Teams, 15 Minuten, Standardpuffer; Plandauer wird angezeigt | **Nur K.-o.-System**, als Angabe gezeigt, nicht als Auswahl |
-| 4 Hallenzeit | Hallenzeit, Hallenpreis pro Stunde (nur Turnier mit Preis) | Hallenzeit aus der Plandauer vorbelegt, auf 15 Minuten aufgerundet, mindestens 30 Minuten, änderbar. Sobald ein Preis anfällt, steht die Preisfolge direkt am Feld (Stundenpreis mal Hallenzeit = Hallenkosten) | Ist die Hallenzeit kürzer als die Plandauer, warnt die bestehende Fensterwarnung (kein Sperrgrund). Server: 30 bis 720 Minuten in 15-Minuten-Schritten |
-| 5 Prüfen | Öffentlich zeigen (ja oder nein) | Zusammenfassung mit „Ändern“ je Angabe; privat vorausgewählt | Knopf „Turnier anlegen“, danach „Link teilen“ |
+**Neue Reihenfolge (Nutzerentscheid):** Teams, Stadt, Halle, Zeit. Jede Antwort grenzt die nächste Frage ein; gezeigt wird nur, was möglich ist (Grundregel in `DESIGN.md`).
 
-Ein kostenloses Turnier hat in Schritt 4 nur die Hallenzeit.
+| Schritt | Eingaben (höchstens drei) | Grenzt ein | Gezeigt und berechnet |
+|---|---|---|---|
+| 1 Teams | Anzahl Teams; Spielzeit und Puffer vorbelegt, änderbar | benötigte Dauer und Plätze | Plandauer, Zahl der Spiele; **nur K.-o.-System**, als Angabe, nicht als Auswahl |
+| 2 Wo | Stadt (aus dem Profil vorbelegt) | die Hallen | nur Städte mit mindestens einer passenden Halle |
+| 3 Halle | eine Halle aus der Liste | die Zeiten und den Preis | nur aktive, freigegebene Partnerhallen der Stadt mit genug Plätzen und eigenen Preisen; je Halle Preis für 60 und 90 Minuten |
+| 4 Wann | Tag, Startzeit, Hallenzeit | den Anmeldeschluss | nur freie Startzeiten für diese Dauer; Ausgebuchtes erscheint nicht. Hallenzeit aus der Plandauer vorbelegt (auf 15 Minuten aufgerundet, 30 bis 720), änderbar; Warnung, wenn kürzer als die Plandauer; Preisfolge direkt am Feld, sobald ein Preis anfällt |
+| 5 Prüfen | Name, Anmeldeschluss, öffentlich zeigen | | Anmeldeschluss 4 Tage vor Beginn vorgeschlagen (liegt der Beginn näher, bleibt das Feld leer mit Erklärung); Zusammenfassung mit „Ändern“ je Angabe; Knopf „Turnier anlegen“, danach „Link teilen“ |
+
+Ändert jemand eine frühere Antwort, werden Halle und Zeit verworfen, soweit sie nicht mehr passen, und der Schritt sagt das. Beim Anlegen prüft der Server die Halle und die Zeit erneut.
 
 **Hinweise für den Bau:**
-- Der Vorschlag für die Hallenzeit hat auch eine Obergrenze von 720 Minuten; ist der Plan länger, wird 720 vorgeschlagen und die Warnung gezeigt.
-- Der Serverfehler „Bitte wähle eine Partnerhalle.“ trägt heute kein Feld. Er muss dem Feld `venueId` zugeordnet werden, damit der Assistent zu Schritt 2 springt.
+- Der Vorschlag für die Hallenzeit hat eine Obergrenze von 720 Minuten; ist der Plan länger, wird 720 vorgeschlagen und die Warnung gezeigt.
+- Der Serverfehler „Bitte wähle eine Partnerhalle.“ trägt heute kein Feld. Er muss dem Feld `venueId` zugeordnet werden, damit der Assistent zum Schritt „Halle“ springt.
+
+## Was es dafür heute gibt und was fehlt
+
+Am Code geprüft (Stand `origin/main` beim Schreiben):
+
+| Baustein | Stand |
+|---|---|
+| Plandauer aus Teams, Spielzeit, Puffer | vorhanden (`src/lib/tournament.ts`, `planMinutesForTeams`); die Plätze sind dort fest zwei (`COURTS`) |
+| Platzzahl der Halle | Spalte `venues.court_count`, bei Altbestand und Import leer |
+| Hallen einer Stadt | `venues.city`, aktiv, freigegeben, Partner; die vorhandene Liste liefert nur bei eingeschalteter Kartenzahlung (`listPartnerVenueOptions`) |
+| Preise 60 und 90 Minuten | `price_rules` je Halle und Dauer (Hallen-Anfrage und Admin schreiben sie). **Nicht je Platz.** Hallen ohne eigene Regel fallen auf den Standardpreis zurück |
+| Preis eines Turniers | der Server rechnet Stundenpreis mal Hallenzeit (`createTournament`), **nicht** aus den 60/90-Preisen |
+| Belegung durch Soccaz | ableitbar aus Spielen (`matches.venue_id`, Beginn, Dauer), Turnieren und offenen Hallen-Anfragen; **keine Abfrage dafür vorhanden** |
+| Sperrzeiten (011 AC-12) | **fehlt** (keine Tabelle; im Hallen-Plan als H6) |
+| Öffnungszeiten | **fehlen und sind nirgends geplant**: ohne sie weiß das System nicht, welche Startzeiten es anbieten darf |
+| Buchungen außerhalb von Soccaz | unbekannt; das muss auf der Seite stehen |
+| Baustein Assistent | kann keine Serverdaten zwischen Schritten nachladen und keine abhängigen Antworten verwerfen |
+
+## Offene Fragen (mit Empfehlung)
+
+1. **Turnierpreis aus den Hallenpreisen:** Empfehlung: den 60-Minuten-Preis der Halle als Stundenpreis nehmen, Rechnung wie heute (mal Hallenzeit, nicht mal Plätze, denn der Preis gilt je Termin).
+2. **Hallen ohne eigenen Preis oder ohne Platzzahl:** Empfehlung: nicht anzeigen, bis die Angabe da ist.
+3. **Angebotene Uhrzeiten ohne Öffnungszeiten:** Empfehlung: Öffnungszeiten als eigene Angabe der Halle einführen; bis dahin ein sichtbarer Zwischenstand.
+4. **Halle, die nicht bei Soccaz ist:** Empfehlung: im Schritt „Halle“ „Meine Halle ist nicht dabei“ mit Freitext anbieten, sonst kann dort niemand ein Turnier anlegen; ohne Verfügbarkeitsprüfung, mit Hinweis.
+5. **Hallenliste bei ausgeschalteter Kartenzahlung:** Empfehlung: ebenfalls zeigen.
 
 ## Entschieden
 
@@ -42,6 +69,8 @@ Ein kostenloses Turnier hat in Schritt 4 nur die Hallenzeit.
 4. **Zurück im Browser = ein Schritt zurück.**
 5. **Anmeldeschluss-Vorschlag auch bei Turnieren mit Preis**; die Regeln des Servers bleiben unverändert.
 6. **Hallenzeit:** aus der Plandauer vorbelegt, änderbar; Warnung, wenn sie kürzer als die Plandauer ist; Preisfolge direkt am Feld, sobald ein Preis anfällt.
+7. **Reihenfolge der Musterseite:** Teams, Stadt, Halle mit Preisen für 60 und 90 Minuten, dann die Zeit.
+8. **Grundregel für alle Abläufe:** jede Antwort grenzt die nächste ein; gezeigt wird nur, was wirklich möglich ist.
 
 ## Mehraufwand für F nur auf der Musterseite
 
@@ -49,4 +78,4 @@ Etwa **1,25 Task-Tage** (Schätzung): F-Werte für Dunkel und Hell auf den Seite
 
 ## Nicht Teil dieses Entwurfs
 
-Neue Farben oder Schriften, Umstellung der laufenden App auf F, Änderungen an Karten und Bewegung, weitere Turniermodi, Anzeige freier Plätze, Umsetzung im Code.
+Neue Farben oder Schriften, Umstellung der laufenden App auf F, Änderungen an Karten und Bewegung, weitere Turniermodi, Umsetzung im Code.

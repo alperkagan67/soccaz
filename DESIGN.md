@@ -186,6 +186,14 @@ Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufna
 
 **Die Ein-Gedanke-Regel.** Ein Ablauf mit mehr als einer Entscheidung ist ein `Assistent`: je Bildschirm eine Frage mit höchstens drei Eingaben. Was das System weiß oder berechnen kann, wird nicht abgefragt, sondern vorbelegt und änderbar angezeigt. **Bestandsausnahme:** Im Hallen-Onboarding (Vertrag 013 AC-25) haben Schritt 1 und 2 je vier Eingaben; sie werden beim Umbau dieses Ablaufs nachgearbeitet.
 
+**Die Nur-Mögliches-Regel** (gilt für ALLE Abläufe: Spieler, Captain, Veranstalter, Hallenbetreiber, Admin). Jede Antwort grenzt die nächste Frage ein, und das System zeigt nur, was wirklich möglich ist:
+- Die Reihenfolge folgt dem, was die Person zuerst weiß und was die späteren Möglichkeiten bestimmt.
+- Was nicht mehr möglich ist, erscheint gar nicht (nicht ausgegraut). Ausgebuchte Zeiten werden nicht angezeigt.
+- Bleibt nichts übrig, sagt der Schritt warum und führt zu der Antwort zurück, die man ändern muss; keine leere Liste ohne Weg.
+- Wird eine frühere Antwort geändert, werden davon abhängige Antworten verworfen und der Schritt sagt das.
+- Die Auswahl in der Oberfläche ist kein Schutz: Der Server prüft beim Abschluss erneut; ist etwas inzwischen nicht mehr möglich, springt der Ablauf zum betroffenen Schritt und erklärt es.
+- Was das System nicht wissen kann (zum Beispiel Buchungen außerhalb von Soccaz), steht dabei.
+
 **Ausgenommen:** eine einzelne Handlung, Filter und Suche, Bestätigung von Unumkehrbarem (dafür `ConfirmDialog`).
 
 **Aufbau eines Schritts** (zuerst für 390 px entworfen, Seitenbreite schmal 720 px):
@@ -206,7 +214,7 @@ Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufna
 
 **Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts.
 
-**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wo“: „Zwischenstand: Freie Plätze werden noch nicht geprüft. Kläre den Termin mit der Halle.“
+**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wann“: „Zwischenstand: Sperr- und Öffnungszeiten der Halle werden noch nicht berücksichtigt. Kläre den Termin mit der Halle.“ Solange das gilt, darf die Seite nicht behaupten, sie zeige nur Freies.
 
 **Heute noch nicht im Baustein** (`src/components/ui/Assistent.tsx`): bedingte Schritte, Vorbelegung aus Serverdaten zwischen Schritten, „Ändern“ aus der Zusammenfassung, Zurück-Taste des Browsers als Schritt zurück.
 
