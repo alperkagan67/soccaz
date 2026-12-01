@@ -1,10 +1,10 @@
-import { and, asc, eq, gt, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { venueClosures, venueOpeningHours } from "@/db/schema-finance";
+import { venueClosures, venueOpeningHours, venues } from "@/db/schema-finance";
 import { audit } from "./audit";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
-import { hasVenueAccess } from "./venue-access-rules";
+import { hasVenueAccess, venueIdsOf } from "./venue-access-rules";
 import { UUID, venueHasBookings } from "./venue-availability";
 
 // Pflege des Hallen-Kalenders (Vertrag 011 AC-12): Öffnungszeiten und Sperrzeiten. Jede Funktion prüft den Zugang aus der Datenbank innerhalb derselben Transaktion;
@@ -80,6 +80,18 @@ const oeffnungszeiten = (venueId: string, exec: Pick<Tx, "select">): Promise<Ope
     .from(venueOpeningHours)
     .where(eq(venueOpeningHours.venueId, venueId))
     .orderBy(asc(venueOpeningHours.weekday));
+
+/** Die eigenen Hallen mit Namen und der Angabe, ob Öffnungszeiten eingetragen sind (Hinweis "Zeiten auf Anfrage" auf der Hallenseite). */
+export async function meineHallenKalender(userId: string): Promise<{ id: string; name: string; aufAnfrage: boolean }[]> {
+  const ids = await venueIdsOf(userId);
+  if (!ids.length) return [];
+  const [hallen, mitZeiten] = await Promise.all([
+    db.select({ id: venues.id, name: venues.name }).from(venues).where(inArray(venues.id, ids)).orderBy(asc(venues.name), asc(venues.id)),
+    db.selectDistinct({ id: venueOpeningHours.venueId }).from(venueOpeningHours).where(inArray(venueOpeningHours.venueId, ids)),
+  ]);
+  const hat = new Set(mitZeiten.map((r) => r.id));
+  return hallen.map((h) => ({ ...h, aufAnfrage: !hat.has(h.id) }));
+}
 
 /** Kalender der eigenen Halle für die Hallenseite (laufende und künftige Sperrzeiten). */
 export async function venueCalendar(userId: string, venueId: string, now = new Date()): Promise<{ hours: OpeningHours[]; closures: Closure[] }> {

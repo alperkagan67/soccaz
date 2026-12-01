@@ -1,0 +1,81 @@
+import { expect, test } from "@playwright/test";
+import { closeContexts, newUser, run } from "./helpers";
+import { query, userIdByEmail } from "./helpers-db";
+import { clickReady } from "./flows";
+
+// Vertrag 011 AC-12, Hallenseite: Öffnungszeiten je Wochentag und Sperrzeiten pflegen; "Zeiten auf Anfrage" mit Aufforderung auf /halle; kein Zugang = 404. Handy (390 px), ohne Überlauf.
+test.setTimeout(150_000);
+
+test.afterEach(async ({ browser }) => {
+  await closeContexts(browser);
+});
+
+test("Öffnungszeiten und Sperrzeiten pflegen, Aufforderung bei Zeiten auf Anfrage", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(page, "kal");
+  const boss = await userIdByEmail(`kal-${run}@test.local`);
+  const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, true) returning id", [`E2E Kalenderhalle ${run}`]);
+  await query("insert into venue_access (venue_id, user_id, status, assigned_at) values ($1, $2, 'active', now())", [v.id, boss]);
+  page.on("dialog", (d) => d.accept());
+
+  // Aufforderung auf der Hallenseite, Link zur Pflege
+  await page.goto("/halle");
+  await expect(page.getByTestId("zeiten-aufforderung")).toContainText("Zeiten auf Anfrage");
+  await clickReady(page.getByTestId("zeiten-link"));
+  await expect(page).toHaveURL(/\/halle\/kalender/);
+  await expect(page.getByTestId("auf-anfrage")).toBeVisible();
+  await page.waitForLoadState("networkidle");
+
+  // Fehler am Feld: Ende vor Beginn, nichts gespeichert
+  await page.locator(`#open-${v.id}-1`).check();
+  await page.locator(`#von-${v.id}-1`).fill("17:00");
+  await page.locator(`#bis-${v.id}-1`).fill("16:00");
+  await clickReady(page.getByRole("button", { name: "Öffnungszeiten speichern" }));
+  await expect(page.getByText("Die Halle muss nach dem Öffnen schließen.")).toBeVisible();
+  expect(await query("select 1 from venue_opening_hours where venue_id = $1", [v.id])).toHaveLength(0);
+
+  // Speichern: Montag 17:00 bis 21:30, Samstag 10:00 bis Mitternacht
+  await page.locator(`#bis-${v.id}-1`).fill("21:30");
+  await page.locator(`#open-${v.id}-6`).check();
+  await page.locator(`#von-${v.id}-6`).fill("10:00");
+  await page.locator(`#bis-${v.id}-6`).fill("00:00");
+  await clickReady(page.getByRole("button", { name: "Öffnungszeiten speichern" }));
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
+  expect(await query("select weekday, opens_min, closes_min from venue_opening_hours where venue_id = $1 order by weekday", [v.id])).toEqual([
+    { weekday: 1, opens_min: 1020, closes_min: 1290 },
+    { weekday: 6, opens_min: 600, closes_min: 1440 },
+  ]);
+  await page.reload();
+  await expect(page.getByTestId("auf-anfrage")).toHaveCount(0);
+  await expect(page.locator(`#von-${v.id}-1`)).toHaveValue("17:00");
+  await page.goto("/halle");
+  await expect(page.getByTestId("zeiten-aufforderung")).toHaveCount(0);
+  await page.goto("/halle/kalender");
+  await page.waitForLoadState("networkidle");
+
+  // Sperrzeit eintragen, sehen, entfernen
+  await expect(page.getByTestId("keine-sperren")).toBeVisible();
+  await page.locator(`#sperre-von-${v.id}`).fill("2030-05-04T10:00");
+  await page.locator(`#sperre-bis-${v.id}`).fill("2030-05-04T12:00");
+  await clickReady(page.getByRole("button", { name: "Sperrzeit eintragen" }));
+  await expect(page.getByTestId("sperren").locator("li")).toHaveCount(1);
+  expect(await query("select 1 from venue_closures where venue_id = $1", [v.id])).toHaveLength(1);
+  await clickReady(page.getByRole("button", { name: "Entfernen" }));
+  await expect(page.getByTestId("keine-sperren")).toBeVisible();
+  expect(await query("select 1 from venue_closures where venue_id = $1", [v.id])).toHaveLength(0);
+
+  // Handy: kein Überlauf, Bedienelemente mindestens 44 px
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  for (const ziel of [page.getByRole("button", { name: "Öffnungszeiten speichern" }), page.getByRole("button", { name: "Sperrzeit eintragen" }), page.locator(`#von-${v.id}-1`)]) {
+    expect((await ziel.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  }
+});
+
+test("ohne Hallenzugang: keine Seite, keine Formulare", async ({ browser }) => {
+  const page = await (await browser.newContext()).newPage();
+  await newUser(page, "kalfremd");
+  await page.goto("/halle/kalender");
+  // Ohne Hallenzugang gibt es die Seite nicht: 404 (oder im Turnier-Betrieb "Kommt bald" durch das Gate); nie die Formulare
+  await expect(page.getByRole("heading", { name: "Öffnungszeiten und Sperrzeiten" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Öffnungszeiten speichern" })).toHaveCount(0);
+});

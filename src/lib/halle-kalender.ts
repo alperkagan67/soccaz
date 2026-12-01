@@ -1,0 +1,54 @@
+import { parseBerlinLocal } from "./time";
+
+// Formular der Hallenseite "Öffnungszeiten und Sperrzeiten" (Vertrag 011 AC-12): Eingaben lesen und prüfen, bevor der Server angerufen wird. Der Server prüft alles noch einmal selbst.
+
+export const WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"] as const;
+export const STANDARD_VON = "16:00";
+export const STANDARD_BIS = "22:00";
+
+type Zeile = { weekday: number; opensMin: number; closesMin: number };
+type Fehler = Record<string, string>;
+type Lesen = { get(name: string): FormDataEntryValue | null };
+
+const text = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim() : "");
+
+export const alsUhrzeit = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+/** Für die Anzeige: 1440 heißt 24:00 Uhr. */
+export const alsAnzeige = (min: number) => (min >= 1440 ? "24:00" : alsUhrzeit(min));
+
+function minuten(wert: string): number | null {
+  const m = /^(\d{2}):(\d{2})$/.exec(wert);
+  if (!m) return null;
+  const h = Number(m[1]);
+  const mi = Number(m[2]);
+  return h > 23 || mi > 59 ? null : h * 60 + mi;
+}
+
+/** Je Wochentag: Haken "geöffnet" (open-1 bis open-7) plus von-N und bis-N. "bis 00:00" heißt bis Mitternacht. Kein Haken = geschlossen; kein Tag geöffnet = Zeiten auf Anfrage. */
+export function parseOeffnungszeiten(form: Lesen): { ok: true; zeiten: Zeile[] } | { ok: false; errors: Fehler } {
+  const zeiten: Zeile[] = [];
+  const errors: Fehler = {};
+  for (let tag = 1; tag <= 7; tag++) {
+    if (!form.get(`open-${tag}`)) continue;
+    const von = minuten(text(form.get(`von-${tag}`)));
+    let bis = minuten(text(form.get(`bis-${tag}`)));
+    if (von === null) errors[`von-${tag}`] = "Bitte gib eine Uhrzeit an.";
+    if (bis === null) errors[`bis-${tag}`] = "Bitte gib eine Uhrzeit an.";
+    if (von === null || bis === null) continue;
+    if (bis === 0 && von > 0) bis = 1440;
+    if (bis <= von) errors[`bis-${tag}`] = "Die Halle muss nach dem Öffnen schließen.";
+    else zeiten.push({ weekday: tag, opensMin: von, closesMin: bis });
+  }
+  return Object.keys(errors).length ? { ok: false, errors } : { ok: true, zeiten };
+}
+
+/** Sperrzeit: von und bis als Berliner Ortszeit ("2027-03-15T18:00", Feld datetime-local). */
+export function parseSperre(form: Lesen): { ok: true; von: Date; bis: Date } | { ok: false; errors: Fehler } {
+  const errors: Fehler = {};
+  const von = parseBerlinLocal(text(form.get("von")));
+  const bis = parseBerlinLocal(text(form.get("bis")));
+  if (!von) errors.von = "Bitte gib Datum und Uhrzeit an.";
+  if (!bis) errors.bis = "Bitte gib Datum und Uhrzeit an.";
+  if (von && bis && bis <= von) errors.bis = "Das Ende muss nach dem Beginn liegen.";
+  return Object.keys(errors).length || !von || !bis ? { ok: false, errors } : { ok: true, von, bis };
+}
