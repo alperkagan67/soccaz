@@ -28,7 +28,7 @@ Neu abrufen: `node scripts/fetch-venues-osm.mjs` (braucht Internet, dauert eine 
 
 ## Überwachung
 
-- **Fehler:** Sentry (`SENTRY_DSN` in der `.env`).
+- **Fehler:** Containerprotokoll; Sentry (`SENTRY_DSN` in der `.env`) erst nach Entscheidung des Nutzers (**PAUSE**, `design/go-live-runbook.md`, Abschnitt 13.3).
 - **Erreichbarkeit:** Uptime Kuma als optionaler Dienst: `docker compose --profile monitoring up -d`. Er lauscht nur auf dem Server (Port 3001) und ist per SSH-Tunnel erreichbar: `ssh -L 3001:127.0.0.1:3001 <server>`. Beim ersten Öffnen Konto anlegen, dann einen HTTP-Monitor auf `https://<domain>/api/health` (Antwort `{"status":"ok"}`) und Benachrichtigung per E-Mail oder Telegram einrichten.
 - **Geschäftszahlen** (Spiele, Umsatz, Guthaben, Auszahlungen) stehen im Admin-Bereich unter Finanzen. Prometheus und Grafana sind bewusst nicht dabei: Sie lohnen sich erst, wenn mehrere Server laufen.
 
@@ -88,7 +88,7 @@ Prüft, dass aus einer Sicherung ein **konsistenter** Stand entsteht (nicht nur,
 | Stufe | Werkzeug | Einrichtung |
 |---|---|---|
 | Sofort | Uptime Kuma | eigener Container, Monitor auf `/api/health`, Benachrichtigung aufs Handy |
-| Sofort | Fehlerprotokoll | `SENTRY_DSN` in `.env` setzen; ohne Wert gehen Fehler nur ins Containerprotokoll (`docker compose logs app`) |
+| Sofort | Fehlerprotokoll | Containerprotokoll (`docker compose logs app`). Sentry (`SENTRY_DSN`) **PAUSE**: erst einschalten, wenn der Nutzer entschieden hat (`design/go-live-runbook.md`, Abschnitt 13.3) |
 | Bei echten Nutzern | Plausible | datenschutzfreundliche Statistik |
 | Vor dem Geld-System | Prometheus und Grafana | Serverwerte, Alarme |
 

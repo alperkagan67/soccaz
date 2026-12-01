@@ -85,7 +85,7 @@ Erwartet: `1` und `0`. (`.env` nie ausgeben oder verschicken.)
 ```
 docker compose exec -T app sh -c 'test -z "$PAYMENTS_FAKE" && echo OK || echo STOPP'
 ```
-Erwartet: `OK`. `STOPP` = Variable aus `.env` und aus Compose-Dateien entfernen, neu starten, erneut prüfen. **Was die Startsperre wirklich tut** (auf Staging genauso): mit `PAYMENTS_FAKE=1` beendet sich die App **nicht**. Der Prozess läuft weiter und beantwortet **jede** Anfrage mit 500; die Meldung steht nur im Log (sie endet mit „Start verweigert“, trotzdem läuft der Container). `docker compose up -d` meldet dabei keinen Fehler, `docker compose ps` zeigt `app` als `Up`, nach etwa 2 Minuten als `(unhealthy)`. Docker startet einen `unhealthy` Container **nicht** neu, und Caddy leitet weiter an ihn. Deshalb nach jedem Start prüfen (Schritt 4):
+Erwartet: `OK`. `STOPP` = Variable aus `.env` und aus Compose-Dateien entfernen, neu starten, erneut prüfen. **Was die Startsperre wirklich tut** (auf Staging genauso): mit `PAYMENTS_FAKE=1` beendet sich die App **nicht**. Der Prozess läuft weiter und beantwortet **jede** Anfrage mit 500 (hinter dem Staging-Zugangsschutz kommt ohne Zugangsdaten vorher 401); die Meldung steht im Log, mit gesetztem `SENTRY_DSN` zusätzlich in Sentry (sie endet mit „Start verweigert“, trotzdem läuft der Container). `docker compose up -d` meldet dabei keinen Fehler, `docker compose ps` zeigt `app` als `Up`, nach etwa 2 Minuten als `(unhealthy)`. Docker startet einen `unhealthy` Container **nicht** neu, und Caddy leitet weiter an ihn. Deshalb nach jedem Start prüfen (Schritt 4):
 ```
 docker compose ps app
 docker compose logs app | grep -c "PAYMENTS_FAKE=1 ist in Produktion verboten"
@@ -470,7 +470,7 @@ Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet di
 **Beim Neuaufbau oder Zurückspielen eines Server-Backups:** auf einem neuen Server **erst Schritt 1 bis 4**, dann die Box-Kopien holen (12.3, „Neuaufbau: Box-Kopien auf den Server holen“); den Offsite-Auftrag dort **nicht einrichten** bzw. auf einem wiederhergestellten Server **sofort entfernen**, bis die alten Kopien wieder in `~/soccaz/backups` liegen (12.3, „ACHTUNG Datenverlust“).
 
 ### 12.5 Updates, Neustart, Protokolle
-- **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
+- **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps -a` (alle `running`, `app` `(healthy)`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
 - **System-Updates:** Sicherheitsupdates laufen automatisch (`unattended-upgrades`), ein Neustart nie von selbst. **Kernel-Updates** werden mit einem **geplanten Neustart** wirksam: den letzten Neustart **Mo 7.12.** einplanen, danach **bis 13.12. keine Neustarts außer bei Störung**.
 - **App-Update:** Abschnitt 9; vorher Server-Snapshot (Console) und eine Sicherung (`docker compose exec backup sh /backup-loop.sh once`).
 - **Protokolle:** `docker compose logs --tail 200 app`; live `docker compose logs -f --since 10m app`. Die Größe ist begrenzt (Schritt 1f: je 3 Dateien à 10 MB). **Platte prüfen:** `df -h /` (Warnung ab 80 %), `docker system df`. Fehler und Erreichbarkeit: `SENTRY_DSN` und optional Uptime Kuma (`BETRIEB.md`, Überwachung).
@@ -545,7 +545,7 @@ Erwartet: `[offsite] ok <Zeit>`. Zusätzlich in der Hetzner-Konsole einen **Snap
 ```
 cd ~/soccaz && git log --oneline | grep -c "(#437)"
 ```
-Erwartet: `1` (und danach `docker compose up -d --build` gelaufen). `0` = alter Stand: Fehlermeldungen gehen ungefiltert samt Werten hinaus, **nicht einschalten**.
+Erwartet: `1`. Der Befehl belegt nur den ausgecheckten Stand: danach muss `docker compose up -d --build` gelaufen sein. `0` = alter Stand: Fehlermeldungen gehen ungefiltert samt Werten hinaus, **nicht einschalten**.
 1. Sentry-Konto und Projekt je Umgebung anlegen (Nutzer; Region und Vertrag zur Auftragsverarbeitung sind Nutzer-/Anwaltsfragen).
 2. `SENTRY_DSN` in die `.env`, dann `docker compose up -d`. **Staging: immer `sh scripts/staging-compose.sh` statt `docker compose`** (sonst startet die Seite ohne Zugangsschutz, noindex und Banner), auch bei den Prüfbefehlen hier und in Schritt 3. Prüfen ohne den Wert zu zeigen:
 ```
