@@ -59,14 +59,16 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 ## Update
 
+**PAUSE: ab Do 10.12. bis nach dem Turnier kein Update** (`design/go-live-runbook.md`, Abschnitt 13.1).
+
+**Auf Staging:** in den Befehlen unten `sh scripts/staging-compose.sh` statt `docker compose` tippen (sonst läuft die Seite ohne Zugangsschutz, noindex und Banner).
+
 **Vor jedem Update** die Vorbereitung aus [`design/notaus.md`](design/notaus.md), Abschnitt 3, dann:
 
 ```
 git switch main && git pull && docker compose up -d --build
 docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
-
-Staging: `sh scripts/staging-compose.sh` statt `docker compose`.
 
 Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
