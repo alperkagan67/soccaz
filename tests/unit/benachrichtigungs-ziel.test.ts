@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { offenesZiel, spielLink } from "@/lib/benachrichtigungs-ziel";
 import { matchHref } from "@/lib/my-games";
 import { NOTIFICATION_TYPES, type NotificationType } from "@/lib/notification-types";
-import { pushEingerichtet } from "@/lib/push-eingerichtet";
+import { pushEingerichtet, pushGeraet, pushSchluessel } from "@/lib/push-eingerichtet";
 import { pfadGesperrt } from "@/lib/turnier-only";
 
 // Mitteilungen führen bei TURNIER_ONLY nie in einen gesperrten Bereich; Turnierspiele zeigen auf /spiele/<id>; ohne eingerichteten Push kein Push-Versprechen.
@@ -68,6 +68,25 @@ describe("Push nur versprechen, wenn eingerichtet", () => {
     expect(pushEingerichtet({ VAPID_PRIVATE_KEY: "b" })).toBe(false);
     expect(pushEingerichtet({ NEXT_PUBLIC_VAPID_PUBLIC_KEY: "a", VAPID_PRIVATE_KEY: "b" })).toBe(true);
     expect(pushEingerichtet({ VAPID_PUBLIC_KEY: "a", VAPID_PRIVATE_KEY: "b" })).toBe(true);
+  });
+  it("eine Quelle: der Browser bekommt den Schlüssel nur bei vollständiger Einrichtung, auch aus VAPID_PUBLIC_KEY", () => {
+    expect(pushSchluessel({ NEXT_PUBLIC_VAPID_PUBLIC_KEY: "a" })).toBeNull(); // ohne privaten Schlüssel wird nie etwas versendet
+    expect(pushSchluessel({ VAPID_PUBLIC_KEY: "oeff", VAPID_PRIVATE_KEY: "b" })).toBe("oeff");
+    expect(pushSchluessel({ NEXT_PUBLIC_VAPID_PUBLIC_KEY: "", VAPID_PUBLIC_KEY: "oeff", VAPID_PRIVATE_KEY: "b" })).toBe("oeff");
+    const seite = readFileSync("src/app/app/einstellungen/page.tsx", "utf8");
+    expect(seite).toContain("<PushToggle vapidPublicKey={pushSchluessel()} />");
+    expect(seite).toContain("pushDa={pushEingerichtet()}");
+  });
+  it("Karte 'Dieses Gerät': ohne Einrichtung nie der iPhone-Hinweis, auch wenn dem Gerät PushManager fehlt", () => {
+    const nie = () => {
+      throw new Error("Erlaubnis darf nicht gefragt werden");
+    };
+    expect(pushGeraet(null, false, nie)).toBe("unconfigured");
+    expect(pushGeraet(null, true, nie)).toBe("unconfigured");
+    expect(pushGeraet("k", false, nie)).toBe("unsupported");
+    expect(pushGeraet("k", true, () => "denied")).toBe("denied");
+    expect(pushGeraet("k", true, () => "default")).toBe("bereit");
+    expect(readFileSync("src/app/app/einstellungen/PushToggle.tsx", "utf8")).toMatch(/const geraet = pushGeraet\(vapidPublicKey,/);
   });
   it("Einstellungen: ohne Push kein Häkchen, die gespeicherte Wahl bleibt als verstecktes Feld; mit Push wie bisher", async () => {
     vi.doMock("@/server/actions", () => ({ savePrefsAction: async () => ({}) }));

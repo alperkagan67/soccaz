@@ -1,7 +1,7 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { matches, notifications, teamMembers } from "@/db/schema";
+import { matches, notifications, pushSubscriptions, teamMembers } from "@/db/schema";
 import { tournamentMatches, tournaments } from "@/db/schema-league";
 import { pfadGesperrt } from "@/lib/turnier-only";
 import { createTournament, joinAsPlayer, registerTeam, setOrganizer, setRosterComplete } from "@/server/tournaments";
@@ -9,7 +9,14 @@ import { decideResult } from "@/server/results";
 import { cancelMatchTx } from "@/server/lobby";
 import { sendMatchReminders } from "@/server/scheduled";
 import { setSetting } from "@/server/settings";
+import { deliverPending, listNotifications } from "@/server/notifications";
+import { playerSchedule } from "@/server/profiles";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+
+// Versand abfangen: was wirklich per Mail und Push hinausginge
+const gesendet = vi.hoisted(() => ({ mail: [] as { to: string; text: string }[], push: [] as { url: string }[] }));
+vi.mock("@/server/providers/email", () => ({ sendEmail: async (m: { to: string; text: string }) => (gesendet.mail.push(m), { status: "sent" }) }));
+vi.mock("@/server/providers/push", () => ({ sendPush: async (_ziel: unknown, p: { url: string }) => (gesendet.push.push(p), { status: "sent" }), isPushConfigured: () => true }));
 
 // Ein ganzes Turnier in beiden Betriebsarten: Spielplan, Anstoß-Erinnerung, Ergebnis, Absage. Mitteilungen zu Turnierspielen zeigen auf /spiele/<id>; bei TURNIER_ONLY=1 zeigt KEIN Link in einen gesperrten Bereich.
 const alt = process.env.TURNIER_ONLY;
@@ -48,6 +55,9 @@ async function ablauf(name: string) {
   // Anstoß in 20 Minuten: die Erinnerung ist fällig
   await db.update(matches).set({ startsAt: new Date(Date.now() + 20 * 60_000) }).where(inArray(matches.id, ids));
   await sendMatchReminders(new Date());
+  // Spielerprofil: anstehende Spiele tragen die Spielart (davon hängt der Link ab)
+  const anstehend = (await playerSchedule(leute[1], true)).upcoming;
+  expect(anstehend.map((a) => a.kind)).toEqual(["tournament"]);
   // Absage eines einzelnen Turnierspiels (der gemeinsame Absageweg aller Spiele), danach Ergebnis im anderen Halbfinale
   await db.transaction(async (tx) => {
     const [spiel] = await tx.select().from(matches).where(eq(matches.id, ids[1]));
@@ -57,6 +67,29 @@ async function ablauf(name: string) {
   const mitteilungen = await db.select().from(notifications).where(inArray(notifications.userId, leute));
   return { ids, mitteilungen, leute };
 }
+
+describe("alte und noch nicht zugestellte Zeilen mit gesperrtem Link", () => {
+  it.each([
+    ["1", null],
+    ["0", "/lobby/00000000-0000-4000-8000-000000000001"],
+  ])("TURNIER_ONLY=%s: Liste, Push und Mail", async (flag, erwartet) => {
+    process.env.TURNIER_ONLY = flag;
+    const alt = "/lobby/00000000-0000-4000-8000-000000000001";
+    const u = await makeUser("altlink");
+    await db.insert(pushSubscriptions).values({ userId: u.id, endpoint: `https://push.example.test/${u.id}`, p256dh: "p", auth: "a" });
+    await db.insert(notifications).values({ userId: u.id, type: "system", title: "Alte Erinnerung", body: "b", url: alt }); // wie vor dem Deploy gespeichert
+    expect((await listNotifications(u.id)).map((n) => n.url)).toEqual([erwartet]);
+    gesendet.mail.length = 0;
+    gesendet.push.length = 0;
+    for (let i = 0; i < 20 && (await deliverPending(500)) > 0; i++);
+    const mail = gesendet.mail.filter((m) => m.to === u.email);
+    expect(mail).toHaveLength(1);
+    if (erwartet) expect(mail[0].text).toContain(alt);
+    else expect(mail[0].text).not.toContain("/lobby/");
+    expect(gesendet.push.map((p) => p.url)).toContain(erwartet ?? "/app");
+    if (!erwartet) expect(gesendet.push.map((p) => p.url)).not.toContain(alt);
+  });
+});
 
 describe.each(["0", "1"])("TURNIER_ONLY=%s", (flag) => {
   it("Erinnerung auf /spiele/<id>, kein Link in eine Lobby", async () => {

@@ -77,7 +77,8 @@ export async function notifyUsers(userIds: string[], input: NotificationInput, e
 
 export async function listNotifications(userId: string, limit = 50) {
   await connection();
-  return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(limit);
+  const rows = await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(limit);
+  return rows.map((r) => ({ ...r, url: offenesZiel(r.url) })); // auch ALTE Zeilen (vor dem Deploy bzw. vor TURNIER_ONLY gespeichert) führen nie in einen gesperrten Bereich
 }
 
 export async function unreadCount(userId: string): Promise<number> {
@@ -142,6 +143,7 @@ export async function deliverPending(limit = 200): Promise<number> {
   const prefs = new Map(prefRows.map((p) => [p.userId, p]));
 
   for (const n of pending) {
+    const ziel = offenesZiel(safeInternalPath(n.url, null)); // auch beim Zustellen: noch nicht zugestellte Zeilen können einen gesperrten Link tragen
     const pref = prefs.get(n.userId);
     const pushOn = pref?.push ?? true;
     const emailOn = (pref?.email ?? true) && emailsFor(n.type);
@@ -153,14 +155,14 @@ export async function deliverPending(limit = 200): Promise<number> {
       const subs = subRows.filter((s) => s.userId === n.userId);
       if (subs.length === 0) await log("push", "skipped", "Kein Gerät registriert.");
       for (const s of subs) {
-        const result = await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, { title: n.title, body: n.body, url: safeInternalPath(n.url, null) ?? "/app", tag: n.type });
+        const result = await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, { title: n.title, body: n.body, url: ziel ?? "/app", tag: n.type });
         await log("push", result.status, result.detail);
         if (result.gone) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
       }
     }
 
     if (emailOn) {
-      const link = absoluteUrl(safeInternalPath(n.url, null));
+      const link = absoluteUrl(ziel);
       const result = await sendEmail({ to: n.email, subject: n.title, text: `${n.body}\n\n${link}\n\nDu kannst Benachrichtigungen unter ${absoluteUrl("/app/einstellungen")} einstellen.` });
       await log("email", result.status, result.detail);
     }
