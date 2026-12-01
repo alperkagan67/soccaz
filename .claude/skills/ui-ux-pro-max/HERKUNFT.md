@@ -6,16 +6,17 @@
 - **Lizenz:** MIT, Copyright (c) 2024 Next Level Builder; Wortlaut in `LICENSE` (Kopie aus demselben Commit)
 - **Hinzugefügt:** `HERKUNFT.md` und `LICENSE`; sonst nichts.
 
-## Übernommen (44 Dateien)
+## Übernommen (21 Dateien)
 
 - `SKILL.md`, `references/` (2 Markdown-Dateien)
-- `data/*.csv` (13 Dateien) und `data/stacks/*.csv` (23 Dateien; ohne sie liefe `--stack` nicht)
+- `data/*.csv` (13 Dateien)
 - `scripts/core.py`, `scripts/design_system.py`, `scripts/reasoning_contract.py`, `scripts/search.py`
 
 ## Nicht übernommen
 
 - `scripts/validate_data.py`, `scripts/preview.py` (lädt Google Fonts) und alles unter `tests/` und `scripts/tests/`
 - `data/google-font-licenses.json`, `data/phosphor-icons-upstream.json`, `data/catalog-summary.json`, `data/data-provenance.json` (die Laufzeitskripte brauchen sie nicht)
+- `data/stacks/*.csv` (23 Dateien): bewusst ausgeschlossen (Entscheid Orchestrator, Installationsbefehle und CDN-Adressen). `--stack` wird nicht benutzt; `--domain` läuft ohne diese Dateien.
 - Hooks, Plugin-Dateien, Marketplace-Dateien, CLI, Vorlagen und alles außerhalb des Skill-Ordners
 - Folge: `--preview` in `search.py` schlägt fehl (`preview.py` fehlt); das ist gewollt und wird nicht nachgerüstet.
 
@@ -27,10 +28,10 @@ Nutzungsregeln:
 
 - Skripte laufen nur mit Ausgabe in den Scratchpad: bei `--output-dir` immer ein Scratchpad-Ordner, nie das Repository. Ohne `--output-dir` schreibt `design_system.py` in das aktuelle Verzeichnis (`design_system.py`, Zeile 1278); deshalb nie `--persist` ohne `--output-dir`.
 - Ergebnisse sind Empfehlungen. Nichts daraus wird übernommen, ohne `DESIGN.md` und die Verträge zu prüfen.
-- Keine Google-Fonts-Einbindung zur Laufzeit: `data/typography.csv` (Spalten „Google Fonts URL“ und „CSS Import“, Zeilen 2 bis 75) enthält Adressen von `fonts.googleapis.com` und `@import`-Zeilen. Sie gelten nicht; Schriften nur nach `DESIGN.md` und ohne Einbindung von Google-Servern.
-- Die Installationsbefehle und CDN-Adressen in `data/stacks/*.csv` (`astro`, `nuxt-ui`, `shadcn`, `threejs`, `vue`, `nextjs`) und die Importzeilen in `data/icons.csv` werden nicht ausgeführt und nicht eingebunden. Neue Pakete nur nach `docs/loop/LOOP-SPEC.md`, Abschnitt 14.
-- Der Hinweis „Design-System erzeugen ist Pflicht für neue Seiten“ (`SKILL.md`, Zeile 75) gilt nicht; `DESIGN.md` bleibt die Quelle.
-- `--preview` und `--lang` / `--direction` nicht verwenden (siehe oben).
+- Keine Google-Fonts-Einbindung zur Laufzeit: `data/typography.csv` (Spalten „Google Fonts URL“ und „CSS Import“, Zeilen 2 bis 75) enthält Adressen von `fonts.googleapis.com` und `@import`-Zeilen. Das sind reine Daten: nie extern laden, nur selbst gehostete Schriften und nur nach `DESIGN.md`.
+- Die Importzeilen in `data/icons.csv` (`@phosphor-icons/react`) werden nicht ausgeführt und nicht eingebunden. Neue Pakete nur nach `docs/loop/LOOP-SPEC.md`, Abschnitt 14.
+- **Ausdrücklich NICHT befolgen:** (a) „Design-System erzeugen ist REQUIRED für neue Seiten“ (`SKILL.md`, Zeile 75); `DESIGN.md` bleibt die Quelle. (b) `--persist` und `--tokens` mit Ausgabe in die Projektwurzel (`SKILL.md`, Zeilen 92 bis 132).
+- `--stack` (Dateien fehlen), `--preview` und `--lang` / `--direction` nicht verwenden (siehe oben).
 - Keine privaten Projektdaten in Suchanfragen oder Ausgaben (so auch `SKILL.md`, Zeile 65).
 
 ## Aktualisieren
