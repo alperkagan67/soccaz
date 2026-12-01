@@ -7,3 +7,9 @@ export function lobbyFehlerFall(f: { expired: boolean; authorize?: boolean }): L
   if (f.expired) return "abgelaufen";
   return f.authorize ? "freigabe" : "karte";
 }
+
+// Nach der Bestätigung beider Captains ist die Spielübersicht die Hauptseite. Dort gibt es keinen Zahlweg: Solange vor dem Anstoß eine gescheiterte
+// Abbuchung sichtbar ist (die eigene, oder für Captain/Veranstalter die der Mitspieler; was sichtbar ist, entscheidet card-visibility.ts), bleibt die Lobby.
+export function lobbyBleibtOffen(s: { vorAnstoss: boolean; eigenerFehler: boolean; sichtbareFehler: number }): boolean {
+  return s.vorAnstoss && (s.eigenerFehler || s.sichtbareFehler > 0);
+}
