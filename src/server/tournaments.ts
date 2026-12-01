@@ -16,6 +16,8 @@ import { audit } from "./audit";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { getSetting } from "./settings";
 import { DomainError } from "./teams";
+import { EIGENSPIEL_TEXT } from "@/lib/eigenspiel";
+import { istBefangen } from "./eigenspiel";
 import type { Tx } from "./tx";
 import { isOwner, isPlatformAdmin, type Role } from "@/lib/roles";
 import { clearTournamentCovers, getTournamentCardDisplays, tournamentAllCardsReady, tournamentCardFlowPaused, tournamentCardMode, tournamentPayBlocked, PAYMENTS_PAUSED, tournamentMissingCards, tournamentTeamCardsReady } from "./tournament-card";
@@ -627,6 +629,8 @@ export async function decideTie(userId: string, tournamentId: string, tournament
     if (!tm || tm.scoreA === null || tm.scoreA !== tm.scoreB || tm.shootoutWinner || tm.decidedBy) throw new DomainError("Hier ist kein Gleichstand offen.");
     if (!tm.stage.startsWith("ko:")) throw new DomainError("Golden Goal und Neunmeter gibt es nur in K.-o.-Spielen.");
     if (winnerTeamId !== tm.teamA && winnerTeamId !== tm.teamB) throw new DomainError("Das Team spielt in diesem Spiel nicht.");
+    // Eigenspiel-Sperre: auch Veranstalter und Plattform-Admin entscheiden nie in einem Spiel eines eigenen Teams
+    if (await istBefangen(tx, userId, t.id, [tm.teamA, tm.teamB])) throw new DomainError(EIGENSPIEL_TEXT);
     // Konsistenz (der CHECK der Datenbank kann das nicht): der Sieger hat mehr Treffer
     if (counts != null && (winnerTeamId === tm.teamA ? counts.a <= counts.b : counts.b <= counts.a)) throw new DomainError("Der Sieger muss mehr Treffer haben.");
     const set =
@@ -1046,6 +1050,8 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
   const myPlayer = viewer ? players.find((p) => p.userId === viewer.id) : undefined;
   const memberTeams = viewer ? (await db.select({ teamId: teamMembers.teamId, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.userId, viewer.id))) : [];
   const inTournament = memberTeams.some((m) => entries.some((e) => e.teamId === m.teamId));
+  // Eigenspiel-Sperre (Anzeige): Teams, zu denen die Person als Mitglied oder Turnier-Spieler gehört (gleiche Regel wie istBefangen)
+  const eigeneTeams = new Set<string>([...memberTeams.map((m) => m.teamId), ...(viewer ? players.filter((p) => p.userId === viewer.id).map((p) => p.teamId) : [])]);
   const tokenOk = tokenGueltig(t.inviteToken, token);
   // Öffentliche Turniere sieht jeder (auch ohne Konto); private nur Veranstalter/Admin, Mitglieder angemeldeter Teams und wer den Einladungslink hat. Mitmachen geht nur über den Einladungslink.
   // Privates Turnier ohne Zugang (kein Veranstalter/Admin, kein Mitglied eines angemeldeten Teams, kein gültiger Token): NICHTS (gleiche Antwort wie "gibt es nicht"), kein Zuschauer-Modus mehr.
@@ -1167,7 +1173,7 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
         }),
       })),
     },
-    stages: stages.map((stage) => ({ stage, matches: matchRows.filter((m) => m.stage === stage).map((m) => ({ ...m, court: courtOf(m.stage, m.slot)?.court ?? null, startIso: courtOf(m.stage, m.slot)?.startsAt.toISOString() ?? null, endIso: courtOf(m.stage, m.slot)?.endsAt.toISOString() ?? null, nameA: m.teamA ? nameOf.get(m.teamA) ?? "?" : null, nameB: m.teamB ? nameOf.get(m.teamB) ?? "?" : null, pendingShootout: m.scoreA !== null && m.scoreA === m.scoreB && !m.shootoutWinner && !m.decidedBy })) })),
+    stages: stages.map((stage) => ({ stage, matches: matchRows.filter((m) => m.stage === stage).map((m) => ({ ...m, court: courtOf(m.stage, m.slot)?.court ?? null, startIso: courtOf(m.stage, m.slot)?.startsAt.toISOString() ?? null, endIso: courtOf(m.stage, m.slot)?.endsAt.toISOString() ?? null, nameA: m.teamA ? nameOf.get(m.teamA) ?? "?" : null, nameB: m.teamB ? nameOf.get(m.teamB) ?? "?" : null, pendingShootout: m.scoreA !== null && m.scoreA === m.scoreB && !m.shootoutWinner && !m.decidedBy, eigenspiel: isOrganizer && [m.teamA, m.teamB].some((id) => id !== null && eigeneTeams.has(id)) })) })),
     tables: legacyTables.map((tb) => ({ ...tb, rows: tb.rows.map((r) => ({ ...r, name: nameOf.get(r.teamId) ?? "?", slug: entries.find((e) => e.teamId === r.teamId)?.slug ?? "" })) })),
     winner: t.winnerTeamId ? (nameOf.get(t.winnerTeamId) ?? null) : null,
   };
@@ -1282,6 +1288,7 @@ export async function forfeitTournamentMatch(userId: string, tournamentId: strin
   if (!t || t.status !== "running") throw new DomainError("Das Turnier läuft nicht.");
   const [user] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
   if (t.organizerId !== userId && !isPlatformAdmin(user)) throw new DomainError("Nur der Veranstalter kann ein Spiel kampflos werten.");
+  // Eigenspiel-Sperre: Kampflos läuft über decideResult, das bei eigener Beteiligung selbst abweist (results.ts)
   const homeWins = winnerTeamId === tm.teamA; // Heimteam des Spiels = teamA (createGames)
   await decideResult(userId, tm.matchId, homeWins ? 3 : 0, homeWins ? 0 : 3, "Kampflos gewertet (3:0): das andere Team tritt nicht an.");
   await audit(userId, "tournament.forfeit", "tournament", tournamentId, { after: { tournamentMatchId, matchId: tm.matchId, winnerTeamId } });
