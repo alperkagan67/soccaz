@@ -10,6 +10,7 @@ import { answerHallAction, declineHallAction } from "@/server/matchmaking-action
 import { listTournamentConfirmations, rentText } from "@/server/tournament-confirm";
 import { confirmTournamentVenueAction, declineTournamentVenueFormAction } from "@/server/tournament-confirm-actions";
 import { myPendingVenues } from "@/server/venue-approval";
+import { bereichGesperrt } from "@/server/turnier-only";
 import { requireVenueManager } from "@/server/venue-session";
 import { pendingHallInquiries } from "@/server/veto";
 import { HallDeclineForm } from "./HallDeclineForm";
@@ -24,16 +25,18 @@ export default async function HallInquiriesPage() {
   await connection(); // die Restzeit hängt an der aktuellen Zeit (Cache Components)
   const now = new Date();
   const user = await requireVenueManager("/halle");
-  const inquiries = await pendingHallInquiries(user.id);
+  // TURNIER_ONLY: Spielanfragen und Hallen-Onboarding sind gesperrt (die Aktionen prüfen das selbst). Sie werden ausgeblendet, damit die Halle nicht in eine Sackgasse klickt; die Zusage zu Turnieren bleibt.
+  const ohneSpiele = await bereichGesperrt();
+  const inquiries = ohneSpiele ? [] : await pendingHallInquiries(user.id);
   const pendingVenues = await myPendingVenues(user.id); // Hallen-Anfragen ohne Freischaltung (013 v3 AC-31)
   const confirmations = await listTournamentConfirmations(user.id); // Turniere, die auf die Zusage der Halle warten (M5-7b, namenfrei)
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-4">
-      <h1 className="text-2xl font-bold">Spielanfragen für eure Halle</h1>
+      <h1 className="text-2xl font-bold">{ohneSpiele ? "Anfragen an eure Halle" : "Spielanfragen für eure Halle"}</h1>
       {pendingVenues.map((v) => (
         <p key={v.id} className="card text-sm" data-testid={`venue-${v.status}`}>
-          <strong>{v.name}:</strong> {v.status === "requested" ? "Die Anfrage wartet auf Freischaltung. Bis dahin ist die Halle nicht sichtbar und nicht buchbar." : `Die Anfrage wurde abgelehnt: ${v.reason}. Nach einer Änderung könnt ihr sie erneut senden.`}
-          {v.status === "rejected" && (
+          <strong>{v.name}:</strong> {v.status === "requested" ? "Die Anfrage wartet auf Freischaltung. Bis dahin ist die Halle nicht sichtbar und nicht buchbar." : `Die Anfrage wurde abgelehnt: ${v.reason}.${ohneSpiele ? "" : " Nach einer Änderung könnt ihr sie erneut senden."}`}
+          {v.status === "rejected" && !ohneSpiele && (
             <>
               {" "}
               <Link href={`/halle/anfragen?erneut=${v.id}`} className="underline" data-testid="venue-resubmit">Erneut anfragen</Link>
@@ -41,49 +44,54 @@ export default async function HallInquiriesPage() {
           )}
         </p>
       ))}
-      <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätigt, wenn die Halle dann frei ist, oder lehnt ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
-      {inquiries.length === 0 ? (
-        <p className="card text-muted" data-testid="no-inquiries">Keine offenen Anfragen. Wir benachrichtigen euch, sobald ein Team eure Halle anfragt.</p>
-      ) : (
-        <ul className="space-y-3">
-          {inquiries.map((q) => {
-            const uid = `${q.matchId}-${q.venueId}`;
-            const window = replyWindow(q.deadline, now);
-            return (
-              <li key={uid} className="card space-y-2" data-testid="inquiry">
-                <h2 className="font-semibold">{q.venueName}</h2>
-                <p className="text-sm">
-                  <time dateTime={q.startsAt.toISOString()}>{formatDateTime(q.startsAt)} Uhr</time> · {q.durationMin} Minuten
-                  <span className="block text-muted">{q.home} gegen {q.away}{q.number ? ` · Spiel #${q.number}` : ""} · {q.players} Spieler</span>
-                </p>
-                {q.deadline && window.state !== "expired" && (
-                  <p className="text-sm" data-testid="inquiry-deadline">
-                    Antwort bis <time dateTime={q.deadline.toISOString()}>{formatDateTime(q.deadline)} Uhr</time>
-                    {window.remainingText ? ` (noch ${window.remainingText})` : ""}
-                    {window.state === "soon" && <strong className="ml-2 whitespace-nowrap"><span aria-hidden>⏱</span> Frist läuft bald ab</strong>}
-                    <span className="block text-xs text-muted">Stand beim Laden, der Server prüft die Frist. Ohne Antwort gilt die Halle als belegt.</span>
-                  </p>
-                )}
-                {window.state === "expired" ? (
-                  <p className="text-sm" data-testid="inquiry-expired">
-                    <span aria-hidden>■ </span>Die Antwortfrist ist abgelaufen. Die Anfrage gilt als nicht beantwortet.
-                  </p>
-                ) : (
-                  <div className="flex flex-wrap items-start gap-2">
-                    <ActionButton action={answerHallAction.bind(null, q.matchId, q.venueId, true, q.round)} label="Halle ist frei" className="btn btn-primary !min-h-11 !px-4 text-sm" />
-                    <details className="w-full" data-testid="decline">
-                      <summary className="btn btn-ghost ui-focus !min-h-11 !px-4 cursor-pointer list-none text-sm">Halle ist belegt (Grund angeben)</summary>
-                      <div className="mt-2">
-                        <HallDeclineForm action={declineHallAction.bind(null, q.matchId, q.venueId, q.round)} uid={uid} />
+      {!ohneSpiele && (
+        <>
+          <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätigt, wenn die Halle dann frei ist, oder lehnt ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
+          {inquiries.length === 0 ? (
+            <p className="card text-muted" data-testid="no-inquiries">Keine offenen Anfragen. Wir benachrichtigen euch, sobald ein Team eure Halle anfragt.</p>
+          ) : (
+            <ul className="space-y-3">
+              {inquiries.map((q) => {
+                const uid = `${q.matchId}-${q.venueId}`;
+                const window = replyWindow(q.deadline, now);
+                return (
+                  <li key={uid} className="card space-y-2" data-testid="inquiry">
+                    <h2 className="font-semibold">{q.venueName}</h2>
+                    <p className="text-sm">
+                      <time dateTime={q.startsAt.toISOString()}>{formatDateTime(q.startsAt)} Uhr</time> · {q.durationMin} Minuten
+                      <span className="block text-muted">{q.home} gegen {q.away}{q.number ? ` · Spiel #${q.number}` : ""} · {q.players} Spieler</span>
+                    </p>
+                    {q.deadline && window.state !== "expired" && (
+                      <p className="text-sm" data-testid="inquiry-deadline">
+                        Antwort bis <time dateTime={q.deadline.toISOString()}>{formatDateTime(q.deadline)} Uhr</time>
+                        {window.remainingText ? ` (noch ${window.remainingText})` : ""}
+                        {window.state === "soon" && <strong className="ml-2 whitespace-nowrap"><span aria-hidden>⏱</span> Frist läuft bald ab</strong>}
+                        <span className="block text-xs text-muted">Stand beim Laden, der Server prüft die Frist. Ohne Antwort gilt die Halle als belegt.</span>
+                      </p>
+                    )}
+                    {window.state === "expired" ? (
+                      <p className="text-sm" data-testid="inquiry-expired">
+                        <span aria-hidden>■ </span>Die Antwortfrist ist abgelaufen. Die Anfrage gilt als nicht beantwortet.
+                      </p>
+                    ) : (
+                      <div className="flex flex-wrap items-start gap-2">
+                        <ActionButton action={answerHallAction.bind(null, q.matchId, q.venueId, true, q.round)} label="Halle ist frei" className="btn btn-primary !min-h-11 !px-4 text-sm" />
+                        <details className="w-full" data-testid="decline">
+                          <summary className="btn btn-ghost ui-focus !min-h-11 !px-4 cursor-pointer list-none text-sm">Halle ist belegt (Grund angeben)</summary>
+                          <div className="mt-2">
+                            <HallDeclineForm action={declineHallAction.bind(null, q.matchId, q.venueId, q.round)} uid={uid} />
+                          </div>
+                        </details>
                       </div>
-                    </details>
-                  </div>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
       )}
+      {ohneSpiele && confirmations.length === 0 && <p className="card text-muted" data-testid="keine-zusagen">Gerade fehlt für kein Turnier die Zusage eurer Halle.</p>}
       {confirmations.length > 0 && (
         <section className="space-y-3" aria-labelledby="zusage-turniere" data-testid="tournament-confirmations">
           <h2 id="zusage-turniere" className="text-lg font-semibold">Zusage der Halle</h2>
