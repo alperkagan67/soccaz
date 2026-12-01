@@ -29,7 +29,7 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 ## 3. Dein Handy ist leer oder weg
 1. **Zweit-Handy** nehmen, auf der Seite **anmelden** (Google oder Apple, wie sonst): du bist wieder Veranstalter.
 2. **Kein Zweitgerät?** **Admin 1 anrufen:** Admin 1 hat **dieselben Rechte** (Ergebnisse, Abpfiff, Kampflos, Entscheidung) und kann das Turnier **von seinem Gerät aus** weiterführen.
-3. **Helfer:** eine eigene Helfer-Rolle gibt es **noch nicht**. Du kannst **keine** Rechte weitergeben und **niemandem dein Konto leihen** (Sicherheit). Stattdessen: **Admin 1 als Zweitgerät** (Punkt 2).
+3. **Niemandem dein Konto leihen** (Sicherheit). Ersatz ist nur ein **zweiter Plattform-Admin ohne Beteiligung** (kein Mitglied und kein Kader-Spieler eines Turnierteams); er meldet sich mit **seinem eigenen** Konto an (Pflichtpunkt vor dem Turniertag: Runbook 10b).
 4. Zwischendurch: Ergebnisse auf den Zettel.
 
 ## 4. Falsches Ergebnis eingetragen
@@ -83,7 +83,7 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 
 ## 10. Funde (Liste)
 1. **Papier-Weg:** Druckseite „Spielplan drucken“ (Option B, Entscheid t2q) ist der Hauptfallback, siehe Abschnitt 9.
-2. **Keine Helfer-Rolle:** fällt der Veranstalter aus, bleibt nur **Admin 1** (Abschnitt 3). Planung: PR 4B nach dem 12.12. bzw. nach w3.
+2. **Ausfall des Veranstalters:** Es bleiben nur Plattform-Admins (Abschnitt 3); vor dem Turniertag ist ein **zweiter Plattform-Admin ohne Beteiligung** Pflicht (Runbook 10b). Weitere Planung: nach dem 12.12.
 3. **„Endgültig“ ist ohne Rückweg:** Korrektur nur über Admin 1 (Runbook 11.1); das Notfallblatt sagt es an drei Stellen.
 4. **Telefonnummer und Erreichbarkeit von Admin 1** sind Platzhalter: der Nutzer trägt sie vor dem Druck ein.
 5. **Gilt seit #407:** Abschnitt 7 (Gleichstand-Formular) und „Keine Tore erfasst“.
