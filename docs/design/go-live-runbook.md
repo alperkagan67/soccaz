@@ -126,6 +126,7 @@ for n in POSTGRES_PASSWORD AUTH_SECRET JOB_SECRET AUTH_GOOGLE_SECRET AUTH_APPLE_
 Erwartet: je Name **verschiedene** Kurzzeichen auf Staging und socaz.de. `e3b0c442` heißt: die Zeile fehlt (bei den Pflichtwerten **STOPP**). Eine Zeile `NAME=` ohne Wert erkennt diese Prüfung nicht: beim Eintragen darauf achten.
 
 ## 3c. PFLICHT: `TURNIER_ONLY=1` auf Staging UND socaz.de
+**Was die Sperre ist:** `TURNIER_ONLY` ist eine **Anzeige- und Aktionssperre, kein Datenschutz-Schutz**; die Zugriffsregeln der Seiten gelten weiter (was eine Person sehen darf, regeln allein sie).
 **UNGETESTET (auf keinem Server ausgeführt).**
 **Vor dem Start** (in `~/soccaz`):
 ```
