@@ -252,6 +252,8 @@ Erwartet: Smoke-Test (Schritt 5) wieder grün. **Datenbankänderungen gehen nur 
 **Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET). Achtung: Ein Rückfall auf einen Stand **vor** dem Backup-Fix aktiviert damit wieder das alte Skript, das gescheiterte Dumps speichert: dann jede Sicherung prüfen (13.2).
 
 ## 9. Update im Betrieb
+**Nach jedem Update und jedem Rollback auch** `docker compose up -d --force-recreate caddy` (Staging: `sh scripts/staging-compose.sh`), sonst liest der laufende Caddy ein geändertes `Caddyfile` nicht. Näheres und Prüfpunkte: Abschnitt 14. UNGETESTET auf einem Server.
+
 **Vorprüfung vor dem Deploy der Spielplan-Änderung (Spielzeit 15 + Puffer 5):** laufende Altturniere würden einen anderen Plan anzeigen als ihre Spielzeilen. Auf dem Server (zeigt nur eine Zahl):
 ```
 docker compose exec -T db psql -U socaz -d socaz -c "select count(*) from tournaments where bracket_generated_at is not null and status in ('running', 'payment')"
@@ -616,3 +618,62 @@ Mündlich nach dem Turnier oder auf Zetteln, **freiwillig, ohne Namen**; nichts 
 3. Hast du Spielplan und Ergebnisse am Turniertag schnell gefunden?
 4. Was hat genervt oder gefehlt?
 5. Würdest du Soccaz beim nächsten Turnier wieder nutzen? (ja / eher ja / eher nein / nein)
+
+## 14. Server-Protokolle: Datenbank und Webserver gefiltert, die App NICHT
+**UNGETESTET auf einem Server** (die Prüfbefehle wurden nur lokal in Wegwerf-Containern nachgestellt). Gilt erst, wenn der Stand mit den Protokoll-Einstellungen (`docker-compose.yml`, `Caddyfile`, `Caddyfile.staging`) auf dem Server ist. Staging: immer `sh scripts/staging-compose.sh` statt `docker compose`.
+
+**ACHTUNG:** Dieser Abschnitt filtert nur die Protokolle von **`db` und `caddy`**. Die Protokolle der **`app`** können **Einladungs-Token und andere Werte** enthalten, auch im Normalbetrieb (wie viel, hängt vom Stand der App ab). `app`-Protokolle (und alles mit `docker compose logs` ohne Dienstnamen) **immer vertraulich behandeln und nie ungeprüft weitergeben**.
+
+### 14.1 Ausrollen (bis Mi 9.12., nie im Freeze)
+Beim ersten Ausrollen werden **alle Container neu erstellt, auch `db`** (kurze Unterbrechung), und **die alten Container-Protokolle gehen verloren**. Darum in dieser Reihenfolge:
+
+**1. Datenbank sichern** (Schritt 7) und den Inhalt prüfen (13.2):
+```
+docker compose exec backup sh /backup-loop.sh once
+```
+**2. Alte Protokolle sichern, nur wenn sie noch gebraucht werden** (die Datei enthält Token: vertraulich, nach Gebrauch löschen):
+```
+( umask 077; docker compose logs --no-color > ~/protokolle-vor-update.txt )
+```
+**3. Erst dann ausrollen:**
+```
+docker compose up -d --build
+docker compose up -d --force-recreate caddy
+```
+Ohne die zweite Zeile liest ein laufender Caddy ein geändertes `Caddyfile` nicht (die Datei ist einzeln eingebunden). Das gilt für jede spätere Änderung am `Caddyfile`.
+
+### 14.2 Aufbewahrung
+Docker-Protokolle je Dienst **höchstens 3 Dateien à 10 MB** (`docker-compose.yml`); ältere werden überschrieben. Das gilt für neu erstellte Container.
+
+**Was bleibt:** Eine Fehlermeldung der Datenbank kann im Einzelfall einen Wert nennen (z. B. bei falschem Datentyp: `invalid input syntax for type integer: "…"`). Die Protokolle der App selbst deckt dieser Abschnitt nicht ab (siehe ACHTUNG oben; unerwartete Datenbankfehler: 13.3). Protokolle darum nie ungeprüft weitergeben. Die Grenze ist nur eine Größe: bei wenig Verkehr bleiben alte Zeilen lange liegen.
+
+### 14.3 Prüfpunkte (nach dem Ausrollen)
+**Begrenzung:**
+```
+docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Config}}' $(docker compose ps -q)
+```
+Erwartet: in jeder Zeile `max-file:3 max-size:10m`.
+
+**Datenbank:**
+```
+docker compose exec -T db psql -U socaz -d socaz -Atc "show log_error_verbosity" -c "show log_min_error_statement"
+```
+Erwartet: zwei Zeilen, `terse` und `panic`.
+
+**Webserver** (die **laufende** Konfiguration, nicht nur die Datei):
+```
+docker compose exec -T caddy wget -qO- http://127.0.0.1:2019/config/ | grep -o '"filter":"delete"' | wc -l
+```
+Erwartet: `3`. Bei `0`: `docker compose up -d --force-recreate caddy`, erneut prüfen.
+
+**Nichts im Klartext in `db` und `caddy`** (nach etwas Betrieb; sagt **nichts** über die App):
+```
+docker compose logs db caddy | grep -cE 'DETAIL:|STATEMENT:|einladung/|/spiel/|[?&](t|code)='
+```
+Erwartet: `0`. Bei mehr: die Zeilen **nicht** weitergeben, melden.
+
+**App, nur zur Information:**
+```
+docker compose logs app | grep -cE 'einladung/[A-Za-z0-9_-]{16,}|/spiel/[A-Za-z0-9_-]{16,}|[?&](t|code)=[A-Za-z0-9_-]{16,}'
+```
+Eine Zahl über `0`: die App-Protokolle enthalten Token. `0` beweist nicht, dass sie frei davon sind (Werte stehen auch in anderer Form darin).
