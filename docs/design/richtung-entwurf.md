@@ -1,6 +1,6 @@
 # Richtungs-Entwurf: F „Spielerkarte“ mit Schritt-für-Schritt
 
-Status: **ENTWURF; die fünf Punkte unten sind entschieden.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite, die Entscheide und der Mehraufwand.
+Status: **ENTWURF; die sechs Punkte unten sind entschieden.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite, die Entscheide und der Mehraufwand.
 
 ## Grundlage
 
@@ -25,7 +25,7 @@ Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut**
 | 1 Wann | Name, Beginn, Anmeldeschluss | Anmeldeschluss 4 Tage vor Beginn, änderbar | Beginnt das Turnier in weniger als 4 Tagen, bleibt das Feld leer; dann steht darunter, was gilt. Regeln prüft der Server |
 | 2 Wo | Stadt, Partnerhalle, Spielort | Stadt aus dem Profil; Spielort bei gewählter Partnerhalle leer lassen (der Server übernimmt Name und Adresse) | Partnerhalle nur bei eingeschalteter Kartenzahlung, dann Pflicht, sobald das Turnier etwas kostet. **Zwischenstand, sichtbar ausgewiesen:** freie Plätze werden nicht geprüft |
 | 3 Teams und Spiele | Anzahl Teams, Spielzeit, Puffer | 8 Teams, 15 Minuten, Standardpuffer; Plandauer wird angezeigt | **Nur K.-o.-System**, als Angabe gezeigt, nicht als Auswahl |
-| 4 Hallenzeit | Hallenzeit, Hallenpreis pro Stunde (nur Turnier mit Preis) | Hallenzeit aus der Plandauer, auf 15 Minuten aufgerundet, mindestens 30 Minuten, änderbar; Hallenkosten werden berechnet | Server: 30 bis 720 Minuten in 15-Minuten-Schritten. Ist der Plan länger als die Hallenzeit, steht ein Hinweis da (kein Sperrgrund) |
+| 4 Hallenzeit | Hallenzeit, Hallenpreis pro Stunde (nur Turnier mit Preis) | Hallenzeit aus der Plandauer vorbelegt, auf 15 Minuten aufgerundet, mindestens 30 Minuten, änderbar. Sobald ein Preis anfällt, steht die Preisfolge direkt am Feld (Stundenpreis mal Hallenzeit = Hallenkosten) | Ist die Hallenzeit kürzer als die Plandauer, warnt die bestehende Fensterwarnung (kein Sperrgrund). Server: 30 bis 720 Minuten in 15-Minuten-Schritten |
 | 5 Prüfen | Öffentlich zeigen (ja oder nein) | Zusammenfassung mit „Ändern“ je Angabe; privat vorausgewählt | Knopf „Turnier anlegen“, danach „Link teilen“ |
 
 Ein kostenloses Turnier hat in Schritt 4 nur die Hallenzeit.
@@ -37,6 +37,7 @@ Ein kostenloses Turnier hat in Schritt 4 nur die Hallenzeit.
 3. **Höchstens drei Eingaben je Schritt.**
 4. **Zurück im Browser = ein Schritt zurück.**
 5. **Anmeldeschluss-Vorschlag auch bei Turnieren mit Preis**; die Regeln des Servers bleiben unverändert.
+6. **Hallenzeit:** aus der Plandauer vorbelegt, änderbar; Warnung, wenn sie kürzer als die Plandauer ist; Preisfolge direkt am Feld, sobald ein Preis anfällt.
 
 ## Mehraufwand für F nur auf der Musterseite
 
