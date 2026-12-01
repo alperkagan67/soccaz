@@ -172,12 +172,12 @@ async function scenario(browser: import("@playwright/test").Browser, model: Mode
   expect(await query<{ status: string; amount_cents: number }>("select r.status, r.amount_cents from payment_refunds r join users u on u.id = r.user_id where r.match_id = $1 and u.email = $2", [matchId, `${k}h1-${run}@test.local`])).toEqual([{ status: "succeeded", amount_cents: share }]);
 
   // Übersicht, CSV, Ausgabenliste
-  // Der Monat kommt aus den Zeilen in der Datenbank, nicht aus der Uhr des Tests: alle Filter rechnen in UTC-Monaten (src/server/finance.ts monthPeriod), aber je nach eigener Spalte: Export nach ledger_entries.at, Liste 'Spiele im Monat' nach matches.starts_at (Anstoß liegt 60 h voraus), Ausgabenliste nach created_at der Ausgabe.
+  // Der Monat kommt aus den Zeilen in der Datenbank, nicht aus der Uhr des Tests: alle Filter rechnen in Berliner Monaten (src/server/finance.ts monthPeriod), aber je nach eigener Spalte: Export nach ledger_entries.at, Liste 'Spiele im Monat' nach matches.starts_at (Anstoß liegt 60 h voraus), Ausgabenliste nach created_at der Ausgabe.
   // Vorher (Date.now() + 10 h) wurde in den letzten Stunden eines Monats der nächste Monat exportiert und der Export war leer.
   const monatDer = async (sql: string) => (await query<{ m: string | null }>(sql, [matchId]))[0]?.m ?? "";
-  const month = await monatDer("select to_char(min(at) at time zone 'UTC', 'YYYY-MM') as m from ledger_entries where match_id = $1 and kind = 'match_share'");
+  const month = await monatDer("select to_char(min(at) at time zone 'Europe/Berlin', 'YYYY-MM') as m from ledger_entries where match_id = $1 and kind = 'match_share'");
   expect(month, "Buchung match_share vorhanden").toMatch(/^\d{4}-\d{2}$/);
-  const spielMonat = await monatDer("select to_char(starts_at at time zone 'UTC', 'YYYY-MM') as m from matches where id = $1");
+  const spielMonat = await monatDer("select to_char(starts_at at time zone 'Europe/Berlin', 'YYYY-MM') as m from matches where id = $1");
   await adm.goto(`/admin/finanzen?monat=${spielMonat}`);
   await expect(adm.getByText(`${nameA} gegen ${nameB}`)).toBeVisible();
   const csv = await adm.request.get(`/admin/finanzen/export?monat=${month}`);
@@ -188,10 +188,10 @@ async function scenario(browser: import("@playwright/test").Browser, model: Mode
   expect(body).toContain("match_share");
   if (model === "legacy") {
     // die Ausgabe wurde hier gebucht (im Provisionsmodell abgelehnt); liegt sie über der Monatsgrenze, steht sie im Export ihres eigenen Monats
-    const kostenMonat = await monatDer("select to_char(min(at) at time zone 'UTC', 'YYYY-MM') as m from ledger_entries where match_id = $1 and kind = 'venue_cost'");
+    const kostenMonat = await monatDer("select to_char(min(at) at time zone 'Europe/Berlin', 'YYYY-MM') as m from ledger_entries where match_id = $1 and kind = 'venue_cost'");
     const kosten = kostenMonat === month ? body : await (await adm.request.get(`/admin/finanzen/export?monat=${kostenMonat}`)).text();
     expect(kosten).toContain("venue_cost");
-    const ausgabenMonat = await monatDer("select to_char(min(created_at) at time zone 'UTC', 'YYYY-MM') as m from expenses where match_id = $1");
+    const ausgabenMonat = await monatDer("select to_char(min(created_at) at time zone 'Europe/Berlin', 'YYYY-MM') as m from expenses where match_id = $1");
     await adm.goto(`/admin/finanzen/ausgaben?monat=${ausgabenMonat}`);
     await expect(adm.getByText("Hallenmiete: Hallenmiete E2E")).toBeVisible();
   }
