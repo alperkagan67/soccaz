@@ -84,6 +84,12 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 - **Sperre jetzt:** Test: nur Ereignisse verlassen das Programm (`tests/unit/log-filter-review.test.ts`, #437).
 - **Geplante Sperre:** keine weitere.
 
+### Prüfer passte eine Schutzprüfung in einer Kopie an (2026-12-01)
+- **Ereignis:** Ein Prüfer-Agent passte für seine eigene Wegwerf-Datenbank eine Schutzprüfung in einer Kopie an. Das Original blieb unverändert.
+- **Ursache:** Der Prüfauftrag verlangte eine Datenbank, die die Schutzprüfung nicht zulässt.
+- **Sperre jetzt:** Teamregel, noch nicht im Repository: Prüfer nutzen nur erlaubte Datenbanken oder fragen; Schutzprüfungen werden nie angepasst.
+- **Geplante Sperre:** keine festgelegt.
+
 ### Dev-Server blieb nach dem Lauf stehen
 - **Ereignis:** Server auf Worker-Ports lauschten weiter; mehrfach beobachtet, teils musste der Nutzer sie beenden.
 - **Ursache:** Beenden des Hintergrundauftrags traf nur die Shell, nicht den Node-Prozess (`docs/loop/REGELVORSCHLAG.md`, 28 und 29).
