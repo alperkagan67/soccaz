@@ -1,10 +1,13 @@
 # Vollständigkeits-Check (Anweisung für den Planer)
 
 **Wann:** täglich 12:00 Uhr (Europe/Berlin), bis So 13.12.
-**Auslösung:** Im Repository startet **nichts** den Planer von selbst. Der Nutzer (oder ein von ihm eingerichteter Zeitplan) gibt dem Planer um 12 Uhr den Satz: „Lies `git show origin/main:docs/loop/VOLLSTAENDIGKEIT.md` und führe es aus.“ Immer diesen Stand lesen, nie die Arbeitskopie. Fiel ein Lauf aus: nachholen, sobald es auffällt, und in der ersten Zeile „verspätet“ vermerken.
+**Auslösung:** Im Repository startet **nichts** den Planer von selbst, das ist so gewollt. Der Nutzer fügt dem Planer einmal den Satz ein: „Lies `git show origin/main:docs/loop/VOLLSTAENDIGKEIT.md`, richte die tägliche Aufgabe ein und führe den Check aus.“ Der Planer legt dann **selbst in seiner eigenen Sitzung** eine wiederkehrende Aufgabe an (`CronCreate`, Zeit `0 12 * * *` = Ortszeit des Rechners, Europe/Berlin; Inhalt: diese Anweisung aus `origin/main` neu lesen und ausführen) und nennt dem Nutzer die nächste Laufzeit. Das ist die einzige erlaubte Änderung.
+- Die Aufgabe gibt es **nur, solange diese Sitzung läuft**: nach einem Neustart den Satz erneut einfügen. Wiederkehrende Aufgaben **enden nach 30 Tagen** von selbst.
+- Sie läuft nur, wenn der Planer gerade nichts anderes tut, und kann bis zu 30 Minuten später kommen.
+- Immer den Stand aus `origin/main` lesen, nie die Arbeitskopie. Fiel ein Lauf aus: nachholen, sobald es auffällt, und in der ersten Zeile „verspätet“ vermerken.
 
 ## Grenzen
-- **Nur lesen.** Nichts ändern, nichts committen, keine PRs, Kommentare oder Merges, keine Server starten.
+- **Nur lesen.** Nichts ändern, nichts committen, keine PRs, Kommentare oder Merges, keine Server starten. (Einzige Ausnahme: die eigene tägliche Aufgabe oben.)
 - **Keine Aufgaben vergeben, keine `hc`-Aufträge senden.** Das Ergebnis geht **nur an den Nutzer**.
 - Im Hauptordner **kein `checkout`, kein `pull`**: nur `git fetch` und `git show origin/main:<Pfad>`.
 - **Keine Secrets, keine Personendaten** in der Ausgabe; **`.env*` nie lesen**.
