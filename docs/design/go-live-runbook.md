@@ -6,6 +6,8 @@ Plan: Code-Freeze Fr 27.11., Generalprobe auf Staging 30.11. bis 2.12., Go-live 
 
 **Anbieter (Nutzerentscheid 2026-11-25): Hetzner Cloud, Standort Nürnberg (NBG1), App und Postgres in Docker Compose auf einem Server; Domain `socaz.de` bleibt vorerst bei ALL-INKL (DNS dort). Hetzner-spezifische Einzelheiten (Firewall, Backups, Restore, Updates, Logs, Kosten, Domain-Umzug) stehen in Abschnitt 12.** Kein Agent bekommt Zugang: Server, Firewall, DNS und Google-Konsole richtet der Nutzer selbst ein.
 
+**Im Notfall zuerst: [`notaus.md`](notaus.md)** (Agenten stoppen, GitHub-Zugang sperren, socaz.de zurücksetzen, Erreichbarkeits-Check).
+
 Jeder Schritt: **Befehl**, dann **Erwartet**. Stimmt es nicht: **stoppen und melden**, nicht weitermachen.
 
 ## 1. Server einrichten auf Hetzner Cloud (ca. 1,5 Std., Nutzer)
@@ -235,11 +237,8 @@ Das **Apple-Client-Secret läuft ab** (Apple erlaubt höchstens 6 Monate). **Ern
 - **Zweites Ziel (Hetzner Storage Box), Server-Backup und Wiederherstellungsprobe mit Skript: Abschnitt 12.3 und 12.4.**
 
 ## 8. Rollback (zurück auf den vorigen Stand)
-```
-git checkout <vorheriger-commit>
-docker compose up -d --build
-```
-Erwartet: Smoke-Test (Schritt 5) wieder grün. **Datenbankänderungen gehen nur vorwärts:** vor jedem Update eine Sicherung ziehen (Schritt 7). Notfall Datenbank: Sicherung zurückspielen (`BETRIEB.md`, „Sicherung und Wiederherstellung“).
+Ausführlich, mit gemerktem Image und Datenbank-Fall: [`notaus.md`](notaus.md), Abschnitt 3 (die Vorbereitung dort gehört **vor jeden** Deploy).
+Erwartet: Smoke-Test (Schritt 5) wieder grün. **Datenbankänderungen gehen nur vorwärts:** vor jedem Update eine Sicherung ziehen (Schritt 7). Notfall Datenbank: **nur** nach [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md).
 **Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET). Achtung: Ein Rückfall auf einen Stand **vor** dem Backup-Fix aktiviert damit wieder das alte Skript, das gescheiterte Dumps speichert: dann jede Sicherung prüfen (13.2).
 
 ## 9. Update im Betrieb
@@ -249,7 +248,7 @@ docker compose exec -T db psql -U socaz -d socaz -c "select count(*) from tourna
 ```
 Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen oder auf Staging neu aufsetzen).
 
-`git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
+**Vor jedem Update:** die Vorbereitung aus [`notaus.md`](notaus.md), Abschnitt 3 (Stand, Image und geprüfte Sicherung merken). Dann `git switch main && git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
 
 **Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET).
 
@@ -405,7 +404,7 @@ sudo rsync -a --no-owner --no-group -e "ssh -p 23 -i /home/deploy/.ssh/storagebo
 ls -l /home/deploy/soccaz/backups | tail -4
 ```
 Erwartet: die Dateien mit ihrem alten Datum. Erlaubt die Box `mv` nicht: den Ordner mit einem SFTP-Programm umbenennen.
-3. Die gewünschte Datei in die Datenbank einspielen (`BETRIEB.md`, „Sicherung und Wiederherstellung“), **danach** Offsite-Skript und Auftrag einrichten (Block oben): es legt einen neuen `soccaz-backups` an. Den Ordner `…-alt-…` frühestens nach 14 Tagen von Hand löschen.
+3. Die gewünschte Datei in die Datenbank einspielen ([`notaus-wiederherstellen.md`](notaus-wiederherstellen.md), vorher `echo backups/<Datei> > ~/letzte-gute-sicherung`), **danach** Offsite-Skript und Auftrag einrichten (Block oben): es legt einen neuen `soccaz-backups` an. Den Ordner `…-alt-…` frühestens nach 14 Tagen von Hand löschen.
 
 **Offsite bricht wegen Box-Bestand ab** **UNGETESTET (auf keinem Server ausgeführt).** Meldung „hier fehlt sie“ oder „keine Sicherung der Box liegt hier“. Es wird dann **nichts** gelöscht, aber auch **nichts mehr gespiegelt**, und es löst sich oft nicht von selbst (z. B. wenn der Spiegel länger als die Aufbewahrung stand, oder nach dem Löschen einer lokalen Datei von Hand).
 1. Ursache ansehen:
@@ -460,14 +459,14 @@ rsync -a -e "ssh -p 23 -i ~/.ssh/storagebox_rechner_ed25519" uXXXXXX@uXXXXXX.you
 ls -1 ~/soccaz-restore | tail -4
 RESTORE_ADMIN_URL=postgres://<konto>@127.0.0.1:5432/postgres node scripts/restore-test.mjs ~/soccaz-restore/socaz-<zeit>.sql.gz
 ```
-Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen (`BETRIEB.md`, „Wiederherstellen in die echte Datenbank“).
+Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen ([`notaus-wiederherstellen.md`](notaus-wiederherstellen.md), „Neuer Server“).
 
 **Beim Neuaufbau oder Zurückspielen eines Server-Backups:** auf einem neuen Server **erst Schritt 1 bis 4**, dann die Box-Kopien holen (12.3, „Neuaufbau: Box-Kopien auf den Server holen“); den Offsite-Auftrag dort **nicht einrichten** bzw. auf einem wiederhergestellten Server **sofort entfernen**, bis die alten Kopien wieder in `~/soccaz/backups` liegen (12.3, „ACHTUNG Datenverlust“).
 
 ### 12.5 Updates, Neustart, Protokolle
 - **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
 - **System-Updates:** Sicherheitsupdates laufen automatisch (`unattended-upgrades`), ein Neustart nie von selbst. **Kernel-Updates** werden mit einem **geplanten Neustart** wirksam: den letzten Neustart **Mo 7.12.** einplanen, danach **bis 13.12. keine Neustarts außer bei Störung**.
-- **App-Update:** Abschnitt 9; vorher Server-Snapshot (Console) und eine Sicherung (`docker compose exec backup sh /backup-loop.sh once`).
+- **App-Update:** Abschnitt 9; vorher Server-Snapshot (Console) und die Vorbereitung aus `notaus.md`, Abschnitt 3.
 - **Protokolle:** `docker compose logs --tail 200 app`; live `docker compose logs -f --since 10m app`. Die Größe ist begrenzt (Schritt 1f: je 3 Dateien à 10 MB). **Platte prüfen:** `df -h /` (Warnung ab 80 %), `docker system df`. Fehler und Erreichbarkeit: `SENTRY_DSN` und optional Uptime Kuma (`BETRIEB.md`, Überwachung).
 
 ### 12.6 Domain-Umzug (Empfehlung: erst nach dem 12.12.)
