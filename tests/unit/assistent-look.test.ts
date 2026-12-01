@@ -93,15 +93,18 @@ describe("Look der Musterseite: nur die Musterseite ist betroffen", () => {
   }
   it("es gibt Regeln", () => expect(selektoren.length).toBeGreaterThan(40));
   it("jeder Selektor steht unter .assistent-look, .ak-… oder dem Marker des fokussierten Layouts", () => {
-    const fremd = selektoren.filter((s) => !/^(\.assistent-look|\.ak-|body:has\(\[data-fokus-layout\]\)|body\[data-fokus-layout\])/.test(s));
+    const fremd = selektoren.filter((s) => !/^(\.assistent-look|\.ak-|body:has\(\[data-fokus-layout\]|body\[data-fokus-layout\])/.test(s));
     expect(fremd).toEqual([]);
   });
   it("kein Selektor trifft :root, html oder die Klassen der laufenden App (.btn, .card, .field, .label)", () => {
     for (const s of selektoren) expect(s, s).not.toMatch(/(^|[\s>+~])(:root|html|\.btn|\.card|\.field|\.label)(?![\w-])/);
   });
   it("das Ausblenden von Kopf, Fuß und Navigation hängt am Marker data-fokus-layout und nimmt die Elemente mit display: none aus Tab-Reihenfolge und Zugänglichkeitsbaum", () => {
-    expect(nurRegeln).toMatch(/body:has\(\[data-fokus-layout\]\) > header,[\s\S]*?body:has\(\[data-fokus-layout\]\) > footer,[\s\S]*?body:has\(\[data-fokus-layout\]\) > nav,[\s\S]*?\{ display: none; \}/);
-    expect(nurRegeln).not.toMatch(/visibility:s*hidden/); // nichts nur optisch verstecken (Tab-Falle)
+    // nur solange ein Abschnitt OHNE data-fokus-ende im Dokument steht (Next hält die vorherige Seite versteckt: sonst bliebe die neue Seite leer)
+    expect(nurRegeln).toMatch(/> header,[\s\S]*?> footer,[\s\S]*?> nav,[\s\S]*?\{ display: none; \}/);
+    expect(nurRegeln).toContain(':not([data-fokus-ende]):not([style*="display: none"])'); // ein versteckt gehaltener alter Abschnitt zählt nicht
+    expect(nurRegeln).not.toMatch(/visibility:\s*hidden/); // nichts nur optisch verstecken (Tab-Falle)
+    expect(readFileSync(path.join(root, "src/components/ui/Assistent.tsx"), "utf8")).toContain('setAttribute("data-fokus-ende", "")');
   });
   it("globals.css der laufenden App bleibt unberührt: dort steht nichts vom Look", () => {
     const globals = readFileSync(path.join(root, "src/app/globals.css"), "utf8");
@@ -146,7 +149,7 @@ describe("Look der Musterseite: Bewegung und Tippflächen", () => {
     expect(nurRegeln).toMatch(/\.assistent-look :focus-visible \{ outline: 3px solid var\(--focus\)/);
     // ohne Umriss nur die Eingabe (die Kachel zeigt den Fokus per :focus-within) und die Überschrift (nur programmatisch fokussiert)
     const ohne = [...nurRegeln.matchAll(/([^{}]+)\{[^{}]*outline:\s*none[^{}]*\}/g)].map((m) => m[1].trim());
-    expect(ohne.sort()).toEqual([".ak-eingabe", ".ak-titel"]);
+    expect(ohne.sort()).toEqual([".ak-eingabe", ".ak-titel", ".assistent-look .ak-eingabe:focus-visible"]);
     expect(nurRegeln).toMatch(/\.ak-feld-kachel:focus-within \{ border-color: var\(--focus\)/);
   });
 });

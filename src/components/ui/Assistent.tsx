@@ -114,11 +114,19 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     infosRef.current = infos; // vor den Effekten unten, damit Lesen und Schreiben des Entwurfs die aktuellen Schritte kennen
   }, [infos]);
   // Rückfall für Browser ohne :has(): Kopf, Fuß und Navigation weg über ein Attribut am body (nur solange der Assistent steht)
+  // Wichtig: Next hält die vorherige Seite beim Wegnavigieren versteckt im Dokument (Activity); die Effekt-Aufräumung läuft dann trotzdem. Darum trägt der Abschnitt ein
+  // Ende-Zeichen (`data-fokus-ende`), und das CSS blendet Kopf, Fuß und Navigation nur aus, solange ein Abschnitt OHNE dieses Zeichen im Dokument steht.
+  const lookRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (!look) return;
+    const abschnitt = lookRef.current;
+    abschnitt?.removeAttribute("data-fokus-ende");
     document.body.setAttribute("data-fokus-layout", "");
-    return () => document.body.removeAttribute("data-fokus-layout");
-  }, [look]);
+    return () => {
+      abschnitt?.setAttribute("data-fokus-ende", "");
+      document.body.removeAttribute("data-fokus-layout");
+    };
+  }, [look, fertig]);
   const key = entwurfSchluessel(id);
   const anzahl = schritte.length;
   const aktuell = schritte[Math.min(z.schritt, anzahl - 1)];
@@ -270,7 +278,7 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
 
   if (fertig && look) {
     return (
-      <section aria-labelledby={`${uid}-titel`} className={`assistent-look ${klasse}`} data-fokus-layout>
+      <section aria-labelledby={`${uid}-titel`} ref={lookRef} className={`assistent-look ${klasse}`} data-fokus-layout>
         <div className="ak-spalte ak-buehne">
           <h2 id={`${uid}-titel`} className="ak-titel">
             {titel}
@@ -298,7 +306,7 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
 
   if (look) {
     return (
-      <section aria-labelledby={`${uid}-titel`} className={`assistent-look ${klasse}`} data-fokus-layout data-testid="assistent" data-schritt={z.schritt + 1}>
+      <section aria-labelledby={`${uid}-titel`} ref={lookRef} className={`assistent-look ${klasse}`} data-fokus-layout data-testid="assistent" data-schritt={z.schritt + 1}>
         <div className="ak-kopf">
           <div className="ak-spalte ak-weit">
             <div className="ak-kopfzeile">
@@ -312,9 +320,9 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
                 </Link>
               )}
             </div>
-            <p id={`${uid}-titel`} className="sr-only">
+            <h1 id={`${uid}-titel`} className="sr-only" data-testid="assistent-titel">
               {titel}
-            </p>
+            </h1>
             <ol aria-label={t("ui.assistent.steps")} className="ak-fortschritt">
               {schritte.map((s, i) => {
                 const status = schrittStatus(z, i);

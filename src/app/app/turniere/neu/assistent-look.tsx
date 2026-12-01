@@ -3,7 +3,7 @@
 // Bausteine für den Look der Musterseite „Turnier anlegen“ (Klassen in assistent-look.css, nur unter .assistent-look).
 // Auswahl als große Karten (native Radiofelder, per Tastatur und Screenreader wie gewohnt), Eingaben als Kacheln, Zähler, Schalter.
 // Alles Darstellung; Werte, Regeln und Prüfung bleiben im Assistenten und in src/lib/turnier-assistent.ts.
-import { cloneElement, isValidElement, useId, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { cloneElement, isValidElement, useId, useState, type CSSProperties, type ReactElement, type ReactNode } from "react";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 
 const svg = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false } as const;
@@ -280,5 +280,23 @@ export function Tage({ ab, anzahl = 14, wert, onWaehle }: { ab: string; anzahl?:
         })}
       </div>
     </fieldset>
+  );
+}
+
+/** Die ISO-Tage der Tageskarten (gleiche Rechnung wie `Tage`), damit andere Teile wissen, ob ein Tag eine Karte hat. */
+export function tageAb(ab: string, anzahl = 14): string[] {
+  const start = new Date(`${ab}T12:00:00Z`);
+  return Array.from({ length: anzahl }, (_, i) => new Date(start.getTime() + i * 86_400_000).toISOString().slice(0, 10));
+}
+
+/** Zeigt die Kinder erst auf Wunsch (Knopf), sofort wenn `offen` (z. B. bei Fehler oder einem Wert außerhalb der Schnellwahl). */
+export function AufWunsch({ offen, knopf, children }: { offen: boolean; knopf: string; children: ReactNode }) {
+  const [auf, setAuf] = useState(false);
+  if (offen && !auf) setAuf(true); // einmal offen (Fehler, eigener Wert), bleibt es offen: nichts klappt unter den Fingern zu
+  if (offen || auf) return <>{children}</>;
+  return (
+    <button type="button" className="ak-btn ak-btn-leise ak-btn-klein ak-mehr" aria-expanded="false" onClick={() => setAuf(true)}>
+      {knopf}
+    </button>
   );
 }

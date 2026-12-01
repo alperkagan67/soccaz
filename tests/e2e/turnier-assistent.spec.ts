@@ -104,6 +104,8 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
 
   // Teamzahl nur als Karten 4, 6, 8, 12, 16; Pfeiltasten wählen
   await expect(page.getByTestId("assistent-ueberschrift")).toHaveText("Wie viele Teams?");
+  // Seitenüberschrift (h1) bleibt im Zugänglichkeitsbaum, auch wenn der Rest der Seite ausgeblendet ist
+  await expect(page.getByRole("heading", { level: 1, name: /Turnier anlegen/ })).toHaveCount(1);
   await expect(page.locator("[data-testid^=teams-]")).toHaveCount(5);
   await expect(karte(page, /^8 Teams/)).toBeChecked();
   await karte(page, /^8 Teams/).focus();
@@ -146,18 +148,23 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   for (let i = 0; i < 4; i++) await clickReady(page.getByRole("button", { name: "Wie lange braucht ihr die Halle?: mehr" }));
   await expect(zeit).toContainText("2 Std.");
   await expect(page.getByTestId("kosten-hinweis")).toContainText("160,00");
-  await expect(page.getByTestId("zeit-zwischenstand")).toContainText("bestehende Buchungen der Halle werden noch nicht berücksichtigt");
+  await expect(page.getByTestId("zeit-zwischenstand")).toContainText("bestehende Buchungen der Halle werden hier noch nicht berücksichtigt");
   expect(await assistent(page).innerText(), "im Zwischenstand wird nichts als frei oder verfügbar bezeichnet").not.toMatch(/\bfrei(e|en|er)?\b|verfügbar/i);
+  // native Datums- und Zeitfelder erst auf Wunsch: zuerst nur Tageskarten und Uhrzeit-Pillen
+  await expect(page.locator('input[name="datum"]')).toHaveCount(0);
+  await expect(page.locator('input[name="uhrzeit"]')).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Anderes Datum wählen" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Andere Startzeit wählen" })).toBeVisible();
   await weiter(page); // ohne Tag und Zeit geht es nicht weiter
   await schritt(page, 4);
-  await expect(page.getByTestId("error-datum")).toBeVisible();
+  await expect(page.getByTestId("error-datum")).toBeVisible(); // bei einem Fehler öffnen sich die Felder von selbst
   await schauen(page, testInfo, "4-zeit-fehler");
   await page.locator('input[name="datum-schnell"]').nth(9).check(); // eine Tageskarte
-  await expect(page.getByLabel("Anderer Tag")).toHaveValue(/^\d{4}-\d{2}-\d{2}$/);
-  await page.getByLabel("Anderer Tag").fill(tag(20));
+  await expect(page.locator('input[name="datum-schnell"]:checked')).toHaveCount(1);
+  await page.locator('input[name="datum"]').fill(tag(20));
   await expect(page.locator('input[name="datum-schnell"]:checked')).toHaveCount(0); // 20 Tage liegen außerhalb der Karten
   await page.getByRole("radio", { name: "10:00" }).check();
-  await expect(page.getByLabel("Startzeit")).toHaveValue("10:00");
+  await expect(page.locator('input[name="uhrzeit"]')).toHaveValue("10:00");
   await schauen(page, testInfo, "4-zeit");
   await weiter(page);
 
@@ -178,7 +185,7 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   // Zurück im Browser = ein Schritt zurück, die Eingaben bleiben
   await page.goBack();
   await schritt(page, 4);
-  await expect(page.getByLabel("Startzeit")).toHaveValue("10:00");
+  await expect(page.getByRole("radio", { name: "10:00" })).toBeChecked();
   await expect(page).toHaveURL(/\/app\/turniere\/neu$/);
   await weiter(page);
   await schritt(page, 5);
@@ -217,6 +224,8 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await page.waitForURL(/\/turniere\/[0-9a-f-]{36}$/, { timeout: 90_000 });
   const [t] = await query<{ venue_id: string; hourly_cents: number; total_cents: number; city: string }>("select venue_id, hourly_cents, total_cents, city from tournaments where organizer_id = $1", [id]);
   expect(t).toMatchObject({ venue_id: halleIds[0], hourly_cents: 8000, total_cents: 16000, city: STADT });
+  await expect(page.getByText(`Assistent-Cup ${run}`).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   await bild(page, "6-angelegt");
   // Schrift und Bilder kommen vom eigenen Server: keine Anfrage an Google (Netzwerk-Beleg)
   expect(anfragen.filter((u) => /google/i.test(new URL(u).hostname)), "keine Anfrage an Google").toEqual([]);

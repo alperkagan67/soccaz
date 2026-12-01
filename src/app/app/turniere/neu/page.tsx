@@ -30,10 +30,9 @@ export default async function NewTournamentPage() {
   // Neue Seite als Assistent (Schalter turnier_assistent_enabled, Standard AUS): ohne ihn bleibt alles wie bisher
   const assistent = allowed && (await assistentAn()) ? { ...(await hallenFuerAssistent()), kartenzahlung: await cardPaymentsEnabled() } : null;
   if (assistent) {
-    // Fokussiertes Layout: der Assistent bringt Kopf, Fortschritt und Abbrechen selbst mit; die Seitenüberschrift bleibt für Screenreader
+    // Fokussiertes Layout: der Assistent bringt Seitenüberschrift (h1), Fortschritt und Abbrechen selbst mit; Kopf, Fuß und Navigation der App fehlen hier
     return (
       <>
-        <h1 className="sr-only">Turnier anlegen</h1>
         <TurnierAssistent
           min={min}
           defaultCity={user.city}

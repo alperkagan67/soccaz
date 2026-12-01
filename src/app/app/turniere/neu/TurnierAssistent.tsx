@@ -35,7 +35,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis
 import { CITIES } from "@/lib/validation";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
-import { FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, Zaehler } from "./assistent-look";
+import { AufWunsch, FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, Zaehler } from "./assistent-look";
 
 // Zweite Schrift nur für die Musterseite: Zahlen und Überschriften (Barlow Condensed 700 und 800, Latin, SIL Open Font License 1.1, Lizenztext in ./fonts/OFL.txt).
 // Aus dem Repository selbst gehostet (next/font/local): kein Abruf bei Build oder Laufzeit, keine Anfrage an Google.
@@ -133,7 +133,17 @@ function StadtSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
       raster="ak-raster-staedte"
       kartenKlasse="ak-stadtkarte"
       fehler={p.fehler.city}
-      optionen={CITIES.map((c) => ({ value: c, children: <span>{c}</span> }))}
+      optionen={CITIES.map((c) => ({
+        value: c,
+        children: (
+          <>
+            <span className="ak-initial" aria-hidden>
+              {c.startsWith("Andere") ? "+" : c[0]}
+            </span>
+            <span>{c}</span>
+          </>
+        ),
+      }))}
     />
   );
 }
@@ -231,6 +241,7 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
   const plan = planDauer(p.werte);
   const minuten = hallenzeit(p.werte);
   const { overMinutes } = planFits({ totalMinutes: plan }, minuten);
+  const tageKarten = tageAb(a.min.slice(0, 10));
   return (
     <>
       <div className="space-y-3">
@@ -257,16 +268,20 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
       )}
       <div className="space-y-3">
         <Tage ab={a.min.slice(0, 10)} wert={p.werte.datum} onWaehle={(tag) => p.setze("datum", tag)} />
-        <Kachel name="datum" label="Anderer Tag" required error={p.fehler.datum}>
-          <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
-        </Kachel>
-        <Kachel name="uhrzeit" label="Startzeit" required error={p.fehler.uhrzeit}>
-          <input type="time" step={900} {...p.feld("uhrzeit")} />
-        </Kachel>
+        <AufWunsch offen={Boolean(p.fehler.datum) || (Boolean(p.werte.datum) && !tageKarten.includes(p.werte.datum))} knopf="Anderes Datum wählen">
+          <Kachel name="datum" label="Tag" required error={p.fehler.datum}>
+            <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
+          </Kachel>
+        </AufWunsch>
         <Pillen name="uhrzeit-schnell" legend="Beliebte Startzeiten" wert={p.werte.uhrzeit} optionen={SCHNELLE_UHRZEITEN} onWaehle={(w) => p.setze("uhrzeit", w)} />
+        <AufWunsch offen={Boolean(p.fehler.uhrzeit) || (Boolean(p.werte.uhrzeit) && !SCHNELLE_UHRZEITEN.includes(p.werte.uhrzeit))} knopf="Andere Startzeit wählen">
+          <Kachel name="uhrzeit" label="Startzeit" required error={p.fehler.uhrzeit}>
+            <input type="time" step={900} {...p.feld("uhrzeit")} />
+          </Kachel>
+        </AufWunsch>
       </div>
       <Hinweis art="leise" data-testid="zeit-zwischenstand">
-        Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt, und die Halle ist damit nicht gebucht. Bitte kläre die Zeit mit der Halle, bevor du das Turnier anlegst.
+        Hinweis: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden hier noch nicht berücksichtigt, und die Halle ist damit nicht gebucht. Bitte kläre die Zeit mit der Halle, bevor du das Turnier anlegst.
       </Hinweis>
     </>
   );
