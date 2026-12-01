@@ -1,5 +1,6 @@
 // Turnier 12.12.: Betriebsart TURNIER_ONLY. Ausdrückliches Opt-in (Umgebungsvariable TURNIER_ONLY=1), Standard AUS überall (auch in Produktion, auch in der CI).
 // Eine Quelle für "welche Pfade sind gesperrt": Navigation, Seitensperre (layout), Live-Kanäle, sitemap und Prüfskripte lesen diese Liste. Offen bleiben Turniere, Teams, Profil, Anmeldung, Hilfe, Rechtliches, Einladungen zu Team/Turnier und die Admin-Bereiche (Plattform-Admin darf alles).
+// Ausnahme: die Seite /halle öffnet für Konten mit Hallenzugang (halleGesperrt, Zusage zu Turnieren); in der Liste unten bleibt sie, damit Navigation und Sitemap sie nicht anbieten.
 // Server-Aktionen der gesperrten Module prüfen unabhängig davon (src/server/turnier-only.ts): die Oberfläche allein ist kein Schutz.
 
 /** Sync-Variante für Stellen, die den Nutzer schon haben (Navigation, Fußzeile): Betriebsart an und kein Plattform-Admin. */

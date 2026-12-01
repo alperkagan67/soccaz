@@ -176,6 +176,40 @@ Die Stufe ist ein **Chip** mit Wort und Rahmen (`rim`) in der Stufenfarbe; sie s
 - Abstände aus der vorhandenen 4er-Skala `--space-*`; Blockabstand mindestens 16 px (Handy) und 24 px (Desktop). Touch-Ziele 44 px bleiben.
 - Radien: Feld 10 px, Karte 16 px.
 
+### Schritt für Schritt (Regel R1, ENTWURF)
+
+Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufnahme in `docs/ux/struktur.md`): **R1 Schritt für Schritt** (ein geführter Assistent statt langer Formulare) und **R2 Erstnutzer-Test** (verständlich beim ersten Mal; auf jeder Seite ein klarer nächster Schritt, keine Sackgassen). Grundlage im Vertrag: 013 Version 3, Abschnitt 4 (Baustein `Assistent`). Begründung und Entscheide: `docs/design/richtung-entwurf.md`. Die Farben kommen aus den Tokens der Richtung F. Solange `globals.css` noch nicht umgestellt ist, gelten die F-Werte **nur lokal auf der Musterseite hinter ihrem Schalter** (dieselben Variablennamen, auf den Seitenbereich begrenzt); die laufende App bleibt unverändert.
+
+**Ruhige Abläufe.** In den Eingabeschritten gibt es keinen Glow und keine Kartenform. Nur die Zusammenfassung bzw. das Veröffentlichen darf die Anmutung der Spielerkarte zeigen (Silhouette mit Kerbe, Leuchtfarbe als Akzent).
+
+**Fokus.** Auf der Musterseite zeigt der Fokusring `--focus`, auch bei Feldern, lokal auf ihren Bereich begrenzt. Außerhalb gilt weiter der Bestand (siehe „Fokus und Tastatur“).
+
+**Die Ein-Gedanke-Regel.** Ein Ablauf mit mehr als einer Entscheidung ist ein `Assistent`: je Bildschirm eine Frage mit höchstens drei Eingaben. Was das System weiß oder berechnen kann, wird nicht abgefragt, sondern vorbelegt und änderbar angezeigt. **Bestandsausnahme:** Im Hallen-Onboarding (Vertrag 013 AC-25) haben Schritt 1 und 2 je vier Eingaben; sie werden beim Umbau dieses Ablaufs nachgearbeitet.
+
+**Ausgenommen:** eine einzelne Handlung, Filter und Suche, Bestätigung von Unumkehrbarem (dafür `ConfirmDialog`).
+
+**Aufbau eines Schritts** (zuerst für 390 px entworfen, Seitenbreite schmal 720 px):
+
+1. Name des Ablaufs (klein, `muted`).
+2. Fortschritt als Text „Schritt n von m“ und als Liste; erledigt = Häkchen, aktuell = fett, offen = Zahl, jeder Zustand zusätzlich als Wort für Screenreader. Am Handy ist nur der aktuelle Schritttitel sichtbar.
+3. Überschrift des Schritts (die Frage), optional ein Satz Erklärung.
+4. Die Felder, untereinander, jedes mit Beschriftung; Fehler am Feld.
+5. Knopfzeile: „Zurück“ ruhig, „Weiter“ als **einzige** Hauptaktion in der Leuchtfarbe, beide mindestens 44 px.
+
+**Zurück im Browser** geht genau einen Schritt zurück, nicht aus dem Ablauf; Eingaben bleiben erhalten.
+
+**Vorschläge statt leerer Felder.** Der Anmeldeschluss wird auch bei Turnieren mit Preis vorgeschlagen, passend zu den Regeln des Servers; die Regeln selbst bleiben unverändert.
+
+**Abschluss.** Der letzte Schritt ist eine Zusammenfassung; jede Angabe lässt sich von dort ändern. Der Knopf benennt die Wirkung („Turnier anlegen“, nicht „Fertig“). Danach folgt genau ein nächster Schritt (zum Beispiel „Link teilen“).
+
+**Zustände.** Bis der Baustein im Browser aktiv ist, sind Felder und Knöpfe gesperrt. Ein Serverfehler springt zum Schritt mit dem betroffenen Feld. Eingaben bleiben beim Neuladen erhalten (nur in der Browser-Sitzung); sensible Werte werden nie gespeichert.
+
+**Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts.
+
+**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wo“: „Zwischenstand: Freie Plätze werden noch nicht geprüft. Kläre den Termin mit der Halle.“
+
+**Heute noch nicht im Baustein** (`src/components/ui/Assistent.tsx`): bedingte Schritte, Vorbelegung aus Serverdaten zwischen Schritten, „Ändern“ aus der Zusammenfassung, Zurück-Taste des Browsers als Schritt zurück.
+
 ## Bestand bis M2c: Richtung E „Trikot“ (wird mit M2c ersetzt)
 
 > Dieser Abschnitt beschreibt, was heute in `src/app/globals.css` steht. Neutrale Töne und Orange werden durch Richtung F ersetzt; **Teamfarben, Lobby-Feld, Ausnahmen von AC-14, Status, Fokus und Abstände bleiben** (siehe Vertrag 013 Version 3, Abschnitt 2).

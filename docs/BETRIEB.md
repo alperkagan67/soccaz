@@ -28,7 +28,7 @@ Neu abrufen: `node scripts/fetch-venues-osm.mjs` (braucht Internet, dauert eine 
 
 ## Überwachung
 
-- **Fehler:** Sentry (`SENTRY_DSN` in der `.env`).
+- **Fehler:** Containerprotokoll; Sentry (`SENTRY_DSN` in der `.env`) erst nach Entscheidung des Nutzers (**PAUSE**, `design/go-live-runbook.md`, Abschnitt 13.3).
 - **Erreichbarkeit:** Uptime Kuma als optionaler Dienst: `docker compose --profile monitoring up -d`. Er lauscht nur auf dem Server (Port 3001) und ist per SSH-Tunnel erreichbar: `ssh -L 3001:127.0.0.1:3001 <server>`. Beim ersten Öffnen Konto anlegen, dann einen HTTP-Monitor auf `https://<domain>/api/health` (Antwort `{"status":"ok"}`) und Benachrichtigung per E-Mail oder Telegram einrichten.
 - **Geschäftszahlen** (Spiele, Umsatz, Guthaben, Auszahlungen) stehen im Admin-Bereich unter Finanzen. Prometheus und Grafana sind bewusst nicht dabei: Sie lohnen sich erst, wenn mehrere Server laufen.
 
@@ -59,20 +59,29 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 ## Update
 
+**PAUSE: ab Do 10.12. bis nach dem Turnier kein Update** (`design/go-live-runbook.md`, Abschnitt 13.1).
+
+**Auf Staging:** in den Befehlen unten `sh scripts/staging-compose.sh` statt `docker compose` tippen (sonst läuft die Seite ohne Zugangsschutz, noindex und Banner).
+
+**Vor jedem Update** die Vorbereitung aus [`design/notaus.md`](design/notaus.md), Abschnitt 3, dann:
+
 ```
-git pull
-docker compose up -d --build
+git switch main && git pull && docker compose up -d --build
+docker compose up -d --force-recreate caddy
+docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
 
-Rückgängig: `git checkout <vorheriger-commit>` und erneut `docker compose up -d --build`. Datenbankänderungen sind nur vorwärts, deshalb vorher sichern.
+Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
+
+Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
 ## Sicherung und Wiederherstellung
 
 - Täglich 03:30 UTC erzeugt der Dienst `backup` eine Sicherung in `./backups` (14 Tage Aufbewahrung).
 - Sofort sichern: `docker compose exec backup sh /backup-loop.sh once`
 - **Monatlich testen:** `sh scripts/restore-test.sh` stellt die neueste Sicherung in einer Wegwerf-Datenbank wieder her und zählt Tabellen und Nutzer. Eine Sicherung ohne diesen Test gilt nicht als Sicherung.
-- Sicherungen zusätzlich außerhalb des Servers ablegen (z. B. Hetzner Storage Box per `rsync` oder `rclone`).
-- Wiederherstellen in die echte Datenbank: `gunzip -c backups/socaz-….sql.gz | docker compose exec -T db psql -U socaz -d socaz`
+- Sicherungen zusätzlich außerhalb des Servers ablegen (Hetzner Storage Box). **Dafür nur das Skript aus `design/go-live-runbook.md`, Abschnitt 12.3, benutzen:** es löscht und überschreibt dort nie, lässt unfertige Dateien aus und legt bei Abbruch keine halbe Datei unter dem Zielnamen ab. Eigene Varianten (anderes Werkzeug, andere Schalter, **nie** `--delete` oder `rclone sync`) sind nicht geprüft.
+- Wiederherstellen in die echte Datenbank: **nach [`design/notaus-wiederherstellen.md`](design/notaus-wiederherstellen.md)** (Sicherung prüfen, App stoppen, leere Datenbank, dann einspielen). Nie in die laufende, bestehende Datenbank einspielen.
 
 ### Restore-Probe (Go-live-Prüfpunkt E8): `scripts/restore-test.mjs`
 
@@ -88,7 +97,7 @@ Prüft, dass aus einer Sicherung ein **konsistenter** Stand entsteht (nicht nur,
 | Stufe | Werkzeug | Einrichtung |
 |---|---|---|
 | Sofort | Uptime Kuma | eigener Container, Monitor auf `/api/health`, Benachrichtigung aufs Handy |
-| Sofort | Fehlerprotokoll | `SENTRY_DSN` in `.env` setzen; ohne Wert gehen Fehler nur ins Containerprotokoll (`docker compose logs app`) |
+| Sofort | Fehlerprotokoll | Containerprotokoll (`docker compose logs app`). Sentry (`SENTRY_DSN`) **PAUSE**: erst einschalten, wenn der Nutzer entschieden hat (`design/go-live-runbook.md`, Abschnitt 13.3) |
 | Bei echten Nutzern | Plausible | datenschutzfreundliche Statistik |
 | Vor dem Geld-System | Prometheus und Grafana | Serverwerte, Alarme |
 
@@ -169,7 +178,7 @@ docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
 - **Nachrücker: Alter und Einrichtung (R-T183):** Kandidaten der Warteliste brauchen `onboarded_at` UND `age_confirmed_at` (Alterspruefung beim Onboarding, `MIN_AGE`) zusätzlich zum Beitritts-Gate. Plattform-Mitarbeiter (`ensureStaffOnboarded`: Admin, Finanzen, Buchung, Moderation) bekommen `onboarded_at` ohne Alterspruefung, haben aber kein `age_confirmed_at` und spielen nicht mit; sie sind nie Nachrücker. Der Nachrücker rückt in das Team des ersetzten Platzes (`slot_team_id`, Heim oder Auswärts); die neutrale Nachricht „Kader geändert“ geht an die Captains genau dieses Teams.
 - **Konto-Löschung bei laufender Abbuchung (DSGVO Art. 17):** Hat ein offenes Spiel (`lobby`/`confirmed`) des Nutzers Abbuchungszeilen, lehnt `deleteAccount` ab ("Bitte wende dich an den Support; die Löschung wird nach Klärung der Abbuchung durchgeführt"). Die Zeilen bleiben bis M3 offen, das Spiel wird nie automatisch abgesagt; die Löschung läuft deshalb **manuell über den Support**, sobald die Abbuchung geklärt ist (Zeilen terminal oder erstattet). Zahlungsnachweise (Belege, Hauptbuch, Abbuchungszeilen) bleiben nach Handels- und Steuerrecht aufbewahrt, die Löschung anonymisiert nur personenbezogene Angaben (Frist: unverzüglich nach Klärung, spätestens innerhalb eines Monats). Nur relevant, solange `card_payments_enabled` AN ist; der Schalter geht in Produktion erst nach M3/M4 an.
 - **Bekannter Rest-Zyklus (sehr eng):** `mergeTeams` sperrt Team -> Spiele, `deleteAccount` Spiel -> Team (archiviert das Team, wenn der Löschende dessen einziger Admin ohne Mitglieder ist). Treffen beide im selben Moment dasselbe Team, bricht Postgres eine der Transaktionen ab (Deadlock-Erkennung); nichts wird beschädigt, die Aktion lässt sich wiederholen.
-- `PAYMENTS_FAKE` darf in Staging und Produktion nie gesetzt sein (nur Tests/CI). In Produktion mit `PAYMENTS_FAKE=1` bricht die Kartenzahlung mit einem harten Fehler ab. Ohne Stripe-Schlüssel und ohne `PAYMENTS_FAKE` ist die Kartenzahlung ausgeschaltet (Webhook antwortet 503).
+- `PAYMENTS_FAKE` darf in Staging und Produktion nie gesetzt sein (nur Tests/CI). Mit `PAYMENTS_FAKE=1` in Produktion oder Staging antwortet die **ganze App** auf jede Anfrage mit 500, der Prozess beendet sich aber nicht: `docker compose ps` zeigt `Up`, nach etwa 2 Minuten `(unhealthy)`, ohne automatischen Neustart; die Meldung steht im Log (Prüfung: Runbook Schritt 3 und 4). Ohne Stripe-Schlüssel und ohne `PAYMENTS_FAKE` ist die Kartenzahlung ausgeschaltet (Webhook antwortet 503).
 
 Hinweise: Das Buchungsjournal ist unveränderlich (Datenbank-Trigger). Korrekturen sind Gegenbuchungen. Die Zahlungsgebühr wird beim Verbuchen **geschätzt** (Einstellung oben); die echten Gebühren stehen im Stripe-Dashboard und sollten monatlich abgeglichen werden.
 
@@ -227,6 +236,8 @@ Spalten: **P AUS** = Zahlungen AUS (Gratis) | **K AN** = Zahlungen AN + Karte AN
 - **Automatisierte Tests starten und enden im Standard AUS/AUS:** jede Integrationsdatei setzt vor dem Start beide Schalter zurück (`tests/integration/setup.ts`), das Aufräumen (`tests/cleanup.ts`, auch nach den E2E-Tests) setzt beide zurück, und der E2E-`globalSetup` (`tests/e2e/global-setup.ts`) setzt sie vor den Specs zurück (nur lokale Datenbank). Folge: nach einem Testlauf steht die lokale Datenbank wieder auf AUS/AUS; wer weiter von Hand im Kartenmodell arbeiten will, führt `node --env-file=.env.local scripts/seed-demo.mjs` erneut aus (idempotent) oder schaltet auf der Admin-Seite um. Specs und Tests, die das Kartenmodell brauchen, setzen ihre Schalter pro Test selbst und stellen sie zurück (Regel 23).
 
 ### Lokale Entwicklung mit Stripe-Testmodus (Kurzfassung)
+
+Der vollständige Abnahmelauf (Befehle, Testkarten, Prüfliste) steht in `docs/design/stripe-testlauf.md`; die Testdaten legt `node --env-file=.env.local scripts/seed-stripe-test.mjs` an (gleicher Schutz wie die anderen Seeds, spricht nicht mit Stripe).
 
 Die Einzelheiten stehen oben; hier die Reihenfolge für Worker-Worktrees. Nur Namen, nie Werte.
 
