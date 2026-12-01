@@ -103,6 +103,19 @@ describe("Betreiber-Ansichten Buchungen und Durchlaufgeld (AC-5)", () => {
     expect(bad.monat).toBeNull();
   });
 
+  it("Zusage offen nur, solange das Turnier noch bevorsteht (abgesagt, laufend, beendet: keine Anfrage)", async () => {
+    const v = await venue();
+    const op = await makeUser("repz");
+    await grantVenueAccess(v.id, op.id);
+    const org = await makeUser("reporgz");
+    for (const status of ["registration", "payment", "running", "finished", "cancelled"] as const) {
+      await db.insert(tournaments).values({ organizerId: org.id, name: `E2E Rep Stand ${status}`, city: "Reportort", startsOn: "2027-03-27", format: "knockout", maxTeams: 4, venueId: v.id, status });
+    }
+    const r = await listVenueBookings(op.id, { now: NOW });
+    const stand = Object.fromEntries(r.rows.map((x) => [x.status, x.hall]));
+    expect(stand).toEqual({ registration: "offen", payment: "offen", running: "keine-anfrage", finished: "keine-anfrage", cancelled: "keine-anfrage" });
+  });
+
   it("Turnier: nur Turniername, Teamzahl, Termin; kein Veranstalter; Stand offen (Zusage schreibt Beweisprotokoll, dann nicht löschbar); Entzug wirkt sofort", async () => {
     const v = await venue();
     const op = await makeUser("rept");

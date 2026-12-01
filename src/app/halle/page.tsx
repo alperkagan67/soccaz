@@ -16,7 +16,7 @@ import { AntwortRahmen, FreiKnopf, ZusageDialog } from "./Antwort";
 import { HallDeclineForm } from "./HallDeclineForm";
 import { HalleUebersicht } from "./HalleUebersicht";
 
-export const metadata: Metadata = { title: "Hallen-Anfragen", robots: { index: false } };
+export const metadata: Metadata = { title: "Meine Halle", robots: { index: false } };
 
 /**
  * Für Hallenbetreiber: Welche Teams wollen zu welchem Termin in meine Halle? Frei = bestätigen, belegt = ablehnen (mit Grund).
@@ -36,7 +36,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
   const [buchungen, auszahlungen] = await Promise.all([listVenueBookings(user.id, { monat, now }), listVenuePayouts(user.id, { monat, now })]); // 011 AC-5, nur eigene Hallen
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-4">
-      <h1 className="text-2xl font-bold">{ohneSpiele ? "Anfragen an eure Halle" : "Spielanfragen für eure Halle"}</h1>
+      <h1 className="text-2xl font-bold">Meine Halle</h1>
       <AntwortRahmen>
       {pendingVenues.map((v) => (
         <p key={v.id} className="card text-sm" data-testid={`venue-${v.status}`}>
