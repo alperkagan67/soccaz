@@ -84,7 +84,7 @@
  PHASE 3  Council       nur bei teuren Entscheidungen → docs/decisions/
  PHASE 4  Zerlegung     Task Manager: Tasks, Dateizuordnung, Worktrees
  PHASE 5  Umsetzung     Writer-Worker: Plan → TDD → /goal
- PHASE 6  Review        anderer Worker: Vertrag, Code, Security, Tests
+ PHASE 6  Review        frischer Prüfer: Vertrag, Code, Security, Tests
  PHASE 7  Integration   Task Manager: Rebase, CI grün, PR mit Belegen
  PHASE 8  Merge         siehe CLAUDE.md, Merge-Regel
  PHASE 9  Retro         Lehren → CLAUDE.md / AGENTS-SETUP.md / Tests
@@ -136,7 +136,7 @@
 - **Superpowers-Abgrenzung:** Worker nutzen `writing-plans`, `test-driven-development`, `verification-before-completion`, `systematic-debugging`. Sie nutzen **nicht** `brainstorming` (der Vertrag existiert schon), **nicht** `using-git-worktrees` (Worktrees verwaltet der Task Manager) und **nicht** `subagent-driven-development` (Parallelisierung macht Herdr). Die genauen Skill-Namen nach der Installation per `/skills` prüfen und hier korrigieren. Superpowers lädt sich beim Sessionstart automatisch; der Worker-Prompt muss die Abgrenzung deshalb ausdrücklich nennen.
 
 ### Phase 6 – Review
-- **Wer:** Ein **anderer** Worker als der Writer (frischer Kontext)
+- **Wer:** Ein **frischer Prüfer** (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle)
 - **Prüft in dieser Reihenfolge:**
   1. Jedes Kriterium des Tasks: Gibt es einen Test, und ist er grün?
   2. Nichts außerhalb des Task-Umfangs geändert?
@@ -179,7 +179,7 @@
 **Done (Task ist fertig):**
 - [ ] Alle ACs des Tasks durch grüne Tests belegt
 - [ ] `typecheck`, `lint`, `test` grün, Belege im Bericht
-- [ ] Review durch anderen Worker: `REVIEW-OK`
+- [ ] Review durch frischen Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle): `REVIEW-OK`
 - [ ] Keine Änderungen außerhalb des Umfangs
 - [ ] Bei Bugfix: Regressionstest vorhanden
 
@@ -315,7 +315,7 @@ Architekt: …  Skeptiker: …  Pareto: …
 
 ### 7.3 Task-Eintrag (in `TASKS.md`)
 ```markdown
-## T<NN> – <Titel>   [offen | in Arbeit (worker-N) | Review (worker-M) | fertig | blockiert]
+## T<NN> – <Titel>   [offen | in Arbeit (worker-N) | Review (worker-M oder Subagent) | fertig | blockiert]
 Vertrag: docs/contracts/<NNN>.md   ACs: AC-1, AC-2
 Branch/Worktree: feat/<…>  →  ../worktrees/feat-<…>   Port: 310N   DB: soccaz_wN
 Dateien: …

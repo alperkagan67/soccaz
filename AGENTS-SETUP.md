@@ -75,7 +75,7 @@ Deine Rolle:
 - Worker melden sich bei dir zurück. Prüfe das Ergebnis kurz, aktualisiere TASKS.md, gib den nächsten Task.
 - Ist ein Auftrag komplett, meldest du dem Orchestrator mit hc send <ORCH-ID> "...".
 - Du schreibst selbst keinen Feature-Code.
-- Code-Änderungen laufen über eigenen Branch + Pull Request auf main (nie direkt auf main); Tests führt ein anderer Worker aus als der Ersteller; Merge siehe CLAUDE.md, Merge-Regel.
+- Code-Änderungen laufen über eigenen Branch + Pull Request auf main (nie direkt auf main); Tests führt ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle) aus; Merge siehe CLAUDE.md, Merge-Regel.
 - Arbeite nach Abschnitt 3a (Worktrees) und nach docs/loop/LOOP-SPEC.md (Zerlegung, Integration, Retro); Meldungsformate siehe Abschnitt 3b.
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (nächster Backlog-Eintrag ohne offene Produktfrage, lokale Vorbereitung, Plan oder Doku); Herzschlag-Prompt: docs/loop/HERZSCHLAG.md.
 - Merge-Ablauf, Belegpflicht für Merge-/Schließmeldungen und Dependabot-Regeln: CLAUDE.md, Merge-Regel (nicht hier kopieren).
@@ -114,7 +114,7 @@ Deine Rolle:
 - Wer arbeitet, wartet nicht untätig, sondern meldet früh (NEEDS-USER nach spätestens 15 Minuten Blockade, Abschnitt 3b).
 ```
 
-**Reviewer-Hinweis (gilt für jeden Worker, der einen Task als Reviewer bekommt):** Reviewer ist immer ein anderer Worker als der Writer. Er prüft in der Reihenfolge der Spec (Phase 6): Kriterien und Tests, Umfang, Code-Review (Subagent `code-reviewer`), bei Auth/Zahlung/Eingaben/Datenzugriff zusätzlich Security-Review (Subagent `security-reviewer`), dann typecheck, lint, npm test und die betroffenen E2E-Tests. Gemeldet werden nur Funde zu Korrektheit, Sicherheit oder Vertragskriterien. Ergebnis: `REVIEW-OK` oder `REVIEW-CHANGES` (max. 2 Runden, danach Eskalation an den Orchestrator).
+**Reviewer-Hinweis (gilt für jeden, der einen Task als Reviewer bekommt):** Reviewer ist immer ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle). Er prüft in der Reihenfolge der Spec (Phase 6): Kriterien und Tests, Umfang, Code-Review (Subagent `code-reviewer`), bei Auth/Zahlung/Eingaben/Datenzugriff zusätzlich Security-Review (Subagent `security-reviewer`), dann typecheck, lint, npm test und die betroffenen E2E-Tests. Gemeldet werden nur Funde zu Korrektheit, Sicherheit oder Vertragskriterien. Ergebnis: `REVIEW-OK` oder `REVIEW-CHANGES` (max. 2 Runden, danach Eskalation an den Orchestrator).
 
 **Zusatz zum Prompt (nicht Teil des Originaltexts):**
 
@@ -147,7 +147,7 @@ Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `doc
 - TASKS.md liegt in SoccaV2/ (Repo-Root), ist per .gitignore nicht versioniert und wird vom Task Manager lokal gepflegt, ohne Branch/PR (einzige Ausnahme von der Branch+PR-Regel).
 - Jeder Task enthält Ziel, betroffene Dateien, Fertig-Kriterium.
 - Der Task Manager schreibt selbst keinen Feature-Code.
-- Änderungen am Code laufen immer über einen eigenen Branch und einen Pull Request auf main (nie direkt auf main). Tests (typecheck, lint, npm test) führt ein anderer Worker aus als der, der die Änderung gebaut hat. Merge: siehe CLAUDE.md, Merge-Regel. Der Nutzer gibt nur Verträge mit Produktentscheidung frei (G1).
+- Änderungen am Code laufen immer über einen eigenen Branch und einen Pull Request auf main (nie direkt auf main). Tests (typecheck, lint, npm test) führt ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle) aus. Merge: siehe CLAUDE.md, Merge-Regel. Der Nutzer gibt nur Verträge mit Produktentscheidung frei (G1).
 
 ## 3a. Arbeitsweise: Git-Worktrees
 
@@ -163,14 +163,14 @@ Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `doc
 - Nach dem Merge räumt der Task Manager den Worktree auf: `git worktree remove <pfad>` (und lokalen Branch löschen, nur den selbst angelegten). Aufräumen erst nach geprüftem Merge, siehe CLAUDE.md, Merge-Regel.
 - Entfernt wird mit `git worktree remove`, **nicht** mit `worktree.mjs remove`: Letzteres bricht bei ungetrackten Dateien ab und löscht die geteilte Worker-DB (`soccaz_wN`). Vorher den Dev-Server des Worktrees beenden (sonst bleibt der Ordner halb zurück). Erst entfernen, wenn der Worker den Worktree mit der DONE-Zeile „Worktree frei“ freigegeben hat; seine `.env.local` liegt nur dort und ist nicht kopierbar (Anlass: entfernter Worktree, den der Worker für den Folge-Branch brauchte). Ging sie verloren: neu anlegen mit `create <branch> <worker> --base <ref> --no-seed`.
 - Lässt sich der PR-Text mit `gh pr edit` nicht ändern, wird er per `gh api -X PATCH repos/<owner>/<repo>/pulls/<nr> -F body=@datei` gesetzt (Datei statt Inline-Text, kein Quoting).
-- Weiterhin: Branch + PR, Tests durch anderen Worker als Ersteller, Merge siehe CLAUDE.md, Merge-Regel.
+- Weiterhin: Branch + PR, Tests durch einen frischen Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle), Merge siehe CLAUDE.md, Merge-Regel.
 
 ## 3b. Kommunikationsformat (`hc send`, Spec Abschnitt 8)
 
 Kurze, feste Formate halten die Kontexte schlank. Details und Beispiele: docs/loop/LOOP-SPEC.md.
 
 - `TASK <Tnn> | ACs | WT | PORT | DB | DONE-Checks | Details: TASKS.md#Tnn` (Task Manager an Worker)
-- `REVIEW <Tnn> | Branch | Vertrag: <Pfad>` (Task Manager an Reviewer-Worker)
+- `REVIEW <Tnn> | Branch | Vertrag: <Pfad>` (Task Manager an den Prüfer)
 - `DONE <id> | Belege: Befehl + Ergebnis | Dateien | Commit <hash>` (Worker an Task Manager)
 - `BLOCKED <id> | Grund | braucht: TM / Orchestrator / Nutzer`
 - `REVIEW-OK <id>` oder `REVIEW-CHANGES <id> | 1) … 2) …` (Reviewer)

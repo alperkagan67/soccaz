@@ -25,7 +25,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 ## Konventionen
 
 - Änderungen nur über eigenen Branch + Pull Request, nie direkt auf `main`. Merge siehe Abschnitt „Merge-Regel“.
-- Tests führt ein anderer Worker aus als der Ersteller (Writer ≠ Reviewer).
+- Tests führt ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle) aus (Writer ≠ Reviewer).
 - Commit-Autor ist die GitHub-noreply-Adresse (`user.email` repo-lokal, auch in jedem Worktree prüfen).
 - Jeder Commit endet mit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
 - Pro Task nur die genannten Dateien ändern; nichts löschen, verschieben oder überschreiben, was nicht im Task steht.
