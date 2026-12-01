@@ -12,8 +12,12 @@ Die Dateien sind **Checklisten**, keine Anweisungen an Agenten. Es gelten weiter
 
 Bekannte Stellen, die hier **nicht** gelten:
 
-- `rules/codeguard-0-logging.md` und `rules/codeguard-0-session-management-and-cookies.md`: IP-Adresse, Browserkennung oder Fingerabdruck protokollieren bzw. speichern widerspricht unserem Datenschutz-Stand.
-- `rules/codeguard-0-authorization-access-control.md`: „403“ als Antwort; hier gilt die neutrale Seite ohne Auskunft, ob etwas existiert.
+- `rules/codeguard-0-logging.md`, `rules/codeguard-0-session-management-and-cookies.md` und `rules/codeguard-0-authentication-mfa.md` (Zeilen 55, 76, 92: IP-Reputation, Geo-Velocity, Fingerabdruck-Hash, Auswertung von IP-Adressen und Geräten): IP-Adressen im Anwendungscode speichern, protokollieren oder auswerten und Browser-Fingerabdrücke widerspricht unserem Datenschutz-Stand (`docs/recht/datenliste.md`, Abschnitt 10). Die Browserkennung speichern wir nur für Web-Push (`push_subscriptions.user_agent`, Datenliste).
+- `rules/codeguard-0-authorization-access-control.md`: „403“ als Antwort ist nicht der Regelfall; hier gilt die neutrale Seite ohne Auskunft, ob etwas existiert. Wo ein Vertrag 403 vorsieht (Verträge 009 und 011), gilt der Vertrag.
+- `SKILL.md`: „Sicherheitskommentare in den Code schreiben“ ist keine Vorgabe; Kommentare folgen dem Stil des umgebenden Codes.
+- `rules/codeguard-0-devops-ci-cd-containers.md` und `rules/codeguard-0-iac-security.md`: signierte Commits und Backups in mehreren Regionen sind nicht eingeführt (kosten Aufwand bzw. Geld, Entscheidung des Nutzers).
+- Mehrfaktor-Anmeldung und Abmeldung nach Untätigkeit (`rules/codeguard-0-authentication-mfa.md`, `rules/codeguard-0-session-management-and-cookies.md`) sind Produktentscheidungen, keine Pflicht aus diesem Skill.
+- TLS: 1.2 bleibt neben 1.3 erlaubt; „nur TLS 1.3“ (`rules/codeguard-1-crypto-algorithms.md`) gilt hier nicht.
 - Hinweise auf Scans, `npm audit`, weitere Werkzeuge oder CI-Gates: nichts davon wird ohne Entscheidung des Nutzers eingeführt.
 - `rules/codeguard-1-crypto-algorithms.md`, Abschnitt „Broccoli Project Specific Requirements“: gehört zu einem fremden Projekt.
 - Pflichtsätze wie „erkläre immer, welche Regel angewendet wurde“: es gilt unsere Kürze.
