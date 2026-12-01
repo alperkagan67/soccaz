@@ -78,6 +78,8 @@ test("Wartende hinterlegen ihre Karte in der Lobby, vor und nach der Bestätigun
   // vor der Bestätigung: Karte hinterlegen, der Platz wird bereit
   await karteHinterlegen(frueh.page);
   await slow(frueh.page.getByTestId("card-ready-text")).toContainText("nachrücken");
+  await expect(frueh.page.getByTestId("card-ready-text")).toContainText("ohne weitere Bestätigung");
+  await expect(frueh.page.getByTestId("card-costs")).not.toContainText("zur Frist von deiner Karte");
   expect(await platz(matchId, await idOf(frueh.key))).toMatchObject({ team_id: null, card_status: "card_ready" });
 
   // echte Bestätigung beider Teams durch den Veranstalter
