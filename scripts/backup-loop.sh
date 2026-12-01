@@ -18,7 +18,7 @@ select json_build_object('format', 1, 'at', to_char(now() at time zone 'utc', 'Y
 SQL
 )"
 
-# Zwischendateien des laufenden Dumps: auch bei Abbruch (Signal, Container-Stopp) weg; ein Manifest ohne Sicherung ebenso
+# Zwischendateien des laufenden Dumps: weg auch beim Abbruch per Signal (HUP, INT, TERM); ein Manifest ohne Sicherung ebenso. Bei SIGKILL (auch nach Ablauf der Frist beim Container-Stopp) läuft kein trap: Reste entfernt dann der nächste Lauf.
 raw="" tmp="" out="" manifest=""
 aufraeumen() {
   if [ -n "$manifest" ]; then

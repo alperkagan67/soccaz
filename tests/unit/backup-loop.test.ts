@@ -131,10 +131,13 @@ exit 1`).rest).toEqual([]);
   });
 
   it.skipIf(process.platform === "win32")("Rechte: Rohdump nur fuer den Besitzer, die fertige Sicherung bleibt fuer den Spiegel-Auftrag lesbar", () => {
-    const r = lauf(`stat -L -c 'rechte=%a' /proc/$$/fd/1 >&2
+    // fd 3 = Kopie der Dump-Ausgabe: /proc/$$/fd/1 traefe in dash die umgelenkte Fehlerausgabe (unter Node ein Socket, 777) statt der Datei
+    const r = lauf(`exec 3>&1
+stat -L -c 'rechte=%a %F' /proc/self/fd/3 >&2
+exec 3>&-
 ${KOMPLETT}`);
     expect(r.code, r.out).toBe(0);
-    expect(r.out).toContain("rechte=600");
+    expect(r.out).toContain("rechte=600 regular"); // die Datei selbst, nicht eine Pipe
     const dump = r.files.find((f) => f.endsWith(".sql.gz"))!;
     expect(statSync(path.join(r.backups, dump)).mode & 0o044).toBe(0o044);
   });
