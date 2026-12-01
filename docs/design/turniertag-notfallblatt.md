@@ -8,7 +8,10 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 
 **Telefon Admin 2 (ohne Teambezug):** [PLATZHALTER: Name und Nummer des zweiten Plattform-Admins, vor dem 12.12. eintragen] · **Erreichbar am Turniertag von:** [PLATZHALTER: Uhrzeit]
 
+**Schon beim Anlegen des Turniers (nicht erst am Vorabend):** **ohne Partnerhalle** (Feld „Partnerhalle“ leer lassen; bei ausgeschaltetem Kartenschalter erscheint es nicht), Halle nur als Text unter **„Spielort“**. Direkt danach muss auf der Turnierseite **„kostenlos“** stehen; sonst **„Turnier absagen“** und neu anlegen (vorher Admin 1 fragen: die Zahlungsschalter müssen AUS sein).
+
 ## 0. Am Vorabend (10 Minuten)
+- **Benachrichtigungen erscheinen nur in der App** (keine Mail, kein Push): **Spielzeiten und Aufrufe** gibst du über **WhatsApp** und den **Aushang** (Druckseite, unten) bekannt.
 - [ ] **Spielplan sichern:** Turnierseite öffnen, den Spielplan (Bracket und „Spielplan“) mit **Screenshots** als Reserve speichern. **Hauptweg:** im Veranstalterkasten **„Spielplan drucken“** (Druckseite mit der Tabelle aller Spiele zum Ausfüllen, Querformat, siehe Abschnitt 9) und **am Vorabend ausdrucken** oder als PDF speichern.
 - [ ] **Zweitgerät:** Zweites Handy (oder Tablet) mit **deinem Google- oder Apple-Konto** einmal angemeldet, Turnierseite als Lesezeichen. **Powerbank** und Ladekabel einpacken.
 - [ ] **Entscheider ohne Teambezug prüfen:** gibt es mindestens **einen Plattform-Admin, der zu keinem Team im Turnier gehört** (weder Mitglied noch Spieler), den du am Spieltag erreichst? Spielst du selbst in einem Team mit: ohne diesen Admin bleibt ein Spiel deines Teams **hängen**.
@@ -47,6 +50,8 @@ Stand: 2026-11-25 · Verfasser: worker-4 · Status: **Entwurf zur Abnahme** · F
 **Unentschieden im Spiel deines eigenen Teams:** für Golden Goal oder Neunmeter braucht es einen **Plattform-Admin ohne Beteiligung** an beiden Teams: **Admin 1** bzw., wenn er beteiligt oder nicht erreichbar ist, **Admin 2**.
 
 ## 5. Ein Team fehlt (Kampflos oder entfernen)
+- **Unbekanntes Team angemeldet:** der **Veranstalter** entfernt es **vor dem Spielplan**: Turnierseite, beim Team **„Team entfernen“** → Rückfrage bestätigen. Sind alle Plätze belegt und alle Teams vollzählig, entsteht der Spielplan **sofort**: also gleich prüfen.
+- **Eine Person soll raus oder ist im falschen Team:** auf der **Turnierseite** beim Team **„Entfernen“** (Captain oder Veranstalter; Austritt aus dem Team reicht nicht). Nur **bis der Spielplan steht**; in ein anderes Team nur **bis zum Anmeldeschluss**. Danach drückt der Captain erneut **„Team ist vollzählig“** (nur mit mindestens 4). **Nach dem Anmeldeschluss rückt niemand nach:** fiele das Team unter 4, **vorher den Veranstalter fragen**, sonst ist es nicht dabei.
 - **Vor dem Start** (Anmeldung noch offen): in der Turnierseite beim Team **„Team entfernen“**; mit weniger Teams: **„Anmeldung schließen und mit den N bereiten Teams starten“** (ab 4 bereiten Teams, siehe Abschnitt 8).
 - **Spiel läuft schon, ein Team ist nicht da:** im **Bracket** beim Spiel **„Kampflos werten“** aufklappen → **„<Team> gewinnt kampflos (3:0)“** antippen → Rückfrage bestätigen. **Ergebnis 3:0**, das andere Team rückt weiter. **Erst 5 Minuten warten** und beide Captains anrufen oder suchen.
 - **Nach dem Start** gibt es **keine Abmeldung** mehr: für **spätere** Spiele des Teams jeweils **„Kampflos werten“**; bereits gespielte Spiele bleiben stehen. **Kampflos ist endgültig, kein Zurück** (siehe Abschnitt 4).

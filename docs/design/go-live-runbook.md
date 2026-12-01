@@ -6,6 +6,8 @@ Plan: Code-Freeze Fr 27.11., Generalprobe auf Staging 30.11. bis 2.12., Go-live 
 
 **Anbieter (Nutzerentscheid 2026-11-25): Hetzner Cloud, Standort Nürnberg (NBG1), App und Postgres in Docker Compose auf einem Server; Domain `socaz.de` bleibt vorerst bei ALL-INKL (DNS dort). Hetzner-spezifische Einzelheiten (Firewall, Backups, Restore, Updates, Logs, Kosten, Domain-Umzug) stehen in Abschnitt 12.** Kein Agent bekommt Zugang: Server, Firewall, DNS und Google-Konsole richtet der Nutzer selbst ein.
 
+**Im Notfall zuerst: [`notaus.md`](notaus.md)** (Agenten stoppen, GitHub-Zugang sperren, socaz.de zurücksetzen, Erreichbarkeits-Check).
+
 Jeder Schritt: **Befehl**, dann **Erwartet**. Stimmt es nicht: **stoppen und melden**, nicht weitermachen.
 
 ## 1. Server einrichten auf Hetzner Cloud (ca. 1,5 Std., Nutzer)
@@ -64,7 +66,7 @@ cp .env.example .env && chmod 600 .env && nano .env
 Erwartet: letzte Zeile ist der **abgestimmte Stand** (Nummer nennt der Task Manager). **Hinweis:** Eine eigene Produktionsvorlage (`.env.production.example`, wie sie `BETRIEB.md` nennt) liegt **nicht** im Repository; `.env.example` ist die einzige Vorlage und enthält Entwicklungswerte. Ersetzen Sie **jeden** Wert durch einen Produktionswert und ergänzen Sie fehlende Namen aus der Tabelle als Zeile `NAME=Wert`; Zeilen, die Sie nicht einordnen können, vor dem Start melden (nicht stehen lassen). In `.env` nur auf dem Server eintragen (Namen):
 | Name | Wert |
 |---|---|
-| `POSTGRES_PASSWORD` | langes Zufallspasswort |
+| `POSTGRES_PASSWORD` | neu erzeugt, siehe 3b |
 | `APP_URL` | `https://socaz.de` |
 | `SITE_ADDRESS` | `socaz.de` (ohne `https://`) |
 | `AUTH_SECRET` | `openssl rand -base64 32` (je Umgebung ein eigener) |
@@ -72,7 +74,7 @@ Erwartet: letzte Zeile ist der **abgestimmte Stand** (Nummer nennt der Task Mana
 | `APPLE_LOGIN_ENABLED` | `1` nur, wenn die Apple-Anmeldung eingerichtet ist (Nutzerentscheid: **Google und Apple**); sonst nicht setzen, dann gilt **nur Google** (Rückfall) |
 | `JOB_SECRET` | Zufallswert |
 | `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | Impressum (Rechtstexte sind Entwürfe, Anwaltsprüfung) |
-| **`TURNIER_ONLY`** | **`1` (Pflicht in Produktion):** nur Turniere; die übrigen Bereiche (Spiele, Suche, Hallen, Rangliste, Ligen u. a.) zeigen „Kommt bald“, ihre Live-Kanäle antworten 403. `0` = ausdrücklich alles offen. **Ohne die Variable** bleibt alles offen und die App schreibt beim Start diese Warnung ins Log: `[start] WARNUNG: TURNIER_ONLY ist in Produktion nicht gesetzt (1 = nur Turniere, 0 = alles offen). Pflichtvariable im Betriebsablauf.` Plattform-Admins sehen immer alles (Betrieb, Prüfung). |
+| **`TURNIER_ONLY`** | **`1` (Pflicht auf Staging UND Produktion, Prüfung 3c):** nur Turniere; die übrigen Bereiche (Spiele, Suche, Hallen, Rangliste, Ligen u. a.) zeigen „Kommt bald“, ihre Live-Kanäle antworten 403. `0` = ausdrücklich alles offen. **Ohne die Variable** bleibt alles offen und die App schreibt beim Start diese Warnung ins Log: `[start] WARNUNG: TURNIER_ONLY ist in Produktion nicht gesetzt (1 = nur Turniere, 0 = alles offen). Pflichtvariable im Betriebsablauf.` Plattform-Admins sehen immer alles (Betrieb, Prüfung). |
 | `STRIPE_*`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | **leer lassen**: Zahlungen sind aus. Kein `PAYMENTS_FAKE`. |
 Prüfen, ohne Werte zu zeigen:
 ```
@@ -85,7 +87,12 @@ Erwartet: `1` und `0`. (`.env` nie ausgeben oder verschicken.)
 ```
 docker compose exec -T app sh -c 'test -z "$PAYMENTS_FAKE" && echo OK || echo STOPP'
 ```
-Erwartet: `OK`. `STOPP` = Variable aus `.env` und aus Compose-Dateien entfernen, neu starten, erneut prüfen. Die Anwendung selbst **startet in Produktion nicht**, wenn `PAYMENTS_FAKE=1` gesetzt ist (Startsperre; Meldung im Log `PAYMENTS_FAKE=1 ist in Produktion verboten`). Das gilt auch für Staging.
+Erwartet: `OK`. `STOPP` = Variable aus `.env` und aus Compose-Dateien entfernen, neu starten, erneut prüfen. **Was die Startsperre wirklich tut** (auf Staging genauso): mit `PAYMENTS_FAKE=1` beendet sich die App **nicht**. Der Prozess läuft weiter und beantwortet **jede** Anfrage mit 500 (hinter dem Staging-Zugangsschutz kommt ohne Zugangsdaten vorher 401); die Meldung steht im Log, mit gesetztem `SENTRY_DSN` zusätzlich in Sentry (sie endet mit „Start verweigert“, trotzdem läuft der Container). `docker compose up -d` meldet dabei keinen Fehler, `docker compose ps` zeigt `app` als `Up`, nach etwa 2 Minuten als `(unhealthy)`. Docker startet einen `unhealthy` Container **nicht** neu, und Caddy leitet weiter an ihn. Deshalb nach jedem Start prüfen (Schritt 4):
+```
+docker compose ps app
+docker compose logs app | grep -c "PAYMENTS_FAKE=1 ist in Produktion verboten"
+```
+Erwartet: `app` ist `(healthy)` (`health: starting` = noch warten und wiederholen; `Up` allein genügt nicht) und `0`. Sonst **STOPP** wie oben.
 
 ## 3a. Umgebungsmarke (NUR Staging, einmalig)
 Nur auf dem **Staging**-Server, nach dem ersten Start (Schritt 4), **einmal** (der Staging-Seed in Schritt 10 läuft ohne diese Marke nie):
@@ -94,6 +101,55 @@ sh scripts/staging-compose.sh exec -T db psql -U socaz -d socaz -c "insert into 
 sh scripts/staging-compose.sh exec -T db psql -U socaz -d socaz -c "select key, value from settings where key = 'environment'"
 ```
 Erwartet: `INSERT 0 1`, dann eine Zeile `environment | "staging"`. **Auf Produktion wird diese Marke nie gesetzt**; dort muss die zweite Abfrage **0 Zeilen** liefern (Prüfpunkt im Go-live).
+
+## 3b. PFLICHT: alle Geheimnisse je Server NEU erzeugen
+**UNGETESTET (auf keinem Server ausgeführt).**
+Gilt für **Staging und socaz.de**. Jeder Wert wird **neu für diesen Server** erzeugt, **nie** aus der lokalen `.env.local` oder einer Entwicklungsvorlage übernommen und **nie** von Staging nach socaz.de kopiert. Werte stehen nur in der `.env` des Servers (und im Passwortspeicher des Nutzers).
+| Name | Woher (je Umgebung ein eigener Wert) |
+|---|---|
+| `POSTGRES_PASSWORD` | auf dem Server: `openssl rand -hex 32` (hex, weil der Wert in eine Verbindungsadresse eingesetzt wird; Zeichen wie `/` oder `@` zerbrechen sie). Wirkt **nur beim ersten Start** mit leerer Datenbank: also **vor** Schritt 4 setzen |
+| `AUTH_SECRET` | auf dem Server: `openssl rand -base64 32` |
+| `JOB_SECRET` | auf dem Server: `openssl rand -hex 32` |
+| `STAGING_BASIC_AUTH_USER`, `STAGING_BASIC_AUTH_HASH` (nur Staging) | eigenes, neues Passwort; Hash auf dem Server: `docker run --rm -it caddy:2-alpine caddy hash-password` (Eingabe verdeckt), Hash in einfachen Anführungszeichen in die `.env` |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | in der Google-Konsole **je Umgebung ein eigener OAuth-Client** (`google-anmeldung-anleitung.md`, Schritt 6) |
+| `AUTH_APPLE_ID`, `AUTH_APPLE_SECRET` | Ausnahme: `AUTH_APPLE_ID` (Services ID) ist für beide Umgebungen **gleich**; das Secret wird mit `scripts/apple-client-secret.mjs` **auf dem eigenen Rechner** erzeugt (der private Apple-Schlüssel kommt nicht auf den Server), je Umgebung neu |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (Push) | **bis nach dem 12.12. NICHT eintragen:** Push bleibt aus (Entscheid) |
+| `SENTRY_DSN` (falls eingeschaltet, Abschnitt 13.3) | je Umgebung ein eigenes Sentry-Projekt (die App meldet auf Staging **und** Produktion die Umgebung `production`) |
+| `RESEND_API_KEY`, `STRIPE_*` | **leer lassen** (Staging: nie ein Mailanbieter) |
+
+Prüfen, ohne Werte zu zeigen (auf **beiden** Servern ausführen und die Kurzzeichen vergleichen):
+```
+for n in POSTGRES_PASSWORD AUTH_SECRET JOB_SECRET AUTH_GOOGLE_SECRET AUTH_APPLE_SECRET; do printf '%s ' "$n"; grep "^$n=" .env | sha256sum | cut -c1-8; done
+```
+Erwartet: je Name **verschiedene** Kurzzeichen auf Staging und socaz.de. `e3b0c442` heißt: die Zeile fehlt (bei den Pflichtwerten **STOPP**). Eine Zeile `NAME=` ohne Wert erkennt diese Prüfung nicht: beim Eintragen darauf achten.
+
+## 3c. PFLICHT: `TURNIER_ONLY=1` auf Staging UND socaz.de
+**UNGETESTET (auf keinem Server ausgeführt).**
+**Vor dem Start** (in `~/soccaz`):
+```
+grep -c "^TURNIER_ONLY=1" .env
+```
+Erwartet: `1`. **Nach dem Start** (Schritt 4), Staging mit `sh scripts/staging-compose.sh` statt `docker compose`:
+```
+docker compose exec -T app sh -c 'test "$TURNIER_ONLY" = 1 && echo OK || echo STOPP'
+```
+Erwartet: `OK`. **Danach im privaten Fenster, NICHT angemeldet** (Plattform-Admins sehen immer alles, eine Prüfung mit Admin-Konto beweist nichts; auf Staging zuerst den Zugangsschutz eingeben):
+- [ ] `/suche`, `/spiele`, `/matchmaking`, `/rangliste` zeigen „Dieser Bereich kommt bald. Im Moment gibt es auf Soccaz Turniere.“
+- [ ] `/turniere`, `/teams`, `/hilfe` funktionieren normal.
+
+## 3d. Wann wirkt eine Änderung: Neubau oder Neustart?
+| Einstellung | Schon beim Build nötig? | Nach einer Änderung |
+|---|---|---|
+| `TURNIER_ONLY` | **nein** | `docker compose up -d` |
+| `APPLE_LOGIN_ENABLED`, `AUTH_APPLE_ID`, `AUTH_APPLE_SECRET` | **nein** | `docker compose up -d` |
+| `OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` | **nein** | `docker compose up -d` |
+| Zahlungsschalter `payments_enabled`, `card_payments_enabled` (Datenbank, nicht `.env`) | **nein** | sofort, kein Neustart |
+| übrige Geheimnisse, `APP_URL`, `SENTRY_DSN` | **nein** | `docker compose up -d` |
+| `POSTGRES_PASSWORD` (Ausnahme) | **nein** | **nach dem ersten Start NICHT mehr ändern:** die Datenbank behält das alte Passwort, App und Sicherung bekämen das neue, die Seite fällt aus |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (leer lassen) | **JA** (Build-Argument) | `docker compose up -d --build` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | **nein** (wird zur Laufzeit gelesen) | `docker compose up -d`; **bis nach dem 12.12. nicht eintragen** (Push bleibt aus) |
+
+**Wichtig:** `docker compose restart` liest eine geänderte `.env` **nicht** neu; immer `docker compose up -d` (Staging: `sh scripts/staging-compose.sh up -d`).
 
 ## 4. Starten und Migration
 ```
@@ -107,7 +163,7 @@ docker compose logs app | grep -c "TURNIER_ONLY ist in Produktion nicht gesetzt"
 ```
 Erwartet: `0` (Variable ist gesetzt). `1` oder mehr = `TURNIER_ONLY` in der `.env` fehlt: eintragen, neu starten.
 
-Erwartet: `db`, `app`, `caddy`, `backup` laufen (`uptime` nur, wenn Sie die optionale Überwachung mit `--profile monitoring` gestartet haben); `migrate` ist beendet (`Exited (0)`). **Die Datenbank-Migrationen laufen automatisch bei jedem Start.** Die Log-Warnung „soccaz_ops existiert nicht“ ist vor dem Rollenmodell (A2, nach dem 12.12.) normal. Keine neuen Migrationen bis zum Turnier (0061 bleibt frei).
+Erwartet: `db`, `app`, `caddy`, `backup` laufen, `app` nach spätestens etwa 2 Minuten `(healthy)`; `(unhealthy)` = **STOPP**, `docker compose logs app` ansehen (Docker startet ihn nicht von selbst neu; mögliche Ursache `PAYMENTS_FAKE`, Schritt 3) (`uptime` nur, wenn Sie die optionale Überwachung mit `--profile monitoring` gestartet haben); `migrate` ist beendet (`Exited (0)`). **Die Datenbank-Migrationen laufen automatisch bei jedem Start.** Die Log-Warnung „soccaz_ops existiert nicht“ ist vor dem Rollenmodell (A2, nach dem 12.12.) normal. Keine neuen Migrationen bis zum Turnier.
 
 ## 4a. Betriebsregel Produktion: BEIDE Zahlungsschalter AUS
 Für das Turnier (12.12.) und bis ausdrücklich anders entschieden gilt: **`payments_enabled` AUS und `card_payments_enabled` AUS.** Beide stehen im Admin-Bereich auf **einer** Seite, `https://socaz.de/admin/einstellungen` (nur Admin): das Häkchen **„Zahlungen einschalten“** (muss leer sein) und der Kasten **„Notabschaltung Kartenzahlung“** (muss „Die Kartenzahlung ist **AUS**“ zeigen). Grund: Ist nur der erste aus und der Kartenschalter an, richten Teile des Kartenwegs weiter Karten ein (Backlog 257); kein Geld fließt, aber die Oberfläche wäre irreführend. Beide Schalter sind ab Werk AUS.
@@ -119,6 +175,8 @@ docker compose exec -T db psql -U socaz -d socaz -c "select key, value from sett
 Erwartet: **keine Zeilen** (Standard AUS) oder beide mit `false`. Steht dort `true`: **STOPP**, im Admin-Bereich ausschalten und melden. Einschalten nur nach ausdrücklicher Entscheidung nach dem 12.12.
 
 ## 5. Smoke-Test (Gesundheit und Hauptseiten)
+**Wo:** ALLE Smoke-Aufrufe (`smoke.mjs`, `smoke-turnier-only.mjs`, auch gegen Staging, auch nach Update, Rollback oder Neustart) laufen **auf dem eigenen Rechner im Projektordner**, nicht in der SSH-Sitzung: der Server hat kein Node.
+
 ```
 node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus
 ```
@@ -130,7 +188,7 @@ Erwartet: jede Zeile `OK`, am Ende `Alle Prüfungen bestanden`, Ende-Code 0.
 ```
 node scripts/smoke-turnier-only.mjs https://socaz.de
 ```
-Erwartet: jede Zeile `PASS`, am Ende `ERGEBNIS: BESTANDEN`, Ende-Code 0. Er prüft ohne Anmeldung: die gesperrten Seiten (`/spiele`, `/matchmaking`, `/suche`, `/hallen`, `/rangliste`, `/mitspieler`, `/ligen`) antworten 200 mit „Kommt bald“ und `noindex` (kein 404), der Live-Kanal `/api/spiele/stream` antwortet 403, `/turniere`, `/hilfe`, `/impressum`, `/teams` bleiben offen. **Nicht für Staging mit Zugangsschutz:** dieses Skript kennt kein Passwort (alle Zeilen `FAIL`, Status 401); dort nur `smoke.mjs` mit `SMOKE_BASIC_AUTH` und die Sperrpfade einmal von Hand im Browser öffnen. **Gilt ab dem Merge von `feat/turnier-only`:** `TURNIER_ONLY` und die „kommt bald“-Seite unter `/spiele` gibt es erst danach; **bis dahin den Smoke-Test ohne `--turnier-only` aufrufen** und die Variable in der `.env` noch nicht verlangen. (Prüft `/api/health`, Anmeldeseite, `/turniere`, `/impressum`, `/robots.txt` und mit `--turnier-only` die „kommt bald“-Seite unter `/spiele`.) Zusätzlich prüft es, dass `/anmelden` **keinen Dev-Login** zeigt (in Produktion und Staging darf es ihn nie geben). Ist die Apple-Anmeldung eingeschaltet (`APPLE_LOGIN_ENABLED=1`), rufen Sie mit `--apple` auf: dann **muss** der Apple-Knopf da sein, sonst darf er **nicht** da sein. Das Skript braucht nur Node 22 (`node -v`); es nutzt keine Schlüssel.
+Erwartet: jede Zeile `PASS`, am Ende `ERGEBNIS: BESTANDEN`, Ende-Code 0. Er prüft ohne Anmeldung: die gesperrten Seiten (`/spiele`, `/matchmaking`, `/suche`, `/hallen`, `/rangliste`, `/mitspieler`, `/ligen`) antworten 200 mit „Kommt bald“ und `noindex` (kein 404), der Live-Kanal `/api/spiele/stream` antwortet 403, `/turniere`, `/hilfe`, `/impressum`, `/teams` bleiben offen. **Nicht für Staging mit Zugangsschutz:** dieses Skript kennt kein Passwort (alle Zeilen `FAIL`, Status 401); dort nur `smoke.mjs` mit `SMOKE_BASIC_AUTH` und die Sperrpfade einmal von Hand im Browser öffnen. (Prüft `/api/health`, Anmeldeseite, `/turniere`, `/impressum`, `/robots.txt` und mit `--turnier-only` die „kommt bald“-Seite unter `/spiele`.) Zusätzlich prüft es, dass `/anmelden` **keinen Dev-Login** zeigt (in Produktion und Staging darf es ihn nie geben). Ist die Apple-Anmeldung eingeschaltet (`APPLE_LOGIN_ENABLED=1`), rufen Sie mit `--apple` auf: dann **muss** der Apple-Knopf da sein, sonst darf er **nicht** da sein. Das Skript braucht nur Node 22 (`node -v`); es nutzt keine Schlüssel.
 **Hinweis 404:** Die Prüfung auf „nicht gefunden“ gilt nur für unbekannte **Pfade** (Status 404). Eine unbekannte **ID** (`/spiele/<id>`, `/teams/<slug>`) liefert „Seite nicht gefunden“ mit Status 200 und `noindex` (Cache Components, Backlog 264), ein unbekanntes oder nicht zugängliches Turnier die neutrale Einladungsseite mit Status 200: das ist gewollt und kein Smoke-Fehler.
 
 **Rechtstexte-Prüfung (PFLICHT, zwei Prüfpunkte, jeder mit Befehl und Erwartet):**
@@ -160,6 +218,11 @@ Das Smoke-Skript prüft nur, was ein Gast **lesend** sieht. Die Turnierwege unte
 | **Spielplan** (Spielzeit + Puffer) | Als Veranstalter ein Turnier anlegen: Felder „Spielzeit pro Spiel“ (Standard 15) und „Puffer zwischen den Spielen“ (Standard 5) mit Live-Hinweis zur Plandauer; Turnierseite nach dem Start des Brackets ansehen | Formular nur ansehen; die Turnierseite des echten Turniers am Turniertag ansehen | **Slot = Spielzeit + Puffer = 20 Minuten**; die Turnierseite nennt „Ende des Plans“ und je Block „von bis Uhr · Puffer“; ist die gebuchte Hallenzeit zu kurz, steht ein **Hinweis für den Veranstalter** (kein Abbruch, der Plan bleibt) |
 | **Kampflos werten** (seit PR C, #387) | siehe Abschnitt 11.2; auf Staging mit einem Test-Spiel durchspielen | nicht auslösen | Gegner rückt weiter, Ergebnis 3:0, Audit-Eintrag |
 | **Abpfiff** (seit PR C, #387) | Auf der Spielseite eines Turnierspiels der Abschnitt **„Abpfiff“** mit **einer** Hauptaktion: als Veranstalter/Admin ist das Ergebnis **sofort endgültig** („Endgültig beenden“), als Team-Admin wird es **gemeldet** und das andere Team bestätigt („Ergebnis melden“); bei **Unentschieden im K.-o.-Spiel** entscheidet das Siebenmeterschießen, der Veranstalter trägt den Sieger ein | Spielseite **nur ansehen**; Abpfiff nur am Turniertag, vom Veranstalter | Spiel steht auf beendet, Sieger rückt im Bracket weiter; Fehlertexte sind verständlich (kein Rohtext) |
+
+**Turnier OHNE Partnerhalle anlegen** (Staging und Produktion): im Feld „Partnerhalle“ **nichts wählen** (das Feld erscheint nur bei eingeschaltetem Kartenschalter), Halle und Adresse als Text unter **„Spielort“**. Angelegt wird erst, wenn die Zahlungsschalter AUS sind (4a).
+
+**Direkt nach dem Anlegen prüfen:** auf der **Turnierseite** (nicht in der Liste) muss **„kostenlos“** stehen. Fehlt es, hat das Turnier einen Preis; er lässt sich nicht ändern, auch späteres Ausschalten macht es nicht kostenlos: Schalter nach 4a prüfen, **„Turnier absagen“**, neu anlegen. Sonst droht die automatische Absage: Ein Turnier **mit** Preis wird bei **beiden Schaltern AUS** zur Frist (48 Stunden vor dem Start, bei Anlage mit weniger Vorlauf 1 Stunde) abgesagt, wenn der Spielplan bis dahin nicht steht. Ein kostenloses Turnier wird **nie** automatisch abgesagt.
+
 **Reihenfolge Generalprobe:** erst seeden (Abschnitt 10a, falls vorhanden), dann die echten Teams „vollzählig“ melden; danach „Anmeldung schließen“; danach Spiele mit Abpfiff beenden, ein Spiel mit „Entscheiden“ (11.1) überschreiben, ein Spiel kampflos werten (ab Merge). Ergebnis ins Testprotokoll (Generalprobe-Plan, Abschnitt 8).
 
 ## 6. Admin 1 festlegen (einmalig)
@@ -179,24 +242,27 @@ Das **Apple-Client-Secret läuft ab** (Apple erlaubt höchstens 6 Monate). **Ern
 
 ## 7. Sicherung (Backup) und Wiederherstellungsprobe
 - Läuft automatisch: täglich 03:30 UTC, 14 Tage in `./backups`. Sofort: `docker compose exec backup sh /backup-loop.sh once`; Erwartet: neue Datei `backups/socaz-…sql.gz`.
+- **Sofortsicherung nur mit `docker compose exec`** (im laufenden Container), **nie mit `docker compose run`**: das startet einen **zweiten** Container im selben Ordner `backups`, der mit der laufenden Schleife zusammenstoßen und deren Zwischendateien anfassen kann. Weil der Dienst einen festen Startbefehl hat, würde `run backup sh /backup-loop.sh once` sogar eine **zweite Dauerschleife** starten statt einmal zu sichern.
 - **Vor dem Go-live einmal** die Wiederherstellung testen: `sh scripts/restore-test.sh`; Erwartet: Zahlen für Tabellen und Nutzer, kein Fehler.
 - **Zweites Ziel (Hetzner Storage Box), Server-Backup und Wiederherstellungsprobe mit Skript: Abschnitt 12.3 und 12.4.**
 
 ## 8. Rollback (zurück auf den vorigen Stand)
-```
-git checkout <vorheriger-commit>
-docker compose up -d --build
-```
-Erwartet: Smoke-Test (Schritt 5) wieder grün. **Datenbankänderungen gehen nur vorwärts:** vor jedem Update eine Sicherung ziehen (Schritt 7). Notfall Datenbank: Sicherung zurückspielen (`BETRIEB.md`, „Sicherung und Wiederherstellung“).
+Ausführlich, mit gemerktem Image und Datenbank-Fall: [`notaus.md`](notaus.md), Abschnitt 3 (die Vorbereitung dort gehört **vor jeden** Deploy).
+Erwartet: Smoke-Test (Schritt 5) wieder grün. **Datenbankänderungen gehen nur vorwärts:** vor jedem Update eine Sicherung ziehen (Schritt 7). Notfall Datenbank: **nur** nach [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md).
+**Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET). Achtung: Ein Rückfall auf einen Stand **vor** dem Backup-Fix aktiviert damit wieder das alte Skript, das gescheiterte Dumps speichert: dann jede Sicherung prüfen (13.2).
 
 ## 9. Update im Betrieb
+**Nach jedem Update und jedem Rollback auch** `docker compose up -d --force-recreate caddy` (Staging: `sh scripts/staging-compose.sh`), sonst liest der laufende Caddy ein geändertes `Caddyfile` nicht. Näheres und Prüfpunkte: Abschnitt 14. UNGETESTET auf einem Server.
+
 **Vorprüfung vor dem Deploy der Spielplan-Änderung (Spielzeit 15 + Puffer 5):** laufende Altturniere würden einen anderen Plan anzeigen als ihre Spielzeilen. Auf dem Server (zeigt nur eine Zahl):
 ```
 docker compose exec -T db psql -U socaz -d socaz -c "select count(*) from tournaments where bracket_generated_at is not null and status in ('running', 'payment')"
 ```
 Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen oder auf Staging neu aufsetzen).
 
-`git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor.
+**Vor jedem Update:** die Vorbereitung aus [`notaus.md`](notaus.md), Abschnitt 3 (Stand, Image und geprüfte Sicherung merken). Dann `git switch main && git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
+
+**Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET).
 
 ## 9a. Turniertag: Ergebnis falsch eingetragen
 **Entscheidungsbaum: siehe Abschnitt 11.1** (eine Quelle). Eine Ergebnis-Korrektur NACH der Finalisierung gibt es bis nach dem 12.12. nicht in der Oberfläche (Elo, Statistik, Abzeichen, Ligatabellen und das Bracket lassen sich nicht zurückrechnen; Backlog 262). **Vorbeugung:** der Veranstalter trägt Endergebnisse nur über den Dialog „Endergebnis eintragen“ ein (große Anzeige „A 3 : 2 B“, „endgültig“) oder über „Abpfiff“; ein Team, das nicht antritt, wird mit „Kampflos werten“ (3:0) gewertet.
@@ -214,7 +280,7 @@ sh scripts/staging-compose.sh run --rm -e APP_URL=https://<staging-adresse> -e S
 Erwartet: je Team eine Zeile „… 5 Konten, im Turnier angemeldet und bereit“ und am Ende „Fertig: 20 erfundene Konten (@staging.invalid, nie zustellbar), 4 Teams.“. Ohne `--turnier` entstehen nur Konten und Teams. `--turnier` verlangt ein **Gratis-Turnier** (Hallenkosten **genau 0**; ein Altturnier ohne Preisangabe zählt nicht) in der Anmeldung mit mindestens vier freien Plätzen. **REIHENFOLGE (wichtig):** erst die Teams anmelden lassen, **dann seeden, DANACH** melden die echten Teams 1 und 2 „vollzählig“: das **letzte** „vollzählig“ löst den Preisschritt und damit das Bracket aus. Der Seed setzt „vollzählig“ direkt in der Datenbank und ruft die Turnierlogik nicht auf; sind echte Teams schon vollzählig, **verweigert** das Skript (Meldung „erst den Seed laufen lassen“): ein echter Captain nimmt „vollzählig“ zurück (aus und wieder an), dann seeden. Sonst startet das Bracket nie von selbst und „Anmeldung schließen“ meldet, dass alle Plätze belegt sind. Die vier Teams stehen dann auf „vollzählig“ und „Bereit“ (**Annahme**, bei der Generalprobe belegen: der Ablauf der echten Captains danach bis zum Bracket). Aufräumen nach der Probe: dasselbe mit `--clean` statt `--turnier`; **sobald mit den Probe-Teams Turnierspiele gespielt wurden, scheitert `--clean`** (Datenbank-Verweise, nichts geht verloren): dann die gesamte Staging-Datenbank zurücksetzen oder den Server nach der Generalprobe löschen. Eine Staging-Sicherung darf **nie** in Produktion eingespielt werden (sie enthält die Marke). **Mail:** Die erfundenen Konten (`@staging.invalid`) bekommen In-App-Benachrichtigungen; auf **Staging darf kein Mailanbieter konfiguriert sein** (keine Zugangsdaten eines Mailanbieters in die Staging-`.env`), sonst gäbe es Fehlzustellungen und eine schlechtere Reputation des Absenders. Gibt es später einen Mailversand (Backlog 211), muss er auf Staging aus sein oder `.invalid`-Adressen verwerfen, ohne zu senden. Verweigert das Skript („Staging-Seed verweigert: …“), **nichts umgehen**: Marke, Adresse oder Bestätigung prüfen und melden.
 
 ## 10b. PFLICHT vor dem Turniertag: zweiter Plattform-Admin ohne Beteiligung
-**Pflichtpunkt (bis spätestens am Vorabend, Fr 11.12.):**
+**Pflichtpunkt (bis spätestens Mi 9.12., vor dem Freeze):**
 - [ ] Es gibt **mindestens einen ZWEITEN Plattform-Admin** (zusätzlich zu Admin 1), der **zu keinem Team im Turnier gehört** (weder Mitglied noch Turnier-Kader), und er **kann sich anmelden**.
 
 **Warum:** In Spielen eines eigenen Teams darf niemand entscheiden, auch nicht der Veranstalter oder ein Admin (Ergebnis, Abpfiff, Golden Goal, Neunmeter, Kampflos). Ohne unbeteiligten Admin kann ein solches Spiel stehen bleiben.
@@ -284,20 +350,39 @@ Erwartet: im `docker compose ps` hat `db` **keine** veröffentlichte Adresse (`5
 3. **Zweites Ziel: Hetzner Storage Box** (unabhängig vom Server). Einrichtung (Nutzer, einmalig):
    - In der Hetzner-Konsole eine **Storage Box BX11** bestellen, **Standort Deutschland**, in den Einstellungen **„SSH Support“ einschalten** (aktiviert den Zugang auf **Port 23**; Port 22 kann nur SFTP/SCP; rsync läuft über SSH auf Port 23, laut Hetzner-Doku, bei der Einrichtung prüfen).
    - Auf dem Server einen **eigenen Schlüssel** nur dafür: `ssh-keygen -t ed25519 -f ~/.ssh/storagebox_ed25519 -N ""`; den öffentlichen Teil bei der Storage Box hinterlegen (Hetzner-Doku „Storage Box: SSH-Schlüssel“, Port 23, Befehl `install-ssh-key`). Einmal von Hand verbinden, um den Server-Fingerabdruck zu bestätigen: `ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls` (**`uXXXXXX` ist ein Platzhalter für Ihren Benutzernamen**; nie in Chat oder Repository).
-   - Das Skript (auf dem Server, nicht im Repository):
+   - Das Skript (auf dem Server, nicht im Repository; UNGETESTET, auf keinem Server ausgeführt). **Schon installiert?** Das Skript kommt **nicht** mit `git pull`: den Block unten erneut ausführen (er überschreibt die installierte Fassung; `uXXXXXX` wieder durch Ihren Benutzernamen ersetzen):
 ```
 sudo tee /usr/local/bin/soccaz-offsite.sh >/dev/null <<'EOF'
 #!/bin/sh
 # Spiegelt die Sicherungen auf die Hetzner Storage Box (zweites Ziel). Nur Zielname und Schluesseldatei stehen hier, keine Passwoerter.
 set -eu
 SRC="/home/deploy/soccaz/backups/"
-DEST="uXXXXXX@uXXXXXX.your-storagebox.de:soccaz-backups/"
+HOST="uXXXXXX@uXXXXXX.your-storagebox.de"
+DEST="$HOST:soccaz-backups/"
 KEY="/home/deploy/.ssh/storagebox_ed25519"
 # nie spiegeln, wenn lokal nichts liegt oder die neueste Sicherung aelter als 26 Stunden ist (sonst loescht --delete die gute Kopie auf der Box und es wuerde ein stehender Dump gespiegelt)
 NEUESTE="$(ls -1t "$SRC"socaz-*.sql.gz 2>/dev/null | head -1)"
 [ -n "$NEUESTE" ] || { echo "[offsite] keine lokalen Sicherungen: abgebrochen"; exit 1; }
 [ -n "$(find "$NEUESTE" -mmin -1560)" ] || { echo "[offsite] neueste Sicherung ist aelter als 26 Stunden: abgebrochen"; exit 1; }
-rsync -a --delete -e "ssh -p 23 -i $KEY -o StrictHostKeyChecking=yes" "$SRC" "$DEST"
+# Inhalt pruefen: eine abgebrochene oder leere Sicherung nie spiegeln (sonst loescht --delete die guten Kopien nach und nach)
+gzip -t "$NEUESTE" || { echo "[offsite] neueste Sicherung ist beschaedigt: abgebrochen"; exit 1; }
+gunzip -c "$NEUESTE" | tail -n 20 | grep -q '^-- PostgreSQL database dump complete' || { echo "[offsite] neueste Sicherung ist unvollstaendig: abgebrochen"; exit 1; }
+# Schutz vor Datenverlust (neuer oder zurueckgesetzter Server): --delete wuerde Kopien loeschen, die es hier nicht gibt. Darum vorher die Box ansehen.
+ALLE="$(ssh -p 23 -i "$KEY" -o StrictHostKeyChecking=yes "$HOST" ls -1)" || { echo "[offsite] Box nicht erreichbar: abgebrochen"; exit 1; }
+BOX=""
+if printf '%s\n' "$ALLE" | grep -qx 'soccaz-backups'; then BOX="$(ssh -p 23 -i "$KEY" -o StrictHostKeyChecking=yes "$HOST" ls -1 soccaz-backups)" || { echo "[offsite] Box nicht lesbar: abgebrochen"; exit 1; }; fi
+GRENZE="$(date -u -d '13 days ago' +%Y%m%d)"
+anzahl=0; gemeinsam=0
+for d in $BOX; do
+  case "$d" in socaz-????????-??????.sql.gz) ;; *) continue ;; esac
+  anzahl=$((anzahl + 1))
+  if [ -e "$SRC$d" ]; then gemeinsam=$((gemeinsam + 1)); continue; fi
+  tag="${d#socaz-}"; tag="${tag%%-*}"
+  [ "$tag" -lt "$GRENZE" ] || { echo "[offsite] auf der Box liegt $d, hier fehlt sie: abgebrochen (siehe Runbook 12.3, Offsite bricht wegen Box-Bestand ab)"; exit 1; }
+done
+[ "$anzahl" -eq 0 ] || [ "$gemeinsam" -gt 0 ] || { echo "[offsite] keine Sicherung der Box liegt hier: abgebrochen (siehe Runbook 12.3, Offsite bricht wegen Box-Bestand ab)"; exit 1; }
+# Punktdateien und *.part sind unfertige Reste: nie spiegeln, schon gespiegelte auf der Box entfernen (--delete-excluded)
+rsync -a --delete --delete-excluded --exclude='.socaz-*' --exclude='*.part' -e "ssh -p 23 -i $KEY -o StrictHostKeyChecking=yes" "$SRC" "$DEST"
 echo "[offsite] ok $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 EOF
 sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
@@ -305,6 +390,78 @@ sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
 /usr/local/bin/soccaz-offsite.sh
 ```
    Erwartet: `[offsite] ok <Zeit>`; in der Box liegen `soccaz-backups/socaz-…sql.gz` und `….manifest.json`. Der Auftrag läuft täglich um 03:45 UTC, **nach** dem Dump um 03:30. Die Box hält zusätzlich **Snapshots** (laut Hetzner-Seite bis zu 10 manuelle und 10 automatische Plätze bei BX11): einen **täglichen automatischen Snapshot** in der Console einschalten, damit eine versehentlich gelöschte Sicherung wiederkommt. Nach dem Einrichten **am nächsten Tag** prüfen: `tail -3 ~/offsite.log`.
+
+**ACHTUNG Datenverlust: neuer oder aus altem Stand wiederhergestellter Server** **UNGETESTET (auf keinem Server ausgeführt).**
+Der Spiegel löscht auf der Box, was lokal fehlt (`--delete`): **eine** frische Sicherung, auch einer leeren Datenbank, kann um 03:45 UTC alle guten Kopien ersetzen. Darum **zuerst** den Auftrag entfernen bzw. gar nicht einrichten, **dann** die alten Kopien auf den Server holen (unten, „Neuaufbau: Box-Kopien auf den Server holen“), **dann** erst wieder spiegeln:
+```
+crontab -l 2>/dev/null | grep -v soccaz-offsite.sh | crontab -
+crontab -l | grep -c soccaz-offsite.sh
+```
+Erwartet: `0`. Auf einem **neuen** Server den Block oben erst ausführen, **nachdem** die alten Kopien in `~/soccaz/backups` liegen. Ein aus dem Hetzner-Backup wiederhergestellter Server bringt den Auftrag **mit**: sofort entfernen. Das Skript hat zusätzlich einen Schutz: es bricht ab, wenn auf der Box eine höchstens 13 Tage alte Sicherung liegt, die hier fehlt, oder wenn keine einzige Box-Sicherung lokal vorhanden ist. Er ersetzt die Reihenfolge oben nicht. Die Box-Snapshots sind die letzte Rückfallebene.
+
+**Neuaufbau: Box-Kopien auf den Server holen** **UNGETESTET (auf keinem Server ausgeführt).** **Voraussetzung: Schritt 1 bis 4 sind erledigt** (sonst legt `mkdir` den Ordner `soccaz` als `root` an und `git clone` bricht ab); den Offsite-Auftrag noch **nicht** einrichten. Reihenfolge, auf dem **neuen** Server als `deploy` (Platzhalter `uXXXXXX` ersetzen, `<datum>` z. B. `1212`):
+1. Neuer Schlüssel, auf der Box hinterlegen (fragt das Box-Passwort; Befehl laut Hetzner-Doku „Storage Box: SSH-Schlüssel“, dort prüfen), Fingerabdruck bestätigen. **Gibt es den Schlüssel schon** (`ls ~/.ssh/storagebox_ed25519`, z. B. auf einem aus dem Server-Backup wiederhergestellten Server): die ersten beiden Befehle **auslassen**, den vorhandenen Schlüssel nicht überschreiben; nur die dritte Zeile ausführen:
+```
+ssh-keygen -t ed25519 -f ~/.ssh/storagebox_ed25519 -N ""
+cat ~/.ssh/storagebox_ed25519.pub | ssh -p 23 uXXXXXX@uXXXXXX.your-storagebox.de install-ssh-key
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls -1
+```
+Erwartet: in der letzten Ausgabe lautet eine Zeile genau `soccaz-backups` (ohne `/`; der Schutz des Skripts setzt diese Form voraus).
+2. **Den alten Ordner auf der Box beiseitestellen** (dann kann kein Spiegel ihn mehr verändern), dann daraus holen. `backups` gehört `root`, darum `sudo`; `-a` behält die Änderungszeiten:
+```
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de mv soccaz-backups soccaz-backups-alt-<datum>
+command -v rsync || sudo apt-get install -y rsync
+sudo mkdir -p /home/deploy/soccaz/backups
+sudo rsync -a --no-owner --no-group -e "ssh -p 23 -i /home/deploy/.ssh/storagebox_ed25519 -o UserKnownHostsFile=/home/deploy/.ssh/known_hosts" uXXXXXX@uXXXXXX.your-storagebox.de:soccaz-backups-alt-<datum>/ /home/deploy/soccaz/backups/
+ls -l /home/deploy/soccaz/backups | tail -4
+```
+Erwartet: die Dateien mit ihrem alten Datum. Erlaubt die Box `mv` nicht: den Ordner mit einem SFTP-Programm umbenennen.
+3. Die gewünschte Datei in die Datenbank einspielen ([`notaus-wiederherstellen.md`](notaus-wiederherstellen.md), vorher `echo backups/<Datei> > ~/letzte-gute-sicherung`), **danach** Offsite-Skript und Auftrag einrichten (Block oben): es legt einen neuen `soccaz-backups` an. Den Ordner `…-alt-…` frühestens nach 14 Tagen von Hand löschen.
+
+**Offsite bricht wegen Box-Bestand ab** **UNGETESTET (auf keinem Server ausgeführt).** Meldung „hier fehlt sie“ oder „keine Sicherung der Box liegt hier“. Es wird dann **nichts** gelöscht, aber auch **nichts mehr gespiegelt**, und es löst sich oft nicht von selbst (z. B. wenn der Spiegel länger als die Aufbewahrung stand, oder nach dem Löschen einer lokalen Datei von Hand).
+1. Ursache ansehen:
+```
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls -l soccaz-backups
+ls -l /home/deploy/soccaz/backups; tail -5 ~/offsite.log
+```
+2. **Fehlen hier Daten** (neuer oder zurückgesetzter Server): wie oben „Neuaufbau“.
+3. **Ist der Server in Ordnung** (Spiegel stand, Datei absichtlich gelöscht): alten Ordner beiseitestellen, frisch sichern, sofort spiegeln:
+```
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de mv soccaz-backups soccaz-backups-alt-<datum>
+cd ~/soccaz && docker compose exec -T backup sh /backup-loop.sh once </dev/null
+/usr/local/bin/soccaz-offsite.sh
+```
+Erwartet: `[offsite] ok <Zeit>`. Die alte Kopie bleibt auf der Box, bis Sie sie von Hand löschen (frühestens nach 14 Tagen, Platz prüfen).
+
+**Hinweise zum Spiegel:** Er löscht in `soccaz-backups/` **ohne Warnung** auch fremde oder umbenannte Dateien: von Hand aufbewahrte Kopien gehören in einen anderen Ordner. Wird `BACKUP_KEEP_DAYS` unter 13 gesetzt, blockiert der Schutz im Normalbetrieb. Spiegelt auch Staging auf dieselbe Box, braucht es einen **eigenen** Zielordner.
+
+Ein Manifest ohne gleichnamige `.sql.gz` ist ein Rest eines abgebrochenen Laufs (keine Personendaten); es wird mitgespiegelt und verschwindet mit der Rotation.
+
+**Einmalig: alle vorhandenen Sicherungen auf dem Server prüfen** **UNGETESTET (auf keinem Server ausgeführt).**
+Ältere Läufe konnten einen gescheiterten Dump als Sicherung ablegen.
+```
+cd ~/soccaz && for f in backups/socaz-*.sql.gz; do if gzip -t "$f" 2>/dev/null && gunzip -c "$f" | tail -n 20 | grep -q '^-- PostgreSQL database dump complete'; then echo "ok     $f"; else echo "DEFEKT $f"; fi; done
+```
+Erwartet: jede Zeile `ok`. `DEFEKT`: diese Datei taugt nicht zum Zurückspielen; melden und prüfen, ob eine gute, ausreichend neue Sicherung da ist (sonst sofort neu sichern, 13.2).
+
+**Nach jedem `git pull`, der `scripts/backup-loop.sh` ändert** **UNGETESTET (auf keinem Server ausgeführt).**
+```
+cd ~/soccaz && docker compose up -d --force-recreate backup
+docker compose logs --tail 3 backup
+```
+Ohne das läuft im Container weiter **das alte Skript**. Erwartet: eine Zeile `[backup] läuft täglich um 03:30 UTC …`. Die Zeile gibt auch das alte Skript aus; Beleg für das neue (Backup-Fix): `docker compose exec -T backup grep -c MIN_DUMP_BYTES /backup-loop.sh` zeigt eine Zahl **über 0** (altes Skript: `0`). Das Neuerzeugen verwirft das bisherige Container-Log: vorher nachsehen. (Staging: `sh scripts/staging-compose.sh`.)
+
+**Niemand wird benachrichtigt.** **UNGETESTET (auf keinem Server ausgeführt).** Ein Fehlschlag der **zeitgesteuerten** Läufe steht nur im Container-Log (Sicherung) bzw. in `~/offsite.log` (Spiegel). Bei **Handläufen** (`backup-loop.sh once`, `soccaz-offsite.sh` von Hand, z. B. 13.2) steht er **nur im Terminal**: dort die Ausgabe lesen. Regelmäßig nachsehen, vor dem Turnier täglich:
+```
+docker compose logs --since 48h backup | grep -i -E "fehlgeschlagen|error"; tail -3 ~/offsite.log
+```
+Erwartet: keine Fehlerzeile und `[offsite] ok` von heute.
+
+**Zugriffsrechte der Sicherungen** **UNGETESTET (auf keinem Server ausgeführt).** Die Sicherungen sind **unverschlüsselt** (reines gzip). Sie und die Manifeste in `backups` haben die Rechte `0644`, also **lesbar für jedes Konto, das den Pfad betreten darf** (die Dateien legt der Container als `root` an, der Spiegel-Auftrag liest sie als `deploy`). Das Skript schränkt das Verzeichnis **nicht** ein: wer hineinkommt, hängt allein an den Rechten des Wegs dorthin. `root` und Mitglieder der Gruppe `docker` kommen immer heran.
+```
+namei -l /home/deploy/soccaz/backups
+```
+Erwartet: bei `/home/deploy` haben **andere keine Rechte** (`drwxr-x---`). Steht dort für andere `r` oder `x`: `chmod 750 /home/deploy`, erneut prüfen. Eine Änderung der Dateirechte folgt erst nach dem 12.12. (Backlog 275).
 
 ### 12.4 Wiederherstellungsprobe (Skript)
 Auf **Ihrem Rechner mit Postgres** (nicht auf dem Server; die Probe rührt keine echte Datenbank an). **Eigener Schlüssel für den Rechner** (der Server-Schlüssel `storagebox_ed25519` verlässt den Server nie): einmalig `ssh-keygen -t ed25519 -f ~/.ssh/storagebox_rechner_ed25519` (mit Passphrase) und den öffentlichen Teil **zusätzlich** bei der Storage Box hinterlegen (wie in 12.3); später lässt er sich einzeln wieder entfernen.
@@ -314,15 +471,209 @@ rsync -a -e "ssh -p 23 -i ~/.ssh/storagebox_rechner_ed25519" uXXXXXX@uXXXXXX.you
 ls -1 ~/soccaz-restore | tail -4
 RESTORE_ADMIN_URL=postgres://<konto>@127.0.0.1:5432/postgres node scripts/restore-test.mjs ~/soccaz-restore/socaz-<zeit>.sql.gz
 ```
-Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen (`BETRIEB.md`, „Wiederherstellen in die echte Datenbank“).
+Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen ([`notaus-wiederherstellen.md`](notaus-wiederherstellen.md), „Neuer Server“).
+
+**Beim Neuaufbau oder Zurückspielen eines Server-Backups:** auf einem neuen Server **erst Schritt 1 bis 4**, dann die Box-Kopien holen (12.3, „Neuaufbau: Box-Kopien auf den Server holen“); den Offsite-Auftrag dort **nicht einrichten** bzw. auf einem wiederhergestellten Server **sofort entfernen**, bis die alten Kopien wieder in `~/soccaz/backups` liegen (12.3, „ACHTUNG Datenverlust“).
 
 ### 12.5 Updates, Neustart, Protokolle
-- **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
-- **System-Updates:** Sicherheitsupdates laufen automatisch (`unattended-upgrades`), ein Neustart nie von selbst. **Kernel-Updates** werden mit einem **geplanten Neustart** wirksam: den letzten Neustart **Mo 7.12.** einplanen, in der Turnierwoche (7. bis 13.12.) **keine Neustarts außer bei Störung**.
-- **App-Update:** Abschnitt 9; vorher Server-Snapshot (Console) und eine Sicherung (`docker compose exec backup sh /backup-loop.sh once`).
+- **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps -a` (alle `running`, `app` `(healthy)`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
+- **System-Updates:** Sicherheitsupdates laufen automatisch (`unattended-upgrades`), ein Neustart nie von selbst. **Kernel-Updates** werden mit einem **geplanten Neustart** wirksam: den letzten Neustart **Mo 7.12.** einplanen, danach **bis 13.12. keine Neustarts außer bei Störung**.
+- **App-Update:** Abschnitt 9; vorher Server-Snapshot (Console) und die Vorbereitung aus `notaus.md`, Abschnitt 3.
 - **Protokolle:** `docker compose logs --tail 200 app`; live `docker compose logs -f --since 10m app`. Die Größe ist begrenzt (Schritt 1f: je 3 Dateien à 10 MB). **Platte prüfen:** `df -h /` (Warnung ab 80 %), `docker system df`. Fehler und Erreichbarkeit: `SENTRY_DSN` und optional Uptime Kuma (`BETRIEB.md`, Überwachung).
 
 ### 12.6 Domain-Umzug (Empfehlung: erst nach dem 12.12.)
 - **Kein Domain-Umzug** (AuthInfo-Code, Wechsel zu einem anderen Anbieter) **vor dem 12.12.**: ein Umzug kann DNS und E-Mail kurz stören, genau in der heißen Phase. Bis dahin bleibt `socaz.de` bei ALL-INKL, nur die A-Einträge zeigen auf Hetzner.
 - **Danach:** erst den Umzug durchführen, dann **E-Mail prüfen** (Postfächer, Weiterleitungen, `MX`/`SPF`/`DKIM` unverändert, Testmail hin und zurück), und **erst dann ALL-INKL kündigen**. Vor der Kündigung alle Postfächer und Weiterleitungen exportieren oder dokumentieren.
 - **TTL:** vor dem Go-live auf 300 Sekunden (Schritt 2), nach ruhigem Betrieb zurück.
+
+## 13. Turnierwoche und Turniertag 12.12.
+Hetzner, Staging und Server bedient **der Nutzer**; hier steht nur die Vorbereitung.
+
+### 13.1 Freeze ab Do 10.12. bis nach dem Turnier: komplett
+- [ ] **Keine Merges, kein `git pull`, kein Build, kein Deploy**, keine Abhängigkeits- oder Dependabot-Updates, keine Migrationen.
+- [ ] **Keine Änderung** an `.env`, DNS, Firewall, Google- oder Apple-Konsole; **kein Neustart** von Server oder Containern.
+- [ ] **Keine Änderung unter `/admin/einstellungen`** (Zahlungsschalter wirken sofort, ohne Deploy).
+- [ ] **Keine Schreibzugriffe von Hand** auf die Datenbank und **keine Skripte** (`set-owner`, Seed, Import, SQL).
+- [ ] **Kein `apt upgrade`**; automatische Updates: Abschnitt 13.1a.
+- [ ] Alles, was noch geändert werden soll (auch `SENTRY_DSN`), ist **bis Mi 9.12.** erledigt und geprüft.
+- **Erlaubt:** Sicherungen ziehen, Protokolle lesen, die nur lesenden Abfragen (10b, 13.4), das Turnier in der Oberfläche führen.
+- **Ausnahme nur bei Störung** (Seite nicht nutzbar): **der Nutzer entscheidet**, vorher Sicherung (13.2).
+
+### 13.1a NUTZERENTSCHEID (noch OFFEN): automatische Updates und Neustarts vom 10.12. bis 13.12. pausieren
+**UNGETESTET (auf keinem Server ausgeführt).**
+Dafür spricht: ein automatisches Update (z. B. von Docker) kann mitten im Turnier die Container neu starten. Dagegen: vier Tage keine automatischen Sicherheitsupdates. **Nur ausführen, wenn der Nutzer das entschieden hat** (ohne Entscheid bleibt alles, wie es ist).
+
+**Vorher, bis Mo 7.12.** (einmal aktualisieren und prüfen; ein dabei nötiger Neustart ist der letzte geplante aus Abschnitt 12.5):
+```
+sudo apt-get update && sudo apt-get upgrade -y --with-new-pkgs
+[ -f /var/run/reboot-required ] && echo NEUSTART-NOETIG || echo OK
+cd ~/soccaz && docker compose ps
+```
+Dazu **auf dem eigenen Rechner** im Projektordner (der Server hat kein Node): `node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus`, mit `--apple`, wenn Apple eingeschaltet ist.
+
+Erwartet: `OK` (bei `NEUSTART-NOETIG`: jetzt `sudo reboot`, dann erneut prüfen), alle Dienste laufen, Smoke grün.
+
+**Pausieren (Mi 9.12. abends):**
+```
+sudo systemctl disable --now apt-daily.timer apt-daily-upgrade.timer
+systemctl is-active apt-daily.timer apt-daily-upgrade.timer
+```
+Erwartet: zweimal `inactive`. Damit starten keine automatischen Updates mehr (Wartung durch den Hoster ausgenommen).
+
+**Wieder einschalten (nach dem Turnier, ab Mo 14.12.):**
+```
+sudo systemctl enable --now apt-daily.timer apt-daily-upgrade.timer
+systemctl is-active apt-daily.timer apt-daily-upgrade.timer
+```
+Erwartet: zweimal `active`.
+
+### 13.2 PFLICHT am 12.12.: Datensicherung VOR dem Anstoß (spätestens 1 Stunde vorher)
+**UNGETESTET (auf keinem Server ausgeführt).** Nur die Inhaltsprüfung der Sicherung wurde lokal in einem Wegwerf-Container probiert.
+```
+cd ~/soccaz && docker compose exec backup sh /backup-loop.sh once
+```
+**Inhalt der Sicherung prüfen (Pflicht: die Meldung `[backup] …` und eine Größe über 0 beweisen NICHTS):**
+```
+f="$(ls -1t backups/socaz-*.sql.gz | head -1)"; echo "$f"
+find "$f" -mmin -10 | grep -c .
+gunzip -c "$f" | tail -n 10 | grep -c "PostgreSQL database dump complete"
+```
+Erwartet: der Dateiname, dann `1` (von eben) und `1` (Dump vollständig). Sonst **STOPP**: nicht spiegeln, nicht weitermachen, `docker compose logs --tail 20 backup` ansehen und melden.
+**Erst danach** spiegeln:
+```
+/usr/local/bin/soccaz-offsite.sh
+```
+Erwartet: `[offsite] ok <Zeit>`. Zusätzlich in der Hetzner-Konsole einen **Snapshot** anlegen. Schlägt etwas fehl: **vor dem Anstoß** melden. Die Wiederherstellungsprobe (12.4) muss **vorher** schon einmal gelungen sein.
+
+### 13.3 Fehlerüberwachung AN (bis Mi 9.12.)
+**UNGETESTET (auf keinem Server ausgeführt).**
+**PAUSE: erst einschalten, wenn der Nutzer über Sentry entschieden hat** (Dienstleister, Vertrag zur Auftragsverarbeitung, Datenschutztext; `docs/recht/dienstleister.md`). Seit #437 filtert die App Fehler, **bevor** sie ins Containerprotokoll und an Sentry gehen (`src/lib/log-filter.ts`: von einem Fehler bleiben Klasse, Code, Constraint, Stack-Stellen, Route und digest, nicht die Meldung mit den Datenbankwerten; sonstiger freier Text wird nur nach bekannten Mustern geschwärzt, das ist keine Garantie). Das gilt erst, wenn der Server mit diesem Stand **neu gebaut** ist:
+```
+cd ~/soccaz && git log --oneline | grep -c "(#437)"
+```
+Erwartet: `1`. Der Befehl belegt nur den ausgecheckten Stand: danach muss `docker compose up -d --build` gelaufen sein. `0` = alter Stand: Fehlermeldungen gehen ungefiltert samt Werten hinaus, **nicht einschalten**.
+1. Sentry-Konto und Projekt je Umgebung anlegen (Nutzer; Region und Vertrag zur Auftragsverarbeitung sind Nutzer-/Anwaltsfragen).
+2. `SENTRY_DSN` in die `.env`, dann `docker compose up -d`. **Staging: immer `sh scripts/staging-compose.sh` statt `docker compose`** (sonst startet die Seite ohne Zugangsschutz, noindex und Banner), auch bei den Prüfbefehlen hier und in Schritt 3. Prüfen ohne den Wert zu zeigen:
+```
+docker compose exec -T app sh -c 'test -n "$SENTRY_DSN" && echo OK || echo FEHLT'
+```
+3. Zustellung prüfen (eine Probemeldung ohne Personendaten, vom Server aus):
+```
+docker compose run --rm -e SENTRY_DSN="$(grep '^SENTRY_DSN=' .env | cut -d= -f2- | tr -d "\"'")" migrate node -e 'const S=require("@sentry/node");S.init({dsn:process.env.SENTRY_DSN});S.captureMessage("Soccaz Probe");S.flush(5000)'
+```
+Erwartet: „Soccaz Probe“ erscheint **in der Sentry-Oberfläche**. Nur das zählt: der Befehl selbst meldet auch dann keinen Fehler, wenn nichts ankommt.
+- Gemeldet werden **nur Serverfehler**, keine Fehler im Browser. Zusätzlich Alarm bei Ausfall: Uptime Kuma (optional, `BETRIEB.md`).
+- Ohne Sentry: am Turniertag `docker compose logs -f --since 10m app` mitlaufen lassen.
+
+### 13.4 Trichter 12.12.: Wo bleiben Spieler hängen? (nur lesend, nur Zahlen)
+**UNGETESTET auf dem Server** (nur lokal gegen eine Testdatenbank ausgeführt).
+**Zeitpunkt:** vor dem Anmeldeschluss zum Erinnern, und **unmittelbar bevor der Veranstalter „Anmeldung schließen“ drückt** (das geht jederzeit). **Grenze:** beim Schließen und beim Abmelden werden Team und Kader **gelöscht**; danach zeigen die Spalten nur noch die verbliebenen Teams. Die letzte Abfrage zählt, wie viele Teams so verschwunden sind.
+
+Der Nutzer führt es selbst auf dem Server aus. `<turnier-id>` wie in 10b (UUID ohne `?t=…`). Die Transaktion ist **nur lesend**; es erscheinen keine Namen oder Adressen. Staging: `sh scripts/staging-compose.sh exec -T db` statt `docker compose exec -T db`.
+```
+docker compose exec -T db psql -U socaz -d socaz -v ON_ERROR_STOP=1 -v tid=<turnier-id> <<'SQL'
+begin transaction read only;
+with konto as (
+  select id, onboarded_at is not null as onboarded from users
+  where banned_at is null and email not like '%@geloescht.invalid' and email not like '%@staging.invalid'
+), stufen as (
+  select k.id, k.onboarded,
+    k.onboarded and exists (select 1 from team_members m join teams t on t.id = m.team_id
+      where m.user_id = k.id and t.kind = 'team' and t.archived_at is null) as im_team,
+    exists (select 1 from team_members m join tournament_teams tt on tt.team_id = m.team_id
+      where m.user_id = k.id and tt.tournament_id = :'tid') as im_turnierteam,
+    exists (select 1 from tournament_players p where p.user_id = k.id and p.tournament_id = :'tid') as im_kader
+  from konto k
+)
+select count(*) as konten,
+  count(*) filter (where onboarded) as onboarded,
+  count(*) filter (where im_team) as im_team,
+  count(*) filter (where im_turnierteam) as in_angemeldetem_team,
+  count(*) filter (where im_kader) as im_kader,
+  count(*) filter (where im_turnierteam and not im_kader) as fehlt_im_kader
+from stufen;
+select count(*) as teams_angemeldet, count(*) filter (where ready_at is not null) as teams_vollzaehlig
+from tournament_teams where tournament_id = :'tid';
+select action, count(*) from audit_log
+where entity = 'tournament' and entity_id = :'tid' and action in ('tournament.drop_unready', 'tournament.withdraw')
+group by action;
+rollback;
+SQL
+```
+Erwartet: zwei Tabellen mit je einer Zeile, dann eine dritte (leer, wenn kein Team entfernt wurde: `drop_unready` = beim Schließen, `withdraw` = abgemeldet), dann `ROLLBACK`.
+| Spalte | Bedeutung |
+|---|---|
+| `konten` | alle Konten (ohne gelöschte, gesperrte und Staging-Seed), auch Veranstalter und Admins |
+| `onboarded` | Ersteinrichtung abgeschlossen |
+| `im_team` | eingerichtet und in irgendeinem Team |
+| `in_angemeldetem_team` | Mitglied eines Teams, das in **diesem** Turnier angemeldet ist |
+| `im_kader` | im Turnier-Kader |
+| `fehlt_im_kader` | Mitglied eines angemeldeten Teams, aber **nicht** im Kader: diese Spieler über den Captain erinnern (`captain-anleitung.md`) |
+| `teams_angemeldet`, `teams_vollzaehlig` | Teams im Turnier und davon „vollzählig“ |
+
+### 13.5 Kurze Spieler-Umfrage (Entwurf, ohne neues Werkzeug)
+Mündlich nach dem Turnier oder auf Zetteln, **freiwillig, ohne Namen**; nichts davon wird in Soccaz gespeichert.
+1. Hat die Anmeldung auf Anhieb geklappt? Wenn nein: woran lag es?
+2. Wusstest du, dass du nach dem Teambeitritt noch dem Turnier-Kader beitreten musst?
+3. Hast du Spielplan und Ergebnisse am Turniertag schnell gefunden?
+4. Was hat genervt oder gefehlt?
+5. Würdest du Soccaz beim nächsten Turnier wieder nutzen? (ja / eher ja / eher nein / nein)
+
+## 14. Server-Protokolle: Datenbank und Webserver gefiltert, die App NICHT
+**UNGETESTET auf einem Server** (die Prüfbefehle wurden nur lokal in Wegwerf-Containern nachgestellt). Gilt erst, wenn der Stand mit den Protokoll-Einstellungen (`docker-compose.yml`, `Caddyfile`, `Caddyfile.staging`) auf dem Server ist. Staging: immer `sh scripts/staging-compose.sh` statt `docker compose`.
+
+**ACHTUNG:** Dieser Abschnitt filtert nur die Protokolle von **`db` und `caddy`**. Die Protokolle der **`app`** können **Einladungs-Token und andere Werte** enthalten, auch im Normalbetrieb (wie viel, hängt vom Stand der App ab). `app`-Protokolle (und alles mit `docker compose logs` ohne Dienstnamen) **immer vertraulich behandeln und nie ungeprüft weitergeben**.
+
+### 14.1 Ausrollen (bis Mi 9.12., nie im Freeze)
+Beim ersten Ausrollen werden **alle Container neu erstellt, auch `db`** (kurze Unterbrechung), und **die alten Container-Protokolle gehen verloren**. Darum in dieser Reihenfolge:
+
+**1. Datenbank sichern** (Schritt 7) und den Inhalt prüfen (13.2):
+```
+docker compose exec backup sh /backup-loop.sh once
+```
+**2. Alte Protokolle sichern, nur wenn sie noch gebraucht werden** (die Datei enthält Token: vertraulich, nach Gebrauch löschen):
+```
+( umask 077; docker compose logs --no-color > ~/protokolle-vor-update.txt )
+```
+**3. Erst dann ausrollen:**
+```
+docker compose up -d --build
+docker compose up -d --force-recreate caddy
+```
+Ohne die zweite Zeile liest ein laufender Caddy ein geändertes `Caddyfile` nicht (die Datei ist einzeln eingebunden). Das gilt für jede spätere Änderung am `Caddyfile`.
+
+### 14.2 Aufbewahrung
+Docker-Protokolle je Dienst **höchstens 3 Dateien à 10 MB** (`docker-compose.yml`); ältere werden überschrieben. Das gilt für neu erstellte Container.
+
+**Was bleibt:** Eine Fehlermeldung der Datenbank kann im Einzelfall einen Wert nennen (z. B. bei falschem Datentyp: `invalid input syntax for type integer: "…"`). Die Protokolle der App selbst deckt dieser Abschnitt nicht ab (siehe ACHTUNG oben; unerwartete Datenbankfehler: 13.3). Protokolle darum nie ungeprüft weitergeben. Die Grenze ist nur eine Größe: bei wenig Verkehr bleiben alte Zeilen lange liegen.
+
+### 14.3 Prüfpunkte (nach dem Ausrollen)
+**Begrenzung:**
+```
+docker inspect -f '{{.Name}} {{.HostConfig.LogConfig.Config}}' $(docker compose ps -q)
+```
+Erwartet: in jeder Zeile `max-file:3 max-size:10m`.
+
+**Datenbank:**
+```
+docker compose exec -T db psql -U socaz -d socaz -Atc "show log_error_verbosity" -c "show log_min_error_statement"
+```
+Erwartet: zwei Zeilen, `terse` und `panic`.
+
+**Webserver** (die **laufende** Konfiguration, nicht nur die Datei):
+```
+docker compose exec -T caddy wget -qO- http://127.0.0.1:2019/config/ | grep -o '"filter":"delete"' | wc -l
+```
+Erwartet: `3`. Bei `0`: `docker compose up -d --force-recreate caddy`, erneut prüfen.
+
+**Nichts im Klartext in `db` und `caddy`** (nach etwas Betrieb; sagt **nichts** über die App):
+```
+docker compose logs db caddy | grep -cE 'DETAIL:|STATEMENT:|einladung/|/spiel/|[?&](t|code)='
+```
+Erwartet: `0`. Bei mehr: die Zeilen **nicht** weitergeben, melden.
+
+**App, nur zur Information:**
+```
+docker compose logs app | grep -cE 'einladung/[A-Za-z0-9_-]{16,}|/spiel/[A-Za-z0-9_-]{16,}|[?&](t|code)=[A-Za-z0-9_-]{16,}'
+```
+Eine Zahl über `0`: die App-Protokolle enthalten Token. `0` beweist nicht, dass sie frei davon sind (Werte stehen auch in anderer Form darin).

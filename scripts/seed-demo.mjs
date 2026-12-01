@@ -2,6 +2,8 @@
 // Anmeldung im Browser über den Dev-Login mit  demo-a@soccav2.local  bzw.  demo-b@soccav2.local  (beliebiger Name).
 // Aufruf: node --env-file=.env.local scripts/seed-demo.mjs        Aufräumen: node --env-file=.env.local scripts/seed-demo.mjs --clean
 // Braucht zur Laufzeit `tsx` (devDependency, lädt scripts/lib/seed-guard.ts): nach `npm ci`, nicht mit `npm ci --omit=dev` (z. B. nicht im Produktions-Image).
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import pg from "pg";
 import { tsImport } from "tsx/esm/api";
 
@@ -12,7 +14,7 @@ const { enableCardModel } = await tsImport("./lib/seed-switches.ts", import.meta
 try {
   assertSeedAllowed({ nodeEnv: process.env.NODE_ENV, databaseUrl: process.env.DATABASE_URL });
 } catch (e) {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(sichereFehlerzeile(e));
   process.exit(1);
 }
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });

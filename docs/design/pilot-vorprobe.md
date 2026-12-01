@@ -11,7 +11,7 @@ Kürzel: **T** = Technik, **S** = Spielleitung, **A** = Admin 1. Spalte „Rot, 
 | # | Befehl / Handlung | Erwartet | Rot, wenn |
 |---|---|---|---|
 | A1 | `curl -s https://<Domain>/api/health` | `{"status":"ok"}`, HTTP 200 | anderes Ergebnis, Zertifikatsfehler |
-| A2 | `docker compose ps` | Dienste `app`, `db`, `caddy`, `backup` laufen; `migrate` beendet mit Code 0 | ein Dienst startet neu oder fehlt |
+| A2 | `docker compose ps` | Dienste `app`, `db`, `caddy`, `backup` laufen, `app` ist `(healthy)`; `migrate` beendet mit Code 0 | ein Dienst startet neu oder fehlt, `app` ist `(unhealthy)` |
 | A3 | `docker compose logs migrate` | alle Migrationen angewendet, bis zur letzten der Datei `drizzle/` | Fehler, fehlende Migration |
 | A4 | `docker compose exec app printenv PAYMENTS_FAKE` | **keine Ausgabe** | irgendein Wert (Abbruch: Fake-Pfad darf nie laufen) |
 | A5 | `docker compose exec app printenv NODE_ENV` | `production` | etwas anderes |

@@ -50,7 +50,7 @@ docker compose ps
 ```
 **ACHTUNG: Staging nur mit dem Staging-Override starten.** Ein einfaches `docker compose up` startet **ohne** Zugangsschutz, Banner und noindex. Am sichersten: `sh scripts/staging-compose.sh up -d --build` (setzt den Override immer).
 (Der erste Befehl prüft ohne Start: fehlt der Zugangsschutz in der `.env`, bricht er mit „… fehlt“ ab. Ab hier jeden `docker compose`-Befehl auf Staging mit `-f docker-compose.yml -f docker-compose.staging.yml` geben, oder einmal `export COMPOSE_FILE=docker-compose.yml:docker-compose.staging.yml` setzen.)
-Erwartet: `config` ohne Fehler; `db`, `app`, `caddy`, `backup` laufen; `migrate` ist beendet mit `Exited (0)`.
+Erwartet: `config` ohne Fehler; `db`, `app`, `caddy`, `backup` laufen, `app` nach etwa 2 Minuten `(healthy)` (`(unhealthy)` = **Abbruch**, Log ansehen; z. B. `PAYMENTS_FAKE`, Runbook Schritt 3); `migrate` ist beendet mit `Exited (0)`.
 
 **S5 Datenbank-Änderungen geprüft** (Vorprobe A3)
 ```

@@ -6,6 +6,9 @@
 //  3. Die ausdrückliche Bestätigung STAGING_SEED_CONFIRM=ja-staging-seed steht in der Umgebung.
 // Es werden NUR erfundene Konten mit der Adresse <name>@staging.invalid angelegt (RFC 2606: nie zustellbar, kein Mailversand möglich).
 
+
+/** Eigene Abbruchmeldung (selbst geschrieben, ohne Datenbankwerte): die Skripte geben sie aus. @param {string} text */
+const abbruch = (text) => Object.assign(new Error(text), { eigene: true });
 export const MARKER_KEY = "environment";
 export const MARKER_WERT = "staging";
 export const BESTAETIGUNG_NAME = "STAGING_SEED_CONFIRM";
@@ -35,12 +38,12 @@ export function istProduktionsAdresse(adresse) {
 
 /** Wirft mit einer klaren Meldung, wenn eine Bedingung fehlt. Die Meldungen enthalten nie einen Wert aus der Umgebung (nur Namen und Regeln). */
 export function pruefeStagingSeed({ marker, appUrl, authUrl, bestaetigung }) {
-  if (marker === undefined || marker === null) throw new Error(`Staging-Seed verweigert: In der Datenbank fehlt die Umgebungsmarke settings.${MARKER_KEY} = "${MARKER_WERT}" (Runbook Schritt 3a).`);
-  if (marker !== MARKER_WERT) throw new Error(`Staging-Seed verweigert: Die Umgebungsmarke settings.${MARKER_KEY} ist nicht "${MARKER_WERT}".`);
-  if (typeof appUrl !== "string" || appUrl.trim() === "") throw new Error("Staging-Seed verweigert: APP_URL ist nicht gesetzt (mit -e APP_URL=... übergeben).");
-  if (istProduktionsAdresse(appUrl)) throw new Error("Staging-Seed verweigert: APP_URL ist unlesbar oder zeigt auf die Produktion.");
-  if (authUrl !== undefined && authUrl !== "" && istProduktionsAdresse(authUrl)) throw new Error("Staging-Seed verweigert: AUTH_URL ist unlesbar oder zeigt auf die Produktion.");
-  if (bestaetigung !== BESTAETIGUNG_WERT) throw new Error(`Staging-Seed verweigert: Die ausdrückliche Bestätigung ${BESTAETIGUNG_NAME}=${BESTAETIGUNG_WERT} fehlt.`);
+  if (marker === undefined || marker === null) throw abbruch(`Staging-Seed verweigert: In der Datenbank fehlt die Umgebungsmarke settings.${MARKER_KEY} = "${MARKER_WERT}" (Runbook Schritt 3a).`);
+  if (marker !== MARKER_WERT) throw abbruch(`Staging-Seed verweigert: Die Umgebungsmarke settings.${MARKER_KEY} ist nicht "${MARKER_WERT}".`);
+  if (typeof appUrl !== "string" || appUrl.trim() === "") throw abbruch("Staging-Seed verweigert: APP_URL ist nicht gesetzt (mit -e APP_URL=... übergeben).");
+  if (istProduktionsAdresse(appUrl)) throw abbruch("Staging-Seed verweigert: APP_URL ist unlesbar oder zeigt auf die Produktion.");
+  if (authUrl !== undefined && authUrl !== "" && istProduktionsAdresse(authUrl)) throw abbruch("Staging-Seed verweigert: AUTH_URL ist unlesbar oder zeigt auf die Produktion.");
+  if (bestaetigung !== BESTAETIGUNG_WERT) throw abbruch(`Staging-Seed verweigert: Die ausdrückliche Bestätigung ${BESTAETIGUNG_NAME}=${BESTAETIGUNG_WERT} fehlt.`);
 }
 
 /** Der Datensatz für die Teams 3 bis 6 des Generalprobe-Turniers: nur erfundene, eindeutige Namen (nie die Namen der Demo-Seeds), Adressen nur @staging.invalid. */

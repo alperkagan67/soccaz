@@ -1,4 +1,5 @@
 import PgBoss from "pg-boss";
+import { fehlerZeile } from "@/lib/log-filter";
 import { JOBS, runJob, SCHEDULE } from "./jobs";
 
 const globalForBoss = globalThis as unknown as { __boss?: Promise<PgBoss> };
@@ -7,7 +8,7 @@ const globalForBoss = globalThis as unknown as { __boss?: Promise<PgBoss> };
 export function startScheduler(): Promise<PgBoss> {
   globalForBoss.__boss ??= (async () => {
     const boss = new PgBoss({ connectionString: process.env.DATABASE_URL!, schema: "pgboss" });
-    boss.on("error", (error) => console.error("[scheduler]", error));
+    boss.on("error", (error) => console.error("[scheduler]", fehlerZeile(error)));
     await boss.start();
     for (const name of Object.keys(JOBS)) {
       await boss.createQueue(name);
