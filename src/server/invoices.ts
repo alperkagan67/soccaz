@@ -97,7 +97,7 @@ async function createForVenue(venueId: string, period: string, until: Date, s: I
  */
 export async function createInvoicesForMonth(period: string, now: Date = new Date()): Promise<{ created: number; venues: number }> {
   if (!isPeriod(period)) throw new DomainError("Ungültiger Zeitraum (JJJJ-MM).");
-  // Rechnungen schneiden den Monat weiter in UTC (Audit G33-009); die Umstellung ist ein eigener Commit.
+  // Rechnungen schneiden den Monat weiter in UTC (Audit G33-009), bis der Rechnungsmonat entschieden ist.
   const range = { to: new Date(Date.UTC(Number(period.slice(0, 4)), Number(period.slice(5, 7)), 1)) };
   const res = await db.execute(sql`
     select distinct mc.venue_id

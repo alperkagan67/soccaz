@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { berlinMonthRange } from "@/lib/time";
+import { berlinMonthRange, toBerlinInputValue } from "@/lib/time";
 import { UNMATCHED_THRESHOLD, unmatchedAlertData } from "./payments/unmatched";
 import { frozenStage, frozenTournaments } from "./tournaments";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
@@ -434,8 +434,9 @@ export async function exportLedgerCsv(period: Period): Promise<string> {
       order by l.at, l.id`),
   );
   return toCsv([
-    ["Datum", "Buchungs-ID", "Art", "Soll", "Haben", "Betrag EUR", "Spiel", "Zahlungs-ID", "Nutzer", "Grund"],
-    ...rows.map((r) => [new Date(r.at).toISOString(), r.id, r.kind, r.debit_account, r.credit_account, euroForCsv(r.amount_cents), r.match, r.payment_id, r.email, r.reason]),
+    // "Datum" bleibt unveraendert UTC (Steuerberater); "Datum Berlin" steht am Ende und passt zur Monatsauswahl
+    ["Datum", "Buchungs-ID", "Art", "Soll", "Haben", "Betrag EUR", "Spiel", "Zahlungs-ID", "Nutzer", "Grund", "Datum Berlin"],
+    ...rows.map((r) => [new Date(r.at).toISOString(), r.id, r.kind, r.debit_account, r.credit_account, euroForCsv(r.amount_cents), r.match, r.payment_id, r.email, r.reason, toBerlinInputValue(new Date(r.at)).replace("T", " ")]),
   ]);
 }
 

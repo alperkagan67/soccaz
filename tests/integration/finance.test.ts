@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matches } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
@@ -131,6 +131,19 @@ describe("Finanz-Reporting", () => {
     expect(lines.length).toBeGreaterThan(20);
     expect(csv).toMatch(/;8,00;/);
     expect(csv).toContain("venue_cost");
+  });
+
+  it("CSV: neue letzte Spalte 'Datum Berlin' passt zum Berliner Monat; die Spalte 'Datum' bleibt UTC", async () => {
+    await recordExpense(a.adminA.id, { matchId: a.match.id, kind: "venue", amountCents: 123, note: "Monatsgrenze CSV" });
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local socaz.ledger_maintenance = 'on'`);
+      await tx.execute(sql`update ledger_entries set at = '2099-02-28T23:30:00Z' where match_id = ${a.match.id} and amount_cents = 123`);
+    });
+    const [header, ...lines] = (await exportLedgerCsv(monthPeriod("2099-03")!)).replace("\uFEFF", "").trim().split("\r\n");
+    expect(header).toBe("Datum;Buchungs-ID;Art;Soll;Haben;Betrag EUR;Spiel;Zahlungs-ID;Nutzer;Grund;Datum Berlin");
+    expect(lines).toHaveLength(1);
+    expect(lines[0].startsWith("2099-02-28T23:30:00.000Z;")).toBe(true);
+    expect(lines[0].endsWith(";2099-03-01 00:30")).toBe(true);
   });
 
   it("Monatsparser", () => {
