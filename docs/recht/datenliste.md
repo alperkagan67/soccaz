@@ -94,12 +94,12 @@ Eine Cookie-Banner-Komponente gibt es im Code **nicht**; die Datenschutzseite sa
 | Was | Inhalt | Wie lange | Wo |
 |---|---|---|---|
 | Täglicher `pg_dump` (03:30 UTC) mit Manifest | gesamte Datenbank | 14 Tage (`backup-loop.sh`) | Server, `~/soccaz/backups` |
-| Spiegel auf Hetzner Storage Box | dieselben Dateien, `--delete` | folgt dem Server (14 Tage), plus bis zu 10 Box-Snapshots (laut Hetzner-Seite) | Hetzner Storage Box (Deutschland wählbar) |
+| Kopie auf Hetzner Storage Box (Runbook 12.3; installiert wird das Skript von Hand) | dieselben Dateien; der Lauf löscht und überschreibt dort nichts | **bis zum manuellen Aufräumen** (keine automatische Löschung); Aufbewahrungsfrist **OFFEN** (Nutzer/Anwalt); dazu Box-Snapshots (laut Hetzner-Seite bis zu 10 manuelle und 10 automatische) | Hetzner Storage Box (Deutschland wählbar) |
 | Hetzner-Server-Backup, Snapshots | ganze Platte | 7 Plätze (Backup), Snapshots nach Bedarf | Hetzner |
 
 **Zugriffsrechte:** die Sicherungen sind unverschlüsselt (gzip). Die Sicherungsdateien und Manifeste auf dem Server sind für jedes Konto des Servers lesbar, das den Pfad betreten darf (Dateirechte `0644`, `scripts/backup-loop.sh`); das Skript schränkt das Verzeichnis nicht ein, der Zugang hängt an den Rechten von `/home/deploy` (auf keinem Server geprüft; Runbook 12.3). Änderung vorgesehen nach dem 12.12. (Backlog 275).
 
-Gelöschte oder anonymisierte Daten bleiben bis zum Ablauf dieser Fristen in den Sicherungen; Löschungen erreichen Backups nicht (so auch im Code vermerkt für den Begründungs-Klartext, `evidence-head.ts:49`).
+Gelöschte oder anonymisierte Daten bleiben bis zum Ablauf dieser Fristen bzw. auf der Storage Box bis zum manuellen Aufräumen in den Sicherungen; Löschungen erreichen Backups nicht (so auch im Code vermerkt für den Begründungs-Klartext, `evidence-head.ts:49`).
 
 ## 12. Daten ohne Personenbezug (der Vollständigkeit halber)
 `settings`, `venues` (Name, Adresse, Koordinaten aus OpenStreetMap-Import `data/nrw-hallen-osm.json`, ODbL), `sponsors` (Name, Link, Klickzähler `clicks`, keine Bilder), `team_stats`, `city_challenge_results`, `leagues`, `price_rules`.
