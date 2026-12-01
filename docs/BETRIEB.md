@@ -73,7 +73,7 @@ Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (m
 - Sofort sichern: `docker compose exec backup sh /backup-loop.sh once`
 - **Monatlich testen:** `sh scripts/restore-test.sh` stellt die neueste Sicherung in einer Wegwerf-Datenbank wieder her und zählt Tabellen und Nutzer. Eine Sicherung ohne diesen Test gilt nicht als Sicherung.
 - Sicherungen zusätzlich außerhalb des Servers ablegen (z. B. Hetzner Storage Box per `rsync` oder `rclone`).
-- Wiederherstellen in die echte Datenbank: **nach [`design/notaus.md`](design/notaus.md), Abschnitt 3** (Sicherung prüfen, App stoppen, leere Datenbank, dann einspielen). Nie in die laufende, bestehende Datenbank einspielen.
+- Wiederherstellen in die echte Datenbank: **nach [`design/notaus-wiederherstellen.md`](design/notaus-wiederherstellen.md)** (Sicherung prüfen, App stoppen, leere Datenbank, dann einspielen). Nie in die laufende, bestehende Datenbank einspielen.
 
 ### Restore-Probe (Go-live-Prüfpunkt E8): `scripts/restore-test.mjs`
 
