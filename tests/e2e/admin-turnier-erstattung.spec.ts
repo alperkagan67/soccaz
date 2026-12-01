@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickReady } from "./flows";
 import { closeContexts, closeTestDb, devLogin, run } from "./helpers";
 import { query, seedOwner, seedUserRole, setPlatformSetting } from "./helpers-db";
 
@@ -60,7 +61,7 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   await expect(adm.getByTestId(`failed-refund-${zeilen[1]}`)).toBeVisible();
 
   // Neuversuch: der Fake-Anbieter erstattet, die Zeile wird succeeded (neuer Schlüssel)
-  await adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("button", { name: "Erstattung neu versuchen" }).click();
+  await clickReady(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("button", { name: "Erstattung neu versuchen" }));
   await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("status")).toContainText("Erstattung neu angefordert");
   await expect
     .poll(async () => (await query<{ s: string; k: string }>("select status as s, idempotency_key as k from payment_refunds where id = $1", [zeilen[0]]))[0], { timeout: 30_000 })
@@ -72,7 +73,7 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`)).toHaveCount(0);
   const zweite = adm.getByTestId(`failed-refund-${zeilen[1]}`);
   await zweite.getByLabel("Grund zum Abschließen").fill("außerhalb erstattet");
-  await zweite.getByRole("button", { name: "Abschließen" }).click();
+  await clickReady(zweite.getByRole("button", { name: "Abschließen" }));
   await expect(zweite.getByRole("status")).toContainText("Abgeschlossen");
   expect((await query<{ c: string }>("select failure_code as c from payment_refunds where id = $1", [zeilen[1]]))[0].c).toBe("written_off");
   await adm.reload();
