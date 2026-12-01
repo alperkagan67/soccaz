@@ -84,7 +84,7 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
 
       <section className="space-y-3" aria-labelledby="halle-durchlaufgeld">
         <h2 id="halle-durchlaufgeld" className="text-lg font-semibold">Durchlaufgeld (vorgemerkt)</h2>
-        <p className="text-sm text-muted">Für eure Halle eingezogene Anteile abzüglich Provision, Bonus und Erstattungen: {wann}. Vorgemerkt heißt: noch nicht ausgezahlt.</p>
+        <p className="text-sm text-pretty text-muted">Für eure Halle eingezogene Anteile abzüglich Provision, Bonus und Erstattungen: {wann}. Vorgemerkt heißt: noch nicht ausgezahlt.</p>
         {auszahlungen.rows.length === 0 ? (
           <p className="card text-muted" data-testid="kein-durchlaufgeld">In diesem Zeitraum ist nichts vorgemerkt.</p>
         ) : (
