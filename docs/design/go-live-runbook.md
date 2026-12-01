@@ -223,7 +223,7 @@ Erwartet: je Team eine Zeile „… 5 Konten, im Turnier angemeldet und bereit�
 
 **Prüfweg:**
 1. Die Person meldet sich **auf dem Gerät, das sie am Turniertag dabei hat**, an und öffnet `/admin`: die Seite erscheint (keine Ablehnung).
-2. Auf dem Server die Zahl der **unbeteiligten** Admins abfragen (nur Zahlen, keine Namen; `<turnier-id>` ist der letzte Teil der Turnier-Adresse):
+2. Auf dem Server die Zahl der **unbeteiligten** Admins abfragen (nur Zahlen, keine Namen; `<turnier-id>` ist die **UUID** aus der Turnier-Adresse, **ohne** `?t=…` bei privaten Turnieren). Produktion mit `docker compose`; auf **Staging/Generalprobe** beginnt der Befehl stattdessen mit `sh scripts/staging-compose.sh exec -T db`:
 ```
 docker compose exec -T db psql -U socaz -d socaz -v tid=<turnier-id> <<'SQL'
 select u.is_owner as admin_1, count(*) from users u where u.role = 'admin' and u.banned_at is null
