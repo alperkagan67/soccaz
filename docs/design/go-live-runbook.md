@@ -381,6 +381,12 @@ docker compose logs --since 48h backup | grep -i -E "fehlgeschlagen|error"; tail
 ```
 Erwartet: keine Fehlerzeile und `[offsite] ok` von heute.
 
+**Zugriffsrechte der Sicherungen** **UNGETESTET (auf keinem Server ausgeführt).** Sicherungen und Manifeste in `backups` sind für **jedes Konto auf dem Server lesbar** (`0644`; die Dateien legt der Container als `root` an, der Spiegel-Auftrag liest sie als `deploy`). Das Skript schränkt das Verzeichnis **nicht** ein: wer hineinkommt, hängt allein an den Rechten des Wegs dorthin. `root` und Mitglieder der Gruppe `docker` kommen immer heran.
+```
+namei -l ~/soccaz/backups
+```
+Erwartet: bei `/home/deploy` haben **andere keine Rechte** (`drwxr-x---`). Steht dort für andere `r` oder `x`: `chmod 750 /home/deploy`, erneut prüfen. Eine Änderung der Dateirechte folgt erst nach dem 12.12. (Backlog 275).
+
 ### 12.4 Wiederherstellungsprobe (Skript)
 Auf **Ihrem Rechner mit Postgres** (nicht auf dem Server; die Probe rührt keine echte Datenbank an). **Eigener Schlüssel für den Rechner** (der Server-Schlüssel `storagebox_ed25519` verlässt den Server nie): einmalig `ssh-keygen -t ed25519 -f ~/.ssh/storagebox_rechner_ed25519` (mit Passphrase) und den öffentlichen Teil **zusätzlich** bei der Storage Box hinterlegen (wie in 12.3); später lässt er sich einzeln wieder entfernen.
 ```
