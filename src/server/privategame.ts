@@ -6,6 +6,7 @@ import { matchParticipants, matches, teamMembers, teams, users } from "@/db/sche
 import { gameInvites } from "@/db/schema-matchmaking";
 import { DEFAULT_PRIVATE_PLAYERS, MAX_PRIVATE_PLAYERS, MIN_PRIVATE_PLAYERS } from "@/lib/lobby-rules";
 import { parseEuro } from "@/lib/money";
+import { turnierOnlyOn } from "@/lib/turnier-only";
 import { audit } from "./audit";
 import { assertMinLead } from "./min-lead";
 import { cancelMatchTx } from "./lobby";
@@ -181,6 +182,9 @@ export async function getGameInvitePreview(token: string) {
 
 /** Wer den Link hat, tritt dem Spiel bei (zunächst ohne Team; der Veranstalter teilt ein oder lässt zufällig einteilen). Mehrfach ist harmlos. */
 export async function joinPrivateGame(userId: string, token: string): Promise<{ matchId: string; already: boolean }> {
+  // TURNIER_ONLY: dieselbe Sperre wie bei den gesperrten Server-Aktionen (Plattform-Admin ausgenommen), hier im Schreibweg, weil die Einladungsseite beim Rendern beitritt.
+  // Nachgeladen, damit die Hintergrundjobs, die dieses Modul mitladen, nicht die Anmeldung mitziehen.
+  if (turnierOnlyOn()) await (await import("./turnier-only")).assertBereichOffen();
   return db.transaction(async (tx) => {
     const [inv] = await tx.select().from(gameInvites).where(eq(gameInvites.token, token));
     if (!inv) throw new DomainError("Dieser Einladungslink ist ungültig.");
