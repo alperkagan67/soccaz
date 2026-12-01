@@ -1,17 +1,16 @@
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { invites, matchParticipants, matchRequests, matchResults, matches, notifications, remindersSent } from "@/db/schema";
+import { invites, matchRequests, matchResults, matches, notifications, remindersSent } from "@/db/schema";
 import { abortDeadline, dueReminders, dueWithGrace, fixDeadline, hasLongLead, lobbyDeadline, REMINDER_TEXT } from "@/lib/deadlines";
 import { users } from "@/db/schema";
 import { payments, settings } from "@/db/schema-finance";
 import { getAlerts } from "./finance";
 import { cancelMatchTx } from "./lobby";
-import { cardModeActive, hasChargeRows, hasPaidSeat, isChargeBound, isDeadlineModel, leadStart, payAndReadyPossible, settleMatch } from "./wallet";
+import { cardModeActive, hasChargeRows, isChargeBound, isDeadlineModel, leadStart, payAndReadyPossible } from "./wallet";
 import { chargeEligibility } from "./payments/charge-run";
 import { PAUSE_CANCEL_REASON, resumeFloor, resumeUntil } from "./pause-resume";
 import { cardPaymentsEnabled, paymentsEnabled } from "./settings";
 import { teamName } from "./names";
-import { cancelUncoveredPrivateGames } from "./privategame";
 import { closeTournamentsAtDeadline, notifyFreeTournamentReminders, notifyRegistrationDeadlines } from "./tournaments";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
 
@@ -68,8 +67,6 @@ export async function cancelUnderfilledLobbies(now: Date = new Date()): Promise<
       cancelled += 1;
     });
   }
-  // Altspiele (Privatspiel des alten Modells): Ist die Hallenmiete zum Prüfzeitpunkt nicht gedeckt, wird abgesagt und erstattet (je Spiel isoliert)
-  cancelled += await cancelUncoveredPrivateGames(now);
   // Neue Frist-Regel für Privat- und Teamspiele: 48-h-Schließung und 1-h-Abbruch
   cancelled += await closeLobbiesAtDeadline(now);
   // Turniere: 48-h-Frist bzw. 1-h-Abbruch (Absage und Erstattung), am Anmeldeschluss bekommt der Veranstalter einmalig eine Meldung (selber 5-Minuten-Takt)
@@ -81,11 +78,11 @@ export async function cancelUnderfilledLobbies(now: Date = new Date()): Promise<
 
 /**
  * Neue Frist-Regel für Privat- und Teamspiele (Verträge 006/008 v3), je Spiel in eigener Transaktion unter der Spielsperre:
- * - Anlage mit mindestens 48 Stunden Vorlauf: Zur Frist (Anstoß minus 48 Stunden) wird gebucht (abgerechnet), wenn alle bezahlt haben und beide
- *   Captains bereit sind; sonst wird abgesagt und alle bekommen ihren Anteil zurück. Es gibt keine 24-h-Prüfung und keinen 1-h-Abbruch.
- * - Anlage unter 48 Stunden Vorlauf: Gebucht wird sofort (finalConfirm); 1 Stunde vor Anstoß wird abgesagt, was dann noch nicht gebucht ist.
+ * - Anlage mit mindestens 48 Stunden Vorlauf: Zur Frist (Anstoß minus 48 Stunden) wird abgesagt, was nicht abbuchungsbereit ist (Karten, beide Captains).
+ *   Abbuchungsbereite Spiele bucht der Karten-Job ab. Es gibt keine 24-h-Prüfung und keinen 1-h-Abbruch.
+ * - Anlage unter 48 Stunden Vorlauf: 1 Stunde vor Anstoß wird abgesagt, was dann nicht abbuchungsbereit ist.
  * Nachholbar und idempotent: nur noch nicht abgerechnete, aktive Spiele vor dem Anstoß werden angefasst. Nur bei eingeschalteten Zahlungen.
- * "Gebucht" heißt hier abgerechnet (`settleMatch`): Das Geld liegt schon auf dem Konto revenue, es gibt noch keine Auszahlung an den Veranstalter.
+ * Vom früheren Guthaben wird nichts gebucht oder erstattet; liegt noch Altgeld in einem Spiel, vermerkt die Absage das (cancelMatchTx).
  */
 export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<number> {
   const payOn = await paymentsEnabled(); // AUS: nur abrechnungsgebundene Spiele (Abbuchung/Erstattung/fixierter Preis) werden weiter nach der Frist-Regel geschlossen, kostenlose Spiele nicht
@@ -105,8 +102,8 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
         if (!m || m.settledAt || (m.status !== "lobby" && m.status !== "confirmed") || m.startsAt.getTime() <= now.getTime()) return;
         if (!payOn && !(await isChargeBound(tx, m.id))) return;
         // PAUSIERT (Entscheid D: Zahlungen AN + Karte AUS = Notabschaltung): niemand konnte abbuchen, das ist nicht die Schuld der Spieler. Keine Absage, kein Buchen; nach dem Wiedereinschalten
-        // gilt die Frist-Regel wieder (Fristen verschieben sich nicht). Spiele mit Guthaben im Platz (paid_cents > 0, Altmodell) bleiben bis 1c-ii-b im alten Pfad.
-        if (payOn && !(await cardPaymentsEnabled(tx)) && !(await hasPaidSeat(tx, m.id))) return;
+        // gilt die Frist-Regel wieder (Fristen verschieben sich nicht).
+        if (payOn && !(await cardPaymentsEnabled(tx))) return;
         // Karenz nach der Pause: UNTER der Spielsperre frisch gelesen (Wiedereinschalten während des Laufs: sonst Absage ohne Karenz)
         const floored = resumeFloor(due, m.startsAt, await resumeUntil(tx));
         if (floored.due.getTime() > now.getTime()) return;
@@ -116,14 +113,12 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
         // Nicht bereit zur Frist: Absage wie bisher (es wurde nichts abgebucht, also gibt es nichts zu erstatten).
         if (await hasChargeRows(tx, m.id)) return;
         if ((await cardModeActive(tx, m)) && (await chargeEligibility(tx, m, now)).reason === "ready") return;
-        // Gebucht ist erst, wenn `settleMatch` es bestätigt (kostenlos: nichts zu buchen). Meldet es false (Unterdeckung, Status), wird wie bei
-        // "nicht buchbar" abgesagt und alle erstattet: nie ein Fehlbetrag zu Lasten der Plattform, nie Geld ohne Beleg auf revenue.
-        const free = !m.priceCents || m.finalShareCents === 0;
-        if ((await bookable(tx, m)) && (free || (await settleMatch(tx, m)))) {
+        // Kostenlos und von beiden bestätigt: das Spiel bleibt (nichts abzubuchen). Sonst Absage; abgebucht wurde nichts (oben: keine Abbuchungszeilen).
+        if (confirmedFree(m)) {
           await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
           return;
         }
-        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? "Zur Frist 48 Stunden vor Anstoß hatten nicht alle bezahlt oder nicht beide Captains bereit gedrückt. Alle bekommen ihren Anteil zurück." : "Eine Stunde vor Anstoß hatten nicht alle bezahlt oder nicht beide Captains bereit gedrückt. Alle bekommen ihren Anteil zurück.";
+        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? "Zur Frist 48 Stunden vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht." : "Eine Stunde vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.";
         await cancelMatchTx(tx, m, null, reason);
         await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
         cancelled += 1;
@@ -135,13 +130,9 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
   return cancelled;
 }
 
-/** Können wir buchen? Beide Captains bereit, der Preis steht fest und alle eingeteilten Spieler haben ihren Anteil bezahlt (kostenlos: nur "Bereit"). */
-async function bookable(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], m: typeof matches.$inferSelect): Promise<boolean> {
-  if (!m.homeFinalAt || !m.awayFinalAt || m.finalShareCents === null) return false;
-  if (!m.priceCents || m.finalShareCents === 0) return true;
-  const seated = await tx.select({ paid: matchParticipants.paidCents }).from(matchParticipants).where(and(eq(matchParticipants.matchId, m.id), isNotNull(matchParticipants.teamId)));
-  // alle haben ihren Anteil bezahlt UND die Summe deckt den Preis (zu wenige eingeteilte Spieler ergeben sonst einen Fehlbetrag)
-  return seated.length > 0 && seated.every((p) => p.paid >= (m.finalShareCents ?? 0)) && seated.reduce((sum, p) => sum + p.paid, 0) >= m.priceCents;
+/** Kostenlos und endgültig: beide Captains bereit und kein Anteil abzubuchen. */
+function confirmedFree(m: typeof matches.$inferSelect): boolean {
+  return Boolean(m.homeFinalAt && m.awayFinalAt) && m.finalShareCents !== null && (!m.priceCents || m.finalShareCents === 0);
 }
 
 /** Offene Spielsuchen, deren Anstoß vorbei ist, werden als abgelaufen markiert. */
@@ -209,25 +200,6 @@ export async function cleanup(now: Date = new Date()): Promise<{ invites: number
     .where(sql`${settings.key} like 'pause_notified:%' and (case when ${settings.key} ~ '^pause_notified:[0-9a-f-]{36}:[0-9]{1,15}$' then split_part(${settings.key}, ':', 3)::bigint end) < ${markerCutoffMs}`)
     .returning({ k: settings.key });
   return { invites: oldInvites.length, notifications: oldNotes.length, pauseMarkers: oldGameMarkers.length + oldTournamentMarkers.length };
-}
-
-/** Rechnet bestätigte Spiele ab, sobald ihre Lobby-Frist erreicht ist: Hallenpreis geteilt durch die zahlenden Spieler. */
-export async function settleDueMatches(now: Date = new Date()): Promise<number> {
-  const candidates = await db.select().from(matches).where(and(eq(matches.status, "confirmed"), sql`${matches.settledAt} is null`));
-  let settled = 0;
-  for (const m of candidates) {
-    if (isDeadlineModel(m)) continue; // neue Frist-Regel: gebucht wird zur 48-h-Frist bzw. sofort (closeLobbiesAtDeadline, finalConfirm)
-    if (lobbyDeadline(m.startsAt, m.createdAt).getTime() > now.getTime()) continue;
-    await db.transaction(async (tx) => {
-      const [fresh] = await tx.select().from(matches).where(eq(matches.id, m.id)).for("update");
-      if (!fresh || fresh.settledAt || fresh.status !== "confirmed") return;
-      if (await settleMatch(tx, fresh)) {
-        await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
-        settled += 1;
-      }
-    });
-  }
-  return settled;
 }
 
 /** Offene Zahlungen, die nach 24 Stunden nicht abgeschlossen wurden, gelten als abgebrochen. */

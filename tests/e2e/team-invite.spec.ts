@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
 import { devLogin, onboard, run, closeContexts } from "./helpers";
 import { clickWhenReady } from "./flows";
+import { query } from "./helpers-db";
+import { seedFreeTournament, seedOrganizer, seedTeam } from "./turnier-tag-helpers";
 
 test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
@@ -51,6 +53,34 @@ test("Team gründen, Link erzeugen, zweiter Spieler tritt bei", async ({ browser
   await a.getByLabel("Teamname").fill(`fc test ${run}`);
   await clickWhenReady(a, "Team gründen");
   await expect(a.getByText("bereits vergeben")).toBeVisible();
+});
+
+test("Teamlink eines angemeldeten Teams: nach dem Beitritt direkt in den Turnier-Kader (privates Turnier, ohne Token in der Adresse)", async ({ browser }) => {
+  const org = await seedOrganizer("kao");
+  const turnier = await seedFreeTournament(org.id, "ka", 8);
+  await query("update tournaments set is_private = true, invite_token = $2 where id = $1", [turnier.id, `geheim-ka-${run}`]);
+  const team = await seedTeam(turnier.id, "kat", false);
+  const token = `einladung-ka-${run}`;
+  await query("insert into invites (token, team_id, created_by, expires_at) values ($1, $2, $3, now() + interval '1 day')", [token, team.teamId, team.captainId]);
+
+  const p = await (await browser.newContext()).newPage();
+  await devLogin(p, `kaneu-${run}@test.local`, "Spieler Neu", `/einladung/${token}`);
+  await onboard(p, "1998-01-01");
+  await expect(p).toHaveURL(/\/einladung\//);
+  await clickWhenReady(p, "Team beitreten");
+  await expect(p).toHaveURL(/\/teams\/tag-kat-[a-z0-9]+$/);
+  const angebot = p.getByTestId("kader-angebot");
+  await expect(angebot).toContainText(turnier.name);
+  const knopf = angebot.getByRole("link", { name: "Zum Turnier: Kader beitreten" });
+  await expect(knopf).toHaveAttribute("href", `/turniere/${turnier.id}`);
+  const teamSeite = p.url();
+  await knopf.click();
+  await expect(p).toHaveURL(new RegExp(`/turniere/${turnier.id}$`), { timeout: 30_000 });
+  await p.getByRole("button", { name: "Dem Turnier-Kader beitreten" }).click();
+  await expect(p.getByTestId("tournament-player").filter({ hasText: "(du)" })).toBeVisible({ timeout: 20_000 });
+  await p.goto(teamSeite);
+  await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
+  await expect(p.getByTestId("kader-angebot")).toHaveCount(0); // schon im Kader
 });
 
 test("unter 16: Konto wird gelöscht", async ({ page }) => {

@@ -1,7 +1,9 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { KOMMT_BALD_TEXT, pfadGesperrt, turnierOnlyOn } from "@/lib/turnier-only";
 
 // Turnier 12.12.: TURNIER_ONLY=1 (ausdrückliches Opt-in, Standard AUS überall) sperrt die Spiel-Bereiche; Turniere, Teams, Profil, Hilfe und Rechtliches bleiben offen.
+vi.mock("next/server", () => ({ connection: async () => {} })); // manifest() wertet zur Laufzeit aus
+
 describe("turnierOnlyOn: nur ausdrücklich '1' schaltet ein", () => {
   it("Standard aus (auch in Produktion), nur TURNIER_ONLY=1 ein", () => {
     expect(turnierOnlyOn({})).toBe(false);
@@ -47,11 +49,11 @@ describe("Revanche und PWA-Startmenü (Review R-T425)", () => {
     const alt = process.env.TURNIER_ONLY;
     try {
       process.env.TURNIER_ONLY = "1";
-      const urls = (manifest().shortcuts ?? []).map((x) => x.url);
+      const urls = ((await manifest()).shortcuts ?? []).map((x) => x.url);
       expect(urls).toEqual(["/turniere", "/app"]);
       for (const u of urls) expect(pfadGesperrt(u)).toBe(false);
       delete process.env.TURNIER_ONLY;
-      expect((manifest().shortcuts ?? []).map((x) => x.url)).toEqual(["/matchmaking", "/spiele", "/app"]);
+      expect(((await manifest()).shortcuts ?? []).map((x) => x.url)).toEqual(["/matchmaking", "/spiele", "/app"]);
     } finally {
       if (alt === undefined) delete process.env.TURNIER_ONLY; else process.env.TURNIER_ONLY = alt;
     }

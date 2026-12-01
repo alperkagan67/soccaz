@@ -4,9 +4,10 @@ import { db } from "@/db";
 import { matchParticipants, matches, notifications, paymentCharges, paymentProfiles, stripeEvents, users } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
 import { joinLobby } from "@/server/lobby";
+import { createCardSetup } from "@/server/payments/card-setup";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
-import { runSubstitutes } from "@/server/payments/substitute";
+import { canMoveUp, runSubstitutes } from "@/server/payments/substitute";
 import { handleStripeWebhook } from "@/server/payments/webhook";
 import { setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch } from "./helpers";
@@ -305,6 +306,46 @@ describe("Folgen fuer Liste, Beitritt und Abrechnung", () => {
       expect(provider.violations).toEqual([]);
     } finally {
       (db as unknown as { transaction: unknown }).transaction = original;
+    }
+  });
+});
+
+describe("Wartender hinterlegt die Karte für diese Lobby (Platz ohne Team)", () => {
+  it("createCardSetup und das Stripe-Ereignis machen den Platz bereit; danach rückt er nach", async () => {
+    const g = await slotGame({ waitlist: 0 });
+    const w = await addPlayer(g.match.id, g.home.id, "sbneu");
+    await db.update(matchParticipants).set({ teamId: null, cardStatus: "none" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, w.id)));
+
+    const setup = await createCardSetup(w.id, { matchId: g.match.id, mandateAccepted: true });
+    const [profile] = await db.select().from(paymentProfiles).where(eq(paymentProfiles.userId, w.id));
+    const e = provider.signEvent({ id: nid("evt_sb"), type: "setup_intent.succeeded", object: { id: setup.setupIntentId, customer: profile.stripeCustomerId, payment_method: nid("pm_sbneu") } });
+    expect((await handleStripeWebhook(e.rawBody, e.signature)).status).toBe(200);
+    expect(await seatOf(g, w.id)).toMatchObject({ teamId: null, cardStatus: "card_ready" });
+
+    await runSubstitutes({ matchId: g.match.id });
+    expect((await seatOf(g, w.id)).teamId).toBe(g.home.id);
+  });
+});
+
+describe("canMoveUp: dieselben Bedingungen wie der Nachrück-Job", () => {
+  async function wartender() {
+    const g = await slotGame({ waitlist: 1 });
+    return { g, id: g.waiters[0].id };
+  }
+  it("offenes Spiel ohne eigene Abbuchungszeile: ja", async () => {
+    const { g, id } = await wartender();
+    expect(await canMoveUp(g.match.id, id)).toBe(true);
+  });
+  it("gescheiterter Nachrücker (eigene Abbuchungszeile): nein", async () => {
+    const { g, id } = await wartender();
+    await db.insert(paymentCharges).values({ matchId: g.match.id, userId: id, amountCents: 800, status: "failed", failureCode: "card_declined", idempotencyKey: nid("charge_sb_f") });
+    expect(await canMoveUp(g.match.id, id)).toBe(false);
+  });
+  it("abgerechnet, Absage angefordert oder Anstoß erreicht: nein", async () => {
+    for (const set of [{ settledAt: new Date() }, { cancelRequestedAt: new Date() }, { startsAt: new Date(Date.now() - MIN) }]) {
+      const { g, id } = await wartender();
+      await db.update(matches).set(set).where(eq(matches.id, g.match.id));
+      expect(await canMoveUp(g.match.id, id)).toBe(false);
     }
   });
 });

@@ -56,7 +56,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
                 </div>
                 <p className="text-xs text-muted">
                   {p.inLobby ? (p.hasPaidNow ? "In der Lobby, Anteil bezahlt" : "In der Lobby, offen") : "Nicht mehr in der Lobby"}
-                  {p.pendingRefundCents > 0 && ` · Erstattung ${formatEuro(p.pendingRefundCents)} offen (wartet auf Ersatz)`}
+                  {p.pendingRefundCents > 0 && ` · Erstattung ${formatEuro(p.pendingRefundCents)} offen (früheres Guthaben, von Hand klären)`}
                 </p>
                 {(p.walletNetCents > 0 || p.cardRefundableCents > 0) && (
                   <ActionForm action={manualRefundAction.bind(null, id, p.userId)} submit="Ausnahme-Erstattung buchen" className="grid grid-cols-[1fr_2fr_auto] items-end gap-2" successText="Erstattung angefordert." keepOnSuccess>
