@@ -10,4 +10,7 @@ Kostenlose Stufen, Anbieterseiten abgerufen am 2026-12-01; Bedingungen können s
 
 **Empfehlung: UptimeRobot** (gewerbliche Nutzung ausdrücklich erlaubt, AV-Vertrag Teil der Bedingungen). Kommt beim Testalarm keine Meldung aufs Handy: E-Mail-Meldung mit Handy-Benachrichtigung, oder HetrixTools mit Telegram, nachdem Sie dessen Bedingungen selbst gelesen haben.
 
+## Einrichten (Nutzer)
+Endpunkt `https://socaz.de/api/health` gibt es schon, mit Datenbankprüfung (`200 {"status":"ok"}`, bei Datenbankausfall `503`, ohne Daten): nichts zu bauen. HTTP-Monitor darauf anlegen, App aufs Handy. **Testalarm:** zweiter Monitor auf `https://socaz.de/gibt-es-nicht` (404); kommt **keine** Meldung aufs Handy, ist der Check nicht fertig. Danach löschen.
+
 Der Prüfer muss **außerhalb** des Servers laufen: Uptime Kuma auf demselben Server meldet dessen Ausfall nicht. Eintrag als Dienstleister: `docs/recht/dienstleister.md`.
