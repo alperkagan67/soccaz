@@ -387,14 +387,14 @@ crontab -l | grep -c soccaz-offsite.sh
 ```
 Erwartet: `0`. Auf einem **neuen** Server den Block oben erst ausführen, **nachdem** die alten Kopien in `~/soccaz/backups` liegen. Ein aus dem Hetzner-Backup wiederhergestellter Server bringt den Auftrag **mit**: sofort entfernen. Das Skript hat zusätzlich einen Schutz: es bricht ab, wenn auf der Box eine höchstens 13 Tage alte Sicherung liegt, die hier fehlt, oder wenn keine einzige Box-Sicherung lokal vorhanden ist. Er ersetzt die Reihenfolge oben nicht. Die Box-Snapshots sind die letzte Rückfallebene.
 
-**Neuaufbau: Box-Kopien auf den Server holen** **UNGETESTET (auf keinem Server ausgeführt).** Reihenfolge, auf dem **neuen** Server als `deploy` (Platzhalter `uXXXXXX` ersetzen, `<datum>` z. B. `1212`):
+**Neuaufbau: Box-Kopien auf den Server holen** **UNGETESTET (auf keinem Server ausgeführt).** **Voraussetzung: Schritt 1 bis 4 sind erledigt** (sonst legt `mkdir` den Ordner `soccaz` als `root` an und `git clone` bricht ab); den Offsite-Auftrag noch **nicht** einrichten. Reihenfolge, auf dem **neuen** Server als `deploy` (Platzhalter `uXXXXXX` ersetzen, `<datum>` z. B. `1212`):
 1. Neuer Schlüssel, auf der Box hinterlegen (fragt das Box-Passwort; Befehl laut Hetzner-Doku „Storage Box: SSH-Schlüssel“, dort prüfen), Fingerabdruck bestätigen. **Gibt es den Schlüssel schon** (`ls ~/.ssh/storagebox_ed25519`, z. B. auf einem aus dem Server-Backup wiederhergestellten Server): die ersten beiden Befehle **auslassen**, den vorhandenen Schlüssel nicht überschreiben; nur die dritte Zeile ausführen:
 ```
 ssh-keygen -t ed25519 -f ~/.ssh/storagebox_ed25519 -N ""
 cat ~/.ssh/storagebox_ed25519.pub | ssh -p 23 uXXXXXX@uXXXXXX.your-storagebox.de install-ssh-key
 ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls -1
 ```
-Erwartet: in der letzten Ausgabe genau eine Zeile `soccaz-backups` (ohne `/`; der Schutz des Skripts setzt diese Form voraus).
+Erwartet: in der letzten Ausgabe lautet eine Zeile genau `soccaz-backups` (ohne `/`; der Schutz des Skripts setzt diese Form voraus).
 2. **Den alten Ordner auf der Box beiseitestellen** (dann kann kein Spiegel ihn mehr verändern), dann daraus holen. `backups` gehört `root`, darum `sudo`; `-a` behält die Änderungszeiten:
 ```
 ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de mv soccaz-backups soccaz-backups-alt-<datum>
@@ -404,7 +404,7 @@ sudo rsync -a --no-owner --no-group -e "ssh -p 23 -i /home/deploy/.ssh/storagebo
 ls -l /home/deploy/soccaz/backups | tail -4
 ```
 Erwartet: die Dateien mit ihrem alten Datum. Erlaubt die Box `mv` nicht: den Ordner mit einem SFTP-Programm umbenennen.
-3. Einspielen (`notaus.md`), **danach** Offsite-Skript und Auftrag einrichten (Block oben): es legt einen neuen `soccaz-backups` an. Den Ordner `…-alt-…` frühestens nach 14 Tagen von Hand löschen.
+3. Die gewünschte Datei in die Datenbank einspielen (`BETRIEB.md`, „Sicherung und Wiederherstellung“), **danach** Offsite-Skript und Auftrag einrichten (Block oben): es legt einen neuen `soccaz-backups` an. Den Ordner `…-alt-…` frühestens nach 14 Tagen von Hand löschen.
 
 **Offsite bricht wegen Box-Bestand ab** **UNGETESTET (auf keinem Server ausgeführt).** Meldung „hier fehlt sie“ oder „keine Sicherung der Box liegt hier“. Es wird dann **nichts** gelöscht, aber auch **nichts mehr gespiegelt**, und es löst sich oft nicht von selbst (z. B. wenn der Spiegel länger als die Aufbewahrung stand, oder nach dem Löschen einer lokalen Datei von Hand).
 1. Ursache ansehen:
@@ -461,7 +461,7 @@ RESTORE_ADMIN_URL=postgres://<konto>@127.0.0.1:5432/postgres node scripts/restor
 ```
 Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen (`BETRIEB.md`, „Wiederherstellen in die echte Datenbank“).
 
-**Vor jedem Neuaufbau oder Zurückspielen eines Server-Backups:** ZUERST die Kopien auf der Box sichern und auf den Server holen (12.3, „Neuaufbau: Box-Kopien auf den Server holen“) und auf dem neuen Server den Offsite-Auftrag **nicht einrichten**, auf einem wiederhergestellten **sofort entfernen**, bis die alten Kopien wieder in `~/soccaz/backups` liegen (12.3, „ACHTUNG Datenverlust“).
+**Beim Neuaufbau oder Zurückspielen eines Server-Backups:** auf einem neuen Server **erst Schritt 1 bis 4**, dann die Box-Kopien holen (12.3, „Neuaufbau: Box-Kopien auf den Server holen“); den Offsite-Auftrag dort **nicht einrichten** bzw. auf einem wiederhergestellten Server **sofort entfernen**, bis die alten Kopien wieder in `~/soccaz/backups` liegen (12.3, „ACHTUNG Datenverlust“).
 
 ### 12.5 Updates, Neustart, Protokolle
 - **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
