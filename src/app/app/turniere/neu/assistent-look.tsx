@@ -1,0 +1,238 @@
+"use client";
+
+// Bausteine für den Look der Musterseite „Turnier anlegen“ (Klassen in assistent-look.css, nur unter .assistent-look).
+// Auswahl als große Karten (native Radiofelder, per Tastatur und Screenreader wie gewohnt), Eingaben als Kacheln, Zähler, Schalter.
+// Alles Darstellung; Werte, Regeln und Prüfung bleiben im Assistenten und in src/lib/turnier-assistent.ts.
+import { cloneElement, isValidElement, useId, type CSSProperties, type ReactElement, type ReactNode } from "react";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+
+const svg = { viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2.4, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false } as const;
+export const IconHaken = () => (
+  <svg {...svg}>
+    <path d="M5 12.5l4.5 4.5L19 7.5" />
+  </svg>
+);
+export const IconPfeilRechts = () => (
+  <svg {...svg} className="ak-pfeil">
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </svg>
+);
+export const IconPfeilLinks = () => (
+  <svg {...svg} className="ak-pfeil">
+    <path d="M19 12H5M11 6l-6 6 6 6" />
+  </svg>
+);
+export const IconKreuz = () => (
+  <svg {...svg} className="ak-pfeil">
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+export const IconInfo = () => (
+  <svg {...svg}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 11v5M12 7.8v.2" />
+  </svg>
+);
+export const IconWarnung = () => (
+  <svg {...svg}>
+    <path d="M12 4l9 16H3L12 4z" />
+    <path d="M12 10v4.5M12 17.3v.2" />
+  </svg>
+);
+
+/** Mitteilung mit Symbol UND Wort (nie nur Farbe). `art` bestimmt nur den Rahmen. */
+export function Hinweis({ art = "info", children, ...rest }: { art?: "info" | "warn" | "leise"; children: ReactNode; role?: "status" | "alert"; "data-testid"?: string }) {
+  return (
+    <p className={`ak-hinweis ak-hinweis-${art}`} {...rest}>
+      {art === "warn" ? <IconWarnung /> : <IconInfo />}
+      <span>{children}</span>
+    </p>
+  );
+}
+
+export function Fehlerzeile({ id, name, children }: { id: string; name: string; children: ReactNode }) {
+  return (
+    <p id={id} role="alert" className="ak-fehler" data-testid={`error-${name}`}>
+      <IconWarnung />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+export type KartenOption = { value: string; children: ReactNode; testid?: string; className?: string };
+
+/** Gruppe großer Auswahlkarten: ein Wert aus mehreren, native Radiofelder (Pfeiltasten, Leertaste), Fehler unter der Gruppe. */
+export function Karten({
+  name,
+  legend,
+  legendSichtbar = false,
+  wert,
+  onWaehle,
+  optionen,
+  raster,
+  fehler,
+  kartenKlasse = "",
+}: {
+  name: string;
+  legend: ReactNode;
+  legendSichtbar?: boolean;
+  wert: string;
+  onWaehle: (wert: string) => void;
+  optionen: KartenOption[];
+  raster: string;
+  fehler?: string;
+  kartenKlasse?: string;
+}) {
+  const fehlerId = `field-${name}-error`;
+  return (
+    <fieldset className="ak-gruppe">
+      <legend className={legendSichtbar ? undefined : "sr-only"}>{legend}</legend>
+      <div className={`ak-raster ${raster}`}>
+        {optionen.map((o, i) => (
+          <label key={o.value} className={`ak-karte ${kartenKlasse} ${o.className ?? ""}`} style={{ "--i": i } as CSSProperties} data-testid={o.testid}>
+            <input
+              type="radio"
+              name={name}
+              value={o.value}
+              checked={wert === o.value}
+              onChange={() => onWaehle(o.value)}
+              aria-describedby={fehler ? fehlerId : undefined}
+            />
+            {o.children}
+            <span className="ak-haken" aria-hidden>
+              <IconHaken />
+            </span>
+          </label>
+        ))}
+      </div>
+      {fehler && (
+        <Fehlerzeile id={fehlerId} name={name}>
+          {fehler}
+        </Fehlerzeile>
+      )}
+    </fieldset>
+  );
+}
+
+/** Eingabe als Kachel: Beschriftung klein oben, Wert groß darunter. Beschriftung, Hinweis und Fehler hängen wie bei `Field` am Eingabeelement. */
+export function Kachel({ name, label, required = false, hint, error, children, index }: { name: string; label: ReactNode; required?: boolean; hint?: ReactNode; error?: string; children: ReactElement<Record<string, unknown>>; index?: number }) {
+  if (!isValidElement(children)) throw new Error("Kachel braucht genau ein Eingabeelement.");
+  const id = (children.props.id as string | undefined) ?? `field-${name}`;
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = error ? `${id}-error` : undefined;
+  const control = cloneElement(children, {
+    id,
+    name,
+    required: required || undefined,
+    "aria-required": required || undefined,
+    "aria-invalid": error ? true : undefined,
+    "aria-describedby": [hintId, errorId].filter(Boolean).join(" ") || undefined,
+    className: `ak-eingabe ${(children.props.className as string | undefined) ?? ""}`,
+  });
+  return (
+    <div className="ak-feld" data-fehler={error ? "true" : undefined} data-field={name} style={{ "--i": index ?? 0 } as CSSProperties}>
+      <label htmlFor={id} className="ak-feld-kachel">
+        <span className="ak-feld-label">
+          <span>{label}</span>
+          {required && <span className="ak-feld-pflicht">{translate(DEFAULT_LOCALE, "ui.required")}</span>}
+        </span>
+        {control}
+      </label>
+      {hint && (
+        <p id={hintId} className="ak-hilfe">
+          {hint}
+        </p>
+      )}
+      {error && errorId && (
+        <Fehlerzeile id={errorId} name={name}>
+          {error}
+        </Fehlerzeile>
+      )}
+    </div>
+  );
+}
+
+/** Zähler mit zwei großen Tasten statt einer Zahleneingabe. `anzeige` formatiert den Wert (z. B. „1 Std. 15 Min.“). */
+export function Zaehler({
+  label,
+  wert,
+  min,
+  max,
+  schritt,
+  onAendere,
+  anzeige,
+  einheit,
+  testid,
+  fehler,
+  name,
+}: {
+  label: string;
+  wert: number;
+  min: number;
+  max: number;
+  schritt: number;
+  onAendere: (neu: number) => void;
+  anzeige: string;
+  einheit?: string;
+  testid?: string;
+  fehler?: string;
+  name: string;
+}) {
+  const id = useId();
+  const klemme = (n: number) => Math.min(max, Math.max(min, n));
+  return (
+    <div className="ak-feld" data-fehler={fehler ? "true" : undefined} data-field={name} data-testid={testid}>
+      <p id={`${id}-label`} className="ak-feld-label" style={{ marginBottom: "0.5rem" }}>
+        {label}
+      </p>
+      <div role="group" aria-labelledby={`${id}-label`} className="ak-zaehler">
+        <button type="button" className="ak-btn ak-btn-leise ak-rund" aria-label={`${label}: weniger`} aria-disabled={wert <= min || undefined} onClick={() => wert > min && onAendere(klemme(wert - schritt))}>
+          <span aria-hidden>−</span>
+        </button>
+        <output aria-live="polite" className="ak-zaehler-wert">
+          {anzeige}
+          {einheit && <span className="ak-zaehler-einheit">{einheit}</span>}
+        </output>
+        <button type="button" className="ak-btn ak-btn-leise ak-rund" aria-label={`${label}: mehr`} aria-disabled={wert >= max || undefined} onClick={() => wert < max && onAendere(klemme(wert + schritt))}>
+          <span aria-hidden>+</span>
+        </button>
+      </div>
+      {fehler && (
+        <Fehlerzeile id={`${id}-fehler`} name={name}>
+          {fehler}
+        </Fehlerzeile>
+      )}
+    </div>
+  );
+}
+
+/** Schalter (an/aus) als große Zeile. */
+export function Schalter({ titel, text, an, onAendere, testid }: { titel: ReactNode; text: ReactNode; an: boolean; onAendere: (an: boolean) => void; testid?: string }) {
+  return (
+    <label className="ak-schalter" data-testid={testid}>
+      <span>
+        <span className="ak-schalter-titel">{titel}</span>
+        <span className="ak-schalter-text">{text}</span>
+      </span>
+      <input type="checkbox" role="switch" checked={an} onChange={(e) => onAendere(e.target.checked)} />
+      <span className="ak-schiene" aria-hidden />
+    </label>
+  );
+}
+
+/** Schnellwahl als Pillen (ein Wert aus wenigen, z. B. Uhrzeiten). */
+export function Pillen({ name, legend, wert, optionen, onWaehle }: { name: string; legend: string; wert: string; optionen: string[]; onWaehle: (wert: string) => void }) {
+  return (
+    <fieldset className="ak-gruppe">
+      <legend className="sr-only">{legend}</legend>
+      <div className="ak-schnell">
+        {optionen.map((o) => (
+          <label key={o} className="ak-pille">
+            <input type="radio" name={name} value={o} checked={wert === o} onChange={() => onWaehle(o)} />
+            {o}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}

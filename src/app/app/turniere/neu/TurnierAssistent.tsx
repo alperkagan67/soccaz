@@ -1,11 +1,11 @@
 "use client";
 
-// „Turnier anlegen“ als Assistent (docs/design/richtung-entwurf.md): Teams, Stadt, Halle mit Preisen, Zeit, Prüfen. Höchstens drei Eingaben je Schritt, jede Antwort grenzt die nächste ein.
+// „Turnier anlegen“ als Assistent (docs/design/richtung-entwurf.md): Teams, Stadt, Halle mit Preisen, Zeit, Prüfen. Jede Antwort grenzt die nächste ein.
+// Look: Flutlicht-Abend (assistent-look.css, docs/design/musterseite-look.md): Auswahl als große Karten, Eingaben als Kacheln, Zähler statt Zahlenfeldern.
 // Nur Oberfläche und Texte: Rechnen und Prüfen in src/lib/turnier-assistent.ts, Anlegen in src/server/turnier-assistent-actions.ts (der Browser schickt nie einen Preis).
-import { useMemo, type ReactNode } from "react";
+import "./assistent-look.css";
+import { useMemo, useState, type ReactNode } from "react";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
-import { Button } from "@/components/ui/Button";
-import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime, parseBerlinLocal } from "@/lib/time";
@@ -16,7 +16,9 @@ import {
   dauerText,
   EIGENE_HALLE,
   eigeneHalleOhneKosten,
-  HALLENZEITEN,
+  HALLENZEIT_MAX,
+  HALLENZEIT_MIN,
+  HALLENZEIT_SCHRITT,
   hallenKostenCents,
   hallenzeit,
   planDauer,
@@ -24,8 +26,7 @@ import {
   pruefeHalle,
   pruefeTeams,
   pruefeZeit,
-  TEAMS_MAX,
-  TEAMS_MIN,
+  TEAMS_WAHL,
   type Ausgeblendet,
   type HalleKarte,
 } from "@/lib/turnier-assistent";
@@ -33,6 +34,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis
 import { CITIES } from "@/lib/validation";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
+import { Hinweis, Karten, Kachel, Pillen, Schalter, Zaehler } from "./assistent-look";
 
 export type TurnierAssistentProps = {
   min: string;
@@ -46,7 +48,10 @@ export type TurnierAssistentProps = {
   standardCents: number | null;
 };
 
-const WARNUNG = "rounded-lg border-2 border-ink p-3 text-sm font-semibold";
+const SCHNELLE_UHRZEITEN = ["10:00", "12:00", "14:00", "16:00", "18:00"];
+const SPIELZEIT_MIN = 5;
+const SPIELZEIT_MAX = 90;
+const SPIELZEIT_SCHRITT = 5;
 
 const gewaehlt = (p: SchrittProps, hallen: HalleKarte[]) => hallen.find((h) => h.id === p.werte.venueId);
 
@@ -60,84 +65,135 @@ function kostenSatz(p: SchrittProps, a: TurnierAssistentProps): string {
   return `Hallenkosten: ${formatEuro(hallenKostenCents(a.standardCents!, minuten))} (Standardpreis ${formatEuro(a.standardCents!)} je 60 Minuten mal ${dauerText(minuten)}).`;
 }
 
+function TeamsSchritt({ p }: { p: SchrittProps }) {
+  return (
+    <>
+      <Karten
+        name="maxTeams"
+        legend="Anzahl Teams"
+        wert={p.werte.maxTeams}
+        onWaehle={(w) => p.setze("maxTeams", w)}
+        raster="ak-raster-teams"
+        kartenKlasse="ak-teamkarte"
+        fehler={p.fehler.maxTeams}
+        optionen={TEAMS_WAHL.map((n) => ({
+          value: String(n),
+          testid: `teams-${n}`,
+          children: (
+            <>
+              <span className="ak-zahl">{n}</span>
+              <span className="ak-zahl-wort">Teams</span>
+              <span className="ak-zahl-info">{n - 1} Spiele</span>
+            </>
+          ),
+        }))}
+      />
+      {Object.keys(pruefeTeams(p.werte)).length === 0 && (
+        <Hinweis data-testid="plan-hinweis" role="status">
+          {Number(p.werte.maxTeams) - 1} Spiele um den Turniersieg, der Spielplan dauert höchstens {planDauer(p.werte)} Minuten (zwei Plätze). Spielzeit und Puffer stellst du am Ende ein.
+        </Hinweis>
+      )}
+    </>
+  );
+}
+
+function StadtSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
+  return (
+    <Karten
+      name="city"
+      legend="Stadt"
+      wert={p.werte.city}
+      onWaehle={(stadt) => {
+        const bisher = a.hallen.find((h) => h.id === p.werte.venueId);
+        p.setze("city", stadt);
+        // eine frühere Hallenwahl, die nicht zur neuen Stadt passt, wird verworfen und das wird gesagt
+        if (bisher && bisher.city !== stadt) {
+          p.setze("venueId", "");
+          p.setze("verworfen", bisher.name);
+        }
+      }}
+      raster="ak-raster-staedte"
+      kartenKlasse="ak-stadtkarte"
+      fehler={p.fehler.city}
+      optionen={CITIES.map((c) => ({ value: c, children: <span>{c}</span> }))}
+    />
+  );
+}
+
 function HallenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
   const stadt = p.werte.city;
   const hallen = a.hallen.filter((h) => h.city === stadt);
   const versteckt = a.ausgeblendet.filter((h) => h.city === stadt);
-  const fehler = p.fehler.venueId;
-  const wahl = (wert: string) => ({
-    type: "radio" as const,
-    name: "venueId",
-    value: wert,
-    checked: p.werte.venueId === wert,
-    onChange: () => {
-      p.setze("venueId", wert);
-      p.setze("verworfen", "");
-    },
-    "aria-invalid": fehler ? true : undefined,
-    "aria-describedby": fehler ? "field-venueId-error" : undefined,
-    className: "mt-1 size-5 shrink-0 accent-accent ui-focus",
-  });
   return (
     <>
       {p.werte.verworfen && (
-        <p className={WARNUNG} role="status" data-testid="halle-verworfen">
+        <Hinweis art="warn" role="status" data-testid="halle-verworfen">
           Deine Wahl „{p.werte.verworfen}“ liegt nicht in {stadt} und wurde entfernt.
-        </p>
+        </Hinweis>
       )}
-      <fieldset className="m-0 space-y-2 border-0 p-0">
-        <legend className="label">Halle in {stadt}</legend>
-        {!a.free && hallen.length > 0 && (
-          <p className="text-sm" data-testid="halle-nicht-kostenlos">
-            Mit einer Halle aus der Liste ist das Turnier nicht kostenlos: Es gilt ihr Preis. Die Hallenkosten teilen sich alle Spieler; den Betrag siehst du im nächsten Schritt und in der Zusammenfassung.
-          </p>
-        )}
-        {hallen.length === 0 && (
-          <p className="text-sm" data-testid="keine-halle">
-            In {stadt} gibt es noch keine Halle, die du hier wählen kannst. Wähle eine andere Stadt oder nimm deine eigene Halle.
-          </p>
-        )}
-        {hallen.map((h) => (
-          <label key={h.id} className="card flex min-h-11 items-start gap-3" data-testid="halle-option">
-            <input {...wahl(h.id)} />
-            <span className="min-w-0 break-words">
-              <span className="block font-semibold">{h.name}</span>
-              {h.address && <span className="block text-sm text-muted">{h.address}</span>}
-              <span className="block text-sm">
-                {a.free ? "" : `60 Min. ${formatEuro(h.price60Cents)}${h.price90Cents === null ? "" : ` · 90 Min. ${formatEuro(h.price90Cents)}`} · `}
-                {h.courts} Plätze
+      {!a.free && hallen.length > 0 && (
+        <Hinweis data-testid="halle-nicht-kostenlos">
+          Mit einer Halle aus der Liste ist das Turnier nicht kostenlos: Es gilt ihr Preis. Die Hallenkosten teilen sich alle Spieler; den Betrag siehst du im nächsten Schritt und in der Zusammenfassung.
+        </Hinweis>
+      )}
+      {hallen.length === 0 && (
+        <Hinweis data-testid="keine-halle">In {stadt} gibt es noch keine Halle, die du hier wählen kannst. Wähle eine andere Stadt oder nimm deine eigene Halle.</Hinweis>
+      )}
+      <Karten
+        name="venueId"
+        legend={`Halle in ${stadt}`}
+        wert={p.werte.venueId}
+        onWaehle={(w) => {
+          p.setze("venueId", w);
+          p.setze("verworfen", "");
+        }}
+        raster="ak-raster-liste"
+        kartenKlasse="ak-hallenkarte"
+        fehler={p.fehler.venueId}
+        optionen={[
+          ...hallen.map((h) => ({
+            value: h.id,
+            testid: "halle-option",
+            children: (
+              <span className="min-w-0">
+                <span className="ak-hallenname">{h.name}</span>
+                {h.address && <span className="ak-hallenadresse">{h.address}</span>}
+                <span className="ak-chips">
+                  {!a.free && <span className="ak-chip">{`60 Min. ${formatEuro(h.price60Cents)}`}</span>}
+                  {!a.free && h.price90Cents !== null && <span className="ak-chip">{`90 Min. ${formatEuro(h.price90Cents)}`}</span>}
+                  <span className="ak-chip">{h.courts} Plätze</span>
+                </span>
               </span>
-            </span>
-          </label>
-        ))}
-        <label className="card flex min-h-11 items-start gap-3" data-testid="halle-eigen">
-          <input {...wahl(EIGENE_HALLE)} />
-          <span>
-            <span className="block font-semibold">Meine Halle ist nicht dabei</span>
-            {!a.free && (
-              <span className="block text-sm text-muted">
-                {eigeneHalleOhneKosten(a.kartenzahlung, a.standardCents)
-                  ? "Dann ist nur ein Turnier ohne Hallenkosten möglich: Soll die Halle über die App bezahlt werden, wähle eine Halle aus der Liste."
-                  : `Dann gilt der Standardpreis von ${formatEuro(a.standardCents!)} je 60 Minuten.`}
+            ),
+          })),
+          {
+            value: EIGENE_HALLE,
+            testid: "halle-eigen",
+            className: "ak-karte-gestrichelt",
+            children: (
+              <span className="min-w-0">
+                <span className="ak-hallenname">Meine Halle ist nicht dabei</span>
+                {!a.free && (
+                  <span className="ak-hallenadresse">
+                    {eigeneHalleOhneKosten(a.kartenzahlung, a.standardCents)
+                      ? "Dann ist nur ein Turnier ohne Hallenkosten möglich: Soll die Halle über die App bezahlt werden, wähle eine Halle aus der Liste."
+                      : `Dann gilt der Standardpreis von ${formatEuro(a.standardCents!)} je 60 Minuten.`}
+                  </span>
+                )}
               </span>
-            )}
-          </span>
-        </label>
-        {fehler && (
-          <p id="field-venueId-error" role="alert" className="error text-sm" data-testid="error-venueId">
-            {fehler}
-          </p>
-        )}
-      </fieldset>
+            ),
+          },
+        ]}
+      />
       {p.werte.venueId === EIGENE_HALLE && (
-        <Field name="venueText" label="Name und Adresse deiner Halle" required error={p.fehler.venueText}>
-          <input className={FIELD_CONTROL} maxLength={120} {...p.feld("venueText")} />
-        </Field>
+        <Kachel name="venueText" label="Name und Adresse deiner Halle" required error={p.fehler.venueText}>
+          <input maxLength={120} {...p.feld("venueText")} />
+        </Kachel>
       )}
       {versteckt.length > 0 && (
-        <details className="text-sm text-muted" data-testid="hallen-ausgeblendet">
-          <summary className="min-h-11 cursor-pointer ui-focus">Nur für Admins: {versteckt.length} Halle(n) ausgeblendet</summary>
-          <ul className="space-y-1">
+        <details className="ak-hinweis ak-hinweis-leise block" data-testid="hallen-ausgeblendet">
+          <summary className="flex min-h-11 cursor-pointer items-center">Nur für Admins: {versteckt.length} Halle(n) ausgeblendet</summary>
+          <ul className="m-0 list-none space-y-1 p-0 pb-1">
             {versteckt.map((h) => (
               <li key={`${h.name}-${h.grund}`}>
                 {h.name}: {h.grund}
@@ -156,159 +212,152 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
   const { overMinutes } = planFits({ totalMinutes: plan }, minuten);
   return (
     <>
-      <Field
-        name="dauer"
-        label="Wie lange braucht ihr die Halle?"
-        required
-        error={p.fehler.dauer}
-        hint={<span data-testid="kosten-hinweis">Der Spielplan dauert höchstens {plan} Minuten. {kostenSatz(p, a)}</span>}
-      >
-        <select className={FIELD_CONTROL} value={String(minuten)} onChange={(e) => p.setze("dauer", e.target.value)}>
-          {HALLENZEITEN.map((m) => (
-            <option key={m} value={m}>
-              {dauerText(m)}
-            </option>
-          ))}
-        </select>
-      </Field>
-      {overMinutes > 0 && (
-        <p className={WARNUNG} role="status" data-testid="dauer-warnung">
-          Der Spielplan ist {overMinutes} Minuten länger als diese Hallenzeit: mehr Hallenzeit wählen oder im ersten Schritt Teams, Spielzeit oder Puffer verkleinern.
+      <div className="space-y-3">
+        <Zaehler
+          name="dauer"
+          label="Wie lange braucht ihr die Halle?"
+          wert={minuten}
+          min={HALLENZEIT_MIN}
+          max={HALLENZEIT_MAX}
+          schritt={HALLENZEIT_SCHRITT}
+          onAendere={(n) => p.setze("dauer", String(n))}
+          anzeige={dauerText(minuten)}
+          fehler={p.fehler.dauer}
+          testid="hallenzeit"
+        />
+        <p className="ak-hilfe" data-testid="kosten-hinweis">
+          Der Spielplan dauert höchstens {plan} Minuten. {kostenSatz(p, a)}
         </p>
+      </div>
+      {overMinutes > 0 && (
+        <Hinweis art="warn" role="status" data-testid="dauer-warnung">
+          Der Spielplan ist {overMinutes} Minuten länger als diese Hallenzeit: mehr Hallenzeit wählen oder in der Zusammenfassung die Spielzeit oder den Puffer verkleinern.
+        </Hinweis>
       )}
-      <Field name="datum" label="Tag" required error={p.fehler.datum}>
-        <input type="date" className={FIELD_CONTROL} min={a.min.slice(0, 10)} {...p.feld("datum")} />
-      </Field>
-      <Field name="uhrzeit" label="Startzeit" required error={p.fehler.uhrzeit}>
-        <input type="time" step={900} className={FIELD_CONTROL} {...p.feld("uhrzeit")} />
-      </Field>
-      <p className="text-sm text-muted" data-testid="zeit-zwischenstand">
+      <div className="space-y-3">
+        <Kachel name="datum" label="Tag" required error={p.fehler.datum}>
+          <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
+        </Kachel>
+        <Kachel name="uhrzeit" label="Startzeit" required error={p.fehler.uhrzeit}>
+          <input type="time" step={900} {...p.feld("uhrzeit")} />
+        </Kachel>
+        <Pillen name="uhrzeit-schnell" legend="Beliebte Startzeiten" wert={p.werte.uhrzeit} optionen={SCHNELLE_UHRZEITEN} onWaehle={(w) => p.setze("uhrzeit", w)} />
+      </div>
+      <Hinweis art="leise" data-testid="zeit-zwischenstand">
         Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt, und die Halle ist damit nicht gebucht. Bitte kläre die Zeit mit der Halle, bevor du das Turnier anlegst.
-      </p>
+      </Hinweis>
     </>
   );
 }
 
-function Zeile({ label, wert, aendern, schluessel, p }: { label: string; wert: string; aendern: string; schluessel: string; p: SchrittProps }) {
+function Zeile({ label, wert, aendern, schluessel, p, onAendere }: { label: string; wert: string; aendern?: string; schluessel: string; p: SchrittProps; onAendere?: () => void }) {
   return (
-    <li className="flex items-center justify-between gap-4 border-b border-line py-2" data-testid={`summary-${schluessel}`}>
-      <p className="min-w-0">
-        <span className="block text-muted">{label}</span>
-        <span className="block break-words font-medium">{wert}</span>
+    <li className="ak-zeile" data-testid={`summary-${schluessel}`}>
+      <p className="m-0 min-w-0">
+        <span className="ak-zeile-label">{label}</span>
+        <span className="ak-zeile-wert">{wert}</span>
       </p>
-      <div className="shrink-0">
-        <Button variant="secondary" aria-label={`${label} ändern`} onClick={() => p.geheZu?.(aendern)}>
-          Ändern
-        </Button>
-      </div>
+      <button type="button" className="ak-btn ak-btn-leise ak-btn-klein shrink-0" aria-label={`${label} ändern`} onClick={onAendere ?? (() => aendern && p.geheZu?.(aendern))}>
+        Ändern
+      </button>
     </li>
   );
 }
 
 function PruefenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
   const w = p.werte;
+  const [bearbeiteSpiel, setBearbeiteSpiel] = useState(false);
   const halle = gewaehlt(p, a.hallen);
   const start = parseBerlinLocal(beginn(w));
   const vorschlag = anmeldeschlussVorschlag(beginn(w), a.min);
+  const spiel = Number(w.matchMinutes) || 15;
+  const puffer = Number(w.gapMinutes) || 0;
+  const { overMinutes } = planFits({ totalMinutes: planDauer(w) }, hallenzeit(w));
   return (
     <>
-      <ul aria-label="Deine Angaben" className="m-0 list-none p-0 text-sm" data-testid="turnier-zusammenfassung">
-        <Zeile p={p} schluessel="teams" aendern="teams" label="Teams" wert={`${w.maxTeams} Teams, ${w.matchMinutes} Min. Spielzeit, ${w.gapMinutes} Min. Puffer`} />
-        <Zeile p={p} schluessel="stadt" aendern="wo" label="Stadt" wert={w.city} />
-        <Zeile p={p} schluessel="halle" aendern="halle" label="Halle" wert={halle ? halle.name : w.venueText || "—"} />
-        <Zeile p={p} schluessel="zeit" aendern="zeit" label="Zeit" wert={start ? `${formatDateTime(start)} Uhr, ${dauerText(hallenzeit(w))}` : "—"} />
-      </ul>
-      <p className="text-sm font-semibold" data-testid="summary-kosten">
+      <div className="ak-spielerkarte" data-testid="turnier-zusammenfassung">
+        <div className="ak-spielerkarte-kopf">
+          <span className="ak-spielerkarte-zahl">{w.maxTeams}</span>
+          <span className="ak-spielerkarte-wort">Teams im K.-o.-System</span>
+        </div>
+        <ul aria-label="Deine Angaben" className="ak-zeilen">
+          <Zeile p={p} schluessel="teams" aendern="teams" label="Teams" wert={`${w.maxTeams} Teams`} />
+          <Zeile p={p} schluessel="spiel" label="Spielzeit und Puffer" wert={`${spiel} Min. pro Spiel, ${puffer} Min. Puffer`} onAendere={() => setBearbeiteSpiel((x) => !x)} />
+          {bearbeiteSpiel && (
+            <li className="ak-bearbeiten" data-testid="spiel-bearbeiten">
+              <Zaehler name="matchMinutes" label="Spielzeit pro Spiel" wert={spiel} min={SPIELZEIT_MIN} max={SPIELZEIT_MAX} schritt={SPIELZEIT_SCHRITT} onAendere={(n) => p.setze("matchMinutes", String(n))} anzeige={`${spiel} Min.`} fehler={p.fehler.matchMinutes} />
+              <Zaehler name="gapMinutes" label="Puffer zwischen den Spielen" wert={puffer} min={GAP_MIN_MINUTEN} max={GAP_MAX_MINUTEN} schritt={1} onAendere={(n) => p.setze("gapMinutes", String(n))} anzeige={`${puffer} Min.`} fehler={p.fehler.gapMinutes} />
+              <p className="ak-hilfe">{tieBreakHinweis(puffer)}</p>
+              <p className="ak-hilfe" data-testid="plan-hinweis-pruefen">
+                Der Spielplan dauert höchstens {planDauer(w)} Minuten.
+              </p>
+            </li>
+          )}
+          <Zeile p={p} schluessel="stadt" aendern="wo" label="Stadt" wert={w.city} />
+          <Zeile p={p} schluessel="halle" aendern="halle" label="Halle" wert={halle ? halle.name : w.venueText || "—"} />
+          <Zeile p={p} schluessel="zeit" aendern="zeit" label="Zeit" wert={start ? `${formatDateTime(start)} Uhr, ${dauerText(hallenzeit(w))}` : "—"} />
+        </ul>
+      </div>
+      {overMinutes > 0 && (
+        <Hinweis art="warn" role="status" data-testid="dauer-warnung-pruefen">
+          Der Spielplan ist {overMinutes} Minuten länger als die gewählte Hallenzeit.
+        </Hinweis>
+      )}
+      <p className="ak-kosten m-0" data-testid="summary-kosten">
         {kostenSatz(p, a)}
       </p>
-      <p className="text-sm text-muted">{a.free ? ZP.tournamentFreeNote : ZP.hintOrganizer}</p>
-      <Field name="name" label="Name des Turniers" required error={p.fehler.name}>
-        <input className={FIELD_CONTROL} maxLength={80} {...p.feld("name")} />
-      </Field>
-      <Field
+      <p className="ak-hilfe m-0">{a.free ? ZP.tournamentFreeNote : ZP.hintOrganizer}</p>
+      <Kachel name="name" label="Name des Turniers" required error={p.fehler.name}>
+        <input maxLength={80} placeholder="z. B. Hallencup" {...p.feld("name")} />
+      </Kachel>
+      <Kachel
         name="registrationDeadline"
         label="Anmeldeschluss"
         required
         error={p.fehler.registrationDeadline}
         hint={vorschlag ? "Vorschlag: 4 Tage vor Beginn, änderbar." : "Der Beginn ist zu nah für den Vorschlag von 4 Tagen davor: bitte selbst eintragen."}
       >
-        <input type="datetime-local" step={900} min={a.min} className={FIELD_CONTROL} value={anmeldeschluss(w, a.min)} onChange={(e) => p.setze("registrationDeadline", e.target.value)} />
-      </Field>
-      <label className="flex min-h-11 items-start gap-3 text-sm">
-        <input type="checkbox" className="mt-1 size-5 accent-accent ui-focus" checked={w.public === "on"} onChange={(e) => p.setze("public", e.target.checked ? "on" : "")} />
-        <span>
-          <span className="block font-semibold">Öffentlich in der Turnierliste zeigen</span>
-          <span className="block text-muted">Standard ist privat: Das Turnier ist nur über den Einladungslink erreichbar.</span>
-        </span>
-      </label>
+        <input type="datetime-local" step={900} min={a.min} value={anmeldeschluss(w, a.min)} onChange={(e) => p.setze("registrationDeadline", e.target.value)} />
+      </Kachel>
+      <Schalter titel="Öffentlich in der Turnierliste zeigen" text="Standard ist privat: Das Turnier ist nur über den Einladungslink erreichbar." an={w.public === "on"} onAendere={(an) => p.setze("public", an ? "on" : "")} testid="public-schalter" />
     </>
   );
 }
 
-/** Inhalt eines Schritts mit Abstand zu den Knöpfen darunter. */
-const Inhalt = ({ children }: { children: ReactNode }) => <div className="space-y-4 pb-4">{children}</div>;
+/** Inhalt eines Schritts: die Bühne in Assistent.tsx trägt Abstand und Bewegung, hier nur die Reihenfolge der Blöcke. */
+const Inhalt = ({ children }: { children: ReactNode }) => <div className="ak-stapel">{children}</div>;
 
 function baueSchritte(a: TurnierAssistentProps): readonly AssistentSchritt[] {
   return [
     {
       id: "teams",
+      kurz: "Teams",
       felder: ["maxTeams", "matchMinutes", "gapMinutes"],
       titel: "Wie viele Teams?",
-      beschreibung: "Gespielt wird im K.-o.-System.",
+      beschreibung: "Tippe eine Karte an. Gespielt wird im K.-o.-System.",
       pruefe: pruefeTeams,
       render: (p) => (
         <Inhalt>
-          <Field name="maxTeams" label={`Anzahl Teams (${TEAMS_MIN} bis ${TEAMS_MAX})`} required error={p.fehler.maxTeams}>
-            <input type="number" inputMode="numeric" min={TEAMS_MIN} max={TEAMS_MAX} className={FIELD_CONTROL} {...p.feld("maxTeams")} />
-          </Field>
-          <Field name="matchMinutes" label="Spielzeit pro Spiel (Minuten)" required error={p.fehler.matchMinutes}>
-            <input type="number" inputMode="numeric" min={5} max={90} className={FIELD_CONTROL} {...p.feld("matchMinutes")} />
-          </Field>
-          <Field name="gapMinutes" label="Puffer zwischen den Spielen (Minuten)" required error={p.fehler.gapMinutes} hint={tieBreakHinweis(Number(p.werte.gapMinutes) || 0)}>
-            <input type="number" inputMode="numeric" min={GAP_MIN_MINUTEN} max={GAP_MAX_MINUTEN} className={FIELD_CONTROL} {...p.feld("gapMinutes")} />
-          </Field>
-          {Object.keys(pruefeTeams(p.werte)).length === 0 && (
-            <p className="text-sm font-semibold" data-testid="plan-hinweis">
-              {Number(p.werte.maxTeams) - 1} Spiele um den Turniersieg, der Spielplan dauert höchstens {planDauer(p.werte)} Minuten (zwei Plätze).
-            </p>
-          )}
+          <TeamsSchritt p={p} />
         </Inhalt>
       ),
     },
     {
       id: "wo",
+      kurz: "Stadt",
       felder: ["city"],
-      titel: "Wo?",
+      titel: "In welcher Stadt?",
+      beschreibung: "Danach zeigen wir dir die Hallen vor Ort.",
       pruefe: (w): Record<string, string> => (w.city ? {} : { city: "Bitte wähle eine Stadt." }),
       render: (p) => (
         <Inhalt>
-        <Field name="city" label="Stadt" required error={p.fehler.city}>
-          <select
-            className={FIELD_CONTROL}
-            value={p.werte.city}
-            onChange={(e) => {
-              const stadt = e.target.value;
-              const bisher = a.hallen.find((h) => h.id === p.werte.venueId);
-              p.setze("city", stadt);
-              // eine frühere Hallenwahl, die nicht zur neuen Stadt passt, wird verworfen und das wird gesagt
-              if (bisher && bisher.city !== stadt) {
-                p.setze("venueId", "");
-                p.setze("verworfen", bisher.name);
-              }
-            }}
-          >
-            {CITIES.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </Field>
+          <StadtSchritt p={p} a={a} />
         </Inhalt>
       ),
     },
     {
       id: "halle",
+      kurz: "Halle",
       felder: ["venueId", "venueText"],
       titel: "Welche Halle?",
       pruefe: (w) => pruefeHalle(w, a.hallen),
@@ -320,8 +369,9 @@ function baueSchritte(a: TurnierAssistentProps): readonly AssistentSchritt[] {
     },
     {
       id: "zeit",
+      kurz: "Zeit",
       felder: ["dauer", "datum", "uhrzeit"],
-      titel: "Wann?",
+      titel: "Wann soll es losgehen?",
       pruefe: (w) => pruefeZeit(w, a.min),
       render: (p) => (
         <Inhalt>
@@ -331,8 +381,10 @@ function baueSchritte(a: TurnierAssistentProps): readonly AssistentSchritt[] {
     },
     {
       id: "pruefen",
+      kurz: "Prüfen",
       felder: ["name", "registrationDeadline", "public"],
       titel: "Prüfen und anlegen",
+      beschreibung: "Fast geschafft: Schau noch einmal drüber und gib deinem Turnier einen Namen.",
       pruefe: (w) => pruefeAbschluss(w, a.min),
       render: (p) => (
         <Inhalt>
@@ -349,12 +401,14 @@ export function TurnierAssistent(props: TurnierAssistentProps) {
   return (
     <Assistent
       id="turnier-anlegen"
-      titel="In fünf Schritten"
+      titel="Turnier anlegen in fünf Schritten"
       schritte={schritte}
       anfangswerte={{ maxTeams: "8", matchMinutes: "15", gapMinutes: String(GAP_STANDARD_MINUTEN), city: stadt }}
       abschlussLabel="Turnier anlegen"
       abschlussAction={turnierAusAssistentAction}
       browserZurueck
+      look
+      abbrechenHref="/turniere"
     />
   );
 }

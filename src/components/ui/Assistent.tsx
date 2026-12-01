@@ -10,6 +10,7 @@
 // Benutzung: `schritte` enthält Funktionen (`render`, `pruefe`) und gehört deshalb in eine Client-Komponente; nur `abschlussAction` darf eine Server-Aktion sein
 // (Signatur wie bei `Form`: (vorher, formData) => ActionState; die Werte aller Felder gehen als FormData hinein, bestehende Aktionen bleiben nutzbar).
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ChangeEvent, type ReactNode, type SyntheticEvent } from "react";
+import Link from "next/link";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import type { ActionState } from "@/lib/validation";
 import {
@@ -31,6 +32,7 @@ import {
   type Werte,
   type Zustand,
 } from "@/lib/assistent";
+import { IconKreuz, IconPfeilLinks, IconPfeilRechts } from "@/app/app/turniere/neu/assistent-look";
 import { Button } from "./Button";
 
 export type SchrittProps = {
@@ -45,6 +47,8 @@ export type SchrittProps = {
 
 export type AssistentSchritt = SchrittInfo & {
   titel: string;
+  /** Kurzer Name für die Fortschrittsleiste im Look (z. B. „Teams“); ohne Angabe gilt `titel`. */
+  kurz?: string;
   beschreibung?: ReactNode;
   render: (p: SchrittProps) => ReactNode;
   /** Pflichtprüfung dieses Schritts: Fehlertext je Feldname; leer = weiter erlaubt. Der Server prüft am Ende trotzdem alles. */
@@ -66,6 +70,10 @@ export type AssistentProps = {
   erfolg?: ReactNode;
   /** Zurück im Browser geht einen Schritt zurück statt aus dem Ablauf (dieselbe Adresse, Einträge im Verlauf). Ohne diese Angabe bleibt der Verlauf unberührt. */
   browserZurueck?: boolean;
+  /** Eigener Look (fokussiertes Layout: dunkel, Karten, Fortschrittsleiste; CSS in `turniere/neu/assistent-look.css`). Ohne Angabe bleibt die Darstellung unverändert. */
+  look?: boolean;
+  /** Nur mit `look`: Adresse für „Abbrechen“ oben rechts. */
+  abbrechenHref?: string;
 };
 
 const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(DEFAULT_LOCALE, key, vars);
@@ -79,7 +87,7 @@ function alleFehler(schritte: readonly AssistentSchritt[], werte: Werte): Fehler
   return fehler;
 }
 
-export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false }: AssistentProps) {
+export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false, look = false, abbrechenHref }: AssistentProps) {
   const uid = useId();
   const [z, setZ] = useState<Zustand>(() => startZustand(anfangswerte ?? {}));
   const [bereit, setBereit] = useState(false); // erst nach dem Lesen des Entwurfs wird geschrieben (sonst überschreibt der leere Start den Entwurf)
@@ -106,6 +114,13 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
   const aktuell = schritte[Math.min(z.schritt, anzahl - 1)];
   const letzter = istLetzterSchritt(z, anzahl);
   const { n, m } = fortschritt(z, anzahl);
+  // Richtung des letzten Schrittwechsels (nur für die Bewegung im Look): vor = von rechts, zurück = von links
+  const [letzterSchritt, setLetzterSchritt] = useState(z.schritt);
+  const [richtung, setRichtung] = useState<"vor" | "zurueck">("vor");
+  if (letzterSchritt !== z.schritt) {
+    setRichtung(z.schritt > letzterSchritt ? "vor" : "zurueck");
+    setLetzterSchritt(z.schritt);
+  }
 
   // Entwurf lesen (nach dem Mount, kein Unterschied zwischen Server- und Browser-Markup)
   useEffect(() => {
@@ -243,6 +258,21 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
 
   const statusText = { erledigt: t("ui.assistent.stepDone"), aktuell: t("ui.assistent.stepCurrent"), offen: t("ui.assistent.stepOpen") } as const;
 
+  if (fertig && look) {
+    return (
+      <section aria-labelledby={`${uid}-titel`} className="assistent-look" data-fokus-layout>
+        <div className="ak-spalte ak-buehne">
+          <h2 id={`${uid}-titel`} className="ak-titel">
+            {titel}
+          </h2>
+          <div ref={fertigRef} tabIndex={-1} role="status" className="ak-text" data-testid="assistent-fertig">
+            {erfolg ?? t("ui.saved")}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
   if (fertig) {
     return (
       <section aria-labelledby={`${uid}-titel`} className="space-y-3">
@@ -252,6 +282,110 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
         <div ref={fertigRef} tabIndex={-1} role="status" className="outline-none ui-focus" data-testid="assistent-fertig">
           {erfolg ?? t("ui.saved")}
         </div>
+      </section>
+    );
+  }
+
+  if (look) {
+    return (
+      <section aria-labelledby={`${uid}-titel`} className="assistent-look" data-fokus-layout data-testid="assistent" data-schritt={z.schritt + 1}>
+        <div className="ak-kopf">
+          <div className="ak-spalte">
+            <div className="ak-kopfzeile">
+              <span className="ak-marke" aria-hidden>
+                SOCAZ
+              </span>
+              {abbrechenHref && (
+                <Link href={abbrechenHref} className="ak-abbrechen" data-testid="assistent-abbrechen">
+                  <IconKreuz />
+                  Abbrechen
+                </Link>
+              )}
+            </div>
+            <p id={`${uid}-titel`} className="sr-only">
+              {titel}
+            </p>
+            <ol aria-label={t("ui.assistent.steps")} className="ak-fortschritt">
+              {schritte.map((s, i) => {
+                const status = schrittStatus(z, i);
+                return (
+                  <li key={s.id} aria-current={status === "aktuell" ? "step" : undefined} data-status={status} data-testid={`assistent-punkt-${s.id}`} className="ak-punkt">
+                    <span className="ak-balken" aria-hidden />
+                    <span className="ak-punkt-text" aria-hidden>
+                      {s.kurz ?? s.titel}
+                    </span>
+                    <span className="sr-only">
+                      {s.kurz ?? s.titel} ({statusText[status]})
+                    </span>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="ak-schritttext" data-testid="assistent-fortschritt">
+              {t("ui.assistent.progress", { n, m })} · {aktuell.kurz ?? aktuell.titel}
+            </p>
+          </div>
+        </div>
+        {/* Klick vor der Hydration: wie unten, das Formular hat nur onSubmit; bis `bereit` ist alles gesperrt (fail-sicher). */}
+        <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={!bereit || undefined} className="flex flex-1 flex-col" data-testid={`assistent-form-${aktuell.id}`}>
+          {!bereit && (
+            <p className="sr-only" role="status" data-testid="assistent-laedt">
+              {t("ui.assistent.loading")}
+            </p>
+          )}
+          <noscript>
+            <p className="ak-spalte ak-hinweis" data-testid="assistent-noscript">
+              {t("ui.assistent.noscript")} <a href="/kontakt">{t("ui.assistent.noscriptLink")}</a>
+            </p>
+          </noscript>
+          <div className="ak-spalte ak-buehne" key={z.schritt} data-richtung={richtung}>
+            <div>
+              <h2 ref={ueberschrift} tabIndex={-1} className="ak-titel" data-testid="assistent-ueberschrift">
+                {aktuell.titel}
+              </h2>
+              {aktuell.beschreibung && <div className="ak-text">{aktuell.beschreibung}</div>}
+            </div>
+            <fieldset disabled={pending || !bereit} className="m-0 min-w-0 border-0 p-0" data-testid="assistent-felder">
+              {aktuell.render({ werte: z.werte, fehler: z.fehler, setze, feld, geheZu })}
+            </fieldset>
+            {Object.keys(z.fehler).length > 0 && <p className="ak-fehler">{t("ui.checkFields")}</p>}
+            {allgemein && (
+              <p className="ak-fehler" role="alert">
+                {allgemein}
+              </p>
+            )}
+          </div>
+          <div className="ak-aktionen">
+            <div className="ak-spalte ak-aktionen-reihe">
+              {z.schritt > 0 && (
+                <button
+                  type="button"
+                  className="ak-btn ak-btn-leise"
+                  disabled={pending || !bereit}
+                  data-testid="assistent-zurueck"
+                  onClick={() => {
+                    setZ((alt) => zurueck(alt));
+                    setFokusUeberschrift((x) => x + 1);
+                  }}
+                >
+                  <IconPfeilLinks />
+                  {t("ui.assistent.back")}
+                </button>
+              )}
+              <button
+                type="submit"
+                className="ak-btn ak-btn-haupt"
+                disabled={!bereit}
+                aria-disabled={pending || undefined}
+                aria-busy={pending || undefined}
+                data-testid={letzter ? "assistent-abschluss" : "assistent-weiter"}
+              >
+                {pending ? t("ui.pending") : letzter ? abschlussLabel : t("ui.assistent.next")}
+                {!pending && !letzter && <IconPfeilRechts />}
+              </button>
+            </div>
+          </div>
+        </form>
       </section>
     );
   }

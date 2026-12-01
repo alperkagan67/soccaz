@@ -8,6 +8,8 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN } from "@/lib/tu
 
 export const TEAMS_MIN = 4;
 export const TEAMS_MAX = 16;
+/** Teamzahlen, die der Assistent als Karten anbietet (der Server nimmt weiterhin 4 bis 16 an). */
+export const TEAMS_WAHL = [4, 6, 8, 12, 16] as const;
 export const SPIELZEIT_STANDARD = 15;
 export const HALLENZEIT_MIN = 30;
 export const HALLENZEIT_MAX = 720;
@@ -80,7 +82,7 @@ export function pruefeTeams(werte: Readonly<Record<string, string>>): Record<str
   const teams = Number(werte.maxTeams);
   const spiel = Number(werte.matchMinutes);
   const puffer = Number(werte.gapMinutes);
-  if (!Number.isInteger(teams) || teams < TEAMS_MIN || teams > TEAMS_MAX) f.maxTeams = `${TEAMS_MIN} bis ${TEAMS_MAX} Teams.`;
+  if (!(TEAMS_WAHL as readonly number[]).includes(teams)) f.maxTeams = "Bitte tippe eine Karte an: wie viele Teams?";
   if (!Number.isInteger(spiel) || spiel < 5 || spiel > 90) f.matchMinutes = "Ein Spiel dauert 5 bis 90 Minuten.";
   if (werte.gapMinutes === "" || !Number.isInteger(puffer) || puffer < GAP_MIN_MINUTEN || puffer > GAP_MAX_MINUTEN) f.gapMinutes = `${GAP_MIN_MINUTEN} bis ${GAP_MAX_MINUTEN} Minuten.`;
   if (Object.keys(f).length === 0 && planDauer(werte) > HALLENZEIT_MAX) f.maxTeams = "Der Spielplan dauert länger als 12 Stunden: weniger Teams oder kürzere Spiele.";

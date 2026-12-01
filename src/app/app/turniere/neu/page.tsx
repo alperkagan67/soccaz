@@ -29,10 +29,11 @@ export default async function NewTournamentPage() {
   const free = await zahlungenAus(); // Zahlungen AUS (payments_enabled aus, Produktion, Entscheid t2q): kostenloses Turnier ohne Preisangabe
   // Neue Seite als Assistent (Schalter turnier_assistent_enabled, Standard AUS): ohne ihn bleibt alles wie bisher
   const assistent = allowed && (await assistentAn()) ? { ...(await hallenFuerAssistent()), kartenzahlung: await cardPaymentsEnabled() } : null;
-  return (
-    <section className="mx-auto mt-4 max-w-md space-y-4">
-      <h1 className="text-2xl font-bold">Turnier anlegen</h1>
-      {assistent ? (
+  if (assistent) {
+    // Fokussiertes Layout: der Assistent bringt Kopf, Fortschritt und Abbrechen selbst mit; die Seitenüberschrift bleibt für Screenreader
+    return (
+      <>
+        <h1 className="sr-only">Turnier anlegen</h1>
         <TurnierAssistent
           min={min}
           defaultCity={user.city}
@@ -42,7 +43,13 @@ export default async function NewTournamentPage() {
           kartenzahlung={assistent.kartenzahlung}
           standardCents={standard?.priceCents ?? null}
         />
-      ) : allowed ? (
+      </>
+    );
+  }
+  return (
+    <section className="mx-auto mt-4 max-w-md space-y-4">
+      <h1 className="text-2xl font-bold">Turnier anlegen</h1>
+      {allowed ? (
         <TournamentForm min={min} defaultCity={user.city} standardHourly={standard ? formatEuro(standard.priceCents) : null} commission={commission} partnerVenues={partnerVenues} free={free} />
       ) : (
         <div className="card space-y-2" data-testid="organizer-info">
