@@ -121,6 +121,15 @@ describe("Altgeld (paid_cents > 0): wird nie gelöscht und nie still übergangen
     expect(await buchungen(m.match.id)).toHaveLength(0);
   });
 
+  it("auch ein schon abgerechnetes Altspiel mit künftigem Anstoß: Hinweis und Protokoll bei der Absage", async () => {
+    const m = await mitAltgeld();
+    await db.update(matches).set({ legacyShareModel: true, settledAt: new Date() }).where(eq(matches.id, m.match.id));
+    await cancelMatch(m.adminA.id, m.match.id, "Halle gesperrt");
+    expect((await reloadMatch(m.match.id)).cancelReason).toBe(`Halle gesperrt ${ALTGELD_ABSAGE_HINWEIS}`);
+    expect((await uebersprungen(m.match.id))[0].after).toMatchObject({ rows: 1, amountCents: 800 });
+    expect((await platz(m.match.id, m.p.id)).paidCents).toBe(800);
+  });
+
   it("Absage ohne Altgeld: kein Zusatz, kein Protokolleintrag", async () => {
     const m = await makeMatch({ hoursAhead: 72, priceCents: 8000, costCents: 8000 });
     await cancelMatch(m.adminA.id, m.match.id, "Halle gesperrt");

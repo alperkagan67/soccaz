@@ -586,7 +586,7 @@ export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | n
   // Einzige Ausnahme: der Erstattungs-Ablauf (refund.ts) ruft mit afterRefund auf, NACHDEM jede Abbuchung erstattet ist (finalizeCancel). Absage von Hand: nur Admin 1 über adminCancelMatch.
   if (!opts.afterRefund && (await hasChargeRows(tx, match.id))) throw new DomainError("Für dieses Spiel hat die Abbuchung begonnen: Absage und Erstattung folgen erst mit der Karten-Erstattung. Bitte kontaktiere den Support.");
   // Altgeld aus dem früheren Guthaben wird nicht erstattet: Die Plätze bleiben als Beleg stehen, das Protokoll nennt Anzahl und Betrag (ohne Personendaten), der Grund sagt es.
-  const alt = match.settledAt ? { rows: 0, cents: 0 } : await legacyMoney(tx, match.id);
+  const alt = await legacyMoney(tx, match.id); // auch bei abgerechneten Spielen: nie still übergehen
   if (alt.rows > 0) {
     reason = `${reason} ${ALTGELD_ABSAGE_HINWEIS}`;
     await audit(null, "match.refund_skipped", "match", match.id, { after: { rows: alt.rows, amountCents: alt.cents, note: "keine Guthaben-Erstattung mehr (012 M6b): manuell klären" } }, tx);
