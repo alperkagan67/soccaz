@@ -1,11 +1,14 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
+import { seitenMeta } from "@/lib/seiten-meta";
 import { turnierOnlyOn } from "@/lib/turnier-only";
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  await connection(); // Laufzeit, nicht Build: sonst gilt TURNIER_ONLY (beim Docker-Build nicht gesetzt) weder für Beschreibung noch für Startmenü-Einträge
   return {
     name: "Socaz – Hallenfußball",
     short_name: "Socaz",
-    description: "Finde Gegner für Hallenfußball in NRW: Team gründen, Spieler einladen, Spiel ausmachen, Anstoß.",
+    description: seitenMeta("de").description,
     lang: "de",
     start_url: "/app",
     scope: "/",

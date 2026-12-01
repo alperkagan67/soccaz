@@ -6,6 +6,9 @@ import { fileURLToPath } from "node:url";
 // pg-connection-string ist KEINE direkte Abhaengigkeit, sondern kommt transitiv ueber pg (wie schon in tests/integration/db-guard.ts); eine direkte Abhaengigkeit waere eine Aenderung an package.json/Lockfile (Vorschlag im PR-Text, nur der Nutzer).
 import { parse as parsePgUrl } from "pg-connection-string";
 
+/** Eigene Abbruchmeldung (selbst geschrieben, ohne Datenbankwerte): die Skripte geben sie aus. @param {string} text */
+const abbruch = (text) => Object.assign(new Error(text), { eigene: true });
+
 /**
  * @param {string | undefined} url
  * @param {Record<string, string | undefined>} [env]
@@ -35,7 +38,7 @@ export function dbUrlAllowed(url, env = process.env) {
  * @param {Record<string, string | undefined>} [env]
  */
 export function assertLocalDbUrl(url, script, env = process.env) {
-  if (!dbUrlAllowed(url, env)) throw new Error(`${script}: DATABASE_URL nicht erlaubt (nur lokale Datenbank, ohne Query/Fragment/Leerraum; db-guard)`);
+  if (!dbUrlAllowed(url, env)) throw abbruch(`${script}: DATABASE_URL nicht erlaubt (nur lokale Datenbank, ohne Query/Fragment/Leerraum; db-guard)`);
 }
 
 /**
@@ -47,7 +50,7 @@ export function assertLocalDbUrl(url, script, env = process.env) {
 export function assertWorkerDatabase(url, script, env = process.env) {
   assertLocalDbUrl(url, script, env);
   const db = decodeURIComponent(new URL(/** @type {string} */ (url)).pathname.slice(1));
-  if (!/^soccaz_w[1-4]$/.test(db)) throw new Error(`${script}: nur Worker-Datenbank soccaz_w1 bis soccaz_w4 erlaubt`);
+  if (!/^soccaz_w[1-4]$/.test(db)) throw abbruch(`${script}: nur Worker-Datenbank soccaz_w1 bis soccaz_w4 erlaubt`);
 }
 
 /**

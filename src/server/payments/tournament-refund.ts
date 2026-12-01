@@ -12,7 +12,7 @@ import { UNKNOWN_OUTCOME } from "./charge-run";
 import { OPEN_DISPUTE_STATUSES } from "./dispute";
 import { getPaymentProvider, PaymentIdempotencyError } from "./provider";
 import type { ApplyRefundResult, RefundReport } from "./refund";
-import { REFUND_ATTEMPT_MAX_AGE_MS, REFUND_LEASE_MS } from "./refund";
+import { noteReportedFailed, REFUND_ATTEMPT_MAX_AGE_MS, REFUND_LEASE_MS, reverseLateFailure, supersededSuccess } from "./refund";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cleanCode = (c: string | null) => (typeof c === "string" && /^[a-z0-9_.-]{1,64}$/i.test(c) ? c : c ? "unknown" : null);
@@ -103,7 +103,7 @@ async function claimRefund(tournamentId: string, now: Date): Promise<Claimed | n
 
 async function sendRefund(c: Claimed): Promise<void> {
   const provider = await getPaymentProvider();
-  const report = (over: Partial<RefundReport>): RefundReport => ({ outcome: "failed", refundId: null, amountCents: c.amountCents, currency: "eur", paymentIntentId: c.paymentIntentId, metadata: { matchId: null, tournamentId: c.tournamentId, userId: c.userId, chargeId: c.chargeId }, failureCode: null, ...over });
+  const report = (over: Partial<RefundReport>): RefundReport => ({ direct: true, outcome: "failed", refundId: null, amountCents: c.amountCents, currency: "eur", paymentIntentId: c.paymentIntentId, metadata: { matchId: null, tournamentId: c.tournamentId, userId: c.userId, chargeId: c.chargeId }, failureCode: null, ...over });
   let res;
   try {
     res = await provider.createRefund({ paymentIntentId: c.paymentIntentId, amountCents: c.amountCents, idempotencyKey: c.idempotencyKey, metadata: { tournamentId: c.tournamentId, userId: c.userId, chargeId: c.chargeId } });
@@ -161,7 +161,13 @@ export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<Ap
   if (r.paymentIntentId !== null && r.paymentIntentId !== pi) return ignore("payment_intent_mismatch");
   const tid = row.tournamentId;
 
-  if (row.status === "succeeded") return { status: "already" };
+  // wie im Spielpfad (refund.ts): Fehlschläge vermerken, veraltete Erfolgsmeldungen nie buchen
+  await noteReportedFailed(tx, r);
+  if (await supersededSuccess(tx, r)) return { status: "already" };
+  if (row.status === "succeeded") {
+    if (r.outcome === "failed" && !r.direct && r.refundId && r.refundId === row.refundId) return reverseLateFailure(tx, row, r.refundId, r.failureCode);
+    return { status: "already" };
+  }
   if (r.outcome === "succeeded") {
     if (!r.refundId) return ignore("missing_refund_id");
     // dorthin zurueck, wo die Abbuchung gelandet ist (Konto aus dem Hauptbuch; Standard venue_payable)

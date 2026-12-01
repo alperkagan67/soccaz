@@ -28,7 +28,7 @@ Neu abrufen: `node scripts/fetch-venues-osm.mjs` (braucht Internet, dauert eine 
 
 ## Überwachung
 
-- **Fehler:** Sentry (`SENTRY_DSN` in der `.env`).
+- **Fehler:** Containerprotokoll; Sentry (`SENTRY_DSN` in der `.env`) erst nach Entscheidung des Nutzers (**PAUSE**, `design/go-live-runbook.md`, Abschnitt 13.3).
 - **Erreichbarkeit:** Uptime Kuma als optionaler Dienst: `docker compose --profile monitoring up -d`. Er lauscht nur auf dem Server (Port 3001) und ist per SSH-Tunnel erreichbar: `ssh -L 3001:127.0.0.1:3001 <server>`. Beim ersten Öffnen Konto anlegen, dann einen HTTP-Monitor auf `https://<domain>/api/health` (Antwort `{"status":"ok"}`) und Benachrichtigung per E-Mail oder Telegram einrichten.
 - **Geschäftszahlen** (Spiele, Umsatz, Guthaben, Auszahlungen) stehen im Admin-Bereich unter Finanzen. Prometheus und Grafana sind bewusst nicht dabei: Sie lohnen sich erst, wenn mehrere Server laufen.
 
@@ -59,20 +59,29 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 ## Update
 
+**PAUSE: ab Do 10.12. bis nach dem Turnier kein Update** (`design/go-live-runbook.md`, Abschnitt 13.1).
+
+**Auf Staging:** in den Befehlen unten `sh scripts/staging-compose.sh` statt `docker compose` tippen (sonst läuft die Seite ohne Zugangsschutz, noindex und Banner).
+
+**Vor jedem Update** die Vorbereitung aus [`design/notaus.md`](design/notaus.md), Abschnitt 3, dann:
+
 ```
-git pull
-docker compose up -d --build
+git switch main && git pull && docker compose up -d --build
+docker compose up -d --force-recreate caddy
+docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
 
-Rückgängig: `git checkout <vorheriger-commit>` und erneut `docker compose up -d --build`. Datenbankänderungen sind nur vorwärts, deshalb vorher sichern.
+Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
+
+Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
 ## Sicherung und Wiederherstellung
 
 - Täglich 03:30 UTC erzeugt der Dienst `backup` eine Sicherung in `./backups` (14 Tage Aufbewahrung).
 - Sofort sichern: `docker compose exec backup sh /backup-loop.sh once`
 - **Monatlich testen:** `sh scripts/restore-test.sh` stellt die neueste Sicherung in einer Wegwerf-Datenbank wieder her und zählt Tabellen und Nutzer. Eine Sicherung ohne diesen Test gilt nicht als Sicherung.
-- Sicherungen zusätzlich außerhalb des Servers ablegen (z. B. Hetzner Storage Box per `rsync` oder `rclone`).
-- Wiederherstellen in die echte Datenbank: `gunzip -c backups/socaz-….sql.gz | docker compose exec -T db psql -U socaz -d socaz`
+- Sicherungen zusätzlich außerhalb des Servers ablegen (Hetzner Storage Box). **Dafür nur das Skript aus `design/go-live-runbook.md`, Abschnitt 12.3, benutzen:** es löscht und überschreibt dort nie, lässt unfertige Dateien aus und legt bei Abbruch keine halbe Datei unter dem Zielnamen ab. Eigene Varianten (anderes Werkzeug, andere Schalter, **nie** `--delete` oder `rclone sync`) sind nicht geprüft.
+- Wiederherstellen in die echte Datenbank: **nach [`design/notaus-wiederherstellen.md`](design/notaus-wiederherstellen.md)** (Sicherung prüfen, App stoppen, leere Datenbank, dann einspielen). Nie in die laufende, bestehende Datenbank einspielen.
 
 ### Restore-Probe (Go-live-Prüfpunkt E8): `scripts/restore-test.mjs`
 
@@ -88,7 +97,7 @@ Prüft, dass aus einer Sicherung ein **konsistenter** Stand entsteht (nicht nur,
 | Stufe | Werkzeug | Einrichtung |
 |---|---|---|
 | Sofort | Uptime Kuma | eigener Container, Monitor auf `/api/health`, Benachrichtigung aufs Handy |
-| Sofort | Fehlerprotokoll | `SENTRY_DSN` in `.env` setzen; ohne Wert gehen Fehler nur ins Containerprotokoll (`docker compose logs app`) |
+| Sofort | Fehlerprotokoll | Containerprotokoll (`docker compose logs app`). Sentry (`SENTRY_DSN`) **PAUSE**: erst einschalten, wenn der Nutzer entschieden hat (`design/go-live-runbook.md`, Abschnitt 13.3) |
 | Bei echten Nutzern | Plausible | datenschutzfreundliche Statistik |
 | Vor dem Geld-System | Prometheus und Grafana | Serverwerte, Alarme |
 
@@ -153,6 +162,7 @@ docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
 - **Kartenmodell einschalten (Go-live-Schritt):** `card_payments_enabled` nur ohne offene bezahlte Spiele umlegen; bezahlte Spiele bleiben im Guthaben-Modell bis zum Ende. Technisch gilt das Kartenmodell nur für Spiele der Frist-Regel, in denen kein Platz `paid_cents > 0` hat; Erstattung bei Austritt, Neuberechnung und Fixieren laufen für Spiele mit bezahlten Plätzen unverändert über das Guthaben. Altspiele und Turniere bleiben beim Guthaben.
 - **Abbuchung (M2):** Die Ereignisse stehen im ersten Punkt. Abgebucht wird je Spieler der fixierte Anteil, mindestens 0,50 EUR (Überschuss bleibt in revenue); kostenlose Spiele werden nicht abgebucht. **`card_payments_enabled` darf in Produktion erst nach M3 (Nachzahlfenster, Nachrücker, Erstattung) und M4 (Dispute, DSGVO, E2E im Testmodus) eingeschaltet werden, und zwar erst, wenn M3c-1 (Fenster und Wiederabbuchen), M3c-1c (3-D-Secure-Freigabe) UND M3c-2 (Nachrücker, automatische Absage) gemergt UND deployt sind:** bis dahin bleibt ein Spiel mit fehlgeschlagener Abbuchung unabgerechnet, es hängt nach dem Ende des Fensters, `requires_action` bleibt eine Sackgasse, und es gibt keine Rückerstattung (siehe GO-LIVE-AUDIT G8-012/G9-012).
 - **Absage mit Erstattung (M3a):** Hat ein Spiel Abbuchungszeilen, sagt nur **Admin 1** ab (`adminCancelMatch` / `adminCancelMatchAction`; der Captain nur vor der ersten Abbuchung). Die Absage wird angefordert (`matches.cancel_requested_at`), ab dann wird nichts mehr abgebucht oder abgerechnet; jede erfolgreiche Abbuchung wird voll auf die Karte erstattet (Tabelle `payment_refunds`, eine Zeile je Abbuchung, fester Schlüssel `refund:<Zeile>`, Hauptbuch Soll `revenue`, Haben `clearing`; **die Stripe-Gebühr der Abbuchung bleibt bei Soccaz und wird nicht zurückgebucht**). Erst wenn alle Erstattungen erfolgreich und keine Abbuchung mehr offen ist, wird das Spiel `cancelled`. Gelingt eine Abbuchung erst nach der Anforderung, wird sie sofort erstattet. Abbuchungen mit unbekanntem Ausgang werden vor dem Abschluss per Stripe-Suche (Metadaten) gesucht; ein Treffer wird verbucht und erstattet, kein Treffer (nach 5 Minuten) bleibt Audit `charge.search_empty` + Alarm, das Spiel bleibt "Absage angefordert". Job `card-refunds` (alle 5 Minuten) bringt angeforderte Absagen weiter. Webhook-Ereignisse zusätzlich anmelden: `refund.created`, `refund.updated`, `refund.failed` (und `charge.refund.updated`, `charge.refunded` werden nur vermerkt). **Alarm für Admin 1** (`getRefundAlerts` in `finance.ts`): fehlgeschlagene Erstattungen (z. B. `charge_disputed`: manuell über Stripe klären), Erstattungen mit unbekanntem Ausgang, Absagen länger als 1 Stunde offen, Abbuchungen mit unbekanntem Ausgang. Eine fehlgeschlagene Erstattung wird nie automatisch wiederholt.
+- **Spät gescheiterte Erstattung (Spiele und Turniere):** Meldet Stripe nach „erfolgreich“ per Webhook `refund.failed` für dieselbe Erstattung, hebt die Anwendung die Rückbuchung per Gegenbuchung auf (Art `adjustment`, Verweis auf die Rückbuchung), setzt die Zeile auf `failed` (Alarm „Erstattung fehlgeschlagen“, Protokoll `refund.failed_after_success`) und benachrichtigt nur Admin 1 sofort (nicht abschaltbar, `system.critical`, nur in der Anwendung). Ein veraltetes „succeeded“ derselben Erstattung (älteres Ereignis, auch wenn es erst nach dem Fehlschlag zugestellt wird; Protokoll `refund.reported_failed`) zählt nicht mehr; weiter geht es nur mit Neuversuch oder Abschreiben durch Admin 1. **Bekannte Grenzen:** Turnier-Erstattungen können in der Anwendung weder neu versucht noch abgeschrieben werden (im Stripe-Dashboard klären; der Alarm bleibt stehen); die Spalte „Erstattungen“ der Finanzübersicht summiert nur die Art `refund` und zeigt den Betrag dort weiter.
 - **Ausnahme-Erstattung auf die Karte (012 M6b 1c-iii b1, keine Migration):** Admin mit Rolle `finance` erstattet auf der Finanzseite des Spiels die GANZE Abbuchung eines Spielers (bei Übernahme dem Zahler); Teilbeträge gibt es noch nicht (Backlog 191). Die Erstattung geht als Stripe-Refund über `payment_refunds`; im Hauptbuch wird erst mit der Stripe-Bestätigung zurückgebucht. Die Meldung „Erstattung angefordert“ heißt nicht „erstattet“. Lehnt Stripe ab, bleibt die Zeile `failed`, Admin 1 bekommt den Alarm; die Zeile blockiert die Absage des Spiels und einen zweiten Versuch, bis Backlog 192 (Neuversuch oder Freigabe durch Admin 1) gebaut ist: bis dahin klärt Admin 1 den Fall manuell mit dem Stripe-Dashboard. Bei einem offenen oder verlorenen Zahlungsstreit zur Abbuchung lehnt die Aktion ab (erst den Streit klären).
 - **Auslöser (M2b-2):** Der Job `card-charges` (alle 5 Minuten, unabhängig von `payments_enabled`) bucht Kartenspiele ab, sobald beide Captains bereit sind und die Frist erreicht ist (48 Stunden vor Anstoß, ggf. mit Karenz); bei weniger als 48 Stunden Vorlauf sofort nach dem zweiten Bereit (zusätzlich ohne Wartezeit aus `finalConfirm`, fehlgeschlagen holt der Job nach). Er bucht auch fehlende Stripe-Gebühren nach. Sobald Abbuchungszeilen existieren, sind Beitritt, Austritt, Rauswurf, Einteilung und **jede Absage (auch durch Admin oder Job) gesperrt** (Meldung: Abbuchung begonnen, bitte Support kontaktieren; einen Admin-Pfad gibt es bis M3 nicht), ebenso Bereit ändern, Ort ändern, Teams zusammenführen und Konto löschen: Erstattung auf die Karte gibt es erst mit M3. **Betriebsrisiko:** Nach dem Anstoß verarbeitet der Job die Zeilen nicht mehr; offene Zeilen (`pending`/`requires_action`) werden je Zeile einmal mit Audit `charge.after_start` markiert (nie erneut gesendet); `failure_code` wird dabei nur gesetzt, wenn er leer ist (ein vorhandener Code wie `authentication_required` bleibt und steht im Audit-Detail `previousCode`). Dann ist die Halle gebucht, aber nicht (voll) eingezogen, und es gibt noch keine Admin-Sicht oder Auflösung (M3/009): Audit und Zeilen manuell prüfen (GO-LIVE-Betriebsrisiko). Zeilen mit unbekanntem Ausgang (`failure_code = unknown_outcome`, Status `pending`, Audit `charge.unknown_outcome`) werden nie erneut gesendet und nie automatisch auf `failed` gesetzt; sie sind manuell bzw. per M3 über die Stripe-Suche aufzulösen. Ein Idempotenz-Konflikt (`idempotency_mismatch`) setzt die Zeile auf `failed`.
 - **Erstattung: Neuversuch, Abschreiben und Alarme (Backlog 192 und 250, keine Migration):** Admin 1 kann eine fehlgeschlagene Ausnahme-Erstattung auf der Finanzseite des Spiels neu versuchen (derselbe Datensatz, neuer Stripe-Schlüssel `:r1`, `:r2`, …; Stripe liefert bei gleichem Schlüssel 24 Stunden lang die alte Antwort) oder abschreiben (nur Buchungsmarkierung `written_off` mit Pflicht-Grund und Protokoll, kein Geld, nichts an Stripe; steuerliche Behandlung offen, siehe `docs/design/go-live-nutzerliste.md` Nr. 4). Die Alarme stehen auf `/admin/finanzen` (nur Zahl und Text, **ohne Personendaten**, abgeleiteter Zustand, kein Eintrag je Aufruf): `card:failed-refunds` (fehlgeschlagen und nicht abgeschrieben), `card:refund-stuck` (**Erstattung seit über 24 Stunden `pending`**, Beginn ist der aktuelle Versuch; bei langsamen Banken kann das Rauschen sein: nach dem Pilot beobachten, bei Bedarf 72 Stunden) und `card:refund-late-success` (ein alter Versuch war nachträglich erfolgreich oder ein Neuversuch ebenfalls, **letzte 30 Tage**, nicht quittierbar: im Stripe-Dashboard auf eine Doppelerstattung prüfen; gebucht wird nur einmal). Offen im Backlog 250: Erledigt-Weg (Quittierung) für `card:refund-late-success`, Alarm für den Rest-Fall `other_refund` bei erfolgreicher Erstattung.
@@ -169,7 +179,7 @@ docker compose -f docker-compose.yml -f docker-compose.staging.yml up -d --build
 - **Nachrücker: Alter und Einrichtung (R-T183):** Kandidaten der Warteliste brauchen `onboarded_at` UND `age_confirmed_at` (Alterspruefung beim Onboarding, `MIN_AGE`) zusätzlich zum Beitritts-Gate. Plattform-Mitarbeiter (`ensureStaffOnboarded`: Admin, Finanzen, Buchung, Moderation) bekommen `onboarded_at` ohne Alterspruefung, haben aber kein `age_confirmed_at` und spielen nicht mit; sie sind nie Nachrücker. Der Nachrücker rückt in das Team des ersetzten Platzes (`slot_team_id`, Heim oder Auswärts); die neutrale Nachricht „Kader geändert“ geht an die Captains genau dieses Teams.
 - **Konto-Löschung bei laufender Abbuchung (DSGVO Art. 17):** Hat ein offenes Spiel (`lobby`/`confirmed`) des Nutzers Abbuchungszeilen, lehnt `deleteAccount` ab ("Bitte wende dich an den Support; die Löschung wird nach Klärung der Abbuchung durchgeführt"). Die Zeilen bleiben bis M3 offen, das Spiel wird nie automatisch abgesagt; die Löschung läuft deshalb **manuell über den Support**, sobald die Abbuchung geklärt ist (Zeilen terminal oder erstattet). Zahlungsnachweise (Belege, Hauptbuch, Abbuchungszeilen) bleiben nach Handels- und Steuerrecht aufbewahrt, die Löschung anonymisiert nur personenbezogene Angaben (Frist: unverzüglich nach Klärung, spätestens innerhalb eines Monats). Nur relevant, solange `card_payments_enabled` AN ist; der Schalter geht in Produktion erst nach M3/M4 an.
 - **Bekannter Rest-Zyklus (sehr eng):** `mergeTeams` sperrt Team -> Spiele, `deleteAccount` Spiel -> Team (archiviert das Team, wenn der Löschende dessen einziger Admin ohne Mitglieder ist). Treffen beide im selben Moment dasselbe Team, bricht Postgres eine der Transaktionen ab (Deadlock-Erkennung); nichts wird beschädigt, die Aktion lässt sich wiederholen.
-- `PAYMENTS_FAKE` darf in Staging und Produktion nie gesetzt sein (nur Tests/CI). In Produktion mit `PAYMENTS_FAKE=1` bricht die Kartenzahlung mit einem harten Fehler ab. Ohne Stripe-Schlüssel und ohne `PAYMENTS_FAKE` ist die Kartenzahlung ausgeschaltet (Webhook antwortet 503).
+- `PAYMENTS_FAKE` darf in Staging und Produktion nie gesetzt sein (nur Tests/CI). Mit `PAYMENTS_FAKE=1` in Produktion oder Staging antwortet die **ganze App** auf jede Anfrage mit 500, der Prozess beendet sich aber nicht: `docker compose ps` zeigt `Up`, nach etwa 2 Minuten `(unhealthy)`, ohne automatischen Neustart; die Meldung steht im Log (Prüfung: Runbook Schritt 3 und 4). Ohne Stripe-Schlüssel und ohne `PAYMENTS_FAKE` ist die Kartenzahlung ausgeschaltet (Webhook antwortet 503).
 
 Hinweise: Das Buchungsjournal ist unveränderlich (Datenbank-Trigger). Korrekturen sind Gegenbuchungen. Die Zahlungsgebühr wird beim Verbuchen **geschätzt** (Einstellung oben); die echten Gebühren stehen im Stripe-Dashboard und sollten monatlich abgeglichen werden.
 
@@ -227,6 +237,8 @@ Spalten: **P AUS** = Zahlungen AUS (Gratis) | **K AN** = Zahlungen AN + Karte AN
 - **Automatisierte Tests starten und enden im Standard AUS/AUS:** jede Integrationsdatei setzt vor dem Start beide Schalter zurück (`tests/integration/setup.ts`), das Aufräumen (`tests/cleanup.ts`, auch nach den E2E-Tests) setzt beide zurück, und der E2E-`globalSetup` (`tests/e2e/global-setup.ts`) setzt sie vor den Specs zurück (nur lokale Datenbank). Folge: nach einem Testlauf steht die lokale Datenbank wieder auf AUS/AUS; wer weiter von Hand im Kartenmodell arbeiten will, führt `node --env-file=.env.local scripts/seed-demo.mjs` erneut aus (idempotent) oder schaltet auf der Admin-Seite um. Specs und Tests, die das Kartenmodell brauchen, setzen ihre Schalter pro Test selbst und stellen sie zurück (Regel 23).
 
 ### Lokale Entwicklung mit Stripe-Testmodus (Kurzfassung)
+
+Der vollständige Abnahmelauf (Befehle, Testkarten, Prüfliste) steht in `docs/design/stripe-testlauf.md`; die Testdaten legt `node --env-file=.env.local scripts/seed-stripe-test.mjs` an (gleicher Schutz wie die anderen Seeds, spricht nicht mit Stripe).
 
 Die Einzelheiten stehen oben; hier die Reihenfolge für Worker-Worktrees. Nur Namen, nie Werte.
 
@@ -298,6 +310,24 @@ Das Skript ist idempotent (zweiter Aufruf für dasselbe Konto: „Unverändert�
 - **Aufbewahrung der Adresse (t9 R1):** Rückzug, Entzug und Konto-Löschung leeren die Adresse sofort. Eine nie eingelöste Einladung bleibt `invited` und wird vom Job `expire-venue-invites` (täglich 03:23 UTC) **44 Tage nach dem Einladen** (14 Tage gültig + 30 Tage) auf `revoked` gesetzt und die Adresse geleert (Eingriffsprotokoll `venue.access.expire`, ohne Adresse).
 - **Migrationsbericht (nur lesend):** `node --env-file=.env.local scripts/venue-access-report.mjs` zeigt vor dem Rollout (Vorhersage) und danach die Hallen ohne aktiven Zugang mit Grund und offenen Anfragen, nie E-Mail-Adressen.
 - **Rückfall:** `venues.manager_user_id` wird in jedem Pfad mitgeschrieben und bleibt bis 011 M4 bestehen; gelesen wird `venue_access` (hasVenueAccess).
+
+### Hallenbereich `/halle` (011 M3, Turnier-Betrieb)
+- **Was die Halle sieht:** offene Zusagen zu Turnieren, Spielanfragen (nicht im Turnier-Betrieb), "Buchungen" und "Durchlaufgeld (vorgemerkt)" der eigenen Hallen, je ohne Namen von Spielern. Zeitraum: aktueller und letzter Monat oder ein gewählter Monat (`?monat=JJJJ-MM`), jeweils nach dem **Spieltag** (Europe/Berlin), nicht nach dem Buchungstag.
+- **Turnier-Betrieb (`TURNIER_ONLY=1`):** `/halle` ist für Konten mit aktivem Zugang offen (Menü "Meine Halle"); Gäste werden zur Anmeldung geschickt und kommen zurück. Spielanfragen und das Hallen-Onboarding (`/halle/anfragen`) bleiben gesperrt. Mitteilungen zur Hallenzusage tragen den Link nach `/halle`. `/halle` steht aber in der Liste der gesperrten Pfade: die Link-Prüfung des Turnier-Betriebs (#436) muss ihn für Konten mit Hallenzugang erhalten, sonst verliert die Halle den Link.
+- **Durchlaufgeld ist keine Auszahlung:** angezeigt wird der Saldo des Kontos `venue_payable` (Anteile minus Provision, Bonus, Erstattungen). Eine automatische Auszahlung gibt es nicht.
+- **Abgleich mit dem Hauptbuch (nur lesend, über alle Monate):**
+```
+docker compose exec -T db psql -U socaz -d socaz <<'SQL'
+select v.name, sum(case when l.credit_account = 'venue_payable' then l.amount_cents else -l.amount_cents end) as cent
+from ledger_entries l
+left join matches m on m.id = l.match_id
+left join tournaments t on t.id = l.tournament_id
+join venues v on v.id = coalesce(m.venue_id, t.venue_id)
+where l.credit_account = 'venue_payable' or l.debit_account = 'venue_payable'
+group by v.id, v.name order by v.name;
+SQL
+```
+- **Rechnungen** kann die Halle noch nicht abrufen (Backlog 256, wartet auf die Steuerberater-Freigabe der Vorlage).
 
 ## Beweispflicht einschalten (011 M2a, nur Admin 1)
 

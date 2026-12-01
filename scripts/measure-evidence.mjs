@@ -5,6 +5,8 @@
 // NIE PARALLEL zu anderen Laeufen mit demselben Skript (der Datenbankname enthaelt die Prozess-ID; es wird nur die EIGENE Wegwerf-DB geloescht) und nie waehrend eines Integrationslaufs (Last verfaelscht die Zahlen).
 // Aufruf: node scripts/measure-evidence.mjs [maxZeilen=1000000] [--skip-big]    (DATABASE_URL aus .env.local, wird nur im Prozess umgeschrieben und nie ausgegeben; lokale DB Pflicht)
 // Zeitlimit: Gesamtlauf bricht nach 15 Minuten ab.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
 import { assertLocalDbUrl, loadLocalEnv } from "./lib/db-url-guard.mjs";
@@ -135,10 +137,10 @@ try {
   }
   await db.end();
 } catch (e) {
-  console.error("FEHLER:", e.message);
+  console.error("FEHLER:", sichereFehlerzeile(e));
   process.exitCode = 1;
 } finally {
-  await admin.query(`drop database if exists "${name}" with (force)`).catch((e) => console.error("DB-Loeschen:", e.message));
+  await admin.query(`drop database if exists "${name}" with (force)`).catch((e) => console.error("DB-Loeschen:", sichereFehlerzeile(e)));
   await admin.end();
 }
 log("\nWegwerf-Datenbank geloescht.");

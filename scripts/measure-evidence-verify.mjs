@@ -1,6 +1,8 @@
 // Messung der Kettenpruefung (Backlog 165, Plan 009-m3-aufbewahrung-aggregat): heutige Fassung (alle Zeilen zum Client, mit und ohne Commitment-Join) gegen EINE Aggregat-Anweisung.
 // NUR gegen eine WEGWERF-Datenbank, die dieses Skript selbst anlegt und loescht (Name mit Prozess-ID; nie Haupt- oder Worker-DB). Ein Prozess, Zeitlimit 15 Minuten, statement_timeout 120 s.
 // Aufruf: node scripts/measure-evidence-verify.mjs [Zeilen=100000]   (1 000 000 nur, wenn die Messung bei 100 000 unklar ist; DATABASE_URL aus .env.local, wird nie ausgegeben)
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { spawnSync } from "node:child_process";
 import pg from "pg";
 import { assertLocalDbUrl, loadLocalEnv } from "./lib/db-url-guard.mjs";
@@ -111,9 +113,9 @@ try {
   log(`\nTabelle booking_evidence: ${size} MB`);
   await db.end();
 } catch (e) {
-  console.error("FEHLER:", e.message);
+  console.error("FEHLER:", sichereFehlerzeile(e));
   process.exitCode = 1;
 } finally {
-  await admin.query(`drop database if exists "${name}" with (force)`).catch((e) => console.error("DB-Loeschen:", e.message));
+  await admin.query(`drop database if exists "${name}" with (force)`).catch((e) => console.error("DB-Loeschen:", sichereFehlerzeile(e)));
   await admin.end();
 }

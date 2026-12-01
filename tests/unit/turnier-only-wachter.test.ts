@@ -69,7 +69,7 @@ describe("Live-Kanäle und Sitemap", () => {
     expect(src("src/app/api/spiele/[id]/live/route.ts")).toMatch(/if \(await spielGesperrt\(id\)\) return gesperrteAntwort\(\);/);
   });
   it("jeder gesperrte Bereich hat ein layout mit BereichGate; Spiele-Liste und Spiel-Seite prüfen selbst", () => {
-    for (const d of ["matchmaking", "suche", "hallen", "halle", "rangliste", "mitspieler", "ligen", "overlay", "profitag", "lobby", "spiel", "app/privatspiel", "app/suche"]) {
+    for (const d of ["matchmaking", "suche", "hallen", "halle/anfragen", "rangliste", "mitspieler", "ligen", "overlay", "profitag", "lobby", "spiel", "app/privatspiel", "app/suche"]) {
       expect(src(`src/app/${d}/layout.tsx`), d).toContain("<BereichGate>{children}</BereichGate>");
     }
     expect(src("src/app/spiele/page.tsx")).toMatch(/if \(await bereichGesperrt\(\)\) return <KommtBald \/>;/);

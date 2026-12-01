@@ -12,6 +12,7 @@ vi.mock("@/server/matchmaking", () => ({ acceptSearch: vi.fn(), joinQueue: vi.fn
 vi.mock("@/server/scheduling", () => ({ proposeOption: vi.fn(), voteOption: vi.fn(), withdrawOption: vi.fn() }));
 vi.mock("@/server/challenges", () => ({ acceptChallenge: vi.fn(), challengeTeam: vi.fn(), declineChallenge: vi.fn() }));
 vi.mock("@/db", () => ({ db: {} }));
+vi.mock("next/server", () => ({ connection: async () => {} })); // die Sperre (bereichGesperrt) wartet auf die Anfrage
 
 const form = (code: string, text = "") => {
   const fd = new FormData();
