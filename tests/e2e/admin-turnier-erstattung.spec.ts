@@ -55,14 +55,16 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   const adm = await (await browser.newContext()).newPage();
   await devLogin(adm, `teadm-${run}@test.local`, "Admin teadm", "/admin/finanzen");
   await expect(adm.getByTestId("tournament-refunds-open")).toContainText(`Erstattungs-Cup ${run}`);
-  expect((await adm.request.get("/admin/finanzen/turnier/keine-gueltige-id")).status()).toBe(404);
+  await adm.goto("/admin/finanzen/turnier/keine-gueltige-id"); // ungültige ID: Seite nicht gefunden statt Fehler
+  await expect(adm.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible();
   await adm.goto(url);
   await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`)).toBeVisible();
+  await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByTestId("failed-refund-reason")).toContainText("Stripe hat die Erstattung abgelehnt");
   await expect(adm.getByTestId(`failed-refund-${zeilen[1]}`)).toBeVisible();
 
   // Neuversuch: der Fake-Anbieter erstattet, die Zeile wird succeeded (neuer Schlüssel)
   await clickReady(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("button", { name: "Erstattung neu versuchen" }));
-  await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("status")).toContainText("Erstattung neu angefordert");
+  await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("status")).toContainText("Neuversuch angefordert");
   await expect
     .poll(async () => (await query<{ s: string; k: string }>("select status as s, idempotency_key as k from payment_refunds where id = $1", [zeilen[0]]))[0], { timeout: 30_000 })
     .toMatchObject({ s: "succeeded" });
@@ -72,9 +74,16 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   await adm.reload();
   await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`)).toHaveCount(0);
   const zweite = adm.getByTestId(`failed-refund-${zeilen[1]}`);
-  await zweite.getByLabel("Grund zum Abschließen").fill("außerhalb erstattet");
-  await clickReady(zweite.getByRole("button", { name: "Abschließen" }));
-  await expect(zweite.getByRole("status")).toContainText("Abgeschlossen");
+  await clickReady(zweite.getByRole("button", { name: /Abschließen/ }));
+  const dlg = adm.getByRole("dialog", { name: /abschließen?/ });
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText("kein Geld bewegt");
+  await expect(dlg).toContainText("kein Neuversuch mehr");
+  const bestaetigen = dlg.getByRole("button", { name: "Erstattung abschließen" });
+  await expect(bestaetigen).toBeDisabled(); // ohne Grund gesperrt
+  await dlg.getByLabel("Grund zum Abschließen").fill("außerhalb erstattet");
+  await clickReady(bestaetigen);
+  await expect.poll(async () => (await query<{ c: string }>("select failure_code as c from payment_refunds where id = $1", [zeilen[1]]))[0].c, { timeout: 30_000 }).toBe("written_off");
   expect((await query<{ c: string }>("select failure_code as c from payment_refunds where id = $1", [zeilen[1]]))[0].c).toBe("written_off");
   await adm.reload();
   await expect(adm.getByTestId("no-failed-refunds")).toBeVisible();

@@ -77,12 +77,12 @@ export async function retryRefundAction(matchId: string, refundRowId: string, _p
 
 /** Turnier: fehlgeschlagene Erstattung neu versuchen (nur Admin 1; neuer Idempotenzschlüssel, nie bei Zahlungsstreit; ein zweiter Klick trifft die bedingte Aktualisierung und scheitert). */
 export async function retryTournamentRefundAction(tournamentId: string, refundRowId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
-  return refreshOnError(await guarded("finance", `/admin/finanzen/turnier/${tournamentId}`, (actor) => retryFailedRefund(actor, refundRowId)), `/admin/finanzen/turnier/${tournamentId}`);
+  return refreshOnError(await guarded("finance", `/admin/finanzen/turnier/${tournamentId}`, (actor) => retryFailedRefund(actor, refundRowId, { tournamentId })), `/admin/finanzen/turnier/${tournamentId}`);
 }
 
-/** Turnier: fehlgeschlagene Erstattung mit Pflichtgrund abschließen (nur Buchungsmarkierung, es wird kein Geld bewegt). */
-export async function writeOffTournamentRefundAction(tournamentId: string, refundRowId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
-  const result = refreshOnError(await guarded("finance", `/admin/finanzen/turnier/${tournamentId}`, (actor) => writeOffFailedRefund(actor, refundRowId, text(fd, "reason"))), `/admin/finanzen/turnier/${tournamentId}`);
+/** Turnier: fehlgeschlagene Erstattung mit Pflichtgrund abschließen (nur Buchungsmarkierung, es wird kein Geld bewegt); für den ConfirmDialog: (Turnier, Zeile, Grund) => Ergebnis. */
+export async function writeOffTournamentRefundAction(tournamentId: string, refundRowId: string, reason: string): Promise<ActionState> {
+  const result = refreshOnError(await guarded("finance", `/admin/finanzen/turnier/${tournamentId}`, (actor) => writeOffFailedRefund(actor, refundRowId, typeof reason === "string" ? reason : "", { tournamentId })), `/admin/finanzen/turnier/${tournamentId}`);
   if (result?.ok) revalidatePath("/admin/finanzen");
   return result;
 }

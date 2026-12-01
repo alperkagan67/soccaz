@@ -108,11 +108,12 @@ export async function reverseLateFailure(tx: Tx, row: typeof paymentRefunds.$inf
  * Erstattung (refund.failed); dann wird die Rückbuchung aufgehoben (reverseLateFailure). Veraltete Erfolgsmeldungen: supersededSuccess.
  */
 /** true, wenn refundId die Stripe-Erstattung eines FRUEHEREN Versuchs dieser Zeile ist (Audit refund.retry mit previousRefundId, vor einem Neuversuch durch Admin 1). */
-async function isPreviousAttempt(tx: Tx, matchId: string, rowId: string, refundId: string): Promise<boolean> {
-  // entity/entity_id nutzen den vorhandenen Index von audit_log (der Retry-Audit steht mit entity 'match' und der Spiel-id)
-  const [hit] = (await tx.execute(sql`select 1 from audit_log where entity = 'match' and entity_id = ${matchId} and action = 'refund.retry' and after ->> 'refundRowId' = ${rowId} and after ->> 'previousRefundId' = ${refundId} limit 1`)).rows;
+export async function isPreviousAttemptOf(tx: Tx, entity: "match" | "tournament", entityId: string, rowId: string, refundId: string): Promise<boolean> {
+  // entity/entity_id nutzen den vorhandenen Index von audit_log (der Retry-Audit steht mit entity 'match' und der Spiel-id bzw. 'tournament' und der Turnier-id)
+  const [hit] = (await tx.execute(sql`select 1 from audit_log where entity = ${entity} and entity_id = ${entityId} and action = 'refund.retry' and after ->> 'refundRowId' = ${rowId} and after ->> 'previousRefundId' = ${refundId} limit 1`)).rows;
   return Boolean(hit);
 }
+const isPreviousAttempt = (tx: Tx, matchId: string, rowId: string, refundId: string) => isPreviousAttemptOf(tx, "match", matchId, rowId, refundId);
 
 export async function applyRefundInTx(tx: Tx, r: RefundReport): Promise<ApplyRefundResult> {
   const ignore = async (reason: string): Promise<ApplyRefundResult> => {
@@ -417,9 +418,14 @@ async function requireOwner(actorId: string) {
 }
 
 /** Sperrt Spiel und Zeile (Reihenfolge wie überall) und prüft: Spiel-Erstattung, Status failed, nicht abgeschrieben. */
-async function lockFailedRefund(tx: Tx, refundRowId: string): Promise<{ row: typeof paymentRefunds.$inferSelect; matchId: string | null; tournamentId: string | null }> {
+export type RefundScope = { matchId?: string; tournamentId?: string };
+
+async function lockFailedRefund(tx: Tx, refundRowId: string, scope: RefundScope = {}): Promise<{ row: typeof paymentRefunds.$inferSelect; matchId: string | null; tournamentId: string | null }> {
+  if (typeof refundRowId !== "string" || !UUID.test(refundRowId)) throw new DomainError("Erstattung nicht gefunden."); // keine gültige ID: Fehler statt Datenbankfehler
   const [probe] = await tx.select({ matchId: paymentRefunds.matchId, tournamentId: paymentRefunds.tournamentId }).from(paymentRefunds).where(eq(paymentRefunds.id, refundRowId));
   if (!probe) throw new DomainError("Erstattung nicht gefunden.");
+  // die Zeile muss zu dem Spiel bzw. Turnier gehören, aus dessen Seite die Aktion kam
+  if ((scope.tournamentId !== undefined && probe.tournamentId !== scope.tournamentId) || (scope.matchId !== undefined && probe.matchId !== scope.matchId)) throw new DomainError("Erstattung nicht gefunden.");
   if (probe.tournamentId !== null) {
     // Turnier-Zeile: nur die Zeile selbst wird gesperrt (das Turnier ist abgesagt, kein Spielstand hängt daran)
     const [trow] = await tx.select().from(paymentRefunds).where(eq(paymentRefunds.id, refundRowId)).for("update");
@@ -446,10 +452,10 @@ export const nextRetryKey = (key: string) => {
  * der Versand läuft über den bestehenden Weg (claimRefund/sendRefund, Ergebnis über applyRefundInTx wie der Webhook). Ein bedingtes UPDATE (status = failed) macht zwei gleichzeitige
  * Neuversuche zu einem; Stripe selbst lehnt eine zweite Erstattung über den Abbuchungsbetrag ab. Ein Neuversuch bei einem Zahlungsstreit (charge_disputed) ist gesperrt.
  */
-export async function retryFailedRefund(actorId: string, refundRowId: string): Promise<void> {
+export async function retryFailedRefund(actorId: string, refundRowId: string, scope: RefundScope = {}): Promise<void> {
   await requireOwner(actorId);
   const target = await db.transaction(async (tx) => {
-    const { row, matchId: mId, tournamentId: tId } = await lockFailedRefund(tx, refundRowId);
+    const { row, matchId: mId, tournamentId: tId } = await lockFailedRefund(tx, refundRowId, scope);
     if (row.failureCode === "charge_disputed") throw new DomainError("Zu dieser Zahlung läuft oder lief ein Zahlungsstreit: ein Neuversuch ist nicht möglich. Bitte den Streit klären oder die Erstattung abschreiben.");
     const [charge] = await tx.select().from(paymentCharges).where(eq(paymentCharges.id, row.chargeId));
     if (!charge || charge.status !== "succeeded") throw new DomainError("Die zugehörige Abbuchung ist nicht (mehr) erfolgreich: kein Neuversuch.");
@@ -474,13 +480,13 @@ export async function retryFailedRefund(actorId: string, refundRowId: string): P
  * Backlog 192: Admin 1 schreibt eine fehlgeschlagene Erstattung bewusst ab. NUR eine Buchungsmarkierung (failure_code = written_off): es bewegt sich kein Geld, es wird nichts an Stripe gesendet
  * und nichts im Hauptbuch gebucht; es ist keine Entscheidung zu Recht oder Steuer. Pflicht-Grund und Protokoll; danach ist die Zeile aufgelöst (kein Alarm, die Absage darf durch).
  */
-export async function writeOffFailedRefund(actorId: string, refundRowId: string, reason: string): Promise<void> {
+export async function writeOffFailedRefund(actorId: string, refundRowId: string, reason: string, scope: RefundScope = {}): Promise<void> {
   const text = reason.trim();
   if (text.length < 3) throw new DomainError("Bitte einen Grund angeben (mindestens 3 Zeichen).");
   if (text.length > 200) throw new DomainError("Der Grund darf höchstens 200 Zeichen lang sein.");
   await requireOwner(actorId);
   const target = await db.transaction(async (tx) => {
-    const { row, matchId: mId, tournamentId: tId } = await lockFailedRefund(tx, refundRowId);
+    const { row, matchId: mId, tournamentId: tId } = await lockFailedRefund(tx, refundRowId, scope);
     const changed = await tx
       .update(paymentRefunds)
       // Der Grund im Klartext steht nur am Erstattungsdatensatz (Freitext des Admins, kann Namen oder Gesundheitsdaten enthalten); im Protokoll nur Hash und Länge
@@ -498,7 +504,7 @@ export async function writeOffFailedRefund(actorId: string, refundRowId: string,
 /** Fehlgeschlagene (nicht abgeschriebene) Erstattungen eines Turniers für Admin 1: nur IDs, Betrag, Code; keine Personendaten. */
 export async function listFailedRefundsOfTournament(tournamentId: string) {
   return db
-    .select({ id: paymentRefunds.id, amountCents: paymentRefunds.amountCents, code: paymentRefunds.failureCode })
+    .select({ id: paymentRefunds.id, amountCents: paymentRefunds.amountCents, code: paymentRefunds.failureCode, createdAt: paymentRefunds.createdAt })
     .from(paymentRefunds)
     .where(and(eq(paymentRefunds.tournamentId, tournamentId), eq(paymentRefunds.status, "failed"), sql`${paymentRefunds.failureCode} is distinct from ${REFUND_WRITTEN_OFF}`));
 }

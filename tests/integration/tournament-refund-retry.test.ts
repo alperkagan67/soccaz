@@ -7,6 +7,8 @@ import { trialBalance } from "@/server/ledger";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { runTournamentCharges } from "@/server/payments/tournament-charge";
+import { createHash } from "node:crypto";
+import { handleStripeWebhook } from "@/server/payments/webhook";
 import { retryFailedRefund, writeOffFailedRefund, nextRetryKey, listTournamentsWithFailedRefunds, listFailedRefundsOfTournament } from "@/server/payments/refund";
 import { runTournamentRefunds } from "@/server/payments/tournament-refund";
 import { getRefundAlerts } from "@/server/finance";
@@ -139,12 +141,80 @@ describe("Turnier: gescheiterte Erstattung neu versuchen", () => {
   });
 });
 
+/** Ereignis von Stripe zu einer Erstattung (alter oder neuer Versuch) dieser Zeile. */
+async function melde(e: E, refundId: string, status: "succeeded" | "failed" | "pending", created?: number) {
+  const ev = provider.signEvent({
+    id: nid("evt_trt"),
+    type: status === "failed" ? "refund.failed" : "refund.updated",
+    created,
+    object: { id: refundId, amount: e.row.amountCents, currency: "eur", status, failure_reason: status === "failed" ? "expired_or_canceled_card" : undefined, payment_intent: e.charge.paymentIntentId, metadata: { tournamentId: e.tid, userId: e.row.userId, chargeId: e.row.chargeId } },
+  });
+  expect((await handleStripeWebhook(ev.rawBody, ev.signature)).status).toBe(200);
+}
+const retryRefundId = (key: string) => "re_fake_" + createHash("sha256").update(nextRetryKey(key)).digest("hex").slice(0, 16);
+
+describe("Turnier: Ereignisse eines früheren Versuchs nach einem Neuversuch (wie im Spielzweig)", () => {
+  it("spätes refund.failed der alten Erstattung A setzt die Zeile des Neuversuchs nicht zurück; der Erfolg von B wird gebucht", async () => {
+    const e = await gescheitert();
+    const altId = e.row.refundId as string;
+    provider.setRefundOutcome(e.row.userId, "error"); // Ergebnis des Neuversuchs unbekannt: Zeile pending, refund_id leer
+    await retryFailedRefund(owner.id, e.row.id);
+    const mitte = await zeile(e);
+    expect(mitte).toMatchObject({ status: "pending", refundId: null });
+    await melde(e, altId, "failed"); // spät oder wiederholt zugestellt
+    expect(await zeile(e)).toMatchObject({ status: "pending", refundId: null });
+    await melde(e, retryRefundId(e.row.idempotencyKey), "succeeded");
+    const nach = await zeile(e);
+    expect(nach).toMatchObject({ status: "succeeded", refundId: retryRefundId(e.row.idempotencyKey) });
+    expect((await buchungen(e)).filter((b) => b.kind === "refund" && b.idempotencyKey === `refund:${nach.refundId}`)).toHaveLength(1);
+    expect((await trialBalance()).balanced).toBe(true);
+    expect((await getRefundAlerts()).failedRefunds.some((x) => x.id === e.row.id)).toBe(false);
+  });
+
+  it("A nachträglich erfolgreich, B ebenfalls: nie zwei Buchungen, aber beide Hinweise für Admin 1", async () => {
+    const e = await gescheitert();
+    const altId = e.row.refundId as string;
+    provider.setRefundOutcome(e.row.userId, "pending"); // B nimmt Stripe an
+    await retryFailedRefund(owner.id, e.row.id);
+    await melde(e, altId, "succeeded"); // A war doch durch: gebucht (das Geld ist raus), Hinweis
+    expect(await zeile(e)).toMatchObject({ status: "succeeded", refundId: altId });
+    expect(await auditVon(e, "refund.late_success_old_attempt")).toHaveLength(1);
+    await melde(e, retryRefundId(e.row.idempotencyKey), "succeeded"); // B zusätzlich: keine zweite Buchung, Hinweis auf mögliche Doppelerstattung
+    const erstattungen = (await buchungen(e)).filter((b) => b.kind === "refund" && b.amountCents === e.row.amountCents && b.idempotencyKey.startsWith("refund:re_"));
+    expect(erstattungen.filter((b) => b.idempotencyKey === `refund:${altId}`)).toHaveLength(1);
+    expect(erstattungen.filter((b) => b.idempotencyKey === `refund:${retryRefundId(e.row.idempotencyKey)}`)).toHaveLength(0);
+    expect(await auditVon(e, "refund.duplicate_success")).toHaveLength(1);
+    await melde(e, retryRefundId(e.row.idempotencyKey), "succeeded"); // Wiederholung: kein weiterer Hinweis
+    expect(await auditVon(e, "refund.duplicate_success")).toHaveLength(1);
+    expect((await trialBalance()).balanced).toBe(true);
+  });
+
+  it("ein spätes failed der alten Erstattung hebt das Abschließen nicht auf", async () => {
+    const e = await gescheitert();
+    await writeOffFailedRefund(owner.id, e.row.id, "außerhalb erstattet");
+    await melde(e, e.row.refundId as string, "failed");
+    expect(await zeile(e)).toMatchObject({ status: "failed", failureCode: "written_off" });
+  });
+});
+
 describe("Turnier: gescheiterte Erstattung mit Begründung abschließen", () => {
+  it("die Zeile gehört zum Turnier: falsche Turnier-ID oder keine UUID wird abgewiesen, nichts ändert sich", async () => {
+    const e = await gescheitert();
+    const [anderes] = await db.select().from(paymentRefunds).where(and(eq(paymentRefunds.tournamentId, e.tid), eq(paymentRefunds.status, "succeeded")));
+    await expect(retryFailedRefund(owner.id, "keine-uuid")).rejects.toThrow(/nicht gefunden/);
+    await expect(retryFailedRefund(owner.id, e.row.id, { tournamentId: "00000000-0000-4000-8000-000000000000" })).rejects.toThrow(/nicht gefunden/);
+    await expect(writeOffFailedRefund(owner.id, e.row.id, "geklärt", { tournamentId: "00000000-0000-4000-8000-000000000000" })).rejects.toThrow(/nicht gefunden/);
+    expect(anderes.id).not.toBe(e.row.id);
+    expect((await zeile(e)).status).toBe("failed");
+  });
+
   it("Pflichtgrund, nur Admin 1, setzt die Marke, Alarm entfällt, Audit mit Grund; zweites Abschließen und Neuversuch danach abgelehnt", async () => {
     const e = await gescheitert();
     const zwei = await makeUser("tre2", "admin");
     await expect(writeOffFailedRefund(zwei.id, e.row.id, "außerhalb erstattet")).rejects.toThrow(/Nur Admin 1/);
     await expect(writeOffFailedRefund(owner.id, e.row.id, "  x ")).rejects.toThrow(/Grund/);
+    const buchungenVorher = (await buchungen(e)).length;
+    const aufrufeVorher = sendeAufrufe().length;
     await writeOffFailedRefund(owner.id, e.row.id, "außerhalb erstattet");
     expect(await zeile(e)).toMatchObject({ status: "failed", failureCode: "written_off" });
     expect((await getRefundAlerts()).failedRefunds.some((x) => x.id === e.row.id)).toBe(false);
@@ -155,7 +225,9 @@ describe("Turnier: gescheiterte Erstattung mit Begründung abschließen", () => 
     expect((await zeile(e)).reason).toContain("außerhalb erstattet"); // Klartext nur am Erstattungsdatensatz
     await expect(writeOffFailedRefund(owner.id, e.row.id, "nochmal")).rejects.toThrow(/abgeschrieben/);
     await expect(retryFailedRefund(owner.id, e.row.id)).rejects.toThrow(/abgeschrieben/);
-    expect(await buchungen(e).then((b) => b.filter((x) => x.kind === "refund" && x.amountCents === e.row.amountCents && x.creditAccount === "clearing").length)).toBeGreaterThanOrEqual(0);
+    // Abschließen bewegt kein Geld: keine neue Hauptbuchzeile, kein neuer Stripe-Aufruf
+    expect(await buchungen(e)).toHaveLength(buchungenVorher);
+    expect(sendeAufrufe().length).toBe(aufrufeVorher);
   });
 
   it("die Listen für Seite und Übersicht nennen nur offene Fälle des Turniers", async () => {
