@@ -380,7 +380,7 @@ sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
    Erwartet: `[offsite] ok <Zeit>`; in der Box liegen `soccaz-backups/socaz-…sql.gz` und `….manifest.json`. Der Auftrag läuft täglich um 03:45 UTC, **nach** dem Dump um 03:30. Die Box hält zusätzlich **Snapshots** (laut Hetzner-Seite bis zu 10 manuelle und 10 automatische Plätze bei BX11): einen **täglichen automatischen Snapshot** in der Console einschalten, damit eine versehentlich gelöschte Sicherung wiederkommt. Nach dem Einrichten **am nächsten Tag** prüfen: `tail -3 ~/offsite.log`.
 
 **ACHTUNG Datenverlust: neuer oder aus altem Stand wiederhergestellter Server** **UNGETESTET (auf keinem Server ausgeführt).**
-Der Spiegel löscht auf der Box, was lokal fehlt (`--delete`): **eine** frische Sicherung, auch einer leeren Datenbank, kann um 03:45 UTC alle guten Kopien ersetzen. Darum **zuerst** den Auftrag entfernen bzw. gar nicht einrichten, **dann** die alten Kopien holen (12.4), **dann** erst wieder spiegeln:
+Der Spiegel löscht auf der Box, was lokal fehlt (`--delete`): **eine** frische Sicherung, auch einer leeren Datenbank, kann um 03:45 UTC alle guten Kopien ersetzen. Darum **zuerst** den Auftrag entfernen bzw. gar nicht einrichten, **dann** die alten Kopien auf den Server holen (unten, „Neuaufbau: Box-Kopien auf den Server holen“), **dann** erst wieder spiegeln:
 ```
 crontab -l 2>/dev/null | grep -v soccaz-offsite.sh | crontab -
 crontab -l | grep -c soccaz-offsite.sh
@@ -388,7 +388,7 @@ crontab -l | grep -c soccaz-offsite.sh
 Erwartet: `0`. Auf einem **neuen** Server den Block oben erst ausführen, **nachdem** die alten Kopien in `~/soccaz/backups` liegen. Ein aus dem Hetzner-Backup wiederhergestellter Server bringt den Auftrag **mit**: sofort entfernen. Das Skript hat zusätzlich einen Schutz: es bricht ab, wenn auf der Box eine höchstens 13 Tage alte Sicherung liegt, die hier fehlt, oder wenn keine einzige Box-Sicherung lokal vorhanden ist. Er ersetzt die Reihenfolge oben nicht. Die Box-Snapshots sind die letzte Rückfallebene.
 
 **Neuaufbau: Box-Kopien auf den Server holen** **UNGETESTET (auf keinem Server ausgeführt).** Reihenfolge, auf dem **neuen** Server als `deploy` (Platzhalter `uXXXXXX` ersetzen, `<datum>` z. B. `1212`):
-1. Neuer Schlüssel, auf der Box hinterlegen (fragt das Box-Passwort; Befehl laut Hetzner-Doku „Storage Box: SSH-Schlüssel“, dort prüfen), Fingerabdruck bestätigen:
+1. Neuer Schlüssel, auf der Box hinterlegen (fragt das Box-Passwort; Befehl laut Hetzner-Doku „Storage Box: SSH-Schlüssel“, dort prüfen), Fingerabdruck bestätigen. **Gibt es den Schlüssel schon** (`ls ~/.ssh/storagebox_ed25519`, z. B. auf einem aus dem Server-Backup wiederhergestellten Server): die ersten beiden Befehle **auslassen**, den vorhandenen Schlüssel nicht überschreiben; nur die dritte Zeile ausführen:
 ```
 ssh-keygen -t ed25519 -f ~/.ssh/storagebox_ed25519 -N ""
 cat ~/.ssh/storagebox_ed25519.pub | ssh -p 23 uXXXXXX@uXXXXXX.your-storagebox.de install-ssh-key
