@@ -10,6 +10,7 @@
 // Benutzung: `schritte` enthält Funktionen (`render`, `pruefe`) und gehört deshalb in eine Client-Komponente; nur `abschlussAction` darf eine Server-Aktion sein
 // (Signatur wie bei `Form`: (vorher, formData) => ActionState; die Werte aller Felder gehen als FormData hinein, bestehende Aktionen bleiben nutzbar).
 import { useEffect, useId, useMemo, useRef, useState, useTransition, type ChangeEvent, type ReactNode, type SyntheticEvent } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import type { ActionState } from "@/lib/validation";
@@ -310,8 +311,11 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
         <div className="ak-kopf">
           <div className="ak-spalte ak-weit">
             <div className="ak-kopfzeile">
-              <span className="ak-marke" aria-hidden>
-                SOCAZ
+              <span className="ak-markenzeile">
+                <Image src="/brand/socca-logo.jpeg" alt="Socaz" width={80} height={80} className="ak-logo" priority />
+                <span className="ak-marke" aria-hidden>
+                  SOCAZ
+                </span>
               </span>
               {abbrechenHref && (
                 <Link href={abbrechenHref} className="ak-abbrechen" data-testid="assistent-abbrechen">

@@ -335,3 +335,56 @@ Native Elemente und eigene Komponenten, kein shadcn/Radix (ADR 0002). Die Basisk
 - **Don't** Schrift unter 12 px oder Text nur durch Farbe unterscheiden.
 - **Don't** Privatspiel- oder Kaderdaten gestalterisch andeuten, die das Datenschutzmodell verbirgt.
 - **Don't** Kontrast ohne Messung ändern (Ziel 4,5:1 Text, 3:1 Linien und Symbole).
+
+## Musterseite „Turnier anlegen“: Rasengrün (Look v2, Vorschau)
+
+Gilt nur für `/app/turniere/neu` hinter dem Schalter `turnier_assistent_enabled` (Standard AUS); Quelle der Werte: `src/app/app/turniere/neu/assistent-look.css` (`.assistent-look`), geprüft von `tests/unit/assistent-look.test.ts`. `globals.css` und die laufende App bleiben unverändert. Begründung, Impeccable-Lauf und Belege: `docs/design/musterseite-look.md`. Ablösung der Variante „Flutlicht in Marineblau“ (Richtung F) auf dieser Seite: Soccaz bleibt im **dunklen Rasengrün** der ursprünglichen Seite; die Leuchtfarbe bleibt Orange.
+
+### Farbrollen (immer dunkel, unabhängig von der Systemeinstellung)
+
+| Rolle | Wert | Zweck |
+|---|---|---|
+| `bg` | `#0f1914` | Grund (Rasen im Abendlicht) |
+| `panel` | `#1b2a23` | Fläche |
+| `panel-2` | `#24362d` | Feldgrund, gesperrter Knopf |
+| `line` | `#3a5043` | Trennlinie (kein Bedienrahmen) |
+| `control-line` | `#6f8a7c` | Rand von Bedienelementen (mindestens 3:1) |
+| `ink` | `#eef4f0` | Tinte |
+| `muted` | `#a3b5ab` | gedämpfte Schrift (mindestens 4,5:1 auf allen Flächen) |
+| `rim` | `#cfe0d6` | Rahmen mit hohem Gewicht, erledigte Schritte |
+| `accent` | `#ff6a1f` | Leuchtfarbe: die eine nächste Handlung, gewählte Karte, aktueller Schritt |
+| `accent-ink` | `#1d0a00` | Schrift auf Orange |
+| `accent-text` | `#ff8f57` | Orange als Schrift auf Tönung |
+| `focus` | `#9ecbff` | Fokusring (3 px, Abstand 3 px) |
+
+Status (`ok`, `warn`, `danger`, `info`) behalten ihre Werte aus dem Bestand.
+
+### Akzent: Orange oder leuchtendes Grün (Impeccable colorize, verglichen mit den Farbdaten von `ui-ux-pro-max`)
+
+Gemessen auf den Flächen des Rasengrüns (schlechteste Fläche zählt):
+
+| | A Orange `#ff6a1f` | B Leuchtgrün `#7ddc3c` (Ton des Logos) |
+|---|---|---|
+| Kontrast gegen Flächen | 4,0:1 (Anforderung 3:1 für Flächen) | 6,6:1 |
+| Schrift auf dem Knopf | 6,7:1 (`#1d0a00`) | 10,5:1 |
+| Farbtonabstand zum Status „ok“ (`#4ade80`) | 122 Grad | 46 Grad, gleiche Helligkeit (Kontrast 1,01:1) |
+| Trennung vom Rasen-Grund (Farbton 150 Grad) | Komplementär, sofort erkennbar | Ton in Ton, Knopf geht in der Fläche auf |
+| Vertrag | Orange ist laut DESIGN.md (Orange-Regel) die einzige Akzentfarbe und kein Status | verletzt „Orange einzige Akzentfarbe“, verwechselbar mit „bezahlt“ und „bestätigt“ |
+
+**Entscheid: A, Orange.** Die Hinweise aus `ui-ux-pro-max` (`data/colors.csv`, Zeile „Fitness/Gym App“: Orange als Energie, Grün als Erfolg; Python ist hier nicht installiert, gelesen wurden die CSV-Daten direkt) bestätigen die Rollenteilung: Orange handelt, Grün meldet Erfolg. Das Logo bringt das leuchtende Grün der Marke; es steht oben als Marke, der orange Knopf unten hebt sich davon ab.
+
+### Hintergrundsystem
+
+- Grundverlauf von `#13241b` über `#0f1914` nach `#09110d`.
+- **Mähstreifen:** waagerechte Bänder (je 5,5 rem), abwechselnd 3 % heller und 5 % dunkler.
+- **Flutlichtschein von oben:** ein warmweißer Kegel in der Mitte (20 %) und zwei Streulichter an den oberen Ecken (14 %).
+- **Platzmarkierung** (Mittelkreis, Mittellinie, Strafräume) unten fest, deutlich sichtbar (Deckkraft 26 %, am Handy 160 vw breit), hinter allem Inhalt; sie läuft nur an den Rändern des Inhalts durch.
+- Alles liegt auf zwei festen Ebenen und wird nicht animiert.
+
+### Karten, Knöpfe, Eingaben
+
+- **Karten:** Verlauf von `rgba(44, 64, 54)` nach `rgba(24, 38, 31)`, Lichtrand oben (innen 1 px, 20 % Weiß), Rand `control-line`, Tiefe durch weichen Schatten; beim Antippen leicht anheben (nur mit Zeiger-Hover und Druck), die **gewählte Karte** hat Orange als Rand, warmen Ton, Leuchten außen, Haken, Glanz einmal beim Wählen. Bewegung nur mit `prefers-reduced-motion: no-preference`.
+- **Hauptknopf:** Verlauf in Orange, Lippe, Leuchten; Zustände hover, press, Fokus, gesperrt (gestrichelt). Höchstens einer je Ansicht.
+- **Eingaben** sind Kacheln (Beschriftung klein oben, Wert groß), Auswahl immer als Karten; native Datums- und Zeitfelder nur auf Wunsch.
+- **Infotext** steht ohne Kasten (Symbol und ruhiger Text); nur Warnungen sind gerahmt.
+- **Logo:** `public/brand/socca-logo.jpeg` (vorhanden, nichts erfunden), 40 px mit Radius 10 px, `alt="Socaz"`, daneben das Wort SOCAZ.

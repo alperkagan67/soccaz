@@ -3,7 +3,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { contrast } from "@/lib/color";
 
-// Look der Musterseite „Turnier anlegen“ (src/app/app/turniere/neu/assistent-look.css): Werte gleich DESIGN.md (Richtung F, dunkel), Kontrast gemessen (AC-27),
+// Look der Musterseite „Turnier anlegen“ (src/app/app/turniere/neu/assistent-look.css): Werte gleich DESIGN.md (Abschnitt „Musterseite: Rasengrün“), Kontrast gemessen (AC-27),
 // nur die Musterseite betroffen (nichts außerhalb des Assistenten wird umgestellt), Bewegung nur mit transform/opacity und mit ruhiger Fassung, Tippflächen mindestens 44 px.
 const root = process.cwd();
 const css = readFileSync(path.join(root, "src/app/app/turniere/neu/assistent-look.css"), "utf8").replace(/\r\n/g, "\n");
@@ -14,6 +14,14 @@ const wurzel = /\.assistent-look \{([\s\S]*?)\n\}/.exec(nurRegeln)![1];
 const token = (name: string): string => new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})`).exec(wurzel)?.[1] ?? "";
 const dunkel = /^colors:\n([\s\S]*?)\ncolors-light:/m.exec(design)![1];
 const ausDesign = (name: string): string => new RegExp(`^  ${name}: "(#[0-9a-fA-F]{6})"`, "m").exec(dunkel)?.[1] ?? "";
+const rasengruen = design.slice(design.indexOf("## Musterseite „Turnier anlegen“: Rasengrün"));
+const ausRasengruen = (name: string): string => new RegExp("\\| `" + name + "` \\| `(#[0-9a-fA-F]{6})`").exec(rasengruen)?.[1] ?? "";
+/** Farbe aus einer Variablen der Form --name: rgba(r, g, b, a). */
+const rgbaVar = (name: string): { rgb: [number, number, number]; a: number } => {
+  const m = new RegExp("--" + name + ":\\s*rgba\\((\\d+), (\\d+), (\\d+), ([\\d.]+)\\)").exec(wurzel);
+  if (!m) throw new Error(`Variable fehlt: ${name}`);
+  return { rgb: [Number(m[1]), Number(m[2]), Number(m[3])], a: Number(m[4]) };
+};
 
 /** Farbe `rgb` mit Deckkraft `a` über der Grundfarbe `grund` (Hex), als Hex. */
 function ueber(rgb: [number, number, number], a: number, grund: string): string {
@@ -22,11 +30,14 @@ function ueber(rgb: [number, number, number], a: number, grund: string): string 
 }
 
 describe("Look der Musterseite: Werte", () => {
-  it("die Farben gleichen dem Entwurf F in DESIGN.md (dunkel)", () => {
-    for (const n of ["bg", "panel", "panel-2", "line", "control-line", "ink", "muted", "rim", "accent", "accent-ink", "accent-fg", "accent-text", "focus", "ok", "warn", "danger", "info"]) {
+  it("die Farbrollen gleichen der Tabelle in DESIGN.md (Rasengrün)", () => {
+    for (const n of ["bg", "panel", "panel-2", "line", "control-line", "ink", "muted", "rim", "accent", "accent-ink", "accent-text", "focus"]) {
       expect(token(n), n).not.toBe("");
-      expect(token(n).toLowerCase(), n).toBe(ausDesign(n).toLowerCase());
+      expect(token(n).toLowerCase(), n).toBe(ausRasengruen(n).toLowerCase());
     }
+  });
+  it("die Status-Töne gleichen dem Bestand (Frontmatter von DESIGN.md)", () => {
+    for (const n of ["ok", "warn", "danger", "info"]) expect(token(n).toLowerCase(), n).toBe(ausDesign(n).toLowerCase());
   });
   it("der Ablauf ist immer dunkel (keine Hell-Werte, color-scheme: dark)", () => {
     expect(wurzel).toContain("color-scheme: dark");
@@ -37,9 +48,12 @@ describe("Look der Musterseite: Werte", () => {
 describe("Look der Musterseite: Kontrast (AC-27), schlechteste Fläche zählt", () => {
   const bg = token("bg");
   const panel = token("panel");
-  const kartenOben = ueber([31, 44, 76], 0.95, bg); // Verlauf der Karten und Kacheln, hellster Punkt
-  const kartenUnten = ueber([18, 26, 44], 0.95, bg);
-  const gewaehltOben = ueber([70, 48, 40], 0.95, bg);
+  const ko = rgbaVar("ak-karte-oben");
+  const ku = rgbaVar("ak-karte-unten");
+  const go = rgbaVar("ak-gewaehlt-oben");
+  const kartenOben = ueber(ko.rgb, ko.a, bg); // Verlauf der Karten und Kacheln, hellster Punkt (aus der CSS-Variable)
+  const kartenUnten = ueber(ku.rgb, ku.a, bg);
+  const gewaehltOben = ueber(go.rgb, go.a, bg);
   const glow = ueber([255, 106, 31], 0.3, gewaehltOben); // Leuchten oben in der gewählten Karte
   const flaechen = [bg, panel, token("panel-2"), kartenOben, kartenUnten];
 
@@ -56,17 +70,17 @@ describe("Look der Musterseite: Kontrast (AC-27), schlechteste Fläche zählt", 
     expect(contrast(token("muted"), token("panel-2"))).toBeGreaterThanOrEqual(4.5);
   });
   it("Rand der Bedienelemente und Fokusring mindestens 3:1 gegen jede Fläche", () => {
-    for (const f of [...flaechen, gewaehltOben]) {
-      expect(contrast(token("control-line"), f), `control-line auf ${f}`).toBeGreaterThanOrEqual(3);
-      expect(contrast(token("focus"), f), `focus auf ${f}`).toBeGreaterThanOrEqual(3);
-    }
+    for (const f of flaechen) expect(contrast(token("control-line"), f), `control-line auf ${f}`).toBeGreaterThanOrEqual(3);
+    for (const f of [...flaechen, gewaehltOben]) expect(contrast(token("focus"), f), `focus auf ${f}`).toBeGreaterThanOrEqual(3);
+    // die gewählte Karte hat als Rand die Leuchtfarbe (nicht control-line)
+    expect(contrast(token("accent"), gewaehltOben), "Orange als Rand der gewählten Karte").toBeGreaterThanOrEqual(3);
     expect(nurRegeln, "Fokusring mit Abstand: er liegt auf der Fläche, nicht auf dem Knopf").toMatch(/outline-offset: 3px/);
   });
   it("gewählte Karte: große Zahl (#ffc4a0, 56 px fett = große Schrift, 3:1) und Schrift auf dem Leuchten (4,5:1)", () => {
     expect(contrast("#ffc4a0", glow)).toBeGreaterThanOrEqual(3);
     expect(contrast(token("ink"), glow)).toBeGreaterThanOrEqual(4.5);
-    expect(nurRegeln).toContain(".ak-karte.ak-an { --muted: #cbd5e8; }"); // in der gewählten Karte ist die gedämpfte Schrift heller
-    expect(contrast("#cbd5e8", glow)).toBeGreaterThanOrEqual(4.5);
+    expect(nurRegeln).toContain(".ak-karte.ak-an { --muted: #d3e3d9; }"); // in der gewählten Karte ist die gedämpfte Schrift heller
+    expect(contrast("#d3e3d9", glow)).toBeGreaterThanOrEqual(4.5);
   });
   it("Orange als Schrift auf der Tönung (gewählte Uhrzeit) mindestens 4,5:1", () => {
     const toenung = ueber([255, 106, 31], 0.14, bg);
