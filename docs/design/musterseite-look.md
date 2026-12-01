@@ -6,11 +6,11 @@ Status: **Vorschau, nicht abgenommen.** Gilt nur für `/app/turniere/neu` hinter
 
 Der Ablauf passt, das Aussehen war nicht abgenommen (nur Farbe geändert, flacher Hintergrund, Standardknöpfe, nacktes Formular). Vorbilder (Ultimate-Team-Spiele, Vero) gelten nur als **Stimmung**: dunkel, hochwertig, Tiefe. Nichts davon wird kopiert (keine Namen, Logos, Kartenformen, Schriften, Marken, Fremdbilder).
 
-**Idee „Flutlicht-Abend“:** ein Spielabend im Stadion. Nachtblau, zwei Flutlichtkegel (warm und kühl), ein Rasenschimmer, ein Spielfeld aus feinen Linien. Die Leuchtfarbe Orange gehört der einen nächsten Handlung. Alles Auswählbare ist eine große Karte.
+**Idee „Flutlicht-Abend im Rasengrün“:** ein Spielabend auf dem Platz. Dunkles Rasengrün wie die ursprüngliche Seite, Mähstreifen, ein warmer Flutlichtschein von oben, eine deutlich sichtbare Platzmarkierung unten. Die Leuchtfarbe Orange gehört der einen nächsten Handlung (Entscheid und Messung im Vergleich mit Leuchtgrün: `DESIGN.md`, Abschnitt „Musterseite „Turnier anlegen“: Rasengrün“). Alles Auswählbare ist eine große Karte mit Tiefe.
 
 | Baustein | Umsetzung | Datei |
 |---|---|---|
-| Hintergrund mit Tiefe | drei Radialverläufe und ein SVG-Spielfeld (Datei-URI), fest hinter dem Inhalt, nie animiert, ohne Maske (leicht für das Handy) | `assistent-look.css` |
+| Hintergrund mit Tiefe | Grundverlauf in Rasengrün, Mähstreifen (waagerechte Bänder), Flutlichtschein von oben, Platzmarkierung (Halbkreis, Mittellinie, Strafräume) unten fest und klar sichtbar; zwei feste Ebenen, nie animiert, ohne Maske (leicht für das Handy) | `assistent-look.css` |
 | Fokussiertes Layout | Kopf, Fuß und Navigation weg per `display: none` (Marker `data-fokus-layout`, Rückfall ohne `:has` über ein Attribut am `body`); „Abbrechen“ oben, „Zurück“ unten | `assistent-look.css`, `Assistent.tsx` |
 | Fortschritt | fünf Abschnitte (10 px), erledigt mit Haken, aktueller leuchtet und pulsiert leise; Text „Schritt n von 5 · Name“ | `Assistent.tsx` (nur mit `look`) |
 | Schritt 1 | nur die Teamzahl, Karten 4, 6, 8, 12, 16 (Sammelkarte: Eckkerbe, große Zahl, Geisterzahl, ein Punkt je Team) | `TurnierAssistent.tsx` |
@@ -40,7 +40,7 @@ Der Ablauf passt, das Aussehen war nicht abgenommen (nur Farbe geändert, flache
 
 | Grenze | Beleg |
 |---|---|
-| Kontrast (AC-27) gemessen | Tinte auf allen Flächen ab 12,9:1; gedämpfte Schrift ab 6,7:1; Schrift auf dem Hauptknopf ab 5,6:1; Rand der Bedienelemente ab 3,04:1 (Ziel 3:1); Fokusring ab 7,5:1; große Zahl auf dem Leuchten 5,3:1; Tinte auf dem Leuchten 7,4:1; Status-Farben ab 6,6:1. Test `tests/unit/assistent-look.test.ts` (24 Tests). |
+| Kontrast (AC-27) gemessen | Rasengrün-Flächen: Tinte ab 10,2:1; gedämpfte Schrift ab 5,3:1; Schrift auf dem Hauptknopf ab 5,6:1; Rand der Bedienelemente ab 3,04:1 (Ziel 3:1); Fokusring ab 6,8:1; große Zahl auf dem Leuchten 4,7:1 (große Schrift, Ziel 3:1); Tinte auf dem Leuchten 6,5:1; Status-Farben ab 5,0:1. Die Kartenfarben liest der Test aus den CSS-Variablen. Test `tests/unit/assistent-look.test.ts`. |
 | Tastatur, Fokus | e2e: Tab landet nie in Kopf, Fuß oder Navigation (versteckt per `display: none`, also keine Tab-Falle); Fokusring am Weiter-Knopf `solid 3px`; Pfeiltasten wählen Teamkarten, Leertaste wählt Hallenkarte. |
 | Tippflächen ≥ 44 px | Unit-Test misst die CSS-Werte (Knöpfe, Pillen, Karten, Abbrechen, Schalter); Zähler-Tasten 52 px. |
 | `prefers-reduced-motion` | Unit-Test (Keyframes nur `transform`/`opacity`, Bewegung nur in `no-preference`); e2e (Kontext mit `reducedMotion`): keine Bewegung der Bühne und der Karten. |
