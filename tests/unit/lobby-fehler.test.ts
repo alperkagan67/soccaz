@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { lobbyFehlerFall } from "@/lib/lobby-fehler";
+import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { lobbyStand } from "@/lib/lobby-stand";
 import { LobbyCaptainBar } from "../../src/app/lobby/[id]/LobbyCaptainBar";
 
@@ -119,4 +119,12 @@ describe("Fehlerzustand: Zugänglichkeit (R-T377)", () => {
     expect(out).toContain('class="group-open:hidden">+</span>');
     expect(out).toContain('group-open:inline">−</span>');
   });
+});
+
+describe("nach der Bestätigung beider Captains: Lobby bleibt, solange eine gescheiterte Abbuchung sichtbar ist (AC-6, 7, 20)", () => {
+  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0 };
+  it("eigene gescheiterte Abbuchung: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, eigenerFehler: true })).toBe(true));
+  it("Captain sieht gescheiterte Abbuchungen: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, sichtbareFehler: 2 })).toBe(true));
+  it("ohne Fehler: weiter zur Übersicht", () => expect(lobbyBleibtOffen(basis)).toBe(false));
+  it("ab Anstoß gibt es nichts mehr zu tun", () => expect(lobbyBleibtOffen({ vorAnstoss: false, eigenerFehler: true, sichtbareFehler: 1 })).toBe(false));
 });
