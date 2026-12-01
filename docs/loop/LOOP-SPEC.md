@@ -121,7 +121,7 @@
   - **Dateizuordnung:** Zwei gleichzeitig laufende Tasks dürfen nie dieselbe Datei ändern. Konflikte → nacheinander.
   - **DB-Migrationen** laufen nie parallel zu anderen Tasks, die Schema-Annahmen haben
   - Reihenfolge nach Abhängigkeiten (z. B. Datenmodell → API → UI)
-  - Standard: **max. 2 Writer gleichzeitig** (Kostenrahmen Claude Pro), bis zu 4 nur bei kleinen, unabhängigen Tasks
+  - **Bis zu 4 Writer gleichzeitig.** Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert.
 - **Artefakt:** Einträge in `TASKS.md` (lokal, nicht versioniert) + Worktree pro Task
 
 ### Phase 5 – Umsetzung
@@ -247,7 +247,7 @@ Worktrees isolieren nur Dateien, nicht Laufzeit. Pro Worktree:
 | `node_modules` | eigenes `npm ci` pro Worktree, kein Symlink |
 | `.env.local` | aus `SoccaV2` kopieren, `PORT` anpassen |
 | Port | worker-1=3101, worker-2=3102, worker-3=3103, worker-4=3104; 3100 bleibt für `SoccaV2` |
-| Datenbank | **Empfehlung:** eigene DB pro Worker auf dem lokalen Postgres (5433), z. B. `soccaz_w1` … `soccaz_w4`, mit Migrationen + Seed. Dann dürfen auch Migrations-Tasks parallel laufen. **Fallback:** gemeinsame DB, dann Migrationen strikt seriell |
+| Datenbank | **Empfehlung:** eigene DB pro Worker auf dem lokalen Postgres (5433), z. B. `soccaz_w1` … `soccaz_w4`, mit Migrationen + Seed. Migrationen laufen trotzdem NIE parallel (eine Warteschlange, ein Besitzer zur Zeit). **Fallback:** gemeinsame DB, dann Migrationen strikt seriell |
 | Lebensdauer | anlegen → arbeiten → mergen → `git worktree remove` + `git worktree prune` |
 
 **Skript:** `scripts/worktree.mjs` (Node, plattformunabhängig, kein `jq` nötig) mit `create <branch> <worker>` und `remove <branch>`. Erledigt: `git worktree add`, `.env.local` kopieren, Port/DB setzen, `npm ci`, ggf. DB anlegen und migrieren.
@@ -378,7 +378,7 @@ Mehrere Schichten, weil jede einzelne Lücken hat:
 | Orchestrator | `/compact` mit Anweisung bei ~60 %, Recherche nur per Subagent |
 | Task Manager | `/compact` nach jedem abgeschlossenen Auftrag |
 | Worker | `/clear` nach jedem Task |
-| Parallelität | Standard 2 Writer + 1 Reviewer gleichzeitig |
+| Parallelität | Bis zu 4 Writer gleichzeitig. Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert. |
 | Goals | immer mit Rundenobergrenze |
 | Reviews | nur korrektheitsrelevante Funde |
 | Neustart | Rollen-Prompts aus `AGENTS-SETUP.md`, Sitzungen per `claude --resume` nach Namen |

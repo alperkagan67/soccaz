@@ -54,7 +54,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - Produktfragen sammeln und an den Orchestrator geben; unterdessen läuft der nächste Eintrag ohne offene Fragen.
 - Retro-Lehren stehen nur in `docs/retros/`; Regeländerungen gehen gesammelt an den Orchestrator.
 - Angehalten wird nur bei Änderungen an `.claude/` oder `.github/`, bei echter Blockade oder wenn das Backlog nur noch offene Produktfragen enthält.
-- Orchestrator und Task Manager machen nach jedem Auftrag `/compact`; Worker machen nach jedem Task `/clear` und lesen danach ihre Rolle aus `AGENTS-SETUP.md` neu. Maximal 2 Writer + 1 Reviewer.
+- Orchestrator und Task Manager machen nach jedem Auftrag `/compact`; Worker machen nach jedem Task `/clear` und lesen danach ihre Rolle aus `AGENTS-SETUP.md` neu. Bis zu 4 Writer gleichzeitig. Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert.
 
 ## Stolperfallen
 
