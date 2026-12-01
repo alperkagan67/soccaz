@@ -1,4 +1,5 @@
 import NextAuth from "next-auth";
+import { fehlerZeile } from "@/lib/log-filter";
 import Google from "next-auth/providers/google";
 import Apple from "next-auth/providers/apple";
 import Credentials from "next-auth/providers/credentials";
@@ -91,7 +92,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         try {
           await redeemVenueInvites({ userId: user.id, email: user.email, provider: "google", emailVerified: profile.email_verified === true });
         } catch (e) {
-          console.error("Einlösen der Betreiber-Einladung fehlgeschlagen", e);
+          console.error("Einlösen der Betreiber-Einladung fehlgeschlagen", fehlerZeile(e));
         }
       }
       return true;
