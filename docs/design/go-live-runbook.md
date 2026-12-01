@@ -230,6 +230,7 @@ Das **Apple-Client-Secret läuft ab** (Apple erlaubt höchstens 6 Monate). **Ern
 
 ## 7. Sicherung (Backup) und Wiederherstellungsprobe
 - Läuft automatisch: täglich 03:30 UTC, 14 Tage in `./backups`. Sofort: `docker compose exec backup sh /backup-loop.sh once`; Erwartet: neue Datei `backups/socaz-…sql.gz`.
+- **Sofortsicherung nur mit `docker compose exec`** (im laufenden Container), **nie mit `docker compose run`**: das startet einen **zweiten** Container im selben Ordner `backups`, der mit der laufenden Schleife zusammenstoßen und deren Zwischendateien anfassen kann. Weil der Dienst einen festen Startbefehl hat, würde `run backup sh /backup-loop.sh once` sogar eine **zweite Dauerschleife** starten statt einmal zu sichern.
 - **Vor dem Go-live einmal** die Wiederherstellung testen: `sh scripts/restore-test.sh`; Erwartet: Zahlen für Tabellen und Nutzer, kein Fehler.
 - **Zweites Ziel (Hetzner Storage Box), Server-Backup und Wiederherstellungsprobe mit Skript: Abschnitt 12.3 und 12.4.**
 
