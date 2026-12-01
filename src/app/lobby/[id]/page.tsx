@@ -22,6 +22,7 @@ import { cardModeActive } from "@/server/wallet";
 import { cardView } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
 import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
+import { hasOpenAuthorization } from "@/server/payments/authorize";
 import { audienceFor, canSeeAnyStatus } from "@/lib/card-visibility";
 import { chargeFailureText } from "@/lib/charge-failure-text";
 import { graceText } from "@/lib/grace";
@@ -114,8 +115,10 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const wartend = cardOn && Boolean(user && v.participant && !v.participant.teamId);
   const nachrueckbar = wartend && user ? await canMoveUp(match.id, user.id) : false;
   const wartendDarfGehen = wartend ? await waitingMayLeave(match.id, nowForWindow) : true;
+  // Offene Freigabe (3-D-Secure) für einen ÜBERNOMMENEN Anteil: nur der Zahler, nur Ja/Nein (nie Daten des Übernommenen); die eigene steht im Fehlerblock
+  const payerFreigabe = cardOn && Boolean(user) && !myFailure?.authorize && user ? await hasOpenAuthorization(user.id, match.id) : false;
   const wartetOhneKarte = nachrueckbar && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte })) redirect(`/lobby/${match.id}/uebersicht`);
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = STATUS[match.status] ?? STATUS.lobby;
   const scheduling = await getScheduling(match);
@@ -206,7 +209,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     teamFull: v.teamFull,
     cardOn,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
-    cardReady: hasCard(user?.id ?? ""),
+    cardReady: hasCard(user?.id ?? "") || cover.covered,
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
     minReady: MIN_READY_PER_TEAM,
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
@@ -317,7 +320,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           ready={v.participant?.ready ?? false}
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
-          card={cardOn && mode === "participant" ? { ready: hasCard(user?.id ?? ""), mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
+          card={cardOn && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}
 
