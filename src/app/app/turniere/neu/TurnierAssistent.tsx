@@ -5,6 +5,7 @@
 // Nur Oberfläche und Texte: Rechnen und Prüfen in src/lib/turnier-assistent.ts, Anlegen in src/server/turnier-assistent-actions.ts (der Browser schickt nie einen Preis).
 import "./assistent-look.css";
 import { useMemo, useState, type ReactNode } from "react";
+import { Barlow_Condensed } from "next/font/google";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
 import { formatEuro } from "@/lib/money";
@@ -34,7 +35,10 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis
 import { CITIES } from "@/lib/validation";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
-import { Hinweis, Karten, Kachel, Pillen, Schalter, Zaehler } from "./assistent-look";
+import { FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, Zaehler } from "./assistent-look";
+
+// Zweite Schrift nur für die Musterseite: Zahlen und Überschriften (kondensiert, SIL Open Font License 1.1, über next/font selbst gehostet).
+const anzeige = Barlow_Condensed({ subsets: ["latin"], weight: ["700", "800"], variable: "--font-anzeige", display: "swap" });
 
 export type TurnierAssistentProps = {
   min: string;
@@ -81,9 +85,14 @@ function TeamsSchritt({ p }: { p: SchrittProps }) {
           testid: `teams-${n}`,
           children: (
             <>
+              <span className="ak-ecke" aria-hidden />
+              <span className="ak-geist" aria-hidden>
+                {n}
+              </span>
               <span className="ak-zahl">{n}</span>
               <span className="ak-zahl-wort">Teams</span>
               <span className="ak-zahl-info">{n - 1} Spiele</span>
+              <Punkte n={n} />
             </>
           ),
         }))}
@@ -155,6 +164,8 @@ function HallenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) 
             value: h.id,
             testid: "halle-option",
             children: (
+              <>
+              <FeldSymbol />
               <span className="min-w-0">
                 <span className="ak-hallenname">{h.name}</span>
                 {h.address && <span className="ak-hallenadresse">{h.address}</span>}
@@ -164,6 +175,7 @@ function HallenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) 
                   <span className="ak-chip">{h.courts} Plätze</span>
                 </span>
               </span>
+              </>
             ),
           })),
           {
@@ -235,7 +247,8 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
         </Hinweis>
       )}
       <div className="space-y-3">
-        <Kachel name="datum" label="Tag" required error={p.fehler.datum}>
+        <Tage ab={a.min.slice(0, 10)} wert={p.werte.datum} onWaehle={(tag) => p.setze("datum", tag)} />
+        <Kachel name="datum" label="Anderer Tag" required error={p.fehler.datum}>
           <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
         </Kachel>
         <Kachel name="uhrzeit" label="Startzeit" required error={p.fehler.uhrzeit}>
@@ -320,6 +333,52 @@ function PruefenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps })
         <input type="datetime-local" step={900} min={a.min} value={anmeldeschluss(w, a.min)} onChange={(e) => p.setze("registrationDeadline", e.target.value)} />
       </Kachel>
       <Schalter titel="Öffentlich in der Turnierliste zeigen" text="Standard ist privat: Das Turnier ist nur über den Einladungslink erreichbar." an={w.public === "on"} onAendere={(an) => p.setze("public", an ? "on" : "")} testid="public-schalter" />
+    </>
+  );
+}
+
+/** Kurzfassung der Kosten für die Turnierkarte. */
+function kostenKurz(p: SchrittProps, a: TurnierAssistentProps): string | null {
+  if (a.free) return "Kostenlos";
+  const halle = gewaehlt(p, a.hallen);
+  const minuten = hallenzeit(p.werte);
+  if (halle) return `${formatEuro(hallenKostenCents(halle.price60Cents, minuten))} Hallenkosten`;
+  if (p.werte.venueId === EIGENE_HALLE) return eigeneHalleOhneKosten(a.kartenzahlung, a.standardCents) ? "Ohne Hallenkosten" : `${formatEuro(hallenKostenCents(a.standardCents!, minuten))} Hallenkosten`;
+  return null;
+}
+
+/** Turnierkarte rechts (ab 900 px): wächst mit den Antworten; Offenes steht gedämpft da. Nur Anzeige, für Screenreader ausgeblendet. */
+function Seite({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
+  const w = p.werte;
+  const teams = Number(w.maxTeams) || 8;
+  const halle = gewaehlt(p, a.hallen);
+  const start = w.datum && w.uhrzeit ? parseBerlinLocal(beginn(w)) : null;
+  const zeilen: [string, string | null][] = [
+    ["Stadt", w.city || null],
+    ["Halle", halle ? halle.name : w.venueId === EIGENE_HALLE ? w.venueText || "Eigene Halle" : null],
+    ["Zeit", start ? `${formatDateTime(start)} Uhr, ${dauerText(hallenzeit(w))}` : null],
+    ["Kosten", kostenKurz(p, a)],
+  ];
+  return (
+    <>
+      <p className="ak-seitenkarte-titel">Dein Turnier</p>
+      <div className="ak-spielerkarte ak-seitenkarte">
+        <div className="ak-spielerkarte-kopf">
+          <span className="ak-spielerkarte-zahl">{teams}</span>
+          <span className="ak-spielerkarte-wort">Teams</span>
+          <Punkte n={teams} />
+        </div>
+        <ul className="ak-zeilen">
+          {zeilen.map(([label, wert]) => (
+            <li key={label} className="ak-zeile">
+              <p className="m-0">
+                <span className="ak-zeile-label">{label}</span>
+                <span className={wert ? "ak-zeile-wert" : "ak-zeile-wert ak-leer"}>{wert ?? "noch offen"}</span>
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
     </>
   );
 }
@@ -409,6 +468,8 @@ export function TurnierAssistent(props: TurnierAssistentProps) {
       browserZurueck
       look
       abbrechenHref="/turniere"
+      klasse={anzeige.variable}
+      seite={(p) => <Seite p={p} a={props} />}
     />
   );
 }

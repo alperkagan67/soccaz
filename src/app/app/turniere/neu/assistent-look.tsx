@@ -89,7 +89,7 @@ export function Karten({
       <legend className={legendSichtbar ? undefined : "sr-only"}>{legend}</legend>
       <div className={`ak-raster ${raster}`}>
         {optionen.map((o, i) => (
-          <label key={o.value} className={`ak-karte ${kartenKlasse} ${o.className ?? ""}`} style={{ "--i": i } as CSSProperties} data-testid={o.testid}>
+          <label key={o.value} className={`ak-karte ${wert === o.value ? "ak-an" : ""} ${kartenKlasse} ${o.className ?? ""}`} style={{ "--i": i } as CSSProperties} data-testid={o.testid}>
             <input
               type="radio"
               name={name}
@@ -232,6 +232,52 @@ export function Pillen({ name, legend, wert, optionen, onWaehle }: { name: strin
             {o}
           </label>
         ))}
+      </div>
+    </fieldset>
+  );
+}
+
+/** Teams als Punkte (eine Karte zeigt so, wie viele Teams es sind). */
+export function Punkte({ n }: { n: number }) {
+  return (
+    <span className="ak-pips" style={{ "--spalten": n === 6 ? 3 : 4 } as CSSProperties} aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <span key={i} />
+      ))}
+    </span>
+  );
+}
+
+/** Gezeichnetes Spielfeld (Symbol für Hallenkarten). */
+export const FeldSymbol = () => (
+  <svg className="ak-feldsymbol" viewBox="0 0 56 68" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden focusable={false}>
+    <rect x="2" y="2" width="52" height="64" rx="5" />
+    <path d="M2 34h52" />
+    <circle cx="28" cy="34" r="8" />
+    <path d="M17 2v9h22V2M17 66v-9h22v9" />
+  </svg>
+);
+
+/** Tage als Karten zum Wischen: die nächsten `anzahl` Tage ab `ab` (JJJJ-MM-TT). */
+export function Tage({ ab, anzahl = 14, wert, onWaehle }: { ab: string; anzahl?: number; wert: string; onWaehle: (tag: string) => void }) {
+  const start = new Date(`${ab}T12:00:00Z`);
+  const tage = Array.from({ length: anzahl }, (_, i) => new Date(start.getTime() + i * 86_400_000));
+  const teil = (d: Date, opt: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("de-DE", { ...opt, timeZone: "UTC" }).format(d);
+  return (
+    <fieldset className="ak-gruppe">
+      <legend className="sr-only">Tag wählen</legend>
+      <div className="ak-tage">
+        {tage.map((d) => {
+          const iso = d.toISOString().slice(0, 10);
+          return (
+            <label key={iso} className={`ak-karte ak-tag ${wert === iso ? "ak-an" : ""}`}>
+              <input type="radio" name="datum-schnell" value={iso} checked={wert === iso} onChange={() => onWaehle(iso)} aria-label={teil(d, { weekday: "long", day: "numeric", month: "long" })} />
+              <span className="ak-tag-wochentag">{teil(d, { weekday: "short" })}</span>
+              <span className="ak-tag-zahl">{teil(d, { day: "numeric" })}</span>
+              <span className="ak-tag-monat">{teil(d, { month: "short" })}</span>
+            </label>
+          );
+        })}
       </div>
     </fieldset>
   );

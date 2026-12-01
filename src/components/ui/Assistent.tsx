@@ -32,7 +32,7 @@ import {
   type Werte,
   type Zustand,
 } from "@/lib/assistent";
-import { IconKreuz, IconPfeilLinks, IconPfeilRechts } from "@/app/app/turniere/neu/assistent-look";
+import { IconHaken, IconKreuz, IconPfeilLinks, IconPfeilRechts } from "@/app/app/turniere/neu/assistent-look";
 import { Button } from "./Button";
 
 export type SchrittProps = {
@@ -74,6 +74,10 @@ export type AssistentProps = {
   look?: boolean;
   /** Nur mit `look`: Adresse für „Abbrechen“ oben rechts. */
   abbrechenHref?: string;
+  /** Nur mit `look`: zusätzliche Klasse am Wurzelelement (z. B. eine Schriftvariable aus next/font). */
+  klasse?: string;
+  /** Nur mit `look`: Seitenfläche rechts (ab 900 px), die mit den Antworten wächst; rein ergänzend, für Screenreader ausgeblendet. */
+  seite?: (p: SchrittProps) => ReactNode;
 };
 
 const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(DEFAULT_LOCALE, key, vars);
@@ -87,7 +91,7 @@ function alleFehler(schritte: readonly AssistentSchritt[], werte: Werte): Fehler
   return fehler;
 }
 
-export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false, look = false, abbrechenHref }: AssistentProps) {
+export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false, look = false, abbrechenHref, klasse = "", seite }: AssistentProps) {
   const uid = useId();
   const [z, setZ] = useState<Zustand>(() => startZustand(anfangswerte ?? {}));
   const [bereit, setBereit] = useState(false); // erst nach dem Lesen des Entwurfs wird geschrieben (sonst überschreibt der leere Start den Entwurf)
@@ -109,6 +113,12 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
   useEffect(() => {
     infosRef.current = infos; // vor den Effekten unten, damit Lesen und Schreiben des Entwurfs die aktuellen Schritte kennen
   }, [infos]);
+  // Rückfall für Browser ohne :has(): Kopf, Fuß und Navigation weg über ein Attribut am body (nur solange der Assistent steht)
+  useEffect(() => {
+    if (!look) return;
+    document.body.setAttribute("data-fokus-layout", "");
+    return () => document.body.removeAttribute("data-fokus-layout");
+  }, [look]);
   const key = entwurfSchluessel(id);
   const anzahl = schritte.length;
   const aktuell = schritte[Math.min(z.schritt, anzahl - 1)];
@@ -260,7 +270,7 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
 
   if (fertig && look) {
     return (
-      <section aria-labelledby={`${uid}-titel`} className="assistent-look" data-fokus-layout>
+      <section aria-labelledby={`${uid}-titel`} className={`assistent-look ${klasse}`} data-fokus-layout>
         <div className="ak-spalte ak-buehne">
           <h2 id={`${uid}-titel`} className="ak-titel">
             {titel}
@@ -288,9 +298,9 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
 
   if (look) {
     return (
-      <section aria-labelledby={`${uid}-titel`} className="assistent-look" data-fokus-layout data-testid="assistent" data-schritt={z.schritt + 1}>
+      <section aria-labelledby={`${uid}-titel`} className={`assistent-look ${klasse}`} data-fokus-layout data-testid="assistent" data-schritt={z.schritt + 1}>
         <div className="ak-kopf">
-          <div className="ak-spalte">
+          <div className="ak-spalte ak-weit">
             <div className="ak-kopfzeile">
               <span className="ak-marke" aria-hidden>
                 SOCAZ
@@ -312,6 +322,9 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
                   <li key={s.id} aria-current={status === "aktuell" ? "step" : undefined} data-status={status} data-testid={`assistent-punkt-${s.id}`} className="ak-punkt">
                     <span className="ak-balken" aria-hidden />
                     <span className="ak-punkt-text" aria-hidden>
+                      <span className="ak-punkt-haken">
+                        <IconHaken />
+                      </span>
                       {s.kurz ?? s.titel}
                     </span>
                     <span className="sr-only">
@@ -322,12 +335,13 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
               })}
             </ol>
             <p className="ak-schritttext" data-testid="assistent-fortschritt">
-              {t("ui.assistent.progress", { n, m })} · {aktuell.kurz ?? aktuell.titel}
+              {t("ui.assistent.progress", { n, m })} <span>· {aktuell.kurz ?? aktuell.titel}</span>
             </p>
           </div>
         </div>
         {/* Klick vor der Hydration: wie unten, das Formular hat nur onSubmit; bis `bereit` ist alles gesperrt (fail-sicher). */}
-        <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={!bereit || undefined} className="flex flex-1 flex-col" data-testid={`assistent-form-${aktuell.id}`}>
+        <div className="ak-raum">
+        <form ref={formRef} onSubmit={onSubmit} noValidate aria-busy={!bereit || undefined} className="ak-raum-form" data-testid={`assistent-form-${aktuell.id}`}>
           {!bereit && (
             <p className="sr-only" role="status" data-testid="assistent-laedt">
               {t("ui.assistent.loading")}
@@ -386,6 +400,12 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
             </div>
           </div>
         </form>
+        {seite && (
+          <aside className="ak-seite" aria-hidden data-testid="assistent-seite">
+            {seite({ werte: z.werte, fehler: z.fehler, setze, feld, geheZu })}
+          </aside>
+        )}
+        </div>
       </section>
     );
   }
