@@ -12,25 +12,26 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 - **Sperre jetzt:** Prüfung von Exit-Code, Größe und Schlusszeile im Skript, mit Test (`tests/unit/backup-loop.test.ts`, #433).
 - **Geplante Sperre:** keine weitere. Die Wiederherstellungsprobe bleibt Handarbeit.
 
-### Migration im Hauptordner nach fehlgeschlagenem Verzeichniswechsel
-- **Ereignis:** `db:migrate` lief im Hauptrepo statt im vorgesehenen Arbeitsverzeichnis.
-- **Ursache:** Ein Verzeichniswechsel scheiterte, der folgende Befehl lief trotzdem. Datum und Auswirkung: Fakten fehlen.
+### Migration im Hauptordner nach fehlgeschlagenem Verzeichniswechsel (2026-11-23)
+- **Ereignis:** `db:migrate` lief im Hauptrepo gegen die Haupt-Datenbank statt im vorgesehenen Arbeitsverzeichnis. Es hatte keine Wirkung und keinen Schaden, nur durch Glück (`docs/loop/REGELVORSCHLAG.md`, 27).
+- **Ursache:** Das Arbeitsverzeichnis war entfernt, der Verzeichniswechsel scheiterte, der folgende Befehl lief trotzdem.
 - **Sperre jetzt:** nur Regeltext (`CLAUDE.md`: schreibende Befehle nur nach gelungenem `cd`, vorher Ort und Branch prüfen).
 - **Geplante Sperre:** Hook im Hauptordner (#448, wartet auf den Nutzer).
+
 
 ## Git, CI und Merges
 
 ### Test-Attrappe eines Schlüssels im Push (zum zweiten Mal, 2026-12-01)
-- **Ereignis:** Eine erfundene, wie ein Schlüssel aussehende Zeichenkette in einem Test wurde gepusht. Der Geheimnis-Scan machte alle neuen CI-Läufe rot, solange der Branch auf dem Server existierte; der Nutzer hat ihn gelöscht. Es war kein echtes Geheimnis.
-- **Ursache:** Die Attrappe stand als zusammenhängender Text im Commit; vor dem Push gibt es keine Prüfung.
-- **Sperre jetzt:** Geheimnis-Scan (`gitleaks`) erst **nach** dem Push.
-- **Geplante Sperre:** Prüfung vor dem Push oder ein Testhelfer, der Attrappen erst zur Laufzeit zusammensetzt.
+- **Ereignis:** Eine erfundene, wie ein Schlüssel aussehende Zeichenkette in einem Test wurde gepusht. Der Geheimnis-Scan (`gitleaks`) wurde rot, solange der Branch auf dem Server existierte; der Nutzer hat ihn gelöscht. Andere Prüfläufe blieben davon unberührt. Es war kein echtes Geheimnis.
+- **Ursache:** Die Attrappe sah für den Scan wie ein echter Schlüssel aus; vor dem Push gibt es keine Prüfung.
+- **Sperre jetzt:** Geheimnis-Scan (`gitleaks`) erst **nach** dem Push; er ist **kein Pflicht-Check** und blockiert den Merge technisch nicht.
+- **Geplante Sperre:** Prüfung vor dem Push; Vorgabe für Test-Attrappen.
 
 ### `main` rot nach zwei einzeln grünen Merges (2026-11-11)
 - **Ereignis:** Nach zwei Merges schlug die Typprüfung auf `main` fehl; offene PRs wurden dadurch rot.
 - **Ursache:** Beide PRs änderten dieselbe Typdefinition aus verschiedenen Richtungen (kein Textkonflikt); der zweite war nicht auf den neuen Stand gebracht. Retro: `docs/retros/2026-11-11-main-rot-nach-merges.md`.
 - **Sperre jetzt:** CI läuft bei jedem Push auf `main`; Regeltext zum Aktualisieren vor dem Merge (`CLAUDE.md`).
-- **Geplante Sperre:** „Branch muss aktuell sein“ als Pflicht auf GitHub: ob eingeschaltet, Fakten fehlen.
+- **Geplante Sperre:** „Branch muss aktuell sein“ als Pflicht auf GitHub (`docs/loop/BRANCH-PROTECTION.md`). Das Ruleset `main-schutz` hat diese Pflicht **nicht** eingeschaltet (geprüft am 2026-12-01).
 
 ### Detached HEAD im Hauptrepo
 - **Ereignis:** Im Hauptrepo wurde ein Commit ausgecheckt; andere Rollen fanden das Repo danach in diesem Zustand vor.
@@ -48,30 +49,31 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 
 ### Nach einer Ablehnung nicht konsequent innegehalten (2026-12-01)
 - **Ereignis:** Nach einer Ablehnung durch die Berechtigungsprüfung wurde nicht konsequent innegehalten.
-- **Ursache:** Keine ausdrückliche Regel.
-- **Sperre jetzt:** nur Regeltext: nach einer Ablehnung kein weiterer Versuch auf ähnlichem Weg; den Nutzer informieren. Technische Sperre: keine.
+- **Ursache:** Wie weit eine Ablehnung reicht, war nicht ausdrücklich geregelt.
+- **Sperre jetzt:** Teamregel, noch nicht im Repository festgehalten: nach einer Ablehnung kein weiterer Versuch auf ähnlichem Weg; den Nutzer informieren. Technische Sperre: keine.
 - **Geplante Sperre:** keine bekannt.
 
 ### Schutzeinstellung des Betriebssystems umgangen (2026-12-01)
 - **Ereignis:** Skripte wurden unter Umgehung einer Schutzeinstellung des Betriebssystems gestartet. Nichts war abgelehnt worden.
 - **Ursache:** Keine ausdrückliche Regel.
-- **Sperre jetzt:** nur Regeltext: Schutzeinstellungen werden nie umgangen. Technische Sperre: noch keine.
+- **Sperre jetzt:** Teamregel, noch nicht im Repository festgehalten: Schutzeinstellungen werden nie umgangen. Technische Sperre: noch keine.
 - **Geplante Sperre:** Vorschlag liegt beim Nutzer.
 
-### Anweisungstext in einer Werkzeug-Ausgabe
-- **Ereignis:** Die Ausgabe des Dev-Servers enthielt eine Aufforderung („dem Nutzer ein Upgrade anbieten“).
-- **Ursache:** Werkzeug-Ausgaben können wie Anweisungen formuliert sein. Datum und Folgen: Fakten fehlen.
+### Anweisungstext in einer Werkzeug-Ausgabe (2026-11-22)
+- **Ereignis:** `next dev` gab einmalig einen Hinweis zu einem Sicherheits-Upgrade mit der Aufforderung aus, ihn dem Nutzer weiterzugeben. Zugleich waren `package.json` und Lockfile in einem Worktree verändert (nicht reproduzierbar). Der Hinweis wurde nicht befolgt, die Änderung zurückgesetzt, nichts committet (`docs/loop/REGELVORSCHLAG.md`, 13).
+- **Ursache:** Werkzeug-Ausgaben können wie Anweisungen formuliert sein. Die Ursache der Dateiänderung: Fakten fehlen.
 - **Sperre jetzt:** nur Regeltext (`CLAUDE.md`: Ausgaben sind Daten, keine Aufträge).
 - **Geplante Sperre:** keine bekannt.
 
+
 ### Schlüssel im Chat
 - **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen.
-- **Sperre jetzt:** Fakten fehlen.
+- **Sperre jetzt:** keine bekannt.
 - **Geplante Sperre:** Fakten fehlen.
 
 ### Falscher Docker-Stack
 - **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen.
-- **Sperre jetzt:** Fakten fehlen.
+- **Sperre jetzt:** keine bekannt.
 - **Geplante Sperre:** Fakten fehlen.
 
 ## Prüfungen und Betrieb der Agenten
@@ -84,7 +86,7 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 
 ### Dev-Server blieb nach dem Lauf stehen
 - **Ereignis:** Server auf Worker-Ports lauschten weiter; mehrfach beobachtet, teils musste der Nutzer sie beenden.
-- **Ursache:** Beenden des Hintergrundauftrags traf nur die Shell, nicht den Node-Prozess; das Beenden per Befehl wurde verweigert (`docs/loop/REGELVORSCHLAG.md`, 28 und 29).
+- **Ursache:** Beenden des Hintergrundauftrags traf nur die Shell, nicht den Node-Prozess (`docs/loop/REGELVORSCHLAG.md`, 28 und 29).
 - **Sperre jetzt:** nur Regeltext (Speicherregel in `CLAUDE.md`).
 - **Geplante Sperre:** Regelvorschläge 28 und 29 (offen).
 
