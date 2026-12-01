@@ -73,6 +73,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - PR-Texte haben die Überschriften `## Anlass`, `## Änderung`, `## Risiko`, `## Beleg` (PR-Text-Check).
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (Herzschlag, `AGENTS-SETUP.md` 2.1/2.2).
 - Skill `codeguard` ist nur eine Prüf-Checkliste; `CLAUDE.md`, Verträge und Datenschutzvorgaben gehen vor; Ausnahmen in `.claude/skills/codeguard/HERKUNFT.md` vor Anwendung lesen; keine IP-/Browser-Fingerprint-Speicherung, keine Scans/Installationen daraus.
+- Skill `ui-ux-pro-max`: nur Stil-, Farb- und Typografie-Hinweise; `DESIGN.md`, Impeccable, Verträge und Barrierefreiheitsregeln gehen vor; Skripte nur mit Ausgabe in den Scratchpad; keine Google-Fonts-Einbindung zur Laufzeit; Herkunft und Grenzen: `.claude/skills/ui-ux-pro-max/HERKUNFT.md`.
 
 ## Verweise
 
