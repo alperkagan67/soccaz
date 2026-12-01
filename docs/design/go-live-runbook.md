@@ -237,10 +237,6 @@ Das **Apple-Client-Secret läuft ab** (Apple erlaubt höchstens 6 Monate). **Ern
 
 ## 8. Rollback (zurück auf den vorigen Stand)
 Ausführlich, mit gemerktem Image und Datenbank-Fall: [`notaus.md`](notaus.md), Abschnitt 3 (die Vorbereitung dort gehört **vor jeden** Deploy).
-```
-git checkout <vorheriger-commit>
-docker compose up -d --build
-```
 Erwartet: Smoke-Test (Schritt 5) wieder grün. **Datenbankänderungen gehen nur vorwärts:** vor jedem Update eine Sicherung ziehen (Schritt 7). Notfall Datenbank: **nur** nach [`notaus.md`](notaus.md), Abschnitt 3 (App stoppen, leere Datenbank).
 
 ## 9. Update im Betrieb
@@ -250,7 +246,7 @@ docker compose exec -T db psql -U socaz -d socaz -c "select count(*) from tourna
 ```
 Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen oder auf Staging neu aufsetzen).
 
-**Vor jedem Update:** die Vorbereitung aus [`notaus.md`](notaus.md), Abschnitt 3 (Stand, Image und geprüfte Sicherung merken). Dann `git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
+**Vor jedem Update:** die Vorbereitung aus [`notaus.md`](notaus.md), Abschnitt 3 (Stand, Image und geprüfte Sicherung merken). Dann `git switch main && git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
 
 ## 9a. Turniertag: Ergebnis falsch eingetragen
 **Entscheidungsbaum: siehe Abschnitt 11.1** (eine Quelle). Eine Ergebnis-Korrektur NACH der Finalisierung gibt es bis nach dem 12.12. nicht in der Oberfläche (Elo, Statistik, Abzeichen, Ligatabellen und das Bracket lassen sich nicht zurückrechnen; Backlog 262). **Vorbeugung:** der Veranstalter trägt Endergebnisse nur über den Dialog „Endergebnis eintragen“ ein (große Anzeige „A 3 : 2 B“, „endgültig“) oder über „Abpfiff“; ein Team, das nicht antritt, wird mit „Kampflos werten“ (3:0) gewertet.
@@ -368,7 +364,7 @@ rsync -a -e "ssh -p 23 -i ~/.ssh/storagebox_rechner_ed25519" uXXXXXX@uXXXXXX.you
 ls -1 ~/soccaz-restore | tail -4
 RESTORE_ADMIN_URL=postgres://<konto>@127.0.0.1:5432/postgres node scripts/restore-test.mjs ~/soccaz-restore/socaz-<zeit>.sql.gz
 ```
-Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen (`BETRIEB.md`, „Wiederherstellen in die echte Datenbank“).
+Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen ([`notaus.md`](notaus.md), Abschnitt 3, „Sicherung zurückspielen“: auf dem neuen Server zuerst den Dateinamen eintragen).
 
 ### 12.5 Updates, Neustart, Protokolle
 - **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.

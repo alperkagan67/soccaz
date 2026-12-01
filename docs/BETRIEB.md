@@ -59,12 +59,13 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 ## Update
 
+**Vor jedem Update** die Vorbereitung aus [`design/notaus.md`](design/notaus.md), Abschnitt 3, dann:
+
 ```
-git pull
-docker compose up -d --build
+git switch main && git pull && docker compose up -d --build
 ```
 
-Rückgängig: `git checkout <vorheriger-commit>` und erneut `docker compose up -d --build`. Datenbankänderungen sind nur vorwärts, deshalb vorher sichern.
+Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
 ## Sicherung und Wiederherstellung
 
