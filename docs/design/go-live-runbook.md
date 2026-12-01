@@ -232,12 +232,14 @@ Das **Apple-Client-Secret läuft ab** (Apple erlaubt höchstens 6 Monate). **Ern
 
 ## 7. Sicherung (Backup) und Wiederherstellungsprobe
 - Läuft automatisch: täglich 03:30 UTC, 14 Tage in `./backups`. Sofort: `docker compose exec backup sh /backup-loop.sh once`; Erwartet: neue Datei `backups/socaz-…sql.gz`.
+- **Sofortsicherung nur mit `docker compose exec`** (im laufenden Container), **nie mit `docker compose run`**: das startet einen **zweiten** Container im selben Ordner `backups`, der mit der laufenden Schleife zusammenstoßen und deren Zwischendateien anfassen kann. Weil der Dienst einen festen Startbefehl hat, würde `run backup sh /backup-loop.sh once` sogar eine **zweite Dauerschleife** starten statt einmal zu sichern.
 - **Vor dem Go-live einmal** die Wiederherstellung testen: `sh scripts/restore-test.sh`; Erwartet: Zahlen für Tabellen und Nutzer, kein Fehler.
 - **Zweites Ziel (Hetzner Storage Box), Server-Backup und Wiederherstellungsprobe mit Skript: Abschnitt 12.3 und 12.4.**
 
 ## 8. Rollback (zurück auf den vorigen Stand)
 Ausführlich, mit gemerktem Image und Datenbank-Fall: [`notaus.md`](notaus.md), Abschnitt 3 (die Vorbereitung dort gehört **vor jeden** Deploy).
 Erwartet: Smoke-Test (Schritt 5) wieder grün. **Datenbankänderungen gehen nur vorwärts:** vor jedem Update eine Sicherung ziehen (Schritt 7). Notfall Datenbank: **nur** nach [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md).
+**Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET). Achtung: Ein Rückfall auf einen Stand **vor** dem Backup-Fix aktiviert damit wieder das alte Skript, das gescheiterte Dumps speichert: dann jede Sicherung prüfen (13.2).
 
 ## 9. Update im Betrieb
 **Vorprüfung vor dem Deploy der Spielplan-Änderung (Spielzeit 15 + Puffer 5):** laufende Altturniere würden einen anderen Plan anzeigen als ihre Spielzeilen. Auf dem Server (zeigt nur eine Zahl):
@@ -247,6 +249,8 @@ docker compose exec -T db psql -U socaz -d socaz -c "select count(*) from tourna
 Erwartet: `0`. Bei mehr: nicht deployen, melden (Turnier zu Ende spielen lassen oder auf Staging neu aufsetzen).
 
 **Vor jedem Update:** die Vorbereitung aus [`notaus.md`](notaus.md), Abschnitt 3 (Stand, Image und geprüfte Sicherung merken). Dann `git switch main && git pull && docker compose up -d --build`, danach Smoke-Test. Nach Code-Freeze nur Fehlerbehebungen, jede mit Sicherung davor. **Ab Do 10.12. gar nichts mehr (Abschnitt 13.1).**
+
+**Hat sich `scripts/backup-loop.sh` geändert** (nach jedem Stand-Wechsel im Zweifel einfach ausführen): `docker compose up -d --force-recreate backup`, sonst sichert weiter das alte Skript (Prüfung und Begründung: 12.3; UNGETESTET).
 
 ## 9a. Turniertag: Ergebnis falsch eingetragen
 **Entscheidungsbaum: siehe Abschnitt 11.1** (eine Quelle). Eine Ergebnis-Korrektur NACH der Finalisierung gibt es bis nach dem 12.12. nicht in der Oberfläche (Elo, Statistik, Abzeichen, Ligatabellen und das Bracket lassen sich nicht zurückrechnen; Backlog 262). **Vorbeugung:** der Veranstalter trägt Endergebnisse nur über den Dialog „Endergebnis eintragen“ ein (große Anzeige „A 3 : 2 B“, „endgültig“) oder über „Abpfiff“; ein Team, das nicht antritt, wird mit „Kampflos werten“ (3:0) gewertet.
@@ -334,20 +338,39 @@ Erwartet: im `docker compose ps` hat `db` **keine** veröffentlichte Adresse (`5
 3. **Zweites Ziel: Hetzner Storage Box** (unabhängig vom Server). Einrichtung (Nutzer, einmalig):
    - In der Hetzner-Konsole eine **Storage Box BX11** bestellen, **Standort Deutschland**, in den Einstellungen **„SSH Support“ einschalten** (aktiviert den Zugang auf **Port 23**; Port 22 kann nur SFTP/SCP; rsync läuft über SSH auf Port 23, laut Hetzner-Doku, bei der Einrichtung prüfen).
    - Auf dem Server einen **eigenen Schlüssel** nur dafür: `ssh-keygen -t ed25519 -f ~/.ssh/storagebox_ed25519 -N ""`; den öffentlichen Teil bei der Storage Box hinterlegen (Hetzner-Doku „Storage Box: SSH-Schlüssel“, Port 23, Befehl `install-ssh-key`). Einmal von Hand verbinden, um den Server-Fingerabdruck zu bestätigen: `ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls` (**`uXXXXXX` ist ein Platzhalter für Ihren Benutzernamen**; nie in Chat oder Repository).
-   - Das Skript (auf dem Server, nicht im Repository):
+   - Das Skript (auf dem Server, nicht im Repository; UNGETESTET, auf keinem Server ausgeführt). **Schon installiert?** Das Skript kommt **nicht** mit `git pull`: den Block unten erneut ausführen (er überschreibt die installierte Fassung; `uXXXXXX` wieder durch Ihren Benutzernamen ersetzen):
 ```
 sudo tee /usr/local/bin/soccaz-offsite.sh >/dev/null <<'EOF'
 #!/bin/sh
 # Spiegelt die Sicherungen auf die Hetzner Storage Box (zweites Ziel). Nur Zielname und Schluesseldatei stehen hier, keine Passwoerter.
 set -eu
 SRC="/home/deploy/soccaz/backups/"
-DEST="uXXXXXX@uXXXXXX.your-storagebox.de:soccaz-backups/"
+HOST="uXXXXXX@uXXXXXX.your-storagebox.de"
+DEST="$HOST:soccaz-backups/"
 KEY="/home/deploy/.ssh/storagebox_ed25519"
 # nie spiegeln, wenn lokal nichts liegt oder die neueste Sicherung aelter als 26 Stunden ist (sonst loescht --delete die gute Kopie auf der Box und es wuerde ein stehender Dump gespiegelt)
 NEUESTE="$(ls -1t "$SRC"socaz-*.sql.gz 2>/dev/null | head -1)"
 [ -n "$NEUESTE" ] || { echo "[offsite] keine lokalen Sicherungen: abgebrochen"; exit 1; }
 [ -n "$(find "$NEUESTE" -mmin -1560)" ] || { echo "[offsite] neueste Sicherung ist aelter als 26 Stunden: abgebrochen"; exit 1; }
-rsync -a --delete -e "ssh -p 23 -i $KEY -o StrictHostKeyChecking=yes" "$SRC" "$DEST"
+# Inhalt pruefen: eine abgebrochene oder leere Sicherung nie spiegeln (sonst loescht --delete die guten Kopien nach und nach)
+gzip -t "$NEUESTE" || { echo "[offsite] neueste Sicherung ist beschaedigt: abgebrochen"; exit 1; }
+gunzip -c "$NEUESTE" | tail -n 20 | grep -q '^-- PostgreSQL database dump complete' || { echo "[offsite] neueste Sicherung ist unvollstaendig: abgebrochen"; exit 1; }
+# Schutz vor Datenverlust (neuer oder zurueckgesetzter Server): --delete wuerde Kopien loeschen, die es hier nicht gibt. Darum vorher die Box ansehen.
+ALLE="$(ssh -p 23 -i "$KEY" -o StrictHostKeyChecking=yes "$HOST" ls -1)" || { echo "[offsite] Box nicht erreichbar: abgebrochen"; exit 1; }
+BOX=""
+if printf '%s\n' "$ALLE" | grep -qx 'soccaz-backups'; then BOX="$(ssh -p 23 -i "$KEY" -o StrictHostKeyChecking=yes "$HOST" ls -1 soccaz-backups)" || { echo "[offsite] Box nicht lesbar: abgebrochen"; exit 1; }; fi
+GRENZE="$(date -u -d '13 days ago' +%Y%m%d)"
+anzahl=0; gemeinsam=0
+for d in $BOX; do
+  case "$d" in socaz-????????-??????.sql.gz) ;; *) continue ;; esac
+  anzahl=$((anzahl + 1))
+  if [ -e "$SRC$d" ]; then gemeinsam=$((gemeinsam + 1)); continue; fi
+  tag="${d#socaz-}"; tag="${tag%%-*}"
+  [ "$tag" -lt "$GRENZE" ] || { echo "[offsite] auf der Box liegt $d, hier fehlt sie: abgebrochen (siehe Runbook 12.3, Offsite bricht wegen Box-Bestand ab)"; exit 1; }
+done
+[ "$anzahl" -eq 0 ] || [ "$gemeinsam" -gt 0 ] || { echo "[offsite] keine Sicherung der Box liegt hier: abgebrochen (siehe Runbook 12.3, Offsite bricht wegen Box-Bestand ab)"; exit 1; }
+# Punktdateien und *.part sind unfertige Reste: nie spiegeln, schon gespiegelte auf der Box entfernen (--delete-excluded)
+rsync -a --delete --delete-excluded --exclude='.socaz-*' --exclude='*.part' -e "ssh -p 23 -i $KEY -o StrictHostKeyChecking=yes" "$SRC" "$DEST"
 echo "[offsite] ok $(date -u +%Y-%m-%dT%H:%M:%SZ)"
 EOF
 sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
@@ -355,6 +378,78 @@ sudo chmod 755 /usr/local/bin/soccaz-offsite.sh
 /usr/local/bin/soccaz-offsite.sh
 ```
    Erwartet: `[offsite] ok <Zeit>`; in der Box liegen `soccaz-backups/socaz-…sql.gz` und `….manifest.json`. Der Auftrag läuft täglich um 03:45 UTC, **nach** dem Dump um 03:30. Die Box hält zusätzlich **Snapshots** (laut Hetzner-Seite bis zu 10 manuelle und 10 automatische Plätze bei BX11): einen **täglichen automatischen Snapshot** in der Console einschalten, damit eine versehentlich gelöschte Sicherung wiederkommt. Nach dem Einrichten **am nächsten Tag** prüfen: `tail -3 ~/offsite.log`.
+
+**ACHTUNG Datenverlust: neuer oder aus altem Stand wiederhergestellter Server** **UNGETESTET (auf keinem Server ausgeführt).**
+Der Spiegel löscht auf der Box, was lokal fehlt (`--delete`): **eine** frische Sicherung, auch einer leeren Datenbank, kann um 03:45 UTC alle guten Kopien ersetzen. Darum **zuerst** den Auftrag entfernen bzw. gar nicht einrichten, **dann** die alten Kopien auf den Server holen (unten, „Neuaufbau: Box-Kopien auf den Server holen“), **dann** erst wieder spiegeln:
+```
+crontab -l 2>/dev/null | grep -v soccaz-offsite.sh | crontab -
+crontab -l | grep -c soccaz-offsite.sh
+```
+Erwartet: `0`. Auf einem **neuen** Server den Block oben erst ausführen, **nachdem** die alten Kopien in `~/soccaz/backups` liegen. Ein aus dem Hetzner-Backup wiederhergestellter Server bringt den Auftrag **mit**: sofort entfernen. Das Skript hat zusätzlich einen Schutz: es bricht ab, wenn auf der Box eine höchstens 13 Tage alte Sicherung liegt, die hier fehlt, oder wenn keine einzige Box-Sicherung lokal vorhanden ist. Er ersetzt die Reihenfolge oben nicht. Die Box-Snapshots sind die letzte Rückfallebene.
+
+**Neuaufbau: Box-Kopien auf den Server holen** **UNGETESTET (auf keinem Server ausgeführt).** **Voraussetzung: Schritt 1 bis 4 sind erledigt** (sonst legt `mkdir` den Ordner `soccaz` als `root` an und `git clone` bricht ab); den Offsite-Auftrag noch **nicht** einrichten. Reihenfolge, auf dem **neuen** Server als `deploy` (Platzhalter `uXXXXXX` ersetzen, `<datum>` z. B. `1212`):
+1. Neuer Schlüssel, auf der Box hinterlegen (fragt das Box-Passwort; Befehl laut Hetzner-Doku „Storage Box: SSH-Schlüssel“, dort prüfen), Fingerabdruck bestätigen. **Gibt es den Schlüssel schon** (`ls ~/.ssh/storagebox_ed25519`, z. B. auf einem aus dem Server-Backup wiederhergestellten Server): die ersten beiden Befehle **auslassen**, den vorhandenen Schlüssel nicht überschreiben; nur die dritte Zeile ausführen:
+```
+ssh-keygen -t ed25519 -f ~/.ssh/storagebox_ed25519 -N ""
+cat ~/.ssh/storagebox_ed25519.pub | ssh -p 23 uXXXXXX@uXXXXXX.your-storagebox.de install-ssh-key
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls -1
+```
+Erwartet: in der letzten Ausgabe lautet eine Zeile genau `soccaz-backups` (ohne `/`; der Schutz des Skripts setzt diese Form voraus).
+2. **Den alten Ordner auf der Box beiseitestellen** (dann kann kein Spiegel ihn mehr verändern), dann daraus holen. `backups` gehört `root`, darum `sudo`; `-a` behält die Änderungszeiten:
+```
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de mv soccaz-backups soccaz-backups-alt-<datum>
+command -v rsync || sudo apt-get install -y rsync
+sudo mkdir -p /home/deploy/soccaz/backups
+sudo rsync -a --no-owner --no-group -e "ssh -p 23 -i /home/deploy/.ssh/storagebox_ed25519 -o UserKnownHostsFile=/home/deploy/.ssh/known_hosts" uXXXXXX@uXXXXXX.your-storagebox.de:soccaz-backups-alt-<datum>/ /home/deploy/soccaz/backups/
+ls -l /home/deploy/soccaz/backups | tail -4
+```
+Erwartet: die Dateien mit ihrem alten Datum. Erlaubt die Box `mv` nicht: den Ordner mit einem SFTP-Programm umbenennen.
+3. Die gewünschte Datei in die Datenbank einspielen ([`notaus-wiederherstellen.md`](notaus-wiederherstellen.md), vorher `echo backups/<Datei> > ~/letzte-gute-sicherung`), **danach** Offsite-Skript und Auftrag einrichten (Block oben): es legt einen neuen `soccaz-backups` an. Den Ordner `…-alt-…` frühestens nach 14 Tagen von Hand löschen.
+
+**Offsite bricht wegen Box-Bestand ab** **UNGETESTET (auf keinem Server ausgeführt).** Meldung „hier fehlt sie“ oder „keine Sicherung der Box liegt hier“. Es wird dann **nichts** gelöscht, aber auch **nichts mehr gespiegelt**, und es löst sich oft nicht von selbst (z. B. wenn der Spiegel länger als die Aufbewahrung stand, oder nach dem Löschen einer lokalen Datei von Hand).
+1. Ursache ansehen:
+```
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de ls -l soccaz-backups
+ls -l /home/deploy/soccaz/backups; tail -5 ~/offsite.log
+```
+2. **Fehlen hier Daten** (neuer oder zurückgesetzter Server): wie oben „Neuaufbau“.
+3. **Ist der Server in Ordnung** (Spiegel stand, Datei absichtlich gelöscht): alten Ordner beiseitestellen, frisch sichern, sofort spiegeln:
+```
+ssh -p 23 -i ~/.ssh/storagebox_ed25519 uXXXXXX@uXXXXXX.your-storagebox.de mv soccaz-backups soccaz-backups-alt-<datum>
+cd ~/soccaz && docker compose exec -T backup sh /backup-loop.sh once </dev/null
+/usr/local/bin/soccaz-offsite.sh
+```
+Erwartet: `[offsite] ok <Zeit>`. Die alte Kopie bleibt auf der Box, bis Sie sie von Hand löschen (frühestens nach 14 Tagen, Platz prüfen).
+
+**Hinweise zum Spiegel:** Er löscht in `soccaz-backups/` **ohne Warnung** auch fremde oder umbenannte Dateien: von Hand aufbewahrte Kopien gehören in einen anderen Ordner. Wird `BACKUP_KEEP_DAYS` unter 13 gesetzt, blockiert der Schutz im Normalbetrieb. Spiegelt auch Staging auf dieselbe Box, braucht es einen **eigenen** Zielordner.
+
+Ein Manifest ohne gleichnamige `.sql.gz` ist ein Rest eines abgebrochenen Laufs (keine Personendaten); es wird mitgespiegelt und verschwindet mit der Rotation.
+
+**Einmalig: alle vorhandenen Sicherungen auf dem Server prüfen** **UNGETESTET (auf keinem Server ausgeführt).**
+Ältere Läufe konnten einen gescheiterten Dump als Sicherung ablegen.
+```
+cd ~/soccaz && for f in backups/socaz-*.sql.gz; do if gzip -t "$f" 2>/dev/null && gunzip -c "$f" | tail -n 20 | grep -q '^-- PostgreSQL database dump complete'; then echo "ok     $f"; else echo "DEFEKT $f"; fi; done
+```
+Erwartet: jede Zeile `ok`. `DEFEKT`: diese Datei taugt nicht zum Zurückspielen; melden und prüfen, ob eine gute, ausreichend neue Sicherung da ist (sonst sofort neu sichern, 13.2).
+
+**Nach jedem `git pull`, der `scripts/backup-loop.sh` ändert** **UNGETESTET (auf keinem Server ausgeführt).**
+```
+cd ~/soccaz && docker compose up -d --force-recreate backup
+docker compose logs --tail 3 backup
+```
+Ohne das läuft im Container weiter **das alte Skript**. Erwartet: eine Zeile `[backup] läuft täglich um 03:30 UTC …`. Die Zeile gibt auch das alte Skript aus; Beleg für das neue (Backup-Fix): `docker compose exec -T backup grep -c MIN_DUMP_BYTES /backup-loop.sh` zeigt eine Zahl **über 0** (altes Skript: `0`). Das Neuerzeugen verwirft das bisherige Container-Log: vorher nachsehen. (Staging: `sh scripts/staging-compose.sh`.)
+
+**Niemand wird benachrichtigt.** **UNGETESTET (auf keinem Server ausgeführt).** Ein Fehlschlag der **zeitgesteuerten** Läufe steht nur im Container-Log (Sicherung) bzw. in `~/offsite.log` (Spiegel). Bei **Handläufen** (`backup-loop.sh once`, `soccaz-offsite.sh` von Hand, z. B. 13.2) steht er **nur im Terminal**: dort die Ausgabe lesen. Regelmäßig nachsehen, vor dem Turnier täglich:
+```
+docker compose logs --since 48h backup | grep -i -E "fehlgeschlagen|error"; tail -3 ~/offsite.log
+```
+Erwartet: keine Fehlerzeile und `[offsite] ok` von heute.
+
+**Zugriffsrechte der Sicherungen** **UNGETESTET (auf keinem Server ausgeführt).** Die Sicherungen sind **unverschlüsselt** (reines gzip). Sie und die Manifeste in `backups` haben die Rechte `0644`, also **lesbar für jedes Konto, das den Pfad betreten darf** (die Dateien legt der Container als `root` an, der Spiegel-Auftrag liest sie als `deploy`). Das Skript schränkt das Verzeichnis **nicht** ein: wer hineinkommt, hängt allein an den Rechten des Wegs dorthin. `root` und Mitglieder der Gruppe `docker` kommen immer heran.
+```
+namei -l /home/deploy/soccaz/backups
+```
+Erwartet: bei `/home/deploy` haben **andere keine Rechte** (`drwxr-x---`). Steht dort für andere `r` oder `x`: `chmod 750 /home/deploy`, erneut prüfen. Eine Änderung der Dateirechte folgt erst nach dem 12.12. (Backlog 275).
 
 ### 12.4 Wiederherstellungsprobe (Skript)
 Auf **Ihrem Rechner mit Postgres** (nicht auf dem Server; die Probe rührt keine echte Datenbank an). **Eigener Schlüssel für den Rechner** (der Server-Schlüssel `storagebox_ed25519` verlässt den Server nie): einmalig `ssh-keygen -t ed25519 -f ~/.ssh/storagebox_rechner_ed25519` (mit Passphrase) und den öffentlichen Teil **zusätzlich** bei der Storage Box hinterlegen (wie in 12.3); später lässt er sich einzeln wieder entfernen.
@@ -365,6 +460,8 @@ ls -1 ~/soccaz-restore | tail -4
 RESTORE_ADMIN_URL=postgres://<konto>@127.0.0.1:5432/postgres node scripts/restore-test.mjs ~/soccaz-restore/socaz-<zeit>.sql.gz
 ```
 Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet die Prüfungen (Einspielen, Tabellen gegen das Manifest, Summe der Buchungen, Beweiskette) mit `PASS` (Einzelheiten und Optionen: `BETRIEB.md`, „Restore-Probe“). **Vor dem Go-live einmal, danach monatlich.** Im Ernstfall: neuen Server aus dem **Hetzner-Backup** oder einem Snapshot erstellen (Console, Server, Backups, „Server aus Backup erstellen“) **oder** frischen Server nach Schritt 1 bis 4 aufbauen und die Sicherung einspielen ([`notaus-wiederherstellen.md`](notaus-wiederherstellen.md), „Neuer Server“).
+
+**Beim Neuaufbau oder Zurückspielen eines Server-Backups:** auf einem neuen Server **erst Schritt 1 bis 4**, dann die Box-Kopien holen (12.3, „Neuaufbau: Box-Kopien auf den Server holen“); den Offsite-Auftrag dort **nicht einrichten** bzw. auf einem wiederhergestellten Server **sofort entfernen**, bis die alten Kopien wieder in `~/soccaz/backups` liegen (12.3, „ACHTUNG Datenverlust“).
 
 ### 12.5 Updates, Neustart, Protokolle
 - **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
