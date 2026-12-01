@@ -64,6 +64,9 @@ describe("Ausrollen", () => {
     expect(update).toContain("scripts/staging-compose.sh");
     for (const f of ["Caddyfile", "Caddyfile.staging"]) expect(src(f), f).toContain("docker compose up -d --force-recreate caddy");
     expect(src("docker-compose.yml").split("\n").find((l) => l.startsWith("# Update:"))).toContain("docker compose up -d --force-recreate caddy");
+    const notaus = src("docs/design/notaus.md"); // Rückweg und spätere Korrektur
+    expect(notaus).toContain("docker compose up -d --no-build --no-deps --force-recreate caddy");
+    expect(notaus).toContain("&& docker compose up -d --force-recreate caddy`");
   });
 });
 
