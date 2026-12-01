@@ -134,8 +134,9 @@ describe("Finanz-Reporting", () => {
   });
 
   it("Monatsparser", () => {
-    expect(monthPeriod("2026-11")).toEqual({ from: new Date("2026-11-01T00:00:00Z"), to: new Date("2026-12-01T00:00:00Z") });
-    expect(monthPeriod("2026-12")?.to.toISOString()).toBe("2027-01-01T00:00:00.000Z");
+    // Berliner Kalendermonat (Backlog 267), Einzelfälle in tests/unit/finanz-monate.test.ts
+    expect(monthPeriod("2026-11")).toEqual({ from: new Date("2026-10-31T23:00:00Z"), to: new Date("2026-11-30T23:00:00Z") });
+    expect(monthPeriod("2026-12")?.to.toISOString()).toBe("2026-12-31T23:00:00.000Z");
     expect(monthPeriod("2026-13")).toBeNull();
     expect(monthPeriod("abc")).toBeNull();
   });
