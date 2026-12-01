@@ -85,11 +85,11 @@ test("Übernommener Platz ohne Karte wird bereit, das Team bestätigt, der Über
   // der Übernommene sieht davon nichts und geht zur Übersicht; der Übernehmer bleibt in der Lobby
   await rot.goto(`/lobby/${matchId}`);
   await slow(rot).toHaveURL(uebersicht);
-  expect(await rot.content()).not.toContain("payer-authorize-section");
+  expect(await rot.content()).not.toContain("uebernahme-freigabe-section");
   await uebernehmer.goto(`/lobby/${matchId}`);
   await expect(uebernehmer).toHaveURL(lobby);
-  await expect(uebernehmer.getByTestId("payer-authorize-section")).toBeVisible();
-  expect(await uebernehmer.getByTestId("payer-authorize-section").innerText()).not.toContain("Spieler ufx"); // der Block selbst nennt den Übernommenen nicht
+  await expect(uebernehmer.getByTestId("uebernahme-freigabe-section")).toBeVisible();
+  expect(await uebernehmer.getByTestId("uebernahme-freigabe-section").innerText()).not.toContain("Spieler ufx"); // der Block selbst nennt den Übernommenen nicht
 
   // Freigabe: die Zeile wird bezahlt, danach gibt es nichts mehr zu tun
   await clickReady(uebernehmer.getByTestId("authorize-fake"));

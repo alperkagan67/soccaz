@@ -184,13 +184,13 @@ describe("Anteil übernehmen (AC-7, AC-13): Lobby bleibt, MyActions bietet Freig
     expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, freigabeOffen: true, kannUebernehmen: true })).toBe(false);
   });
   it("Übernehmer mit offener Zahlung: Freigabe-Knopf, ohne Namen oder Betrag des Übernommenen", async () => {
-    const out = await html(card(null, { ready: true, payerAuthorize: true }));
-    expect(out).toContain('data-testid="payer-authorize-section"');
+    const out = await html(card(null, { ready: true, freigabeNoetig: true }));
+    expect(out).toContain('data-testid="uebernahme-freigabe-section"');
     expect(out).toContain("authorize-fake");
     expect(out).not.toContain("charge-failed");
   });
   it("ohne offene Zahlung kein Freigabe-Block", async () => {
-    expect(await html(card(null, { ready: true }))).not.toContain("payer-authorize-section");
+    expect(await html(card(null, { ready: true }))).not.toContain("uebernahme-freigabe-section");
   });
   it("übernommener Platz ohne eigene Karte: kein Kartenformular, Bereit möglich", async () => {
     const out = await html(card(null, { ready: true, gedeckt: true }));
