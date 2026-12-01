@@ -11,9 +11,11 @@ import { listTournamentConfirmations, rentText } from "@/server/tournament-confi
 import { confirmTournamentVenueAction, declineTournamentVenueFormAction } from "@/server/tournament-confirm-actions";
 import { myPendingVenues } from "@/server/venue-approval";
 import { bereichGesperrt } from "@/server/turnier-only";
+import { listVenueBookings, listVenuePayouts } from "@/server/venue-reporting";
 import { requireVenueManager } from "@/server/venue-session";
 import { pendingHallInquiries } from "@/server/veto";
 import { HallDeclineForm } from "./HallDeclineForm";
+import { HalleUebersicht } from "./HalleUebersicht";
 
 export const metadata: Metadata = { title: "Hallen-Anfragen", robots: { index: false } };
 
@@ -21,7 +23,7 @@ export const metadata: Metadata = { title: "Hallen-Anfragen", robots: { index: f
  * Für Hallenbetreiber: Welche Teams wollen zu welchem Termin in meine Halle? Frei = bestätigen, belegt = ablehnen (mit Grund).
  * 011 M2b: Look unverändert (Umbau mit 013 M6), nur Inhalt und Verhalten; keine Spielernamen und kein Lobby-Link (AC-5, P8).
  */
-export default async function HallInquiriesPage() {
+export default async function HallInquiriesPage({ searchParams }: PageProps<"/halle">) {
   await connection(); // die Restzeit hängt an der aktuellen Zeit (Cache Components)
   const now = new Date();
   const user = await requireVenueManager("/halle");
@@ -30,6 +32,9 @@ export default async function HallInquiriesPage() {
   const inquiries = ohneSpiele ? [] : await pendingHallInquiries(user.id);
   const pendingVenues = await myPendingVenues(user.id); // Hallen-Anfragen ohne Freischaltung (013 v3 AC-31)
   const confirmations = await listTournamentConfirmations(user.id); // Turniere, die auf die Zusage der Halle warten (M5-7b, namenfrei)
+  const sp = await searchParams;
+  const monat = typeof sp.monat === "string" ? sp.monat : null; // Form prüft venue-reporting; Ungültiges ergibt die Standardansicht
+  const [buchungen, auszahlungen] = await Promise.all([listVenueBookings(user.id, { monat, now }), listVenuePayouts(user.id, { monat, now })]); // 011 AC-5, nur eigene Hallen
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">{ohneSpiele ? "Anfragen an eure Halle" : "Spielanfragen für eure Halle"}</h1>
@@ -135,6 +140,7 @@ export default async function HallInquiriesPage() {
           </ul>
         </section>
       )}
+      <HalleUebersicht buchungen={buchungen} auszahlungen={auszahlungen} />
     </section>
   );
 }
