@@ -1,6 +1,6 @@
 # Richtungs-Entwurf: F „Spielerkarte“ mit Schritt-für-Schritt
 
-Status: **ENTWURF; die fünf Punkte unten sind entschieden.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite und die offenen Entscheidungen.
+Status: **ENTWURF; die fünf Punkte unten sind entschieden.** Keine Prototypen, keine Referenzbilder. Die Regeln stehen in `DESIGN.md`; hier stehen Begründung, Anwendung auf die Musterseite, die Entscheide und der Mehraufwand.
 
 ## Grundlage
 
