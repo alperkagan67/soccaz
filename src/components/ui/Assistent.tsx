@@ -17,10 +17,12 @@ import {
   fortschritt,
   istLetzterSchritt,
   leseEntwurf,
+  schrittAusVerlauf,
   schrittStatus,
   serialisiereEntwurf,
   setzeWert,
   springeZuFehler,
+  springeZurueckZu,
   startZustand,
   weiter,
   zurueck,
@@ -37,6 +39,8 @@ export type SchrittProps = {
   setze: (name: string, wert: string) => void;
   /** Eigenschaften für ein gesteuertes Eingabeelement: `<input {...feld("name")} />` (in `Field` einbetten). */
   feld: (name: string) => { name: string; value: string; onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => void };
+  /** Zurück zu einem früheren Schritt (Kennung), z. B. „Ändern“ in der Zusammenfassung. */
+  geheZu?: (schrittId: string) => void;
 };
 
 export type AssistentSchritt = SchrittInfo & {
@@ -60,6 +64,8 @@ export type AssistentProps = {
   abschlussAction: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   /** Inhalt nach erfolgreichem Abschluss (Standard: „Gespeichert.“). */
   erfolg?: ReactNode;
+  /** Zurück im Browser geht einen Schritt zurück statt aus dem Ablauf (dieselbe Adresse, Einträge im Verlauf). Ohne diese Angabe bleibt der Verlauf unberührt. */
+  browserZurueck?: boolean;
 };
 
 const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(DEFAULT_LOCALE, key, vars);
@@ -73,7 +79,7 @@ function alleFehler(schritte: readonly AssistentSchritt[], werte: Werte): Fehler
   return fehler;
 }
 
-export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg }: AssistentProps) {
+export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false }: AssistentProps) {
   const uid = useId();
   const [z, setZ] = useState<Zustand>(() => startZustand(anfangswerte ?? {}));
   const [bereit, setBereit] = useState(false); // erst nach dem Lesen des Entwurfs wird geschrieben (sonst überschreibt der leere Start den Entwurf)
@@ -122,6 +128,36 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     }
   }, [bereit, fertig, key, z]);
 
+  // Browser-Verlauf (nur auf Wunsch): jeder Schritt bekommt einen Eintrag mit derselben Adresse; `verlauf` merkt sich, für welchen Schritt der aktuelle Eintrag steht
+  const verlauf = useRef<number | null>(null);
+  useEffect(() => {
+    if (!browserZurueck || !bereit) return;
+    if (verlauf.current === null) {
+      const vorhanden = schrittAusVerlauf(window.history.state, id, anzahl);
+      if (vorhanden === null) window.history.replaceState({ ...window.history.state, assistent: { id, schritt: 0 } }, "");
+      verlauf.current = vorhanden ?? 0;
+    }
+    if (z.schritt > verlauf.current) {
+      for (let schritt = verlauf.current + 1; schritt <= z.schritt; schritt++) window.history.pushState({ assistent: { id, schritt } }, "");
+    } else if (z.schritt < verlauf.current) {
+      window.history.go(z.schritt - verlauf.current);
+    }
+    verlauf.current = z.schritt;
+  }, [browserZurueck, bereit, id, anzahl, z.schritt]);
+  useEffect(() => {
+    if (!browserZurueck) return;
+    const beiRueckkehr = (e: PopStateEvent) => {
+      const schritt = schrittAusVerlauf(e.state, id, anzahl);
+      if (schritt === null) return;
+      verlauf.current = schritt;
+      if (schritt === zRef.current.schritt) return; // von uns selbst ausgelöst (Zurück-Knopf, Ändern, Fehlersprung): Fokus bleibt
+      setZ((alt) => ({ ...alt, schritt, fehler: {} }));
+      setFokusUeberschrift((x) => x + 1);
+    };
+    window.addEventListener("popstate", beiRueckkehr);
+    return () => window.removeEventListener("popstate", beiRueckkehr);
+  }, [browserZurueck, id, anzahl]);
+
   // Fokus: Überschrift des neuen Schritts (nur nach Weiter/Zurück, nie beim ersten Laden), erstes fehlerhaftes Feld nach einem Fehler
   useEffect(() => {
     if (fokusUeberschrift > 0) ueberschrift.current?.focus();
@@ -136,6 +172,10 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
 
   const setze = (name: string, wert: string) => setZ((alt) => setzeWert(alt, name, wert));
   const feld: SchrittProps["feld"] = (name) => ({ name, value: z.werte[name] ?? "", onChange: (e) => setze(name, e.target.value) });
+  const geheZu = (schrittId: string) => {
+    setZ((alt) => springeZurueckZu(alt, schritte.findIndex((s) => s.id === schrittId)));
+    setFokusUeberschrift((x) => x + 1);
+  };
 
   const entwurfLoeschen = () => {
     try {
@@ -256,7 +296,7 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
         </h2>
         {aktuell.beschreibung && <div className="text-sm text-muted">{aktuell.beschreibung}</div>}
         <fieldset disabled={pending || !bereit} className="m-0 min-w-0 space-y-4 border-0 p-0" data-testid="assistent-felder">
-          {aktuell.render({ werte: z.werte, fehler: z.fehler, setze, feld })}
+          {aktuell.render({ werte: z.werte, fehler: z.fehler, setze, feld, geheZu })}
         </fieldset>
         {Object.keys(z.fehler).length > 0 && <p className="text-sm font-semibold">{t("ui.checkFields")}</p>}
         {allgemein && (
