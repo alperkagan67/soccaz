@@ -84,7 +84,7 @@
  PHASE 3  Council       nur bei teuren Entscheidungen → docs/decisions/
  PHASE 4  Zerlegung     Task Manager: Tasks, Dateizuordnung, Worktrees
  PHASE 5  Umsetzung     Writer-Worker: Plan → TDD → /goal
- PHASE 6  Review        anderer Worker: Vertrag, Code, Security, Tests
+ PHASE 6  Review        frischer Prüfer: Vertrag, Code, Security, Tests
  PHASE 7  Integration   Task Manager: Rebase, CI grün, PR mit Belegen
  PHASE 8  Merge         siehe CLAUDE.md, Merge-Regel
  PHASE 9  Retro         Lehren → CLAUDE.md / AGENTS-SETUP.md / Tests
@@ -121,7 +121,7 @@
   - **Dateizuordnung:** Zwei gleichzeitig laufende Tasks dürfen nie dieselbe Datei ändern. Konflikte → nacheinander.
   - **DB-Migrationen** laufen nie parallel zu anderen Tasks, die Schema-Annahmen haben
   - Reihenfolge nach Abhängigkeiten (z. B. Datenmodell → API → UI)
-  - Standard: **max. 2 Writer gleichzeitig** (Kostenrahmen Claude Pro), bis zu 4 nur bei kleinen, unabhängigen Tasks
+  - **Bis zu 4 Writer gleichzeitig.** Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert.
 - **Artefakt:** Einträge in `TASKS.md` (lokal, nicht versioniert) + Worktree pro Task
 
 ### Phase 5 – Umsetzung
@@ -136,7 +136,8 @@
 - **Superpowers-Abgrenzung:** Worker nutzen `writing-plans`, `test-driven-development`, `verification-before-completion`, `systematic-debugging`. Sie nutzen **nicht** `brainstorming` (der Vertrag existiert schon), **nicht** `using-git-worktrees` (Worktrees verwaltet der Task Manager) und **nicht** `subagent-driven-development` (Parallelisierung macht Herdr). Die genauen Skill-Namen nach der Installation per `/skills` prüfen und hier korrigieren. Superpowers lädt sich beim Sessionstart automatisch; der Worker-Prompt muss die Abgrenzung deshalb ausdrücklich nennen.
 
 ### Phase 6 – Review
-- **Wer:** Ein **anderer** Worker als der Writer (frischer Kontext)
+- **Wer:** Ein **frischer Prüfer** (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle)
+- **Prüf-Subagent:** Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager. Ist der Prüfer ein Subagent, startet der Task Manager `code-reviewer` und `security-reviewer` als eigene Subagents; die Pflicht bleibt. Nur lesend heißt: keine Änderung an versionierten Dateien, Testläufe erlaubt; der Task Manager nennt Worktree, Port und DB.
 - **Prüft in dieser Reihenfolge:**
   1. Jedes Kriterium des Tasks: Gibt es einen Test, und ist er grün?
   2. Nichts außerhalb des Task-Umfangs geändert?
@@ -179,7 +180,7 @@
 **Done (Task ist fertig):**
 - [ ] Alle ACs des Tasks durch grüne Tests belegt
 - [ ] `typecheck`, `lint`, `test` grün, Belege im Bericht
-- [ ] Review durch anderen Worker: `REVIEW-OK`
+- [ ] Review durch frischen Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle): `REVIEW-OK`
 - [ ] Keine Änderungen außerhalb des Umfangs
 - [ ] Bei Bugfix: Regressionstest vorhanden
 
@@ -247,7 +248,7 @@ Worktrees isolieren nur Dateien, nicht Laufzeit. Pro Worktree:
 | `node_modules` | eigenes `npm ci` pro Worktree, kein Symlink |
 | `.env.local` | aus `SoccaV2` kopieren, `PORT` anpassen |
 | Port | worker-1=3101, worker-2=3102, worker-3=3103, worker-4=3104; 3100 bleibt für `SoccaV2` |
-| Datenbank | **Empfehlung:** eigene DB pro Worker auf dem lokalen Postgres (5433), z. B. `soccaz_w1` … `soccaz_w4`, mit Migrationen + Seed. Dann dürfen auch Migrations-Tasks parallel laufen. **Fallback:** gemeinsame DB, dann Migrationen strikt seriell |
+| Datenbank | **Empfehlung:** eigene DB pro Worker auf dem lokalen Postgres (5433), z. B. `soccaz_w1` … `soccaz_w4`, mit Migrationen + Seed. Migrationen laufen trotzdem NIE parallel (eine Warteschlange, ein Besitzer zur Zeit). **Fallback:** gemeinsame DB, dann Migrationen strikt seriell |
 | Lebensdauer | anlegen → arbeiten → mergen → `git worktree remove` + `git worktree prune` |
 
 **Skript:** `scripts/worktree.mjs` (Node, plattformunabhängig, kein `jq` nötig) mit `create <branch> <worker>` und `remove <branch>`. Erledigt: `git worktree add`, `.env.local` kopieren, Port/DB setzen, `npm ci`, ggf. DB anlegen und migrieren.
@@ -315,7 +316,7 @@ Architekt: …  Skeptiker: …  Pareto: …
 
 ### 7.3 Task-Eintrag (in `TASKS.md`)
 ```markdown
-## T<NN> – <Titel>   [offen | in Arbeit (worker-N) | Review (worker-M) | fertig | blockiert]
+## T<NN> – <Titel>   [offen | in Arbeit (worker-N) | Review (worker-M oder Subagent) | fertig | blockiert]
 Vertrag: docs/contracts/<NNN>.md   ACs: AC-1, AC-2
 Branch/Worktree: feat/<…>  →  ../worktrees/feat-<…>   Port: 310N   DB: soccaz_wN
 Dateien: …
@@ -378,7 +379,7 @@ Mehrere Schichten, weil jede einzelne Lücken hat:
 | Orchestrator | `/compact` mit Anweisung bei ~60 %, Recherche nur per Subagent |
 | Task Manager | `/compact` nach jedem abgeschlossenen Auftrag |
 | Worker | `/clear` nach jedem Task |
-| Parallelität | Standard 2 Writer + 1 Reviewer gleichzeitig |
+| Parallelität | Bis zu 4 Writer gleichzeitig. Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert. |
 | Goals | immer mit Rundenobergrenze |
 | Reviews | nur korrektheitsrelevante Funde |
 | Neustart | Rollen-Prompts aus `AGENTS-SETUP.md`, Sitzungen per `claude --resume` nach Namen |
