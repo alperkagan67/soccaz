@@ -24,11 +24,13 @@ export async function bereichGesperrt(): Promise<boolean> {
 /**
  * Hallenbereich /halle: wie bereichGesperrt, aber offen für Konten mit aktivem Hallenzugang (eine Quelle: venue-access-rules), denn die Zusage der Halle zu einem Turnier muss auch im Turnier-Betrieb möglich sein.
  * Öffnet NUR die Seite: Spielanfragen und Hallen-Onboarding bleiben gesperrt (ihre Aktionen rufen weiter assertBereichOffen auf).
+ * Gäste kommen durch: die Seite selbst schickt sie zur Anmeldung mit Rückweg, für ALLE gleich (hier wird für Gäste nichts über Hallen nachgesehen).
  */
 export async function halleGesperrt(): Promise<boolean> {
   if (!(await bereichGesperrt())) return false;
   const user = await getCurrentUser();
-  return !(user && (await isVenueManager(user.id)));
+  if (!user) return false;
+  return !(await isVenueManager(user.id));
 }
 
 /** Am ANFANG jeder Server-Aktion eines gesperrten Moduls: wirft, bevor irgendetwas gelesen oder geschrieben wird. */
