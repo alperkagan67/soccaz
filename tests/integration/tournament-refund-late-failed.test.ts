@@ -43,7 +43,7 @@ let seq = 0;
 const nid = (p: string) => `${p}_${Date.now().toString(36)}_${++seq}`;
 
 /** Turnier mit 4 Teams; eine Abbuchung wird abgelehnt, nach dem Fenster Absage: alle erfolgreichen Abbuchungen sind erstattet. */
-async function erstattet() {
+async function erstattet(offen = false) {
   const T0 = Date.now();
   const org = await makeUser("org");
   const admin = await makeUser("tadmin", "admin");
@@ -68,21 +68,23 @@ async function erstattet() {
   for (const id of spieler) await db.insert(paymentProfiles).values({ userId: id, stripeCustomerId: nid("cus_tlf"), paymentMethodId: nid("pm_tlf") });
   for (const c of captains) await setPaidReady(c, t.id);
   const victim = spieler[9];
+  if (offen) for (const id of spieler) provider.setRefundOutcome(id, "pending");
   provider.setChargeOutcome(victim, "declined");
   await runTournamentCharges(t.id, new Date(T0 + 3.5 * DAY));
   await db.update(paymentCharges).set({ graceUntil: new Date(Date.now() - 3_600_000) }).where(and(eq(paymentCharges.tournamentId, t.id), eq(paymentCharges.userId, victim)));
   await cancelTournamentsAfterWindow();
   await runTournamentRefunds();
-  const [row] = await db.select().from(paymentRefunds).where(and(eq(paymentRefunds.tournamentId, t.id), eq(paymentRefunds.status, "succeeded")));
+  const [row] = await db.select().from(paymentRefunds).where(and(eq(paymentRefunds.tournamentId, t.id), eq(paymentRefunds.status, offen ? "pending" : "succeeded")));
   const [charge] = await db.select().from(paymentCharges).where(eq(paymentCharges.id, row.chargeId));
   return { tid: t.id, row, charge };
 }
 type E = Awaited<ReturnType<typeof erstattet>>;
 
-async function stripeMeldet(e: E, status: "succeeded" | "failed") {
+async function stripeMeldet(e: E, status: "succeeded" | "failed", created?: number) {
   const ev = provider.signEvent({
     id: nid("evt_tlf"),
     type: status === "failed" ? "refund.failed" : "refund.updated",
+    created,
     object: { id: e.row.refundId, amount: e.row.amountCents, currency: "eur", status, failure_reason: status === "failed" ? "expired_or_canceled_card" : undefined, payment_intent: e.charge.paymentIntentId, metadata: { tournamentId: e.tid, userId: e.row.userId, chargeId: e.row.chargeId } },
   });
   expect((await handleStripeWebhook(ev.rawBody, ev.signature)).status).toBe(200);
@@ -116,5 +118,14 @@ describe("Turnier: spätes refund.failed nach erfolgreicher Erstattung", () => {
     expect((await zeile(e)).status).toBe("failed");
     expect(await buchungen(e)).toHaveLength(stand);
     expect(await meldungen()).toBe(vorMeldungen + 1);
+  });
+
+  it("umgekehrte Reihenfolge: 'failed' vor dem älteren 'succeeded': nie als erstattet gebucht", async () => {
+    const e = await erstattet(true);
+    const stand = (await buchungen(e)).length;
+    await stripeMeldet(e, "failed", 2000);
+    await stripeMeldet(e, "succeeded", 1000);
+    expect(await zeile(e)).toMatchObject({ status: "failed", failureCode: "expired_or_canceled_card" });
+    expect(await buchungen(e)).toHaveLength(stand);
   });
 });

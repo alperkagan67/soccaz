@@ -1,14 +1,14 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq, like } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, matchParticipants, matches, notifications, paymentCharges, paymentProfiles, paymentRefunds, stripeEvents } from "@/db/schema";
+import { auditLog, matchParticipants, matches, notificationPrefs, notifications, paymentCharges, paymentProfiles, paymentRefunds, stripeEvents } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
 import { getRefundAlerts } from "@/server/finance";
 import { trialBalance } from "@/server/ledger";
 import { runCharges } from "@/server/payments/charge-run";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
-import { adminCancelMatch, retryFailedRefund, writeOffFailedRefund } from "@/server/payments/refund";
+import { adminCancelMatch, applyRefundInTx, retryFailedRefund, writeOffFailedRefund } from "@/server/payments/refund";
 import { handleStripeWebhook } from "@/server/payments/webhook";
 import { setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch, makeUser, reloadMatch, SHARE_ACCOUNT } from "./helpers";
@@ -38,7 +38,8 @@ let seq = 0;
 const nid = (p: string) => `${p}_${Date.now().toString(36)}_${++seq}`;
 
 /** Kartenspiel, abgebucht und von Admin abgesagt: jede Abbuchung ist erstattet (succeeded). Zurück kommt die erste Erstattungszeile. */
-async function erstattet(n = 4) {
+/** `offen`: Stripe hat die Erstattung erst angenommen (pending mit Id, noch nichts zurückgebucht). */
+async function erstattet(n = 4, offen = false) {
   const price = n * 1000;
   const m = await makeMatch({ hoursAhead: 72, priceCents: price, costCents: price });
   const all = [m.adminA, m.adminB];
@@ -47,20 +48,22 @@ async function erstattet(n = 4) {
   await db.update(matchParticipants).set({ cardStatus: "card_ready" }).where(eq(matchParticipants.matchId, m.match.id));
   await db.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date(), finalShareCents: 1000, status: "confirmed" }).where(eq(matches.id, m.match.id));
   provider.setFee("*", 30);
+  if (offen) for (const p of all) provider.setRefundOutcome(p.id, "pending");
   await runCharges(m.match.id);
   const admin = await makeUser("lfadm", "admin");
-  expect(await adminCancelMatch(admin.id, m.match.id, "Halle fällt aus")).toEqual({ state: "cancelled" });
+  expect(await adminCancelMatch(admin.id, m.match.id, "Halle fällt aus")).toEqual({ state: offen ? "pending" : "cancelled" });
   const [row] = await db.select().from(paymentRefunds).where(eq(paymentRefunds.matchId, m.match.id));
   const [charge] = await db.select().from(paymentCharges).where(eq(paymentCharges.id, row.chargeId));
-  expect(row.status).toBe("succeeded");
+  expect(row.status).toBe(offen ? "pending" : "succeeded");
   return { matchId: m.match.id, row, charge };
 }
 type E = Awaited<ReturnType<typeof erstattet>>;
 
-async function stripeMeldet(e: E, status: "succeeded" | "failed", o: { refundId?: string; amount?: number } = {}) {
+async function stripeMeldet(e: E, status: "succeeded" | "failed", o: { refundId?: string; amount?: number; created?: number } = {}) {
   const ev = provider.signEvent({
     id: nid("evt_lf"),
     type: status === "failed" ? "refund.failed" : "refund.updated",
+    created: o.created,
     object: { id: o.refundId ?? e.row.refundId, amount: o.amount ?? e.row.amountCents, currency: "eur", status, failure_reason: status === "failed" ? "expired_or_canceled_card" : undefined, payment_intent: e.charge.paymentIntentId, metadata: { matchId: e.matchId, userId: e.row.userId, chargeId: e.row.chargeId } },
   });
   expect((await handleStripeWebhook(ev.rawBody, ev.signature)).status).toBe(200);
@@ -108,6 +111,30 @@ describe("spätes refund.failed nach erfolgreicher Erstattung", () => {
     expect((await zeile(e)).status).toBe("failed");
     expect(await buchungen(e)).toHaveLength(stand);
     expect(await meldungen()).toBe(gemeldet);
+  });
+
+  it("umgekehrte Reihenfolge: 'failed' kommt VOR dem älteren 'succeeded' derselben Erstattung: es wird nie als erstattet gebucht", async () => {
+    const e = await erstattet(4, true);
+    const stand = (await buchungen(e)).length;
+    await stripeMeldet(e, "failed", { created: 2000 });
+    await stripeMeldet(e, "succeeded", { created: 1000 }); // erneute Zustellung behält den alten Ereigniszeitpunkt
+    // auch die späte direkte Antwort des eigenen Sendens bucht nicht mehr
+    await db.transaction((tx) => applyRefundInTx(tx, { outcome: "succeeded", direct: true, refundId: e.row.refundId, amountCents: e.row.amountCents, currency: "eur", paymentIntentId: e.charge.paymentIntentId, metadata: { matchId: e.matchId, userId: e.row.userId, chargeId: e.row.chargeId }, failureCode: null }));
+    expect(await zeile(e)).toMatchObject({ status: "failed", failureCode: "expired_or_canceled_card" });
+    expect(await buchungen(e)).toHaveLength(stand);
+    expect(await alarm(e)).toBe(true);
+  });
+
+  it("die Mitteilung ist nicht abschaltbar und geht nur an Admin 1", async () => {
+    const zweiter = await makeUser("lfzwei", "admin");
+    for (const userId of [owner.id, zweiter.id]) await db.insert(notificationPrefs).values({ userId, disabledTypes: ["admin.task", "system.critical"] }).onConflictDoUpdate({ target: notificationPrefs.userId, set: { disabledTypes: ["admin.task", "system.critical"] } });
+    const e = await erstattet();
+    const vorher = await meldungen();
+    await stripeMeldet(e, "failed");
+    expect(await meldungen()).toBe(vorher + 1);
+    expect((await db.select().from(notifications).where(and(eq(notifications.userId, owner.id), eq(notifications.title, "Erstattung nachträglich gescheitert"))))[0].type).toBe("system.critical");
+    expect(await db.select().from(notifications).where(and(eq(notifications.userId, zweiter.id), eq(notifications.title, "Erstattung nachträglich gescheitert")))).toHaveLength(0);
+    await db.delete(notificationPrefs).where(eq(notificationPrefs.userId, owner.id));
   });
 
   it("fremde Erstattungs-id oder falscher Betrag: nichts passiert", async () => {

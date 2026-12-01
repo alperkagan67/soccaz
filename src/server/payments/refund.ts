@@ -9,7 +9,7 @@
 // Die Stripe-Gebühr der Abbuchung wird nicht zurückgebucht (Soccaz trägt sie). Erstattet wird der gezahlte Betrag je Spieler (inkl. Mindestbetrag-Anhebung).
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { matches, paymentCharges, paymentProfiles, paymentRefunds, users } from "@/db/schema";
+import { auditLog, matches, paymentCharges, paymentProfiles, paymentRefunds, users } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
 import { formatEuro } from "@/lib/money";
 import { canUser, isOwner } from "@/lib/roles";
@@ -50,32 +50,41 @@ export type RefundReport = {
   metadata: { matchId: string | null; tournamentId?: string | null; userId: string | null; chargeId: string | null };
   failureCode: string | null;
   direct?: true; // Ergebnis des eigenen Sendens (sendRefund), nicht eines Webhooks: nur dieses darf eine Neuversuch-Zeile mit derselben Stripe-Erstattung wieder auf failed setzen
+  eventAt?: number | null; // Zeitpunkt des Stripe-Ereignisses (Unix-Sekunden), nur bei Webhooks
 };
 
 export type ApplyRefundResult = { status: "applied" | "already" | "ignored"; reason?: string; matchId?: string };
 
-/**
- * Verbucht das Ergebnis einer Erstattung. Läuft in der Transaktion des Aufrufers. Sperrreihenfolge wie überall: Spiel, dann Zeile.
- * Gebucht wird nur für eigene Erstattungszeilen und nur bei passendem Betrag, EUR, PaymentIntent und Metadaten; sonst NICHTS (ignoriert + Audit).
- * succeeded gewinnt gegen pending und gegen einen früheren Fehlschlag. Einzige Ausnahme: Stripe meldet NACH dem Erfolg per Webhook den Fehlschlag derselben
- * Erstattung (refund.failed); dann wird die Rückbuchung aufgehoben (reverseLateFailure) und ein späteres 'succeeded' derselben Erstattung zählt nicht mehr.
- */
-/** true, wenn refundId die Stripe-Erstattung eines FRUEHEREN Versuchs dieser Zeile ist (Audit refund.retry mit previousRefundId, vor einem Neuversuch durch Admin 1). */
-async function isPreviousAttempt(tx: Tx, matchId: string, rowId: string, refundId: string): Promise<boolean> {
-  // entity/entity_id nutzen den vorhandenen Index von audit_log (der Retry-Audit steht mit entity 'match' und der Spiel-id)
-  const [hit] = (await tx.execute(sql`select 1 from audit_log where entity = 'match' and entity_id = ${matchId} and action = 'refund.retry' and after ->> 'refundRowId' = ${rowId} and after ->> 'previousRefundId' = ${refundId} limit 1`)).rows;
-  return Boolean(hit);
-}
+/** Schlüssel der Gegenbuchung zu einer nachträglich gescheiterten Erstattung. */
+const reversalKey = (refundId: string) => `refund-reversal:${refundId}`;
 
-/** Schlüssel der Gegenbuchung zu einer nachträglich gescheiterten Erstattung; ihr Vorhandensein sperrt jede spätere Erfolgsmeldung dieser Stripe-Erstattung. */
-export const reversalKey = (refundId: string) => `refund-reversal:${refundId}`;
+/**
+ * Stripe stellt Ereignisse nicht in Reihenfolge zu. Jeder per Webhook gemeldete Fehlschlag wird je Stripe-Erstattung mit seinem Ereigniszeitpunkt im Protokoll
+ * vermerkt (keine Migration). Ein "succeeded" derselben Erstattung ist dann veraltet, wenn die Rückbuchung schon aufgehoben wurde, wenn es die (ältere) direkte
+ * Antwort des eigenen Sendens ist oder wenn sein Ereignis nicht jünger ist als der Fehlschlag.
+ */
+export async function supersededSuccess(tx: Tx, r: RefundReport): Promise<boolean> {
+  if (r.outcome !== "succeeded" || !r.refundId) return false;
+  const [reversed] = await tx.select({ id: ledgerEntries.id }).from(ledgerEntries).where(eq(ledgerEntries.idempotencyKey, reversalKey(r.refundId)));
+  if (reversed) return true;
+  const noted = await tx.select({ after: auditLog.after }).from(auditLog).where(and(eq(auditLog.entity, "refund"), eq(auditLog.entityId, r.refundId), eq(auditLog.action, "refund.reported_failed")));
+  if (noted.length === 0) return false;
+  if (r.direct) return true;
+  return noted.some((n) => {
+    const failedAt = (n.after as { eventAt?: number | null } | null)?.eventAt;
+    return typeof failedAt === "number" && typeof r.eventAt === "number" && r.eventAt <= failedAt;
+  });
+}
+export async function noteReportedFailed(tx: Tx, r: RefundReport): Promise<void> {
+  if (r.outcome === "failed" && r.refundId && !r.direct) await audit(null, "refund.reported_failed", "refund", r.refundId, { after: { eventAt: r.eventAt ?? null } }, tx);
+}
 
 /**
  * Stripe meldet nach "erfolgreich" den Fehlschlag derselben Erstattung: Das Geld ist nicht beim Zahler. Gegenbuchung zur Rückbuchung, Zeile failed (der Alarm
- * "Erstattung fehlgeschlagen" greift, Neuversuch oder Abschreiben nur durch Admin 1) und sofort eine Mitteilung an Admin 1. Aufrufer hält Spiel- und Zeilensperre.
+ * "Erstattung fehlgeschlagen" greift) und sofort eine nicht abschaltbare Mitteilung an Admin 1. Aufrufer hält Spiel- bzw. Turnier- und Zeilensperre.
  */
 export async function reverseLateFailure(tx: Tx, row: typeof paymentRefunds.$inferSelect, refundId: string, failureCode: string | null): Promise<ApplyRefundResult> {
-  const target = row.tournamentId !== null ? { entity: "tournament" as const, id: row.tournamentId, url: `/turniere/${row.tournamentId}` } : { entity: "match" as const, id: matchIdOf(row), url: `/admin/finanzen/spiel/${matchIdOf(row)}` };
+  const target = row.tournamentId !== null ? { entity: "tournament" as const, id: row.tournamentId, url: `/turniere/${row.tournamentId}`, step: "Bitte im Stripe-Dashboard klären." } : { entity: "match" as const, id: matchIdOf(row), url: `/admin/finanzen/spiel/${matchIdOf(row)}`, step: "Bitte neu versuchen oder klären." };
   const [booked] = await tx.select({ id: ledgerEntries.id }).from(ledgerEntries).where(eq(ledgerEntries.idempotencyKey, `refund:${refundId}`));
   if (!booked) throw new Error("Rückbuchung zur erfolgreichen Erstattung fehlt"); // 500: Stripe stellt erneut zu, nichts wird halb geändert
   await reverseEntry(tx, booked.id, { reason: "Erstattung nachträglich gescheitert", idempotencyKey: reversalKey(refundId) });
@@ -85,10 +94,23 @@ export async function reverseLateFailure(tx: Tx, row: typeof paymentRefunds.$inf
   const marked = await tx.select({ id: users.id, role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.isOwner, true));
   await notifyUsers(
     marked.filter((u) => isOwner(u) && !u.bannedAt).map((u) => u.id),
-    { type: "admin.task", title: "Erstattung nachträglich gescheitert", body: `Eine als erfolgreich gemeldete Erstattung über ${formatEuro(row.amountCents)} ist bei Stripe gescheitert. Bitte neu versuchen oder klären.`, url: target.url },
+    { type: "system.critical", title: "Erstattung nachträglich gescheitert", body: `Eine als erfolgreich gemeldete Erstattung über ${formatEuro(row.amountCents)} ist bei Stripe gescheitert. ${target.step}`, url: target.url },
     tx,
   );
   return { status: "applied", matchId: row.matchId ?? undefined };
+}
+
+/**
+ * Verbucht das Ergebnis einer Erstattung. Läuft in der Transaktion des Aufrufers. Sperrreihenfolge wie überall: Spiel, dann Zeile.
+ * Gebucht wird nur für eigene Erstattungszeilen und nur bei passendem Betrag, EUR, PaymentIntent und Metadaten; sonst NICHTS (ignoriert + Audit).
+ * succeeded gewinnt gegen pending und gegen einen früheren Fehlschlag. Einzige Ausnahme: Stripe meldet NACH dem Erfolg per Webhook den Fehlschlag derselben
+ * Erstattung (refund.failed); dann wird die Rückbuchung aufgehoben (reverseLateFailure). Veraltete Erfolgsmeldungen: supersededSuccess.
+ */
+/** true, wenn refundId die Stripe-Erstattung eines FRUEHEREN Versuchs dieser Zeile ist (Audit refund.retry mit previousRefundId, vor einem Neuversuch durch Admin 1). */
+async function isPreviousAttempt(tx: Tx, matchId: string, rowId: string, refundId: string): Promise<boolean> {
+  // entity/entity_id nutzen den vorhandenen Index von audit_log (der Retry-Audit steht mit entity 'match' und der Spiel-id)
+  const [hit] = (await tx.execute(sql`select 1 from audit_log where entity = 'match' and entity_id = ${matchId} and action = 'refund.retry' and after ->> 'refundRowId' = ${rowId} and after ->> 'previousRefundId' = ${refundId} limit 1`)).rows;
+  return Boolean(hit);
 }
 
 export async function applyRefundInTx(tx: Tx, r: RefundReport): Promise<ApplyRefundResult> {
@@ -135,11 +157,8 @@ export async function applyRefundInTx(tx: Tx, r: RefundReport): Promise<ApplyRef
   if (!charge || charge.status !== "succeeded") return ignore("charge_not_succeeded");
   if (r.paymentIntentId !== null && r.paymentIntentId !== (row.paymentIntentId ?? charge.paymentIntentId)) return ignore("payment_intent_mismatch");
 
-  // Stripe kann Ereignisse in anderer Reihenfolge zustellen: Wurde diese Erstattung schon als nachträglich gescheitert zurückgenommen, zählt ihr "succeeded" nicht mehr
-  if (r.outcome === "succeeded" && r.refundId) {
-    const [reversed] = await tx.select({ id: ledgerEntries.id }).from(ledgerEntries).where(eq(ledgerEntries.idempotencyKey, reversalKey(r.refundId)));
-    if (reversed) return { status: "already", matchId: matchIdOf(row) };
-  }
+  await noteReportedFailed(tx, r);
+  if (await supersededSuccess(tx, r)) return { status: "already", matchId: matchIdOf(row) };
 
   if (row.status === "succeeded") {
     if (r.outcome === "failed" && !r.direct && r.refundId && r.refundId === row.refundId) return reverseLateFailure(tx, row, r.refundId, r.failureCode);
