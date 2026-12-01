@@ -67,8 +67,11 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 ```
 git switch main && git pull && docker compose up -d --build
+docker compose up -d --force-recreate caddy
 docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
+
+Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
 
 Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
@@ -77,7 +80,7 @@ Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (m
 - Täglich 03:30 UTC erzeugt der Dienst `backup` eine Sicherung in `./backups` (14 Tage Aufbewahrung).
 - Sofort sichern: `docker compose exec backup sh /backup-loop.sh once`
 - **Monatlich testen:** `sh scripts/restore-test.sh` stellt die neueste Sicherung in einer Wegwerf-Datenbank wieder her und zählt Tabellen und Nutzer. Eine Sicherung ohne diesen Test gilt nicht als Sicherung.
-- Sicherungen zusätzlich außerhalb des Servers ablegen (z. B. Hetzner Storage Box per `rsync` oder `rclone`).
+- Sicherungen zusätzlich außerhalb des Servers ablegen (Hetzner Storage Box, Runbook 12.3). **Nur nie löschend und nie überschreibend kopieren** (`rsync -a --ignore-existing` ohne `--delete`, bzw. `rclone copy --ignore-existing`; **nie** `rclone sync`, das löscht).
 - Wiederherstellen in die echte Datenbank: **nach [`design/notaus-wiederherstellen.md`](design/notaus-wiederherstellen.md)** (Sicherung prüfen, App stoppen, leere Datenbank, dann einspielen). Nie in die laufende, bestehende Datenbank einspielen.
 
 ### Restore-Probe (Go-live-Prüfpunkt E8): `scripts/restore-test.mjs`

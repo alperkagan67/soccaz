@@ -33,9 +33,10 @@ cd ~/soccaz && git switch --detach "$(cat ~/letzter-guter-stand)"
 docker image tag socaz-app:vorher socaz-app:latest
 docker compose up -d --no-build --no-deps --force-recreate app
 docker compose up -d --no-deps --force-recreate backup
+docker compose up -d --no-build --no-deps --force-recreate caddy
 docker compose ps app
 ```
- Fehlt das Image: Zeile 2 und 3 durch `docker compose up -d --build` ersetzen. Wenn `app` „healthy“ ist, **auf dem eigenen Rechner** im Projektordner (Server hat kein Node): `node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus`, **mit `--apple`, wenn Apple eingeschaltet ist**. Für die Korrektur später: **erst** die Vorbereitung oben, **dann** `git switch main && git pull && docker compose up -d --build && docker compose up -d --force-recreate backup`.
+ Fehlt das Image: Zeile 2 und 3 durch `docker compose up -d --build` ersetzen. Wenn `app` „healthy“ ist, **auf dem eigenen Rechner** im Projektordner (Server hat kein Node): `node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus`, **mit `--apple`, wenn Apple eingeschaltet ist**. Für die Korrektur später: **erst** die Vorbereitung oben, **dann** `git switch main && git pull && docker compose up -d --build && docker compose up -d --force-recreate backup && docker compose up -d --force-recreate caddy`.
 - **Ausgabe nicht leer:** Migrationen laufen **nur vorwärts**. **Nicht** blind zurücksetzen; niemand zum Klären da: `docker compose stop app` (Seite ist dann aus, Daten bleiben).
 - **Sicherung zurückspielen** (oder neuer Server): nur bei beschädigten Daten oder wenn der alte Code nicht läuft; **alles seit der Sicherung geht verloren**. Schritte (**mit ausdrucken**): [`notaus-wiederherstellen.md`](notaus-wiederherstellen.md).
 
