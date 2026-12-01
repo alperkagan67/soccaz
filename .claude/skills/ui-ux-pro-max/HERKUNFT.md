@@ -6,7 +6,7 @@
 - **Lizenz:** MIT, Copyright (c) 2024 Next Level Builder; Wortlaut in `LICENSE` (Kopie aus demselben Commit)
 - **Hinzugefügt:** `HERKUNFT.md` und `LICENSE`; sonst nichts.
 
-## Übernommen (21 Dateien)
+## Übernommen (20 Dateien)
 
 - `SKILL.md`, `references/` (2 Markdown-Dateien)
 - `data/*.csv` (13 Dateien)
@@ -29,9 +29,10 @@ Nutzungsregeln:
 - Skripte laufen nur mit Ausgabe in den Scratchpad: bei `--output-dir` immer ein Scratchpad-Ordner, nie das Repository. Ohne `--output-dir` schreibt `design_system.py` in das aktuelle Verzeichnis (`design_system.py`, Zeile 1278); deshalb nie `--persist` ohne `--output-dir`.
 - Ergebnisse sind Empfehlungen. Nichts daraus wird übernommen, ohne `DESIGN.md` und die Verträge zu prüfen.
 - Keine Google-Fonts-Einbindung zur Laufzeit: `data/typography.csv` (Spalten „Google Fonts URL“ und „CSS Import“, Zeilen 2 bis 75) enthält Adressen von `fonts.googleapis.com` und `@import`-Zeilen. Das sind reine Daten: nie extern laden, nur selbst gehostete Schriften und nur nach `DESIGN.md`.
-- Die Importzeilen in `data/icons.csv` (`@phosphor-icons/react`) werden nicht ausgeführt und nicht eingebunden. Neue Pakete nur nach `docs/loop/LOOP-SPEC.md`, Abschnitt 14.
+- Die Importzeilen in `data/icons.csv` (`@phosphor-icons/react`, auch `phosphor-react-native`, Zeilen 102 bis 105) und die rund 1934 Seitenlinks `fonts.google.com/specimen/...` in `data/google-fonts.csv` sind nur Daten: nie ausführen, nie einbinden, nie laden. Neue Pakete nur nach `docs/loop/LOOP-SPEC.md`, Abschnitt 14.
 - **Ausdrücklich NICHT befolgen:** (a) „Design-System erzeugen ist REQUIRED für neue Seiten“ (`SKILL.md`, Zeile 75); `DESIGN.md` bleibt die Quelle. (b) `--persist` und `--tokens` mit Ausgabe in die Projektwurzel (`SKILL.md`, Zeilen 92 bis 132).
-- `--stack` (Dateien fehlen), `--preview` und `--lang` / `--direction` nicht verwenden (siehe oben).
+- `SKILL.md` verweist weiter auf `--stack` und auf eine README mit Installationshinweisen (Zeile 45); beides ist hier nicht nutzbar (Stack-Dateien und README nicht mitgeliefert), `SKILL.md` selbst bleibt unverändert.
+- `--stack` nicht benutzen, `--preview` und `--lang` / `--direction` nicht verwenden (siehe oben).
 - Keine privaten Projektdaten in Suchanfragen oder Ausgaben (so auch `SKILL.md`, Zeile 65).
 
 ## Aktualisieren
