@@ -73,6 +73,7 @@ function toRefundReport(event: ProviderEvent): RefundReport | null {
     paymentIntentId: str(event.object.payment_intent),
     metadata: { matchId: str(meta.matchId), tournamentId: str(meta.tournamentId), userId: str(meta.userId), chargeId: str(meta.chargeId) },
     failureCode: str(event.object.failure_reason),
+    eventAt: typeof event.created === "number" ? event.created : null,
   };
 }
 

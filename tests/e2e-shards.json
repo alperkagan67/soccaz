@@ -85,6 +85,7 @@
       "turniere-liste.spec.ts",
       "uebersicht.spec.ts",
       "ui-form.spec.ts",
+      "karte-fehler-nach-bestaetigung.spec.ts",
       "ui-seiten.spec.ts",
       "wertung-bewegung.spec.ts",
       "hydration-vorher.spec.ts",
