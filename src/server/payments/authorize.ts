@@ -113,6 +113,12 @@ export async function getAuthorizationSecret(userId: string, matchId: string, no
   return { clientSecret };
 }
 
+/** Hat der Nutzer in diesem Spiel eine offene Freigabe (eigene Zeile oder übernommener Anteil)? Nur Ja/Nein, keine Daten des Übernommenen. */
+export async function hasOpenAuthorization(userId: string, matchId: string, now: Date = new Date()): Promise<boolean> {
+  if (typeof matchId !== "string" || !UUID.test(matchId)) return false;
+  return (await openRow(userId, matchId, now)) !== null;
+}
+
 /** Offene Freigaben des Nutzers (nur Spiel und Fensterende, KEIN Secret): fuer die Liste im Konto. Liest nur eigene Zeilen. */
 export async function listOpenAuthorizations(userId: string, now: Date = new Date()): Promise<{ matchId: string; until: string }[]> {
   const resumeEnd = await resumeUntil();

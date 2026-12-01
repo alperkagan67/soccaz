@@ -13,6 +13,8 @@ import { joinClosedByTime } from "@/lib/deadlines";
 import { audit } from "../audit";
 import { DomainError } from "../teams";
 import type { Tx } from "../tx";
+import { teamName } from "../names";
+import { notifyUsers, teamAdminIds } from "../notifications";
 import { cardModeActive, hasChargeRows, leadStart } from "../wallet";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -88,16 +90,45 @@ export async function takeOverShare(payerId: string, matchId: string, targetUser
 /** B nimmt seine Uebernahme zurueck (bis zum Ablauf des Countdowns). A faellt dann auf rot zurueck. */
 export async function releaseCover(payerId: string, matchId: string, now: Date = new Date()): Promise<string> {
   if (typeof matchId !== "string" || !UUID.test(matchId)) throw new DomainError(NOT_POSSIBLE);
-  return db.transaction(async (tx) => {
+  // Mitteilungen erst NACH dem Commit (bei einem Rollback gäbe es sonst eine Meldung ohne Wirkung); eine Wiederholung scheitert vorher ("übernimmst keinen Anteil"), es gibt keine Doppelmeldung
+  const outbox: { to: string[]; title: string; body: string; url: string }[] = [];
+  const released = await db.transaction(async (tx) => {
     const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!match || (await coverClosed(tx, match, now))) throw new DomainError("Die Übernahme kann nicht mehr zurückgenommen werden.");
-    const released = await tx
+    const freed = await tx
       .update(matchParticipants)
       .set({ coveredByUserId: null, coverMandateText: null, coverAcceptedAt: null })
       .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.coveredByUserId, payerId)))
       .returning({ userId: matchParticipants.userId });
-    if (released.length === 0) throw new DomainError("Du übernimmst in diesem Spiel keinen Anteil.");
-    await audit(payerId, "cover.released", "match", matchId, { after: { targetUserId: released[0].userId } }, tx);
-    return released[0].userId; // der Platz, dessen Übernahme wirklich zurückgenommen wurde (nie ein Wert vom Client)
+    if (freed.length === 0) throw new DomainError("Du übernimmst in diesem Spiel keinen Anteil.");
+    // Der Platz hatte keine eigene Karte und war nur durch die Übernahme bereit: wieder unbereit, und die Bestätigung seines Teams gilt nicht mehr (nie ein bestätigtes Spiel mit ungedecktem Platz)
+    const [target] = await tx.select({ teamId: matchParticipants.teamId, cardStatus: matchParticipants.cardStatus }).from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, freed[0].userId)));
+    if (target && target.cardStatus !== "card_ready") {
+      await tx.update(matchParticipants).set({ readyAt: null }).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, freed[0].userId)));
+      const homeLifted = target.teamId === match.homeTeamId && match.homeFinalAt !== null;
+      const awayLifted = target.teamId === match.awayTeamId && match.awayFinalAt !== null;
+      if (homeLifted) await tx.update(matches).set({ homeFinalAt: null }).where(eq(matches.id, matchId));
+      if (awayLifted) await tx.update(matches).set({ awayFinalAt: null }).where(eq(matches.id, matchId));
+      // Genau EINE Meldung je Empfänger, ohne Namen oder Betrag des Übernehmers: die Captains des Teams (ohne den Übernehmer selbst) und der freigewordene Platz.
+      const label = `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)}`;
+      const lifted = homeLifted || awayLifted;
+      if (target.teamId) {
+        const captains = (await teamAdminIds(tx, target.teamId)).filter((id) => id !== payerId && id !== freed[0].userId);
+        outbox.push(lifted
+          ? { to: captains, title: "Bestätigung aufgehoben", body: `${label}: Ein Platz in deinem Team ist nicht mehr gedeckt, die Übernahme des Anteils wurde zurückgenommen. Eure Bestätigung gilt nicht mehr. Sobald der Platz wieder bereit ist, bestätigt bitte neu.`, url: `/lobby/${matchId}` }
+          : { to: captains, title: "Übernahme zurückgenommen", body: `${label}: Eine Übernahme wurde zurückgenommen. Ein Platz in deinem Team braucht wieder eine eigene Karte.`, url: `/lobby/${matchId}` });
+      }
+      outbox.push({ to: [freed[0].userId], title: "Dein Anteil wird nicht mehr übernommen", body: `${label}: Die Übernahme deines Anteils wurde zurückgenommen. Du bist nicht mehr bereit: Hinterlege eine Karte oder bitte einen Mitspieler, deinen Anteil zu übernehmen.${lifted ? " Die Bestätigung deines Teams gilt dadurch nicht mehr." : ""}`, url: `/lobby/${matchId}` });
+    }
+    await audit(payerId, "cover.released", "match", matchId, { after: { targetUserId: freed[0].userId } }, tx);
+    return freed[0].userId; // der Platz, dessen Übernahme wirklich zurückgenommen wurde (nie ein Wert vom Client)
   });
+  for (const n of outbox) {
+    try {
+      await notifyUsers(n.to, { type: "payment", title: n.title, body: n.body, url: n.url });
+    } catch {
+      /* die Rücknahme gilt; eine fehlgeschlagene Meldung darf sie nicht rückgängig machen oder verdecken */
+    }
+  }
+  return released;
 }
