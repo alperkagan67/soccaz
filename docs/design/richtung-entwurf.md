@@ -30,6 +30,10 @@ Karten und Teamfarben tragen das Fan-Gefühl auf Ansichten, die man **anschaut**
 
 Ein kostenloses Turnier hat in Schritt 4 nur die Hallenzeit.
 
+**Hinweise für den Bau:**
+- Der Vorschlag für die Hallenzeit hat auch eine Obergrenze von 720 Minuten; ist der Plan länger, wird 720 vorgeschlagen und die Warnung gezeigt.
+- Der Serverfehler „Bitte wähle eine Partnerhalle.“ trägt heute kein Feld. Er muss dem Feld `venueId` zugeordnet werden, damit der Assistent zu Schritt 2 springt.
+
 ## Entschieden
 
 1. **Farben der Musterseite: Richtung F**, nicht E. Die F-Werte gelten nur lokal auf der Musterseite hinter dem Schalter; `globals.css` und damit die laufende App bleiben unverändert. Kopfzeile und Navigation um die Musterseite herum behalten deshalb die Farben der Richtung E.
