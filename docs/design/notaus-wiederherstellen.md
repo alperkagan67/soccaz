@@ -13,7 +13,7 @@ cd ~/soccaz && cat ~/letzte-gute-sicherung; ls -lt backups | head -5
 
 **Neuer Server** (der alte ist verloren): zuerst Runbook 1 bis 4, **ohne** den Offsite-Auftrag; dann die Kopien nach Runbook 12.3 („Neuaufbau“) nach `~/soccaz/backups` holen und die gewünschte Datei eintragen: `echo backups/<Datei> > ~/letzte-gute-sicherung`.
 
-## 2. Zurückspielen (als EIN Block einfügen)
+## 2. Zurückspielen (als EIN Block einfügen, in der Anmelde-Shell von `deploy`, also bash)
 Er löscht die Datenbank nur, wenn die gewählte Datei vollständig ist **und** der jetzige Stand vorher wirklich gesichert wurde (geprüft wird der Inhalt, nicht die Meldung des Sicherungsskripts). Vor dem Löschen legt er die Datei `~/restore-offen` an und entfernt sie erst nach vollständigem Einspielen.
 ```
 cd ~/soccaz && f="$(cat ~/letzte-gute-sicherung)" && test -s "$f" && gunzip -t "$f" \
@@ -26,7 +26,7 @@ cd ~/soccaz && f="$(cat ~/letzte-gute-sicherung)" && test -s "$f" && gunzip -t "
  && docker compose stop app \
  && touch ~/restore-offen \
  && docker compose exec -T db psql -v ON_ERROR_STOP=1 -U socaz -d postgres -c "drop database socaz with (force)" -c "create database socaz owner socaz" </dev/null \
- && gunzip -c ~/restore-quelle.sql.gz | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U socaz -d socaz \
+ && ( set -o pipefail; gunzip -c ~/restore-quelle.sql.gz | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U socaz -d socaz ) \
  && rm ~/restore-offen \
  && echo FERTIG || echo STOPP
 ```
@@ -36,11 +36,9 @@ cd ~/soccaz && f="$(cat ~/letzte-gute-sicherung)" && test -s "$f" && gunzip -t "
 ```
 ls ~/restore-offen
 ```
-**Die Datei ist da:** die Datenbank ist leer oder halb eingespielt. **App NICHT starten** (kein `up -d`), den Block nicht blind wiederholen. `~/restore-quelle.sql.gz` und die neue Sicherung in `backups` **behalten**, Offsite-Auftrag entfernen (oben), in der Hetzner-Konsole einen **Snapshot** anlegen, Hilfe holen.
+**Die Datei ist da:** die Datenbank ist leer oder halb eingespielt. **App NICHT starten** (kein `up -d`), den Block nicht blind wiederholen. `~/restore-quelle.sql.gz` und die neue Sicherung in `backups` **behalten**, Offsite-Auftrag entfernen (oben), in der Hetzner-Konsole einen **Snapshot** anlegen, Hilfe holen. Wurde die Datenbank von Hand repariert, danach die Datei entfernen (`rm ~/restore-offen`).
 
-**„No such file“ und es kam kein `FERTIG`:** die Datenbank ist nicht halb (nichts gelöscht, oder schon vollständig eingespielt). Meldung ansehen; lässt sich der jetzige Stand nicht sichern, Snapshot anlegen und Hilfe holen. Steht die Seite: `docker compose up -d`.
-
-**„No such file“ und `FERTIG`: erst den Code entscheiden, DANN starten.**
+**„No such file“: erst den Code entscheiden, DANN starten.** Das gilt auch ohne gesehenes `FERTIG` (es zählt nur als eigene letzte Zeile). Ohne dieses `FERTIG` (Abbruch, neue Sitzung): einige Minuten warten und `ls ~/restore-offen` **wiederholen**, der alte Lauf kann noch arbeiten. Bleibt die Datei weg, ist die Datenbank nicht halb (nichts gelöscht oder vollständig eingespielt). Bei Zweifel oder wenn sich der jetzige Stand nicht sichern ließ: Snapshot, Hilfe.
 - **Code in Ordnung** (Normalfall): `docker compose up -d`, dann `docker compose ps` (`app` „healthy“) und der Smoke-Test vom eigenen Rechner ([`notaus.md`](notaus.md), Abschnitt 3). Den Code **nicht** zurücksetzen.
 - **Ausnahme:** der Code selbst ist kaputt **und** die eingespielte Datei stammt von **vor** diesem Deploy: **kein `up -d`** (es würde die Datenbank auf den neuen Stand migrieren), sondern direkt die Schritte „Leere Ausgabe“ aus [`notaus.md`](notaus.md) (dort ist auch bei fehlendem Image der Neubau mit dem alten Code richtig).
 - Lief `up -d` schon und `git diff --name-only "$(cat ~/letzter-guter-stand)" HEAD -- drizzle` ist **nicht** leer: **nicht** zurücksetzen; `docker compose stop app` und Hilfe holen.
