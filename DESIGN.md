@@ -178,13 +178,19 @@ Die Stufe ist ein **Chip** mit Wort und Rahmen (`rim`) in der Stufenfarbe; sie s
 
 ### Schritt für Schritt (Regel R1, ENTWURF)
 
-Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufnahme in `docs/ux/struktur.md`): **R1 Schritt für Schritt** (ein geführter Assistent statt langer Formulare) und **R2 Erstnutzer-Test** (verständlich beim ersten Mal; auf jeder Seite ein klarer nächster Schritt, keine Sackgassen). Grundlage im Vertrag: 013 Version 3, Abschnitt 4 (Baustein `Assistent`). Begründung und Entscheide: `docs/design/richtung-entwurf.md`. Die Farben kommen aus den Tokens der Richtung F. Solange `globals.css` noch nicht umgestellt ist, gelten die F-Werte **nur lokal auf der Musterseite hinter ihrem Schalter** (dieselben Variablennamen, auf den Seitenbereich begrenzt); die laufende App bleibt unverändert.
+Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufnahme in `docs/ux/struktur.md`): **R1 Schritt für Schritt** (ein geführter Assistent statt langer Formulare) und **R2 Erstnutzer-Test** (verständlich beim ersten Mal; auf jeder Seite ein klarer nächster Schritt, keine Sackgassen). Grundlage im Vertrag: 013 Version 3, Abschnitt 4 (Baustein `Assistent`). Begründung und Entscheide: `docs/design/richtung-entwurf.md`. Erst die Abläufe, dann der Look: Abläufe werden mit den vorhandenen Bausteinen und den heutigen Farben aus `globals.css` gebaut; die Farben der Richtung F kommen später.
 
 **Ruhige Abläufe.** In den Eingabeschritten gibt es keinen Glow und keine Kartenform. Nur die Zusammenfassung bzw. das Veröffentlichen darf die Anmutung der Spielerkarte zeigen (Silhouette mit Kerbe, Leuchtfarbe als Akzent).
 
-**Fokus.** Auf der Musterseite zeigt der Fokusring `--focus`, auch bei Feldern, lokal auf ihren Bereich begrenzt. Außerhalb gilt weiter der Bestand (siehe „Fokus und Tastatur“).
-
 **Die Ein-Gedanke-Regel.** Ein Ablauf mit mehr als einer Entscheidung ist ein `Assistent`: je Bildschirm eine Frage mit höchstens drei Eingaben. Was das System weiß oder berechnen kann, wird nicht abgefragt, sondern vorbelegt und änderbar angezeigt. **Bestandsausnahme:** Im Hallen-Onboarding (Vertrag 013 AC-25) haben Schritt 1 und 2 je vier Eingaben; sie werden beim Umbau dieses Ablaufs nachgearbeitet.
+
+**Die Nur-Mögliches-Regel** (gilt für ALLE Abläufe: Spieler, Captain, Veranstalter, Hallenbetreiber, Admin). Jede Antwort grenzt die nächste Frage ein, und das System zeigt nur, was wirklich möglich ist:
+- Die Reihenfolge folgt dem, was die Person zuerst weiß und was die späteren Möglichkeiten bestimmt.
+- Was nicht mehr möglich ist, erscheint gar nicht (nicht ausgegraut). Ausgebuchte Zeiten werden nicht angezeigt.
+- Bleibt nichts übrig, sagt der Schritt warum und führt zu der Antwort zurück, die man ändern muss; keine leere Liste ohne Weg.
+- Wird eine frühere Antwort geändert, werden davon abhängige Antworten verworfen und der Schritt sagt das.
+- Die Auswahl in der Oberfläche ist kein Schutz: Der Server prüft beim Abschluss erneut; ist etwas inzwischen nicht mehr möglich, springt der Ablauf zum betroffenen Schritt und erklärt es.
+- Was das System nicht wissen kann (zum Beispiel Buchungen außerhalb von Soccaz), steht dabei.
 
 **Ausgenommen:** eine einzelne Handlung, Filter und Suche, Bestätigung von Unumkehrbarem (dafür `ConfirmDialog`).
 
@@ -206,7 +212,7 @@ Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufna
 
 **Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts.
 
-**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wo“: „Zwischenstand: Freie Plätze werden noch nicht geprüft. Kläre den Termin mit der Halle.“
+**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wann“: „Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt. Kläre den Termin mit der Halle.“ Solange das gilt, darf die Seite nicht behaupten, sie zeige nur Freies.
 
 **Heute noch nicht im Baustein** (`src/components/ui/Assistent.tsx`): bedingte Schritte, Vorbelegung aus Serverdaten zwischen Schritten, „Ändern“ aus der Zusammenfassung, Zurück-Taste des Browsers als Schritt zurück.
 
