@@ -14,7 +14,7 @@ Ein Betreiber mit aktivem Hallenzugang sieht in seinem Bereich (`/halle`) **nur 
 |---|---|---|
 | Frist 12 h, „keine Antwort = abgelehnt“, Beweis „nicht reagiert“ (AC-9, 10, 14, 15) | Mechanik seit M2/M2b gebaut (Fristanzeige und „abgelaufen“ in `/halle`, `evidence_late_attempt`); Testabdeckung je AC im Plan-Review gegen `tests/integration/hallen-dashboard.test.ts` abhaken | nein |
 | Zusage als Buchungsbedingung, Sofortbuchung (AC-13) | im Karten- und Turnierpfad gebaut (Zusage-Prüfung vor der Abbuchung, `hallZusageOk`) | M3 zeigt nur den **Zusage-Stand** je Buchung (lesend) |
-| Mindestvorlauf 2 h für Privatspiele an Hallen mit Zugang (AC-16) | **nicht gebaut** (berichtigt 2026-12-01): jedes Privatspiel verlangt nur 1 h (`assertMinLead`, `src/server/privategame.ts`); Privatspiele speichern den Ort als freien Text und haben keinen Hallenbezug (Backlog 285) | nein, bleibt M4 |
+| Mindestvorlauf 2 h für Privatspiele an Hallen mit Zugang (AC-16) | **nicht gebaut** (berichtigt 2026-12-01): jedes Privatspiel verlangt nur 1 h (`assertMinLead`, `src/server/privategame.ts`); Privatspiele speichern den Ort als freien Text und haben keinen Hallenbezug (Backlog 286) | nein, bleibt M4 |
 | Benachrichtigung bei neuen Anfragen per Push und Mail (AC-11) | In-App ja; **Mail offen**, hängt an Backlog 211 (Mail-Anbindung, Entscheid t2q) | nein |
 | **Kalender mit Sperrzeiten** (AC-12) | **nicht gebaut** (Tabelle, Oberfläche, serverseitige Ablehnung gesperrter Zeiten; Migration nötig) | nein, bleibt M4 |
 
