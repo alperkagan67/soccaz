@@ -211,7 +211,7 @@ describe("Zahlungen AUS: 24-h-Pruefung (cancelUnderfilledLobbies) laesst abrechn
 });
 
 describe("Sicherheits-Review: Guthaben im Spiel wird bei AUS nie gratis fixiert", () => {
-  it("Spiel mit einem bezahlten Platz (paid_cents > 0) und neun unbezahlten, Zahlungen AUS + Karte AN: Bestaetigen wird abgelehnt (Unterdeckung wie im Guthabenmodell), nichts fixiert", async () => {
+  it("Spiel mit einem bezahlten Platz (paid_cents > 0) und neun unbezahlten, Zahlungen AUS + Karte AN: Bestaetigen wird abgelehnt (Altgeld im Spiel), nichts fixiert", async () => {
     const g = await makeMatch({ hoursAhead: 72, priceCents: 8000, costCents: 8000 });
     const all = [g.adminA, g.adminB];
     while (all.length < 10) all.push(await addPlayer(g.match.id, all.length % 2 === 0 ? g.home.id : g.away.id));
@@ -219,7 +219,7 @@ describe("Sicherheits-Review: Guthaben im Spiel wird bei AUS nie gratis fixiert"
     await switches(false, true);
     for (const p of all) await setReady(p.id, g.match.id, true);
     await finalConfirm(g.adminA.id, g.match.id);
-    await expect(finalConfirm(g.adminB.id, g.match.id)).rejects.toThrow(/weniger bezahlt/);
+    await expect(finalConfirm(g.adminB.id, g.match.id)).rejects.toThrow(/alten Zahlungsmodell/);
     expect((await reloadMatch(g.match.id)).finalShareCents).toBeNull();
   });
 });

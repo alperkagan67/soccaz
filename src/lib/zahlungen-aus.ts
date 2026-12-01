@@ -28,6 +28,7 @@ export const ZAHLUNGSWORTE: readonly RegExp[] = [
   /\d\s*(€|eur)/i,
   /treuhand/i,
   /\banteil übernehmen\b/i,
+  /\beintritt/i, // "Eintritt pro Spieler", "Eintrittsgeld" (nicht "Beitritt"/"Wiedereintritt")
 ];
 
 // Fußball-Karten sind keine Zahlungskarten (Hilfe: "Tore und Karten erfassen", Spielbericht: "Gelbe Karte"): vor dem Scan herausgenommen

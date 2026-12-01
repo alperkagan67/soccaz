@@ -17,7 +17,7 @@ export const ZAHLUNGEN_AUS_HINWEIS = "Die Teilnahmegebühr regelt der Veranstalt
 export const ZAHLUNGEN_AUS_TATSACHE = "In Soccaz werden derzeit keine Zahlungen abgewickelt."; // Kopie aus src/lib/zahlungen-aus.ts (Test hält sie gleich)
 export const ZAHLUNGEN_AUS_DATENSCHUTZ_PUNKT = "Zahlungen: In Soccaz werden derzeit keine Zahlungen abgewickelt.";
 export const ZAHLUNGEN_AUS_AGB_TEXT = "Die Nutzung von Soccaz ist kostenlos. Eine Teilnahmegebühr für ein Turnier vereinbaren Veranstalter und Teams direkt miteinander, außerhalb von Soccaz. Soccaz ist an dieser Vereinbarung und Zahlung nicht beteiligt.";
-export const ZAHLUNGSWORTE = [/\bampel\b/i, /\bso läuft es ab\b/i, /preis pro spieler/i, /hallenkosten/i, /\bkarten?\b/i, /abbuchung|abgebucht|abbuch/i, /bezahl/i, /zahlungspflicht/i, /\bpreis\b/i, /zahlung(?!en aus)/i, /\d\s*(€|eur)/i, /treuhand/i, /\banteil übernehmen\b/i]; // gleich der Quelle src/lib/zahlungen-aus.ts (Test smoke-script.test.ts)
+export const ZAHLUNGSWORTE = [/\bampel\b/i, /\bso läuft es ab\b/i, /preis pro spieler/i, /hallenkosten/i, /\bkarten?\b/i, /abbuchung|abgebucht|abbuch/i, /bezahl/i, /zahlungspflicht/i, /\bpreis\b/i, /zahlung(?!en aus)/i, /\d\s*(€|eur)/i, /treuhand/i, /\banteil übernehmen\b/i, /\beintritt/i]; // gleich der Quelle src/lib/zahlungen-aus.ts (Test smoke-script.test.ts)
 const FUSSBALL_KARTEN = /\b(?:gelbe[nr]?|rote[nr]?)\s+karten?\b|\btore und karten\b/gi; // keine Zahlungskarten
 
 // Entitäten in EINEM Durchgang auflösen (nie hintereinander: "&amp;quot;" bleibt "&quot;", wird nicht zu einem Anführungszeichen; CodeQL js/double-escaping). Unbekannte Entitäten werden zu einem Leerzeichen.
