@@ -25,7 +25,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 ## Konventionen
 
 - Änderungen nur über eigenen Branch + Pull Request, nie direkt auf `main`. Merge siehe Abschnitt „Merge-Regel“.
-- Tests führt ein anderer Worker aus als der Ersteller (Writer ≠ Reviewer).
+- Tests führt ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle) aus (Writer ≠ Reviewer). Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager. Näheres: `docs/loop/LOOP-SPEC.md`, Phase 6.
 - Commit-Autor ist die GitHub-noreply-Adresse (`user.email` repo-lokal, auch in jedem Worktree prüfen).
 - Jeder Commit endet mit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
 - Pro Task nur die genannten Dateien ändern; nichts löschen, verschieben oder überschreiben, was nicht im Task steht.
@@ -54,7 +54,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - Produktfragen sammeln und an den Orchestrator geben; unterdessen läuft der nächste Eintrag ohne offene Fragen.
 - Retro-Lehren stehen nur in `docs/retros/`; Regeländerungen gehen gesammelt an den Orchestrator.
 - Angehalten wird nur bei Änderungen an `.claude/` oder `.github/`, bei echter Blockade oder wenn das Backlog nur noch offene Produktfragen enthält.
-- Orchestrator und Task Manager machen nach jedem Auftrag `/compact`; Worker machen nach jedem Task `/clear` und lesen danach ihre Rolle aus `AGENTS-SETUP.md` neu. Maximal 2 Writer + 1 Reviewer.
+- Orchestrator und Task Manager machen nach jedem Auftrag `/compact`; Worker machen nach jedem Task `/clear` und lesen danach ihre Rolle aus `AGENTS-SETUP.md` neu. Bis zu 4 Writer gleichzeitig. Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert.
 
 ## Stolperfallen
 
