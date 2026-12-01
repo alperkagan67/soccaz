@@ -1,4 +1,5 @@
 import { eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { db } from "@/db";
 import { matches } from "@/db/schema";
 import { tournamentMatches } from "@/db/schema-league";
@@ -12,6 +13,9 @@ import { DomainError } from "./teams";
 
 /** true, wenn der Bereich für die aktuelle Person gesperrt ist: Betriebsart an und kein Plattform-Admin. */
 export async function bereichGesperrt(): Promise<boolean> {
+  // ZUERST auf die Anfrage warten: beim Build ist TURNIER_ONLY nicht gesetzt. Ohne das rendert der Build die Seite hinter der Sperre vor, zur Laufzeit kommt "Kommt bald", und die Wiederaufnahme
+  // passt nicht ("Expected the resume to render ...": je Aufruf eine Fehlerzeile und ein Sentry-Ereignis).
+  await connection();
   if (!turnierOnlyOn()) return false;
   return !isPlatformAdmin(await getCurrentUser());
 }
