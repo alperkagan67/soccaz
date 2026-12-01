@@ -89,7 +89,7 @@ function HallenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) 
         <legend className="label">Halle in {stadt}</legend>
         {!a.free && hallen.length > 0 && (
           <p className="text-sm" data-testid="halle-nicht-kostenlos">
-            Mit einer Halle aus der Liste ist das Turnier nicht kostenlos: Es gilt ihr Preis.
+            Mit einer Halle aus der Liste ist das Turnier nicht kostenlos: Es gilt ihr Preis. Die Hallenkosten teilen sich alle Spieler; den Betrag siehst du im nächsten Schritt und in der Zusammenfassung.
           </p>
         )}
         {hallen.length === 0 && (
@@ -183,7 +183,7 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
         <input type="time" step={900} className={FIELD_CONTROL} {...p.feld("uhrzeit")} />
       </Field>
       <p className="text-sm text-muted" data-testid="zeit-zwischenstand">
-        Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt, und die Halle ist damit nicht gebucht. Bitte kläre die Zeit mit der Halle.
+        Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt, und die Halle ist damit nicht gebucht. Bitte kläre die Zeit mit der Halle, bevor du das Turnier anlegst.
       </p>
     </>
   );
