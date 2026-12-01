@@ -96,6 +96,7 @@ sh scripts/staging-compose.sh exec -T db psql -U socaz -d socaz -c "select key, 
 Erwartet: `INSERT 0 1`, dann eine Zeile `environment | "staging"`. **Auf Produktion wird diese Marke nie gesetzt**; dort muss die zweite Abfrage **0 Zeilen** liefern (Prüfpunkt im Go-live).
 
 ## 3b. PFLICHT: alle Geheimnisse je Server NEU erzeugen
+**UNGETESTET (auf keinem Server ausgeführt).**
 Gilt für **Staging und socaz.de**. Jeder Wert wird **neu für diesen Server** erzeugt, **nie** aus der lokalen `.env.local` oder einer Entwicklungsvorlage übernommen und **nie** von Staging nach socaz.de kopiert. Werte stehen nur in der `.env` des Servers (und im Passwortspeicher des Nutzers).
 | Name | Woher (je Umgebung ein eigener Wert) |
 |---|---|
@@ -116,6 +117,7 @@ for n in POSTGRES_PASSWORD AUTH_SECRET JOB_SECRET AUTH_GOOGLE_SECRET AUTH_APPLE_
 Erwartet: je Name **verschiedene** Kurzzeichen auf Staging und socaz.de. `e3b0c442` heißt: die Zeile fehlt (bei den Pflichtwerten **STOPP**). Eine Zeile `NAME=` ohne Wert erkennt diese Prüfung nicht: beim Eintragen darauf achten.
 
 ## 3c. PFLICHT: `TURNIER_ONLY=1` auf Staging UND socaz.de
+**UNGETESTET (auf keinem Server ausgeführt).**
 **Vor dem Start** (in `~/soccaz`):
 ```
 grep -c "^TURNIER_ONLY=1" .env
@@ -166,6 +168,8 @@ docker compose exec -T db psql -U socaz -d socaz -c "select key, value from sett
 Erwartet: **keine Zeilen** (Standard AUS) oder beide mit `false`. Steht dort `true`: **STOPP**, im Admin-Bereich ausschalten und melden. Einschalten nur nach ausdrücklicher Entscheidung nach dem 12.12.
 
 ## 5. Smoke-Test (Gesundheit und Hauptseiten)
+**Wo:** ALLE Smoke-Aufrufe (`smoke.mjs`, `smoke-turnier-only.mjs`, auch gegen Staging, auch nach Update, Rollback oder Neustart) laufen **auf dem eigenen Rechner im Projektordner**, nicht in der SSH-Sitzung: der Server hat kein Node.
+
 ```
 node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus
 ```
@@ -365,7 +369,7 @@ Erwartet: die neueste Datei ist **jünger als 26 Stunden**; das Skript meldet di
 
 ### 12.5 Updates, Neustart, Protokolle
 - **Neustart-Verhalten:** Alle Dienste laufen mit `restart: unless-stopped`, Docker startet beim Hochfahren selbst. **Probe einmal vor dem Go-live** (Generalprobe Di 1.12. abends): `sudo reboot`, nach 2 Minuten `docker compose ps` (alle `running`, `migrate` beendet), Smoke-Test (Schritt 5). Erwartet: alles grün ohne Eingriff.
-- **System-Updates:** Sicherheitsupdates laufen automatisch (`unattended-upgrades`), ein Neustart nie von selbst. **Kernel-Updates** werden mit einem **geplanten Neustart** wirksam: den letzten Neustart **Mo 7.12.** einplanen, in der Turnierwoche (7. bis 13.12.) **keine Neustarts außer bei Störung**.
+- **System-Updates:** Sicherheitsupdates laufen automatisch (`unattended-upgrades`), ein Neustart nie von selbst. **Kernel-Updates** werden mit einem **geplanten Neustart** wirksam: den letzten Neustart **Mo 7.12.** einplanen, danach **bis 13.12. keine Neustarts außer bei Störung**.
 - **App-Update:** Abschnitt 9; vorher Server-Snapshot (Console) und eine Sicherung (`docker compose exec backup sh /backup-loop.sh once`).
 - **Protokolle:** `docker compose logs --tail 200 app`; live `docker compose logs -f --since 10m app`. Die Größe ist begrenzt (Schritt 1f: je 3 Dateien à 10 MB). **Platte prüfen:** `df -h /` (Warnung ab 80 %), `docker system df`. Fehler und Erreichbarkeit: `SENTRY_DSN` und optional Uptime Kuma (`BETRIEB.md`, Überwachung).
 
@@ -388,6 +392,7 @@ Hetzner, Staging und Server bedient **der Nutzer**; hier steht nur die Vorbereit
 - **Ausnahme nur bei Störung** (Seite nicht nutzbar): **der Nutzer entscheidet**, vorher Sicherung (13.2).
 
 ### 13.1a NUTZERENTSCHEID (noch OFFEN): automatische Updates und Neustarts vom 10.12. bis 13.12. pausieren
+**UNGETESTET (auf keinem Server ausgeführt).** Gilt für `apt-get` und `systemctl` samt „Erwartet“.
 Dafür spricht: ein automatisches Update (z. B. von Docker) kann mitten im Turnier die Container neu starten. Dagegen: vier Tage keine automatischen Sicherheitsupdates. **Nur ausführen, wenn der Nutzer das entschieden hat** (ohne Entscheid bleibt alles, wie es ist).
 
 **Vorher, bis Mo 7.12.** (einmal aktualisieren und prüfen; ein dabei nötiger Neustart ist der letzte geplante aus Abschnitt 12.5):
@@ -415,6 +420,7 @@ systemctl is-active apt-daily.timer apt-daily-upgrade.timer
 Erwartet: zweimal `active`.
 
 ### 13.2 PFLICHT am 12.12.: Datensicherung VOR dem Anstoß (spätestens 1 Stunde vorher)
+**UNGETESTET (auf keinem Server ausgeführt).** Nur die Inhaltsprüfung der Sicherung wurde lokal in einem Wegwerf-Container probiert.
 ```
 cd ~/soccaz && docker compose exec backup sh /backup-loop.sh once
 ```
@@ -432,6 +438,7 @@ Erwartet: der Dateiname, dann `1` (von eben) und `1` (Dump vollständig). Sonst 
 Erwartet: `[offsite] ok <Zeit>`. Zusätzlich in der Hetzner-Konsole einen **Snapshot** anlegen. Schlägt etwas fehl: **vor dem Anstoß** melden. Die Wiederherstellungsprobe (12.4) muss **vorher** schon einmal gelungen sein.
 
 ### 13.3 Fehlerüberwachung AN (bis Mi 9.12.)
+**UNGETESTET (auf keinem Server ausgeführt).**
 **PAUSE: erst einschalten, wenn der Nutzer den Datenschutz-Punkt entschieden hat.** Unerwartete Datenbankfehler enthalten in der Fehlermeldung die Abfrage **samt Werten** (Bibliothek `drizzle-orm`); `src/instrumentation.ts` gibt sie ungefiltert an Sentry und ins Containerprotokoll weiter (ins Protokoll auch **ohne** Sentry).
 1. Sentry-Konto und Projekt je Umgebung anlegen (Nutzer; Region und Vertrag zur Auftragsverarbeitung sind Nutzer-/Anwaltsfragen).
 2. `SENTRY_DSN` in die `.env`, dann `docker compose up -d`. **Staging: immer `sh scripts/staging-compose.sh` statt `docker compose`** (sonst startet die Seite ohne Zugangsschutz, noindex und Banner), auch bei den Prüfbefehlen hier und in Schritt 3. Prüfen ohne den Wert zu zeigen:
