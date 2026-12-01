@@ -97,6 +97,13 @@ export async function releaseCover(payerId: string, matchId: string, now: Date =
       .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.coveredByUserId, payerId)))
       .returning({ userId: matchParticipants.userId });
     if (released.length === 0) throw new DomainError("Du übernimmst in diesem Spiel keinen Anteil.");
+    // Der Platz hatte keine eigene Karte und war nur durch die Übernahme bereit: wieder unbereit, und die Bestätigung seines Teams gilt nicht mehr (nie ein bestätigtes Spiel mit ungedecktem Platz)
+    const [target] = await tx.select({ teamId: matchParticipants.teamId, cardStatus: matchParticipants.cardStatus }).from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, released[0].userId)));
+    if (target && target.cardStatus !== "card_ready") {
+      await tx.update(matchParticipants).set({ readyAt: null }).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, released[0].userId)));
+      if (target.teamId === match.homeTeamId) await tx.update(matches).set({ homeFinalAt: null }).where(eq(matches.id, matchId));
+      if (target.teamId === match.awayTeamId) await tx.update(matches).set({ awayFinalAt: null }).where(eq(matches.id, matchId));
+    }
     await audit(payerId, "cover.released", "match", matchId, { after: { targetUserId: released[0].userId } }, tx);
     return released[0].userId; // der Platz, dessen Übernahme wirklich zurückgenommen wurde (nie ein Wert vom Client)
   });

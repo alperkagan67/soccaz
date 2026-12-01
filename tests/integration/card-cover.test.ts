@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { auditLog, matchParticipants, matches, notifications, paymentCharges, paymentProfiles, paymentRefunds, stripeEvents } from "@/db/schema";
 import { ledgerEntries, receipts } from "@/db/schema-finance";
 import { trialBalance } from "@/server/ledger";
-import { getAuthorizationSecret, listOpenAuthorizations } from "@/server/payments/authorize";
+import { getAuthorizationSecret, hasOpenAuthorization, listOpenAuthorizations } from "@/server/payments/authorize";
 import { getCardDisplays, getTeamCardsReady } from "@/server/payments/card-status";
 import { retryChargesInWindow } from "@/server/payments/charge-retry";
 import { runCharges } from "@/server/payments/charge-run";
@@ -15,7 +15,7 @@ import { requestMatchCancel } from "@/server/payments/refund";
 import { handleStripeWebhook } from "@/server/payments/webhook";
 import { setSetting } from "@/server/settings";
 import { COVER_MANDATE_KEY } from "@/lib/cover";
-import { leaveLobby, removeParticipant, unassignParticipant } from "@/server/lobby";
+import { finalConfirm, leaveLobby, removeParticipant, setReady, unassignParticipant } from "@/server/lobby";
 import { rotateAttempt } from "@/server/payments/charge-retry";
 import { failSubstitute } from "@/server/payments/substitute-fail";
 import { runSubstitutes } from "@/server/payments/substitute";
@@ -137,6 +137,9 @@ describe("Uebernahme eintragen und zuruecknehmen", () => {
     expect(s).toMatchObject({ coveredByUserId: null, coverMandateText: null, coverAcceptedAt: null });
     expect(await auditCount("cover.released", g.match.id)).toBe(1);
     await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    // das Zurücknehmen hat den Platz unbereit gemacht und die Bestätigungen aufgehoben: wieder bereit und bestätigt
+    await db.update(matchParticipants).set({ readyAt: new Date() }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.a.id)));
+    await db.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date() }).where(eq(matches.id, g.match.id));
     provider.setChargeOutcome(g.away.id, "declined"); // ein anderer Spieler scheitert: das Spiel ist NICHT abgerechnet, aber die Zeilen stehen
     await runCharges(g.match.id);
     expect((await rowsOf(g)).length).toBe(10);
@@ -467,5 +470,54 @@ describe("R-T176: Ersatz beendet die Uebernahme, rotateAttempt direkt, mergeTeam
   it("mergeTeams: Teilnahmen eines Spiels koennen nicht doppelt auf beiden Teams stehen (Primaerschluessel), der 'clash'-Zweig ist unerreichbar; die Loeschregel steht trotzdem dort", async () => {
     const g = await game();
     await expect(db.insert(matchParticipants).values({ matchId: g.match.id, userId: g.b.id, teamId: g.match.awayTeamId })).rejects.toThrow();
+  });
+});
+
+describe("Anteil übernehmen ist keine Sackgasse (Backlog 103, AC-13)", () => {
+  /** Spiel vor der Bestätigung: alle bereit außer a (ohne Karte). */
+  async function vorBestaetigung() {
+    const g = await game();
+    await db.update(matches).set({ homeFinalAt: null, awayFinalAt: null, finalShareCents: null, status: "lobby" }).where(eq(matches.id, g.match.id));
+    await db.update(matchParticipants).set({ readyAt: new Date() }).where(eq(matchParticipants.matchId, g.match.id));
+    await db.update(matchParticipants).set({ readyAt: null }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.a.id)));
+    return g;
+  }
+  it("ohne Übernahme: Bereit ohne Karte wird abgewiesen; mit gültiger Übernahme geht es, und der Captain kann bestätigen", async () => {
+    const g = await vorBestaetigung();
+    await expect(setReady(g.a.id, g.match.id, true)).rejects.toThrow(/Karte/);
+    await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    await setReady(g.a.id, g.match.id, true);
+    expect((await seatOf(g, g.a)).readyAt).not.toBeNull();
+    await finalConfirm(g.adminA.id, g.match.id);
+    await finalConfirm(g.adminB.id, g.match.id);
+    const m = (await db.select().from(matches).where(eq(matches.id, g.match.id)))[0];
+    expect(m.homeFinalAt).not.toBeNull();
+    expect(m.awayFinalAt).not.toBeNull();
+  });
+  it("ohne Übernahme kann der Captain nicht bestätigen, wenn der Platz ohne Karte nur 'bereit' steht", async () => {
+    const g = await vorBestaetigung();
+    await db.update(matchParticipants).set({ readyAt: new Date() }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.a.id)));
+    await expect(finalConfirm(g.adminA.id, g.match.id)).rejects.toThrow();
+  });
+  it("Zurücknehmen der Übernahme macht den Platz wieder unbereit und hebt die Bestätigung des Teams auf", async () => {
+    const g = await vorBestaetigung();
+    await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    await setReady(g.a.id, g.match.id, true);
+    await finalConfirm(g.adminA.id, g.match.id);
+    await releaseCover(g.b.id, g.match.id);
+    expect((await seatOf(g, g.a)).readyAt).toBeNull();
+    expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].homeFinalAt).toBeNull();
+  });
+});
+
+describe("Freigabe für einen übernommenen Anteil (AC-7)", () => {
+  it("nur der Zahler hat eine offene Freigabe; der übernommene Platz und Dritte nicht", async () => {
+    const g = await game({ hoursAhead: 20 });
+    await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    provider.setChargeOutcome(g.b.id, "requires_action");
+    await runCharges(g.match.id);
+    expect(await hasOpenAuthorization(g.b.id, g.match.id)).toBe(true);
+    expect(await hasOpenAuthorization(g.a.id, g.match.id)).toBe(false);
+    expect(await hasOpenAuthorization(g.away.id, g.match.id)).toBe(false);
   });
 });
