@@ -176,6 +176,32 @@ Die Stufe ist ein **Chip** mit Wort und Rahmen (`rim`) in der Stufenfarbe; sie s
 - Abstände aus der vorhandenen 4er-Skala `--space-*`; Blockabstand mindestens 16 px (Handy) und 24 px (Desktop). Touch-Ziele 44 px bleiben.
 - Radien: Feld 10 px, Karte 16 px.
 
+### Schritt für Schritt (Regel R1, ENTWURF)
+
+Grundlage: Vertrag 013 Version 3, Abschnitt 4 (Baustein `Assistent`). Begründung und offene Entscheidungen: `docs/design/richtung-entwurf.md`. Diese Regeln gelten für die Anordnung, die Farben kommen aus den Tokens der jeweils umgesetzten Richtung.
+
+**Die Ein-Gedanke-Regel.** Ein Ablauf mit mehr als einer Entscheidung ist ein `Assistent`: je Bildschirm eine Frage mit höchstens drei Eingaben. Was das System weiß oder berechnen kann, wird nicht abgefragt, sondern vorbelegt und änderbar angezeigt.
+
+**Ausgenommen:** eine einzelne Handlung, Filter und Suche, Bestätigung von Unumkehrbarem (dafür `ConfirmDialog`).
+
+**Aufbau eines Schritts** (zuerst für 390 px entworfen, Seitenbreite schmal 720 px):
+
+1. Name des Ablaufs (klein, `muted`).
+2. Fortschritt als Text „Schritt n von m“ und als Liste; erledigt = Häkchen, aktuell = fett, offen = Zahl, jeder Zustand zusätzlich als Wort für Screenreader. Am Handy ist nur der aktuelle Schritttitel sichtbar.
+3. Überschrift des Schritts (die Frage), optional ein Satz Erklärung.
+4. Die Felder, untereinander, jedes mit Beschriftung; Fehler am Feld.
+5. Knopfzeile: „Zurück“ ruhig, „Weiter“ als **einzige** Hauptaktion in der Leuchtfarbe, beide mindestens 44 px.
+
+**Abschluss.** Der letzte Schritt ist eine Zusammenfassung; jede Angabe lässt sich von dort ändern. Der Knopf benennt die Wirkung („Turnier anlegen“, nicht „Fertig“). Danach folgt genau ein nächster Schritt (zum Beispiel „Link teilen“).
+
+**Zustände.** Bis der Baustein im Browser aktiv ist, sind Felder und Knöpfe gesperrt. Ein Serverfehler springt zum Schritt mit dem betroffenen Feld. Eingaben bleiben beim Neuladen erhalten (nur in der Browser-Sitzung); sensible Werte werden nie gespeichert.
+
+**Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts.
+
+**Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wo“: „Zwischenstand: Freie Plätze werden noch nicht geprüft. Kläre den Termin mit der Halle.“
+
+**Heute noch nicht im Baustein** (`src/components/ui/Assistent.tsx`): bedingte Schritte, Vorbelegung aus Serverdaten zwischen Schritten, „Ändern“ aus der Zusammenfassung, Zurück-Taste des Browsers als Schritt zurück.
+
 ## Bestand bis M2c: Richtung E „Trikot“ (wird mit M2c ersetzt)
 
 > Dieser Abschnitt beschreibt, was heute in `src/app/globals.css` steht. Neutrale Töne und Orange werden durch Richtung F ersetzt; **Teamfarben, Lobby-Feld, Ausnahmen von AC-14, Status, Fokus und Abstände bleiben** (siehe Vertrag 013 Version 3, Abschnitt 2).
