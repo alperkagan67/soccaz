@@ -58,6 +58,7 @@ describe("Schritt Öffnungszeiten (Pflicht)", () => {
     expect(out).toContain('data-testid="error-zeiten"');
     expect(out).toContain("Montag geöffnet");
     expect(out).toContain('type="time"');
+    expect(out.match(/<fieldset[^>]*>\s*<legend class="sr-only">/g)).toHaveLength(7); // je Wochentag eine Gruppe mit Legende (Von und Bis werden nicht siebenmal gleich vorgelesen)
   });
 });
 

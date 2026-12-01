@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { alsAnzeige, alsUhrzeit, parseOeffnungszeiten, parseSperre } from "@/lib/halle-kalender";
+import { alsAnzeige, alsSperrzeit, alsUhrzeit, parseOeffnungszeiten, parseSperre } from "@/lib/halle-kalender";
 
 const form = (werte: Record<string, string>) => ({ get: (n: string) => (n in werte ? werte[n] : null) });
 
@@ -36,6 +36,10 @@ describe("parseSperre", () => {
 });
 
 describe("Anzeige", () => {
+  it("Sperrzeit mit Jahr, Berliner Zeit (Winterzeit +1 Stunde)", () => {
+    expect(alsSperrzeit(new Date("2030-01-10T09:00:00Z"))).toMatch(/10\.01\.2030, 10:00 Uhr$/);
+    expect(alsSperrzeit(new Date("2030-07-10T09:00:00Z"))).toMatch(/10\.07\.2030, 11:00 Uhr$/);
+  });
   it("Uhrzeit und 24:00", () => {
     expect(alsUhrzeit(1020)).toBe("17:00");
     expect(alsAnzeige(1440)).toBe("24:00");

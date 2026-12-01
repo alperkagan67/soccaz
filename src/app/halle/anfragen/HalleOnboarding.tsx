@@ -133,7 +133,8 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
             </p>
           )}
           {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <div key={n} className="space-y-2 rounded-[10px] border border-line p-3">
+            <fieldset key={n} className="space-y-2 rounded-[10px] border border-line p-3" data-testid={`tag-${n}`}>
+              <legend className="sr-only">{WOCHENTAGE[n - 1]}</legend>
               <label className="flex min-h-[var(--tap)] cursor-pointer items-center gap-3">
                 <input type="checkbox" className="h-5 w-5 ui-focus" name={`open-${n}`} checked={p.werte[`open-${n}`] === "on"} onChange={(e) => { p.setze(`open-${n}`, e.target.checked ? "on" : ""); if (e.target.checked) { if (!p.werte[`von-${n}`]) p.setze(`von-${n}`, STANDARD_VON); if (!p.werte[`bis-${n}`]) p.setze(`bis-${n}`, STANDARD_BIS); } }} />
                 <span className="text-base font-semibold">{WOCHENTAGE[n - 1]} geöffnet</span>
@@ -146,7 +147,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
                   <input className={FIELD_CONTROL} type="time" step={900} {...p.feld(`bis-${n}`)} />
                 </Field>
               </div>
-            </div>
+            </fieldset>
           ))}
         </>
       ),

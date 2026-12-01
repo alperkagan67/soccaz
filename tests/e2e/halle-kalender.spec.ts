@@ -50,7 +50,9 @@ test("Öffnungszeiten und Sperrzeiten pflegen, Aufforderung bei Zeiten auf Anfra
   await expect(page.locator(`#von-${v.id}-1`)).toHaveValue("17:00");
   await page.goto("/halle");
   await expect(page.getByTestId("zeiten-aufforderung")).toHaveCount(0);
-  await page.goto("/halle/kalender");
+  await clickReady(page.getByTestId("kalender-link")); // die Seite ist von /halle aus auch ohne Aufforderung erreichbar
+  await expect(page).toHaveURL(/\/halle\/kalender/);
+  await expect(page.getByRole("group", { name: "Montag" })).toBeVisible();
   await page.waitForLoadState("networkidle");
 
   // Sperrzeit eintragen, sehen, entfernen

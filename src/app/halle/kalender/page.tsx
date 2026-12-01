@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { alsUhrzeit, WOCHENTAGE, STANDARD_BIS, STANDARD_VON } from "@/lib/halle-kalender";
-import { formatDateTime } from "@/lib/time";
+import { alsSperrzeit, alsUhrzeit, WOCHENTAGE, STANDARD_BIS, STANDARD_VON } from "@/lib/halle-kalender";
 import { addClosureAction, removeClosureAction, saveOpeningHoursAction } from "@/server/venue-calendar-actions";
 import { meineHallenKalender, venueCalendar } from "@/server/venue-calendar";
 import { requireVenueManager } from "@/server/venue-session";
@@ -61,7 +60,7 @@ export default async function KalenderPage() {
               ) : (
                 <ul className="space-y-2" data-testid="sperren">
                   {k.closures.map((c) => {
-                    const label = `${formatDateTime(c.startsAt)} bis ${formatDateTime(c.endsAt)} Uhr`;
+                    const label = `${alsSperrzeit(c.startsAt)} bis ${alsSperrzeit(c.endsAt)}`;
                     return (
                       <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] border border-line px-3 py-2">
                         <span>{label}</span>

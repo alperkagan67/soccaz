@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run } from "./helpers";
+import { clickReady } from "./flows";
 import { query, seedAdmin, userIdByEmail } from "./helpers-db";
 
 // 013 v3 M2d (AC-25, AC-26, AC-31): Hallen-Onboarding Schritt für Schritt auf /halle/anfragen. Nur CI (Shard in tests/e2e-shards.json); lokal nicht gelaufen, dies ist der erste
@@ -99,11 +100,11 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     // Schritt 3: Öffnungszeiten (Pflicht): ohne Tag ein Fehler, dann Montag
     await schritt(page, 3);
     expect(await axeViolations(page), "Schritt 3").toEqual([]);
-    await weiter(page).click();
+    await clickReady(weiter(page));
     await expect(page.getByTestId("error-zeiten")).toBeVisible();
     await schritt(page, 3);
     await form(page).getByLabel("Montag geöffnet").check();
-    await weiter(page).click();
+    await clickReady(weiter(page));
 
     // Schritt 4: Hallenmiete je Termin (Eingabe mit Komma)
     await schritt(page, 4);
@@ -127,14 +128,14 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     await zurueck(page).click();
     await zurueck(page).click();
     await zurueck(page).click();
-    await zurueck(page).click();
+    await clickReady(zurueck(page));
     await expect(form(page).getByLabel(/Name der Halle/)).toHaveValue(hall(n));
     await expect(form(page).getByLabel(/^Kontakt/)).toHaveValue(""); // Kontakt wird nicht aus dem Entwurf wiederhergestellt
     await form(page).getByLabel(/^Kontakt/).fill(contact());
     await weiter(page).click();
     await weiter(page).click();
     await weiter(page).click();
-    await weiter(page).click();
+    await clickReady(weiter(page));
 
     // Zusammenfassung zeigt die Angaben und keinen Hinweis mehr; Abschluss ohne Zustimmung: Fehler am Feld, auch per Enter
     await expect(page.getByTestId("onboarding-summary")).toContainText(hall(n));
@@ -180,7 +181,7 @@ test("Tastatur: Enter im letzten Schritt ohne Zustimmung zeigt den Feldfehler, n
   await form(page).getByLabel(/Anzahl Plätze/).fill("2");
   await form(page).getByLabel(/Anzahl Plätze/).press("Enter");
   await form(page).getByLabel("Montag geöffnet").check();
-  await weiter(page).click();
+  await clickReady(weiter(page));
   await form(page).getByLabel(/60 Minuten/).fill("30");
   await form(page).getByLabel(/90 Minuten/).fill("45");
   await form(page).getByLabel(/90 Minuten/).press("Enter");
@@ -234,7 +235,7 @@ test("Erneute Anfrage: Vorbelegung aus der abgelehnten Halle (ohne Kontakt), eig
   await weiter(page).click();
   await expect(form(page).getByLabel("Dienstag geöffnet")).toBeChecked(); // Vorbelegung der Öffnungszeiten aus der abgelehnten Halle
   await expect(form(page).locator('input[name="von-2"]')).toHaveValue("18:00");
-  await weiter(page).click();
+  await clickReady(weiter(page));
   await expect(form(page).getByLabel(/60 Minuten/)).toHaveValue("42,00");
   await expect(form(page).getByLabel(/90 Minuten/)).toHaveValue("60,00");
   await weiter(page).click();

@@ -14,7 +14,8 @@ export function OeffnungszeitenForm({ action, tage, uid }: { action: Aktion; tag
     <Form action={action} submitLabel="Öffnungszeiten speichern" keepOnSuccess successText="Gespeichert.">
       <div className="space-y-3">
         {tage.map((t) => (
-          <div key={t.weekday} className="space-y-2 rounded-[10px] border border-line p-3">
+          <fieldset key={t.weekday} className="space-y-2 rounded-[10px] border border-line p-3" data-testid={`tag-${t.weekday}`}>
+            <legend className="sr-only">{WOCHENTAGE[t.weekday - 1]}</legend>
             <label className="flex min-h-[var(--tap)] cursor-pointer items-center gap-3">
               <input type="checkbox" name={`open-${t.weekday}`} defaultChecked={t.offen} id={`open-${uid}-${t.weekday}`} className="h-5 w-5" />
               <span className="text-base font-semibold">{WOCHENTAGE[t.weekday - 1]} geöffnet</span>
@@ -27,7 +28,7 @@ export function OeffnungszeitenForm({ action, tage, uid }: { action: Aktion; tag
                 <input id={`bis-${uid}-${t.weekday}`} type="time" step={900} defaultValue={t.bis} className={FIELD_CONTROL} />
               </Field>
             </div>
-          </div>
+          </fieldset>
         ))}
       </div>
     </Form>

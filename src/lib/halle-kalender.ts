@@ -12,6 +12,10 @@ type Lesen = { get(name: string): FormDataEntryValue | null };
 
 const text = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim() : "");
 
+/** Sperrzeit für Anzeige und Rückfrage MIT Jahr: "Mo., 21.12.2026, 21:04 Uhr" (Berliner Zeit). */
+export const alsSperrzeit = (d: Date): string =>
+  `${d.toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr`;
+
 export const alsUhrzeit = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 /** Für die Anzeige: 1440 heißt 24:00 Uhr. */
 export const alsAnzeige = (min: number) => (min >= 1440 ? "24:00" : alsUhrzeit(min));
