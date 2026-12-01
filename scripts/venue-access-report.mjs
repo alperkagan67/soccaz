@@ -2,6 +2,7 @@
 // Zeigt, welche Hallen mit bisherigem Betreiber nach der Datenübernahme (Migration 0049) KEINEN aktiven Zugang haben (verwaist, anonymisiert, Admin-Konto) und wie viele offene
 // Hallenanfragen betroffen sind. Es wird nichts geschrieben (READ ONLY) und nie eine E-Mail-Adresse ausgegeben. Vor dem Rollout ausführen (Datenbank aus DATABASE_URL), nach der
 // Migration erneut: dann zeigt die Liste die Hallen, die Admin 1 neu einlädt. Logik und Test: scripts/lib/venue-access-report.mjs, tests/integration/venue-access-report.test.ts.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import pg from "pg";
 import { formatReport, venueAccessReport } from "./lib/venue-access-report.mjs";
 

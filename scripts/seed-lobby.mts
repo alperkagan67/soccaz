@@ -1,5 +1,7 @@
 // Füllt eine Lobby zum Ausprobieren (nur lokal): pro Team bis zu 5 Spieler, alle bereit und mit bezahltem Anteil.
 // Aufruf: npx tsx --env-file=.env.local scripts/seed-lobby.mts [matchId]    (ohne Angabe: die neueste offene Lobby)
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import pg from "pg";
 import { setReady } from "../src/server/lobby";
 import { assertSeedAllowed } from "./lib/seed-guard";
@@ -8,7 +10,7 @@ import { assertSeedAllowed } from "./lib/seed-guard";
 try {
   assertSeedAllowed({ nodeEnv: process.env.NODE_ENV, databaseUrl: process.env.DATABASE_URL });
 } catch (e) {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(sichereFehlerzeile(e));
   process.exit(1);
 }
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });

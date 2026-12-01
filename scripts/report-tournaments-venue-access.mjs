@@ -1,6 +1,7 @@
 // Altbestand-Bericht (012 M5-7a, Plan 19.9 Punkt 2): Turniere mit Halle, deren Halle inzwischen einen AKTIVEN Betreiber-Zugang hat, getrennt nach Status.
 // Nur lesend, keine Personendaten (Anzahl, Turnier-ID, Status, Halle-ID). Aufruf: node --env-file=.env.local scripts/report-tournaments-venue-access.mjs
 // Vor M5-7b sind das Turniere, die sich nicht fixieren lassen (Status registration) oder deren Snapshot keine Zusage verlangt (Status payment/running, Luecke G24-012b).
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import pg from "pg";
 
 const url = process.env.DATABASE_URL;
