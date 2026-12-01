@@ -676,7 +676,7 @@ describe("Turnier im Kartenmodell: Ergebnisrechte des Veranstalters", () => {
     expect((await bracketRows(t.id)).find((r) => r.id === m.id)!.scoreA).toBeNull();
     expect((await db.select().from(matches).where(eq(matches.id, m.matchId!)))[0].status).not.toBe("played");
     await expect(confirmResult(o.id, m.matchId!)).rejects.toThrow(/andere Team/);
-    await expect(decideResult(o.id, m.matchId!, 5, 0, "in eigener Sache")).rejects.toThrow(/entscheiden/);
+    await expect(decideResult(o.id, m.matchId!, 5, 0, "in eigener Sache")).rejects.toThrow(/Dein Team spielt in diesem Spiel/);
     await confirmResult(captains.get(m.teamB!)!.id, m.matchId!);
     expect((await bracketRows(t.id)).find((r) => r.id === m.id)).toMatchObject({ scoreA: 5, scoreB: 0 });
   });
@@ -688,8 +688,8 @@ describe("Turnier im Kartenmodell: Ergebnisrechte des Veranstalters", () => {
       const [mine, other] = await openSemis(t.id);
       if (via === "Teammitglied") await db.insert(teamMembers).values({ teamId: mine.teamA!, userId: o.id, role: "player" });
       else await db.insert(tournamentPlayers).values({ tournamentId: t.id, teamId: mine.teamA!, userId: o.id });
-      await expect(submitResult(o.id, mine.matchId!, 2, 1)).rejects.toThrow(/Team-Admins/);
-      await expect(decideResult(o.id, mine.matchId!, 2, 1, "in eigener Sache")).rejects.toThrow(/entscheiden/);
+      await expect(submitResult(o.id, mine.matchId!, 2, 1)).rejects.toThrow(/Dein Team spielt in diesem Spiel/);
+      await expect(decideResult(o.id, mine.matchId!, 2, 1, "in eigener Sache")).rejects.toThrow(/Dein Team spielt in diesem Spiel/);
       expect(await scoreOf(mine.id)).toBeNull();
       expect((await db.select().from(matches).where(eq(matches.id, mine.matchId!)))[0].status).not.toBe("played");
       await submitResult(o.id, other.matchId!, 2, 1);
