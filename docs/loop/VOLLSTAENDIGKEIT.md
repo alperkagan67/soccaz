@@ -13,13 +13,25 @@
 | Frist | Was |
 |---|---|
 | Do 3.12. | Pakete A bis D gemergt |
-| Fr 4.12. | Notaus-Seite gemergt (`docs/design/notaus.md`) |
+| Fr 4.12. | Notaus-Seite, Log-Fix und Backup-Fix gemergt |
 | Sa 5.12. | Go-live |
 | Mo 7.12. | Referenzbilder |
 | ab Do 10.12. | Freeze bis nach dem Turnier |
 | Sa 12.12. | Turnier |
 
-Pakete und Referenzbilder sind **in keiner Datei im Repository beschrieben**: den Stand nur aus PRs ablesen. Ist unklar, welcher PR zu welchem Paket gehört: „Zuordnung unklar“ schreiben, **nicht raten**. Ändert der Nutzer eine Frist, gilt seine Angabe.
+### Zuordnung der Pakete (Stand 1.12., Quelle: Auftrag Orchestrator; es gibt keine Plandatei)
+| Paket | Inhalt | PR | Frist |
+|---|---|---|---|
+| A | Startseite im Turnier-only- und Gratis-Betrieb | folgt | 3.12. |
+| B | Turnierseite ohne Team: zwei Wege | #427 | 3.12. |
+| C | nach dem Teambeitritt Knopf zum Turnier-Kader | folgt | 3.12. |
+| D | Captain-Anleitung; Runbook | #425; #426 | 3.12. |
+| Notaus | `docs/design/notaus.md` | folgt | 4.12. |
+| Log-Fix | Fehlerprotokolle | folgt | 4.12. |
+| Backup-Fix | Sicherung meldet Fehlschlag | folgt | 4.12. |
+| Referenzbilder | gehören zum Umbau, keine Datei: als **OFFEN** ausweisen, bis ein PR oder der Nutzer sie belegt | – | 7.12. |
+
+„folgt“ = PR-Nummer noch unbekannt: in `gh pr list` suchen; ist die Zuordnung unklar: „Zuordnung unklar“ schreiben, **nicht raten**. Ändert der Nutzer eine Frist, gilt seine Angabe.
 
 ## Quellen und Befehle
 Zuerst immer:
