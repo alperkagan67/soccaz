@@ -5,6 +5,8 @@
 //   npx tsx --env-file=.env.local scripts/seed-tournament.mts pay [turnierId] [unbezahlt=2]
 //     in der Zahlungsphase: alle Demo-Spieler zahlen ihren Anteil, bis auf die letzten `unbezahlt` Spieler
 // Ohne Turnier-ID gilt das neueste Turnier.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "../src/db";
 import { paymentProfiles, teamMembers, users } from "../src/db/schema";
@@ -17,7 +19,7 @@ import { assertSeedAllowed } from "./lib/seed-guard";
 try {
   assertSeedAllowed({ nodeEnv: process.env.NODE_ENV, databaseUrl: process.env.DATABASE_URL });
 } catch (e) {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(sichereFehlerzeile(e));
   process.exit(1);
 }
 
