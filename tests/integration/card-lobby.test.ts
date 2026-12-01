@@ -266,7 +266,7 @@ describe("Schalter und Rückwärtsverträglichkeit", () => {
 
   it("Altspiel ist auch bei eingeschaltetem Kartenmodell stillgelegt (1c-ii a-1): Bereit und Bestaetigen werden abgewiesen, nichts gebucht", async () => {
     const m = await makeMatch({ legacy: true, hoursAhead: 72 });
-    await expect(setReady(m.adminA.id, m.match.id, true)).rejects.toThrow(/zahle zuerst/); // Bereit braucht weiter die Zahlung, die es nicht mehr gibt
+    await expect(setReady(m.adminA.id, m.match.id, true)).rejects.toThrow(/gerade nicht möglich/); // ein anderer Zahlweg als die Karte existiert nicht
     await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(/alten Zahlungsmodell/);
     expect((await seat(m.match.id, m.adminA.id)).paidCents).toBe(0);
   });
