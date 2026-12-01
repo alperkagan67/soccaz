@@ -237,6 +237,8 @@ Spalten: **P AUS** = Zahlungen AUS (Gratis) | **K AN** = Zahlungen AN + Karte AN
 
 ### Lokale Entwicklung mit Stripe-Testmodus (Kurzfassung)
 
+Der vollständige Abnahmelauf (Befehle, Testkarten, Prüfliste) steht in `docs/design/stripe-testlauf.md`; die Testdaten legt `node --env-file=.env.local scripts/seed-stripe-test.mjs` an (gleicher Schutz wie die anderen Seeds, spricht nicht mit Stripe).
+
 Die Einzelheiten stehen oben; hier die Reihenfolge für Worker-Worktrees. Nur Namen, nie Werte.
 
 1. **Schlüssel (Testmodus, nie Live):** `STRIPE_SECRET_KEY`, `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` und `STRIPE_CARD_WEBHOOK_SECRET` stehen in der `.env.local` des Nutzers. Testschlüssel beginnen mit `sk_test_` bzw. `pk_test_`; ein Live-Schlüssel gehört in keine `.env.local`.
