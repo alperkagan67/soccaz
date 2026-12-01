@@ -13,6 +13,7 @@ import { DeleteAccountForm, ProfileForm } from "./ProfileForm";
 import { PrefsForm } from "./PrefsForm";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { PushToggle } from "./PushToggle";
+import { pushEingerichtet, pushSchluessel } from "@/lib/push-eingerichtet";
 import { CardChange } from "./CardChange";
 
 export const metadata: Metadata = { title: "Einstellungen" };
@@ -76,8 +77,8 @@ export default async function SettingsPage() {
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Benachrichtigungen</h2>
-        <PushToggle vapidPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />
-        <PrefsForm push={prefs.push} email={prefs.email} disabledTypes={prefs.disabledTypes} aus={await zahlungenAus()} />
+        <PushToggle vapidPublicKey={pushSchluessel()} />
+        <PrefsForm push={prefs.push} email={prefs.email} disabledTypes={prefs.disabledTypes} aus={await zahlungenAus()} pushDa={pushEingerichtet()} />
       </section>
 
       <section className="space-y-2">
