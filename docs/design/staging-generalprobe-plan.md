@@ -31,7 +31,7 @@ Stand: 2026-11-24 · Verfasser: worker-2 · Status: **Entwurf**, Auftrag t2q/t2s
 ## 3. Ablauf Gratis-Turnier (Di 1.12.) – auf dem Handy
 Voraussetzung: **Zahlungen AUS**, das Turnier hat Preis 0, `TURNIER_ONLY=1`. Auf keiner Seite darf ein Zahlungswort stehen.
 0. [N] **Einmalig beim Staging-Aufbau: Umgebungsmarke setzen** (Runbook 3a, `settings.environment = "staging"`), sonst verweigert der Seed. [A] prüft: Abfrage zeigt genau eine Zeile.
-1. [N] Veranstalter anlegen (Admin: „Als Turnier-Veranstalter freischalten“), Turnier **ohne Preis** und **ohne Partnerhalle** anlegen (Halle nur als Text unter „Spielort“), Teamlimit 16, **6 Teams**, Termin, Name.
+1. [N] Veranstalter anlegen (Admin: „Als Turnier-Veranstalter freischalten“), Turnier **ohne Preis** und **ohne Partnerhalle** anlegen (Halle nur als Text unter „Spielort“; danach auf der Turnierseite „kostenlos“ prüfen), Teamlimit 16, **6 Teams**, Termin, Name.
 2. [N] [P] **Teams 1 und 2** (echte Konten, je 4 bis 6 Spieler) legen Teams an, Mitglieder treten per Einladungslink bei, beide Teams melden sich zum Turnier an. [N] **Teams 3 bis 6:** `staging-seed.mjs --turnier <id>` (Runbook 10a): erfundene Konten `@staging.invalid`, nie zustellbar, vier Teams angemeldet, „vollzählig“ und „Bereit“ gesetzt (**Reihenfolge: erst seeden, danach melden die echten Teams 1 und 2 „vollzählig“**; das letzte „vollzählig“ löst das Bracket aus, Runbook 10a) (Annahme: Ablauf danach bis zum Bracket bei der Probe belegen).
 3. Kader füllen, „vollzählig“ melden, „Bereit“ melden; Bracket erscheint (Sichtprüfung: nirgends Preis, Karte, Bezahlen).
 4. [N] [P] Ergebnisse melden (Captains), Bracket schreitet fort, Finale, Abschluss, Turnierseite für **Gast** (ohne Anmeldung) prüfen.
