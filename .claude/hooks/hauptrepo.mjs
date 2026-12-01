@@ -2,7 +2,7 @@
 // hauptrepo.mjs - PreToolUse-Hook (Matcher: Bash|PowerShell), Lehre 34.
 //
 // Schuetzt den HAUPTORDNER des Repos (das Arbeitsverzeichnis mit dem echten .git-Ordner); Worktrees sind nicht betroffen.
-// Blockiert dort: db:migrate, db:push, drizzle-kit migrate/push, Seed-Skripte und jeden Branchwechsel ausser nach main
+// Blockiert dort: db:migrate, db:push, drizzle-kit migrate/push, scripts/migrate.mjs, Seed-Skripte und jeden Branchwechsel ausser nach main
 // (auch -b -B -c -C --detach --orphan, gh pr checkout, git stash branch).
 // Erlaubt bleiben: git checkout main, git switch main, git pull --ff-only, git checkout [<ref>] -- <datei>.
 //
@@ -13,7 +13,8 @@
 // und NEUES Verzeichnis als moeglich; es wird blockiert, sobald eines davon der Hauptordner ist.
 //
 // Bekannte Grenzen (kein vollstaendiger Parser): Befehle ueber Variablen oder git-Aliase, Aufrufe aus node/python-Einzeilern
-// oder eigenen Skriptdateien, git rebase <basis> <branch>, git reset, git symbolic-ref werden nicht erkannt.
+// oder anderen Skriptdateien (set-owner, import-venues, db-owner, convert-challenges), git pull/merge/rebase/reset/
+// symbolic-ref und powershell -EncodedCommand werden nicht erkannt.
 
 import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
@@ -23,7 +24,8 @@ import { fileURLToPath } from "node:url";
 const MAX_DEPTH = 6;
 const WIN = process.platform === "win32";
 const SHELLS = new Set(["bash", "sh", "zsh", "dash", "ksh"]);
-const WRAPPERS = new Set(["sudo", "doas", "env", "command", "builtin", "nohup", "time", "timeout", "exec", "xargs", "nice", "stdbuf"]);
+const WRAPPERS = new Set(["sudo", "doas", "env", "command", "builtin", "nohup", "time", "timeout", "exec", "xargs", "nice", "stdbuf", "corepack", "dotenv"]);
+const WRAPPER_VALUES = { env: ["-u", "--unset"], sudo: ["-u", "-g"], timeout: ["-s", "--signal", "-k", "--kill-after"], nice: ["-n"], dotenv: ["-e", "-v", "-p"] };
 const KEYWORDS = new Set(["if", "then", "else", "elif", "fi", "do", "done", "while", "until", "{", "}", "!"]);
 const CD = new Set(["cd", "chdir", "set-location", "sl", "pushd", "push-location"]);
 const POPD = new Set(["popd", "pop-location"]);
@@ -115,7 +117,9 @@ function parse(s, ps) {
         endCmd(";");
         i++;
         for (const p of pending) {
-          while (i < len) {
+          // Ohne Schlusszeile (auch "(( 1 << 2 ))") werden die Folgezeilen weiter als Befehle geprueft
+          const closed = s.slice(i).split("\n").some((l) => (p.strip ? l.replace(/^\t+/, "") : l).replace(/\r$/, "") === p.delim);
+          while (closed && i < len) {
             let j = s.indexOf("\n", i);
             if (j < 0) j = len;
             const line = s.slice(i, j);
@@ -137,7 +141,11 @@ function parse(s, ps) {
       } else if (c === ";" || c === "|" || c === "&" || c === "(" || c === ")" || (ps && (c === "{" || c === "}"))) {
         endCmd(c);
         i++;
-      } else if (!ps && c === "<" && n === "<" && s[i + 2] !== "<") {
+      } else if (!ps && s.startsWith("<<<", i)) {
+        endWord();
+        words.push("<<<");
+        i += 3;
+      } else if (!ps && c === "<" && n === "<") {
         i += 2;
         const strip = s[i] === "-";
         if (strip) i++;
@@ -241,11 +249,12 @@ const QUIET = new Set(["-q", "--quiet", "--progress", "--no-progress"]);
 function ohneUmleitung(args) {
   const out = [];
   for (let k = 0; k < args.length; k++) {
-    if (/^(\d|&)?(>>?|<)$/.test(args[k])) k++;
+    if (/^(\d|&)?(>>?|<|<<<)$/.test(args[k])) k++;
     else if (!/^(\d|&)?(>|<)/.test(args[k])) out.push(args[k]);
   }
   return out;
 }
+const MIGRATE_FILE = /^migrate\.(mjs|cjs|js|mts|ts)$/i; // migrate-check.mjs bleibt erlaubt
 const SEED_FILE = /(^|[-_.])seed([-_.].*)?\.(mjs|cjs|js|mts|ts)$/i;
 
 function checkGit(args, dirs, root) {
@@ -290,10 +299,14 @@ function checkDrizzle(args, dirs, root) {
 }
 
 function checkScript(args, dirs, root) {
+  if (args.includes("--check")) return null; // nur Syntaxpruefung
   const drizzle = args.findIndex((a) => /(^|[\\/])drizzle-kit([\\/]|$)/.test(a));
   if (drizzle >= 0) return checkDrizzle(args.slice(drizzle + 1), dirs, root);
   for (const a of args) {
-    if (a.startsWith("-") || !SEED_FILE.test(a.replace(/\\/g, "/").split("/").pop()) || /\.test\.|(^|[\\/])tests[\\/]/.test(a)) continue;
+    const file = a.replace(/\\/g, "/").split("/").pop();
+    if (a.startsWith("-") || /\.test\.|(^|[\\/])tests[\\/]/.test(a)) continue;
+    if (MIGRATE_FILE.test(file) && [...dirs].some((d) => inMain(d, root))) return `Migrations-Skript. ${HINT}`;
+    if (!SEED_FILE.test(file)) continue;
     if ([...dirs].some((d) => inMain(d, root))) return `Seed-Skript. ${HINT}`;
   }
   return null;
@@ -306,6 +319,7 @@ function checkPackageManager(name, args, dirs, root) {
     const a = args[k];
     if (a === "--prefix" || a === "--dir" || a === "--cwd" || (a === "-C" && rest.length === 0)) at = apply(at, args[++k]);
     else if (/^--(prefix|dir|cwd)=/.test(a)) at = apply(at, a.slice(a.indexOf("=") + 1));
+    else if (a === "--loglevel" || a === "--workspace" || a === "-w") k++;
     else if (a === "--") continue;
     else if (a.startsWith("-") && rest.length === 0) continue;
     else rest.push(a);
@@ -314,11 +328,30 @@ function checkPackageManager(name, args, dirs, root) {
   if (first === undefined) return null;
   if (first === "exec" || first === "x" || first === "dlx") return checkWords(more.filter((a) => a !== "--"), "", { dirs: at, root, ps: false, depth: 1 });
   if (baseName(first) === "drizzle-kit") return checkDrizzle(more, at, root);
-  const script = first === "run" || first === "run-script" ? more[0] : name === "npm" ? undefined : first;
+  const isRun = ["run", "run-script", "rum", "urn"].includes(first);
+  const script = isRun ? more.find((a) => !a.startsWith("-")) : name === "npm" ? undefined : first;
   if (script !== undefined && /^db:(migrate|push)$|seed/i.test(script) && [...at].some((d) => inMain(d, root))) {
     return `Skript ${script} (Datenbank). ${HINT}`;
   }
   return null;
+}
+
+/** PowerShell: "$x = befehl", "$x=befehl", "[string]$x += befehl" -> nur der Befehl. */
+function ohneZuweisung(words) {
+  let w = words;
+  for (;;) {
+      const m = w[0]?.match(/^(?:\[[^\]]*\])?\$[\w:{}.]+(?:([-+*\/]|\?\?)?=(.*))?$/s);
+    if (!m) return w;
+    let tail = m[2];
+    let next = w.slice(1);
+    if (tail === undefined) {
+      const eq = next[0]?.match(/^(?:[-+*\/]|\?\?)?=(.*)$/s);
+      if (!eq) return w;
+      tail = eq[1];
+      next = next.slice(1);
+    }
+    w = tail ? [tail, ...next] : next;
+  }
 }
 
 /** Ein einfacher Befehl (Woerter) in den moeglichen Verzeichnissen ctx.dirs. */
@@ -327,8 +360,11 @@ function checkWords(words, heredoc, ctx) {
   while (k < words.length) {
     if (/^[A-Za-z_]\w*=/.test(words[k]) || KEYWORDS.has(words[k]) || words[k] === ".") k++;
     else if (WRAPPERS.has(baseName(words[k]))) {
+      const wrapper = baseName(words[k]);
       k++;
-      while (k < words.length && (words[k].startsWith("-") || /^\d+(\.\d+)?[smhd]?$/.test(words[k]) || /^[A-Za-z_]\w*=/.test(words[k]))) k++;
+      while (k < words.length && (words[k].startsWith("-") || /^\d+(\.\d+)?[smhd]?$/.test(words[k]) || /^[A-Za-z_]\w*=/.test(words[k]))) {
+        k += WRAPPER_VALUES[wrapper]?.includes(words[k]) ? 2 : 1;
+      }
     } else break;
   }
   if (k >= words.length) return null;
@@ -338,7 +374,12 @@ function checkWords(words, heredoc, ctx) {
   const nested = (text, ps) => run(text, ps, new Set(dirs), root, depth + 1);
 
   if (name === "git") return checkGit(args, dirs, root);
+  if (name === "start-process" || name === "saps" || name === "start") {
+    const inner = args.filter((a) => !/^-/.test(a)).flatMap((a) => a.split(/[,\s]+/)).filter(Boolean);
+    return inner.length ? checkWords(inner, "", { ...ctx, depth: depth + 1 }) : null;
+  }
   if (name === "gh") {
+    if (args[0] === "-R" || args[0] === "--repo") args.splice(0, 2);
     const co = (args[0] === "pr" && args[1] === "checkout") || args[0] === "co";
     return co && [...dirs].some((d) => inMain(d, root)) ? `Branchwechsel (gh pr checkout). ${HINT}` : null;
   }
@@ -354,6 +395,8 @@ function checkWords(words, heredoc, ctx) {
   if (SHELLS.has(name)) {
     const c = args.findIndex((a) => /^-[a-zA-Z]*c[a-zA-Z]*$/.test(a));
     if (c >= 0 && args[c + 1] !== undefined) return nested(args[c + 1], false);
+    const h = args.indexOf("<<<");
+    if (h >= 0 && args[h + 1] !== undefined) return nested(args[h + 1], false);
     return heredoc ? nested(heredoc, false) : null;
   }
   if (name === "eval" || name === "invoke-expression" || name === "iex") return nested(args.join(" "), ctx.ps);
@@ -375,6 +418,8 @@ function walk(tokens, start, ctx) {
   let listStart = start;
   let conditional = false;
   let previous = ";";
+  let before = null; // Verzeichnisse vor dem letzten cd (fuer "cd -")
+  let beforeOr = null; // Stand vor "||": dessen Zweig kann auch ohne gelungenes cd laufen
   const subshells = [];
   const pushed = [];
   for (let t = 0; t < tokens.length; t++) {
@@ -384,21 +429,27 @@ function walk(tokens, start, ctx) {
       if (r) return r;
     } else if (token.op) {
       const op = token.op;
-      if (op === ";" || op === "&") {
+      if (op === "||") {
+        beforeOr ??= dirs;
+        dirs = union(listStart, dirs);
+      } else if (op === ";" || op === "&") {
+        if (beforeOr) dirs = conditional ? union(beforeOr, dirs) : beforeOr;
+        beforeOr = null;
         if (conditional) dirs = union(listStart, dirs);
         listStart = dirs;
         conditional = false;
       } else if (op === "(") {
-        subshells.push({ dirs, listStart, conditional });
+        subshells.push({ dirs, listStart, conditional, beforeOr, before });
         listStart = dirs;
+        beforeOr = null;
         conditional = false;
       } else if (op === ")") {
         const s = subshells.pop();
-        if (s) ({ dirs, listStart, conditional } = s);
+        if (s) ({ dirs, listStart, conditional, beforeOr, before } = s);
       } else if (op === "{" || op === "}") conditional = true;
       previous = op;
     } else {
-      const words = token.cmd;
+      const words = ctx.ps ? ohneZuweisung(token.cmd) : token.cmd;
       let k = 0;
       while (k < words.length && (KEYWORDS.has(words[k]) || /^[A-Za-z_]\w*=/.test(words[k]) || words[k] === "builtin" || words[k] === "command")) {
         if (["then", "else", "elif", "do"].includes(words[k])) conditional = true;
@@ -409,10 +460,12 @@ function walk(tokens, start, ctx) {
       if (CD.has(name) || name === "cd.." || POPD.has(name)) {
         if (previous === "&&" || previous === "||") conditional = true;
         if (previous === "|" || next === "|" || next === "&") continue; // eigene Subshell: wirkt nicht weiter
-        if (POPD.has(name)) dirs = pushed.pop() ?? union(dirs, listStart);
+        if (words[k + 1] === "-") [dirs, before] = [before ?? union(dirs, start), dirs];
+        else if (POPD.has(name)) dirs = pushed.pop() ?? union(dirs, listStart);
         else {
           const args = ohneUmleitung(words.slice(k + 1)).filter((a) => !/^(-L|-P|-e|--|\/d|-Path|-LiteralPath|-PassThru)$/i.test(a));
           if (name === "pushd" || name === "push-location") pushed.push(dirs);
+          before = dirs;
           dirs = changeDir(dirs, name === "cd.." ? ".." : (args[0] ?? "~"));
         }
       } else {
@@ -448,7 +501,7 @@ function main() {
     reason = "interner Fehler oder zu tiefe Verschachtelung beim Pruefen, Befehl blockiert.";
   }
   if (!reason) return 0;
-  process.stderr.write(`hauptrepo: BLOCKIERT - ${reason}\nBefehl: ${command}\n`);
+  process.stderr.write(`hauptrepo: BLOCKIERT - ${reason}\n`); // ohne den Befehl: er kann Zugangsdaten enthalten
   return 2;
 }
 

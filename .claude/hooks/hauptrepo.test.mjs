@@ -95,7 +95,35 @@ const IM_HAUPTORDNER_GESPERRT = [
   "npm run db:migrate --prefix .",
 ];
 
+// Funde des Security-Reviews zu PR 448
+IM_HAUPTORDNER_GESPERRT.push(
+  'grep x <<< "$v"\ngit switch -c y',
+  'grep x <<< "$v"\nnpm run db:migrate',
+  'grep x<<<abc\nnode scripts/seed-demo.mjs',
+  'bash <<< "git switch -c y"',
+  "(( 1 << 2 ))\ngit switch -c y",
+  "node scripts/migrate.mjs",
+  "node --env-file=.env.local scripts/migrate.mjs",
+  "echo a\nnode ./scripts/migrate.mjs",
+  "npm run -s db:migrate",
+  "npm run --silent db:migrate",
+  "npm run --if-present db:push",
+  "npm --loglevel silent run db:migrate",
+  "echo a\nnpm run -s db:migrate",
+  "env -u FOO npm run db:migrate",
+  "sudo -u root git switch -c x",
+  "timeout --signal KILL 60 npm run db:migrate",
+  "corepack pnpm db:migrate",
+  "dotenv -e x -- npm run db:migrate",
+  "gh -R o/r pr checkout 12",
+);
+
 const IM_HAUPTORDNER_ERLAUBT = [
+  "node scripts/migrate-check.mjs",
+  "node --check scripts/seed-demo.mjs",
+  'grep x <<< "git switch -c y"',
+  "cat <<EOF\ngit switch -c y\nEOF\ngit status",
+  "npm run -s lint",
   "git checkout main",
   "git switch main",
   "git switch -q main",
@@ -222,6 +250,44 @@ test("PowerShell: Set-Location, Backslash-Pfade, Aufrufoperator", () => {
   erlaubt("git checkout main", ps);
   erlaubt("git commit -m @'\ngit checkout -b x\n'@", ps);
   erlaubt("Get-Content scripts\\seed-demo.mjs", ps);
+});
+
+test("PowerShell: Zuweisung vor dem Befehl, Start-Process, Backslash-Pfad zu migrate.mjs", () => {
+  const ps = { tool: "PowerShell" };
+  for (const c of [
+    "$out = npm run db:migrate",
+    "$null = git switch -c x",
+    "$out=npm run db:migrate",
+    "$out= git switch -c x",
+    "$out =git switch -c x",
+    "[string]$out = npm run -s db:migrate",
+    "$a = $b = git switch -c x",
+    "Write-Host a\n$out = npm run db:migrate",
+    "node .\\scripts\\migrate.mjs",
+    "node --env-file=.env.local scripts\\migrate.mjs",
+    'Start-Process npm -ArgumentList "run","db:migrate"',
+  ]) blockiert(c, ps);
+  blockiert(`$null = Set-Location "${main}"; git switch -c x`, { tool: "PowerShell", cwd: wt });
+  for (const c of ["$branch = git branch --show-current", "$x = 'npm run db:migrate'", "$env:CI = 1; npm test", "$out = npm run db:migrate-check"]) erlaubt(c, ps);
+  erlaubt("$out = npm run db:migrate", { tool: "PowerShell", cwd: wt });
+});
+
+test("cd - und der Zweig nach || fuehren zurueck in den Hauptordner", () => {
+  blockiert(`cd "${W}" && cd - && git switch -c x`);
+  blockiert(`cd "${W}" && cd -\ngit switch -c x`);
+  blockiert(`cd "${W}" && true || npm run db:migrate`);
+  blockiert(`cd "${W}" || cd "${M}"; npm run db:migrate`);
+  erlaubt(`cd "${W}" || exit 1; npm run db:migrate`);
+  erlaubt(`cd "${M}" && cd - && git switch -c x`, { cwd: wt });
+  blockiert(`(cd "${W}"; true || false); git switch -c x`); // "||" in der Subshell wirkt nicht nach aussen
+  blockiert(`(cd "${W}" && cd /); cd -; git switch -c x`);
+  erlaubt(`false || (cd "${W}"; git switch -c x)`); // das "||" davor gilt nicht in der Subshell
+});
+
+test("die Sperrmeldung wiederholt den Befehl nicht (keine Zugangsdaten im Protokoll)", () => {
+  const r = hook("DATABASE_URL=postgres://u:geheim123@db.example/x npm run db:migrate");
+  assert.equal(r.code, 2);
+  assert.doesNotMatch(r.stderr, /geheim123|db\.example/);
 });
 
 test("leere oder defekte Eingabe: Exit 0; zu tiefe Verschachtelung: Exit 2", () => {
