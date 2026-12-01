@@ -7,6 +7,7 @@
 export class SetOwnerError extends Error {
   constructor(code, message) {
     super(message);
+    this.eigene = true; // selbst geschriebene Meldung
     this.code = code;
   }
 }
