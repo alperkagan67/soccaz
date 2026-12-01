@@ -123,7 +123,7 @@ describe("Sicherungsskript schreibt dasselbe Manifest", () => {
   it("Manifest VOR dem Dump; ein Manifest-Fehler lässt die Sicherung nicht scheitern; alte Manifeste werden mit aufgeräumt", () => {
     expect(sh.indexOf("manifest.part")).toBeGreaterThan(-1);
     expect(sh.indexOf('psql -X -At -v ON_ERROR_STOP=1 -c "$MANIFEST_SQL"')).toBeLessThan(sh.indexOf("pg_dump --no-owner"));
-    expect(sh).toMatch(/if psql .*; then mv .*; else rm -f .*; echo .*; fi/);
+    expect(sh).toMatch(/if warte; then mv .*; else rm -f .*; echo .*; fi/); // psql läuft im Hintergrund (Abbruch greift sofort)
     expect(sh).toContain("socaz-*.manifest.json");
   });
   it("die Abfrage enthält nur Zahlen und den Hash, keine Personenspalten", () => {
