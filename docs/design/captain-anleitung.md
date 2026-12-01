@@ -7,6 +7,7 @@ Für das Turnier am Sa 12.12. Stand: `main` `0cac02a` (2026-12-01). Zeilenangabe
 - **Jeder braucht ein eigenes Google-Konto** (kostenlos). Ist „Mit Apple anmelden“ auf der Anmeldeseite zu sehen, geht auch ein Apple-Konto. Danach **immer dieselbe Anmeldeart** nehmen.
 - **Mindestalter 16.** Beim ersten Anmelden: Name, Stadt, Position, Geburtsdatum, Zustimmung.
 - **Anmeldeschluss** steht oben auf der Turnierseite. Danach kann niemand mehr ein Team anmelden oder in den Kader.
+- **Benachrichtigungen erscheinen nur in der App** (keine Mail, kein Push). Spielzeiten und Aufrufe laufen über **WhatsApp** und den **Aushang** (Druckseite „Spielplan drucken“).
 
 ## Du als Captain
 1. Turnier-Link öffnen, **„Anmelden und mitmachen“**.

@@ -29,6 +29,7 @@ Apple verlangt für „Sign in with Apple“ im Web eine **Mitgliedschaft im App
 4. **Erwartet:** die App ID steht in der Liste. Sie ist später die **primäre App ID** der Services ID (Schritt 3).
 
 ## 3. Services ID (das ist die „Client-ID“ im Web)
+**Benannte Ausnahme zu „je Umgebung ein eigener Wert“ (Runbook 3b):** Staging und Produktion nutzen **dieselbe** Services ID (`AUTH_APPLE_ID`) mit beiden Domains; `AUTH_APPLE_SECRET` wird je Umgebung **neu** erzeugt (Schritt 6).
 1. In „Identifiers“ auf **+** → **Services IDs** → weiter. Beschreibung `Soccaz Anmeldung`, Identifier z. B. `de.socaz.web.anmeldung` (**merken**: das ist `AUTH_APPLE_ID`).
 2. Speichern, danach die Services ID öffnen, **Sign in with Apple** anhaken und **Configure** wählen.
 3. **Primary App ID:** die App ID aus Schritt 2.
