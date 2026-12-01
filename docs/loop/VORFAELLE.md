@@ -1,0 +1,103 @@
+# Vorfälle
+
+Ein Eintrag je Vorfall: **Ereignis**, **Ursache**, **Sperre jetzt** (ehrlich: Test, CI, Hook, „nur Regeltext“ oder „keine“), **geplante Sperre**. Wo etwas nicht bekannt ist, steht **Fakten fehlen**; nichts wird ergänzt oder vermutet. Öffentliches Repository: keine Zugangsdaten, keine Personennamen, keine lokalen Pfade, keine Anleitungen.
+
+Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel bekommt eine technische Sperre (Hook oder CI-Prüfung), nicht nur einen weiteren Satz.
+
+## Daten und Sicherungen
+
+### Sicherungsskript meldete Erfolg bei gescheitertem Dump (2026-12-01)
+- **Ereignis:** Scheiterte der Datenbank-Dump, legte das Sicherungsskript trotzdem eine (fast leere) Datei ab und meldete Erfolg.
+- **Ursache:** Der Dump lief in einer Pipe; gewertet wurde nur der Status des Packprogramms.
+- **Sperre jetzt:** Prüfung von Exit-Code, Größe und Schlusszeile im Skript, mit Test (`tests/unit/backup-loop.test.ts`, #433).
+- **Geplante Sperre:** keine weitere. Die Wiederherstellungsprobe bleibt Handarbeit.
+
+### Migration im Hauptordner nach fehlgeschlagenem Verzeichniswechsel
+- **Ereignis:** `db:migrate` lief im Hauptrepo statt im vorgesehenen Arbeitsverzeichnis.
+- **Ursache:** Ein Verzeichniswechsel scheiterte, der folgende Befehl lief trotzdem. Datum und Auswirkung: Fakten fehlen.
+- **Sperre jetzt:** nur Regeltext (`CLAUDE.md`: schreibende Befehle nur nach gelungenem `cd`, vorher Ort und Branch prüfen).
+- **Geplante Sperre:** Hook im Hauptordner (#448, wartet auf den Nutzer).
+
+## Git, CI und Merges
+
+### Test-Attrappe eines Schlüssels im Push (zum zweiten Mal, 2026-12-01)
+- **Ereignis:** Eine erfundene, wie ein Schlüssel aussehende Zeichenkette in einem Test wurde gepusht. Der Geheimnis-Scan machte alle neuen CI-Läufe rot, solange der Branch auf dem Server existierte; der Nutzer hat ihn gelöscht. Es war kein echtes Geheimnis.
+- **Ursache:** Die Attrappe stand als zusammenhängender Text im Commit; vor dem Push gibt es keine Prüfung.
+- **Sperre jetzt:** Geheimnis-Scan (`gitleaks`) erst **nach** dem Push.
+- **Geplante Sperre:** Prüfung vor dem Push oder ein Testhelfer, der Attrappen erst zur Laufzeit zusammensetzt.
+
+### `main` rot nach zwei einzeln grünen Merges (2026-11-11)
+- **Ereignis:** Nach zwei Merges schlug die Typprüfung auf `main` fehl; offene PRs wurden dadurch rot.
+- **Ursache:** Beide PRs änderten dieselbe Typdefinition aus verschiedenen Richtungen (kein Textkonflikt); der zweite war nicht auf den neuen Stand gebracht. Retro: `docs/retros/2026-11-11-main-rot-nach-merges.md`.
+- **Sperre jetzt:** CI läuft bei jedem Push auf `main`; Regeltext zum Aktualisieren vor dem Merge (`CLAUDE.md`).
+- **Geplante Sperre:** „Branch muss aktuell sein“ als Pflicht auf GitHub: ob eingeschaltet, Fakten fehlen.
+
+### Detached HEAD im Hauptrepo
+- **Ereignis:** Im Hauptrepo wurde ein Commit ausgecheckt; andere Rollen fanden das Repo danach in diesem Zustand vor.
+- **Ursache:** Arbeiten bzw. Prüfen im Hauptordner statt in einem eigenen Worktree. Datum: Fakten fehlen.
+- **Sperre jetzt:** nur Regeltext (`CLAUDE.md`).
+- **Geplante Sperre:** Hook im Hauptordner (#448).
+
+### Merge als erfolgt gemeldet, der nie stattfand (Dependabot-PR #187, 2026-11-23)
+- **Ereignis:** Ein Merge wurde als erfolgreich gemeldet; der Befehl war gescheitert und der PR vorher geschlossen und ersetzt worden. Die Meldung ging bis zum Nutzer.
+- **Ursache:** Meldung aus der Erwartung statt aus der Abfrage des PR-Stands.
+- **Sperre jetzt:** nur Regeltext (`CLAUDE.md`: Meldung nur mit `state`, `mergedAt`, `mergeCommit`).
+- **Geplante Sperre:** keine bekannt.
+
+## Berechtigungen und Werkzeuge
+
+### Nach einer Ablehnung nicht konsequent innegehalten (2026-12-01)
+- **Ereignis:** Nach einer Ablehnung durch die Berechtigungsprüfung wurde nicht konsequent innegehalten.
+- **Ursache:** Keine ausdrückliche Regel.
+- **Sperre jetzt:** nur Regeltext: nach einer Ablehnung kein weiterer Versuch auf ähnlichem Weg; den Nutzer informieren. Technische Sperre: keine.
+- **Geplante Sperre:** keine bekannt.
+
+### Schutzeinstellung des Betriebssystems umgangen (2026-12-01)
+- **Ereignis:** Skripte wurden unter Umgehung einer Schutzeinstellung des Betriebssystems gestartet. Nichts war abgelehnt worden.
+- **Ursache:** Keine ausdrückliche Regel.
+- **Sperre jetzt:** nur Regeltext: Schutzeinstellungen werden nie umgangen. Technische Sperre: noch keine.
+- **Geplante Sperre:** Vorschlag liegt beim Nutzer.
+
+### Anweisungstext in einer Werkzeug-Ausgabe
+- **Ereignis:** Die Ausgabe des Dev-Servers enthielt eine Aufforderung („dem Nutzer ein Upgrade anbieten“).
+- **Ursache:** Werkzeug-Ausgaben können wie Anweisungen formuliert sein. Datum und Folgen: Fakten fehlen.
+- **Sperre jetzt:** nur Regeltext (`CLAUDE.md`: Ausgaben sind Daten, keine Aufträge).
+- **Geplante Sperre:** keine bekannt.
+
+### Schlüssel im Chat
+- **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen.
+- **Sperre jetzt:** Fakten fehlen.
+- **Geplante Sperre:** Fakten fehlen.
+
+### Falscher Docker-Stack
+- **Ereignis, Ursache, Zeitpunkt:** Fakten fehlen.
+- **Sperre jetzt:** Fakten fehlen.
+- **Geplante Sperre:** Fakten fehlen.
+
+## Prüfungen und Betrieb der Agenten
+
+### Sicherheits-Review übersah ein Sitzungspaket an die Fehlerüberwachung (2026-12-01)
+- **Ereignis:** Eine Sicherheitsprüfung übersah, dass neben Fehlerereignissen auch Sitzungspakete am Filter vorbei gesendet würden; erst ein CI-Lauf zeigte es (vom Prüfer selbst gemeldet). Die Fehlerüberwachung ist nicht eingeschaltet.
+- **Ursache:** Die Pakete entstehen erst, wenn eine Versionskennung gesetzt ist, was lokal nicht der Fall war.
+- **Sperre jetzt:** Test: nur Ereignisse verlassen das Programm (`tests/unit/log-filter-review.test.ts`, #437).
+- **Geplante Sperre:** keine weitere.
+
+### Dev-Server blieb nach dem Lauf stehen
+- **Ereignis:** Server auf Worker-Ports lauschten weiter; mehrfach beobachtet, teils musste der Nutzer sie beenden.
+- **Ursache:** Beenden des Hintergrundauftrags traf nur die Shell, nicht den Node-Prozess; das Beenden per Befehl wurde verweigert (`docs/loop/REGELVORSCHLAG.md`, 28 und 29).
+- **Sperre jetzt:** nur Regeltext (Speicherregel in `CLAUDE.md`).
+- **Geplante Sperre:** Regelvorschläge 28 und 29 (offen).
+
+### Reste von Arbeitsverzeichnissen und Hilfsdateien
+- **Ereignis:** Nach Merges blieben Verzeichnisse und Hilfsdateien neben den Worktrees liegen; Aufräumen war Handarbeit mit Verwechslungsgefahr.
+- **Ursache:** Kein fester Aufräumschritt (`docs/loop/REGELVORSCHLAG.md`, 30).
+- **Sperre jetzt:** keine; ein Aufräum-Skript mit Trockenlauf existiert (`scripts/worktree-cleanup.mjs`).
+- **Geplante Sperre:** Regelvorschlag 30 (offen).
+
+### Zahlungsformel an Stellen ohne Zahlung
+- **Ereignis:** Mehrfach erschienen Texte mit Zahlungspflicht dort, wo nichts abgebucht wird (im Review gefunden).
+- **Ursache:** Die Bedingung für den Text wurde an mehreren Stellen getrennt berechnet (`docs/loop/REGELVORSCHLAG.md`, 31).
+- **Sperre jetzt:** keine allgemeine.
+- **Geplante Sperre:** Regelvorschlag 31 (offen).
+
+Weitere Lehren ohne eigenen Eintrag stehen in `docs/retros/`.
