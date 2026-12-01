@@ -17,21 +17,22 @@ Get-NetTCPConnection -State Listen -LocalPort 3100,3101,3102,3103,3104,3122 -Err
 4. **Beleg:** `gh auth status` ohne Anmeldung; `cmdkey /list | findstr /i github` leer; `ssh -T git@github.com` meldet `Permission denied (publickey)` („Hi …“ = Zugang lebt noch); im Projektordner `git push --dry-run origin HEAD:refs/heads/notaus-zugangstest`: **nur** Anmeldeaufforderung (abbrechen) oder Anmeldefehler zählt; „new branch“ = Zugang lebt noch.
 
 ## 3. socaz.de zurücksetzen
-Auf dem Server; **auf Staging im ganzen Abschnitt** `sh scripts/staging-compose.sh` statt `docker compose`. **Vor JEDEM Deploy** (nur wenn der laufende Stand funktioniert), **noch im alten Stand, vor `git pull`**:
+Auf dem Server; **auf Staging im ganzen Abschnitt** `sh scripts/staging-compose.sh` statt `docker compose`. **Vor JEDEM Deploy** (nur wenn der laufende Stand funktioniert), **noch im alten Stand, vor `git pull`** (nach einem gescheiterten Deploy **nicht wiederholen**):
 ```
 cd ~/soccaz && git rev-parse HEAD | tee ~/letzter-guter-stand
 docker image tag socaz-app:latest socaz-app:vorher
 touch ~/vor-sicherung && docker compose exec -T backup sh /backup-loop.sh once </dev/null && f="$(ls -1t backups/socaz-*.sql.gz | head -1)" && [ "$f" -nt ~/vor-sicherung ] && gunzip -c "$f" | tail -n 10 | grep -q "PostgreSQL database dump complete" && echo "$f" | tee ~/letzte-gute-sicherung || echo STOPP
 ```
-Erwartet: der Dateiname; bei `STOPP` **nicht deployen**. Scheitert ein Deploy, die Vorbereitung **nicht wiederholen** (sie würde den nie gelaufenen Stand merken). **Zurück:** erst prüfen, ob Migrationen dazukamen:
+Erwartet: der Dateiname; bei `STOPP` **nicht deployen**. **Zurück:** erst prüfen, ob Migrationen dazukamen:
 ```
 cd ~/soccaz && git diff --name-only "$(cat ~/letzter-guter-stand)" HEAD -- drizzle
 ```
-- **Leere Ausgabe** (ohne Neubau):
+- **Leere Ausgabe** (ohne Neubau; Stand **vor** #433: Sicherungen prüfen, Runbook 13.2; vor #441: wieder Token im Caddy-Fehlerprotokoll möglich):
 ```
 cd ~/soccaz && git switch --detach "$(cat ~/letzter-guter-stand)"
 docker image tag socaz-app:vorher socaz-app:latest
 docker compose up -d --no-build --no-deps --force-recreate app
+docker compose up -d --no-deps --force-recreate backup
 docker compose up -d --no-build --no-deps --force-recreate caddy
 docker compose ps app
 ```

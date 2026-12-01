@@ -9,9 +9,11 @@ cd ~/soccaz && cat ~/letzte-gute-sicherung; ls -lt backups | head -5
 ```
 `~/letzte-gute-sicherung` stammt von **vor** dem letzten Deploy. Eine neuere geprüfte Sicherung (Runbook 13.2) so eintragen: `echo backups/<Datei> > ~/letzte-gute-sicherung`.
 
-**ACHTUNG Datenverlust (neuer oder aus einem Hetzner-Backup wiederhergestellter Server):** der Spiegel-Auftrag löscht auf der Storage Box, was lokal fehlt; **eine** frische Sicherung kann um 03:45 UTC alle alten Kopien ersetzen. **Zuerst** den Auftrag entfernen (`crontab -l | grep -v soccaz-offsite.sh | crontab -`, auf neuem Server gar nicht einrichten), **dann** auf der Box den Ordner beiseitestellen und die Kopien auf den Server holen (Runbook 12.3, „Neuaufbau: Box-Kopien auf den Server holen“), erst danach wieder einrichten.
+**VOR allem, auf einem neuen oder aus einem Hetzner-Backup wiederhergestellten Server:** den Offsite-Auftrag anhalten bzw. noch nicht einrichten (`crontab -l | grep -v soccaz-offsite.sh | crontab -`). Er würde sonst eine **leere** Sicherung als neueste Datei auf die Box legen; eine ältere installierte Fassung **löscht** dort sogar, was lokal fehlt.
 
-**Neuer Server** (der alte ist verloren): zuerst Runbook 1 bis 4, **ohne** den Offsite-Auftrag; dann die Kopien nach Runbook 12.3 („Neuaufbau“) nach `~/soccaz/backups` holen und die gewünschte Datei eintragen: `echo backups/<Datei> > ~/letzte-gute-sicherung`.
+**Kopien außerhalb von `backups` ablegen:** jeder Sicherungslauf (auch der im Block unten) löscht dort Dateien, die älter als 14 Tage sind.
+
+**Neuer Server** (der alte ist verloren): zuerst Runbook 1 bis 4, **ohne** den Offsite-Auftrag; dann die Sicherung nach Runbook 12.3 („Neuaufbau“) nach `~/box-kopien` holen (dort wird sie auch in `~/letzte-gute-sicherung` eingetragen).
 
 ## 2. Zurückspielen (als EIN Block einfügen, in der Anmelde-Shell von `deploy`, also bash)
 Er löscht die Datenbank nur, wenn die gewählte Datei vollständig ist **und** der jetzige Stand vorher wirklich gesichert wurde (geprüft wird der Inhalt, nicht die Meldung des Sicherungsskripts). Vor dem Löschen legt er die Datei `~/restore-offen` an und entfernt sie erst nach vollständigem Einspielen.
@@ -36,10 +38,10 @@ cd ~/soccaz && f="$(cat ~/letzte-gute-sicherung)" && test -s "$f" && gunzip -t "
 ```
 ls ~/restore-offen
 ```
-**Die Datei ist da:** die Datenbank ist leer oder halb eingespielt. **App NICHT starten** (kein `up -d`), den Block nicht blind wiederholen. `~/restore-quelle.sql.gz` und die neue Sicherung in `backups` **behalten**, Offsite-Auftrag entfernen (oben), in der Hetzner-Konsole einen **Snapshot** anlegen, Hilfe holen. Wurde die Datenbank von Hand repariert, danach die Datei entfernen (`rm ~/restore-offen`).
+**Die Datei ist da:** die Datenbank ist leer oder halb eingespielt. **App NICHT starten** (kein `up -d`), den Block nicht blind wiederholen. `~/restore-quelle.sql.gz` und die neue Sicherung in `backups` **behalten**, Offsite-Auftrag anhalten (oben), in der Hetzner-Konsole einen **Snapshot** anlegen, Hilfe holen. Wurde die Datenbank von Hand repariert, danach die Datei entfernen (`rm ~/restore-offen`).
 
 **„No such file“: erst den Code entscheiden, DANN starten.** Das gilt auch ohne gesehenes `FERTIG` (es zählt nur als eigene letzte Zeile). Ohne dieses `FERTIG` (Abbruch, neue Sitzung): einige Minuten warten und `ls ~/restore-offen` **wiederholen**, der alte Lauf kann noch arbeiten. Bleibt die Datei weg, ist die Datenbank nicht halb (nichts gelöscht oder vollständig eingespielt). Bei Zweifel oder wenn sich der jetzige Stand nicht sichern ließ: Snapshot, Hilfe.
 - **Code in Ordnung** (Normalfall): `docker compose up -d`, dann `docker compose ps` (`app` „healthy“) und der Smoke-Test vom eigenen Rechner ([`notaus.md`](notaus.md), Abschnitt 3). Den Code **nicht** zurücksetzen.
 - **Ausnahme:** der Code selbst ist kaputt **und** die eingespielte Datei stammt von **vor** diesem Deploy: **kein `up -d`** (es würde die Datenbank auf den neuen Stand migrieren), sondern direkt die Schritte „Leere Ausgabe“ aus [`notaus.md`](notaus.md) (dort ist auch bei fehlendem Image der Neubau mit dem alten Code richtig).
 - Lief `up -d` schon und `git diff --name-only "$(cat ~/letzter-guter-stand)" HEAD -- drizzle` ist **nicht** leer: **nicht** zurücksetzen; `docker compose stop app` und Hilfe holen.
-- **Neuer Server:** jetzt den Offsite-Auftrag wieder einrichten (Runbook 12.3).
+- **Neuer oder wiederhergestellter Server:** erst neu sichern (`docker compose exec -T backup sh /backup-loop.sh once </dev/null`), **dann** Offsite-Skript und Auftrag einrichten (Runbook 12.3). Erwartet: eine Zeile `[backup] …socaz-…sql.gz (<Zahl> Bytes)`; bei `FEHLGESCHLAGEN` **STOPP**, Offsite nicht einrichten (sonst wäre die leere Sicherung die neueste und der Lauf meldete trotzdem `ok`).
