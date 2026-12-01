@@ -36,7 +36,7 @@ export async function getCardSwitch(): Promise<CardSwitchState> {
 const LONG_PAUSE_DAYS = 14;
 
 export async function setCardSwitch(actorId: string, enabled: boolean, reason: string, confirmed: boolean): Promise<void> {
-  let pausedSince: Date | null = null; // Zeitpunkt des Ausschaltens (updated_at vor dem Wiedereinschalten)
+  let pausedDays = 0; // volle Tage seit dem Ausschalten, in der Datenbank gerechnet: updated_at und "jetzt" kommen aus derselben Uhr (Backlog 273)
   const clean = stripControl(reason).trim();
   if (clean.length < 3 || clean.length > 200) throw new DomainError("Bitte gib einen Grund an (3 bis 200 Zeichen).");
   if (!confirmed) throw new DomainError("Bitte bestätige, dass du die Folgen gelesen hast.");
@@ -44,15 +44,15 @@ export async function setCardSwitch(actorId: string, enabled: boolean, reason: s
     const [a] = await tx.select({ role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.id, actorId));
     if (!a || a.bannedAt || !isOwner(a)) throw new DomainError("Das darf nur Admin 1.");
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"card-switch"}))`); // die Zeile kann fehlen: Sperre unabhaengig davon
-    const [row] = await tx.select({ value: settings.value, updatedAt: settings.updatedAt }).from(settings).where(eq(settings.key, CARD_SWITCH_KEY));
+    const [row] = await tx.select({ value: settings.value, updatedAt: settings.updatedAt, ageDays: sql<number>`floor(extract(epoch from now() - ${settings.updatedAt}) / 86400)::int` }).from(settings).where(eq(settings.key, CARD_SWITCH_KEY));
     // Steht in der Einstellung etwas anderes als true/false (von Hand gesetzt), wuerde der Vergleich unten nie treffen: klare Meldung statt "jemand anderes hat geaendert"
     if (row && typeof row.value !== "boolean") throw new DomainError("Die Einstellung hat einen unerwarteten Wert (kein Ja/Nein). Bitte per SQL prüfen und auf true oder false setzen.");
     const current = row?.value === true;
-    if (enabled && row) pausedSince = row.updatedAt;
+    if (enabled && row) pausedDays = row.ageDays;
     if (current === enabled) throw new DomainError(enabled ? "Die Kartenzahlung ist schon eingeschaltet." : "Die Kartenzahlung ist schon ausgeschaltet.");
     // Compare-and-set (zweite Schicht neben dem Lock): geschrieben wird nur, wenn der Wert seit dem Lesen unveraendert ist (Vergleich auf value; updated_at taugt nicht: Mikrosekunden gehen beim Lesen verloren) bzw. die Zeile noch fehlt
     const written = row
-      ? await tx.update(settings).set({ value: enabled, updatedBy: actorId, updatedAt: new Date() }).where(and(eq(settings.key, CARD_SWITCH_KEY), sql`${settings.value} = ${JSON.stringify(current)}::jsonb`)).returning({ key: settings.key })
+      ? await tx.update(settings).set({ value: enabled, updatedBy: actorId, updatedAt: sql`now()` }).where(and(eq(settings.key, CARD_SWITCH_KEY), sql`${settings.value} = ${JSON.stringify(current)}::jsonb`)).returning({ key: settings.key })
       : await tx.insert(settings).values({ key: CARD_SWITCH_KEY, value: enabled, updatedBy: actorId }).onConflictDoNothing().returning({ key: settings.key });
     if (written.length === 0) throw new DomainError("Der Schalter wurde gerade von jemand anderem geändert. Bitte lade die Seite neu.");
     await audit(
@@ -70,7 +70,7 @@ export async function setCardSwitch(actorId: string, enabled: boolean, reason: s
     await notifyUsers(
       await bookingStaffIds(db),
       enabled
-        ? { type: "system.critical", title: "Kartenzahlung eingeschaltet", body: `Die Kartenzahlung wurde eingeschaltet. Fällige Abbuchungen laufen nach.${longPauseNote(pausedSince)}`, url: "/admin/finanzen" }
+        ? { type: "system.critical", title: "Kartenzahlung eingeschaltet", body: `Die Kartenzahlung wurde eingeschaltet. Fällige Abbuchungen laufen nach.${longPauseNote(pausedDays)}`, url: "/admin/finanzen" }
         : { type: "system.critical", title: "Kartenzahlung ausgeschaltet", body: "Die Kartenzahlung wurde ausgeschaltet (Notabschaltung): neue Bezahlungen sind pausiert.", url: "/admin/finanzen" },
       db,
       actorId,
@@ -89,8 +89,6 @@ export async function setCardSwitch(actorId: string, enabled: boolean, reason: s
 }
 
 /** Zusatz im Hinweis an alle nicht gesperrten Admins (Buchungsstab), wenn die Pause lange dauerte ("lange Pause beendet"): offene Spiele und Turniere prüfen. Nichts geht automatisch verloren: Absagen nennen die Pause und erstatten voll. */
-function longPauseNote(since: Date | null): string {
-  if (!since) return "";
-  const days = Math.floor((Date.now() - since.getTime()) / 86_400_000);
+function longPauseNote(days: number): string {
   return days >= LONG_PAUSE_DAYS ? ` Lange Pause beendet: Die Pause dauerte ${days} Tage. Bitte offene Spiele und Turniere prüfen; Absagen nennen die Pause und erstatten voll.` : "";
 }
