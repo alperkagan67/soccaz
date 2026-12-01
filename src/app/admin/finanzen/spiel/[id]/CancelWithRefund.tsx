@@ -13,7 +13,7 @@ export function CancelWithRefund({ count, amountText, cancelAction }: { count: n
       consequence={count > 0 ? `${count} Zahlung${count === 1 ? "" : "en"}, zusammen ${amountText}, werden auf die Karten erstattet. Die Stripe-Gebühr bleibt bei Soccaz.` : "Es wurde noch nichts abgebucht, es wird nichts erstattet."}
       confirmLabel="Spiel absagen und erstatten"
       danger
-      field={{ label: "Grund der Absage", minLength: 3, maxLength: 200, hint: "Pflicht, 3 bis 200 Zeichen. Er wird protokolliert und den Beteiligten genannt." }}
+      field={{ label: "Grund der Absage", minLength: 3, maxLength: 200, hint: "Pflicht, 3 bis 200 Zeichen. Er wird den Beteiligten angezeigt: keine Namen und keine Gesundheitsdaten eintragen." }}
       onConfirmAction={({ value }) => cancelAction(value)}
     />
   );

@@ -39,6 +39,7 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   const adm = await (await browser.newContext()).newPage();
   await devLogin(adm, `abadm-${run}@test.local`, "Admin abadm", url);
   await expect(adm.getByTestId("cancel-with-refund")).toBeVisible();
+  expect((await adm.request.get("/admin/finanzen/spiel/keine-gueltige-id")).status()).toBe(404); // ungültige ID: 404 statt 500
   await adm.getByTestId("cancel-with-refund").getByRole("button", { name: "Spiel absagen und erstatten" }).click();
   const dlg = adm.getByRole("dialog", { name: "Spiel absagen und erstatten?" });
   await expect(dlg).toBeVisible();

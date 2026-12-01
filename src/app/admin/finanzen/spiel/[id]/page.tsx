@@ -17,6 +17,7 @@ const KIND: Record<string, string> = { topup: "Aufladung", fee: "Gebühr", promo
 export default async function MatchFinancePage({ params }: PageProps<"/admin/finanzen/spiel/[id]">) {
   const { id } = await params;
   await requirePermission("finance", `/admin/finanzen/spiel/${id}`);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound(); // keine gültige ID: 404 statt Datenbankfehler
   const header = await matchHeader(id);
   if (!header) notFound();
   const [players, entries, money, failedRefunds] = await Promise.all([playerFinance(id), matchEntries(id), matchMoneyOf([id]), listFailedRefundsOfMatch(id)]);

@@ -1,4 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { createHash } from "node:crypto";
 import { and, eq, like } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, matchParticipants, matches, paymentCharges, paymentProfiles, paymentRefunds, stripeEvents } from "@/db/schema";
@@ -49,6 +50,13 @@ const status = async (matchId: string) => (await reloadMatch(matchId)).status;
 const refunds = (matchId: string) => db.select().from(paymentRefunds).where(eq(paymentRefunds.matchId, matchId));
 
 describe("Absage mit Abbuchungen: nur Admin 1", () => {
+  it("ein schon abgesagtes oder nicht offenes Spiel meldet einen Fehler statt ok", async () => {
+    const g = await abgebucht();
+    const owner = await ownerUser("acmown");
+    await adminCancelMatch(owner.id, g.match.id, "Halle fällt aus");
+    await expect(adminCancelMatch(owner.id, g.match.id, "nochmal")).rejects.toThrow(/nicht mehr offen|schon abgesagt/);
+  });
+
   it("Admin 2 (Rolle admin ohne Owner), Captain und Spieler werden abgelehnt; nichts ändert sich", async () => {
     const g = await abgebucht();
     const zwei = await makeUser("acmzwei", "admin");
@@ -80,7 +88,10 @@ describe("Absage mit Abbuchungen: nur Admin 1", () => {
     expect((await trialBalance()).balanced).toBe(true);
     const [eintrag] = await db.select().from(auditLog).where(and(eq(auditLog.action, "match.cancel_requested"), eq(auditLog.entityId, g.match.id)));
     expect(eintrag.actorId).toBe(owner.id);
-    expect(eintrag.after).toMatchObject({ reason: "Halle fällt aus" });
+    // im Protokoll nur Hash und Länge, kein Klartext; der Klartext steht allein am Spiel
+    expect(eintrag.after).toEqual({ reasonSha256: createHash("sha256").update("Halle fällt aus", "utf8").digest("hex"), reasonLength: 15 });
+    expect(JSON.stringify(eintrag.after)).not.toContain("Halle");
+    expect((await reloadMatch(g.match.id)).cancelReason).toBe("Halle fällt aus");
     expect((await getCancelState(g.match.id)).requested).toBe(true);
   });
 });

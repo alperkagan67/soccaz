@@ -7,6 +7,7 @@
 //  4  (Tx, Spielsperre)  Sind alle Zeilen aufgelöst und alle Erstattungen erfolgreich: Spiel abgesagt. Nie "abgesagt" ohne Erstattung.
 // Regel: Eine Abbuchung, die NACH der Absage noch gelingt (Webhook), wird sofort erstattet (applyChargeInTx legt die Erstattungszeile an).
 // Die Stripe-Gebühr der Abbuchung wird nicht zurückgebucht (Soccaz trägt sie). Erstattet wird der gezahlte Betrag je Spieler (inkl. Mindestbetrag-Anhebung).
+import { createHash } from "node:crypto";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, matches, paymentCharges, paymentProfiles, paymentRefunds, users } from "@/db/schema";
@@ -208,7 +209,8 @@ export async function requestMatchCancel(actorId: string | null, matchId: string
     if (!m || !["lobby", "confirmed"].includes(m.status)) return false;
     if (m.cancelRequestedAt === null) {
       await tx.update(matches).set({ cancelRequestedAt: now, cancelReason: reason }).where(eq(matches.id, matchId));
-      await audit(actorId, "match.cancel_requested", "match", matchId, { after: { reason } }, tx);
+      // Vom Admin eingegeben (kann Namen oder Gesundheitsdaten enthalten): im Protokoll nur Hash und Länge, der Klartext steht allein am Spiel (cancel_reason, den Beteiligten angezeigt). Systemgründe sind feste Texte.
+      await audit(actorId, "match.cancel_requested", "match", matchId, { after: actorId === null ? { reason } : { reasonSha256: createHash("sha256").update(reason, "utf8").digest("hex"), reasonLength: reason.length } }, tx);
     }
     return true;
   });
@@ -223,7 +225,9 @@ export async function adminCancelMatch(actorId: string, matchId: string, reason:
   if (text.length > 200) throw new DomainError("Der Grund darf höchstens 200 Zeichen lang sein.");
   const [actor] = await db.select({ role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.id, actorId));
   if (!isOwner(actor) || actor?.bannedAt) throw new DomainError("Nur Admin 1 kann ein Spiel mit Abbuchungen absagen."); // Vertrag 012 AC-21 (nicht jeder Admin)
-  return requestMatchCancel(actorId, matchId, text);
+  const result = await requestMatchCancel(actorId, matchId, text);
+  if (result.state === "closed") throw new DomainError("Dieses Spiel ist nicht mehr offen oder schon abgesagt."); // nie ok melden, wenn nichts passiert ist
+  return result;
 }
 
 /** Wurde die Absage schon angefordert (Erstattungen laufen)? Für die Anzeige im Finanzbereich. */
