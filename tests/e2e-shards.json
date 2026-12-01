@@ -86,6 +86,7 @@
       "uebersicht.spec.ts",
       "ui-form.spec.ts",
       "karte-fehler-nach-bestaetigung.spec.ts",
+      "karte-warteliste.spec.ts",
       "ui-seiten.spec.ts",
       "wertung-bewegung.spec.ts",
       "hydration-vorher.spec.ts",
