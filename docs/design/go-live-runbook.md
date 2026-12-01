@@ -105,13 +105,13 @@ Gilt für **Staging und socaz.de**. Jeder Wert wird **neu für diesen Server** e
 | `STAGING_BASIC_AUTH_USER`, `STAGING_BASIC_AUTH_HASH` (nur Staging) | eigenes, neues Passwort; Hash auf dem Server: `docker run --rm -it caddy:2-alpine caddy hash-password` (Eingabe verdeckt), Hash in einfachen Anführungszeichen in die `.env` |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | in der Google-Konsole **je Umgebung ein eigener OAuth-Client** (`google-anmeldung-anleitung.md`, Schritt 6) |
 | `AUTH_APPLE_ID`, `AUTH_APPLE_SECRET` | Ausnahme: `AUTH_APPLE_ID` (Services ID) ist für beide Umgebungen **gleich**; das Secret wird mit `scripts/apple-client-secret.mjs` **auf dem eigenen Rechner** erzeugt (der private Apple-Schlüssel kommt nicht auf den Server), je Umgebung neu |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (nur für Push) | auf dem Server: `docker compose run --rm --no-deps migrate npx --no-install web-push generate-vapid-keys` (Staging: `sh scripts/staging-compose.sh run …`) |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` (Push) | **bis nach dem 12.12. NICHT eintragen:** Push bleibt aus (Entscheid) |
 | `SENTRY_DSN` (falls eingeschaltet, Abschnitt 13.3) | je Umgebung ein eigenes Sentry-Projekt (die App meldet auf Staging **und** Produktion die Umgebung `production`) |
 | `RESEND_API_KEY`, `STRIPE_*` | **leer lassen** (Staging: nie ein Mailanbieter) |
 
 Prüfen, ohne Werte zu zeigen (auf **beiden** Servern ausführen und die Kurzzeichen vergleichen):
 ```
-for n in POSTGRES_PASSWORD AUTH_SECRET JOB_SECRET AUTH_GOOGLE_SECRET AUTH_APPLE_SECRET VAPID_PRIVATE_KEY; do printf '%s ' "$n"; grep "^$n=" .env | sha256sum | cut -c1-8; done
+for n in POSTGRES_PASSWORD AUTH_SECRET JOB_SECRET AUTH_GOOGLE_SECRET AUTH_APPLE_SECRET; do printf '%s ' "$n"; grep "^$n=" .env | sha256sum | cut -c1-8; done
 ```
 Erwartet: je Name **verschiedene** Kurzzeichen auf Staging und socaz.de. `e3b0c442` heißt: die Zeile fehlt (bei den Pflichtwerten **STOPP**). Eine Zeile `NAME=` ohne Wert erkennt diese Prüfung nicht: beim Eintragen darauf achten.
 
@@ -138,7 +138,7 @@ Erwartet: `OK`. **Danach im privaten Fenster, NICHT angemeldet** (Plattform-Admi
 | übrige Geheimnisse, `APP_URL`, `SENTRY_DSN` | **nein** | `docker compose up -d` |
 | `POSTGRES_PASSWORD` (Ausnahme) | **nein** | **nach dem ersten Start NICHT mehr ändern:** die Datenbank behält das alte Passwort, App und Sicherung bekämen das neue, die Seite fällt aus |
 | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` (leer lassen) | **JA** (Build-Argument) | `docker compose up -d --build` |
-| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | **nein** im Docker-Betrieb (der Build bekommt die `.env` nicht zu sehen) | `docker compose up -d` |
+| `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | **nein** (wird zur Laufzeit gelesen) | `docker compose up -d`; **bis nach dem 12.12. nicht eintragen** (Push bleibt aus) |
 
 **Wichtig:** `docker compose restart` liest eine geänderte `.env` **nicht** neu; immer `docker compose up -d` (Staging: `sh scripts/staging-compose.sh up -d`).
 
@@ -388,15 +388,16 @@ Hetzner, Staging und Server bedient **der Nutzer**; hier steht nur die Vorbereit
 - **Ausnahme nur bei Störung** (Seite nicht nutzbar): **der Nutzer entscheidet**, vorher Sicherung (13.2).
 
 ### 13.1a NUTZERENTSCHEID (noch OFFEN): automatische Updates und Neustarts vom 10.12. bis 13.12. pausieren
-Dafür spricht: ein automatisches Update (z. B. von Docker) kann mitten im Turnier die Container neu starten. Dagegen: vier Tage keine automatischen Sicherheitsupdates. **Nur ausführen, wenn der Nutzer das entschieden hat.**
+Dafür spricht: ein automatisches Update (z. B. von Docker) kann mitten im Turnier die Container neu starten. Dagegen: vier Tage keine automatischen Sicherheitsupdates. **Nur ausführen, wenn der Nutzer das entschieden hat** (ohne Entscheid bleibt alles, wie es ist).
 
-**Vorher, bis Mi 9.12.** (einmal aktualisieren und prüfen):
+**Vorher, bis Mo 7.12.** (einmal aktualisieren und prüfen; ein dabei nötiger Neustart ist der letzte geplante aus Abschnitt 12.5):
 ```
-sudo apt-get update && sudo apt-get upgrade -y
+sudo apt-get update && sudo apt-get upgrade -y --with-new-pkgs
 [ -f /var/run/reboot-required ] && echo NEUSTART-NOETIG || echo OK
 cd ~/soccaz && docker compose ps
-node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus
 ```
+Dazu **auf dem eigenen Rechner** im Projektordner (der Server hat kein Node): `node scripts/smoke.mjs https://socaz.de --turnier-only --zahlungen-aus`, mit `--apple`, wenn Apple eingeschaltet ist.
+
 Erwartet: `OK` (bei `NEUSTART-NOETIG`: jetzt `sudo reboot`, dann erneut prüfen), alle Dienste laufen, Smoke grün.
 
 **Pausieren (Mi 9.12. abends):**
