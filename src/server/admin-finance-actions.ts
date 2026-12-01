@@ -13,6 +13,7 @@ import { setSetting } from "./settings";
 import { DomainError } from "./teams";
 import { addPriceRule, createVenue, listVenues, setVenueManager, setVenueVerified, updateVenue } from "./venues";
 import { setCardSwitch } from "./payment-switch";
+import { assertSpielOffen } from "./turnier-only";
 import { revokeVenueAccess } from "./venue-access";
 import { approveVenue, rejectVenue } from "./venue-approval";
 
@@ -75,6 +76,7 @@ export async function manualRefundAction(matchId: string, userId: string, _prev:
  * Der Grund geht an die Beteiligten (Anzeige in der Lobby) und ins Protokoll. Für den ConfirmDialog: (matchId, Grund) => Ergebnis.
  */
 export async function cancelWithRefundAction(matchId: string, reason: string): Promise<ActionState> {
+  await assertSpielOffen(matchId); // TURNIER_ONLY: gesperrter Bereich, wie adminCancelMatchAction (Turnier-Spiele bleiben bedienbar)
   const result = await guarded("finance", `/admin/finanzen/spiel/${matchId}`, (actor) => adminCancelMatch(actor, matchId, typeof reason === "string" ? reason : "").then(() => undefined));
   if (result?.ok) revalidatePath("/admin/finanzen");
   return result;
