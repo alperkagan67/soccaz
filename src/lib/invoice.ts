@@ -1,5 +1,6 @@
 // Monatsrechnung an die Halle (Vertrag 009 M2): reine Funktionen. Die steuerliche Behandlung (Satz, Hinweistext, Rundung) legt der Steuerberater fest (Entscheid E4);
 // hier stehen nur die technischen Parameter. Der Umsatzsteuer-Schalter hat KEINEN Standardwert (ohne gesetzten Schalter schlägt die Erzeugung fehl).
+import { toBerlinInputValue } from "./time";
 
 export type VatMode = "19" | "kleinunternehmer";
 
@@ -34,8 +35,9 @@ export function isPeriod(value: string): boolean {
   return /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
 }
 
-/** Der Vormonat zu einem Zeitpunkt als "JJJJ-MM" (UTC). */
+/** Der Vormonat zu einem Zeitpunkt als "JJJJ-MM", nach der Berliner Uhr (Backlog 267). */
 export function previousPeriod(now: Date): string {
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
+  const [year, month] = toBerlinInputValue(now).split("-").map((part) => parseInt(part, 10));
+  const d = new Date(Date.UTC(year, month - 2, 1)); // month ist 1-basiert
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
 }

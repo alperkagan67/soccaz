@@ -343,6 +343,20 @@ describe("Rechnungsnummer und Erzeugung (Review-Fixes)", () => {
     await db.execute(sql`delete from invoice_number_counters where year = 2099`);
   });
 
+  it("Monatsgrenze ist der Berliner Monat: eine Buchung am letzten Tag um 23:30 UTC gehört zum Folgemonat (Backlog 267)", async () => {
+    const v = await venue();
+    const { row } = await booked(v.id);
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local socaz.ledger_maintenance = 'on'`);
+      await tx.execute(sql`update ledger_entries set at = '2099-02-28T23:30:00Z' where match_id = ${row.id}`);
+    });
+    await createInvoicesForMonth("2099-02");
+    expect(await invoicesOf(v.id)).toHaveLength(0);
+    await createInvoicesForMonth("2099-03");
+    expect((await invoicesOf(v.id)).map((i) => i.period)).toEqual(["2099-03"]);
+    await db.execute(sql`delete from invoice_number_counters where year = 2099`);
+  });
+
   it("Punkt 5: ohne offene Provisionsbuchungen wirft die Erzeugung auch bei fehlenden Pflichtangaben nicht (kein monatlicher Alarm); mit offenen Buchungen schon", async () => {
     await setSetting(null, "vat_mode", "");
     await expect(createInvoicesForMonth("2000-01")).resolves.toEqual({ created: 0, venues: 0 });

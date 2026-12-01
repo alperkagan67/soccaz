@@ -56,4 +56,10 @@ describe("Nummer und Zeitraum", () => {
     expect(previousPeriod(new Date("2026-12-01T03:00:00Z"))).toBe("2026-11");
     expect(previousPeriod(new Date("2027-01-01T03:00:00Z"))).toBe("2026-12");
   });
+  it("Vormonat nach der Berliner Uhr, nicht nach UTC (Backlog 267)", () => {
+    expect(previousPeriod(new Date("2026-11-30T23:30:00Z"))).toBe("2026-11"); // in Berlin schon Dezember
+    expect(previousPeriod(new Date("2026-11-30T22:59:59Z"))).toBe("2026-10");
+    expect(previousPeriod(new Date("2026-06-30T22:00:00Z"))).toBe("2026-06"); // Sommerzeit
+    expect(previousPeriod(new Date("2026-12-31T23:00:00Z"))).toBe("2026-12");
+  });
 });
