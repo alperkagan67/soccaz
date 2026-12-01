@@ -96,7 +96,6 @@ export default async function HelpPage() {
           <Q q="Wann bekomme ich mein Geld zurück?">
             <ul className="list-disc space-y-1 pl-5">
               <li>Bis 24 Stunden vor Anstoß abmelden: Es wird nichts berechnet.</li>
-              <li>Später abmelden: Du bekommst es zurück, sobald ein Ersatzspieler deinen Platz bezahlt hat.</li>
               <li>Spiel abgesagt oder zu wenige Spieler: Ein bereits gezahlter Betrag wird erstattet, auf dem Zahlungsweg, den du genutzt hast.</li>
             </ul>
           </Q>

@@ -11,7 +11,7 @@ import { expireVenueInvites } from "./venue-access";
 import { runEvidenceHead } from "./evidence-head";
 import { runCardCharges } from "./payments/charge-trigger";
 import { runRefunds } from "./payments/refund";
-import { cancelUnderfilledLobbies, cleanup, expireOldRequests, expireStalePayments, notifyFinanceAlerts, sendMatchReminders, sendResultReminders, settleDueMatches } from "./scheduled";
+import { cancelUnderfilledLobbies, cleanup, expireOldRequests, expireStalePayments, notifyFinanceAlerts, sendMatchReminders, sendResultReminders } from "./scheduled";
 
 /** Alle Hintergrundjobs als einfache Funktionen. Zeitplaner und Test-Schnittstelle rufen sie über den Namen auf. */
 export const JOBS: Record<string, () => Promise<unknown>> = {
@@ -24,7 +24,6 @@ export const JOBS: Record<string, () => Promise<unknown>> = {
   "expire-requests": () => expireOldRequests(),
   "result-reminders": () => sendResultReminders(),
   cleanup: () => cleanup(),
-  "settle-matches": () => settleDueMatches(),
   "expire-payments": () => expireStalePayments(),
   "booking-agent": () => runBookingAgent(),
   "finance-alerts": () => notifyFinanceAlerts(),
@@ -50,7 +49,6 @@ export const SCHEDULE: Record<string, string> = {
   "result-reminders": "*/15 * * * *",
   "expire-requests": "*/10 * * * *",
   cleanup: "17 3 * * *",
-  "settle-matches": "*/5 * * * *",
   "expire-payments": "*/30 * * * *",
   "booking-agent": "*/5 * * * *",
   "finance-alerts": "5 6 * * *",
@@ -64,6 +62,9 @@ export const SCHEDULE: Record<string, string> = {
   "deliver-invoices": "*/10 * * * *",
   "evidence-head": "40 3 * * *", // taeglich: Kopf-Hash und Anzahl der Beweiskette ausgeben, Kette/Verwaiste/fehlende Eintraege pruefen (Vertrag 009 M3)
 };
+
+/** Abgeschaffte Jobs: der Zeitplaner nimmt ihren Eintrag aus der Datenbank (012 M6b: Abrechnung vom Guthaben). */
+export const ENTFERNTE_JOBS: readonly string[] = ["settle-matches"];
 
 export async function runJob(name: string): Promise<unknown> {
   const job = JOBS[name];

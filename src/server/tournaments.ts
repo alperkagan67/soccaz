@@ -220,6 +220,30 @@ export async function joinAsPlayer(userId: string, tournamentId: string, teamId:
   });
 }
 
+/**
+ * Nach dem Teambeitritt: Turniere, in deren Kader dieses Mitglied JETZT eintreten kann. Bedingungen (dieselben wie in joinAsPlayer): offene Anmeldung (Status, kein Spielplan, vor dem Anmeldeschluss),
+ * genau DIESES Team ist angemeldet, die Person ist Mitglied dieses Teams (deshalb gehören private Turniere dazu, ohne Token), sie steht noch in keinem Kader des Turniers, im Kader ist Platz.
+ * Liefert nie den Einladungstoken.
+ */
+export async function kaderBeitrittAngebote(userId: string, teamId: string) {
+  await connection();
+  const rows = await db
+    .select({ t: tournaments })
+    .from(tournamentTeams)
+    .innerJoin(tournaments, eq(tournaments.id, tournamentTeams.tournamentId))
+    .innerJoin(teams, and(eq(teams.id, tournamentTeams.teamId), isNull(teams.archivedAt)))
+    .innerJoin(teamMembers, and(eq(teamMembers.teamId, tournamentTeams.teamId), eq(teamMembers.userId, userId)))
+    .where(
+      and(
+        eq(tournamentTeams.teamId, teamId),
+        sql`not exists (select 1 from ${tournamentPlayers} where ${tournamentPlayers.tournamentId} = ${tournaments.id} and ${tournamentPlayers.userId} = ${userId})`,
+        sql`(select count(*) from ${tournamentPlayers} where ${tournamentPlayers.tournamentId} = ${tournaments.id} and ${tournamentPlayers.teamId} = ${teamId}) < ${MAX_PER_TEAM}`,
+      ),
+    )
+    .orderBy(asc(tournaments.startsOn), asc(tournaments.createdAt));
+  return rows.filter(({ t }) => registrationOpen(t) && !deadlinePassed(t)).map(({ t }) => ({ id: t.id, name: t.name, startsAt: t.startsAt }));
+}
+
 type PlayerRow = typeof tournamentPlayers.$inferSelect;
 
 async function refundPlayer(tx: Tx, t: T, p: PlayerRow, reason: string) {

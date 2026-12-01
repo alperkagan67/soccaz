@@ -38,7 +38,7 @@ beforeEach(() => Object.assign(stand, { gesperrt: false, zusagen: 1, anfragenGel
 describe("/halle ohne TURNIER_ONLY", () => {
   it("zeigt Spielanfragen mit Knöpfen, Onboarding-Link und Turnier-Zusagen", async () => {
     const m = await html();
-    expect(m).toContain("Spielanfragen für eure Halle");
+    expect(m).toContain(">Meine Halle</h1>");
     expect(m).toContain('data-testid="inquiry"');
     expect(m).toContain("Halle ist frei");
     expect(m).toContain('data-testid="venue-resubmit"');
@@ -52,7 +52,7 @@ describe("/halle bei TURNIER_ONLY", () => {
   });
   it("blendet Spielanfragen samt Knöpfen und den Onboarding-Link aus und liest sie nicht", async () => {
     const m = await html();
-    expect(m).toContain("Anfragen an eure Halle");
+    expect(m).toContain(">Meine Halle</h1>");
     for (const weg of ["Spielanfragen", 'data-testid="inquiry"', "Halle ist frei", "Halle ist belegt", "Zwei Teams", 'data-testid="no-inquiries"', 'data-testid="venue-resubmit"', "/halle/anfragen", "erneut senden"]) expect(m, weg).not.toContain(weg);
     expect(stand.anfragenGelesen).toBe(0);
     expect(m).toContain("Die Anfrage wurde abgelehnt: Adresse fehlt.");

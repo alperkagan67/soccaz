@@ -5,7 +5,7 @@ import { NOTIFICATION_TYPES, type NotificationType } from "@/lib/notification-ty
 import { SubmitButton } from "@/components/FormBits";
 import { useFormAction } from "@/components/useFormAction";
 
-export function PrefsForm({ push, email, disabledTypes, aus = false }: { push: boolean; email: boolean; disabledTypes: string[]; aus?: boolean }) {
+export function PrefsForm({ push, email, disabledTypes, aus = false, pushDa }: { push: boolean; email: boolean; disabledTypes: string[]; aus?: boolean; pushDa: boolean }) {
   const { state, pending, onSubmit, formAction } = useFormAction(savePrefsAction);
   const optional = (Object.keys(NOTIFICATION_TYPES) as NotificationType[]).filter((t) => NOTIFICATION_TYPES[t].optional);
 
@@ -13,7 +13,12 @@ export function PrefsForm({ push, email, disabledTypes, aus = false }: { push: b
     <form action={formAction} onSubmit={onSubmit} className="card space-y-4">
       <fieldset className="space-y-2">
         <legend className="font-semibold">Kanäle</legend>
-        <label className="flex items-center gap-3"><input type="checkbox" name="push" defaultChecked={push} className="size-5 accent-accent" /> Push-Nachrichten auf meinen Geräten</label>
+        {pushDa ? (
+          <label className="flex items-center gap-3"><input type="checkbox" name="push" defaultChecked={push} className="size-5 accent-accent" /> Push-Nachrichten auf meinen Geräten</label>
+        ) : (
+          // ohne eingerichteten Push kein Häkchen; die gespeicherte Wahl bleibt erhalten
+          <input type="hidden" name="push" value={push ? "on" : "off"} />
+        )}
         <label className="flex items-center gap-3"><input type="checkbox" name="email" defaultChecked={email} className="size-5 accent-accent" /> E-Mail bei wichtigen Ereignissen</label>
       </fieldset>
       <fieldset className="space-y-2">

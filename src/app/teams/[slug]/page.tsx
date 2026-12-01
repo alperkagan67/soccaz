@@ -25,6 +25,9 @@ import { LeaveTeam, MemberControls, TeamSettings } from "./TeamManage";
 import { TopScorers } from "./TopScorers";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { kontoSatz } from "@/components/KontoHinweis";
+import { kaderBeitrittAngebote } from "@/server/tournaments";
+import { getLocale } from "@/server/locale";
+import { KaderAngebot } from "./KaderAngebot";
 
 export async function generateMetadata({ params }: PageProps<"/teams/[slug]">): Promise<Metadata> {
   const { slug } = await params;
@@ -76,6 +79,7 @@ export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
   const teamCard = teamCardFor({ name: team.name, slug: team.slug, color: team.color ?? null, memberElos: await getTeamMemberElos(team.id) }, RATING);
   const isMyTeam = myTeams.some((t) => t.id === team.id); // das eigene Team kann man nicht herausfordern
   const canChallenge = !isMyTeam && myTeams.length > 0;
+  const kaderAngebote = user ? await kaderBeitrittAngebote(user.id, team.id) : []; // nach dem Teambeitritt: direkter Weg in den Turnier-Kader (alle Bedingungen im Server)
 
   return (
     <div className="space-y-6">
@@ -109,6 +113,8 @@ export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
           </div>
         )}
       </header>
+
+      {kaderAngebote.length > 0 && <KaderAngebot locale={await getLocale()} offers={kaderAngebote} />}
 
       {jerseys.length > 0 && (
         <p className="text-sm text-muted">
