@@ -92,8 +92,24 @@ test("Veranstalter: Knopf 'Spielplan drucken' auf der Turnierseite (Handy, 44 px
   await expect(knopf).toBeVisible({ timeout: 30_000 });
   expect((await knopf.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(knopf).toHaveAttribute("href", `/turniere/${t.id}/druck`);
+  // Längste erlaubte Namen (40 Zeichen), einmal ohne Leerzeichen: sie dürfen die SEITE am Handy nicht verbreitern
+  const ids = await query<{ team_id: string }>("select team_id from tournament_teams where tournament_id = $1 order by team_id", [t.id]);
+  const lang = ["W".repeat(40), "Sportfreunde Hinterhofkicker Essen West", "Donnerstagsrunde Altenessen Nord e. V.", "M".repeat(40)];
+  for (const [i, r] of ids.entries()) await query("update teams set name = $2 where id = $1", [r.team_id, lang[i]]);
   await page.goto(`/turniere/${t.id}/druck`);
+  // erst warten, bis Tabelle und Bracket sichtbar sind: vorher ist die Seite leer und die Breitenprüfung besteht ohne Inhalt
+  await expect(page.getByTestId("druck-tabelle")).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("druck-tabelle")).toContainText(lang[0]);
+  await expect(page.getByTestId("druck-bracket-spiel").first()).toBeVisible();
   await expectCleanPhonePage(page, "Druckseite (Veranstalter)");
+  // Im DRUCK (A4 quer, 277 mm = ca. 1047 CSS-Pixel) bleibt alles auf dem Blatt: nichts wird abgeschnitten oder nur scrollbar
+  await page.setViewportSize({ width: 1047, height: 718 });
+  await page.emulateMedia({ media: "print" });
+  for (const id of ["druck-tabelle-rahmen", "druck-bracket"]) {
+    const m = await page.getByTestId(id).evaluate((el) => ({ zuBreit: el.scrollWidth - el.clientWidth, overflow: getComputedStyle(el).overflowX }));
+    expect(m.zuBreit, `${id} im Druck`).toBeLessThanOrEqual(0);
+    expect(m.overflow, `${id} im Druck ohne Scrollbereich`).toBe("visible");
+  }
   const gast = await phonePage(browser);
   await gast.goto(`/turniere/${t.id}`);
   await expect(gast.getByTestId("druck-link")).toHaveCount(0);
