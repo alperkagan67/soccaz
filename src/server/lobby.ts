@@ -18,7 +18,7 @@ import { recordLateCancel } from "./stats";
 import { paymentsEnabled } from "./settings";
 import { startChargesInBackground } from "./payments/charge-trigger";
 import { chargeAmount } from "./payments/charge-run";
-import { BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, assertNotLegacyMoney, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
+import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, assertNotLegacyMoney, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
@@ -264,13 +264,13 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
     const now = new Date(); // eine Uhr für die ganze Aktion (Fristen und Anstoß)
     if (match.startsAt.getTime() <= now.getTime()) throw new DomainError("Der Anstoß ist schon erreicht.");
     // Privatspiel vor dem Fixieren: Ändert die Aktion die Zahl der eingeteilten Spieler, wird der Anteil neu gerechnet
-    // Teamspiel (neues Modell): auch nach dem Fixieren, die Zahlenänderung hebt die Festschreibung auf (sofortige Erstattung, "Bereit" zurückgesetzt)
+    // Teamspiel (neues Modell): auch nach dem Fixieren, die Zahlenänderung hebt die Festschreibung auf ("Bereit" zurückgesetzt)
     const unfixOnChange = isDeadlineModel(match);
     const seatedBefore = usesFixedShareModel(match) && (match.finalShareCents === null || unfixOnChange) ? await seatedCount(tx, matchId) : null;
     await fn(tx, match, now);
     if (seatedBefore !== null && (await seatedCount(tx, matchId)) !== seatedBefore) {
       // Nach der Abrechnung (settledAt) ist die Liste im neuen Teamspiel zu: sonst würde erstattet, aber nie neu abgerechnet (Fristregeln folgen in M3).
-      // Der Fehler rollt die ganze Aktion zurück: keine Buchung, keine Entfestschreibung.
+      // Der Fehler rollt die ganze Aktion zurück: keine Entfestschreibung.
       if (unfixOnChange && match.settledAt !== null) throw new DomainError("Das Spiel ist schon abgerechnet: Die Teilnehmerliste kann nicht mehr geändert werden.");
       if (unfixOnChange && match.finalShareCents !== null) await tx.update(matches).set({ finalShareCents: null }).where(eq(matches.id, matchId));
       await recalcShares(tx, match, userId);
@@ -585,6 +585,12 @@ export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | n
   // (die Erstattung auf die Karte kommt mit M3). Deshalb für ALLE Pfade (Captain, Admin, System/Job: actorId null) abgelehnt; kein Wallet-Eintrag, Status bleibt.
   // Einzige Ausnahme: der Erstattungs-Ablauf (refund.ts) ruft mit afterRefund auf, NACHDEM jede Abbuchung erstattet ist (finalizeCancel). Absage von Hand: nur Admin 1 über adminCancelMatch.
   if (!opts.afterRefund && (await hasChargeRows(tx, match.id))) throw new DomainError("Für dieses Spiel hat die Abbuchung begonnen: Absage und Erstattung folgen erst mit der Karten-Erstattung. Bitte kontaktiere den Support.");
+  // Altgeld aus dem früheren Guthaben wird nicht erstattet: Die Plätze bleiben als Beleg stehen, das Protokoll nennt Anzahl und Betrag (ohne Personendaten), der Grund sagt es.
+  const alt = match.settledAt ? { rows: 0, cents: 0 } : await legacyMoney(tx, match.id);
+  if (alt.rows > 0) {
+    reason = `${reason} ${ALTGELD_ABSAGE_HINWEIS}`;
+    await audit(null, "match.refund_skipped", "match", match.id, { after: { rows: alt.rows, amountCents: alt.cents, note: "keine Guthaben-Erstattung mehr (012 M6b): manuell klären" } }, tx);
+  }
   await tx.update(matches).set({ status: "cancelled", cancelReason: reason }).where(eq(matches.id, match.id)); // der Grund bleibt am Spiel (Anzeige in der Lobby); der Erstattungspfad (refund.ts) hat denselben Text schon gesetzt
   await reverseCommission(tx, match.id); // Vertrag 009 M2 (Entscheid t9 P7): Absage -> Provision ganz storniert (ein ausgeloester 10er-Bonus bleibt)
   await withdrawBookingJob(tx, match.id);

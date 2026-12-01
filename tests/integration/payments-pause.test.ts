@@ -215,7 +215,7 @@ describe("Karenz ab Wiedereinschalten: Fristen, die in der Pause abliefen, brauc
     expect(m.status).toBe("cancelled");
     expect(m.cancelReason).toMatch(/Bezahlung war pausiert/);
     const notes = await db.select().from(notifications).where(and(eq(notifications.userId, g.adminA.id), eq(notifications.type, "match.cancelled")));
-    expect(notes.some((n) => /Bezahlung war pausiert.*Erstattung folgt/.test(n.body))).toBe(true);
+    expect(notes.some((n) => /Bezahlung war pausiert.*nichts abgebucht/.test(n.body))).toBe(true);
   });
 
   it("mehrere Einschaltungen: massgeblich ist die LETZTE Pause (erste lange her, zweite ueber die Frist hinweg -> Karenz)", async () => {

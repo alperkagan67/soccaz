@@ -269,19 +269,6 @@ describe("Frist-Regel: Privatspiel und Altspiele", () => {
     await expect(joinPrivateGame((await makeUser("dlp")).id, closed.token)).rejects.toThrow(/gesperrt/);
   });
 
-  it("neue Privatspiele fallen nicht unter die alte 24-h-Mietprüfung; Altspiele (legacy_share_model) schon", async () => {
-    const { cancelUncoveredPrivateGames } = await import("@/server/privategame");
-    const fresh = await priv(72);
-    const old = await priv(72);
-    await db.update(matches).set({ legacyShareModel: true }).where(eq(matches.id, old.match.id));
-    const due = new Date(Date.now() + 49 * H);
-    await cancelUncoveredPrivateGames(due);
-    expect(await statusOf(fresh.match.id)).not.toBe("cancelled");
-    // die Altspiele prüfen weiter bis zu ihrem Anstoß; nicht gedeckt (nichts bezahlt) heißt Absage, wenn Zahlungen laufen
-    const afterDeadline = new Date(Date.now() + 49 * H);
-    await cancelUncoveredPrivateGames(afterDeadline);
-    expect(await statusOf(old.match.id)).toBe("cancelled");
-  });
 
   it("neue Privatspiele werden zur Frist abgesagt, wenn nicht alles bezahlt ist; Altspiel-Teamspiele bleiben bei ihrem Pfad", async () => {
     const g = await priv(72);

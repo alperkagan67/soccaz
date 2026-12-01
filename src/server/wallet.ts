@@ -39,9 +39,8 @@ export async function cardModeActive(tx: Pick<Tx, "select">, match: Pick<MatchRo
   if (!isDeadlineModel(match) || !(await cardPaymentsEnabled(tx as Tx))) return false;
   // "Zahlungen AUS" (payments_enabled aus) = neue Beitritte und Bereit-Meldungen sind kostenlos, keine Karte. Spiele, deren Abrechnung schon begonnen hat, bleiben im Kartenmodell (kein Geld verschwindet, keine Doppelbelastung).
   if (!(await paymentsEnabled(tx as Tx)) && !(await isChargeBound(tx, match.id))) return false;
-  // Umschalten im laufenden Betrieb: Liegt schon Geld im Spiel (ein Platz mit paid_cents > 0 aus dem Guthabenmodell), bleibt das Spiel im Guthabenmodell,
-  // bis es leer oder abgesagt ist. Pro Spiel gibt es nie einen Mischzustand, solange Geld darin liegt; Austritt, Neuberechnung und Fixieren erstatten dann wie bisher.
-  // Gelesen wird in der Transaktion des Aufrufers unter der Spielsperre (Zahlung und Moduswechsel können sich nicht überholen).
+  // Altgeld im Spiel (ein Platz mit paid_cents > 0 aus dem früheren Guthaben): kein Kartenmodell, nie ein Mischzustand. Es wird nichts mehr automatisch bewegt.
+  // Gelesen wird in der Transaktion des Aufrufers unter der Spielsperre.
   const [paid] = await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), gt(matchParticipants.paidCents, 0))).limit(1);
   return !paid;
 }
@@ -71,7 +70,7 @@ export async function hasChargeRows(tx: Pick<Tx, "select">, matchId: string): Pr
   return Boolean(row);
 }
 
-/** Altspiele (legacy_share_model) sind stillgelegt (012 M6b 1c-ii a-1): kein Fixieren, kein Abrechnen, kein Bezahlen mehr vom Guthaben. Erstattungen und Absagen bleiben moeglich (Geld geht nur zurueck). */
+/** Altspiele (legacy_share_model) sind stillgelegt (012 M6b): kein Fixieren, kein Bezahlen. Absagen bleiben möglich; vom Guthaben wird nichts mehr erstattet. */
 export const LEGACY_STILLGELEGT = "Dieses Spiel stammt aus dem alten Zahlungsmodell und kann nicht mehr fixiert oder abgerechnet werden. Bitte kontaktiere den Support.";
 
 /** Altspiel bei eingeschalteten Zahlungen: hier wuerde Geld im Guthabenmodell bewegt (reservieren, fixieren, abrechnen). Bei Zahlungen AUS bewegt sich nichts (kostenlos). */
@@ -86,11 +85,15 @@ export async function assertNotLegacyMoney(tx: Pick<Tx, "select">, match: Pick<M
 /** Backlog 209: Zahlungen AN, aber kein Kartenfluss (Notschalter): es gibt keinen anderen Zahlweg (kein Guthaben). */
 export const BEZAHLUNG_NICHT_MOEGLICH = "Bezahlung ist gerade nicht möglich. Bitte versuche es später noch einmal.";
 
-/** Liegt Altgeld (paid_cents > 0 aus dem früheren Guthaben) in diesem Spiel? Unter der Spielsperre des Aufrufers lesen. */
-async function hasLegacyMoney(tx: Pick<Tx, "select">, matchId: string): Promise<boolean> {
-  const [row] = await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), gt(matchParticipants.paidCents, 0))).limit(1);
-  return Boolean(row);
+/** Altgeld (paid_cents > 0 aus dem früheren Guthaben) in diesem Spiel: Anzahl Plätze und Summe. Unter der Spielsperre des Aufrufers lesen. */
+export async function legacyMoney(tx: Pick<Tx, "select">, matchId: string): Promise<{ rows: number; cents: number }> {
+  const paid = await tx.select({ cents: matchParticipants.paidCents }).from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), gt(matchParticipants.paidCents, 0)));
+  return { rows: paid.length, cents: paid.reduce((sum, p) => sum + p.cents, 0) };
 }
+
+/** Der Platz mit Altgeld ist der Beleg für den Anspruch: Er wird weder durch Abmelden noch durch Entfernen gelöscht. */
+export const ALTGELD_PLATZ_GESPERRT = "Für diesen Platz ist noch ein Betrag aus dem früheren Guthaben offen. Abmelden und Entfernen gehen deshalb nicht. Bitte kontaktiere den Support.";
+export const ALTGELD_ABSAGE_HINWEIS = "Offene Beträge aus dem früheren Guthaben klärt der Support.";
 
 export const CHARGES_LOCKED = "Die Abbuchung für dieses Spiel hat begonnen: Die Teilnehmerliste ist gesperrt. Bitte kontaktiere den Support.";
 
@@ -230,7 +233,7 @@ export async function fixShare(tx: Tx, match: MatchRow): Promise<void> {
   if (seated.length === 0) return;
   // Zahlungen AUS bei eingeschaltetem Kartenschalter: das Spiel ist kostenlos, der Anteil wird als 0 fixiert (sonst waere es "abrechnungsgebunden" und würde abgebucht).
   // Altgeld aus dem früheren Guthaben im Spiel: nie fixieren (weder gratis noch mit Anteil), der Fall wird von Hand geklärt
-  if (await hasLegacyMoney(tx, match.id)) throw new DomainError(LEGACY_STILLGELEGT);
+  if ((await legacyMoney(tx, match.id)).rows > 0) throw new DomainError(LEGACY_STILLGELEGT);
   const freeByPaymentsOff = isDeadlineModel(match) && (await cardPaymentsEnabled(tx)) && !(await paymentsEnabled(tx)) && !(await isChargeBound(tx, match.id));
   const share = freeByPaymentsOff ? 0 : shareCents(priceCents, shareDivisor(match, seated.length));
   const [fixed] = await tx.update(matches).set({ finalShareCents: share }).where(and(eq(matches.id, match.id), isNull(matches.finalShareCents))).returning({ id: matches.id });
@@ -253,7 +256,9 @@ export async function recalcShares(tx: Tx, match: MatchRow, actorId: string | nu
   await audit(actorId, "wallet.private_recalc", "match", match.id, { after: { bereitReset: true } }, tx);
 }
 
-/** Wird aufgerufen, wenn jemand die Lobby verlässt oder entfernt wird: Übernahmen enden mit dem Platz (012 M3c-3); ein Wiedereintritt braucht neue Zustimmung. */
+/** Wird VOR dem Löschen eines Platzes aufgerufen (Abmelden, Entfernen): Plätze mit Altgeld bleiben bestehen; Übernahmen enden mit dem Platz (012 M3c-3); ein Wiedereintritt braucht neue Zustimmung. */
 export async function onParticipantLeaves(tx: Tx, match: MatchRow, userId: string) {
+  const [seat] = await tx.select({ paid: matchParticipants.paidCents }).from(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.userId, userId)));
+  if (seat && seat.paid > 0) throw new DomainError(ALTGELD_PLATZ_GESPERRT);
   await clearCoversInvolving(tx, match.id, userId);
 }

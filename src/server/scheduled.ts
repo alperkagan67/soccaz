@@ -11,7 +11,6 @@ import { chargeEligibility } from "./payments/charge-run";
 import { PAUSE_CANCEL_REASON, resumeFloor, resumeUntil } from "./pause-resume";
 import { cardPaymentsEnabled, paymentsEnabled } from "./settings";
 import { teamName } from "./names";
-import { cancelUncoveredPrivateGames } from "./privategame";
 import { closeTournamentsAtDeadline, notifyFreeTournamentReminders, notifyRegistrationDeadlines } from "./tournaments";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
 
@@ -68,8 +67,6 @@ export async function cancelUnderfilledLobbies(now: Date = new Date()): Promise<
       cancelled += 1;
     });
   }
-  // Altspiele (Privatspiel des alten Modells): Ist die Hallenmiete zum Prüfzeitpunkt nicht gedeckt, wird abgesagt und erstattet (je Spiel isoliert)
-  cancelled += await cancelUncoveredPrivateGames(now);
   // Neue Frist-Regel für Privat- und Teamspiele: 48-h-Schließung und 1-h-Abbruch
   cancelled += await closeLobbiesAtDeadline(now);
   // Turniere: 48-h-Frist bzw. 1-h-Abbruch (Absage und Erstattung), am Anmeldeschluss bekommt der Veranstalter einmalig eine Meldung (selber 5-Minuten-Takt)
@@ -81,11 +78,11 @@ export async function cancelUnderfilledLobbies(now: Date = new Date()): Promise<
 
 /**
  * Neue Frist-Regel für Privat- und Teamspiele (Verträge 006/008 v3), je Spiel in eigener Transaktion unter der Spielsperre:
- * - Anlage mit mindestens 48 Stunden Vorlauf: Zur Frist (Anstoß minus 48 Stunden) wird gebucht (abgerechnet), wenn alle bezahlt haben und beide
- *   Captains bereit sind; sonst wird abgesagt und alle bekommen ihren Anteil zurück. Es gibt keine 24-h-Prüfung und keinen 1-h-Abbruch.
- * - Anlage unter 48 Stunden Vorlauf: Gebucht wird sofort (finalConfirm); 1 Stunde vor Anstoß wird abgesagt, was dann noch nicht gebucht ist.
+ * - Anlage mit mindestens 48 Stunden Vorlauf: Zur Frist (Anstoß minus 48 Stunden) wird abgesagt, was nicht abbuchungsbereit ist (Karten, beide Captains).
+ *   Abbuchungsbereite Spiele bucht der Karten-Job ab. Es gibt keine 24-h-Prüfung und keinen 1-h-Abbruch.
+ * - Anlage unter 48 Stunden Vorlauf: 1 Stunde vor Anstoß wird abgesagt, was dann nicht abbuchungsbereit ist.
  * Nachholbar und idempotent: nur noch nicht abgerechnete, aktive Spiele vor dem Anstoß werden angefasst. Nur bei eingeschalteten Zahlungen.
- * "Gebucht" heißt hier abgerechnet (`settleMatch`): Das Geld liegt schon auf dem Konto revenue, es gibt noch keine Auszahlung an den Veranstalter.
+ * Vom früheren Guthaben wird nichts gebucht oder erstattet; liegt noch Altgeld in einem Spiel, vermerkt die Absage das (cancelMatchTx).
  */
 export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<number> {
   const payOn = await paymentsEnabled(); // AUS: nur abrechnungsgebundene Spiele (Abbuchung/Erstattung/fixierter Preis) werden weiter nach der Frist-Regel geschlossen, kostenlose Spiele nicht
@@ -121,7 +118,7 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
           await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
           return;
         }
-        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? "Zur Frist 48 Stunden vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Es wurde nichts abgebucht." : "Eine Stunde vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Es wurde nichts abgebucht.";
+        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? "Zur Frist 48 Stunden vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht." : "Eine Stunde vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.";
         await cancelMatchTx(tx, m, null, reason);
         await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
         cancelled += 1;

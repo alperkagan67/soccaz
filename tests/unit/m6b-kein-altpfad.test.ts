@@ -4,7 +4,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 // 012 M6b (1c-ii-b): Der Guthaben-Weg der Lobby ist aus dem Code entfernt. Geprüft werden Bezeichner im Syntaxbaum (Kommentare zählen nicht).
-const WEG = ["payShare", "reserveShare", "settlePendingRefunds", "refundOnCancel", "settleMatch", "settleDueMatches", "hasPaidSeat"];
+const WEG = ["payShare", "reserveShare", "settlePendingRefunds", "refundOnCancel", "settleMatch", "settleDueMatches", "hasPaidSeat", "cancelUncoveredPrivateGames"];
 
 const dateien = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(path.join(dir, e.name)) : /\.tsx?$/.test(e.name) ? [path.join(dir, e.name)] : []));
 
