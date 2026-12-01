@@ -13,8 +13,10 @@ Für das Turnier am Sa 12.12. Stand: `main` `0cac02a` (2026-12-01). Zeilenangabe
 2. Noch kein Team: **„Team gründen“**. Dann auf der Turnierseite **„Team anmelden“**. Du bist damit Captain und stehst schon im Kader.
 3. **Teamlink erst kurz vorher erzeugen:** **„Einladungslink erstellen“** (Turnierseite bei deinem Team oder Teamseite), dann „WhatsApp“ oder „Link kopieren“. Der Link **läuft nach 7 Tagen ab**; dann einfach einen neuen erzeugen.
 4. Schicke deinen Spielern **zwei Links**: den **Teamlink** und den **Link zum Turnier** (bei privatem Turnier „Einladungslink zum Turnier“ auf der Turnierseite, sonst die Adresse der Turnierseite).
-5. Sind alle im Kader (**4 bis 6**, dich eingerechnet): **„Team ist vollzählig“** drücken. **Erst drücken, wenn wirklich alle im Kader sind:** Steht der Spielplan, kommt niemand mehr dazu. Kommt vorher noch jemand in den Kader oder nimmst du jemanden **auf der Turnierseite** mit „Entfernen“ heraus, drücke erneut.
-6. **Jemand soll raus oder ist im falschen Team:** Du (oder der Veranstalter) nimmst die Person **auf der Turnierseite** mit **„Entfernen“** aus dem Kader. Austritt oder Entfernen auf der Teamseite reicht **nicht**. Das geht, bis der Spielplan steht; in ein anderes Team kommt die Person aber nur **bis zum Anmeldeschluss**. Bist du als Captain selbst falsch: **„Team abmelden“**.
+5. Sind alle im Kader (**4 bis 6**, dich eingerechnet): **„Team ist vollzählig“** drücken. **Erst drücken, wenn wirklich alle im Kader sind:** Steht der Spielplan, kommt niemand mehr dazu. Kommt vorher noch jemand in den Kader oder nimmst du (oder der Veranstalter) jemanden **auf der Turnierseite** mit „Entfernen“ heraus, drücke erneut (geht nur mit mindestens 4).
+6. **Jemand soll raus oder ist im falschen Team:** Du (oder der Veranstalter) nimmst die Person **auf der Turnierseite** mit **„Entfernen“** aus dem Kader. Austritt oder Entfernen auf der Teamseite reicht **nicht**. Das geht, bis der Spielplan steht; in ein anderes Team kommt die Person aber nur **bis zum Anmeldeschluss**.
+   - **Achtung, unter 4:** Nach dem Anmeldeschluss kann niemand nachrücken. Fällt dein Team durch das Entfernen unter 4, ist es nicht dabei. **Vorher den Veranstalter fragen.**
+   - Bist du als Captain selbst falsch: **„Team abmelden“**. **Achtung:** Damit ist das **ganze Team mit allen Spielern** raus. Nach dem Anmeldeschluss ist keine neue Anmeldung möglich: **zuerst den Veranstalter fragen.**
 
 **Wichtig** (gilt für ein kostenloses Turnier; auf der Turnierseite muss „kostenlos“ stehen): Ohne „Team ist vollzählig“ ist dein Team nicht dabei, wenn der Veranstalter die Anmeldung schließt. Das kann er auch **vor** dem Anmeldeschluss tun. Sind alle Plätze belegt und alle Teams vollzählig, erscheint der Spielplan sofort.
 
@@ -52,6 +54,7 @@ Bei aktivem Apple-Login: „Google- oder Apple-Konto“ schreiben.
 | Nach dem Teambeitritt landet man auf der Teamseite, nicht im Turnier-Kader | `src/server/actions.ts:111`, `src/server/teams.ts:128` |
 | Kader-Beitritt: nur Teammitglieder, ein Team je Turnier, höchstens 6 | `src/server/tournaments.ts:207-212`, `src/lib/lobby-rules.ts:3` |
 | „Entfernen“ nur für Captain und Veranstalter, bis der Spielplan steht (auch nach dem Anmeldeschluss); Captain selbst nur über „Team abmelden“ | `src/app/turniere/[id]/page.tsx:309,335`, `src/server/tournaments.ts:234-247` |
+| Unter 4: „vollzählig“ geht nicht, nach dem Anmeldeschluss rückt niemand nach; „Team abmelden“ löscht den ganzen Kader, neue Anmeldung nach dem Anmeldeschluss gesperrt | `src/server/tournaments.ts:247,304-305,204,407-414,386-387,183` |
 | Austritt oder Entfernen im Team lässt den Turnier-Kader unberührt | `src/server/team-admin.ts:109,129` |
 | Vollzählig ab 4 bis 6; Änderung am Kader hebt es auf | `src/server/tournaments.ts:253-261,304-305,214`, `src/lib/lobby-rules.ts:4` |
 | Schließen durch den Veranstalter: nicht vollzählige Teams fallen raus (Gratis-Turnier, auch vor dem Anmeldeschluss) | `src/server/tournaments.ts:404-416` |
