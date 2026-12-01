@@ -323,4 +323,4 @@ Status: offen / in Arbeit / fertig.
 | 291 | **Möglicher Sperr-Zyklus: Konto löschen gegen die Hallen-Antwort derselben Person** (`deleteAccount`, `src/server/account.ts`; `answerHallRequest`, `src/server/veto.ts`). Nur am Code gelesen, nicht nachgestellt: **vor dem Hallenbetrieb mit einem Test prüfen.** | offen |
 | 292 | **Barrierefreiheit: axe-Fund `label-content-name-mismatch` (serious) am Konto-Knopf** (`src/components/UserMenu.tsx`, `aria-label` des Knopfs und sein sichtbarer Inhalt); betrifft jede angemeldete Seite. | offen |
 | 293 | **Turnier: Eine gescheiterte Erstattung ist in der App weder neu versuchbar noch abschreibbar, der Alarm bleibt stehen.** **ZWINGEND VOR dem Einschalten von Zahlungen.** | offen |
-| 294 | **Hinweis: Der Hallen-Bericht zeigt die Gegenbuchung einer gescheiterten Erstattung als vorgemerktes Durchlaufgeld.** Vor echten Auszahlungen an Hallen klären. | offen |
+| 294 | **Hinweis: Der Hallen-Bericht zeigt die Gegenbuchung einer gescheiterten Erstattung als vorgemerktes Durchlaufgeld.** Die Gegenbuchung entsteht erst mit dem Fix zu 289 (noch nicht gemergt). Vor echten Auszahlungen an Hallen klären. | offen |
