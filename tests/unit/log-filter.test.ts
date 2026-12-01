@@ -13,6 +13,7 @@ import { fehlerZeile, installiereLogFilter, schwaerze, SENTRY_FILTER, sichererFe
 const MAIL = "erika.geheim@example.com";
 const NAME = "Erika Mustergeheim";
 const TOKEN = "tokGEHEIM1234567890";
+const UUID = "0f6c2c1e-1111-4222-8333-444455556666";
 const COOKIE = "authjs.session-token=cookieGEHEIM";
 // Ein Parameter, der wie eine Stack-Zeile aussieht: darf nicht als Stelle durchrutschen
 const FALLE = `x\n    at /srv/${MAIL}:1:1`;
@@ -93,12 +94,12 @@ describe("Konsolenfilter (auch für Next.js und Bibliotheken)", () => {
     konsole.error("Einlösen fehlgeschlagen", e);
     konsole.warn(String(e));
     konsole.log(`GET /einladung/${TOKEN} und /turniere/1?t=${TOKEN} für ${MAIL}`);
-    konsole.info({ email: MAIL, name: NAME, token: TOKEN, cookie: COOKIE, matchId: "m1", fehler: e, liste: [MAIL] });
+    konsole.info({ email: MAIL, name: NAME, token: TOKEN, cookie: COOKIE, matchId: UUID, fehler: e, liste: [MAIL] });
     konsole.debug(`cookie: ${COOKIE}`);
     const text = zeilen.join("\n");
     ohneGeheimnisse(text);
     expect(text).toContain("Einlösen fehlgeschlagen");
-    expect(text).toContain("m1"); // unkritische Angaben bleiben
+    expect(text).toContain(UUID); // unkritische Angaben bleiben
     expect(text).toContain("/einladung/[token]");
   });
   it("der echte Next-Logger gibt nichts Geheimes mehr aus", async () => {
@@ -123,6 +124,11 @@ describe("Konsolenfilter (auch für Next.js und Bibliotheken)", () => {
     expect(schwaerze(`Authorization: Bearer ${TOKEN}`)).not.toContain(TOKEN);
     expect(schwaerze("Wirklich? Ja.")).toBe("Wirklich? Ja.");
     expect(sicheresArgument(7)).toBe(7);
+  });
+  it("lange Eingaben bleiben schnell und hinterlassen keine halbe Adresse", () => {
+    const t = Date.now();
+    for (const s of ["a".repeat(100_000), "a@".repeat(50_000), `${"x ".repeat(3995)}${MAIL}`]) ohneGeheimnisse(schwaerze(s));
+    expect(Date.now() - t).toBeLessThan(2000);
   });
 });
 

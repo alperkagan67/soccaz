@@ -18,6 +18,8 @@ export async function register() {
       environment: process.env.NODE_ENV,
       tracesSampleRate: 0,
       ...SENTRY_FILTER,
+      // Modus "warn" (Standard) schriebe reason.stack samt Meldung als TEXT auf die Konsole
+      integrations: [Sentry.onUnhandledRejectionIntegration({ mode: "none" })],
     });
   }
 
