@@ -54,7 +54,7 @@ export async function requestPlayer(adminId: string, postId: string, teamId: str
     .from(teamMembers)
     .innerJoin(teams, eq(teams.id, teamMembers.teamId))
     .where(and(eq(teamMembers.userId, adminId), eq(teamMembers.teamId, teamId), eq(teamMembers.role, "admin"), isNull(teams.archivedAt)));
-  if (!row) throw new DomainError("Nur Team-Admins können Spieler anfragen.");
+  if (!row) throw new DomainError("Nur Captains können Spieler anfragen.");
   await notifyUsers([post.userId], { type: "player.request", title: "Ein Team sucht dich", body: `${row.name} würde dich am ${post.day} gern mitspielen lassen. Schau dir das Team an.`, url: `/teams/${row.slug}` });
   await audit(adminId, "free_player.request", "free_player_post", postId, { after: { teamId } });
 }

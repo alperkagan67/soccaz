@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { ActionState } from "@/lib/validation";
 import { parseBerlinLocal } from "@/lib/time";
+import { aenderePrivatspiel } from "./privategame-aendern";
 import { INVITE_FORBIDDEN, createPrivateGame, isUuid, parseRentFuerSchalter, regenerateGameInvite, revokeGameInvite } from "./privategame";
 import { zahlungenAus } from "./zahlungen-aus";
 import { requireUser } from "./session";
@@ -25,6 +26,7 @@ export async function createPrivateGameAction(_prev: ActionState, f: FormData): 
     const { match } = await createPrivateGame(user.id, {
       city: str(f, "city"),
       venueText: str(f, "venueText"),
+      venueId: isUuid(str(f, "venueId")) ? str(f, "venueId") : null,
       startsAt,
       durationMin: Number(str(f, "durationMin")),
       maxPlayers: Number(str(f, "maxPlayers") || 10),
@@ -43,6 +45,25 @@ async function inviteAction(matchId: string, run: (userId: string) => Promise<un
   const user = await requireUser(`/lobby/${matchId}`);
   try {
     await run(user.id); // die Rechteprüfung (nur der Veranstalter) läuft im Server, nicht in der Oberfläche
+  } catch (error) {
+    if (error instanceof DomainError) return { error: error.message };
+    throw error;
+  }
+  revalidatePath(`/lobby/${matchId}`);
+  return { ok: true };
+}
+
+/** Der Veranstalter ändert Halle und/oder Termin seines Privatspiels in einer Aktion (Vertrag 011 AC-16); die Rechteprüfung läuft im Server. */
+export async function aenderePrivatspielAction(matchId: string, _prev: ActionState, f: FormData): Promise<ActionState> {
+  await assertBereichOffen(); // TURNIER_ONLY: gesperrter Bereich
+  if (!isUuid(matchId)) return { error: INVITE_FORBIDDEN };
+  const user = await requireUser(`/lobby/${matchId}`);
+  const raw = str(f, "startsAt");
+  const startsAt = raw ? parseBerlinLocal(raw) : undefined;
+  if (raw && !startsAt) return { error: "Bitte gib Datum und Uhrzeit an." };
+  const venueId = str(f, "venueId");
+  try {
+    await aenderePrivatspiel(user.id, matchId, { startsAt: startsAt ?? undefined, ...(venueId ? (isUuid(venueId) ? { venueId } : {}) : { venueText: str(f, "venueText") || undefined }) });
   } catch (error) {
     if (error instanceof DomainError) return { error: error.message };
     throw error;
