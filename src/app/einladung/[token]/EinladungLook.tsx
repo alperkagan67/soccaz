@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { Suspense } from "react";
+import { anmeldenMitEinladungAction } from "@/server/einladung-absicht-actions";
 import { LookFuss } from "@/components/look/LookFuss";
 import { LookMeldung } from "@/components/look/LookBausteine";
 import { initialen } from "@/components/look/initialen";
@@ -31,11 +31,10 @@ export function EinladungLook({ vorschau, token, angemeldet }: { vorschau: Vorsc
           <JoinForm token={token} knopfClassName="lk-btn lk-btn-haupt" fehlerClassName="lk-fehler" />
         ) : (
           <>
-            <div>
-              <Link href={`/anmelden?next=${encodeURIComponent(`/einladung/${token}`)}`} className="lk-btn lk-btn-haupt">
-                Anmelden und beitreten
-              </Link>
-            </div>
+            <form action={anmeldenMitEinladungAction.bind(null, token)}>
+              {/* Server-Aktion: merkt die Absicht (Cookie) und leitet zur Anmeldung weiter; nach dem Willkommen führt der Weg zurück hierher und der Beitritt geschieht automatisch */}
+              <button className="lk-btn lk-btn-haupt">Anmelden und beitreten</button>
+            </form>
             <p className="lk-text" data-testid="invite-steps">So geht es weiter: anmelden, in wenigen Schritten einrichten (Name, Stadt, Position, Geburtsdatum), danach trittst du dem Team bei.</p>
           </>
         )}

@@ -89,7 +89,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
       {neuling && (
         <section className="space-y-3" aria-label="So startest du" data-testid="first-steps">
           <h2 className="lk-abschnitt">So startest du</h2>
-          <p className="lk-text">Noch kein Team? Such dir einen Weg aus.</p>
+          <p className="lk-text">Spiele und Turniere gibt es mit einem Team. Such dir einen Weg aus.</p>
           <div className="lk-raster lk-raster-2">
             <div className="lk-karte lk-wegkarte" data-testid="weg-team-gruenden">
               <h3 className="lk-titel">Team gründen</h3>
