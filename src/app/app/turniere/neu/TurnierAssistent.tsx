@@ -35,7 +35,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis
 import { CITIES } from "@/lib/validation";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
-import { AufWunsch, FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, Zaehler } from "./assistent-look";
+import { AufWunsch, DatumZaehler, datumLang, FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, UhrZaehler, Zaehler } from "./assistent-look";
 
 
 export type TurnierAssistentProps = {
@@ -258,15 +258,25 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
       <div className="space-y-3">
         <Tage ab={a.min.slice(0, 10)} wert={p.werte.datum} onWaehle={(tag) => p.setze("datum", tag)} />
         <AufWunsch offen={Boolean(p.fehler.datum) || (Boolean(p.werte.datum) && !tageKarten.includes(p.werte.datum))} knopf="Anderes Datum wählen">
-          <Kachel name="datum" label="Tag" required error={p.fehler.datum} hint={datumKlar(p.werte.datum)}>
-            <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
-          </Kachel>
+          <div className="space-y-3">
+            <DatumZaehler name="datum" label="Anderer Tag" wert={p.werte.datum} ab={a.min.slice(0, 10)} onAendere={(tag) => p.setze("datum", tag)} fehler={p.fehler.datum} testId="datum-zaehler" />
+            <AufWunsch offen={false} knopf="Datum mit dem Browserfeld eingeben">
+              <Kachel name="datum" label="Tag (Browserfeld)" hint={p.werte.datum ? datumLang(p.werte.datum) : undefined}>
+                <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
+              </Kachel>
+            </AufWunsch>
+          </div>
         </AufWunsch>
         <Pillen name="uhrzeit-schnell" legend="Beliebte Startzeiten" wert={p.werte.uhrzeit} optionen={SCHNELLE_UHRZEITEN} onWaehle={(w) => p.setze("uhrzeit", w)} />
         <AufWunsch offen={Boolean(p.fehler.uhrzeit) || (Boolean(p.werte.uhrzeit) && !SCHNELLE_UHRZEITEN.includes(p.werte.uhrzeit))} knopf="Andere Startzeit wählen">
-          <Kachel name="uhrzeit" label="Startzeit" required error={p.fehler.uhrzeit}>
-            <input type="time" step={900} {...p.feld("uhrzeit")} />
-          </Kachel>
+          <div className="space-y-3">
+            <UhrZaehler name="uhrzeit" label="Startzeit" wert={p.werte.uhrzeit} onAendere={(uhr) => p.setze("uhrzeit", uhr)} fehler={p.fehler.uhrzeit} testId="uhr-zaehler" />
+            <AufWunsch offen={false} knopf="Startzeit mit dem Browserfeld eingeben">
+              <Kachel name="uhrzeit" label="Startzeit (Browserfeld)">
+                <input type="time" step={900} {...p.feld("uhrzeit")} />
+              </Kachel>
+            </AufWunsch>
+          </div>
         </AufWunsch>
       </div>
       <Hinweis art="leise" data-testid="zeit-zwischenstand">
@@ -322,6 +332,12 @@ function PruefenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps })
           <Zeile p={p} schluessel="stadt" aendern="wo" label="Stadt" wert={w.city} />
           <Zeile p={p} schluessel="halle" aendern="halle" label="Halle" wert={halle ? halle.name : w.venueText || "—"} />
           <Zeile p={p} schluessel="zeit" aendern="zeit" label="Zeit" wert={start ? `${formatDateTime(start)} Uhr, ${dauerText(hallenzeit(w))}` : "—"} />
+          <li className="ak-zeile" data-testid="summary-kosten">
+            <p className="m-0 min-w-0">
+              <span className="ak-zeile-label">Kosten</span>
+              <span className="ak-zeile-wert">{kostenSatz(p, a)}</span>
+            </p>
+          </li>
         </ul>
       </div>
       {overMinutes > 0 && (
@@ -329,22 +345,11 @@ function PruefenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps })
           Der Spielplan ist {overMinutes} Minuten länger als die gewählte Hallenzeit.
         </Hinweis>
       )}
-      <p className="ak-kosten m-0" data-testid="summary-kosten">
-        {kostenSatz(p, a)}
-      </p>
       <p className="ak-hilfe m-0">{a.free ? ZP.tournamentFreeNote : ZP.hintOrganizer}</p>
       <Kachel name="name" label="Name des Turniers" required error={p.fehler.name}>
         <input maxLength={80} placeholder="z. B. Hallencup" {...p.feld("name")} />
       </Kachel>
-      <Kachel
-        name="registrationDeadline"
-        label="Anmeldeschluss"
-        required
-        error={p.fehler.registrationDeadline}
-        hint={vorschlag ? "Vorschlag: 4 Tage vor Beginn, änderbar." : "Der Beginn ist zu nah für den Vorschlag von 4 Tagen davor: bitte selbst eintragen."}
-      >
-        <input type="datetime-local" step={900} min={a.min} value={anmeldeschluss(w, a.min)} onChange={(e) => p.setze("registrationDeadline", e.target.value)} />
-      </Kachel>
+      <AnmeldeSchluss p={p} a={a} vorschlag={Boolean(vorschlag)} />
       <Schalter titel="Öffentlich in der Turnierliste zeigen" text="Standard ist privat: Das Turnier ist nur über den Einladungslink erreichbar." an={w.public === "on"} onAendere={(an) => p.setze("public", an ? "on" : "")} testId="public-schalter" />
     </>
   );
@@ -361,9 +366,42 @@ function kostenKurz(p: SchrittProps, a: TurnierAssistentProps): string | null {
 }
 
 /** Das gewählte Datum ausgeschrieben („Samstag, 12.12.2026“): das native Feld zeigt je nach Browser Monat oder Tag zuerst. */
-function datumKlar(tag: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(tag)) return "Eingabe: Tag, Monat, Jahr";
-  return new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${tag}T12:00:00Z`));
+function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssistentProps; vorschlag: boolean }) {
+  const [offen, setOffen] = useState(false);
+  const wert = anmeldeschluss(p.werte, a.min);
+  const [tag, uhr] = wert.split("T");
+  const fehler = p.fehler.registrationDeadline;
+  const zeigen = offen || Boolean(fehler);
+  const setzeTeil = (neuerTag: string, neueUhr: string) => p.setze("registrationDeadline", `${neuerTag}T${neueUhr}`);
+  return (
+    <div className="ak-feld" data-field="registrationDeadline" data-fehler={fehler ? "true" : undefined}>
+      <p className="ak-feld-label" style={{ marginBottom: "0.5rem" }}>
+        <span>Anmeldeschluss</span>
+        <span className="ak-feld-pflicht">Pflicht</span>
+      </p>
+      <div className="ak-karte-ruhig">
+        <p className="m-0 min-w-0" data-testid="anmeldeschluss-wert">
+          <span className="ak-zeile-wert">{tag && uhr ? `${datumLang(tag)}, ${uhr} Uhr` : "Noch nicht gewählt"}</span>
+        </p>
+        <button type="button" className="ak-btn ak-btn-leise ak-btn-klein shrink-0" aria-expanded={zeigen} aria-label="Anmeldeschluss ändern" onClick={() => setOffen((x) => !x)}>
+          Ändern
+        </button>
+      </div>
+      <p className="ak-hilfe">{vorschlag ? "Vorschlag: 4 Tage vor Beginn, änderbar." : "Der Beginn ist zu nah für den Vorschlag von 4 Tagen davor: bitte selbst eintragen."}</p>
+      {zeigen && (
+        <div className="space-y-3" data-testid="anmeldeschluss-bearbeiten">
+          <DatumZaehler name="registrationDeadline" label="Anmeldeschluss: Tag" wert={tag ?? ""} ab={a.min.slice(0, 10)} onAendere={(t) => setzeTeil(t, uhr || "12:00")} fehler={fehler} />
+          <UhrZaehler name="registrationDeadlineUhr" label="Anmeldeschluss: Uhrzeit" wert={uhr ?? ""} schritt={15} start="12:00" onAendere={(u) => setzeTeil(tag || a.min.slice(0, 10), u)} />
+          <AufWunsch offen={false} knopf="Mit dem Browserfeld eingeben">
+            <Kachel name="registrationDeadlineNativ" label="Anmeldeschluss (Browserfeld)">
+              <input type="datetime-local" step={900} min={a.min} value={wert} onChange={(e) => p.setze("registrationDeadline", e.target.value)} />
+            </Kachel>
+          </AufWunsch>
+        </div>
+      )}
+      {fehler && !zeigen && <p className="ak-fehler">{fehler}</p>}
+    </div>
+  );
 }
 
 /** Grobe Schätzung pro Spieler (4 bis 6 Spieler je Team); der Preis steht erst fest, wenn alle Kader voll sind. */
@@ -392,6 +430,8 @@ function Seite({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
     ["Pro Spieler", proSpieler(p, a, teams)],
   ];
   const beantwortet = zeilen.slice(0, 4).filter(([, wert]) => wert).length;
+  const offen = zeilen.slice(0, 4).find(([, wert]) => !wert);
+  const naechstes = offen ? { Stadt: "Stadt wählen", Halle: "Halle wählen", Zeit: "Zeit festlegen", Kosten: "Kosten prüfen" }[offen[0]] : "Name vergeben und Turnier anlegen";
   return (
     <>
       <p className="ak-seitenkarte-titel">Dein Turnier</p>
@@ -415,6 +455,10 @@ function Seite({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
           ))}
         </ul>
       </div>
+      <p className="ak-naechstes" data-testid="seite-naechstes">
+        <span className="ak-naechstes-label">Als Nächstes</span>
+        <span className="ak-naechstes-wert">{naechstes}</span>
+      </p>
     </>
   );
 }

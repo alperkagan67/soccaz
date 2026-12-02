@@ -197,7 +197,7 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     if (fokusUeberschrift > 0) ueberschrift.current?.focus();
   }, [fokusUeberschrift]);
   useEffect(() => {
-    if (fokusFehler > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+    if (fokusFehler > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-fehler-fokus]')?.focus();
   }, [fokusFehler]);
 
   useEffect(() => {
@@ -374,7 +374,7 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
             <fieldset disabled={pending || !bereit} className="m-0 min-w-0 border-0 p-0" data-testid="assistent-felder">
               {aktuell.render({ werte: z.werte, fehler: z.fehler, setze, feld, geheZu })}
             </fieldset>
-            {Object.keys(z.fehler).length > 0 && <p className="ak-fehler">{t("ui.checkFields")}</p>}
+            {Object.keys(z.fehler).length > 1 && <p className="ak-fehler">{t("ui.checkFields")}</p>}
             {allgemein && (
               <p className="ak-fehler" role="alert">
                 {allgemein}

@@ -66,7 +66,6 @@ async function bild(page: Page, name: string) {
 const assistent = (page: Page) => page.getByTestId("assistent");
 const schritt = (page: Page, n: number) => expect(assistent(page)).toHaveAttribute("data-schritt", String(n), { timeout: 60_000 });
 const weiter = (page: Page) => page.getByTestId("assistent-weiter").click();
-const tag = (n: number) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const karte = (page: Page, name: string | RegExp) => page.getByRole("radio", { name });
 
 async function schauen(page: Page, testInfo: TestInfo, name: string) {
@@ -161,15 +160,25 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await schauen(page, testInfo, "4-zeit-fehler");
   await page.locator('input[name="datum-schnell"]').nth(9).check(); // eine Tageskarte
   await expect(page.locator('input[name="datum-schnell"]:checked')).toHaveCount(1);
-  await page.locator('input[name="datum"]').fill(tag(20));
+  // anderer Tag ohne Browserfeld: Zähler mit Wochen- und Tagesschritt, deutsch ausgeschrieben (nie dd.mm.yyyy)
+  await clickReady(page.getByRole("button", { name: "Anderer Tag: eine Woche später" }));
+  for (let i = 0; i < 4; i++) await clickReady(page.getByRole("button", { name: "Anderer Tag: mehr" }));
   await expect(page.locator('input[name="datum-schnell"]:checked')).toHaveCount(0); // 20 Tage liegen außerhalb der Karten
+  await expect(page.getByTestId("datum-zaehler")).toContainText(/(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), d{1,2}. [A-Za-zäöü]+ d{4}/);
+  await expect(page.locator('input[name="datum"]')).toHaveCount(0); // das Browserfeld bleibt hinter seinem Knopf
   await page.getByRole("radio", { name: "10:00" }).check();
-  await expect(page.locator('input[name="uhrzeit"]')).toHaveValue("10:00");
+  await clickReady(page.getByRole("button", { name: "Andere Startzeit wählen" }));
+  await expect(page.getByTestId("uhr-zaehler")).toContainText("10:00 Uhr");
+  await clickReady(page.getByRole("button", { name: "Startzeit: mehr" }));
+  await expect(page.getByTestId("uhr-zaehler")).toContainText("10:30 Uhr"); // 30-Minuten-Raster
+  await clickReady(page.getByRole("button", { name: "Startzeit: weniger" }));
+  await expect(page.getByTestId("uhr-zaehler")).toContainText("10:00 Uhr");
   await schauen(page, testInfo, "4-zeit");
   await weiter(page);
 
   await schritt(page, 5);
-  await expect(page.getByLabel("Anmeldeschluss")).toHaveValue(`${tag(16)}T10:00`);
+  await expect(page.getByTestId("anmeldeschluss-wert")).toContainText("10:00 Uhr");
+  await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/d{2}.d{2}.d{4}/);
   await expect(page.getByTestId("summary-kosten")).toContainText("160,00");
   await expect(page.getByTestId("summary-spiel")).toContainText("15 Min. pro Spiel, 5 Min. Puffer");
   // Spielzeit und Puffer: Standard, in der Zusammenfassung änderbar
@@ -218,13 +227,13 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await clickReady(page.getByTestId("assistent-abschluss")); // ohne Namen geht es nicht
   await expect(page.getByTestId("error-name")).toBeVisible();
   await schauen(page, testInfo, "5-pruefen-fehler");
-  await page.getByLabel("Name des Turniers").fill(`Assistent-Cup ${run}`);
+  await page.getByLabel("Name des Turniers").fill(`Hallencup ${STADT}`);
   await schauen(page, testInfo, "5-pruefen");
   await clickReady(page.getByRole("button", { name: "Turnier anlegen" }));
   await page.waitForURL(/\/app\/turniere\/neu\/fertig\/[0-9a-f-]{36}$/, { timeout: 90_000 });
   const [t] = await query<{ venue_id: string; hourly_cents: number; total_cents: number; city: string }>("select venue_id, hourly_cents, total_cents, city from tournaments where organizer_id = $1", [id]);
   expect(t).toMatchObject({ venue_id: halleIds[0], hourly_cents: 8000, total_cents: 16000, city: STADT });
-  await expect(page.getByRole("heading", { name: `Assistent-Cup ${run}` })).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Hallencup ${STADT}` })).toBeVisible();
   await expect(page.getByTestId("tournament-link")).toBeVisible();
   await expect(page.locator("body > header")).toBeHidden(); // fokussiertes Layout auch hier
   await expect(page.locator("body > footer")).toBeHidden();

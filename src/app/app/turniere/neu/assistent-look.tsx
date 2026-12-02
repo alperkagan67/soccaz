@@ -85,7 +85,7 @@ export function Karten({
 }) {
   const fehlerId = `field-${name}-error`;
   return (
-    <fieldset className="ak-gruppe">
+    <fieldset className="ak-gruppe" data-fehler={fehler ? "true" : undefined}>
       <legend className={legendSichtbar ? undefined : "sr-only"}>{legend}</legend>
       <div className={`ak-raster ${raster}`}>
         {optionen.map((o, i) => (
@@ -97,6 +97,7 @@ export function Karten({
               checked={wert === o.value}
               onChange={() => onWaehle(o.value)}
               aria-describedby={fehler ? fehlerId : undefined}
+              aria-invalid={fehler ? true : undefined}
             />
             {o.children}
             <span className="ak-haken" aria-hidden>
@@ -165,6 +166,7 @@ export function Zaehler({
   testId,
   fehler,
   name,
+  gross,
 }: {
   label: string;
   wert: number;
@@ -177,6 +179,8 @@ export function Zaehler({
   testId?: string;
   fehler?: string;
   name: string;
+  /** Zweiter, größerer Schritt (z. B. eine Woche): zwei weitere Tasten außen. */
+  gross?: { schritt: number; weniger: string; mehr: string };
 }) {
   const id = useId();
   const klemme = (n: number) => Math.min(max, Math.max(min, n));
@@ -185,7 +189,12 @@ export function Zaehler({
       <p id={`${id}-label`} className="ak-feld-label" style={{ marginBottom: "0.5rem" }}>
         {label}
       </p>
-      <div role="group" aria-labelledby={`${id}-label`} className="ak-zaehler">
+      <div role="group" aria-labelledby={`${id}-label`} className="ak-zaehler" tabIndex={fehler ? -1 : undefined} data-fehler-fokus={fehler ? "" : undefined} aria-describedby={fehler ? `${id}-fehler` : undefined}>
+        {gross && (
+          <button type="button" className="ak-btn ak-btn-leise ak-rund ak-gross" aria-label={`${label}: ${gross.weniger}`} aria-disabled={wert - gross.schritt < min || undefined} onClick={() => wert - gross.schritt >= min && onAendere(klemme(wert - gross.schritt))}>
+            <span aria-hidden>«</span>
+          </button>
+        )}
         <button type="button" className="ak-btn ak-btn-leise ak-rund" aria-label={`${label}: weniger`} aria-disabled={wert <= min || undefined} onClick={() => wert > min && onAendere(klemme(wert - schritt))}>
           <span aria-hidden>−</span>
         </button>
@@ -196,6 +205,11 @@ export function Zaehler({
         <button type="button" className="ak-btn ak-btn-leise ak-rund" aria-label={`${label}: mehr`} aria-disabled={wert >= max || undefined} onClick={() => wert < max && onAendere(klemme(wert + schritt))}>
           <span aria-hidden>+</span>
         </button>
+        {gross && (
+          <button type="button" className="ak-btn ak-btn-leise ak-rund ak-gross" aria-label={`${label}: ${gross.mehr}`} aria-disabled={wert + gross.schritt > max || undefined} onClick={() => wert + gross.schritt <= max && onAendere(klemme(wert + gross.schritt))}>
+            <span aria-hidden>»</span>
+          </button>
+        )}
       </div>
       {fehler && (
         <Fehlerzeile id={`${id}-fehler`} name={name}>
@@ -280,6 +294,67 @@ export function Tage({ ab, anzahl = 14, wert, onWaehle }: { ab: string; anzahl?:
         })}
       </div>
     </fieldset>
+  );
+}
+
+const TAG_MS = 86_400_000;
+const tagMs = (iso: string) => new Date(`${iso}T12:00:00Z`).getTime();
+const ISO_TAG = /^\d{4}-\d{2}-\d{2}$/;
+const UHR = /^(\d{2}):(\d{2})$/;
+/** Tag ausgeschrieben, deutsch: „Samstag, 12. Dezember 2026“ (nie „dd.mm.yyyy“). */
+export function datumLang(iso: string): string {
+  if (!ISO_TAG.test(iso)) return "";
+  return new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(tagMs(iso)));
+}
+/** Kurz: „Sa., 12.12.“ für Zeilen mit wenig Platz. */
+export function datumKurz(iso: string): string {
+  if (!ISO_TAG.test(iso)) return "";
+  return new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(tagMs(iso)));
+}
+/** Uhrzeit „HH:MM“ in Minuten seit Mitternacht, sonst null. */
+export function uhrMinuten(uhr: string): number | null {
+  const m = UHR.exec(uhr);
+  return m ? Number(m[1]) * 60 + Number(m[2]) : null;
+}
+export const uhrText = (minuten: number): string => `${String(Math.floor(minuten / 60)).padStart(2, "0")}:${String(minuten % 60).padStart(2, "0")}`;
+
+/** Tag wählen ohne Browserfeld: Tag für Tag oder eine Woche weiter, ausgeschrieben und deutsch. Bleibt Tastatur- und Screenreader-tauglich (Tasten mit Namen, Wert als Live-Region). */
+export function DatumZaehler({ name, label, wert, ab, onAendere, fehler, testId }: { name: string; label: string; wert: string; ab: string; onAendere: (iso: string) => void; fehler?: string; testId?: string }) {
+  const tage = ISO_TAG.test(wert) ? Math.round((tagMs(wert) - tagMs(ab)) / TAG_MS) : -1;
+  return (
+    <Zaehler
+      name={name}
+      label={label}
+      wert={tage}
+      min={0}
+      max={730}
+      schritt={1}
+      gross={{ schritt: 7, weniger: "eine Woche früher", mehr: "eine Woche später" }}
+      onAendere={(n) => onAendere(new Date(tagMs(ab) + n * TAG_MS).toISOString().slice(0, 10))}
+      anzeige={tage >= 0 ? datumLang(wert) : "Noch nicht gewählt"}
+      fehler={fehler}
+      testId={testId}
+    />
+  );
+}
+
+/** Uhrzeit wählen ohne Browserfeld: Schritte (Standard 30 Minuten), „19:30 Uhr“. */
+export function UhrZaehler({ name, label, wert, schritt = 30, onAendere, fehler, testId, start = "18:00" }: { name: string; label: string; wert: string; schritt?: number; onAendere: (uhr: string) => void; fehler?: string; testId?: string; start?: string }) {
+  const min = uhrMinuten(wert);
+  const basis = uhrMinuten(start) ?? 18 * 60;
+  return (
+    <Zaehler
+      name={name}
+      label={label}
+      wert={min ?? basis - schritt / 2}
+      min={0}
+      max={24 * 60 - schritt}
+      schritt={min === null ? Math.ceil(schritt / 2) : schritt}
+      onAendere={(n) => onAendere(uhrText(min === null ? basis : n))}
+      anzeige={min === null ? "Noch nicht gewählt" : `${wert} Uhr`}
+      fehler={fehler}
+      testId={testId}
+    />
   );
 }
 

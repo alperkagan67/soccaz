@@ -127,7 +127,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   .ak-raum { display: grid; grid-template-columns: minmax(0, 40rem) 21rem; justify-content: center; gap: 3.5rem; max-width: 67.5rem; margin-inline: auto; padding-inline: 1.5rem; align-items: start; }
   .ak-raum-form .ak-spalte { max-width: none; padding-inline: 0; }
   .ak-seite { position: sticky; top: 1.5rem; display: block; padding-top: 2.5rem; }
-  .ak-raum-form { flex: 0 0 auto; }
+  .ak-raum-form { flex: 1 1 auto; }
 }
 .ak-stapel { display: flex; flex-direction: column; gap: 1rem; }
 .ak-buehne > * + * { margin-top: 1.5rem; }
@@ -139,7 +139,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 
 /* Aktionsleiste unten: klebt am Rand, Weiter in Daumenreichweite */
 .ak-aktionen { position: sticky; bottom: 0; z-index: 5; padding-block: 1.25rem max(1rem, env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(9, 16, 12, 0.94) 55%, rgba(9, 16, 12, 0)); }
-@media (min-width: 900px) { .ak-aktionen { position: static; padding-block: 1.25rem 2rem; background: none; } .ak-teamkarte { min-height: 13rem; } .ak-zahl { font-size: 6rem; } .ak-raster-staedte { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 900px) { .ak-raum-form { min-height: calc(100dvh - 9.5rem); } .ak-raum-form > .ak-aktionen { margin-top: auto; } .ak-aktionen { position: sticky; padding-block: 1.25rem 2rem; background: linear-gradient(to top, rgba(9, 16, 12, 0.94) 55%, rgba(9, 16, 12, 0)); } .ak-teamkarte { min-height: 13rem; } .ak-zahl { font-size: 6rem; } .ak-raster-staedte { grid-template-columns: repeat(4, 1fr); } }
 .ak-aktionen-reihe { display: flex; gap: 0.75rem; }
 .ak-aktionen-reihe > .ak-btn-haupt { flex: 1; }
 
@@ -244,8 +244,9 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 /* Karten mit Text (Stadt, Halle, eigene Halle) */
 .ak-initial { display: grid; flex: none; width: 2rem; height: 2rem; place-items: center; border: 1.5px solid var(--control-line); border-radius: 999px; font-family: var(--ak-anzeige); font-size: 1.0625rem; font-weight: 800; color: var(--muted); }
 .ak-an .ak-initial { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
-.ak-mehr { margin-top: 0.25rem; }
-.ak-stadtkarte { min-height: 3.5rem; padding: 0.75rem 2.5rem 0.75rem 1rem; font-size: 1.0625rem; font-weight: 700; }
+.ak-mehr { margin-top: 0.5rem; }
+.ak-raster > * { min-width: 0; }
+.ak-stadtkarte { min-height: 3.5rem; padding: 0.75rem 2.25rem 0.75rem 0.75rem; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; hyphens: auto; }
 .ak-hallenkarte { align-items: flex-start; gap: 1rem; padding: 1.125rem 3rem 1.125rem 1.125rem; }
 .ak-feldsymbol { flex: none; width: 3.5rem; height: 4.25rem; margin-top: 0.125rem; color: var(--rim); opacity: 0.8; }
 .ak-an .ak-feldsymbol { color: #ffc4a0; opacity: 1; }
@@ -258,6 +259,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .ak-karte-gestrichelt { border-style: dashed; }
+.ak-gruppe[data-fehler="true"] .ak-karte { border-color: var(--danger); }
 .ak-karte-gestrichelt .ak-hallenname { font-size: 1.0625rem; }
 
 /* Mitteilungen */
@@ -269,7 +271,8 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-hinweis-info, .ak-hinweis-leise { border: 0; border-radius: 0; background: none; padding: 0.125rem 0; color: var(--muted); }
 .ak-hinweis-info { color: var(--ink); }
 .ak-hinweis-info svg { color: var(--info); }
-.ak-hinweis-warn { border-color: var(--warn); }
+.ak-hinweis:is(details) { display: block; }
+.ak-hinweis-warn { border: 0; border-radius: 0; background: none; padding: 0.125rem 0; color: var(--ink); }
 .ak-hinweis-warn svg { color: var(--warn); }
 .ak-hinweis-leise { border-style: dashed; color: var(--muted); }
 .ak-fehler { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.5rem 0 0; font-size: 0.9375rem; font-weight: 600; color: var(--danger); }
@@ -310,8 +313,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 /* Tage als Karten zum seitlichen Wischen */
 .ak-tage { display: flex; gap: 0.625rem; margin: 0 -1rem; padding: 0.25rem 1rem 0.75rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 1rem; scrollbar-width: none; }
 .ak-tage::-webkit-scrollbar { display: none; }
-.ak-tage { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 1rem, #000 calc(100% - 1.75rem), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 1rem, #000 calc(100% - 1.75rem), transparent 100%); }
-@media (min-width: 900px) { .ak-tage { margin: 0; padding-inline: 0.25rem; } }
+@media (min-width: 900px) { .ak-tage { flex-wrap: wrap; margin: 0; padding-inline: 0.25rem; overflow: visible; } }
 .ak-tag { flex: none; min-width: 4.5rem; min-height: 5.5rem; flex-direction: column; justify-content: center; gap: 0; padding: 0.5rem; text-align: center; scroll-snap-align: start; border-radius: 16px; }
 .ak-tag-wochentag { font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
 .ak-tag-zahl { font-family: var(--ak-anzeige); font-size: 2rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
@@ -403,8 +405,8 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   background: radial-gradient(60% 100% at 50% 0%, rgba(255, 214, 160, 0.24), transparent 72%);
 }
 @media (prefers-reduced-motion: no-preference) {
-  .ak-buehne::before { animation: ak-puls 900ms var(--ak-ease) both; }
-  @keyframes ak-puls { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+  .ak-buehne::before { animation: ak-flutlicht 900ms var(--ak-ease) both; }
+  @keyframes ak-flutlicht { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
 }
 
 /* ---------- Abschlussseite: das Turnier steht ---------- */
@@ -421,4 +423,59 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .ak-fertig-haken { animation: ak-haken 700ms var(--ak-ease) both; }
   @keyframes ak-haken { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+}
+
+/* Desktop (ab 900 px): Hintergrund etwas kräftiger, Stufen und Flutlicht deutlicher */
+@media (min-width: 900px) {
+  .assistent-look::before {
+    background:
+      radial-gradient(75% 46% at 50% -6%, rgba(255, 244, 214, 0.26), transparent 68%),
+      radial-gradient(40% 32% at 8% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      radial-gradient(40% 32% at 92% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0 5.5rem, rgba(0, 0, 0, 0.07) 5.5rem 11rem),
+      linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+  }
+}
+
+/* Anmeldeschluss: Wert ruhig in einer Karte, Ändern daneben */
+.ak-karte-ruhig { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.75rem 0.5rem 1rem; border: 1.5px solid var(--control-line); border-radius: 16px; background: linear-gradient(160deg, var(--ak-karte-oben), var(--ak-karte-unten)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.ak-karte-ruhig .ak-zeile-wert { margin: 0; }
+.ak-feld[data-fehler="true"] .ak-karte-ruhig { border-color: var(--danger); }
+
+/* Seitenkarte: Als Nächstes */
+.ak-naechstes { display: block; margin: 1rem 0 0; padding: 0.875rem 1rem; border-radius: 14px; border: 1px dashed var(--control-line); }
+.ak-naechstes-label { display: block; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+.ak-naechstes-wert { display: block; margin-top: 0.125rem; font-size: 1.0625rem; font-weight: 700; color: var(--accent-text); }
+
+/* Zähler mit großem Schritt (Woche): vier Tasten, Wert in der Mitte */
+.ak-gross { min-width: 3rem; font-size: 1.25rem; }
+.ak-zaehler-wert { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.ak-zaehler:has(.ak-gross) .ak-zaehler-wert { font-size: 1.25rem; }
+.ak-zaehler:has(.ak-gross) { gap: 0.375rem; }
+
+/* ---------- Abschlussseite, zweite Fassung: Feier-Moment ---------- */
+.ak-fertig-raster { display: grid; gap: 1.5rem; align-items: start; }
+.ak-f-kopf { grid-area: kopf; } .ak-f-karte { grid-area: karte; } .ak-f-link { grid-area: link; } .ak-f-aktion { grid-area: aktion; }
+.ak-fertig-raster { grid-template-areas: "kopf" "karte" "link" "aktion"; }
+.ak-fertig-raster > * { min-width: 0; margin-top: 0 !important; }
+@media (min-width: 900px) {
+  .ak-fertig-raster { grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); grid-template-areas: "kopf karte" "link karte" "aktion karte"; column-gap: 3.5rem; padding-top: 1rem; }
+  .ak-f-karte { align-self: start; }
+}
+.ak-fertig .ak-titel { overflow-wrap: anywhere; text-wrap: balance; hyphens: auto; }
+.ak-siegel { display: grid; width: 4.5rem; height: 4.5rem; place-items: center; margin-bottom: 1rem; border-radius: 999px; color: #ffc4a0; background: radial-gradient(circle at 50% 35%, rgba(255, 143, 87, 0.35), rgba(255, 106, 31, 0.08) 70%); box-shadow: 0 0 0 2px rgba(255, 143, 87, 0.7), 0 0 36px rgba(255, 106, 31, 0.45); }
+.ak-siegel svg { width: 2.5rem; height: 2.5rem; }
+.ak-sammelkarte { position: relative; isolation: isolate; overflow: hidden; border: 2px solid var(--accent); border-radius: 22px; padding: 1.5rem 1.25rem 1.25rem; background: linear-gradient(160deg, var(--ak-gewaehlt-oben), var(--ak-gewaehlt-unten)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 20px 50px -18px rgba(255, 106, 31, 0.6); }
+.ak-sammelkarte::after { content: ""; position: absolute; top: 0; right: 0; width: 2.5rem; height: 2.5rem; background: linear-gradient(225deg, var(--accent) 50%, transparent 50%); }
+.ak-sammel-zahl { display: block; font-family: var(--ak-anzeige); font-size: 6rem; font-weight: 800; line-height: 0.95; color: #ffc4a0; font-variant-numeric: tabular-nums; }
+.ak-sammel-geist { position: absolute; right: -0.5rem; bottom: -1.5rem; z-index: -1; font-family: var(--ak-anzeige); font-size: 11rem; font-weight: 800; line-height: 1; color: rgba(255, 255, 255, 0.05); pointer-events: none; }
+.ak-konfetti { position: fixed; inset: 0; z-index: 3; overflow: hidden; pointer-events: none; }
+.ak-konfetti span { position: absolute; top: -1rem; width: 0.5rem; height: 0.875rem; border-radius: 2px; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ak-sammelkarte { animation: ak-enthuellen 700ms var(--ak-ease) 120ms both; }
+  @keyframes ak-enthuellen { 0% { opacity: 0; transform: translateY(24px) scale(0.92) rotate(-1.5deg); } 70% { opacity: 1; transform: translateY(-4px) scale(1.02); } 100% { opacity: 1; transform: none; } }
+  .ak-siegel { animation: ak-siegel 800ms var(--ak-ease) both; }
+  @keyframes ak-siegel { 0% { opacity: 0; transform: scale(0.3) rotate(-20deg); } 60% { opacity: 1; transform: scale(1.15) rotate(4deg); } 100% { opacity: 1; transform: none; } }
+  .ak-konfetti span { animation: ak-fall 1900ms ease-in both; animation-delay: var(--v, 0ms); left: var(--x, 50%); background: var(--c, #ff6a1f); }
+  @keyframes ak-fall { 0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--dx, 0px), 105dvh, 0) rotate(560deg); } }
 }
