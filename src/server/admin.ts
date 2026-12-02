@@ -87,7 +87,8 @@ export async function listStaleMatches() {
 // Spiele
 // ---------------------------------------------------------------------------------------------
 
-export async function listAllMatches(filter: { status?: string; q?: string; page?: number }) {
+/** `mitZahlungen`: nur für Admin 1 (Berechtigung finance): Zahl und Summe der Abbuchungen je Spiel. Sonst bleiben beide Felder null (Admin 2 sieht keine Beträge). */
+export async function listAllMatches(filter: { status?: string; q?: string; page?: number; mitZahlungen?: boolean }) {
   await connection();
   const home = alias(teams, "home");
   const away = alias(teams, "away");
@@ -108,8 +109,8 @@ export async function listAllMatches(filter: { status?: string; q?: string; page
       homeName: home.name,
       awayName: away.name,
       // Zahlungsstatus je Spiel (nur Zahl und Summe der erfolgreichen Abbuchungen, keine Personendaten)
-      payers: sql<number>`(select count(*)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')`,
-      paidCents: sql<number>`(select coalesce(sum(c.amount_cents), 0)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')`,
+      payers: filter.mitZahlungen ? sql<number | null>`(select count(*)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')` : sql<number | null>`null::int`,
+      paidCents: filter.mitZahlungen ? sql<number | null>`(select coalesce(sum(c.amount_cents), 0)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')` : sql<number | null>`null::int`,
     })
     .from(matches)
     .innerJoin(home, eq(home.id, matches.homeTeamId))

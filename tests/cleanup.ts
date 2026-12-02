@@ -11,7 +11,19 @@ const KONTO_PRAEFIX = /^[a-z0-9][a-z0-9-]{2,40}$/;
 /**
  * Entfernt alle Testdaten (Standard) oder, mit `nurKontenMitPraefix`, nur die Daten der @test.local-Konten, deren E-Mail so beginnt (z. B. "erstattung-", für den Seed).
  * Das Muster trifft nie etwas anderes als @test.local-Konten; ein ungültiges Muster (leer, mit Platzhalter, zu kurz) wirft.
+ * Im Muster-Modus laufen nur Anweisungen, die an diese Konten und ihre Teams/Spiele/Turniere gebunden sind: die GLOBALEN Anweisungen (Hallen und Sponsoren anderer Testläufe, Hallenzugänge,
+ * Streitfälle dp_test%, Zurücksetzen der Schalter, Neunummerierung der Beweiskette) entfallen (engVariante). Der Aufrufer setzt die Schalter selbst.
  */
+export function engVariante(s: string): string | null {
+  const t = s.trimStart();
+  if (t.startsWith("do $$") || t.startsWith("delete from booking_evidence")) return null; // Beweiskette: nie mitten aus der Kette löschen oder neu nummerieren
+  if (t.startsWith("update settings set value") || t.startsWith("delete from sponsors") || t.startsWith("delete from venues where") || t.startsWith("update tournaments set venue_id")) return null;
+  return s
+    .replace(" or note = 'e2e'", "")
+    .replace(" or dispute_id like 'dp_test%'", "")
+    .replace(" or lower(invited_email) like '%@test.local' or venue_id in (select id from venues where name like 'E2E %' or manager_user_id in (select id from _tu))", " or venue_id in (select id from venues where manager_user_id in (select id from _tu))");
+}
+
 export async function cleanupTestData(pool: Pool, nurKontenMitPraefix?: string) {
   if (nurKontenMitPraefix !== undefined && !KONTO_PRAEFIX.test(nurKontenMitPraefix)) throw new Error("cleanupTestData: ungültiges Konto-Muster");
   const muster = nurKontenMitPraefix === undefined ? "%@test.local" : `${nurKontenMitPraefix}%@test.local`;
@@ -85,7 +97,9 @@ export async function cleanupTestData(pool: Pool, nurKontenMitPraefix?: string) 
     ];
     // Neuverkettung der Beweiskette nur gegen eine erlaubte lokale Datenbank und nie produktiv (Review R-T224)
     const rebuildAllowed = process.env.NODE_ENV !== "production" && dbUrlAllowed(process.env.DATABASE_URL);
-    for (const s of statements) {
+    for (const roh of statements) {
+      const s = nurKontenMitPraefix === undefined ? roh : engVariante(roh);
+      if (s === null) continue;
       if (s.trimStart().startsWith("do $$") && !rebuildAllowed) continue;
       await client.query(s);
     }

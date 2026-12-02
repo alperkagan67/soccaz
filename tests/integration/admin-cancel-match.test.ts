@@ -55,10 +55,16 @@ describe("Admin-Spieleliste und Absage-Meldung", () => {
   it("listAllMatches nennt je Spiel Zahl und Summe der Abbuchungen; ein Spiel ohne Abbuchung steht bei 0", async () => {
     const g = await abgebucht();
     const leer = await makeMatch({ hoursAhead: 72, priceCents: 4000, costCents: 4000 });
-    const { rows } = await listAllMatches({ q: g.home.name });
+    const { rows } = await listAllMatches({ q: g.home.name, mitZahlungen: true });
     expect(rows.find((r) => r.id === g.match.id)).toMatchObject({ payers: 4, paidCents: 4000 });
-    const { rows: leere } = await listAllMatches({ q: leer.home.name });
+    const { rows: leere } = await listAllMatches({ q: leer.home.name, mitZahlungen: true });
     expect(leere.find((r) => r.id === leer.match.id)).toMatchObject({ payers: 0, paidCents: 0 });
+  });
+
+  it("ohne Finanzen-Berechtigung (Admin 2) liefert die Liste keine Zahlen: Zahlungsstatus ist null", async () => {
+    const g = await abgebucht();
+    const { rows } = await listAllMatches({ q: g.home.name });
+    expect(rows.find((r) => r.id === g.match.id)).toMatchObject({ payers: null, paidCents: null });
   });
 
   it("der Captain bekommt nach der Abbuchung einen klaren Satz mit dem Weg über Admin 1 (kein Verweis auf den Support)", async () => {
