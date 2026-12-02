@@ -28,6 +28,8 @@ async function bild(page: Page, name: string, breite: number) {
   if (!BILDER) return;
   mkdirSync(BILDER, { recursive: true });
   await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await page.setViewportSize({ width: breite, height: 900 }); // erst die Breite setzen, dann die Höhe des Inhalts bei dieser Breite messen
+  await page.waitForTimeout(300);
   const hoehe = await page.evaluate(() => document.documentElement.scrollHeight);
   await page.setViewportSize({ width: breite, height: Math.min(Math.max(hoehe, 800), 4000) });
   await page.waitForTimeout(300);
@@ -109,6 +111,7 @@ test("Angemeldet: Hauptaktion führt zu Meine Spiele; Ziel 2: das eigene Turnier
   await expect(page.locator(".lk-btn-haupt")).toHaveCount(1);
   await axeMelden(page, testInfo, "Look-Start angemeldet 390");
   await bild(page, "start-angemeldet", 390);
+  await bild(page, "start-angemeldet", 1440);
   await page.setViewportSize({ width: 390, height: 844 });
   await clickReady(page.getByTestId("home-my-tournament").first());
   await expect(page).toHaveURL(new RegExp(`/turniere/${t.id}$`), { timeout: 30_000 });
