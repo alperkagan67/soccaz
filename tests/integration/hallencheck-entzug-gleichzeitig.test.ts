@@ -5,7 +5,7 @@ import { users } from "@/db/schema";
 import { venueAccess, venues } from "@/db/schema-finance";
 import { gameInvites } from "@/db/schema-matchmaking";
 import { matchHallRequests } from "@/db/schema-matchmaking";
-import { createPrivateGame } from "@/server/privategame";
+import { altesPrivatspiel as createPrivateGame } from "./helpers-privat-alt"; // Altspiel: neue Privatspiele brauchen ein Team (Team-Pflicht 3)
 import { aenderePrivatspiel } from "@/server/privategame-aendern";
 import { DomainError } from "@/server/teams";
 import { revokeVenueAccess } from "@/server/venue-access";

@@ -114,6 +114,7 @@ const OFFEN: Record<string, string> = {
   "src/server/admin-actions.ts": "Admin-Bereich: Berechtigung im Dienst (requirePermission), Plattform-Admin ohnehin ausgenommen",
   "src/server/admin-finance-actions.ts": "Admin-Bereich (Finanzen)",
   "src/server/evidence-admin-actions.ts": "Admin 1 (Beweisprotokoll-Schalter)",
+  "src/server/look-schalter-actions.ts": "Admin 1 (Look-Schalter; Oberfläche, kein Spielbereich)",
   "src/server/locale-actions.ts": "Sprachumschalter",
   "src/server/team-admin-actions.ts": "Teams (bleiben offen: Turnier-Anmeldung braucht sie)",
   "src/server/einladung-absicht-actions.ts": "Einladung zum Team (bleibt offen: Team-Beitritt ist Voraussetzung der Turnier-Anmeldung)",
