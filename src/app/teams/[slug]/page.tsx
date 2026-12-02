@@ -85,7 +85,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
 
   // Rückweg nach dem Beitritt über das Einfüge-Feld (Privatspiel anlegen oder Spiel annehmen): nur feste Ziele, nie ein frei gewähltes
   const zurueck = typeof sp.zurueck === "string" ? sp.zurueck : "";
-  const rueckweg = zurueck === "privatspiel" ? { href: "/app/privatspiel/neu", label: "Zurück zum Privatspiel" } : /^spiel.[A-Za-z0-9_-]{22}$/.test(zurueck) ? { href: `/spiel/${zurueck.slice(6)}`, label: "Zurück zum Spiel" } : null;
+  const rueckweg = zurueck === "privatspiel" ? { href: "/app/privatspiel/neu", label: "Zurück zum Privatspiel" } : /^spiel\.[A-Za-z0-9_-]{22}$/.test(zurueck) ? { href: `/spiel/${zurueck.slice(6)}`, label: "Zurück zum Spiel" } : null;
   return (
     <div className="space-y-6">
       {sp.beigetreten === "1" && isMember && (
