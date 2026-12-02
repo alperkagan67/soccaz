@@ -231,6 +231,7 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   // Kein Freitext: eine Eingabe ohne Treffer ergibt keinen Wert und den Hinweis, Esc schließt die Liste
   await stadt.fill("Atlantis");
   await expect(form.locator(".ak-combo-leer")).toBeVisible(); // sichtbarer Hinweis; derselbe Satz steht zusätzlich für Screenreader im Status
+  await expect(form.getByRole("listbox"), "ohne Treffer kein leerer Streifen").toHaveCount(0);
   await stadt.press("Escape");
   await expect(form.getByRole("listbox")).toHaveCount(0);
   await stadt.blur();
@@ -243,6 +244,17 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await expect(stadt).toHaveAttribute("aria-activedescendant", /.+/);
   await stadt.press("Enter");
   await expect(stadt).toHaveValue("Köln");
+  await expect(form.getByText("Tippe, um zu suchen"), "nach der Wahl entfällt der Hinweis").toHaveCount(0);
+  // Treffer-Filter und aktiver Eintrag (Beleg): Tippen ERSETZT die gewählte Stadt (kein Anhängen), die Liste zeigt nur Treffer, Pfeil runter markiert einen Eintrag
+  await stadt.click();
+  await page.keyboard.type("Es");
+  await expect(stadt).toHaveValue("Es");
+  const gefiltert = form.getByRole("option");
+  await expect(gefiltert).toHaveCount(2); // Essen (Anfang) und Gelsenkirchen (enthält es) vor Recklinghausen? nur die mit "es": siehe Bild
+  await stadt.press("ArrowDown");
+  await expect(form.locator('[role="option"][data-aktiv]'), "genau ein aktiver Eintrag").toHaveCount(1);
+  await bild(page, "willkommen-stadt-filter-aktiv", 390);
+  await stadt.press("Escape");
   await expect(form).toHaveAttribute("data-schritt", "1");
   await axeMelden(page, test.info(), "look-neuling-willkommen-stadt-390");
   await bild(page, "willkommen-stadt-gewaehlt", 390);
@@ -268,6 +280,8 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   const vorRadio = await klickzahl(page);
   await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
   await expect(form.getByRole("radio", { name: "Sturm", exact: true })).toBeChecked();
+  const haken = await form.locator("label.ak-pos", { has: page.getByRole("radio", { name: "Sturm", exact: true }) }).evaluate((el) => getComputedStyle(el, "::before").display);
+  expect(haken, "die gewählte Position trägt zusätzlich ein Häkchen (nicht nur Farbe)").toBe("block");
   const nachRadio = await klickzahl(page); // der Knopf: 1 Klick
   // Stadt (Feld ist schon offen: 1 Klick auf den Eintrag) + Position (1 Klick); das Öffnen des Feldes davor ist der dritte: zusammen höchstens 3
   expect(1 + (nachOption - vorOption) + (nachRadio - vorRadio), "Klicks für Stadt (Feld öffnen, Eintrag) und Position (Knopf)").toBeLessThanOrEqual(3);
@@ -277,6 +291,42 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await form.getByRole("radio", { name: "Tor", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(form.getByRole("radio", { name: "Abwehr", exact: true })).toBeChecked();
+});
+
+test("Willkommen bei 1440 px: zentriert, Kopf und Formular auf einer Achse, Aktionsleiste ohne Rechteck, Zusammenfassung zeigt Sturm; Belege Schritt 1 bis 5", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" })).newPage();
+  await devLogin(page, `lk4b1440-${run}@test.local`, "Spieler lk4b");
+  await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
+  const form = page.getByTestId("assistent");
+  const weiter = page.getByTestId("assistent-weiter");
+  await expect(form).toBeVisible({ timeout: 30_000 });
+  // Achse: der Fortschritt (Kopf) und das erste Feld beginnen an derselben Linie, der Inhalt steht in der Mitte
+  const fortschritt = await page.locator(".ak-fortschritt").boundingBox();
+  const feld = await form.getByLabel("Anzeigename").boundingBox();
+  expect(Math.abs((fortschritt?.x ?? 0) - (feld?.x ?? 999)), "Kopf und Formular auf einer Achse (±2 px)").toBeLessThanOrEqual(2);
+  const mitte = (feld?.x ?? 0) + (feld?.width ?? 0) / 2;
+  expect(Math.abs(mitte - 720), "Formular mittig bei 1440 px").toBeLessThanOrEqual(12);
+  const leiste = await page.locator(".ak-aktionen").evaluate((el) => getComputedStyle(el).backgroundImage);
+  expect(leiste, "die Aktionsleiste hat keinen Verlauf mit Rechteck-Ende").toBe("none");
+  await bild(page, "willkommen-schritt1", 1440);
+  await clickReady(form.getByRole("combobox", { name: /Stadt/ }));
+  await clickReady(page.getByRole("option", { name: "Essen", exact: true }));
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "2");
+  await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
+  await bild(page, "willkommen-schritt2", 1440);
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "3");
+  await form.getByLabel("Geburtsdatum").fill("1995-05-05");
+  await bild(page, "willkommen-schritt3", 1440);
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "4");
+  await expect(page.getByTestId("summary-position"), "die Zusammenfassung nennt die Position wie die Auswahl").toContainText("Sturm");
+  await expect(page.getByTestId("summary-position")).not.toContainText("Angriff");
+  await bild(page, "willkommen-schritt4", 1440);
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "5");
+  await bild(page, "willkommen-schritt5", 1440);
 });
 
 test("Teamkontext auf der Anmeldeseite: gültiger Einladungslink zeigt Teamname und Stadt, unbekannt und abgelaufen sind identisch leer, Header-Knopf neutral", async ({ browser }) => {

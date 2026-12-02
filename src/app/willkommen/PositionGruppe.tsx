@@ -12,6 +12,9 @@ const OPTIONEN = [
   ["Flexibel", "Flexibel"],
 ] as const;
 
+/** Anzeigebeschriftung zum gespeicherten Wert (nur Anzeige: gespeichert wird weiter Torwart/Angriff). */
+export const positionBeschriftung = (wert: string): string => OPTIONEN.find(([w]) => w === wert)?.[1] ?? wert;
+
 export function PositionGruppe({ p }: { p: SchrittProps }) {
   const gewaehlt = p.werte.position ?? "";
   const fehler = p.fehler.position;

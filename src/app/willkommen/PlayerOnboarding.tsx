@@ -11,7 +11,7 @@ import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { teileAusIso, unterSechzehn } from "@/lib/date-parts";
 import { PLAYER_ONBOARDING_ID, PLAYER_ONBOARDING_STEPS, validatePlayerStep, type PlayerStepId } from "@/lib/player-onboarding";
 import { CITIES, POSITIONS } from "@/lib/validation";
-import { PositionGruppe } from "./PositionGruppe";
+import { PositionGruppe, positionBeschriftung } from "./PositionGruppe";
 import { StadtCombobox } from "./StadtCombobox";
 import type { ActionState } from "@/lib/validation";
 
@@ -29,7 +29,7 @@ function Check({ name, label, p, required = false }: { name: string; label: Reac
   );
 }
 
-function Summary({ p }: { p: SchrittProps }) {
+function Summary({ p, look = false }: { p: SchrittProps; look?: boolean }) {
   const w = p.werte;
   const row = (label: string, value: ReactNode, key: string) => (
     <div key={key} className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-b border-line py-2" data-testid={`summary-${key}`}>
@@ -42,7 +42,7 @@ function Summary({ p }: { p: SchrittProps }) {
       <dl className="text-sm" data-testid="onboarding-summary">
         {row("Anzeigename", w.name || "—", "name")}
         {row("Stadt", w.city || "—", "city")}
-        {row("Position", w.position || "—", "position")}
+        {row("Position", w.position ? (look ? positionBeschriftung(w.position) : w.position) : "—", "position")}
         {row("Geburtsdatum", w.birthDate ? "eingegeben (wird nur zur Prüfung verwendet und nicht gespeichert)" : "—", "birthdate")}
       </dl>
       {!w.birthDate ? (
@@ -130,7 +130,7 @@ export function buildPlayerSteps(look = false): readonly AssistentSchritt[] {
       titel: "Zusammenfassung",
       beschreibung: "Stimmt alles? Mit „Zurück“ kannst du etwas ändern.",
       pruefe: (w) => validatePlayerStep("zusammenfassung", w),
-      render: (p) => <Summary p={p} />,
+      render: (p) => <Summary p={p} look={look} />,
     },
     {
       ...info("abschluss"),

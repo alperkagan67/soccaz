@@ -143,3 +143,30 @@ describe("Willkommen im Look: Quelltext", () => {
     expect(teil).toContain(".ak-pos:has(> input:checked)");
   });
 });
+
+describe("Willkommen 4b, Prüfer-Nachlauf", () => {
+  it("Anzeige durchgehend Tor/Sturm (eine Quelle), gespeichert bleibt Torwart/Angriff; die Zusammenfassung nutzt die Beschriftung nur im Look", () => {
+    const g = lesen("src/app/willkommen/PositionGruppe.tsx");
+    expect(g).toContain("export const positionBeschriftung");
+    const o = lesen("src/app/willkommen/PlayerOnboarding.tsx");
+    expect(o).toContain('w.position ? (look ? positionBeschriftung(w.position) : w.position) : "—"');
+    expect(o).toContain("<Summary p={p} look={look} />");
+    expect(g).toContain('p.setze("position", wert)'); // der Wert, nicht die Beschriftung, wird gespeichert
+  });
+  it("Combobox: Tippen ersetzt die gewählte Stadt (Text beim Fokus markiert), ohne Treffer kein leerer Streifen, Hinweis nach der Wahl weg", () => {
+    const s = lesen("src/app/willkommen/StadtCombobox.tsx");
+    expect(s).toContain("e.currentTarget.select()");
+    expect(s).toContain("{offen && treffer.length > 0 && (");
+    expect(s).toContain("{!wert && (");
+    expect(s).toContain('[wert ? null : hilfeId, fehlerText ? fehlerId : null]');
+  });
+  it("Position: gewählt = Häkchen und dickerer Rahmen (nicht nur Farbe), Raster 3 + 2, Abstand zum Fehler; Willkommen 1440: Kopf auf der Achse des Formulars", () => {
+    const css = lesen("src/app/app/turniere/neu/assistent-look.css");
+    const teil = css.slice(css.indexOf("Willkommen, Prüfer 4b"));
+    expect(teil).toContain(".ak-pos:has(> input:checked)::before { display: block; }");
+    expect(teil).toContain(".ak-pos:has(> input:checked) { border-width: 3px; }");
+    expect(teil).toContain(".ak-pos:nth-child(n + 4) { grid-column: span 3; }");
+    expect(teil).toContain(".ak-pos-gruppe > p.error { margin-top: 1rem; }");
+    expect(teil).toContain(".ak-willkommen .ak-kopf .ak-weit { max-width: 43rem; }");
+  });
+});

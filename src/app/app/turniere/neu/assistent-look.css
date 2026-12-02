@@ -547,3 +547,13 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-combo-option[aria-selected="true"] { color: var(--accent-text); font-weight: 700; }
 .ak-combo-option[data-aktiv], .ak-combo-option:hover { background: rgba(255, 255, 255, 0.1); }
 .ak-combo-leer { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted); }
+
+/* Willkommen, Prüfer 4b: gewählte Position nicht nur durch Farbe, 3 + 2 Raster, Abstand zum Fehler, Kopf auf einer Achse mit dem Formular */
+.ak-pos-raster { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ak-pos { grid-column: span 2; }
+.ak-pos:nth-child(n + 4) { grid-column: span 3; }
+.ak-pos::before { content: ""; display: none; width: 0.4rem; height: 0.8rem; margin-right: 0.625rem; border: solid currentColor; border-width: 0 3px 3px 0; transform: translateY(-0.1rem) rotate(45deg); }
+.ak-pos:has(> input:checked) { border-width: 3px; }
+.ak-pos:has(> input:checked)::before { display: block; }
+.ak-pos-gruppe > p.error { margin-top: 1rem; }
+@media (min-width: 900px) { .ak-willkommen .ak-kopf .ak-weit { max-width: 43rem; } }

@@ -480,3 +480,5 @@ body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [ari
 /* ---------- Paket 4b: Teamkontext auf Anmelden, Header-Knopf neutral ---------- */
 .lk-stark { color: var(--ink); font-weight: 700; }
 body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-primary[href="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+.lk-schmal .lk-seitentitel + .lk-wappenzeile { margin-top: 1.25rem; }

@@ -18,6 +18,7 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
   const [aktiv, setAktiv] = useState(-1);
   const [ohneTreffer, setOhneTreffer] = useState(false);
   const eingabe = useRef<HTMLInputElement>(null);
+  const frischFokussiert = useRef(false); // der erste Mausklick ins Feld markiert den Text, damit Tippen ihn ERSETZT (nicht anhängt)
   const treffer = useMemo(() => sucheStaedte(offen && text !== wert ? text : "", staedte), [offen, text, wert, staedte]);
 
   const waehle = (stadt: string) => {
@@ -56,9 +57,17 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
           aria-controls={listeId}
           aria-activedescendant={offen && aktiv >= 0 ? `${listeId}-${aktiv}` : undefined}
           aria-invalid={fehlerText ? true : undefined}
-          aria-describedby={[hilfeId, fehlerText ? fehlerId : null].filter(Boolean).join(" ")}
+          aria-describedby={[wert ? null : hilfeId, fehlerText ? fehlerId : null].filter(Boolean).join(" ") || undefined}
           placeholder="Stadt eingeben oder wählen"
-          onFocus={() => setOffen(true)}
+          onFocus={(e) => {
+            setOffen(true);
+            frischFokussiert.current = true;
+            e.currentTarget.select(); // nach einer Auswahl ersetzt neues Tippen die Stadt
+          }}
+          onMouseUp={(e) => {
+            if (frischFokussiert.current) e.preventDefault(); // sonst hebt der Mausklick die Markierung gleich wieder auf
+            frischFokussiert.current = false;
+          }}
           onClick={() => setOffen(true)}
           onChange={(e) => {
             const neu = e.target.value;
@@ -100,7 +109,7 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
             }
           }}
         />
-        {offen && (
+        {offen && treffer.length > 0 && (
           <ul id={listeId} role="listbox" aria-label="Städte" className="ak-combo-liste">
             {treffer.map((s, i) => (
               <li
@@ -125,9 +134,11 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
         {offen ? (treffer.length === 0 ? "Keine Stadt gefunden." : `${treffer.length} ${treffer.length === 1 ? "Stadt" : "Städte"} gefunden.`) : ""}
       </p>
       {offen && treffer.length === 0 && <p className="ak-combo-leer">Keine Stadt gefunden. Prüfe die Schreibweise.</p>}
-      <p id={hilfeId} className="text-sm text-muted">
-        Tippe, um zu suchen, oder wähle aus der Liste.
-      </p>
+      {!wert && (
+        <p id={hilfeId} className="text-sm text-muted">
+          Tippe, um zu suchen, oder wähle aus der Liste.
+        </p>
+      )}
       {fehlerText && (
         <p id={fehlerId} role="alert" className="error flex items-start gap-2 text-sm" data-testid="error-city">
           <span aria-hidden>⚠</span>
