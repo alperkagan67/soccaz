@@ -1,0 +1,71 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+
+// Paket 5a-1: Hülle für Teams, Spiele und Spieler (Schalter look_start_enabled). AUS = die Kinder unverändert, AN = LookSeite mit Kindern und kompakter Look-Fußzeile.
+const zustand = vi.hoisted(() => ({ an: false }));
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => zustand.an }));
+vi.mock("@/components/look/LookSeite", () => ({ LookSeite: function LookSeite({ children }: { children: ReactNode }) { return children; } }));
+vi.mock("@/components/look/LookFuss", () => ({ LookFuss: function LookFuss() { return null; } }));
+
+import { LookHuelle } from "@/components/look/LookHuelle";
+
+const root = path.resolve(__dirname, "../..");
+const lesen = (p: string) => readFileSync(path.join(root, p), "utf8");
+const BEREICHE = ["teams", "spiele", "spieler"];
+
+function namen(knoten: ReactNode, aus: string[] = []): string[] {
+  if (!knoten || typeof knoten !== "object") return aus;
+  if (Array.isArray(knoten)) {
+    knoten.forEach((k) => namen(k, aus));
+    return aus;
+  }
+  const el = knoten as { type?: unknown; props?: { children?: ReactNode } };
+  if (typeof el.type === "function") aus.push((el.type as { name: string }).name);
+  else if (typeof el.type === "string") aus.push(el.type);
+  namen(el.props?.children, aus);
+  return aus;
+}
+
+describe("LookHuelle: Weiche des Schalters", () => {
+  beforeEach(() => {
+    zustand.an = false;
+  });
+  it("AUS (Standard): genau die Kinder, ohne Hülle, Marker und Fußzeile", async () => {
+    const kind = { type: "main", props: { children: "x" } } as unknown as ReactNode;
+    const ergebnis = await LookHuelle({ children: kind });
+    expect(namen(ergebnis)).toEqual(["main"]);
+    expect(namen(ergebnis)).not.toContain("LookSeite");
+  });
+  it("AN: LookSeite mit den Kindern und der kompakten Look-Fußzeile", async () => {
+    zustand.an = true;
+    const kind = { type: "main", props: { children: "x" } } as unknown as ReactNode;
+    const gefunden = namen(await LookHuelle({ children: kind }));
+    expect(gefunden).toContain("LookSeite");
+    expect(gefunden).toContain("main");
+    expect(gefunden).toContain("LookFuss");
+    expect(lesen("src/components/look/LookHuelle.tsx")).toContain("<LookFuss kompakt />");
+  });
+});
+
+describe("Segment-Layouts", () => {
+  it("Teams, Spiele und Spieler sind je ein kleines Layout mit der Hülle; die Seiten selbst sind unverändert (keine Look-Bezüge)", () => {
+    for (const b of BEREICHE) {
+      const l = lesen(`src/app/${b}/layout.tsx`);
+      expect(l, b).toContain("<LookHuelle>{children}</LookHuelle>");
+      expect(l, b).toContain('from "@/components/look/LookHuelle"');
+    }
+    for (const seite of ["src/app/teams/page.tsx", "src/app/teams/[slug]/page.tsx", "src/app/spiele/page.tsx", "src/app/spiele/[id]/page.tsx", "src/app/spieler/page.tsx", "src/app/spieler/[id]/page.tsx"]) {
+      expect(lesen(seite), seite).not.toMatch(/components\/look|data-look|look-schalter/);
+    }
+  });
+  it("die Hülle ist nur Hülle: kein eigenes Aussehen, keine Daten, keine Texte (Aussehen kommt aus look.css über den Marker)", () => {
+    const h = lesen("src/components/look/LookHuelle.tsx");
+    expect(h).not.toMatch(/className|style=|@\/server\/(?!look-schalter)/);
+  });
+  it("ausgeschlossene Bereiche sind nicht angefasst: Halle, Hallen, Druckseite, Admin, Wurzel-Layout", () => {
+    for (const f of ["src/app/halle/layout.tsx", "src/app/hallen/layout.tsx", "src/app/admin/layout.tsx", "src/app/layout.tsx"]) expect(lesen(f), f).not.toContain("LookHuelle");
+    expect(lesen("src/app/turniere/[id]/druck/page.tsx")).not.toContain("LookHuelle");
+  });
+});
