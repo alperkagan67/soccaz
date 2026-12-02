@@ -19,6 +19,7 @@ Bezug und Grenzen:
 | Punkt | Inhalt |
 |---|---|
 | Befund `/` | Hauptaktion je nach Zustand (Turnier-Betrieb: Turniere; angemeldet: Mein Bereich; sonst Anmelden), daneben „Team gründen“ und „Anfragen ansehen“. Der Weg für Hallenbetreiber führt über die Fußzeile (Backlog 352). |
+| Befund Hallen-Einstieg `/` (Erstnutzer-Test Halle anmelden, Backlog 387) | Die Startseite zeigt keinen Weg für Hallenbetreiber; er steht nur in der Fußzeile („Für Hallenbetreiber“). Mit dem Entscheid zum Konto-Menü (`Halle anmelden` für Nutzer ohne Halle) bekommt auch die Startseite einen sichtbaren, ruhigen Einstieg „Halle anmelden“ (zweitrangig gegenüber der Hauptaktion; Gruppe F, Paket T6). |
 | Befund `/app` | Für neue Spieler im vollen Betrieb: „Du hast gerade kein Spiel“ auch für Turnierteilnehmer, „Spiel suchen“ mehrfach, drei Spielarten zur Wahl, Turniertext mit „Eintritt pro Spieler“ (struktur.md, teils durch #429 behoben). Das Profil „null“ am Handy ist mit #486 behoben. Kein Hinweis auf Hallen im Konto-Menü (Backlog 311). |
 | Reihenfolge | 1. Texte und Reihenfolge der Karten auf `/app` (eine Hauptaktion je Zustand: Neuling, mit Team, im Turnier). 2. Startseite im neuen Look, 3. `/app` im neuen Look (Spielerkarte oben, „Dein Stand“ zuerst, danach Spiele nach Modus). |
 | Erstnutzer-Kriterium | „Ich bin neu und möchte mit meinem Team mitspielen.“ (Startseite → Anmelden → Willkommen → Mein Bereich → nächster Schritt ohne Suchen). Zweites Ziel: „Ich möchte mein Turnier wiederfinden.“ |
