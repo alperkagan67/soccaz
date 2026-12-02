@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { BoardSection } from "@/components/BoardSection";
 import { LookHero } from "@/components/look/LookHero";
 import { LookSchritte } from "@/components/look/LookSchritte";
+import { LookTurnierbaum } from "@/components/look/LookTurnierbaum";
 import { LookSpielarten } from "@/components/look/LookSpielarten";
 import { MyGames } from "@/components/MyGames";
 import type { Translator } from "@/lib/i18n";
@@ -105,6 +106,7 @@ export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; on
       )}
       <LookHero signedIn={Boolean(user)} nurTurnier={nurTurnier} t={t} />
       <LookSpielarten signedIn={Boolean(user)} aus={aus} nurTurnier={nurTurnier} t={t} />
+      <LookTurnierbaum />
       <Suspense fallback={<Laden n={3} hoch />}>
         <LookSchritte nurTurnier={nurTurnier} />
       </Suspense>

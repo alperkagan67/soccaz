@@ -161,3 +161,18 @@ describe("Startseite im Look: Rest der Abnahme", () => {
     expect(sch).not.toContain("lk-zahl\"");
   });
 });
+
+describe("Startseite im Look: Turnierbaum-Teaser", () => {
+  const baum = lesen("src/components/look/LookTurnierbaum.tsx");
+  it("gezeichnet aus Formen: aria-hidden, keine Namen, keine Zahlen, kein Foto; der Text sagt dasselbe in Worten", () => {
+    expect(baum).toContain('role="presentation" aria-hidden');
+    expect(baum).not.toMatch(/<text\b|<image\b|<Image\b|\.jpg|\.png/);
+    expect(baum).toContain("Nach jedem Ergebnis rückt der Sieger eine Runde weiter, bis der Turniersieger feststeht.");
+  });
+  it("steht zwischen Spielarten und Schritten und gehört zur Startseite im Look (auch im Turnier-Betrieb)", () => {
+    const s = lesen("src/app/StartLook.tsx");
+    expect(s.indexOf("<LookSpielarten")).toBeLessThan(s.indexOf("<LookTurnierbaum"));
+    expect(s.indexOf("<LookTurnierbaum")).toBeLessThan(s.indexOf("<LookSchritte"));
+    expect(s).not.toMatch(/nurTurnier[^\n]*<LookTurnierbaum/);
+  });
+});
