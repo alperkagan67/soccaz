@@ -31,7 +31,7 @@ Aufwand in Task-Tagen (ein Writer, grob). „Kriterium“ verweist auf `docs/ux/
 ### Stufe 0: Voraussetzungen (nicht von diesem Plan geschätzt)
 | Nr | Paket | Aufwand | Abhängigkeit | Kriterium |
 |---|---|---|---|---|
-| V1 | Musterseite abnehmen und mergen (w1) | w1 | – | Erstnutzer-Test Turnier-Assistent (Funde 365 bis 370 sind Backlog) |
+| V1 | Musterseite abnehmen und mergen (w1): **erledigt (#503)** | w1 | – | Erstnutzer-Test Turnier-Assistent bestanden (Erst- und Wiederholungslauf; die Funde 365 bis 374 sind Backlog bzw. behoben) |
 | V2 | Look-Fundament (Paket 0 Tokens, Paket 1 Gerüst/Hülle) mergen (w1) | 3 bis 4 plus 3 bis 4 (Look-Plan) | V1; Entscheid „Hell oder nur dunkel“ | Test aus `look-fundament.md` (Schalter AUS = bisher, Kontrast, axe) |
 | V3 | Assistenten-Baustein ausbauen (w1) | offen (nicht im Look-Plan geschätzt) | V1 | Bausteintests; danach B1 und F1 |
 | V4 | K5 mergen (w3) | – | – | Zeitwahl-Test der Lobby (bestanden laut PR-Text) |
