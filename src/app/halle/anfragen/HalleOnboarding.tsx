@@ -226,7 +226,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
       ...info("abschluss"),
       titel: "Anfrage senden",
       kurz: "Senden",
-      beschreibung: `Für gebuchte Spiele berechnet Soccaz eine Provision von ${commissionPercent.toFixed(2).replace(".", ",")} % der Hallenmiete.`,
+      beschreibung: `Für gebuchte Spiele berechnet Socaz eine Provision von ${commissionPercent.toFixed(2).replace(".", ",")} % der Hallenmiete.`,
       pruefe: (w) => validateStep("abschluss", w),
       render: (p) => (
         <>

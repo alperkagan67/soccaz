@@ -84,7 +84,7 @@ export default async function HelpPage() {
         <section className="space-y-2" id="geld">
           <h2 className="text-lg font-semibold">Teilnahme und Gebühr</h2>
           <Q q="Was kostet die Teilnahme?">
-            <p>Die Anmeldung und alle Funktionen von Soccaz sind kostenlos. {ZAHLUNGEN_AUS_HINWEIS}</p>
+            <p>Die Anmeldung und alle Funktionen von Socaz sind kostenlos. {ZAHLUNGEN_AUS_HINWEIS}</p>
           </Q>
         </section>
       ) : (

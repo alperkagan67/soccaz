@@ -5,7 +5,7 @@ import { isChargeBound } from "../wallet";
 
 /** Meldung, wenn eine NEUE Karte nicht hinterlegt werden kann, weil die Zahlungen insgesamt aus sind. Mit Ausweg: nichts bezahlen, normal beitreten. */
 export const KARTE_ZAHLUNGEN_AUS =
-  "Karten lassen sich bei Soccaz noch nicht hinterlegen, weil die Bezahlung noch nicht freigeschaltet ist. Du musst auch nichts bezahlen: Spiele sind im Moment kostenlos, tritt einfach ganz normal bei.";
+  "Karten lassen sich bei Socaz noch nicht hinterlegen, weil die Bezahlung noch nicht freigeschaltet ist. Du musst auch nichts bezahlen: Spiele sind im Moment kostenlos, tritt einfach ganz normal bei.";
 
 /** Notabschaltung (Zahlungen AN, Karte AUS): unverändert die bisherige Meldung. */
 export const KARTE_NICHT_VERFUEGBAR = "Die Kartenzahlung ist gerade nicht verfügbar.";
