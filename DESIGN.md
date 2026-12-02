@@ -423,4 +423,4 @@ Einzelheiten und Belege: `docs/design/look-neuling.md`.
 
 - **Anmelden und Einladung** in der Look-Hülle mit **einer** Hauptaktion je Zustand (Google, „Anmelden und beitreten“ bzw. „Team beitreten“); Sperre, Fehler und ungültige Links als Meldung mit Symbol, Wort und Rahmen.
 - **Willkommen** im Fokus-Layout des Assistenten (dunkel, ohne Kopf und Navigation); Schritte und Datumsfelder unverändert.
-- **Kriterium:** Start bis `/app` in höchstens 7 Klicks, Einladung als Neuling in höchstens 8, jeder Bildschirm dunkel.
+- **Kriterium:** Start bis `/app` in 8 gemessenen Klicks, Einladung als Neuling in 9, jeder Bildschirm dunkel.

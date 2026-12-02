@@ -466,3 +466,5 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header
 .lk-schmal { max-width: 28rem; margin-inline: auto; padding-top: 1rem; }
 .lk-voll { width: 100%; }
 .lk-weg-formular { display: grid; gap: 0.75rem; }
+
+.lk-schmal .lk-seitentitel { margin-bottom: 0.5rem; }

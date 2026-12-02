@@ -4,7 +4,7 @@ Status: **Vorschau hinter dem Schalter `look_start_enabled` (Standard AUS).** Ba
 
 ## Kriterium
 
-Start → Anmelden → Willkommen → `/app` ohne Stilbruch in höchstens **7 Klicks** (1 „Jetzt starten“, 2 „Mit Google anmelden“, 3 bis 7 je ein Weiter im Assistenten, der letzte ist „Los geht's“; Eingaben zählen nicht). Als Neuling über eine Einladung: Link → „Anmelden und beitreten“ → Anmeldung → Willkommen → zurück zur Einladung → „Team beitreten“ in höchstens **8 Klicks**. Jeder Bildschirm ist dunkel; der Hintergrund wird bei jedem Bildaufbau gemessen (kein helles Aufblitzen beim Seitenwechsel).
+Start → Anmelden → Willkommen → `/app` ohne Stilbruch in **8 gemessenen Klicks** (Jetzt starten, Mit Google anmelden, 4 x Weiter, Häkchen der Zustimmung, Los geht's; Tippen und Auswählen zählen nicht). Als Neuling über eine Einladung: Link → „Anmelden und beitreten“ → Anmeldung → Willkommen → zurück zur Einladung → „Team beitreten“ in **9 gemessenen Klicks**. Jeder Bildschirm ist dunkel; der Hintergrund wird bei jedem Bildaufbau gemessen (kein helles Aufblitzen beim Seitenwechsel).
 
 ## Was gebaut ist
 

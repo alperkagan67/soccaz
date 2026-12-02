@@ -75,7 +75,7 @@ export function LookMeldung({ art, titel, grund, aktion, testId, ueberschrift = 
       <div className="lk-meldung-kopf">
         <span aria-hidden className="lk-meldung-symbol">✕</span>
         <div className="min-w-0">
-          <p className="lk-titel">{titel}</p>
+          <Titel className="lk-titel">{titel}</Titel>
           <p className="lk-text">{grund}</p>
         </div>
       </div>
