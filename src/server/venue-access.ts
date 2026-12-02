@@ -53,16 +53,16 @@ async function releasePendingRequests(tx: Tx, venueId: string, now: Date = new D
 
 /** Setzt den offenen (eingeladenen oder aktiven) Zugang einer Halle auf „entzogen“. Gibt die Zeile zurück oder null. */
 async function revokeOpen(tx: Tx, venueId: string, now: Date) {
-  const [open] = await tx
+  const rows = await tx
     .update(venueAccess)
     .set({ status: "revoked", revokedAt: now, invitedEmail: null })
     .where(and(eq(venueAccess.venueId, venueId), sql`${venueAccess.status} <> 'revoked'`))
     .returning({ id: venueAccess.id });
-  if (open) {
+  if (rows.length > 0) {
     await tx.update(venues).set({ managerUserId: null }).where(eq(venues.id, venueId));
     await releasePendingRequests(tx, venueId, now);
   }
-  return open ?? null;
+  return rows; // ALLE entzogenen Zeilen (mehrere Zugänge je Halle): der Aufrufer protokolliert jede ID
 }
 
 /** Altfeld `venues.manager_user_id` = „erste Person“ (Entscheid F6): zeigt nach einem Entzug auf den ältesten verbleibenden aktiven Zugang, sonst leer. */
@@ -96,13 +96,17 @@ const MAX_INVITES_PER_HOUR = 10;
  * Legt eine Einladung für eine Halle an (Aufrufer: Halle gesperrt, Recht geprüft). Fügt hinzu, ersetzt nie: persönliche Zugänge je Mitarbeiter (Vertrag 011 v4).
  * Abgewiesen: ungültige oder anonymisierte Adresse, Admin- und gesperrtes Konto, Adresse schon eingeladen, Konto hat schon Zugang, Obergrenze erreicht.
  */
-async function addInvite(tx: Tx, actorId: string, venueId: string, email: string): Promise<{ accessId: string }> {
+class NichtEinladbar extends DomainError {}
+const NICHT_EINLADBAR = "Diese Adresse kann nicht eingeladen werden.";
+
+async function addInvite(tx: Tx, actorId: string, venueId: string, email: string, neutral = false): Promise<{ accessId: string }> {
   const mail = normalizeEmail(email);
   if (mail.length > 254 || !EMAIL.test(mail)) throw new DomainError("Bitte gib eine gültige E-Mail-Adresse an.");
   if (isAnonymizedEmail(mail)) throw new DomainError("Diese Adresse kann nicht zugeordnet werden.");
   const [u] = await tx.select({ id: users.id, role: users.role, bannedAt: users.bannedAt }).from(users).where(eq(users.email, mail));
-  if (isPlatformAdmin(u)) throw new DomainError("Ein Admin-Konto kann keine Halle betreiben.");
-  if (u?.bannedAt) throw new DomainError("Dieses Konto ist gesperrt.");
+  // Einladen durch die Halle (neutral): keine Auskunft, ob ein Konto existiert, Admin ist, gesperrt ist oder schon Zugang hat (kein Konto-Orakel); Admin 1 bekommt die genauen Gründe
+  if (isPlatformAdmin(u)) throw neutral ? new NichtEinladbar(NICHT_EINLADBAR) : new DomainError("Ein Admin-Konto kann keine Halle betreiben.");
+  if (u?.bannedAt) throw neutral ? new NichtEinladbar(NICHT_EINLADBAR) : new DomainError("Dieses Konto ist gesperrt.");
   // Abgelaufene Einladungen (älter als INVITE_VALID_DAYS) blockieren weder die Obergrenze noch eine neue Einladung derselben Adresse: sie werden hier entzogen, die Adresse geleert
   await tx
     .update(venueAccess)
@@ -112,7 +116,7 @@ async function addInvite(tx: Tx, actorId: string, venueId: string, email: string
   if ((offen?.n ?? 0) >= MAX_ACCESS_PER_VENUE) throw new DomainError(`Eine Halle kann höchstens ${MAX_ACCESS_PER_VENUE} Zugänge und Einladungen haben.`);
   const gleiche = u ? sql`(${venueAccess.userId} = ${u.id} or lower(${venueAccess.invitedEmail}) = ${mail})` : sql`lower(${venueAccess.invitedEmail}) = ${mail}`;
   const [dup] = await tx.select({ id: venueAccess.id }).from(venueAccess).where(and(eq(venueAccess.venueId, venueId), sql`${venueAccess.status} <> 'revoked'`, gleiche)).limit(1);
-  if (dup) throw new DomainError("Diese Person hat schon Zugang oder ist schon eingeladen.");
+  if (dup) throw neutral ? new NichtEinladbar(NICHT_EINLADBAR) : new DomainError("Diese Person hat schon Zugang oder ist schon eingeladen.");
   const [row] = await tx.insert(venueAccess).values({ venueId, invitedEmail: mail, status: "invited", invitedAt: new Date(), assignedBy: actorId }).returning({ id: venueAccess.id });
   return { accessId: row.id };
 }
@@ -138,13 +142,23 @@ const NO_ACCESS = "Dafür fehlt dir der Zugang zu dieser Halle.";
  * Eingriffsprotokoll nur mit IDs, nie mit der Adresse.
  */
 export async function inviteColleague(actorId: string, venueId: string, email: string): Promise<{ accessId: string }> {
+  try {
+    return await einladen(actorId, venueId, email);
+  } catch (e) {
+    // Fehlversuche (Adresse nicht einladbar) zählen für das Limit; die Transaktion ist zurückgerollt, darum eigener Eintrag danach (nur IDs, nie die Adresse)
+    if (e instanceof NichtEinladbar) await audit(actorId, "venue.access.invite_failed", "venue", venueId, { after: { by: "hall" } });
+    throw e;
+  }
+}
+
+async function einladen(actorId: string, venueId: string, email: string): Promise<{ accessId: string }> {
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"venue-invite:" + actorId}))`);
     await lockVenues(tx, [venueId]);
     if (!(await hasVenueAccess(venueId, actorId, tx))) throw new DomainError(NO_ACCESS);
-    const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(and(eq(auditLog.actorId, actorId), eq(auditLog.action, "venue.access.invite"), sql`${auditLog.at} > now() - interval '1 hour'`));
+    const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(and(eq(auditLog.actorId, actorId), inArray(auditLog.action, ["venue.access.invite", "venue.access.invite_failed"]), sql`${auditLog.at} > now() - interval '1 hour'`));
     if ((r?.n ?? 0) >= MAX_INVITES_PER_HOUR) throw new DomainError("Du hast gerade viele Einladungen verschickt. Bitte versuche es später noch einmal.");
-    const { accessId } = await addInvite(tx, actorId, venueId, email);
+    const { accessId } = await addInvite(tx, actorId, venueId, email, true);
     await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId, by: "hall" } }, tx);
     return { accessId };
   });
@@ -202,9 +216,9 @@ export async function revokeVenueAccess(actorId: string, venueId: string, reason
     await assertOwner(tx, actorId);
     const [v] = await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for("update");
     if (!v) throw new DomainError("Halle nicht gefunden.");
-    const old = await revokeOpen(tx, venueId, new Date());
-    if (old) await audit(actorId, "venue.access.revoke", "venue", venueId, { before: { accessId: old.id }, after: { reason: why } }, tx);
-    return Boolean(old);
+    const alle = await revokeOpen(tx, venueId, new Date());
+    if (alle.length > 0) await audit(actorId, "venue.access.revoke", "venue", venueId, { before: { accessId: alle[0].id, accessIds: alle.map((r) => r.id) }, after: { reason: why } }, tx);
+    return alle.length > 0;
   });
 }
 

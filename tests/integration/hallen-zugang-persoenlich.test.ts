@@ -1,7 +1,7 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { auditLog, matches, notifications, teams } from "@/db/schema";
+import { auditLog, matches, notifications, teams, users } from "@/db/schema";
 import { bookingEvidence, evidenceActor, venueAccess, venues } from "@/db/schema-finance";
 import { matchHallRequests, matchOptions } from "@/db/schema-matchmaking";
 import { acceptChallenge, challengeTeam } from "@/server/challenges";
@@ -28,6 +28,7 @@ async function venue(tag = "v") {
   const [v] = await db.insert(venues).values({ name: `E2E Persoenlich ${tag}${seq}`, city: "Persort", source: "manual" }).returning();
   return v;
 }
+const NEUTRAL = "Diese Adresse kann nicht eingeladen werden.";
 const login = (u: { id: string; email: string }) => redeemVenueInvites({ userId: u.id, email: u.email, provider: "google", emailVerified: true });
 const offen = async (venueId: string) => (await db.select().from(venueAccess).where(eq(venueAccess.venueId, venueId))).filter((r) => r.status !== "revoked");
 
@@ -107,10 +108,14 @@ describe("AC-17: mehrere persönliche Zugänge je Halle", () => {
     const v = await venue();
     const a = await ersterZugang(v, "d1");
     await inviteColleague(a.id, v.id, "doppelt@test.local");
-    await expect(inviteColleague(a.id, v.id, " Doppelt@Test.LOCAL ")).rejects.toThrow(/schon Zugang oder ist schon eingeladen/);
-    await expect(inviteColleague(a.id, v.id, a.email)).rejects.toThrow(/schon Zugang oder ist schon eingeladen/); // man selbst
+    await expect(inviteColleague(a.id, v.id, " Doppelt@Test.LOCAL ")).rejects.toThrow(NEUTRAL);
+    await expect(inviteColleague(a.id, v.id, a.email)).rejects.toThrow(NEUTRAL); // man selbst
     const admin = await makeUser("d2", "admin");
-    await expect(inviteColleague(a.id, v.id, admin.email)).rejects.toThrow(/Admin-Konto/);
+    await expect(inviteColleague(a.id, v.id, admin.email)).rejects.toThrow(NEUTRAL); // keine Auskunft, dass es ein Admin-Konto ist
+    const gesperrt = await makeUser("d3");
+    await db.update(users).set({ bannedAt: new Date() }).where(eq(users.id, gesperrt.id));
+    await expect(inviteColleague(a.id, v.id, gesperrt.email)).rejects.toThrow(NEUTRAL); // und keine, dass es gesperrt ist
+    await expect(inviteVenueManager((await getOwner()).id, v.id, admin.email, "Test")).rejects.toThrow(/Admin-Konto/); // Admin 1 bekommt die genauen Gründe
     await expect(inviteColleague(a.id, v.id, "keine-mail")).rejects.toThrow(/gültige/);
     for (let i = 0; i < MAX_ACCESS_PER_VENUE - 2; i++) await db.insert(venueAccess).values({ venueId: v.id, invitedEmail: `fuell${i}@test.local`, status: "invited" });
     expect(await offen(v.id)).toHaveLength(MAX_ACCESS_PER_VENUE);
@@ -217,5 +222,38 @@ describe("AC-17: mehrere persönliche Zugänge je Halle", () => {
     } finally {
       await restore();
     }
+  });
+
+  it("Fehlversuche (nicht einladbare Adressen) zählen für das Limit: zehn Versuche, dann gesperrt; die Meldungen verraten nichts über Konten", async () => {
+    const v = await venue("fehlversuche");
+    const a = await ersterZugang(v, "f1");
+    const admin = await makeUser("f2", "admin");
+    for (let i = 0; i < 10; i++) await expect(inviteColleague(a.id, v.id, admin.email)).rejects.toThrow(NEUTRAL);
+    await expect(inviteColleague(a.id, v.id, "frei@test.local")).rejects.toThrow(/viele Einladungen/); // auch eine gültige Adresse ist jetzt gesperrt
+    const log = await db.select().from(auditLog).where(and(eq(auditLog.entityId, v.id), eq(auditLog.action, "venue.access.invite_failed")));
+    expect(log).toHaveLength(10);
+    expect(JSON.stringify(log.map((l) => l.after))).not.toMatch(/@test\.local/);
+  });
+
+  it("Gleichzeitigkeit: bei neun Zugängen kommt von zwei gleichzeitigen Einladungen genau eine durch (Obergrenze 10), nie elf", async () => {
+    const v = await venue("parallel");
+    const a = await ersterZugang(v, "p1");
+    for (let i = 0; i < MAX_ACCESS_PER_VENUE - 2; i++) await db.insert(venueAccess).values({ venueId: v.id, invitedEmail: `par${i}@test.local`, status: "invited" });
+    expect(await offen(v.id)).toHaveLength(MAX_ACCESS_PER_VENUE - 1);
+    const res = await Promise.allSettled([inviteColleague(a.id, v.id, "gleich-a@test.local"), inviteColleague(a.id, v.id, "gleich-b@test.local")]);
+    expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    expect(await offen(v.id)).toHaveLength(MAX_ACCESS_PER_VENUE);
+  });
+
+  it("Gleichzeitigkeit: zwei Einladungen derselben Adresse gleichzeitig ergeben eine; zwei gleichzeitige Logins lösen die Einladung genau einmal ein", async () => {
+    const v = await venue("parallel2");
+    const a = await ersterZugang(v, "q1");
+    const res = await Promise.allSettled([inviteColleague(a.id, v.id, "doppelt-par@test.local"), inviteColleague(a.id, v.id, "DOPPELT-par@test.local")]);
+    expect(res.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const m = await makeUser("q2");
+    await inviteColleague(a.id, v.id, m.email);
+    const logins = await Promise.all([login(m), login(m)]);
+    expect(logins.reduce((x, y) => x + y, 0)).toBe(1);
+    expect((await offen(v.id)).filter((r) => r.userId === m.id)).toHaveLength(1);
   });
 });

@@ -52,7 +52,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     // dieselbe Adresse noch einmal: Fehler am Feld, keine Sackgasse
     await page.getByLabel(/Google-E-Mail-Adresse des Mitarbeiters/).fill(mail);
     await clickReady(page.getByRole("button", { name: "Einladen" }));
-    await expect(page.locator("p.error")).toContainText("schon Zugang oder ist schon eingeladen");
+    await expect(page.locator("p.error").first()).toContainText("Diese Adresse kann nicht eingeladen werden");
 
     // Kollege mit eigenem Konto bekommt (per Datenbank, statt Google) einen EIGENEN Zugang und sieht dieselbe Halle
     const kollegePage = await (await browser.newContext({ viewport })).newPage();
