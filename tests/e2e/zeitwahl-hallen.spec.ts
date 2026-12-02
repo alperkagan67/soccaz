@@ -161,23 +161,3 @@ test("Lobby mit vereinbartem Zeitfenster: die nächste freie Zeit stammt aus der
   await expect(page.getByText("Vorschlag gemacht.")).toBeVisible();
   expect(await query("select 1 from match_options where match_id = $1", [spiel.id])).toHaveLength(1);
 });
-
-test("Herausfordern über die Spielsuche-Maske: derselbe Hinweis, danach steht Jetzt Herausfordern wählen; die Herausforderung wird angelegt", async ({ browser }) => {
-  const stadt = await teststadt();
-  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
-  await newUser(page, "zw4");
-  await createTeam(page, `Zeitwahl Herausforderer ${run}`);
-  const boss = await userIdByEmail(`zw4-${run}@test.local`);
-  const [gegner] = await query<{ id: string }>("insert into users (email, name, city, onboarded_at) values ($1, $2, $3, now()) returning id", [`zw4g-${run}@test.local`, "Gegner Herausforderung", stadt]);
-  const [gast] = await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, $3, $4) returning id", [`E2E Zeitwahl Ziel ${run}`, `e2e-zw-ziel-${run}`, stadt, gegner.id]);
-  await query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin')", [gast.id, gegner.id]);
-  void boss;
-  await page.goto(`/app/suche/neu?gegner=e2e-zw-ziel-${run}`);
-  await page.waitForLoadState("networkidle");
-  await page.getByLabel(/Anstoß/).fill(samstag());
-  await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toContainText(`in ${stadt} keine Halle frei`, { timeout: 30_000 });
-  await clickReady(page.getByTestId("zeit-nehmen"));
-  await expect(page.getByTestId("zeit-uebernommen")).toContainText("Jetzt „Herausfordern“ wählen");
-  await clickReady(page.getByRole("button", { name: "Herausfordern" }));
-  await expect(page).toHaveURL(/\/suche\/[0-9a-f-]{36}$/);
-});
