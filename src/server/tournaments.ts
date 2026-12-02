@@ -10,6 +10,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, NEUNMETER_MAX_T
 import { planFits, secureRandom, shuffle, finalSharePerPlayer, scheduleFromRows, koWinner, knockout, shareRange, standings, drawGroups, groupName, tournamentTotalCents, type Fixture, type Played } from "@/lib/tournament";
 import { TOKEN_UNGUELTIG_TEXT, tokenGueltig } from "@/lib/turnier-token";
 import { priceFor } from "./pricing";
+import { requireTeamVollstaendig } from "./team-pflicht";
 import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
@@ -194,6 +195,8 @@ export async function registerTeam(userId: string, tournamentId: string, teamId:
     if (already) throw new DomainError("Euer Team ist schon angemeldet.");
     const [other] = await tx.select({ teamId: tournamentPlayers.teamId }).from(tournamentPlayers).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.userId, userId)));
     if (other) throw new DomainError("Du bist schon in einem anderen Team dieses Turniers.");
+    // Team-Pflicht: nur eine NEUE Anmeldung braucht ein vollständiges Team (nach allen anderen Prüfungen, damit deren Meldungen unverändert bleiben); bestehende Anmeldungen bleiben unberührt
+    await requireTeamVollstaendig(teamId, MIN_PLAYERS_PER_TEAM, tx);
 
     await tx.insert(tournamentTeams).values({ tournamentId, teamId, captainId: userId });
     await tx.insert(tournamentPlayers).values({ tournamentId, teamId, userId }); // der Captain spielt mit und zahlt wie alle

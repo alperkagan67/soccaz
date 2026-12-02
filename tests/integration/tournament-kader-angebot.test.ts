@@ -8,6 +8,7 @@ import { getSetting, setSetting } from "@/server/settings";
 import { createInvite, createTeam, joinWithInvite } from "@/server/teams";
 import { createTournament, joinAsPlayer, kaderBeitrittAngebote, registerTeam, setOrganizer } from "@/server/tournaments";
 import { cleanup, makeUser } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // Nach dem Teambeitritt per Teamlink: direkter Weg in den Turnier-Kader. Jede Bedingung mit Positiv- und Negativfall.
 let before: { payments: boolean; card: boolean };
@@ -44,6 +45,7 @@ async function turnier({ isPrivate = false } = {}) {
 async function lage({ isPrivate = false } = {}) {
   const a = await team();
   const t = await turnier({ isPrivate });
+  await fuelleTeam(a.id);
   await registerTeam(a.cap.id, t.id, a.id, t.inviteToken);
   const neu = await joinTeam(a.id, a.cap.id);
   return { a, t, neu };
@@ -71,6 +73,7 @@ describe("Kader-Angebot nach dem Teambeitritt", () => {
     const { a, t, neu } = await lage();
     const b = await team();
     const anderes = await turnier();
+    await fuelleTeam(b.id);
     await registerTeam(b.cap.id, anderes.id, b.id);
     await db.insert(teamMembers).values({ teamId: b.id, userId: neu.id, role: "player" });
     expect(await ids(neu.id, a.id)).toEqual([t.id]);
@@ -85,6 +88,7 @@ describe("Kader-Angebot nach dem Teambeitritt", () => {
 
     const x = await lage();
     const b = await team();
+    await fuelleTeam(b.id);
     await registerTeam(b.cap.id, x.t.id, b.id);
     await db.insert(teamMembers).values({ teamId: x.a.id, userId: b.cap.id, role: "player" });
     expect(await ids(b.cap.id, x.a.id)).toEqual([]); // steht als Captain schon im Kader des anderen Teams

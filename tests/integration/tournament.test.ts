@@ -19,6 +19,7 @@ import {
   withdrawTeam,
 } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 afterAll(cleanup);
 
@@ -61,6 +62,7 @@ type Squad = Awaited<ReturnType<typeof squad>>;
 async function squad(tid: string, size = 4, complete = false) {
   const captain = await makeUser("cap");
   const team = await makeTeam(captain.id, "Turnier");
+  await fuelleTeam(team.id);
   await registerTeam(captain.id, tid, team.id, await tokenOf(tid));
   const players = [captain];
   for (let i = 1; i < size; i++) {
@@ -126,6 +128,7 @@ describe("Beitritt: ein Captain pro Team, Spieler über die Teamlogik", () => {
     const team = await makeTeam(cap.id, "Regel");
     const outsider = await makeUser("out");
     await expect(registerTeam(outsider.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/Captains/);
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, t.id, team.id, await tokenOf(t.id));
     await expect(registerTeam(cap.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/schon angemeldet/);
     const second = await makeTeam(cap.id, "Zweites");
