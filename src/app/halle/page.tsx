@@ -66,7 +66,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
       ))}
       {!ohneSpiele && (
         <>
-          <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätigt, wenn die Halle dann frei ist, oder lehnt ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
+          <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätige, wenn die Halle dann frei ist, oder lehne ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
           {inquiries.length === 0 ? (
             <p className="card text-muted" data-testid="no-inquiries">Keine offenen Anfragen. Wir benachrichtigen dich, sobald ein Team deine Halle anfragt.</p>
           ) : (
