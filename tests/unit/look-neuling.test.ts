@@ -76,7 +76,7 @@ describe("Weichen: Schalter AUS = bisheriger JSX unverändert, AN = Look", () =>
 describe("Stil: nur lk-Klassen, keine neue Bewegung", () => {
   it("die neuen Regeln beginnen mit .lk- und enthalten keine Animation", () => {
     const css = lesen("src/components/look/look.css");
-    const teil = css.slice(css.indexOf("Weg des Neulings (Paket 4)"));
+    const teil = css.slice(css.indexOf("Weg des Neulings (Paket 4)"), css.indexOf("Paket 5a: Hülle")); // der Abschnitt von Paket 5a (Hülle um bestehende Seiten) beginnt mit .look und hat eigene Prüfungen in look-seiten.test.ts
     expect(teil).toContain(".lk-schmal {");
     expect(teil).not.toMatch(/animation|@keyframes|transition/);
     for (const zeile of teil.split("\n").filter((z) => /^\.[a-z]/.test(z))) expect(zeile.startsWith(".lk-"), zeile).toBe(true);

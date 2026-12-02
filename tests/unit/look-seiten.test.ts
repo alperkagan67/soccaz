@@ -69,3 +69,18 @@ describe("Segment-Layouts", () => {
     expect(lesen("src/app/turniere/[id]/druck/page.tsx")).not.toContain("LookHuelle");
   });
 });
+
+describe("Paket 5a: Anpassungen für die dunkle Haut (look.css)", () => {
+  const css = lesen("src/components/look/look.css");
+  const teil = css.slice(css.indexOf("Paket 5a: Hülle"));
+  it("nur Regeln unter .look (kein Selektor trifft die Seiten global), keine Bewegung", () => {
+    expect(teil.length).toBeGreaterThan(200);
+    expect(teil).not.toMatch(/animation|@keyframes|transition/);
+    const zeilen = teil.split("\n").filter((z) => /^(\.|@layer)/.test(z));
+    expect(zeilen.length).toBeGreaterThan(5);
+    for (const z of zeilen) expect(z.startsWith(".look") || z.startsWith("@layer utilities { .look"), z).toBe(true);
+  });
+  it("Chips, Captain-Pille, Tippflächen, Suchfeld und Titel der Team-Karte sind abgedeckt", () => {
+    for (const t of ['[data-tier="kreide"]', '[data-testid="form"] > span', 'span.text-sm.text-muted:not([data-testid])', "@layer utilities { .look .btn { min-height: 2.75rem !important;", 'form[role="search"] .field', '[data-testid="team-card-name"]']) expect(teil, t).toContain(t);
+  });
+});
