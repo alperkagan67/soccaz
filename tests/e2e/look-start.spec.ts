@@ -44,6 +44,7 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     await expect(page.locator(".lk-btn-haupt")).toHaveCount(1);
     await expect(page.getByTestId("home-main-action")).toHaveAttribute("href", "/anmelden");
     await expect(page.getByTestId("home-main-action")).toContainText("Jetzt starten");
+    await expect(page.getByTestId("start-einladung"), "Weg für Teams, die es schon gibt").toContainText("Einladungslink");
     await expect(page.locator('main img[src*="reel"], main video')).toHaveCount(0);
     for (const id of ["game-modes", "mode-team", "mode-private", "mode-tournament", "how-it-works", "platform-stats"]) await expect(page.getByTestId(id), id).toBeVisible();
     // Tippflächen mindestens 44 px
@@ -84,6 +85,15 @@ test("Angemeldet: Hauptaktion führt zu Meine Spiele; Ziel 2: das eigene Turnier
   await expect(page.getByTestId("home-my-tournaments")).toBeVisible();
   await expect(page.getByTestId("home-my-tournament").first()).toContainText("Hallencup Bottrop");
   await expect(page.getByTestId("home-my-tournament").first()).toContainText("Du veranstaltest");
+  // Meine Turniere steht VOR dem Kopf (oberste Karte) und liegt im ersten Bild des Handys, nicht hinter der festen Leiste
+  const oben = await page.evaluate(() => {
+    const t = document.querySelector("[data-testid=home-my-tournaments]")!.getBoundingClientRect();
+    const h = document.querySelector("[data-testid=start-hero]")!.getBoundingClientRect();
+    const nav = document.querySelector("body > nav")!.getBoundingClientRect();
+    return { vorKopf: t.top < h.top, unterkante: t.bottom, leiste: nav.top };
+  });
+  expect(oben.vorKopf, "Meine Turniere vor dem Kopf").toBe(true);
+  expect(oben.unterkante, "ganz sichtbar über der Tab-Leiste").toBeLessThan(oben.leiste);
   await expect(page.locator(".lk-btn-haupt")).toHaveCount(1);
   await axeMelden(page, testInfo, "Look-Start angemeldet 390");
   await bild(page, "start-angemeldet", 390);

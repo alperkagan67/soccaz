@@ -25,7 +25,7 @@ async function MeineTurniere({ userId, aus }: { userId: string; aus: boolean }) 
       <ul className="lk-liste space-y-2">
         {offen.map((x) => (
           <li key={x.id}>
-            <Link href={`/turniere/${x.id}`} className="lk-karte lk-karte-link lk-zeile" data-testid="home-my-tournament">
+            <Link href={`/turniere/${x.id}`} className="lk-karte lk-karte-link lk-zeile lk-karte-turnier" data-testid="home-my-tournament">
               <span className="min-w-0 flex-1 basis-48">
                 <span className="lk-zeile-name">{x.name}</span>
                 <span className="lk-zeile-meta">{tagKurz(x.startsOn)}{x.organizer ? " · Du veranstaltest" : ""}</span>
@@ -64,8 +64,8 @@ export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; on
   return (
     <div className="space-y-8">
       {user?.onboardedAt && !nurTurnier && <MyGames userId={user.id} />}
-      <LookHero signedIn={Boolean(user)} nurTurnier={nurTurnier} t={t} />
       {user && <MeineTurniere userId={user.id} aus={aus} />}
+      <LookHero signedIn={Boolean(user)} nurTurnier={nurTurnier} t={t} />
       <LookSpielarten signedIn={Boolean(user)} aus={aus} nurTurnier={nurTurnier} t={t} />
       <LookSchritte nurTurnier={nurTurnier} />
       {!nurTurnier && (

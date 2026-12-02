@@ -165,3 +165,9 @@ body[data-look-an] {
 .lk-liste { padding: 0; list-style: none; }
 .lk-block { display: block; }
 .lk-link { color: var(--accent-text); text-decoration: underline; }
+
+/* Erstnutzer-Test Start: Hinweis für bestehende Teams, Turnier-Karte hervorgehoben */
+.lk-hero-hinweis { margin: 1rem 0 0; max-width: 32rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; text-wrap: pretty; }
+.lk-karte-turnier { border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 16px 36px -18px rgba(255, 106, 31, 0.55); }
+.lk-karte-turnier .lk-zeile-name { font-size: 1.125rem; }
+.lk-karte-turnier .lk-pille { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
