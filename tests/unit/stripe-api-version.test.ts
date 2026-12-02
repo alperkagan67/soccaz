@@ -3,19 +3,21 @@ import Stripe from "stripe";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { STRIPE_API_VERSION, StripeProvider } from "@/server/payments/stripe";
 
-// Backlog 183 Schritt 1: die Stripe-API-Version ist gepinnt (Weg A: gleich der bisher wirksamen Standardversion von stripe-node 23.1.0, Laufzeitwirkung null).
-// Ein Bump der Bibliothek darf die API-Version nicht still wechseln: sobald die Standardversion der installierten Bibliothek vom Pin abweicht, wird dieser Test rot,
-// und die Abweichung muss bewusst entschieden werden (Testmodus-Nachweis, dann Test anpassen).
+// Backlog 183: die Stripe-API-Version ist gepinnt (Weg A: der Pin ist die bisher wirksame Version von stripe-node 23.1.0, Laufzeitwirkung null).
+// Schritt 2 (Bump auf 23.2.0): die Standardversion der Bibliothek weicht jetzt bewusst vom Pin ab (fest im Test, LIB_DEFAULT_BEKANNT); ein weiterer Wechsel der Bibliothek macht den Test rot und muss neu entschieden werden.
+const LIB_DEFAULT_BEKANNT = "2026-11-18.endive";
 const libDefault = (Stripe as unknown as { API_VERSION: string }).API_VERSION;
 
 describe("Stripe: gepinnte API-Version", () => {
-  it("der Pin entspricht der Standardversion der installierten Bibliothek", () => {
-    expect(STRIPE_API_VERSION).toBe(libDefault);
+  it("Abweichung ist BEWUSST (Bump 23.2.0, Weg A): die Bibliothek startet mit 2026-11-18.endive, der Pin bleibt auf 2026-10-28.endive", () => {
+    expect(libDefault).toBe(LIB_DEFAULT_BEKANNT); // wechselt die Bibliothek ihre Standardversion erneut (24.x), wird dieser Test rot: bewusst neu entscheiden
+    expect(STRIPE_API_VERSION).toBe("2026-10-28.endive");
+    expect(STRIPE_API_VERSION).not.toBe(libDefault);
   });
 
   it("Struktur: new Stripe(...) in stripe.ts bekommt apiVersion aus der Konstante", () => {
     const src = readFileSync("src/server/payments/stripe.ts", "utf8");
-    expect(src).toMatch(/new Stripe\(key, \{ apiVersion: STRIPE_API_VERSION,/);
+    expect(src).toMatch(/new Stripe\(key, \{ apiVersion: STRIPE_API_VERSION as unknown as Stripe\.StripeConfig\["apiVersion"\],/);
     expect(src.match(/new Stripe\(/g)).toHaveLength(1); // keine zweite, ungepinnte Instanz
   });
 
