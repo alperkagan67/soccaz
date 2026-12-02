@@ -6,15 +6,26 @@ import { clickReady } from "./flows";
 // Vertrag 011 AC-12, Hallenseite: Öffnungszeiten je Wochentag und Sperrzeiten pflegen; "Zeiten auf Anfrage" mit Aufforderung auf /halle; kein Zugang = 404. Handy (390 px), ohne Überlauf.
 test.setTimeout(150_000);
 
+// Die Halle dieses Tests darf nicht in der Test-Datenbank bleiben (auch nicht bei einem Fehler): eine Halle mit aktivem Betreiber-Zugang käme in den Hallen-Pool des Matchmaking-Tests (gleicher CI-Teil),
+// der Betreiber müsste antworten und das Veto begänne nie. Darum: Halle inaktiv anlegen UND am Ende samt Zugang, Öffnungszeiten und Sperrzeiten löschen.
+const halleIds: string[] = [];
+
 test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
+  for (const id of halleIds.splice(0)) {
+    await query("delete from venue_closures where venue_id = $1", [id]);
+    await query("delete from venue_opening_hours where venue_id = $1", [id]);
+    await query("delete from venue_access where venue_id = $1", [id]);
+    await query("delete from venues where id = $1", [id]);
+  }
 });
 
 test("Öffnungszeiten und Sperrzeiten pflegen, Aufforderung bei Zeiten auf Anfrage", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await newUser(page, "kal");
   const boss = await userIdByEmail(`kal-${run}@test.local`);
-  const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, true) returning id", [`E2E Kalenderhalle ${run}`]);
+  const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, false) returning id", [`E2E Kalenderhalle ${run}`]);
+  halleIds.push(v.id);
   await query("insert into venue_access (venue_id, user_id, status, assigned_at) values ($1, $2, 'active', now())", [v.id, boss]);
   page.on("dialog", (d) => d.accept());
 
