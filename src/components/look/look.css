@@ -354,3 +354,10 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-l
 .lk-fuss-sprache button { color: var(--muted); font-size: 0.9375rem; }
 .lk-fuss-sprache button[aria-pressed="true"] { color: var(--ink); font-weight: 800; }
 @media (hover: hover) { .lk-fuss-link:hover { background: rgba(255, 255, 255, 0.06); } }
+
+/* Korrekturen aus der Sichtkontrolle v7: waagerechte Schritte oben bündig; Leerkarte am Handy ohne Linien unter dem Text */
+@media (min-width: 900px) { .lk-etappe { align-content: start; } }
+@media (max-width: 479px) {
+  .lk-leer { padding-right: 1.25rem; }
+  .lk-leer::before, .lk-leer::after { display: none; }
+}
