@@ -66,7 +66,7 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   const dlg = adm.getByRole("dialog", { name: "Spiel absagen und erstatten?" });
   await expect(dlg).toBeVisible();
   await expect(dlg).toContainText("2 Zahlungen");
-  await expect(dlg).toContainText(/10,00s*€s*+s*10,00s*€/);
+  await expect(dlg).toContainText(/10,00\s*€\s*\+\s*10,00\s*€/);
   await expect(dlg).toContainText("zusammen 20,00");
   await expect(dlg).toContainText("automatisch");
   await expect(dlg).toContainText("endgültig");
@@ -89,7 +89,7 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   await adm.goto("/admin/spiele");
   await adm.getByLabel("Team").fill(`AB-Heim ${run}`);
   await clickReady(adm.getByRole("button", { name: "Filtern" }));
-  await expect(adm.locator("li", { hasText: `AB-Heim ${run}` }).first().getByTestId("zahlungsstatus")).toContainText(/20,00s*€s*vons*20,00s*€s*zurückgezahlt/);
+  await expect(adm.locator("li", { hasText: `AB-Heim ${run}` }).first().getByTestId("zahlungsstatus")).toContainText(/20,00\s*€\s*von\s*20,00\s*€\s*zurückgezahlt/);
   expect((await query<{ r: string }>("select cancel_reason as r from matches where id = $1", [matchId]))[0].r).toBe("Halle gesperrt");
   expect((await query("select 1 from audit_log where action = 'match.cancel_requested' and entity_id = $1", [matchId])).length).toBe(1);
 });
