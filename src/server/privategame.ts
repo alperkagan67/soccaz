@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { and, count, eq, gt, isNull } from "drizzle-orm";
+import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
@@ -31,6 +31,16 @@ export async function privatspielTeamWaehlen(userId: string, gewaehlt: string | 
     .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), eq(teams.kind, "team"), isNull(teams.archivedAt)));
   if (rows.length === 1) return rows[0].id;
   throw new DomainError(translate(DEFAULT_LOCALE, rows.length === 0 ? "team.privat.keinTeam" : "team.privat.teamWaehlen"));
+}
+
+/** Die Teams, für die die Person ein Privatspiel anlegen kann (sie ist Captain), mit der Zahl der Mitglieder: für die Teamwahl und den Stand "n von N" im Formular. */
+export async function privatspielTeamsFuer(userId: string): Promise<{ id: string; name: string; mitglieder: number }[]> {
+  return db
+    .select({ id: teams.id, name: teams.name, mitglieder: sql<number>`(select count(*)::int from team_members m where m.team_id = ${teams.id})` })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), eq(teams.kind, "team"), isNull(teams.archivedAt)))
+    .orderBy(teams.name);
 }
 
 /** Name des Platzhalter-Teams, solange der Gegner-Captain noch nicht angenommen hat. */
@@ -295,6 +305,9 @@ export async function acceptPrivateInvite(userId: string, token: string, teamId:
     const [gast] = await tx.select({ id: teams.id, kind: teams.kind }).from(teams).where(eq(teams.id, match.awayTeamId));
     if (!heim || heim.kind !== "team" || heim.archivedAt || !gast || gast.kind !== "private") throw ungueltig(); // Altspiel, aufgelöstes Heim-Team oder schon ein Gegner
     if (teamId === match.homeTeamId) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.dasselbeTeam"));
+    // Der Veranstalter und jeder Captain des Heim-Teams nimmt das eigene Spiel nie mit einem zweiten eigenen Team an (das wäre ein Spiel gegen sich selbst)
+    const [heimCaptain] = await tx.select({ userId: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, match.homeTeamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
+    if (heimCaptain || inv.createdBy === userId) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.eigenesSpiel"));
     const [captain] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
     if (!captain) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurCaptainAnnehmen"));
     const team = await teamZeileSperrenOhneWarten(tx, teamId);
@@ -307,7 +320,17 @@ export async function acceptPrivateInvite(userId: string, token: string, teamId:
 
     await tx.update(matches).set({ awayTeamId: teamId }).where(eq(matches.id, match.id));
     await tx.delete(gameInvites).where(eq(gameInvites.matchId, match.id)); // der Link ist verbraucht, es gibt nie zwei Gegner
-    await tx.delete(teams).where(eq(teams.id, gast.id)); // der Platzhalter hat seine Aufgabe erfüllt
+    // Der Platzhalter hat seine Aufgabe erfüllt. Verweist noch etwas auf ihn (Teilnehmer, Ereignisse), bricht die Annahme mit einer Meldung ab (der ganze Vorgang wird zurückgerollt)
+    const [verwendet] = await tx.select({ n: count() }).from(matchParticipants).where(eq(matchParticipants.teamId, gast.id));
+    if (verwendet.n > 0) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nichtAnnehmbar"));
+    try {
+      await tx.transaction(async (sp) => {
+        await sp.delete(teams).where(eq(teams.id, gast.id));
+      });
+    } catch (e) {
+      if ((e as { code?: string })?.code === "23503" || (e as { cause?: { code?: string } })?.cause?.code === "23503") throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nichtAnnehmbar"));
+      throw e;
+    }
     await audit(userId, "private.accept", "match", match.id, { after: { teamId } }, tx);
     await notifyUsers(
       (await tx.select({ id: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, match.homeTeamId), eq(teamMembers.role, "admin")))).map((r) => r.id),

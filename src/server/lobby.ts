@@ -537,6 +537,7 @@ export function assignSubstitute(actorId: string, matchId: string, targetUserId:
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (await joinClosed(tx, match, now)) throw new DomainError("Die Teilnehmerliste ist gesperrt (ab 48 Stunden vor Anstoß oder nach der Buchung): Niemand kann mehr beitreten. Ersatz regelt ihr selbst."); // die Einteilung gehört zur Liste: nach der Frist gesperrt
     if (teamId !== match.homeTeamId && teamId !== match.awayTeamId) throw new DomainError("Ungültiges Team.");
+    if (match.kind === "private" && !(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurAlt")); // neue Privatspiele: nie Spieler dem Platzhalter zuweisen
     if (!(await isPlatformAdmin(tx, actorId)) && !(await isAdminOf(tx, actorId, teamId))) {
       throw new DomainError("Nur Admins dieses Teams können Ersatzspieler zuweisen.");
     }
@@ -559,6 +560,7 @@ export function randomSplit(actorId: string, matchId: string, reshuffle = false,
   return mutateLobby(actorId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (match.kind !== "private") throw new DomainError("Zufällig einteilen gibt es nur bei Privatspielen.");
+    if (!(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurAlt")); // neue Spiele: nie Spieler in das Platzhalter-Team einteilen
     if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur der Veranstalter kann die Teams einteilen.");
     if (reshuffle) {
       // neue Einteilung: alle Uebernahmen dieses Spiels enden (neue Zustimmung noetig)
@@ -593,6 +595,7 @@ export function unassignParticipant(actorId: string, matchId: string, targetUser
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (await leaveClosed(tx, match, now)) throw new DomainError(LIST_LOCKED); // wie removeParticipant
     if (match.kind !== "private") throw new DomainError("Das gibt es nur bei Privatspielen.");
+    if (!(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurAlt")); // neue Spiele: Spieler gehören zu ihrem Team
     if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur der Veranstalter kann die Teams einteilen.");
     const p = await findParticipant(tx, matchId, targetUserId);
     if (!p || !p.teamId) throw new DomainError("Dieser Spieler ist keinem Team zugeteilt.");
@@ -637,6 +640,18 @@ export function cancelMatch(actorId: string, matchId: string, reason: string) {
 export const ABSAGE_NACH_ABBUCHUNG = "Für dieses Spiel wurde schon abgebucht. Jetzt kann nur noch der Inhaber von Socaz (Admin 1) das Spiel absagen und das Geld an die Spieler zurückgeben (Admin-Bereich, Finanzen, dieses Spiel, „Spiel absagen und erstatten“). Captains und andere Admins können nicht mehr absagen.";
 
 /** Sagt ein Spiel ab, protokolliert es und informiert alle Beteiligten. Wird auch von der automatischen Absage genutzt. */
+/**
+ * Absage eines Privatspiels, dessen Gegner nie angenommen hat: Das Platzhalter-Team (kind "private", "Gegner offen") wird stillgelegt (archived_at). Löschen geht nicht: Das
+ * abgesagte Spiel verweist weiter darauf (matches.away_team_id ist NOT NULL und bleibt als Beleg). Stillgelegt zählt es nirgends mit (alle Listen schließen Spiel-Teams und
+ * aufgelöste Teams aus); die Zeile ist die kleine Gegenstelle des Spiels, kein Team der Plattform. Ein angenommenes Spiel (echter Gegner) und Altspiele bleiben unberührt.
+ */
+async function archiviereOffenenGegner(tx: Tx, match: MatchRow) {
+  if (match.kind !== "private") return;
+  const [heim] = await tx.select({ kind: teams.kind }).from(teams).where(eq(teams.id, match.homeTeamId));
+  if (heim?.kind !== "team") return; // Altspiel: beide Wegwerf-Teams bleiben wie bisher
+  await tx.update(teams).set({ archivedAt: new Date() }).where(and(eq(teams.id, match.awayTeamId), eq(teams.kind, "private"), isNull(teams.archivedAt)));
+}
+
 export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | null, reason: string, opts: { afterRefund?: boolean } = {}) {
   // Gibt es Abbuchungszeilen, wurde (oder wird gleich) von Karten abgebucht. Eine Absage würde still stornieren, ohne das Geld per Stripe zu erstatten
   // (die Erstattung auf die Karte kommt mit M3). Deshalb für ALLE Pfade (Captain, Admin, System/Job: actorId null) abgelehnt; kein Wallet-Eintrag, Status bleibt.
@@ -648,6 +663,7 @@ export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | n
     reason = `${reason} ${ALTGELD_ABSAGE_HINWEIS}`;
     await audit(null, "match.refund_skipped", "match", match.id, { after: { rows: alt.rows, amountCents: alt.cents, note: "keine Guthaben-Erstattung mehr (012 M6b): manuell klären" } }, tx);
   }
+  await archiviereOffenenGegner(tx, match); // Privatspiel ohne Gegner: das Platzhalter-Team stillegen
   await tx.update(matches).set({ status: "cancelled", cancelReason: reason }).where(eq(matches.id, match.id)); // der Grund bleibt am Spiel (Anzeige in der Lobby); der Erstattungspfad (refund.ts) hat denselben Text schon gesetzt
   await reverseCommission(tx, match.id); // Vertrag 009 M2 (Entscheid t9 P7): Absage -> Provision ganz storniert (ein ausgeloester 10er-Bonus bleibt)
   await withdrawBookingJob(tx, match.id);

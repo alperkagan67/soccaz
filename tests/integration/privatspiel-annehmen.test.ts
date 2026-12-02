@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, matches, notifications, teamMembers, teams } from "@/db/schema";
+import { auditLog, matchParticipants, matches, notifications, teamMembers, teams } from "@/db/schema";
 import { gameInvites } from "@/db/schema-matchmaking";
-import { cancelMatch, joinLobby } from "@/server/lobby";
+import { assignSubstitute, cancelMatch, joinLobby, randomSplit, unassignParticipant } from "@/server/lobby";
 import { acceptPrivateInvite, createPrivateGame, getGameInvitePreview, istAltPrivatspiel, joinPrivateGame } from "@/server/privategame";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeUser } from "./helpers";
@@ -190,5 +190,60 @@ describe("Bestandsspiele (Altspiele) laufen weiter", () => {
     const v = await getGameInvitePreview(s.token);
     expect(v).toMatchObject({ status: "valid", art: "gegnerOffen" });
     expect((v as { heimTeam: string }).heimTeam).toContain("Heim");
+  });
+});
+
+describe("Review: Platzhalter-Team nie mit Spielern belegt, aufgeräumt, nie ein Spiel gegen sich selbst", () => {
+  it("Heim-Captain: randomSplit, unassignParticipant und assignSubstitute sind bei neuen Spielen gesperrt; kein Spieler landet im Platzhalter, die Annahme klappt danach", async () => {
+    const s = await neuesSpiel();
+    // Wartender ohne Team (so käme ein Spieler in den Pool): randomSplit würde ihn sonst dem leeren Platzhalter zuteilen
+    const wartend = await makeUser("pawait");
+    await db.insert(matchParticipants).values({ matchId: s.match.id, userId: wartend.id, teamId: null, isSubstitute: true });
+    await expect(randomSplit(s.capA.id, s.match.id)).rejects.toThrow(/nur bei alten Privatspielen/);
+    await expect(randomSplit(s.capA.id, s.match.id, true)).rejects.toThrow(/nur bei alten Privatspielen/);
+    await expect(unassignParticipant(s.capA.id, s.match.id, s.capA.id)).rejects.toThrow(/nur bei alten Privatspielen/);
+    await expect(assignSubstitute(s.capA.id, s.match.id, wartend.id, s.platzhalterId)).rejects.toThrow(/nur bei alten Privatspielen/);
+    expect(await db.select().from(matchParticipants).where(eq(matchParticipants.teamId, s.platzhalterId))).toHaveLength(0);
+    await db.delete(matchParticipants).where(eq(matchParticipants.userId, wartend.id)); // der Wartende war nur der Köder
+    const g = await gegner();
+    await acceptPrivateInvite(g.capB.id, s.token, g.teamB.id);
+    expect((await spielZeile(s.match.id)).awayTeamId).toBe(g.teamB.id);
+    expect(await teamZeile(s.platzhalterId)).toBeUndefined();
+  });
+
+  it("verweist doch noch etwas auf den Platzhalter (Teilnehmer), bricht die Annahme mit einer Meldung ab (kein 500), alles bleibt wie vorher", async () => {
+    const s = await neuesSpiel();
+    const u = await makeUser("paref");
+    await db.insert(matchParticipants).values({ matchId: s.match.id, userId: u.id, teamId: s.platzhalterId });
+    const g = await gegner();
+    await expect(acceptPrivateInvite(g.capB.id, s.token, g.teamB.id)).rejects.toThrow(/kann gerade nicht angenommen werden/);
+    expect((await spielZeile(s.match.id)).awayTeamId).toBe(s.platzhalterId);
+    expect(await db.select().from(gameInvites).where(eq(gameInvites.matchId, s.match.id))).toHaveLength(1);
+  });
+
+  it("Absage ohne Gegner: das Platzhalter-Team wird stillgelegt (archiviert, nirgends sichtbar); nach Annahme gibt es keinen Platzhalter mehr; Altspiele unberührt", async () => {
+    const s = await neuesSpiel();
+    await cancelMatch(s.capA.id, s.match.id, "Doch nicht");
+    const [p] = await db.select().from(teams).where(eq(teams.id, s.platzhalterId));
+    expect(p.archivedAt).not.toBeNull();
+    expect(p.kind).toBe("private");
+    const alt = await altesPrivatspiel((await makeUser("paalt4")).id, basis);
+    await cancelMatch(alt.match.homeTeamId ? (await db.select().from(teamMembers).where(eq(teamMembers.teamId, alt.match.homeTeamId)))[0].userId : "", alt.match.id, "Alt abgesagt");
+    expect((await teamZeile(alt.match.awayTeamId)).archivedAt).toBeNull(); // Wegwerf-Teams des Altspiels bleiben wie bisher
+  });
+
+  it("der Veranstalter und jeder Captain des Heim-Teams nimmt das eigene Spiel nicht an, auch nicht mit einem zweiten eigenen Team", async () => {
+    const s = await neuesSpiel();
+    const { team: zweites } = await makeVollesTeam(s.capA.id, "Zweites Team", 4); // derselbe Captain, anderes Team
+    await expect(acceptPrivateInvite(s.capA.id, s.token, zweites.id)).rejects.toThrow(/nicht selbst annehmen/);
+    // ein zweiter Captain des Heim-Teams
+    const mit = s.mitgliederA[0];
+    await db.update(teamMembers).set({ role: "admin" }).where(and(eq(teamMembers.teamId, s.teamA.id), eq(teamMembers.userId, mit.id)));
+    const { team: anderes } = await makeVollesTeam(mit.id, "Anderes Team", 4);
+    await expect(acceptPrivateInvite(mit.id, s.token, anderes.id)).rejects.toThrow(/nicht selbst annehmen/);
+    expect((await spielZeile(s.match.id)).awayTeamId).toBe(s.platzhalterId);
+    // ein echter Gegner nimmt danach an
+    const g = await gegner();
+    await acceptPrivateInvite(g.capB.id, s.token, g.teamB.id);
   });
 });
