@@ -11,7 +11,7 @@ export function CancelWithRefund({ amounts, cancelAction }: { amounts: number[];
   const consequence =
     amounts.length === 0
       ? "Es wurde noch nichts abgebucht, es wird nichts erstattet."
-      : `Zurück an die Spieler, die gezahlt haben: ${amounts.length} ${amounts.length === 1 ? "Zahlung" : "Zahlungen"} (${amounts.map((a) => formatEuro(a)).join(" + ")}), zusammen ${formatEuro(total)}. Jeder bekommt seinen eigenen Betrag auf seine Karte zurück. Die Gebühr von Stripe bleibt bei Soccaz.`;
+      : `Zurück an die Spieler, die gezahlt haben: ${amounts.length} ${amounts.length === 1 ? "Zahlung" : "Zahlungen"} (${amounts.map((a) => formatEuro(a)).join(" + ")}), zusammen ${formatEuro(total)}. Jeder bekommt seinen eigenen Betrag auf seine Karte zurück. Die Gebühr von Stripe bleibt bei Socaz.`;
   return (
     <ConfirmDialog
       trigger={{ label: "Spiel absagen und erstatten", variant: "danger" }}
