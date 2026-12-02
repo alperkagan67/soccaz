@@ -7,6 +7,7 @@ import { audit } from "./audit";
 import { isPlatformAdmin, type Role } from "@/lib/roles";
 import { matchPhotosEnabled } from "@/lib/media-flags";
 import { DomainError } from "./teams";
+import { istGastSichtbar } from "./profil-sicht";
 import { istTurnierspiel, turnierspielSichtbar } from "./turnier-sicht";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
@@ -92,6 +93,23 @@ export async function getMedia(id: string, viewer: { id: string; role: string } 
   const [row] = await db.select({ data: media.data, mime: media.mime, status: media.status, kind: media.kind, refId: media.refId }).from(media).where(eq(media.id, id));
   if (!row || row.status !== "visible") return null;
   if (row.kind === "match_photo" && !(await spielFotoSichtbar(row.refId, viewer, token))) return null;
+  return row;
+}
+
+/**
+ * Bild für einen Gast (nicht angemeldet): NUR das Profilbild (Art avatar) einer Person, die ihr Profil für Gäste sichtbar gemacht hat (gast-sichtbar, nicht gesperrt, eingerichtet).
+ * Alles andere (Teamlogo, Spielfotos, Bilder anderer Personen) bleibt für Gäste "nicht gefunden", wie bisher (Entscheid t2q 2026-11-24, Backlog 243; Ausnahme Variante B).
+ */
+export async function getMediaFuerGast(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db
+    .select({ data: media.data, mime: media.mime, status: media.status, kind: media.kind, refId: media.refId })
+    .from(media)
+    .where(and(eq(media.id, id), eq(media.kind, "avatar"), eq(media.status, "visible")));
+  if (!row) return null;
+  const [owner] = await db.select({ profilePublic: users.profilePublic, profileGuestVisible: users.profileGuestVisible, bannedAt: users.bannedAt, onboardedAt: users.onboardedAt, avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, row.refId));
+  // das ist wirklich das aktuelle Profilbild dieser Person (ein ersetztes, noch sichtbares altes Bild wird nicht ausgeliefert)
+  if (!istGastSichtbar(owner) || owner.avatarUrl !== `/api/media/${id}`) return null;
   return row;
 }
 

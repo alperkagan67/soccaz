@@ -36,7 +36,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
       ) : (
         <ul className="space-y-2">
           {rows.map((p, i) => {
-            const person = personRef(sicht, p.id, p.name, i);
+            const person = personRef(sicht, p.id, p.name, i, p.gastSichtbar);
             const inhalt = (
               <>
                 <span>

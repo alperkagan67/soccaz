@@ -11,6 +11,7 @@ import { PlayerRow } from "@/components/PlayerRow";
 import { TeamCard } from "@/components/TeamCard";
 import { TeamColorDot } from "@/components/TeamColor";
 import { RATING, cardViewerFor, playerCardFor, teamCardFor } from "@/lib/player-card";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { isPlatformAdmin } from "@/lib/roles";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { getTeamMemberElos, getTeamProfile, getTeamRosterView } from "@/server/profiles";
@@ -58,8 +59,9 @@ function MatchRow({ m, teamId, homeId }: { m: Row; teamId: string; homeId: strin
   );
 }
 
-export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
+export default async function TeamPage({ params, searchParams }: PageProps<"/teams/[slug]">) {
   const { slug } = await params;
+  const sp = await searchParams;
   const user = await getCurrentUser();
   const nurTurnier = gesperrtFuerNutzer(user); // TURNIER_ONLY: keine Links und Aktionen in gesperrte Bereiche (Herausfordern, Lobby, Spiele, Ligen)
   const myTeams = user?.onboardedAt ? await myAdminTeams(user.id) : [];
@@ -83,6 +85,9 @@ export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
 
   return (
     <div className="space-y-6">
+      {sp.beigetreten === "1" && isMember && (
+        <p role="status" className="card text-sm" data-testid="team-beigetreten">{translate(DEFAULT_LOCALE, "team.einladung.beigetreten", { team: team.name })}</p>
+      )}
       <header className="space-y-1">
         {user && team.logoUrl && <Image src={team.logoUrl} alt={`Logo von ${team.name}`} width={72} height={72} unoptimized className="mb-2 size-[72px] rounded-xl object-cover" />}
         <h1 className="text-3xl font-bold">
@@ -201,6 +206,16 @@ export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
             {roster.count} Spieler im Kader. Die Namen sehen angemeldete Nutzer.{" "}
             <Link href={`/anmelden?next=${encodeURIComponent(`/teams/${team.slug}`)}`} className="text-accent-fg underline">Anmelden</Link>
           </p>
+        )}
+        {roster.offeneMitglieder.length > 0 && (
+          // Gäste: nur Mitglieder, die ihr Profil für Gäste sichtbar gemacht haben (Name und Link, keine Position, keine Wertung; Entscheid t2q)
+          <ul className="card space-y-2" data-testid="roster-offen">
+            {roster.offeneMitglieder.map((m) => (
+              <li key={m.userId}>
+                <Link href={`/spieler/${m.userId}`} className="font-semibold hover:text-accent-fg">{m.name}</Link>
+              </li>
+            ))}
+          </ul>
         )}
         {members.length > 0 && (
           // EIN Rahmen um die Liste, die Zeilen haben keinen eigenen (AC-30 c: keine Karte in der Karte)

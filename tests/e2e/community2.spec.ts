@@ -90,7 +90,7 @@ test("Einstellungen: Profil, privates Profil, Profilbild, Datenexport, Konto lö
   await page.goto("/app/einstellungen");
   await page.getByLabel("Name", { exact: true }).fill(`Neuer Name ${run}`);
   await page.getByLabel("Position").selectOption("Torwart");
-  await page.getByLabel("Öffentliches Profil").uncheck();
+  await page.getByLabel("Für angemeldete Mitglieder sichtbar").uncheck();
   await clickWhenReady(page, "Profil speichern");
   await expect(page.getByText("Gespeichert.")).toBeVisible();
 

@@ -1,6 +1,6 @@
 # Umbau: Gesamtübersicht in einer Reihenfolge
 
-Status: **Entwurf zur Einordnung, ohne Termine und ohne Tagespläne; Stand 2026-12-02 nach den Merges bis #546.** Führt alle Pakete aus den drei Teilen des Umbau-Plans und die Look-Pakete von w1 in **eine** Reihenfolge zusammen: mit Abhängigkeiten, Aufwand in Task-Tagen eines Writers, Erstnutzer-Kriterium und dem Merge-Stand. Die Einzelpläne bleiben maßgeblich für Befund und Dateien; hier steht nur, was wann wovon abhängt.
+Status: **Entwurf zur Einordnung, ohne Termine und ohne Tagespläne; Stand 2026-12-02 nach den Merges bis #546; Nachtrag Abschnitt 1a: Stand der Pakete bis `origin/main` c2962a70.** Führt alle Pakete aus den drei Teilen des Umbau-Plans und die Look-Pakete von w1 in **eine** Reihenfolge zusammen: mit Abhängigkeiten, Aufwand in Task-Tagen eines Writers, Erstnutzer-Kriterium und dem Merge-Stand. Die Einzelpläne bleiben maßgeblich für Befund und Dateien; hier steht nur, was wann wovon abhängt.
 
 Quellen:
 - Teil 1: `docs/ux/umbau-start-lobby-suche.md` (Gruppen A Start/Meine Spiele, B Spiel suchen, C Lobby).
@@ -24,6 +24,36 @@ Grenzen: Der Aufwand ist die Schätzung der Einzelpläne, nicht gemessen und **n
 | Karten-Änderungen (w4: `KARTE_ZAHLUNGEN_AUS`, Karte nur bei Zahlungen AN) | **auf `main`** (#511, Backlog 257); Zahlungen bleiben AUS | V5 erfüllt; Gruppe E (Profil und Einstellungen) kann beginnen. |
 | Backlog 340: persönliche Zugänge je Mitarbeiter (Migration) | Plan vorhanden (`docs/design/plan-011-zugang-persoenlich.md`), nicht gebaut; **Migrationen laufen nie parallel** | Gruppe F, Schritt „Zugänge“, wartet darauf. |
 | Gemergt (Beleg für die Pakete unten) | `#486` Anmelden am Handy, `#487` Footer-Weg für Hallen, `#495` Turnier-Erstattung, `#496` Guthaben-Seite entfernt, `#490` Dialog; neu: Wortpakete 1 bis 3 (#530, #531, #541, #544), Geburtsdatum in drei Feldern (#533), Termin-Felder (#538), Konto-Menü „Halle anmelden“ (#534), Turnier-Knopf im Menü (#537), Komfort-Taste Montagszeiten (#540), Stripe-Pakete (#543; Zahlungen bleiben AUS) | Gruppe A (Anmelden), F (Weg zur Halle) und die Textpakete T2 und T3 sind in Teilen erledigt. |
+
+### 1a. Stand der Pakete (Nachtrag 2026-12-02, `origin/main` c2962a70)
+Ergänzt die Tabelle oben um die Pakete der letzten Stunden. **Gemergt** = auf `origin/main`; **offen** = lokaler Branch, noch nicht gemergt (GitHub-Actions-Ausfall seit 17:08, die offenen Branches sind teils noch nicht gepusht und haben keine PR-Nummer; Stand nach den Meldungen des Task Managers und `git log`, nicht bei den Workern erfragt).
+| Paket | Inhalt | PR und Branch | Stand |
+|---|---|---|---|
+| Look Fundament (1) | Standard-Gerüst im dunklen Rasengrün hinter dem Schalter | #526 | gemergt (Schalter AUS) |
+| Look Start (2) | Startseite im neuen Look, Politur | #527, #532 | gemergt (Schalter AUS) |
+| Look Meine Spiele (3) | `/app` mit Feld „Einladungslink einfügen“ | #546 | gemergt (Schalter AUS) |
+| Look Lade-Fallback | dunkler Fallback bei eingeschaltetem Schalter | #560 | gemergt |
+| **Paket 4** | Anmelden, Willkommen und Einladung im neuen Look | #551 | gemergt (Schalter AUS) |
+| **Paket 4b** | Position als Knopfgruppe, Stadt als Auswahlfeld mit Suche, Teamkontext auf Anmelden | #561 | gemergt |
+| **Paket 4c** | Willkommen entlasten: Einstiegsweiche, Schritt „Dein Start“, Sichtbarkeit; ohne Zusammenfassung; Konzept `docs/ux/willkommen-entlasten.md` | `feat/willkommen-4c`, `feat/willkommen-4c-clean` (w1) | offen (Erstnutzer-Test gemessen: Weg 1 10, Einladung 10, unter 18 10, „Ich wurde eingeladen“ 12; `docs/ux/erstnutzer-belege.md`) |
+| **5a-1** | Team-, Spiel- und Spielerseiten in der dunklen Hülle | #564 | gemergt (Schalter AUS; Design-Prüfer 84 %) |
+| **5a-2** | Turniere, Rangliste, Ligen, Suche, Mitspieler, Matchmaking, Profitag | #570 | gemergt (82 %) |
+| **5a-3a** | Hülle für `spiel/[token]` und die `/app`-Unterseiten (Benachrichtigungen, Einstellungen, Privatspiel, Suche, Teams, Turniere), Auflagen des Design-Prüfers | `feat/look-seiten-5a3a` | offen (81 %) |
+| **5a-3b** | Hülle für Hilfe und Rechtstexte (Lesetext-Haut, Inhalt unverändert) | `feat/look-seiten-5a3b` | offen (83 %) |
+| **5b-1** | Teamseite im Look (Kopf mit Rolle, eine Hauptaktion je Rolle, Teamfarbe als Randakzent, Beitritts-Banner; Kader ansehen als ruhige Aktion) | `feat/look-teamseite-5b1` (16 Commits; die gemergte Hülle 5a-1 trägt den Commit 5b1a3221, nicht dieses Paket) | offen |
+| **Profil (A)** | Profil für Gäste, Migration 0065 (Backlog 411) | #572, `feat/profil-gaeste` | offen (CI) |
+| **Profil (B)** | Willkommen-Schritt mit Sichtbarkeit (Backlog 412) | in `feat/willkommen-4c` (w1) | offen (nach Teil A) |
+| **Team-Pflicht PR 1** | Turnier-Anmeldung nur mit vollständigem Team (ab 4 Mitgliedern) | #569 | gemergt |
+| **Team-Pflicht PR 4** | Einladung mit Absicht: Absichts-Cookie (Pfad „/“), Auto-Beitritt per Server-Aktion | #577, `feat/einladung-absicht` | offen (CI) |
+| Team-Pflicht Cookie | Abmelden löscht das Absichts-Cookie (Backlog 406) | `fix/einladung-cookie-abmelden` | offen |
+| **Team-Pflicht T2** | Einspringer wird dauerhaft Mitglied (3 je 24 Stunden, 5 gleichzeitig aktiv, höchstens 20) | `feat/team-pflicht-2` | offen, nicht gepusht, keine PR-Nummer |
+| **Team-Pflicht T3** | Privatspiel nur zwischen Teams, Platzhalter-Team, Gegner-Captain nimmt per Link an | `feat/privatspiel-teams-a` | offen, nicht gepusht, keine PR-Nummer |
+| **Backlog 405** | Kontolöschung sperrt die Teams (Zyklus `mergeTeams`/`deleteAccount`) | `fix/konto-loeschen-team-sperre` | offen, nicht gepusht |
+| **Backlog 413** | weitere Pfade Spiel → Team (Belegtests `mergeTeams`, `leaveTeam`, `removeMember` gegen `joinLobby`) | `test/team-lobby-413`, `fix/lobby-team-sperre` | offen (Belegtest rot, Fix im Branch) |
+| Backlog 409 | BottomNav: genau eine Markierung je Pfad | `feat/bottomnav-markierung` | offen |
+| Anwaltspaket 4a bis 4e | 4a Socaz #559; 4b Treuhandkonto #553; 4c Textentwürfe `docs/recht/entwuerfe-4c.md` (#556, NEEDS-USER); 4d Sicherungen (w3); 4e private Turnierspiele #554 | siehe Spalte | 4a, 4b, 4e gemergt; 4c Entwurf offen (#556); 4d: Stand nicht geprüft |
+
+Quelle der Spalten „Stand“: `git log origin/main` (gemergt) und `git branch` (offen). Details zur Team-Pflicht: `docs/ux/team-pflicht.md`; gemessene Klickwege: `docs/ux/erstnutzer-belege.md`.
 
 ## 2. Eine Reihenfolge
 Aufwand in Task-Tagen (ein Writer, grob). „Kriterium“ verweist auf `docs/ux/erstnutzer-ziele.md`. Pakete der **Stufe 1** laufen im heutigen Look und brauchen den neuen Look nicht; die **Stufen 2 bis 4** folgen den Look-Paketen von w1.

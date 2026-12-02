@@ -28,8 +28,9 @@ export function autorLabel(name: string, sicht: LobbySicht): string {
 /** Eine Person in einer öffentlichen Liste (AC-17): Name und Link nur für Angemeldete; sonst Initialen, kein Link und ein Listenschlüssel ohne Kennung (React-Schlüssel stehen in der RSC-Nutzlast). */
 export type PersonRef = { key: string; label: string; href: string | null };
 
-export function personRef(sicht: LobbySicht, id: string, name: string, index: number): PersonRef {
-  return sicht === "member" ? { key: id, label: name, href: `/spieler/${id}` } : { key: `p${index}`, label: initialsOf(name), href: null };
+/** `gastSichtbar`: die Person hat ihr Profil für Gäste sichtbar gemacht (Entscheid t2q): dann Name und Link für jede Sicht; sonst wie bisher. Nur Listen mit eigener Abfrage dieses Flags geben ihn an, Lobby/Spiel/Turnier lassen ihn weg. */
+export function personRef(sicht: LobbySicht, id: string, name: string, index: number, gastSichtbar = false): PersonRef {
+  return sicht === "member" || gastSichtbar ? { key: id, label: name, href: `/spieler/${id}` } : { key: `p${index}`, label: initialsOf(name), href: null };
 }
 
 /**
