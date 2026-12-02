@@ -12,7 +12,7 @@ import { revokeVenueAccess } from "@/server/venue-access";
 import { cleanup, grantVenueAccess, makeUser } from "./helpers";
 
 // Backlog 400 (Rest): Hallenanfrage neu starten (startHallCheck: hält das Spiel, sperrt dann die Halle) gegen den Entzug des Hallenzugangs (sperrt die Halle, dann die Spiele mit offener Anfrage).
-// Weg im Betrieb: der Veranstalter ändert den Termin seines Privatspiels, während Admin 1 den Zugang der angefragten Halle entzieht. Nur Beleg, kein Fix.
+// Weg im Betrieb: der Veranstalter ändert den Termin seines Privatspiels, während Admin 1 den Zugang der angefragten Halle entzieht. Vor dem Fix Verklemmung 40P01; seitdem sperrt aenderePrivatspiel die Halle vor dem Spiel.
 const ROH = /deadlock|40P01|verklemm|could not serialize|violates|syntax|relation|column/i;
 const meldung = (e: unknown): string => {
   const x = e as { message?: string; cause?: unknown };
