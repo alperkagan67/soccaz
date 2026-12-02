@@ -54,6 +54,8 @@ export function Field({ name, label, required = false, hint, error, children }: 
     <div className="space-y-1" data-field={name}>
       <label htmlFor={id} className="label !mb-0 flex flex-wrap items-baseline gap-x-2">
         <span>{label}</span>
+        {/* Leerzeichen im Text: optisch trennt gap-x-2, aber Textinhalt und Screenreader lasen sonst "PositionPflichtfeld" */}
+        {required && " "}
         {required && <span className="text-xs font-semibold text-ink">{translate(DEFAULT_LOCALE, "ui.required")}</span>}
       </label>
       {control}
