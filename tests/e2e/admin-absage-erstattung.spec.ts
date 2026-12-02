@@ -38,7 +38,9 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   await seedUserRole("abzwei", "admin", "Admin abzwei");
   const zwei = await (await browser.newContext()).newPage();
   await devLogin(zwei, `abzwei-${run}@test.local`, "Admin abzwei", "/app");
+  await zwei.waitForURL((u) => u.pathname === "/app"); // Anmeldung fertig, bevor die nächste Seite aufgerufen wird
   await zwei.goto(url);
+  await expect(zwei).toHaveURL((u) => u.pathname === "/app"); // die Weiterleitung für Admin 2 abwarten (sonst kann ein folgendes goto sie abbrechen)
   await expect(zwei.getByTestId("cancel-with-refund")).toHaveCount(0);
 
   // Admin 1
