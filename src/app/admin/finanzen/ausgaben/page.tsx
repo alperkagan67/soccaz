@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
+import { DateField } from "@/components/ui/DateField";
 import { formatEuro } from "@/lib/money";
 import { recordExpenseAction } from "@/server/admin-finance-actions";
 import { currentMonth, listExpenses, monthPeriod } from "@/server/finance";
@@ -37,10 +38,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/admin/f
             <label className="label" htmlFor="amount">Betrag in Euro</label>
             <input id="amount" name="amount" className="field" required placeholder="80,00" />
           </div>
-          <div>
-            <label className="label" htmlFor="paidOn">Bezahlt am</label>
-            <input id="paidOn" name="paidOn" type="date" className="field" />
-          </div>
+          <DateField name="paidOn" label="Bezahlt am" />
           <div>
             <label className="label" htmlFor="note">Notiz</label>
             <input id="note" name="note" className="field" />

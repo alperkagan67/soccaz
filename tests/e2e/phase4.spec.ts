@@ -50,7 +50,7 @@ test("Liga: anlegen, Teams treten bei, Tabelle, Meister", async ({ browser }) =>
 
   await admin.goto("/admin/ligen");
   await admin.getByLabel("Name", { exact: true }).fill(`E2E Saison ${run}`);
-  await admin.getByLabel("Start", { exact: true }).fill(futureLocal(-5).slice(0, 10));
+  await admin.getByLabel(/^Start/).fill(futureLocal(-5).slice(0, 10));
   await admin.getByLabel("Ende").fill(futureLocal(30).slice(0, 10));
   await clickWhenReady(admin, "Liga anlegen");
   await expect(admin.getByText("Gespeichert.")).toBeVisible();

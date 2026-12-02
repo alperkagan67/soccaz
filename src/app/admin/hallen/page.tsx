@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
+import { DateField } from "@/components/ui/DateField";
 import { CITIES } from "@/lib/validation";
 import { formatEuro } from "@/lib/money";
 import { addPriceRuleAction, createVenueAction, revokeVenueAccessAction, setVenueCommissionAction, setVenueManagerAction, toggleVenueAction, verifyVenueAction } from "@/server/admin-finance-actions";
@@ -26,10 +27,7 @@ function PriceForm({ venueId, canEdit }: { venueId: string | null; canEdit: bool
           <option value="90">90 Minuten</option>
         </select>
       </div>
-      <div>
-        <label className="label" htmlFor={`from-${idSuffix}`}>Gültig ab</label>
-        <input id={`from-${idSuffix}`} name="validFrom" type="date" className="field" />
-      </div>
+      <DateField name="validFrom" id={`from-${idSuffix}`} label="Gültig ab" />
       <div>
         <label className="label" htmlFor={`price-${idSuffix}`}>Spieler zahlen (Euro)</label>
         <input id={`price-${idSuffix}`} name="price" className="field" required placeholder="80,00" />

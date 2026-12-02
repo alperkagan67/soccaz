@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
+import { DateField } from "@/components/ui/DateField";
 import { assignJerseyAction, createSponsorAction, toggleSponsorAction } from "@/server/league-actions";
 import { requirePermission } from "@/server/session";
 import { listSponsors } from "@/server/sponsors";
@@ -37,14 +38,8 @@ export default async function AdminSponsorsPage() {
               <label className="label" htmlFor="tagline">Kurztext (optional)</label>
               <input id="tagline" name="tagline" className="field" maxLength={120} />
             </div>
-            <div>
-              <label className="label" htmlFor="startsOn">Laufzeit ab</label>
-              <input id="startsOn" name="startsOn" type="date" className="field" />
-            </div>
-            <div>
-              <label className="label" htmlFor="endsOn">bis</label>
-              <input id="endsOn" name="endsOn" type="date" className="field" />
-            </div>
+            <DateField name="startsOn" label="Laufzeit ab" />
+            <DateField name="endsOn" label="bis" />
           </div>
         </ActionForm>
       </section>
