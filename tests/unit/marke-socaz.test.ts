@@ -83,6 +83,13 @@ describe("Marke: sichtbar Socaz, nie Soccaz", () => {
     }
   });
 
+  it("die Rechtstext-Ablage für die Kanzlei (docs/recht/*.md) nennt das Produkt Socaz, nie Soccaz (technische Namen wie Pfade stehen dort nicht)", () => {
+    const md = readdirSync("docs/recht").filter((n) => n.endsWith(".md"));
+    expect(md.length).toBeGreaterThan(0);
+    const treffer = md.filter((n) => readFileSync(join("docs/recht", n), "utf8").includes("Soccaz"));
+    expect(treffer, `Schreibweise "Soccaz" in docs/recht: ${treffer.join(", ")}`).toEqual([]);
+  });
+
   it("der Kommentar-Filter erhält Zeichenketten mit Doppelschrägstrich (URLs) und entfernt Kommentare", () => {
     const code = 'const u = "https://example.test/a"; // Soccaz im Kommentar\n/* Soccaz\nmehrzeilig */ const t = "Socaz";\n';
     const r = ohneKommentare(code);
