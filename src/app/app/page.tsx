@@ -133,7 +133,7 @@ export default async function DashboardPage() {
           <LinkButton href="/app/teams/neu" size="sm">Team gründen</LinkButton>
         </div>
         {myTeams.length === 0 ? (
-          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir ein Team-Admin schickt.</p>
+          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>
         ) : (
           <ul className="space-y-2">
             {myTeams.map((t) => (
@@ -143,7 +143,7 @@ export default async function DashboardPage() {
                     <span className="font-semibold"><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</span>
                     <span className="block text-sm text-muted">{t.city}</span>
                   </span>
-                  <span className="text-sm text-muted">{t.role === "admin" ? "Team-Admin" : "Spieler"}</span>
+                  <span className="text-sm text-muted">{t.role === "admin" ? "Captain" : "Spieler"}</span>
                 </Link>
               </li>
             ))}

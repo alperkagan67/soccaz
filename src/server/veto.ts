@@ -58,7 +58,7 @@ export async function startHallCheck(tx: Tx, match: MatchRow, city: string, now:
   await tx.update(matches).set({ vetoStatus: "halls", vetoTurnTeamId: null, vetoTurnDeadline: replyDeadline }).where(eq(matches.id, match.id));
   const when = match.startsAt.toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
   const managers = new Set(rows.filter((r) => pool.some((p) => p.id === r.id) && holders.has(r.id)).map((r) => holders.get(r.id)!));
-  await notifyUsers([...managers], { type: "hall.request", title: "Neue Spielanfrage für eure Halle", body: `${when} Uhr, ${match.durationMin} Minuten. Bitte bestätigt, ob die Halle frei ist.`, url: "/halle" }, tx);
+  await notifyUsers([...managers], { type: "hall.request", title: "Neue Spielanfrage für deine Halle", body: `${when} Uhr, ${match.durationMin} Minuten. Bitte bestätige, ob die Halle frei ist.`, url: "/halle" }, tx);
   await settleHallCheck(tx, (await tx.select().from(matches).where(eq(matches.id, match.id)))[0], now);
 }
 
@@ -110,7 +110,7 @@ export async function settleHallCheck(tx: Tx, match: MatchRow, now: Date): Promi
   }
   const first = randomInt(2) === 0 ? match.homeTeamId : match.awayTeamId; // Münzwurf
   await tx.update(matches).set({ vetoStatus: "running", vetoTurnTeamId: first, vetoTurnDeadline: new Date(now.getTime() + VETO_TURN_MS) }).where(eq(matches.id, match.id));
-  await notifyTurn(tx, match.id, first, "Die Hallen haben bestätigt. Münzwurf: Ihr beginnt. Bannt Hallen, die ihr nicht spielen wollt.");
+  await notifyTurn(tx, match.id, first, "Die Hallen haben bestätigt. Münzwurf: Dein Team beginnt. Banne Hallen, die dein Team nicht spielen will.");
 }
 
 /** Privatspiel (Vertrag 011 AC-16): Die gewählte Halle hat nicht zugesagt. Der Veranstalter ändert Halle oder Termin (eigener Weg, kein Abstimmen); bis dahin ist Zahlen und Bereit gesperrt (schedulingOpen). Bereit nur zurück, wenn kein Geld gebunden ist. */
@@ -251,7 +251,7 @@ async function applyBan(tx: Tx, match: MatchRow, teamId: string, venueId: string
   }
   const next = teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId;
   await tx.update(matches).set({ vetoTurnTeamId: next, vetoTurnDeadline: new Date(now.getTime() + VETO_TURN_MS) }).where(eq(matches.id, match.id));
-  await notifyTurn(tx, match.id, next, `${await teamName(tx, teamId)} hat eine Halle gebannt${auto ? " (automatisch, Zeit abgelaufen)" : ""}. Jetzt seid ihr dran.`);
+  await notifyTurn(tx, match.id, next, `${await teamName(tx, teamId)} hat eine Halle gebannt${auto ? " (automatisch, Zeit abgelaufen)" : ""}. Jetzt ist dein Team dran.`);
 }
 
 async function finishVeto(tx: Tx, match: MatchRow) {
@@ -278,7 +278,7 @@ async function finishVeto(tx: Tx, match: MatchRow) {
   await audit(null, "veto.done", "match", match.id, { after: { venueId: venue.id, venue: venue.name } }, tx);
   await notifyUsers(
     [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-    { type: "match.found", title: `Halle steht fest: ${venue.name}`, body: "Termin und Halle stehen fest. Macht euch in der Lobby bereit.", url: `/lobby/${match.id}` },
+    { type: "match.found", title: `Halle steht fest: ${venue.name}`, body: "Termin und Halle stehen fest. Mach dich in der Lobby bereit.", url: `/lobby/${match.id}` },
     tx,
   );
 }

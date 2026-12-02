@@ -283,7 +283,7 @@ export function NoShowList({ matchId, players, selfId }: { matchId: string; play
   return (
     <details className="card space-y-2">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Nicht erschienen markieren</summary>
-      <p className="mt-2 text-xs text-muted">Nur sichtbar für Team-Admins. Das fließt in die private Zuverlässigkeit ein und lässt sich innerhalb von 7 Tagen zurücknehmen.</p>
+      <p className="mt-2 text-xs text-muted">Nur sichtbar für Captains. Das fließt in die private Zuverlässigkeit ein und lässt sich innerhalb von 7 Tagen zurücknehmen.</p>
       <ul className="space-y-2">
         {players.filter((p) => p.userId !== selfId).map((p) => (
           <li key={p.userId} className="flex items-center justify-between gap-2 text-sm">

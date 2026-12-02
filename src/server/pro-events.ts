@@ -68,7 +68,7 @@ export async function applyToProEvent(userId: string, eventId: string, teamId: s
     if (event.applyUntil.getTime() <= Date.now()) throw new DomainError("Die Bewerbungsfrist ist abgelaufen.");
     if (teamId === event.proTeamId) throw new DomainError("Das Profi-Team kann sich nicht bewerben.");
     const [m] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
-    if (m?.role !== "admin") throw new DomainError("Nur Team-Admins können sich bewerben.");
+    if (m?.role !== "admin") throw new DomainError("Nur Captains können sich bewerben.");
     const [{ n }] = await tx.select({ n: count() }).from(proApplications).where(eq(proApplications.eventId, eventId));
     if (n >= 200) throw new DomainError("Es gibt schon zu viele Bewerbungen.");
     const [added] = await tx.insert(proApplications).values({ eventId, teamId, appliedBy: userId }).onConflictDoNothing().returning();
@@ -78,7 +78,7 @@ export async function applyToProEvent(userId: string, eventId: string, teamId: s
 
 export async function withdrawProApplication(userId: string, eventId: string, teamId: string) {
   const [m] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
-  if (m?.role !== "admin") throw new DomainError("Nur Team-Admins können die Bewerbung zurückziehen.");
+  if (m?.role !== "admin") throw new DomainError("Nur Captains können die Bewerbung zurückziehen.");
   await db.transaction(async (tx) => {
     const [event] = await tx.select().from(proEvents).where(eq(proEvents.id, eventId)).for("update");
     if (!event || event.status !== "open") throw new DomainError("Die Bewerbung kann nicht mehr zurückgezogen werden.");

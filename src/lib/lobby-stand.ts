@@ -15,7 +15,7 @@ export type LobbyStandInput = {
   planningPhase?: "termin" | "hallen" | "veto" | null;
   /** Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto; die Halle muss zusagen, der Veranstalter wählt nach einer Absage Halle oder Termin neu. */
   privat?: boolean;
-  isCaptain?: boolean; // Team-Admin eines der beiden Teams (darf in der Planung handeln)
+  isCaptain?: boolean; // Captain eines der beiden Teams (darf in der Planung handeln)
   myTurn?: boolean; // im Veto: das eigene Team ist am Zug
   optionCount?: number; // Termin: Zahl der Vorschläge
   myVoted?: boolean; // Termin: das eigene Team hat schon für einen Vorschlag gestimmt
@@ -84,7 +84,7 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     if (s.canJoinAsSubstitute) return { zeile: "Du bist noch nicht dabei. Nächster Schritt: als Ersatzspieler anbieten.", aktion: "ersatz" };
     return { zeile: "Du schaust zu.", aktion: null };
   }
-  if (!s.hasTeam) return { zeile: "Du bist in der Lobby und wartest auf die Zuweisung durch einen Team-Admin.", aktion: null };
+  if (!s.hasTeam) return { zeile: "Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.", aktion: null };
   if (s.chargeFailure === "abgelaufen") return { zeile: "Deine Abbuchung ist fehlgeschlagen und das Zeitfenster ist abgelaufen.", aktion: null };
   if (s.chargeFailure === "freigabe") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Zahlung freigeben.", aktion: "freigeben" };
   if (s.chargeFailure === "karte") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Karte ändern.", aktion: "karte" };

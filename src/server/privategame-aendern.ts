@@ -19,7 +19,7 @@ export type PrivateChange = { venueId?: string | null; venueText?: string; start
 
 /**
  * Der Veranstalter ändert Halle und/oder Termin seines Privatspiels in EINER Aktion (Vertrag 011 AC-16, Entscheid des Orchestrators: eigener Weg, kein Abstimmen).
- * Nur der Veranstalter (Admin des Heim-Teams); das Spiel wird gesperrt (FOR UPDATE); schon gebundenes Geld (geldGebunden) sperrt die Änderung ganz.
+ * Nur der Veranstalter (Captain des Heim-Teams); das Spiel wird gesperrt (FOR UPDATE); schon gebundenes Geld (geldGebunden) sperrt die Änderung ganz.
  * Idempotent: dieselben Angaben ändern nichts (außer das Spiel wartet nach einer Absage auf eine Neuwahl). "Bereit" und Bestätigungen werden zurückgesetzt.
  */
 export async function aenderePrivatspiel(userId: string, matchId: string, change: PrivateChange): Promise<{ changed: boolean }> {

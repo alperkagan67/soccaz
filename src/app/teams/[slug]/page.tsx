@@ -211,7 +211,7 @@ export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
                   data={playerCardFor(viewer, { name: m.name, elo: m.elo, position: m.position, teamColor: team.color ?? null, teamSlug: team.slug }, RATING)}
                   href={`/spieler/${m.userId}`}
                   badges={m.isVerifiedPro ? <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-sm font-normal text-accent-fg">Profi</span> : null}
-                  trailing={m.role === "admin" ? <span className="text-sm text-muted">Team-Admin</span> : null}
+                  trailing={m.role === "admin" ? <span className="text-sm text-muted">Captain</span> : null}
                 />
                 {admin && <MemberControls teamId={team.id} userId={m.userId} isAdmin={m.role === "admin"} isSelf={m.userId === user?.id} />}
               </li>
