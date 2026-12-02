@@ -348,7 +348,7 @@ Status: offen / in Arbeit / fertig.
 | 344 | **Begriffe „Lobby aufmachen“, „Offene Suchen“, „Spiel suchen“ sind irreführend** (verschiedene Dinge, ähnliche Wörter; siehe `docs/design/begriffe.md`). Quelle: Erstnutzer-Test. | offen |
 | 345 | **Formular fehlt ohne Erklärung bei bestehender Lobby:** Der Nutzer sieht kein Formular und erfährt nicht, warum. Quelle: Erstnutzer-Test. | offen |
 | 346 | **Frist-Anzeige mit krummer Uhrzeit** (z. B. 03:17). Runden oder erklären. Quelle: Erstnutzer-Test. | offen |
-| 347 | **Natives Datum-Uhrzeit-Feld:** Das Kalender-Popup verdeckt Text, Tippen schlägt fehl. `DateTimeField` verwenden (Umbauplan 013, K15). Quelle: Erstnutzer-Test. | offen |
+| 347 | **Natives Datum-Uhrzeit-Feld:** Das Kalender-Popup verdeckt Text, Tippen schlägt fehl. `DateTimeField` verwenden (Umbauplan 013, K15). Quelle: Erstnutzer-Test. | in Arbeit (w4, Zweig `feat/geburtsdatum-felder`); Entscheide: Datum in Worten ohne Alter, drei Felder, Termin-Felder nativ vereinheitlichen, Unter-16-Hinweis vor dem Absenden (`docs/ux/datumsfeld-konzept.md`) |
 | 348 | **Hinweiszeile in `src/app/lobby/[id]/page.tsx` während der Pause** (Zahlungen AN, Karte AUS): neutraler Text „Bezahlung ist gerade nicht möglich“ auch in der Lobby sichtbar machen. Rest von Backlog 209. | offen |
 | 349 | **`challengeTeam` hat keine Hallenprüfung:** Die Zeit wird erst in der Terminwahl gewählt, dort greift die Prüfung. Prüfen, ob eine frühere Meldung nötig ist. Quelle: Review K5. | offen |
 | 350 | **Maske `createRequest` unter `/app/suche/neu` ist nur über Revanche und Herausfordern erreichbar:** „Spiel mit festem Termin suchen“ ist nirgends verlinkt. Quelle: Review K5. | offen (Produktfrage) |
