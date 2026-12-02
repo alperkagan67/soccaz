@@ -26,6 +26,7 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("@/components/Comments", () => ({ Comments: () => null }));
+vi.mock("@/app/spieler/[id]/GastProfilHinweis", () => ({ GastProfilHinweis: () => null })); // Client-Formular mit Server-Aktion (zieht die Anmeldung nach): hier nur Platzhalter
 const idx = vi.hoisted(() => ({ an: false }));
 vi.mock("@/server/profil-sicht", () => ({ profilIndexierungAn: async () => idx.an }));
 
