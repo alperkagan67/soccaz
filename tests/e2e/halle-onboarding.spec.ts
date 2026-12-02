@@ -104,6 +104,10 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     await expect(page.getByTestId("error-zeiten")).toBeVisible();
     await schritt(page, 3);
     await form(page).getByLabel("Montag geöffnet").check();
+    await clickReady(page.getByTestId("werktage-taste")); // Komfort: Montag auf Dienstag bis Freitag
+    await expect(page.getByTestId("werktage-meldung")).toContainText("Dienstag bis Freitag haben jetzt die Zeiten von Montag (16:00 bis 22:00)");
+    await expect(form(page).getByLabel("Freitag geöffnet")).toBeChecked();
+    await expect(form(page).getByLabel("Samstag geöffnet")).not.toBeChecked();
     await clickReady(weiter(page));
 
     // Schritt 4: Hallenmiete je Termin (Eingabe mit Komma)
@@ -160,7 +164,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     expect(v).toMatchObject({ approval_status: "requested", active: false, court_count: 3, is_partner: false });
     const rules = await query<{ duration_min: number; price_cents: number }>("select duration_min, price_cents from price_rules where venue_id = $1 order by duration_min", [v.id]);
     expect(rules.map((r) => [r.duration_min, r.price_cents])).toEqual([[60, 4000], [90, 5500]]);
-    expect(await query("select weekday, opens_min, closes_min from venue_opening_hours where venue_id = $1", [v.id])).toEqual([{ weekday: 1, opens_min: 960, closes_min: 1320 }]);
+    expect(await query("select weekday, opens_min, closes_min from venue_opening_hours where venue_id = $1", [v.id])).toEqual([1, 2, 3, 4, 5].map((weekday) => ({ weekday, opens_min: 960, closes_min: 1320 })));
 
     // Die Halle ist öffentlich nicht sichtbar; der Betreiber sieht den Stand auf /halle
     await page.goto("/hallen");

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { alsAnzeige, alsSperrzeit, alsUhrzeit, parseOeffnungszeiten, parseSperre } from "@/lib/halle-kalender";
+import { alsAnzeige, alsSperrzeit, alsUhrzeit, montagZeiten, parseOeffnungszeiten, parseSperre, werktageUebernommen, WERKTAGE_HINWEIS, WERKTAGE_TASTE } from "@/lib/halle-kalender";
 
 const form = (werte: Record<string, string>) => ({ get: (n: string) => (n in werte ? werte[n] : null) });
 
@@ -32,6 +32,23 @@ describe("parseSperre", () => {
     expect(parseSperre(form({ von: "2030-13-40T10:00", bis: "2030-01-10T12:00" })).ok).toBe(false);
     const r = parseSperre(form({ von: "2030-01-10T12:00", bis: "2030-01-10T12:00" }));
     expect(r.ok).toBe(false);
+  });
+});
+
+describe("Komfort-Taste: Montag auf Dienstag bis Freitag", () => {
+  it("Zeiten von Montag nur bei geöffnetem Montag und gültigem Zeitraum (bis 00:00 heißt Mitternacht)", () => {
+    expect(montagZeiten(true, "17:00", "21:30")).toEqual({ von: "17:00", bis: "21:30" });
+    expect(montagZeiten(true, "10:00", "00:00")).toEqual({ von: "10:00", bis: "00:00" });
+    expect(montagZeiten(false, "17:00", "21:30")).toBeNull();
+    for (const [von, bis] of [["", "21:30"], ["17:00", ""], ["21:30", "17:00"], ["17:00", "17:00"], ["00:00", "00:00"], ["25:00", "26:00"], ["abc", "def"]]) {
+      expect(montagZeiten(true, von, bis), `${von} bis ${bis}`).toBeNull();
+    }
+  });
+  it("Texte: die Taste und der Hinweis sagen, dass Dienstag bis Freitag ersetzt werden; die Rückmeldung nennt die Zeiten und den nächsten Schritt", () => {
+    expect(WERKTAGE_TASTE).toBe("Montagszeiten auf Dienstag bis Freitag übernehmen");
+    expect(WERKTAGE_HINWEIS).toMatch(/Ersetzt die Zeiten von Dienstag bis Freitag/);
+    expect(WERKTAGE_HINWEIS).toMatch(/Samstag und Sonntag bleiben/);
+    expect(werktageUebernommen("17:00", "21:30", "Noch nicht gespeichert.")).toBe("Dienstag bis Freitag haben jetzt die Zeiten von Montag (17:00 bis 21:30). Noch nicht gespeichert.");
   });
 });
 
