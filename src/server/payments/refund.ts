@@ -513,9 +513,24 @@ export async function writeOffFailedRefund(actorId: string, refundRowId: string,
 /** Fehlgeschlagene (nicht abgeschriebene) Erstattungen eines Turniers für Admin 1: nur IDs, Betrag, Code; keine Personendaten. */
 export async function listFailedRefundsOfTournament(tournamentId: string) {
   return db
-    .select({ id: paymentRefunds.id, amountCents: paymentRefunds.amountCents, code: paymentRefunds.failureCode, createdAt: paymentRefunds.createdAt })
+    .select({ id: paymentRefunds.id, amountCents: paymentRefunds.amountCents, code: paymentRefunds.failureCode, createdAt: paymentRefunds.createdAt, paidAt: paymentCharges.createdAt })
     .from(paymentRefunds)
+    .innerJoin(paymentCharges, eq(paymentCharges.id, paymentRefunds.chargeId))
     .where(and(eq(paymentRefunds.tournamentId, tournamentId), eq(paymentRefunds.status, "failed"), sql`${paymentRefunds.failureCode} is distinct from ${REFUND_WRITTEN_OFF}`));
+}
+
+/**
+ * Zuletzt bearbeitete Erstattungen eines Turniers für die Rückmeldung nach Neuversuch oder Abschließen: Zeilen mit Neuversuch (Schlüssel `:rN`, noch offen oder erfolgreich)
+ * und abgeschlossene Zeilen. Nur Kennung, Betrag, Zustand; keine Personendaten.
+ */
+export async function listHandledRefundsOfTournament(tournamentId: string) {
+  const rows = await db
+    .select({ id: paymentRefunds.id, amountCents: paymentRefunds.amountCents, status: paymentRefunds.status, code: paymentRefunds.failureCode, key: paymentRefunds.idempotencyKey, updatedAt: paymentRefunds.updatedAt })
+    .from(paymentRefunds)
+    .where(and(eq(paymentRefunds.tournamentId, tournamentId), sql`(${paymentRefunds.failureCode} = ${REFUND_WRITTEN_OFF} or ${paymentRefunds.idempotencyKey} ~ ':r[0-9]+$')`));
+  return rows
+    .map((r) => ({ id: r.id, amountCents: r.amountCents, updatedAt: r.updatedAt, art: r.code === REFUND_WRITTEN_OFF ? ("abgeschlossen" as const) : r.status === "succeeded" ? ("erstattet" as const) : r.status === "failed" ? ("wieder_gescheitert" as const) : ("angefordert" as const) }))
+    .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
 }
 
 /** Turniere mit offenen fehlgeschlagenen Erstattungen (Name und Zahl) für die Finanzübersicht. */

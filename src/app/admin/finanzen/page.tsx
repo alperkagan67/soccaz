@@ -46,6 +46,17 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
         <button className="btn btn-primary">Anzeigen</button>
       </form>
 
+      {turnierErstattungen.length > 0 && (
+        <section id="turnier-erstattungen" className="card space-y-2" aria-label="Turnier-Erstattungen" data-testid="tournament-refunds-open">
+          <h2 className="text-lg font-semibold">Turniere mit gescheiterter Erstattung</h2>
+          <ul className="space-y-1 text-sm">
+            {turnierErstattungen.map((t) => (
+              <li key={t.id}><Link href={`/admin/finanzen/turnier/${t.id}`} className="underline">{t.name}</Link> ({t.n})</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="space-y-2" aria-label="Alarme">
         <h2 className="text-lg font-semibold">Alarme {alerts.length > 0 && <span className="ml-1 rounded-full bg-accent px-2 py-0.5 text-xs text-accent-ink">{alerts.length}</span>}</h2>
         {alerts.length === 0 ? (
@@ -56,23 +67,13 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
               <li key={a.code} className={`card ${a.severity === "high" ? "border-ink" : "border-ink"}`}>
                 <p className="font-semibold">{a.title}</p>
                 <p className="text-sm text-muted">{a.detail}</p>
+                {turnierErstattungen.length > 0 && /refund|dispute/.test(a.code) && <Link href="#turnier-erstattungen" className="text-sm underline">Zu den Turnieren mit gescheiterter Erstattung</Link>}
                 {safeInternalPath(a.href, null) && <Link href={safeInternalPath(a.href, null)!} className="text-sm underline">Ansehen</Link>}
               </li>
             ))}
           </ul>
         )}
       </section>
-
-      {turnierErstattungen.length > 0 && (
-        <section className="card space-y-2" aria-label="Turnier-Erstattungen" data-testid="tournament-refunds-open">
-          <h2 className="text-lg font-semibold">Turniere mit gescheiterter Erstattung</h2>
-          <ul className="space-y-1 text-sm">
-            {turnierErstattungen.map((t) => (
-              <li key={t.id}><Link href={`/admin/finanzen/turnier/${t.id}`} className="underline">{t.name}</Link> ({t.n})</li>
-            ))}
-          </ul>
-        </section>
-      )}
 
       <section aria-label="Kennzahlen">
         <dl className="grid grid-cols-2 gap-3">

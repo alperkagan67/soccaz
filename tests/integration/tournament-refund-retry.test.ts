@@ -9,7 +9,7 @@ import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { runTournamentCharges } from "@/server/payments/tournament-charge";
 import { createHash } from "node:crypto";
 import { handleStripeWebhook } from "@/server/payments/webhook";
-import { retryFailedRefund, writeOffFailedRefund, nextRetryKey, listTournamentsWithFailedRefunds, listFailedRefundsOfTournament } from "@/server/payments/refund";
+import { retryFailedRefund, writeOffFailedRefund, nextRetryKey, listTournamentsWithFailedRefunds, listFailedRefundsOfTournament, listHandledRefundsOfTournament } from "@/server/payments/refund";
 import { runTournamentRefunds } from "@/server/payments/tournament-refund";
 import { getRefundAlerts } from "@/server/finance";
 import { setSetting } from "@/server/settings";
@@ -105,6 +105,9 @@ describe("Turnier: gescheiterte Erstattung neu versuchen", () => {
     const neu = await zeile(e);
     expect(neu.status).toBe("succeeded");
     expect(neu.idempotencyKey).toBe(nextRetryKey(alterSchluessel));
+    // Rückmeldung: die Zeile steht unter "zuletzt bearbeitet" (erstattet), nicht mehr in der Liste offener Fälle; Zahlungsdatum ist gesetzt
+    expect((await listHandledRefundsOfTournament(e.tid)).map((h) => ({ id: h.id, art: h.art }))).toEqual([{ id: e.row.id, art: "erstattet" }]);
+    expect((await listFailedRefundsOfTournament(e.tid)).filter((r) => r.id === e.row.id)).toHaveLength(0);
     expect(sendeAufrufe().filter((c) => (c.args as { idempotencyKey: string }).idempotencyKey === neu.idempotencyKey)).toHaveLength(1);
     expect((await buchungen(e)).filter((b) => b.kind === "refund" && b.idempotencyKey === `refund:${neu.refundId}`)).toHaveLength(1);
     expect((await trialBalance()).balanced).toBe(true);
@@ -192,6 +195,7 @@ describe("Turnier: Ereignisse eines früheren Versuchs nach einem Neuversuch (wi
   it("ein spätes failed der alten Erstattung hebt das Abschließen nicht auf", async () => {
     const e = await gescheitert();
     await writeOffFailedRefund(owner.id, e.row.id, "außerhalb erstattet");
+    expect((await listHandledRefundsOfTournament(e.tid)).map((h) => h.art)).toEqual(["abgeschlossen"]);
     await melde(e, e.row.refundId as string, "failed");
     expect(await zeile(e)).toMatchObject({ status: "failed", failureCode: "written_off" });
   });

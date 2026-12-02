@@ -62,10 +62,12 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByTestId("failed-refund-reason")).toContainText("Stripe hat die Erstattung abgelehnt");
   await expect(adm.getByTestId(`failed-refund-${zeilen[1]}`)).toBeVisible();
 
+  await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`)).toContainText("für die Zahlung vom");
   // Neuversuch: der Fake-Anbieter erstattet, die Zeile wird succeeded (neuer Schlüssel)
   await clickReady(adm.getByTestId(`failed-refund-${zeilen[0]}`).getByRole("button", { name: "Erstattung neu versuchen" }));
   // nach dem Neuversuch gilt die Zeile als erledigt: sie verschwindet aus der Liste der offenen Fälle
   await expect(adm.getByTestId(`failed-refund-${zeilen[0]}`)).toHaveCount(0, { timeout: 30_000 });
+  await expect(adm.getByTestId(`handled-refund-${zeilen[0]}`)).toContainText(/Neuversuch (erfolgreich|angefordert)/); // sichtbare Rückmeldung (role status)
   await expect
     .poll(async () => (await query<{ s: string; k: string }>("select status as s, idempotency_key as k from payment_refunds where id = $1", [zeilen[0]]))[0], { timeout: 30_000 })
     .toMatchObject({ s: "succeeded" });
@@ -88,4 +90,5 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   expect((await query<{ c: string }>("select failure_code as c from payment_refunds where id = $1", [zeilen[1]]))[0].c).toBe("written_off");
   await adm.reload();
   await expect(adm.getByTestId("no-failed-refunds")).toBeVisible();
+  await expect(adm.getByTestId(`handled-refund-${zeilen[1]}`)).toContainText("kein Geld bewegt");
 });

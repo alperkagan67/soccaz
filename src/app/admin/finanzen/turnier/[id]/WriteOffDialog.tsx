@@ -7,7 +7,7 @@ import type { ActionState } from "@/lib/validation";
 export function WriteOffDialog({ kennung, writeOffAction }: { kennung: string; writeOffAction: (reason: string) => Promise<ActionState> }) {
   return (
     <ConfirmDialog
-      trigger={{ label: <>Abschließen (kein Geld bewegt)<span className="sr-only"> Erstattung {kennung}</span></>, variant: "danger" }}
+      trigger={{ label: <>Abschließen (kein Geld bewegt)<span className="sr-only"> Erstattung {kennung}</span></>, variant: "secondary" }}
       title={`Erstattung ${kennung} abschließen?`}
       body="Das ist nur eine Buchungsmarkierung: Es wird kein Geld bewegt und nichts an Stripe gesendet."
       consequence="Danach ist kein Neuversuch mehr möglich, und der Alarm entfällt."
