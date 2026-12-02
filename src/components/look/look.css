@@ -215,32 +215,6 @@ body[data-look-an] {
 .lk-etappe-text { padding-top: 0.25rem; }
 .lk-gebuehr { padding-left: 1rem; border-left: 3px solid var(--accent); }
 
-/* ---------- Bausteine für Meine Spiele (Paket 3) ---------- */
-.lk-seitentitel { margin: 0; font-size: clamp(2.25rem, 9vw, 3.25rem); line-height: 1; font-weight: 800; }
-.lk-stand { padding: 1.25rem; }
-.lk-stand::after { content: ""; position: absolute; top: 0; right: 0; width: 2rem; height: 2rem; background: linear-gradient(225deg, var(--accent) 50%, transparent 50%); }
-.lk-stand-zeile { margin: 0; font-size: 1.125rem; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
-.lk-stand-zweite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
-.lk-unterabschnitt { font-size: 0.9375rem; font-weight: 700; color: var(--muted); }
-.lk-abschnitt-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
-.lk-gedaempft { color: var(--muted); font-weight: 500; }
-.lk-status { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; font-weight: 700; line-height: 1; }
-.lk-status[data-status="ok"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
-.lk-status[data-status="warn"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
-.lk-status[data-status="danger"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
-.lk-status[data-status="info"] { border-color: var(--info); background: var(--info-soft); color: var(--info); }
-.lk-status[data-status="neutral"] { color: var(--muted); }
-.lk-meldung-kopf { display: flex; gap: 0.75rem; align-items: flex-start; }
-.lk-meldung-symbol { display: inline-grid; flex: none; width: 1.5rem; height: 1.5rem; place-items: center; font-weight: 800; }
-.lk-meldung-fehler { border-color: var(--danger); border-width: 2px; }
-.lk-meldung-fehler .lk-meldung-symbol { color: var(--danger); }
-.lk-kachel { display: flex; min-height: 3.5rem; align-items: center; justify-content: center; padding: 0.75rem; text-align: center; font-weight: 700; }
-.lk-kacheln { grid-template-columns: repeat(2, 1fr); }
-.lk-kacheln-3 { grid-template-columns: repeat(3, 1fr); }
-@media (min-width: 640px) { .lk-kacheln { grid-template-columns: repeat(4, 1fr); } }
-.lk-eingabe { display: block; width: 100%; min-height: 3rem; padding: 0 0.875rem; border: 1.5px solid var(--control-line); border-radius: 12px; background: rgba(0, 0, 0, 0.28); color: var(--ink); font: inherit; font-size: 1rem; }
-.lk-eingabe[aria-invalid="true"] { border-color: var(--danger); }
-.lk-fehler { margin: 0; color: var(--danger); font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
 /* Turnierbaum-Teaser: gezeichnet aus Formen, kein Foto, keine Namen; der orange Weg zeigt, wie ein Team weiterkommt */
 .lk-turnierbaum { padding: 1.25rem; overflow: hidden; background: radial-gradient(70% 60% at 85% 50%, rgba(255, 106, 31, 0.14), transparent 70%), linear-gradient(160deg, rgba(44, 64, 54, 0.96) 0%, rgba(24, 38, 31, 0.96) 70%); }
 .lk-baum { display: block; width: 100%; height: auto; margin-bottom: 1rem; }
@@ -260,7 +234,7 @@ body[data-look-an] {
 .lk-marke { padding: 0.25rem 0.625rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
 .lk-spielart .lk-text { text-wrap: balance; }
 @media (min-width: 640px) {
-  .lk-raster-3 { grid-template-columns: 1fr 1.1fr 1.3fr; }
+  .lk-raster-3 { grid-template-columns: repeat(3, 1fr); }
 }
 /* gemeinsamer Boden: alle drei Karten gleich hoch, die Wege stehen unten bündig */
 .lk-spielart { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -275,8 +249,7 @@ body[data-look-an] {
 .lk-textlinks { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 0.5rem; }
 
 /* Turnierbaum: am Handy der Weg zum Pokal als lesbare Leiter, am Desktop der Baum */
-.lk-baum-breit { display: none; }
-@media (min-width: 640px) { .lk-baum-breit { display: block; } }
+.lk-baum-breit { display: block; }
 .lk-weg { display: grid; gap: 0; margin: 0 0 1rem; padding: 0 0 0 0.25rem; }
 .lk-weg-schritt { position: relative; display: flex; align-items: center; gap: 0.875rem; min-height: 3.25rem; font-size: 1.125rem; font-weight: 700; }
 .lk-weg-punkt { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(255, 106, 31, 0.7); }
@@ -304,10 +277,6 @@ body[data-look-an] {
 /* Tippflächen der Textlinks: mindestens 44 x 44 px */
 .lk-textlink { min-width: 2.75rem; padding: 0 0.5rem; }
 
-/* Fußzeile (nicht Teil des Looks, nur ihre Anordnung am Handy): zwei ruhige Spalten statt loser Reihen */
-@media (max-width: 639px) {
-  body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) footer nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
-}
 
 /* ---------- Nachbesserung nach Prüfer v5 ---------- */
 /* Spielarten: große Zahl im Kopfbereich (kein Wasserzeichen hinter dem Text) */
@@ -335,4 +304,141 @@ body[data-look-an] {
 
 /* Textlinks: sichtbare Fläche von mindestens 44 px (dezente Pille), Fußzeilenlinks ebenso (nur auf Look-Seiten) */
 .lk-textlink { min-height: 2.75rem; padding: 0 1rem; border: 1px solid rgba(255, 143, 87, 0.4); border-radius: 999px; background: var(--accent-soft); text-decoration: none; }
-body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) footer nav a { border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+
+/* ---------- Politur v7 ---------- */
+/* Kopf mit Wucht: größere Zeile, Hauptknopf und Textlink nebeneinander, ruhigere Streifen, Anstoß-Strich als Wiedererkennung */
+.lk-hero {
+  background:
+    radial-gradient(80% 55% at 35% -10%, rgba(255, 244, 214, 0.22), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0, rgba(0, 0, 0, 0.05) 4rem, rgba(255, 255, 255, 0.035) 8rem),
+    linear-gradient(180deg, #1c3a2b 0%, #13281d 60%, #0d1c14 100%);
+}
+.lk-hero-strich { display: block; width: 4rem; height: 5px; margin: 1rem 0 0; border-radius: 3px; background: var(--accent); box-shadow: 0 0 14px rgba(255, 106, 31, 0.6); }
+.lk-hero .lk-reihe { align-items: center; gap: 0.5rem 1.25rem; }
+@media (min-width: 900px) {
+  .lk-hero-titel { font-size: 4.5rem; }
+  .lk-hero-spalte { max-width: 60%; }
+  .lk-spielfeld { width: 15rem; right: 1.5rem; }
+}
+
+/* Schritte am Desktop waagerecht mit durchgehender Linie, Turnierbaum als breites Band: der Rhythmus wechselt */
+@media (min-width: 900px) {
+  .lk-zeitleiste { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
+  .lk-etappe { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding-bottom: 0; }
+  .lk-etappe-text { padding-top: 0; }
+  .lk-zeitleiste::before { left: 1.5rem; right: calc(25% - 1.75rem); top: 2.5rem; bottom: auto; width: auto; height: 3px; background: linear-gradient(90deg, var(--accent), rgba(255, 106, 31, 0.25)); }
+  .lk-turnierbaum { padding: 2rem 3rem; border-radius: 28px; }
+}
+
+/* Turnierbaum am Handy: ein seitlich wischbarer Ausschnitt, darunter der Weg */
+.lk-baum-scroll { overflow-x: auto; border-radius: 12px; -webkit-overflow-scrolling: touch; }
+.lk-baum-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.lk-baum-hinweis { margin: 0.5rem 0 1rem; font-size: 0.875rem; }
+@media (max-width: 639px) { .lk-baum-breit { min-width: 34rem; margin-bottom: 0.5rem; } }
+@media (min-width: 640px) { .lk-baum-hinweis { display: none; } }
+
+/* Leere Lobbys als echter Aufruf: große Null, Spielfeldlinien, Knopf in voller Größe */
+.lk-leer { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 7rem 1.5rem 1.25rem; }
+.lk-leer-zahl { flex: none; font-size: 6rem; font-weight: 800; line-height: 0.85; color: var(--accent-text); opacity: 0.9; }
+.lk-leer-inhalt { min-width: 0; display: grid; gap: 0.5rem; }
+@media (max-width: 479px) { .lk-leer { padding-right: 5rem; } .lk-leer-zahl { font-size: 4.5rem; } }
+
+/* Fußzeile der Look-Seiten in Gruppen; die bisherige Fußzeile ist dann ausgeblendet (die Links stehen genau einmal da) */
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]) > footer { display: none; }
+.lk-fuss { margin-top: 1rem; padding: 1.5rem 0 1rem; border-top: 1px solid var(--line); }
+.lk-fuss-gruppen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+@media (min-width: 640px) { .lk-fuss-gruppen { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lk-fuss-titel { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-text); }
+.lk-fuss-link { display: flex; min-height: 2.75rem; min-width: 2.75rem; align-items: center; padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 10px; color: var(--ink); font-size: 0.9375rem; text-decoration: none; }
+.lk-fuss-sprache { color: var(--ink); }
+.lk-fuss-sprache button { color: var(--muted); font-size: 0.9375rem; }
+.lk-fuss-sprache button[aria-pressed="true"] { color: var(--ink); font-weight: 800; }
+@media (hover: hover) { .lk-fuss-link:hover { background: rgba(255, 255, 255, 0.06); } }
+
+/* Korrekturen aus der Sichtkontrolle v7: waagerechte Schritte oben bündig; Leerkarte am Handy ohne Linien unter dem Text */
+@media (min-width: 900px) { .lk-etappe { align-content: start; } }
+@media (max-width: 479px) {
+  .lk-leer { padding-right: 1.25rem; }
+  .lk-leer::before, .lk-leer::after { display: none; }
+}
+
+/* ---------- Politur v8 ---------- */
+/* EINE Seitenbreite: alle Abschnitte stehen in derselben Spalte (bis 70 rem), auch die Kopfzeile der App passt sich auf Look-Seiten an; das Band ist nur ab 1280 px gezielt breiter */
+.lk-breit { width: min(70rem, calc(100vw - 2rem)); margin-left: 50%; transform: translateX(-50%); padding-top: 0.75rem; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) { overflow-x: clip; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header > div { max-width: min(70rem, calc(100vw - 2rem)); }
+@media (min-width: 1280px) { .lk-turnierbaum { margin-inline: -3rem; } }
+
+/* Kopf mit starkem Moment: breiter, größere Zeile, das Spielfeld bis an den Kartenrand, Glühen am Anstoßpunkt, Flutlicht über dem Feld */
+@media (min-width: 900px) {
+  .lk-hero { min-height: 28rem; padding: 3rem; display: flex; align-items: center; }
+  .lk-hero-spalte { max-width: 52%; }
+  .lk-hero-titel { font-size: 5rem; }
+  .lk-spielfeld { width: 27rem; right: -2.5rem; }
+  .lk-ball { width: 1.1rem; height: 1.1rem; box-shadow: 0 0 40px 14px rgba(255, 106, 31, 0.65); }
+  .lk-hero:not(.lk-hero-kompakt) {
+    background:
+      radial-gradient(45% 75% at 80% 50%, rgba(255, 244, 214, 0.16), transparent 70%),
+      radial-gradient(80% 55% at 35% -10%, rgba(255, 244, 214, 0.22), transparent 70%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0, rgba(0, 0, 0, 0.05) 4rem, rgba(255, 255, 255, 0.035) 8rem),
+      linear-gradient(180deg, #1c3a2b 0%, #13281d 60%, #0d1c14 100%);
+  }
+}
+
+/* Angemeldet: kompakte Kopfzeile, Titel in einer Zeile, der Knopf zuerst */
+.lk-hero-kompakt { min-height: 0; padding: 1.25rem; display: grid; gap: 0.875rem; align-items: start; }
+.lk-hero-kompakt .lk-hero-titel { margin: 0; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.05; }
+.lk-hero-kompakt .lk-hero-titel span { display: inline; }
+@media (min-width: 900px) {
+  .lk-hero-kompakt { min-height: 0; padding: 1.5rem 2rem; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.5rem; }
+  .lk-hero-kompakt .lk-hero-titel { font-size: 2.5rem; }
+  .lk-hero-kompakt .lk-reihe { margin-top: 0; flex-wrap: nowrap; }
+}
+
+/* Schritte: gleiche Titelhöhe, damit alle Texte auf einer Linie beginnen */
+@media (min-width: 900px) { .lk-etappe .lk-titel { min-height: 3.5rem; line-height: 1.15; } .lk-etappe-text .lk-text { font-size: 0.9375rem; } }
+
+/* Fußzeile ausgeglichen: Entdecken (7 Einträge) läuft in zwei Spalten, die anderen Gruppen stehen daneben */
+.lk-fuss-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lk-fuss-gruppe:first-child { grid-column: 1 / -1; }
+.lk-fuss-gruppe:first-child .lk-liste { columns: 2; column-gap: 1.5rem; }
+.lk-fuss-gruppe:first-child li { break-inside: avoid; }
+@media (min-width: 640px) {
+  .lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr; }
+  .lk-fuss-gruppe:first-child { grid-column: auto; }
+}
+
+/* Politur v8, Abnahme: die letzte Zeile der Fußzeile liegt am Handy nie hinter der festen unteren Navigation; die Sprache steht in einer eigenen, ruhigen Zeile */
+@media (max-width: 639px) { .lk-fuss { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+.lk-fuss-gruppe:last-child { grid-column: 1 / -1; display: flex; align-items: center; gap: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.lk-fuss-gruppe:last-child .lk-fuss-titel { margin: 0; }
+
+/* Zweite Zeile des Kopfes in hellerem Orange: im Flutlicht mindestens 3:1 (große Schrift), im Test gemessen */
+.lk-hero-titel span { color: #ffa070; }
+
+/* ---------- Bausteine für Meine Spiele (Paket 3) ---------- */
+.lk-seitentitel { margin: 0; font-size: clamp(2.25rem, 9vw, 3.25rem); line-height: 1; font-weight: 800; }
+.lk-stand { padding: 1.25rem; }
+.lk-stand::after { content: ""; position: absolute; top: 0; right: 0; width: 2rem; height: 2rem; background: linear-gradient(225deg, var(--accent) 50%, transparent 50%); }
+.lk-stand-zeile { margin: 0; font-size: 1.125rem; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
+.lk-stand-zweite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.lk-unterabschnitt { font-size: 0.9375rem; font-weight: 700; color: var(--muted); }
+.lk-abschnitt-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.lk-gedaempft { color: var(--muted); font-weight: 500; }
+.lk-status { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; font-weight: 700; line-height: 1; }
+.lk-status[data-status="ok"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.lk-status[data-status="warn"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.lk-status[data-status="danger"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.lk-status[data-status="info"] { border-color: var(--info); background: var(--info-soft); color: var(--info); }
+.lk-status[data-status="neutral"] { color: var(--muted); }
+.lk-meldung-kopf { display: flex; gap: 0.75rem; align-items: flex-start; }
+.lk-meldung-symbol { display: inline-grid; flex: none; width: 1.5rem; height: 1.5rem; place-items: center; font-weight: 800; }
+.lk-meldung-fehler { border-color: var(--danger); border-width: 2px; }
+.lk-meldung-fehler .lk-meldung-symbol { color: var(--danger); }
+.lk-kachel { display: flex; min-height: 3.5rem; align-items: center; justify-content: center; padding: 0.75rem; text-align: center; font-weight: 700; }
+.lk-kacheln { grid-template-columns: repeat(2, 1fr); }
+.lk-kacheln-3 { grid-template-columns: repeat(3, 1fr); }
+@media (min-width: 640px) { .lk-kacheln { grid-template-columns: repeat(4, 1fr); } }
+.lk-eingabe { display: block; width: 100%; min-height: 3rem; padding: 0 0.875rem; border: 1.5px solid var(--control-line); border-radius: 12px; background: rgba(0, 0, 0, 0.28); color: var(--ink); font: inherit; font-size: 1rem; }
+.lk-eingabe[aria-invalid="true"] { border-color: var(--danger); }
+.lk-fehler { margin: 0; color: var(--danger); font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }

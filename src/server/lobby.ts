@@ -429,7 +429,7 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
     await assertNoCharges(tx, matchId); // Abbuchung läuft: Bereit ist nicht mehr änderbar
     const me = await findParticipant(tx, matchId, userId);
     if (!me) throw new DomainError("Tritt zuerst der Lobby bei.");
-    if (!me.teamId) throw new DomainError("Erst muss ein Team-Admin dich einem Team zuweisen.");
+    if (!me.teamId) throw new DomainError("Erst muss ein Captain dich einem Team zuweisen.");
     if (ready && match.schedulingOpen) throw new DomainError("Erst müssen die Teams Termin und Ort gemeinsam wählen.");
     if (ready && (await cardModeActive(tx, match))) {
       // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
@@ -449,7 +449,7 @@ export function setVenue(userId: string, matchId: string, venue: string) {
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // die Spieler zahlen für die ursprüngliche Halle: nach der Abbuchung ändert niemand den Ort
     if (match.schedulingOpen) throw new DomainError("Termin und Ort wählen die Teams gemeinsam (Vorschläge unten).");
-    if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Team-Admins können den Ort festlegen.");
+    if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Captains können den Ort festlegen.");
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
   });
@@ -580,7 +580,7 @@ export function cancelMatch(actorId: string, matchId: string, reason: string) {
   if (text.length < 3) throw new DomainError("Bitte gib einen Grund an (mindestens 3 Zeichen).");
   if (text.length > 200) throw new DomainError("Der Grund darf höchstens 200 Zeichen lang sein.");
   return mutateLobby(actorId, matchId, async (tx, match) => {
-    if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur Team-Admins können das Spiel absagen.");
+    if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur Captains können das Spiel absagen.");
     await cancelMatchTx(tx, match, actorId, text);
   });
 }

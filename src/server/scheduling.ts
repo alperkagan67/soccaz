@@ -38,7 +38,7 @@ async function adminTeam(tx: Pick<typeof db, "select">, userId: string, match: M
     .select({ teamId: teamMembers.teamId })
     .from(teamMembers)
     .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
-  if (rows.length === 0) throw new DomainError("Nur Team-Admins der beiden Teams können Termin und Ort wählen.");
+  if (rows.length === 0) throw new DomainError("Nur Captains der beiden Teams können Termin und Ort wählen.");
   return rows[0].teamId;
 }
 
@@ -177,7 +177,7 @@ export async function expireScheduling(now: Date = new Date()): Promise<number> 
         const [m] = await tx.select().from(matches).where(eq(matches.id, id)).for("update");
         if (!m || !m.schedulingOpen || m.status !== "lobby") return;
         await tx.update(matches).set({ schedulingOpen: false }).where(eq(matches.id, id));
-        await cancelMatchTx(tx, m, null, m.challengeStatus === "pending" ? "Die Herausforderung wurde nicht rechtzeitig angenommen." : "Die Teams haben sich nicht rechtzeitig auf Termin und Ort geeinigt.");
+        await cancelMatchTx(tx, m, null, m.kind === "private" ? "Die Halle hat nicht zugesagt und es wurde keine neue Halle oder kein neuer Termin gewählt. Das Spiel fällt aus, es wurde nichts abgebucht." : m.challengeStatus === "pending" ? "Die Herausforderung wurde nicht rechtzeitig angenommen." : "Die Teams haben sich nicht rechtzeitig auf Termin und Ort geeinigt.");
         n += 1;
       });
     } catch (error) {

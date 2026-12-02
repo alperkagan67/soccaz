@@ -13,7 +13,27 @@ function Spielfeld() {
 }
 
 /** Kopf der Startseite im Look: Rasen per CSS (kein Foto), Titel, EINE Hauptaktion; die anderen Wege sind ruhig. Ab 900 px zweispaltig mit dem Spielfeld rechts. */
-export function LookHero({ signedIn, nurTurnier, t }: { signedIn: boolean; nurTurnier: boolean; t: Translator }) {
+export function LookHero({ signedIn, nurTurnier, t, vorname }: { signedIn: boolean; nurTurnier: boolean; t: Translator; vorname?: string }) {
+  // Angemeldet: kompakte Kopfzeile, der Knopf zuerst (kein Werbeblock, kein Einladungs-Hinweis für Neue)
+  if (signedIn) {
+    return (
+      <section className="lk-hero lk-hero-kompakt" aria-labelledby="start-titel" data-testid="start-hero">
+        <h1 id="start-titel" className="lk-hero-titel lk-anzeige">
+          Hey <span>{vorname || "du"}</span>
+        </h1>
+        <div className="lk-reihe">
+          <Link href={nurTurnier ? "/turniere" : "/app"} className="lk-btn lk-btn-haupt" data-testid="home-main-action">
+            {nurTurnier ? t("home.toTournaments") : t("home.continue")}
+          </Link>
+          {!nurTurnier && (
+            <Link href="/suche" className="lk-textlink">
+              {t("home.viewRequests")}
+            </Link>
+          )}
+        </div>
+      </section>
+    );
+  }
   return (
     <section className="lk-hero" aria-labelledby="start-titel" data-testid="start-hero">
       <div className="lk-hero-spalte">
@@ -21,20 +41,19 @@ export function LookHero({ signedIn, nurTurnier, t }: { signedIn: boolean; nurTu
           {t("home.title1")}
           <span>{t(nurTurnier ? "home.turnier.title2" : "home.title2")}</span>
         </h1>
+        <span className="lk-hero-strich" aria-hidden />
         <p className="lk-hero-text">{t(nurTurnier ? "home.turnier.lead" : "home.lead")}</p>
         <div className="lk-reihe">
           <Link href={nurTurnier ? "/turniere" : signedIn ? "/app" : "/anmelden"} className="lk-btn lk-btn-haupt" data-testid="home-main-action">
             {nurTurnier ? t("home.toTournaments") : signedIn ? t("home.continue") : t("home.start")}
           </Link>
-        </div>
-        {!nurTurnier && (
-          <div className="lk-textlinks">
+          {!nurTurnier && (
             <Link href="/suche" className="lk-textlink">
               {t("home.viewRequests")}
             </Link>
-          </div>
-        )}
-        <p className="lk-hero-hinweis" data-testid="start-einladung">Dein Team gibt es schon? Öffne den Einladungslink, den dir dein Team-Admin geschickt hat.</p>
+          )}
+        </div>
+        <p className="lk-hero-hinweis" data-testid="start-einladung">Dein Team gibt es schon? Öffne den Einladungslink, den dir dein Captain geschickt hat.</p>
       </div>
       <Spielfeld />
     </section>

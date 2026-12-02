@@ -26,7 +26,7 @@ test.afterEach(async ({ browser }) => {
 /** Alle Bedienflächen der Startseite im Look (Knöpfe, Textlinks, Textlinks in Karten, Fußzeilenlinks) mit gemessener Größe unter 44 x 44 px: leer heißt in Ordnung. */
 const zuKlein = (page: Page) =>
   page
-    .locator("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-karte-link, footer a")
+    .locator("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-karte-link, .lk-fuss-link, .lk-fuss-sprache button")
     .evaluateAll((els) => els.map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 30), r: e.getBoundingClientRect() })).filter((x) => x.r.height < 43.5 || x.r.width < 43.5).map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`));
 const hintergrund = (page: Page) => page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
 async function bild(page: Page, name: string, breite: number) {
@@ -36,7 +36,7 @@ async function bild(page: Page, name: string, breite: number) {
   await page.setViewportSize({ width: breite, height: 900 }); // erst die Breite setzen, dann die Höhe des Inhalts bei dieser Breite messen
   await page.waitForTimeout(300);
   const hoehe = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.setViewportSize({ width: breite, height: Math.min(Math.max(hoehe, 800), 4000) });
+  await page.setViewportSize({ width: breite, height: Math.min(Math.max(hoehe, 800), 7000) });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${BILDER}/${name}-${breite}.png` });
 }
@@ -66,8 +66,35 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       await expect(feld).toBeHidden();
     }
     await expect(page.locator(".lk-hero img")).toHaveCount(0);
+    // EINE Seitenbreite: Kopf, Spielarten, Schritte und Fußzeile stehen links und rechts bündig (am Desktop 1100 px, am Handy die Seitenspalte); nichts ragt über den Bildschirm
+    const raender = await page.evaluate(() => ["start-hero", "game-modes", "how-it-works", "look-fuss"].map((id) => { const r = document.querySelector("[data-testid=" + id + "]")!.getBoundingClientRect(); return { id, links: Math.round(r.left), rechts: Math.round(r.right) }; }));
+    for (const r of raender) {
+      expect(Math.abs(r.links - raender[0].links), r.id + " links bündig").toBeLessThanOrEqual(2);
+      expect(Math.abs(r.rechts - raender[0].rechts), r.id + " rechts bündig").toBeLessThanOrEqual(2);
+      expect(r.rechts, r.id + " innerhalb des Bildschirms").toBeLessThanOrEqual(breite);
+    }
+    if (breite >= 900) expect(raender[0].rechts - raender[0].links, "Seitenbreite am Desktop").toBeGreaterThan(1000);
+    // Fußzeile in Gruppen: die bisherige ist ausgeblendet (die Links stehen genau einmal da), vier Gruppen mit Überschrift
+    await expect(page.locator("body > footer")).toBeHidden();
+    await expect(page.getByTestId("look-fuss")).toBeVisible();
+    await expect(page.locator(".lk-fuss-gruppe")).toHaveCount(4);
+    await expect(page.getByRole("link", { name: "Impressum" })).toHaveCount(1);
     // Tippflächen mindestens 44 px
     expect(await zuKlein(page), "Knöpfe, Textlinks und Fußzeilenlinks unter 44 x 44 px (Gast)").toEqual([]);
+    // Handy: die letzte Zeile der Fußzeile liegt nach dem Scrollen ganz unten NICHT hinter der festen unteren Navigation
+    if (breite < 640) {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      // der letzte Eintrag der Seite ist die Sprachwahl, davor der letzte Link: beide müssen frei erreichbar sein
+      for (const ziel of [".lk-fuss-sprache button", ".lk-fuss-link"]) {
+        const verdeckt = await page.locator(ziel).last().evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !(oben && (oben === el || el.contains(oben)));
+        });
+        expect(verdeckt, ziel + ": nicht von der unteren Navigation verdeckt").toBe(false);
+      }
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
     // Tastatur: Tab erreicht die Hauptaktion, der Fokusring ist sichtbar (3 px)
     let ring = "";
     for (let i = 0; i < 14 && !ring; i++) {
@@ -99,6 +126,7 @@ test("Angemeldet: Hauptaktion führt zu Meine Spiele; Ziel 2: das eigene Turnier
   await page.goto("/");
   await expect(page.getByTestId("start-hero")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("home-main-action")).toContainText("Weiter zu Meine Spiele");
+  await expect(page.getByRole("heading", { level: 1 }), "angemeldet: Aussage zum Nutzer statt Slogan").toContainText("Hey");
   await expect(page.getByTestId("home-main-action")).toHaveAttribute("href", "/app");
   await expect(page.getByTestId("home-my-tournaments")).toBeVisible();
   await expect(page.getByTestId("home-my-tournament").first()).toContainText("Hallencup Bottrop");

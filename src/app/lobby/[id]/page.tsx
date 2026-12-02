@@ -46,6 +46,7 @@ import { VetoPanel } from "./VetoPanel";
 import { Steps, type StepDecision } from "./Steps";
 import { windowSlots } from "@/lib/matchmaking";
 import { SchedulingPanel } from "./SchedulingPanel";
+import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
 import { AbsageNachAbbuchung } from "./AbsageNachAbbuchung";
@@ -127,22 +128,25 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = STATUS[match.status] ?? STATUS.lobby;
-  const scheduling = await getScheduling(match);
-  const veto = await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
-  const hallCheck = await getHallCheck(match.id, match.vetoStatus);
+  // Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto, Halle und Termin ändert der Veranstalter im Feld PrivateHallSection
+  const scheduling = isPrivate ? null : await getScheduling(match);
+  const veto = isPrivate ? null : await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
+  const hallCheck = isPrivate ? null : await getHallCheck(match.id, match.vetoStatus); // Privatspiel: kein Hallen-Veto, das Feld Halle und Termin zeigt den Stand
   const planning = match.status === "lobby" && (match.vetoStatus === "halls" || match.vetoStatus === "running");
-  const open = Boolean(scheduling) || planning;
+  const open = Boolean(scheduling) || planning || (isPrivate && match.schedulingOpen); // Privatspiel nach Absage der Halle: Bezahlen und Bereit bleiben ausgeblendet bis zur Neuwahl
   const challengePending = match.challengeStatus === "pending" && match.status === "lobby";
   const teamIds = [match.homeId, match.awayId];
   const teamLabel = (id: string) => (id === match.homeId ? match.homeName : match.awayName);
-  const step: 1 | 2 | 3 | 4 | null = challengePending || match.status === "cancelled" ? null : scheduling ? 1 : planning ? 2 : confirmed ? 4 : active ? 3 : null;
+  const step: 1 | 2 | 3 | 4 | null = challengePending || match.status === "cancelled" ? null : scheduling ? 1 : planning || (isPrivate && match.schedulingOpen) ? 2 : confirmed ? 4 : active ? 3 : null;
   const decisions: StepDecision[] =
     step === 1 && scheduling
       ? teamIds.map((id) => {
           const o = scheduling.options.find((x) => x.votedTeamIds.includes(id));
           return { teamId: id, teamName: teamLabel(id), done: Boolean(o), text: o ? `Captain wählt ${formatDateTime(o.startsAt)} Uhr` : "Captain hat noch nicht gewählt" };
         })
-      : step === 2 && veto
+      : isPrivate && step === 2
+        ? [{ teamId: match.homeId, teamName: "Halle", done: false, text: match.schedulingOpen ? "Nicht zugesagt: Halle oder Termin neu wählen" : "Wartet auf die Zusage der Halle" }]
+        : step === 2 && veto
         ? teamIds.map((id) => {
             const bans = veto.halls.filter((h) => h.bannedByTeam === id).sort((a, b) => (a.banOrder ?? 0) - (b.banOrder ?? 0));
             const turn = veto.status === "running" && veto.turnTeamId === id;
@@ -153,7 +157,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           : step === 3 || step === 4
             ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome }, { id: match.awayId, name: match.awayName, ready: counts.readyAway }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= MIN_READY_PER_TEAM, text: `${t.ready} von ${MIN_READY_PER_TEAM} Spielern bereit` }))
             : [];
-  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? "Die Captains bannen abwechselnd Hallen." : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
+  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains bannen abwechselnd Hallen.") : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
   const slots = scheduling ? windowSlots(scheduling.windows, match.durationMin, new Date()).map((d) => ({ value: toBerlinInputValue(d), label: `${formatTime(d)} Uhr` })) : [];
   const dayText = scheduling && scheduling.windows.length ? scheduling.windows.map((w) => new Date(w.from).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit" })).filter((d, i, a) => a.indexOf(d) === i).join(" oder ") : null;
   const myAdminTeam = [match.homeId, match.awayId].find((id) => v.adminOf.includes(id)) ?? null;
@@ -201,6 +205,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     active,
     planning: open,
     planningPhase: scheduling ? "termin" : planning ? (match.vetoStatus === "running" ? "veto" : "hallen") : null,
+    privat: isPrivate,
     isCaptain: v.adminOf.includes(match.homeId) || v.adminOf.includes(match.awayId),
     myTurn: Boolean(veto && veto.status === "running" && myAdminTeam && veto.turnTeamId === myAdminTeam),
     optionCount: scheduling?.options.length ?? 0,
@@ -284,6 +289,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           deadlineText={match.schedulingDeadline ? `${formatDateTime(match.schedulingDeadline)} Uhr` : "–"}
         />
       )}
+
+      {isPrivate && <PrivateHallSection matchId={match.id} userId={user?.id ?? null} />}
 
       {veto && (
         <VetoPanel
@@ -425,8 +432,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {active && open && mode === "participant" && (
         <section className="card space-y-2" data-testid="ready-later">
-          <button className="btn btn-ghost w-full" disabled>Bereit machen</button>
-          <p className="text-sm text-muted">{scheduling ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Captains Uhrzeit und Halle gewählt haben." : "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle feststeht."}</p>
+          {!isPrivate && <button className="btn btn-ghost w-full" disabled>Bereit machen</button>}
+          <p className="text-sm text-muted">{isPrivate ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle zugesagt hat." : scheduling ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Captains Uhrzeit und Halle gewählt haben." : "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle feststeht."}</p>
         </section>
       )}
 

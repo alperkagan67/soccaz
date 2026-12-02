@@ -50,7 +50,7 @@ export default async function HelpPage() {
           </ol>
         </Q>
         <Q q="Wie lade ich meine Mitspieler ein?">
-          <p>Auf eurer Teamseite erstellst du als Team-Admin einen Einladungslink und schickst ihn per WhatsApp. Der Link gilt 7 Tage. Ist er in falsche Hände geraten, kannst du alle Links widerrufen.</p>
+          <p>Auf eurer Teamseite erstellst du als Captain einen Einladungslink und schickst ihn per WhatsApp. Der Link gilt 7 Tage. Ist er in falsche Hände geraten, kannst du alle Links widerrufen.</p>
         </Q>
       </section>
 
@@ -61,22 +61,22 @@ export default async function HelpPage() {
           <p><strong>Spielsuche:</strong> Du legst selbst ein Spiel mit festem Termin an. Andere Teams sehen es und nehmen es an. Oder du forderst ein bestimmtes Team direkt heraus.</p>
         </Q>
         <Q q="Wo sehe ich, wer gerade einen Gegner sucht?">
-          <p>Unter „Offene Lobbys“ (oben) steht die Liste aller offenen Lobbys: Team, Stadt, Dauer, Elo und Spielstärke, Kadergröße, gesuchte Stärke des Gegners, Zeitfenster und Hinweis. Passt eine Suche, nimmst du sie mit einem Klick an. Ihr legt euch dann auf die Zeitfenster dieser Suche fest, danach folgt das Hallen-Veto.</p>
+          <p>Unter „Offene Lobbys“ (oben) steht die Liste aller offenen Lobbys: Team, Stadt, Dauer, Elo und Spielstärke, Kadergröße, gesuchte Stärke des Gegners, Zeitfenster und Hinweis. Passt eine Suche, nimmst du sie mit einem Klick an. Ihr legt euch dann auf die Zeitfenster dieser Suche fest, danach folgt die Hallenwahl.</p>
         </Q>
         <Q q="Wer legt Termin und Ort fest?">
           <p><strong>1. Termin:</strong> Zuerst einigt ihr euch auf Tag und Uhrzeit. Wir machen Vorschläge aus euren Zeitfenstern, ihr könnt eigene hinzufügen. Stimmen beide Teams für denselben, steht der Termin. Einigt ihr euch nicht rechtzeitig, wird das Spiel abgesagt.</p>
           <p><strong>2. Hallen-Anfrage:</strong> Dann fragen wir bis zu 7 Hallen an (zuerst aus eurer Stadt, dann die nächstgelegenen in NRW). Partnerhallen bestätigen, ob sie zu diesem Termin frei sind. Ist eine Halle belegt, scheidet sie aus. Ist keine frei, wählt ihr einen neuen Termin.</p>
-          <p><strong>3. Hallen-Veto:</strong> Wie bei Counter-Strike oder FACEIT. Ein Münzwurf entscheidet, wer anfängt. Abwechselnd bannt jedes Team eine Halle, die es nicht spielen will. Die letzte übrige Halle wird gespielt. Pro Zug habt ihr 2 Stunden, danach bannt das System zufällig für euch.</p>
+          <p><strong>3. Hallenwahl:</strong> Ein Münzwurf entscheidet, wer anfängt. Abwechselnd streicht jedes Team eine Halle, die es nicht spielen will. Die letzte übrige Halle wird gespielt. Pro Zug habt ihr 2 Stunden, danach streicht das System zufällig für euch.</p>
           <p className="text-xs">Die Hallenliste stammt zunächst aus OpenStreetMap und ist nicht geprüft: Ob eine Halle frei und buchbar ist und was sie kostet, bestätigt die Buchung. Fehlt eine Halle, schreib uns über die Kontaktseite.</p>
         </Q>
         <Q q="Was ist die Lobby?">
           <p>Die Seite zu eurem Spiel. Dort trägt sich jeder Spieler ein und klickt „Bereit“. Fünf Spieler pro Team plus ein Ersatz. Sind in beiden Teams genug Spieler bereit, ist das Spiel angesetzt und die Halle wird gebucht. {aus ? "Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab." : "Der Preis steht fest, sobald beide Captains bestätigt haben. Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab und es wird nichts berechnet."}</p>
         </Q>
         <Q q="Was ist, wenn bei uns jemand fehlt?">
-          <p>Ist die Lobby öffentlich, können sich fremde Spieler als Ersatz eintragen. Ein Team-Admin weist sie dem Team zu. Auf der Seite „Mitspieler gesucht“ tragen sich Spieler für einen Tag ein, die Lust auf ein Spiel haben.</p>
+          <p>Ist die Lobby öffentlich, können sich fremde Spieler als Ersatz eintragen. Ein Captain weist sie dem Team zu. Auf der Seite „Mitspieler gesucht“ tragen sich Spieler für einen Tag ein, die Lust auf ein Spiel haben.</p>
         </Q>
         <Q q="Wie wird das Ergebnis eingetragen?">
-          <p>Ein Team-Admin erfasst Tore und Karten direkt am Spielfeldrand auf dem Handy. Der Admin des Gegners bestätigt das Ergebnis. Widerspricht er, entscheidet die Plattform. Kommt keine Antwort, gilt das Ergebnis nach 48 Stunden.</p>
+          <p>Ein Captain erfasst Tore und Karten direkt am Spielfeldrand auf dem Handy. Der Captain des Gegners bestätigt das Ergebnis. Widerspricht er, entscheidet die Plattform. Kommt keine Antwort, gilt das Ergebnis nach 48 Stunden.</p>
         </Q>
       </section>
 
@@ -117,7 +117,7 @@ export default async function HelpPage() {
           <p>Abzeichen gibt es für Meilensteine wie das erste Tor oder einen Hattrick. Nach dem Spiel stimmen die Mitspieler 24 Stunden lang ab, wer Spieler des Spiels war.</p>
         </Q>
         <Q q="Was ist die Zuverlässigkeit?">
-          <p>Ein privater Wert aus Teilnahme, Nichterscheinen und späten Abmeldungen. Nur du, deine Team-Admins und die Plattform sehen ihn.</p>
+          <p>Ein privater Wert aus Teilnahme, Nichterscheinen und späten Abmeldungen. Nur du, deine Captains und die Plattform sehen ihn.</p>
         </Q>
         <Q q="Was sind Ligen, Turniere und der Profi-Tag?">
           <p><strong>Ligen:</strong> Alle Spiele zwischen den Teams einer Liga zählen automatisch für die Tabelle. <strong>Turniere:</strong> von Veranstaltern, mit Startgeld, im Liga-, K.-o.- oder Gruppenmodus. <strong>Profi-Tag:</strong> Ein Profi-Team spielt gegen ausgeloste Amateur-Teams. <strong>Stadt-Challenge:</strong> Welche Stadt gewinnt im Monat mehr Spiele gegen andere Städte?</p>

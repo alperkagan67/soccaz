@@ -19,7 +19,7 @@ export async function challengeTeam(userId: string, myTeamId: string, targetTeam
   if (myTeamId === targetTeamId) throw new DomainError("Du kannst dein eigenes Team nicht herausfordern.");
   return db.transaction(async (tx) => {
     const [role] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, myTeamId), eq(teamMembers.userId, userId)));
-    if (role?.role !== "admin") throw new DomainError("Nur Team-Admins können herausfordern.");
+    if (role?.role !== "admin") throw new DomainError("Nur Captains können herausfordern.");
     // Beide Team-Zeilen in fester Reihenfolge (nach ID) sperren: parallele Aufrufe im selben Paar, auch in Gegenrichtung, laufen nacheinander und
     // ohne Deadlock. Die Prüfung unten sieht danach die bereits festgeschriebene Herausforderung (eigene Anweisung, frischer Snapshot).
     const rows = await tx.select({ id: teams.id, archivedAt: teams.archivedAt }).from(teams).where(inArray(teams.id, [myTeamId, targetTeamId])).orderBy(teams.id).for("update");
@@ -74,7 +74,7 @@ export async function acceptChallenge(userId: string, matchId: string) {
   await db.transaction(async (tx) => {
     const m = await lockPending(tx, matchId);
     const [admin] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.awayTeamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
-    if (!admin) throw new DomainError("Nur Team-Admins des herausgeforderten Teams können annehmen.");
+    if (!admin) throw new DomainError("Nur Captains des herausgeforderten Teams können annehmen.");
     await tx.update(matches).set({ challengeStatus: "accepted", schedulingDeadline: new Date(Date.now() + 48 * 3_600_000) }).where(eq(matches.id, matchId));
     await audit(userId, "challenge.accept", "match", matchId, {}, tx);
     await notifyUsers(
@@ -95,7 +95,7 @@ export async function declineChallenge(userId: string, matchId: string) {
       .select({ teamId: teamMembers.teamId })
       .from(teamMembers)
       .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [m.homeTeamId, m.awayTeamId])));
-    if (!admin) throw new DomainError("Nur Team-Admins der beiden Teams können das.");
+    if (!admin) throw new DomainError("Nur Captains der beiden Teams können das.");
     const withdrawn = admin.teamId === m.homeTeamId;
     await tx.update(matches).set({ schedulingOpen: false }).where(eq(matches.id, matchId));
     await cancelMatchTx(tx, m, userId, withdrawn ? "Die Herausforderung wurde zurückgezogen." : "Die Herausforderung wurde abgelehnt.");
