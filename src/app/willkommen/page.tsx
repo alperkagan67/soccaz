@@ -17,7 +17,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/willkomm
   if (user.onboardedAt) redirect(next);
 
   // Neuer Look (Schalter look_start_enabled, Standard AUS): der Assistent im Fokus-Layout (dunkel, ohne Kopf und Navigation), gleiche Schritte und Aktion
-  if (await lookAn()) return <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} look klasse={anzeige.variable} />;
+  if (await lookAn()) return <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} look klasse={`${anzeige.variable} ak-willkommen`} />;
 
   return (
     <section className="mx-auto mt-6 max-w-md space-y-4">

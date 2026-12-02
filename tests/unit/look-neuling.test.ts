@@ -36,11 +36,12 @@ describe("Weichen: Schalter AUS = bisheriger JSX unverändert, AN = Look", () =>
   });
   it("Anmelden im Look: genau ein Hauptknopf (Google), Apple und Dev-Login leise, Sperre und Fehler als Meldung mit Rolle alert", () => {
     const look = lesen("src/app/anmelden/AnmeldenLook.tsx");
-    expect(look.match(/lk-btn-haupt/g)).toHaveLength(1);
-    expect(look).toMatch(/<form action=\{googleAktion\}>\s*<button className="lk-btn lk-btn-haupt lk-voll">/);
+    expect(look.match(/lk-btn-haupt/g)).toHaveLength(2); // Google, sonst (ohne Google) der Dev-Login: nie beide orange
+    expect(look).toMatch(/<form action=\{googleAktion\}>\s*<button className="lk-btn lk-btn-haupt lk-btn-gross lk-voll">/);
+    expect(look).toContain('hatGoogle ? "lk-btn lk-btn-leise lk-btn-gross lk-voll" : "lk-btn lk-btn-haupt lk-btn-gross lk-voll"');
     expect(look).toContain('art="error"');
     expect(look).toContain("<KontoHinweis />");
-    expect(look).toContain("<LookFuss />");
+    expect(look).toContain("<LookFuss kompakt />"); // nur Rechtliches und Sprache, keine Link-Wüste
   });
   it("Einladung: Weiche nach der Einrichtungs-Weiterleitung, bisheriger JSX und Wortlaut bleiben", () => {
     const s = lesen("src/app/einladung/[token]/page.tsx");
@@ -61,7 +62,7 @@ describe("Weichen: Schalter AUS = bisheriger JSX unverändert, AN = Look", () =>
   });
   it("Willkommen: nur die Prop look wird durchgereicht (Fokus-Layout des Assistenten), Schritte, Felder und Datumsfelder bleiben unverändert", () => {
     const seite = lesen("src/app/willkommen/page.tsx");
-    expect(seite).toMatch(/if \(await lookAn\(\)\) return <PlayerOnboarding [^\n]* look klasse=\{anzeige\.variable\} \/>;/);
+    expect(seite).toMatch(/if \(await lookAn\(\)\) return <PlayerOnboarding [^\n]* look klasse=\{`\$\{anzeige\.variable\} ak-willkommen`\} \/>;/);
     expect(seite).toContain('defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name}'); // bisheriger Pfad unverändert
     const ob = lesen("src/app/willkommen/PlayerOnboarding.tsx");
     expect(ob).toContain("look = false");

@@ -7,6 +7,13 @@ import { JoinForm } from "./JoinForm";
 
 type Vorschau = Awaited<ReturnType<typeof getInvitePreview>>;
 
+/** Initialen für das Wappen: die ersten Buchstaben der ersten zwei Wörter („FC Lichtblick“ = FL), sonst die ersten zwei Zeichen. */
+const initialen = (name: string): string => {
+  const woerter = name.trim().split(/\s+/).filter(Boolean);
+  const roh = woerter.length >= 2 ? woerter[0][0] + woerter[1][0] : name.trim().slice(0, 2);
+  return roh.toUpperCase();
+};
+
 /**
  * Einladungsseite im neuen Look (Schalter look_start_enabled). Dieselben Zustände und Wörter wie die bisherige Seite: ungültig, abgelaufen, gültig als Gast, gültig angemeldet.
  * Eine Hauptaktion je Zustand: Gast „Anmelden und beitreten“, angemeldet „Team beitreten“. Der Weg für Neulinge (anmelden, einrichten, beitreten) steht als ruhige Zeile darunter.
@@ -21,7 +28,10 @@ export function EinladungLook({ vorschau, token, angemeldet }: { vorschau: Vorsc
     const { team, members } = vorschau;
     inhalt = (
       <section className="lk-karte lk-stand lk-stand-haupt space-y-3" data-testid="einladung-karte">
-        <p className="lk-text">Du wurdest eingeladen zu</p>
+        <div className="lk-wappenzeile">
+          <span className="lk-wappen lk-anzeige" aria-hidden>{initialen(team.teamName)}</span>
+          <p className="lk-text">Du wurdest eingeladen zu</p>
+        </div>
         <h1 className="lk-seitentitel lk-anzeige">{team.teamName}</h1>
         <p className="lk-text">{team.city} · {members} {members === 1 ? "Spieler" : "Spieler"} im Kader</p>
         {angemeldet ? (
@@ -40,10 +50,10 @@ export function EinladungLook({ vorschau, token, angemeldet }: { vorschau: Vorsc
     );
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-look-einladung>
       <div className="lk-schmal">{inhalt}</div>
       <Suspense fallback={null}>
-        <LookFuss />
+        <LookFuss kompakt />
       </Suspense>
     </div>
   );

@@ -33,7 +33,7 @@ export async function AnmeldenLook({ gesperrt, fehler, hatGoogle, hatApple, istD
 
         {hatGoogle ? (
           <form action={googleAktion}>
-            <button className="lk-btn lk-btn-haupt lk-voll">{t("signin.google")}</button>
+            <button className="lk-btn lk-btn-haupt lk-btn-gross lk-voll">{t("signin.google")}</button>
           </form>
         ) : (
           <p className="lk-karte lk-text">
@@ -43,7 +43,7 @@ export async function AnmeldenLook({ gesperrt, fehler, hatGoogle, hatApple, istD
 
         {hatApple && (
           <form action={appleAktion}>
-            <button className="lk-btn lk-btn-leise lk-voll">{t("signin.apple")}</button>
+            <button className="lk-btn lk-btn-leise lk-btn-gross lk-voll">{t("signin.apple")}</button>
           </form>
         )}
 
@@ -60,12 +60,13 @@ export async function AnmeldenLook({ gesperrt, fehler, hatGoogle, hatApple, istD
               <label className="lk-text lk-block" htmlFor="name">Name</label>
               <input id="name" name="name" defaultValue="Dev User" className="lk-eingabe" />
             </div>
-            <button className="lk-btn lk-btn-leise lk-voll">Als Dev-Nutzer anmelden</button>
+            {/* ohne Google ist der Dev-Login die einzige Anmeldung und damit die Hauptaktion (orange, groß); mit Google bleibt er leise */}
+            <button className={hatGoogle ? "lk-btn lk-btn-leise lk-btn-gross lk-voll" : "lk-btn lk-btn-haupt lk-btn-gross lk-voll"}>Als Dev-Nutzer anmelden</button>
           </form>
         )}
       </section>
       <Suspense fallback={null}>
-        <LookFuss />
+        <LookFuss kompakt />
       </Suspense>
     </div>
   );

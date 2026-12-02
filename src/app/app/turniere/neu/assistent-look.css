@@ -503,3 +503,23 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-feld[data-fehler="true"], .ak-fehler, .ak-gruppe[data-fehler="true"], .ak-zaehler[data-fehler-fokus] { scroll-margin-bottom: 9rem; scroll-margin-top: 6rem; }
 .ak-wisch { margin-top: 0; margin-bottom: 0.5rem; }
 @media (min-width: 900px) { .ak-wisch { display: none; } }
+
+/* ---------- Willkommen (Paket 4): nur die Variante .ak-willkommen, Turnier anlegen bleibt unverändert ---------- */
+.ak-willkommen::before {
+  background:
+    radial-gradient(75% 42% at 50% -6%, rgba(255, 244, 214, 0.2), transparent 68%),
+    radial-gradient(40% 30% at 8% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    radial-gradient(40% 30% at 92% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.016) 0, rgba(0, 0, 0, 0.026) 5.5rem, rgba(255, 255, 255, 0.016) 11rem),
+    linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+}
+.ak-willkommen input::placeholder { color: #8a9d92; opacity: 1; }
+.ak-willkommen [data-field] > label, .ak-willkommen [data-field] > legend { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.ak-willkommen [data-field] + [data-field] { margin-top: 1.25rem; }
+.ak-willkommen [data-field="birthDate"] label { display: block; margin-bottom: 0.5rem; }
+.ak-willkommen [data-field="terms"] { position: relative; display: grid; grid-template-columns: 1.75rem 1fr; align-items: center; gap: 0 0.875rem; min-height: 3.5rem; padding: 0.625rem 0.875rem; border: 1.5px solid var(--control-line); border-radius: 14px; background: rgba(0, 0, 0, 0.2); }
+.ak-willkommen [data-field="terms"] > label { grid-column: 2; grid-row: 1; display: block; margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.ak-willkommen [data-field="terms"] > label::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+.ak-willkommen [data-field="terms"] > label > span:last-child { display: inline; margin-left: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.ak-willkommen [data-field="terms"] > input { grid-column: 1; grid-row: 1; width: 1.75rem; height: 1.75rem; }
+.ak-willkommen [data-field="terms"] > p { grid-column: 1 / -1; margin-top: 0.5rem; }
