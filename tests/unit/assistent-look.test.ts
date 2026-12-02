@@ -149,7 +149,9 @@ describe("Look der Musterseite: Bewegung und Tippflächen", () => {
   });
   it("Tippflächen: Knöpfe, Pillen, Karten, Abbrechen und Schalter mindestens 44 px (2,75 rem)", () => {
     const hoehe = (sel: string): number => {
-      const b = new RegExp(`${sel.replace(/[.[\]]/g, "\\$&")} \\{([^}]*)\\}`).exec(nurRegeln)?.[1] ?? "";
+      // Regel per Textsuche statt aus einem Selektor gebauten regulären Ausdruck (kein Escaping nötig)
+      const start = nurRegeln.indexOf(`${sel} {`);
+      const b = start < 0 ? "" : nurRegeln.slice(start, nurRegeln.indexOf("}", start));
       const v = /min-height:\s*([\d.]+)rem/.exec(b)?.[1];
       return v ? Number(v) * 16 : 0;
     };
