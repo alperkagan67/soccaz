@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, futureLocal, newUser, run } from "./helpers";
-import { clickReady } from "./flows";
+import { clickReady, waitHydrated } from "./flows";
 import { query, seedUserRole } from "./helpers-db";
 
 // Vertrag 011 AC-16 und AC-19: Hallenwahl im Formular "Privatspiel anlegen" (freiwillig). Halle MIT Zugang: Hinweis, 2 Stunden Vorlauf, Anfrage an die Halle.
@@ -34,11 +34,12 @@ test("Halle mit Zugang: Hinweis, unter 2 Stunden eine klare Meldung, mit genug V
   const org = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await newUser(org, "ac16o");
   await org.goto("/app/privatspiel/neu");
+  await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");
   await org.getByLabel("Halle aus der Liste (freiwillig)").selectOption({ label: MIT });
   await expect(org.getByTestId("halle-muss-zusagen")).toContainText("mindestens 2 Stunden");
   await expect(org.getByLabel("Halle und Adresse")).toHaveCount(0); // gewählte Halle ersetzt den Freitext
-  await org.getByLabel("Kostenlos (0 €)").check().catch(() => {}); // bei Zahlungen AUS gibt es keine Mietwahl
+  if (await org.getByLabel("Kostenlos (0 €)").count()) await org.getByLabel("Kostenlos (0 €)").check(); // bei Zahlungen AUS gibt es keine Mietwahl (check() würde sonst bis zum Testende warten)
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(berlinIn(90));
   await clickReady(org.getByRole("button", { name: "Privatspiel anlegen" }));
   await expect(org.getByRole("alert")).toContainText("2 Stunden");
@@ -58,10 +59,11 @@ test("Halle ohne Zugang: kein Hinweis, Freitext entfällt, das Spiel entsteht ab
   const org = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await newUser(org, "ac16p");
   await org.goto("/app/privatspiel/neu");
+  await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");
   await org.getByLabel("Halle aus der Liste (freiwillig)").selectOption({ label: OHNE });
   await expect(org.getByTestId("halle-muss-zusagen")).toHaveCount(0);
-  await org.getByLabel("Kostenlos (0 €)").check().catch(() => {});
+  if (await org.getByLabel("Kostenlos (0 €)").count()) await org.getByLabel("Kostenlos (0 €)").check();
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(berlinIn(90));
   await clickReady(org.getByRole("button", { name: "Privatspiel anlegen" }));
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
@@ -72,6 +74,7 @@ test("Halle ohne Zugang: kein Hinweis, Freitext entfällt, das Spiel entsteht ab
 
   // Freitext bleibt: wieder "Keine, ich trage die Halle selbst ein"
   await org.goto("/app/privatspiel/neu");
+  await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");
   await expect(org.getByLabel("Halle und Adresse")).toBeVisible();
 });
