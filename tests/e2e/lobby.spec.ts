@@ -11,6 +11,7 @@ import {
   seedUser,
   teamIdByName,
 } from "./helpers";
+import { query } from "./helpers-db";
 
 test.describe.configure({ mode: "serial" });
 
@@ -74,7 +75,7 @@ test("Lobby: Ort live, Bereit, automatische Bestätigung, Rücknahme, Absage", a
   await expect(a.getByRole("button", { name: "Spiel absagen" })).toHaveCount(0);
 });
 
-test("Lobby: Teammitglied tritt bei, Team voll, Ersatzspieler von außen wird zugewiesen", async ({ browser }) => {
+test("Lobby: Teammitglied tritt bei, Team voll, Einspringer von außen tritt automatisch dem Team mit Platz bei", async ({ browser }) => {
   const { a, matchId, nameA, nameB } = await setupLobby(browser, "l2");
   const teamA = await teamIdByName(nameA);
 
@@ -101,24 +102,21 @@ test("Lobby: Teammitglied tritt bei, Team voll, Ersatzspieler von außen wird zu
   await expect(late.getByText("Dein Team ist voll")).toBeVisible();
   await expect(late.getByRole("button", { name: "Dem Spiel beitreten" })).toHaveCount(0);
 
-  // Ein Fremder bietet sich als Ersatz an, Team B hat noch Platz
+  // Ein Fremder springt ein: Team B hat noch Platz und mindestens 2 Mitglieder, er wird automatisch dauerhaft Mitglied (Team-Pflicht)
+  await addTeamMember(await teamIdByName(nameB), await seedUser("l2bm"));
   const s = await (await browser.newContext()).newPage();
   await newUser(s, "l2s");
   await s.goto(`/lobby/${matchId}`);
-  await clickWhenReady(s, "Als Ersatzspieler anbieten");
-  await expect(s.getByText("Ersatzspieler warten auf Zuweisung")).toBeVisible({ timeout: 20_000 }); // Server-Aktion plus Aktualisierung der Seite, im Dev-Server mit Kaltstart über 5 s
-
-  // Team-A-Admin sieht ihn live; Team A ist voll, also gibt es für A keinen Zuweisen-Knopf
-  await expect(a.getByText("Ersatzspieler warten auf Zuweisung")).toBeVisible({ timeout: 15_000 });
-  await expect(a.getByRole("button", { name: `Zu ${nameA}` })).toHaveCount(0);
-
-  // Team B kann ihn aufnehmen
-  const b = await (await browser.newContext()).newPage();
-  await devLogin(b, `l2b-${run}@test.local`, "Spieler l2b", `/lobby/${matchId}`);
-  await clickWhenReady(b, `Zu ${nameB}`);
-  await expect(b.getByText("Ersatzspieler warten auf Zuweisung")).toHaveCount(0);
-  await expect(s.getByText("Spieler l2s")).toBeVisible({ timeout: 15_000 });
+  await clickWhenReady(s, "Als Einspringer beitreten");
+  await expect(s.getByText("Spieler l2s")).toBeVisible({ timeout: 20_000 }); // Server-Aktion plus Aktualisierung der Seite, im Dev-Server mit Kaltstart über 5 s
   await expect(s.getByRole("listitem").filter({ hasText: "Spieler l2s" }).getByText("Ersatz", { exact: true })).toBeVisible();
+  await expect(s.getByText("Ersatzspieler warten auf Zuweisung")).toHaveCount(0); // keine Wartenden mehr
+
+  // Team-A-Admin sieht ihn live (bei Team B), und er ist jetzt Mitglied von Team B
+  await expect(a.getByText("Spieler l2s")).toBeVisible({ timeout: 15_000 });
+  const teamB = await teamIdByName(nameB);
+  const sId = (await query<{ id: string }>("select id from users where email = $1", [`l2s-${run}@test.local`]))[0].id;
+  expect((await query("select 1 from team_members where team_id = $1 and user_id = $2 and role = $3", [teamB, sId, "player"])).length).toBe(1);
 });
 
 test("Lobby: private Lobby ist für Fremde gesperrt", async ({ browser }) => {

@@ -4,6 +4,11 @@ export const MAX_PER_TEAM = 6; // 5 Startspieler + 1 Ersatz
 export const MIN_READY_PER_TEAM = 4; // darunter ist kein 5-gegen-5 sinnvoll, Mindestanzahl gesamt: 8
 export const MAX_PENDING_STRANGERS = 4;
 
+// Einspringer (Entscheid t2q): Auto-Beitritt nur in Grenzen, sonst Warteliste wie bisher. Keine IP, kein Fingerprint: gezählt wird je KONTO aus vorhandenen Daten (audit_log, team_members).
+export const EINSPRINGER_PRO_TAG = 3; // automatische Beitritte je Konto in 24 Stunden (auch verlassene und entfernte zählen hier mit)
+export const EINSPRINGER_AKTIV = 5; // gleichzeitig bestehende Einspringer-Mitgliedschaften je Konto (verlassene und entfernte zählen nicht)
+export const EINSPRINGER_MIN_MITGLIEDER = 2; // das Team der Lobby hat mindestens so viele Mitglieder, sonst Warteliste
+
 export const MIN_READY_TOTAL = MIN_READY_PER_TEAM * 2;
 
 /** Ein Spiel ist bestätigt, wenn beide Teams genug bereite Spieler haben. */
