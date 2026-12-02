@@ -99,6 +99,7 @@
       "ui-form.spec.ts",
       "termin-felder.spec.ts",
       "termin-felder-admin.spec.ts",
+      "team-pflicht-turnier.spec.ts",
       "karte-fehler-nach-bestaetigung.spec.ts",
       "karte-warteliste.spec.ts",
       "admin-turnier-erstattung.spec.ts",

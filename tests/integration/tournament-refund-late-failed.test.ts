@@ -12,6 +12,7 @@ import { handleStripeWebhook } from "@/server/payments/webhook";
 import { setSetting } from "@/server/settings";
 import { cancelTournamentsAfterWindow, createTournament, joinAsPlayer, registerTeam, setOrganizer, setPaidReady, setRosterComplete } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // 012: wie card-refund-late-failed.test.ts, für Turnier-Erstattungen (eigener Buchungsweg applyTournamentRefund).
 
@@ -54,6 +55,7 @@ async function erstattet(offen = false) {
   for (let i = 0; i < t.maxTeams; i++) {
     const captain = await makeUser("cap");
     const team = await makeTeam(captain.id, "Turnier");
+    await fuelleTeam(team.id);
     await registerTeam(captain.id, t.id, team.id, await tokenOf(t.id));
     spieler.push(captain.id);
     for (let k = 1; k < 4; k++) {

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, devLogin, futureLocal, newUser, run, seedUser, testDb } from "./helpers";
+import { fuelleTeamNachName } from "./helpers-team";
 import { callJob, diagnoseTournamentCharges, query, seedAdmin, seedCardProfile, seedPartnerVenue, setPlatformSetting } from "./helpers-db";
 import { clickWhenReady, clickReady } from "./flows";
 
@@ -183,6 +184,7 @@ test("Turnier: privat per Link, Captains, Karte pro Spieler, Bereit nur mit Kart
     await newUser(page, key);
     const team = `Cup ${key} ${run}`;
     await createTeam(page, team);
+    await fuelleTeamNachName(team, key); // Team-Pflicht: eine Anmeldung braucht ein vollständiges Team
     await page.goto(link);
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("paymode-info")).toContainText("oder du als Captain"); // Bezahlen: jeder für sich, der Captain für alle oder für einzelne

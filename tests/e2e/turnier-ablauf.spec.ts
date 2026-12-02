@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, createTeam, devLogin, futureLocal, newUser, onboard, run, seedUser, addTeamMember, teamIdByName } from "./helpers";
+import { fuelleTeamNachName } from "./helpers-team";
 import { callJob, diagnoseTournamentCharges, query, seedCardProfile, seedPartnerVenue, setPlatformSetting } from "./helpers-db";
 
 // 012 M6b b2-i: der Ablauf läuft im KARTENMODELL (Karten statt Guthaben): Partnerhalle, Karte je Spieler, "Bereit" der Captains, Abbuchung (FakeProvider, PAYMENTS_FAKE=1 am Server und am Test), danach Bracket und Ergebnisse.
@@ -68,6 +69,7 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
     await newUser(page, key);
     const team = `Ablauf ${key} ${run}`;
     await createTeam(page, team);
+    await fuelleTeamNachName(team, key); // Team-Pflicht: eine Anmeldung braucht ein vollständiges Team
     await page.goto(link);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Team anmelden" }).click();
@@ -99,6 +101,8 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
   await fresh.getByLabel("Teamname").fill(team4);
   await fresh.getByRole("button", { name: "Team gründen" }).click();
   await expect(fresh).toHaveURL(new RegExp(`/turniere/${tid}\\?t=${token}$`), { timeout: 30_000 });
+  await fuelleTeamNachName(team4, "ta4"); // Team-Pflicht: eine Anmeldung braucht ein vollständiges Team
+  await fresh.reload();
   await fresh.getByRole("button", { name: "Team anmelden" }).click();
   await expect(fresh.getByTestId("tournament-team").filter({ hasText: team4 })).toBeVisible({ timeout: 20_000 });
   const id4 = (await query<{ id: string }>("select id from users where email = $1", [`ta4-${run}@test.local`]))[0].id;

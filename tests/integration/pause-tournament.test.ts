@@ -11,6 +11,7 @@ import { berlinTime, notifyResumedGames } from "@/server/pause-notify";
 import { resumeUntil } from "@/server/pause-resume";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 import { resumeCycle } from "./pause-helpers";
 
 const staleOnce = vi.hoisted(() => ({ arm: false, used: false }));
@@ -60,6 +61,7 @@ const resumeNotes = async (userId: string) => (await db.select().from(notificati
 async function squad(tid: string, withCards = false) {
   const captain = await makeUser("cap");
   const team = await makeTeam(captain.id, "Turnier");
+  await fuelleTeam(team.id);
   await registerTeam(captain.id, tid, team.id, await tokenOf(tid));
   const players = [captain];
   for (let i = 1; i < 4; i++) {

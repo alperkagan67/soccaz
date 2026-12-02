@@ -14,6 +14,7 @@ import { cancelUnderfilledLobbies, closeLobbiesAtDeadline } from "@/server/sched
 import { setSetting } from "@/server/settings";
 import { cardModeActive } from "@/server/wallet";
 import { addPlayer, cleanup, makeMatch, makeTeam, makeUser, reloadMatch, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 const nid = (p: string) => `${p}_${Math.random().toString(36).slice(2, 12)}`;
 
@@ -255,6 +256,7 @@ describe("Turnier mit Preis, Preis wird bei Zahlungen AUS fixiert", () => {
       for (let i = 0; i < t.maxTeams; i++) {
         const captain = await makeUser("cap");
         const team = await makeTeam(captain.id, "Turnier");
+        await fuelleTeam(team.id);
         await registerTeam(captain.id, t.id, team.id, await tokenOf(t.id));
         for (let k = 1; k < 4; k++) {
           const p = await makeUser("pl");
