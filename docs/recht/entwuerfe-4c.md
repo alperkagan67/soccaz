@@ -44,6 +44,14 @@ Datei: `src/app/hilfe/page.tsx` Zeilen 132 bis 133.
 - neu (Entwurf): „Standardmäßig ist es öffentlich (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen; dann sehen andere nur deinen Namen. dein Geburtsdatum und deine E-Mail sehen andere nicht.“
 - Änderung: „sieht niemand“ → „sehen andere nicht“ (Admin- und Export-Sichten sind nicht geprüft, 4c-5 (c)); Einschub zum privaten Profil.
 
+## 4b. Einstellungen „Öffentliches Profil“ (Nachtrag zu 4c-5; kein Rechtstext, Text-Entwurf für w4; Frage K8)
+Datei: `src/app/app/einstellungen/ProfileForm.tsx` Zeile 85.
+- alt: „Andere sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum und deine E-Mail sieht niemand.“
+- neu (Entwurf): „Andere sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum und deine E-Mail sehen andere Nutzer nicht; die Plattform-Admins sehen die E-Mail.“
+- Befund: „sieht niemand“ stimmt nicht. Admins sehen die E-Mail-Adresse in der Nutzerverwaltung (`src/app/admin/nutzer/page.tsx:67`) und private Profile (`src/server/profiles.ts:61`, `isAdmin` lässt die Seite durch). Für das Geburtsdatum habe ich die Admin-Sicht nicht geprüft; bis das geschehen ist, nennt der Entwurf nur die E-Mail.
+- Gleiche Aussage an drei Stellen: Hilfe (Abschnitt 4), Einstellungen (4b) und Datenschutzerklärung (Abschnitt 3; dort steht „nie öffentlich“, das stimmt). Wortlaut in allen drei Texten gleich halten.
+- Zusatz zur Frage **K8** (an die Kanzlei, nicht beantwortet): Dürfen Plattform-Admins E-Mail-Adresse und private Profile einsehen, und was muss die Datenschutzerklärung dazu sagen (wer, zu welchem Zweck, mit Protokoll)? Der Zusatz gehört in `docs/loop/KANZLEI-FRAGEN.md` Zeile K8; dort ändert ihn der Task Manager beim Zusammenführen oder ich in einem eigenen Doku-PR.
+
 ## 5. Hilfe „Ligen, Turniere und Profi-Tag“ und gesperrte Bereiche (Befund 4c-3, 4c-4; Text-Entwurf für w4)
 Datei: `src/app/hilfe/page.tsx` Zeilen 122 bis 123 (und die Abschnitte der gesperrten Bereiche, Zeilen 41 bis 76).
 
@@ -59,4 +67,4 @@ Datei: `src/app/hilfe/page.tsx` Zeilen 122 bis 123 (und die Abschnitte der gespe
 ## 6. Reihenfolge der Umsetzung
 1. Antworten der Kanzlei auf K5 bis K8 abwarten (Nutzer sammelt und gibt weiter).
 2. Entwurf-PR für AGB, Datenschutz und Hausordnung (NEEDS-USER, markierte Wortlaut-Änderungen aus den Abschnitten 1 bis 3).
-3. Hilfe-PR für w4 (Abschnitte 4 und 5) kann vorher laufen, soweit sie nur das Beschriebene an den Ist-Stand anpasst (Profil, gesperrte Bereiche); Turniere erst nach P1.
+3. Hilfe-PR für w4 (Abschnitte 4, 4b und 5) kann vorher laufen, soweit sie nur das Beschriebene an den Ist-Stand anpasst (Profil, gesperrte Bereiche); Turniere erst nach P1.
