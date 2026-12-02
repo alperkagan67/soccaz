@@ -29,6 +29,9 @@ export default async function ContactPage() {
           <li>Ein strittiges Ergebnis, das du nicht über das Spiel klären konntest</li>
           <li>Turnier-Veranstalter werden oder dein Team als Profi-Team verifizieren lassen</li>
           <li>Sponsoring und Trikot-Partnerschaften</li>
+          <li>
+            Eine Halle anmelden: Das geht ohne Nachricht über <Link href="/halle/anfragen" className="text-accent-fg underline">Halle anmelden</Link>
+          </li>
         </ul>
         <p className="pt-2">Antworten auf häufige Fragen findest du unter <Link href="/hilfe" className="text-accent-fg underline">Hilfe und Fragen</Link>.</p>
       </section>

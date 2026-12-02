@@ -36,6 +36,12 @@ export default async function HelpPage() {
         <Q q="Was ist Socaz?">
           <p>Eine Plattform für Hallenfußball unter Hobbyspielern in NRW. Du gründest ein Team, wir helfen dir, einen Gegner mit passender Stärke zu finden, und danach zählen wir Tore, Siege und Rangliste.</p>
         </Q>
+        <Q q="Ich betreibe eine Halle. Wie melde ich sie an?">
+          <p>
+            Unter <Link href="/halle/anfragen" className="text-accent-fg underline">Halle anmelden</Link> trägst du in wenigen Schritten deine Angaben, die Öffnungszeiten und die Preise ein. Wir prüfen die Anfrage und schalten die Halle frei; bis dahin ist sie nicht sichtbar und nicht buchbar.
+          </p>
+          <p>Danach pflegst du unter „Meine Halle“ die Öffnungszeiten und Sperrzeiten und beantwortest Anfragen.</p>
+        </Q>
         <Q q="Wie fange ich an?">
           <ol className="list-decimal space-y-1 pl-5">
             <li>Mit Google anmelden (kein Passwort).</li>

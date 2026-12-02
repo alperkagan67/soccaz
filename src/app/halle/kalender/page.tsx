@@ -52,7 +52,7 @@ export default async function KalenderPage() {
             </div>
             <div className="card space-y-4">
               <h3 className="text-lg font-semibold">Sperrzeiten</h3>
-              <p className="text-sm text-muted">In einer Sperrzeit ist die ganze Halle nicht buchbar. Auf eine Zeit, für die schon eine Buchung oder Anfrage besteht, geht keine Sperre. Bitte keine Namen von Personen.</p>
+              <p className="text-sm text-muted">In einer Sperrzeit ist die ganze Halle nicht buchbar. Auf eine Zeit, für die schon eine Buchung oder Anfrage besteht, geht keine Sperre.</p>
               {k.closures.length === 0 ? (
                 <p className="text-muted" data-testid="keine-sperren">
                   Keine Sperrzeiten eingetragen.
