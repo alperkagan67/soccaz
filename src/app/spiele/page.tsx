@@ -15,8 +15,8 @@ function MatchRow({ m, showScore }: { m: Row; showScore: boolean }) {
     <li>
       <Link href={`/spiele/${m.id}`} className="card flex items-center justify-between gap-3 hover:border-accent">
         <span className="min-w-0">
-          <span className="block truncate font-semibold">{m.homeName}</span>
-          <span className="block truncate font-semibold">{m.awayName}</span>
+          <span className="block break-words font-semibold">{m.homeName}</span>
+          <span className="block break-words font-semibold">{m.awayName}</span>
           <span className="block text-xs text-muted">{formatDateTime(m.startsAt)} Uhr</span>
         </span>
         {showScore && (
