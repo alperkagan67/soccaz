@@ -1,6 +1,8 @@
 // Testdaten für den Stripe-Testmodus-Lauf (docs/design/stripe-testlauf.md), nur lokal: zehn Testspieler und zwei Privatspiele mit Miete, fertig eingeteilt.
 // Karten hinterlegt jeder Spieler selbst im Browser (Stripe Elements, Testkarte): dieses Skript spricht NICHT mit Stripe und liest keinen Schlüssel.
 // Aufruf: node --env-file=.env.local scripts/seed-stripe-test.mjs   (jeder Lauf legt zwei NEUE Spiele an, die Spieler bleiben dieselben; es wird nichts gelöscht)
+// Aufräum-Rest (bekannt): Jedes Spiel bekommt ein Team mit drei Mitgliedern @test.local (Präfix stripemitglied, siehe scripts/lib/seed-team.ts), die bei jedem Lauf neu entstehen und
+// NICHT automatisch gelöscht werden. Wegräumen: cleanupTestData(pool, "stripemitglied") aus tests/cleanup.ts (entfernt diese Konten samt Teams und Spielen).
 // Braucht zur Laufzeit `tsx` (devDependency): nach `npm ci`, nicht mit `npm ci --omit=dev`.
 import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";

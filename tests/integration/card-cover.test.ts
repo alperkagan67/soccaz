@@ -380,8 +380,8 @@ describe("Einwilligung endet mit dem Platz (Review-Fund 2)", () => {
 
   it("Rueck-Einteilung (unassign) loescht die Uebernahme beider Beteiligten", async () => {
     const g = await game();
-    await db.update(matches).set({ kind: "private", homeFinalAt: null, awayFinalAt: null, finalShareCents: null }).where(eq(matches.id, g.match.id)); // Rueck-Einteil
-    await db.update(teams).set({ kind: "private" }).where(eq(teams.id, g.match.homeTeamId)); // Altspiel: nur dort gibt es die Rück-Einteilung (neue Privatspiele sperren sie)ung gibt es nur bei Privatspielen
+    await db.update(matches).set({ kind: "private", homeFinalAt: null, awayFinalAt: null, finalShareCents: null }).where(eq(matches.id, g.match.id)); // Rueck-Einteilung gibt es nur bei Privatspielen
+    await db.update(teams).set({ kind: "private" }).where(eq(teams.id, g.match.homeTeamId)); // Altspiel: nur dort gibt es die Rück-Einteilung (neue Privatspiele sperren sie)
     await takeOverShare(g.b.id, g.match.id, g.a.id, true);
     await unassignParticipant(g.adminA.id, g.match.id, g.b.id);
     expect((await seatOf(g, g.a)).coveredByUserId).toBeNull();
