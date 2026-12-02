@@ -15,6 +15,8 @@ vi.mock("@/server/pricing", () => ({ priceFor: async () => ({ priceCents: 8000 }
 vi.mock("@/db", () => ({ db: { execute: async () => (stand.abfragen++, { rows: [{ teams: 2, players: 12, games: 0 }] }) } }));
 vi.mock("@/components/BoardSection", () => ({ BoardSection: () => null }));
 vi.mock("@/components/MyGames", () => ({ MyGames: () => null }));
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // der Look hat eigene Tests (look-start.test.ts); hier gilt die bisherige Startseite
+vi.mock("@/app/app/turniere/neu/anzeige-font", () => ({ anzeige: { variable: "" } })); // next/font/local gibt es nur im Next-Build
 
 import manifest from "@/app/manifest";
 import Home from "@/app/page";

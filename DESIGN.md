@@ -389,3 +389,21 @@ Gemessen auf den Flächen des Rasengrüns (schlechteste Fläche zählt):
 - **Eingaben** sind Kacheln (Beschriftung klein oben, Wert groß), Auswahl immer als Karten; native Datums- und Zeitfelder nur auf Wunsch.
 - **Infotext** steht ohne Kasten (Symbol und ruhiger Text); nur Warnungen sind gerahmt.
 - **Logo:** `public/brand/socca-logo.jpeg` (vorhanden, nichts erfunden), 40 px mit Radius 10 px, `alt="Socaz"`, daneben das Wort SOCAZ.
+
+### Standard-Gerüst im Look (Paket 1 Fundament, hinter dem Schalter `look_start_enabled`)
+
+Gilt nur für Seiten in der Look-Hülle (`src/components/look/Look.tsx`); Standard AUS, dann bleibt jede Seite Zeichen für Zeichen wie bisher.
+
+- **Nur dunkel.** Die Haut setzt am `body` die dunklen Werte von `:root` (`src/app/globals.css`) und `color-scheme: dark`, auch bei heller Systemeinstellung. Hell bleibt auf allen anderen Seiten wie es ist.
+- **Ohne Änderung der gemeinsamen Dateien.** `Header`, `BottomNav`, `Footer`, `UserMenu`, `globals.css` und `layout.tsx` bleiben unverändert: ihre Klassen (`bg-bg`, `text-muted`, `btn`, `card` …) lesen die Variablen, also färben sie sich über den Marker `data-look` selbst um. Der Test `tests/unit/look-fundament.test.ts` hält die Werte der Haut gleich den dunklen Werten in `globals.css` und deckt jede Farbe ab, die die helle Systemeinstellung überschreibt.
+- **Marker mit Ende-Zeichen.** Next hält die vorherige Seite versteckt im Dokument; die Hülle setzt beim Verlassen `data-look-ende`, das CSS wirkt nur ohne dieses Zeichen. Rückfall ohne `:has()`: `data-look-an` am `body`.
+- **Hintergrund:** wie die Musterseite (Rasenverlauf, Mähstreifen, Flutlicht von oben), eine feste Ebene, keine Animation, kein Spielfeld-Bild.
+- **Schrift:** Barlow Condensed 700/800 (selbst gehostet, OFL, `next/font/local`) nur in der Hülle, für Zahlen und Überschriften (`.lk-anzeige`); Text bleibt in der App-Schrift.
+- **Kontrast gemessen** (Test): Tinte ab 7:1 auf Grund und Flächen, gedämpfte Schrift ab 4,5:1, Schrift auf Orange ab 4,5:1, Rand der Bedienelemente und Fokus ab 3:1, Status-Farben ab 4,5:1.
+
+### Startseite im Look (Paket 2, hinter dem Schalter `look_start_enabled`)
+
+- **Hero ohne Foto:** Rasen per CSS (senkrechte Mähstreifen, Flutlicht von oben, dunkler Verlauf), Logo, Titel in Barlow Condensed (zweite Zeile in `accent-text`), ein Satz, **eine** Hauptaktion (`lk-btn-haupt`: Gäste „Jetzt starten“, Angemeldete „Weiter zu Meine Spiele“, Turnier-Betrieb „Zu den Turnieren“); alle anderen Wege sind ruhig (`lk-btn-leise`). Keine Linien unter dem Text.
+- **Karten:** Verlauf, Lichtrand oben, weicher Schatten (`lk-karte`); Spielarten als drei Karten mit ruhigen Wegen, vier Schritte als nummerierte Karten (Zahl in Barlow auf Orange), Zähler als drei Karten, Meine Turniere (bis zu zwei laufende oder kommende) als oberste Karte vor dem Kopf, orange umrandet, mit Zustandswort; unter den Knöpfen im Kopf eine ruhige Zeile für Teams, die es schon gibt (Einladungslink).
+- **Bewegung** nur bei `prefers-reduced-motion: no-preference` und nur als Übergang von `transform` und Farben; Hover nur mit Zeiger.
+- Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite (Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS).
