@@ -92,7 +92,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         // Betreiber-Einladungen einlösen (011 M1): nur Google mit verifizierter E-Mail, nie der Dev-Login; ein Fehler hier darf die Anmeldung nicht verhindern
         try {
-          await redeemVenueInvites({ userId: user.id, email: user.email, provider: "google", emailVerified: profile.email_verified === true });
+          const eingeloest = await redeemVenueInvites({ userId: user.id, email: user.email, provider: "google", emailVerified: profile.email_verified === true });
+          // Vertrag 011 AC-18: wer gerade einen Hallenzugang bekommen hat, landet direkt auf "Meine Halle" (ein neues Konto geht über das Willkommen und kommt dann dorthin)
+          if (eingeloest > 0) return "/halle";
         } catch (e) {
           console.error("Einlösen der Betreiber-Einladung fehlgeschlagen", fehlerZeile(e));
         }

@@ -44,7 +44,8 @@ export async function venueHasActiveAccessBefore(venueId: string, before: Date |
 
 /** Die Konten mit aktivem Zugang zu dieser Halle (Mitteilungen an die Halle, 012 M5-7b); dieselbe Bedingung wie hasVenueAccess. */
 export async function venueAccessHolderIds(venueId: string, exec: Reader = db): Promise<string[]> {
-  const rows = await exec.select({ userId: venueAccess.userId }).from(venueAccess).innerJoin(users, eq(users.id, venueAccess.userId)).where(and(eq(venueAccess.venueId, venueId), activeAccessWhere()));
+  const rows = await exec.select({ userId: venueAccess.userId }).from(venueAccess).innerJoin(users, eq(users.id, venueAccess.userId)).where(and(eq(venueAccess.venueId, venueId), activeAccessWhere()))
+    .orderBy(asc(venueAccess.assignedAt), asc(venueAccess.id));
   return rows.map((r) => r.userId).filter((x): x is string => Boolean(x));
 }
 
@@ -81,12 +82,14 @@ export async function isVenueManager(userId: string, exec: Reader = db): Promise
   return (await venueIdsOf(userId, exec)).length > 0;
 }
 
-/** Halle → Konto mit Zugang (für die Hallenanfrage: Halle mit Zugang muss antworten, ohne Zugang bleibt sie „unmanaged“). */
-export async function accessHolders(exec: Reader = db): Promise<Map<string, string>> {
+/** Halle → ALLE Konten mit aktivem Zugang (Vertrag 011 v4: persönliche Zugänge je Mitarbeiter; für die Hallenanfrage: Halle mit Zugang muss antworten, ohne Zugang bleibt sie „unmanaged“, die Mitteilung geht an alle). */
+export async function accessHolders(exec: Reader = db): Promise<Map<string, string[]>> {
   const rows = await exec
     .select({ venueId: venueAccess.venueId, userId: venueAccess.userId })
     .from(venueAccess)
     .innerJoin(users, eq(users.id, venueAccess.userId))
     .where(activeAccessWhere());
-  return new Map(rows.filter((r) => r.userId).map((r) => [r.venueId, r.userId!]));
+  const map = new Map<string, string[]>();
+  for (const r of rows) if (r.userId) map.set(r.venueId, [...(map.get(r.venueId) ?? []), r.userId]);
+  return map;
 }

@@ -109,7 +109,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
             <p className="text-sm" role="status" data-testid="cancel-requested">Die Absage ist angefordert, die Erstattungen laufen. Das Spiel gilt als abgesagt, sobald alle Erstattungen durch sind.</p>
           ) : (
             <>
-              <p className="text-sm text-muted">Nur Admin 1. Alle Abbuchungen dieses Spiels gehen auf die Karten zurück, die Stripe-Gebühr bleibt bei Soccaz. Ein Captain kann nach der ersten Abbuchung nicht mehr absagen.</p>
+              <p className="text-sm text-muted">Nur Admin 1. Alle Abbuchungen dieses Spiels gehen auf die Karten zurück, die Stripe-Gebühr bleibt bei Socaz. Ein Captain kann nach der ersten Abbuchung nicht mehr absagen.</p>
               <CancelWithRefund amounts={players.map((p) => p.cardRefundableCents).filter((c) => c > 0)} cancelAction={cancelWithRefundAction.bind(null, id)} />
             </>
           )}

@@ -47,7 +47,7 @@ export default async function KalenderPage() {
               ) : (
                 <p className="text-sm text-muted">Nur in diesen Zeiten kann die Halle gewählt werden. Ein Tag ohne Haken ist geschlossen. „Bis 00:00“ heißt bis Mitternacht. Ohne jeden Haken gilt wieder „Zeiten auf Anfrage“.</p>
               )}
-              <p className="text-sm text-muted">Für Buchungen außerhalb von Soccaz gelten nur eingetragene Sperrzeiten. Bereits bestätigte Buchungen bleiben gültig, wenn du die Zeiten änderst.</p>
+              <p className="text-sm text-muted">Für Buchungen außerhalb von Socaz gelten nur eingetragene Sperrzeiten. Bereits bestätigte Buchungen bleiben gültig, wenn du die Zeiten änderst.</p>
               <OeffnungszeitenForm action={saveOpeningHoursAction.bind(null, h.id)} tage={tage} uid={h.id} />
             </div>
             <div className="card space-y-4">

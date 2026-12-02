@@ -1,0 +1,3 @@
+DROP INDEX "venue_access_one_open_per_venue";--> statement-breakpoint
+CREATE UNIQUE INDEX "venue_access_one_open_per_venue_user" ON "venue_access" USING btree ("venue_id","user_id") WHERE "venue_access"."status" <> 'revoked' and "venue_access"."user_id" is not null;--> statement-breakpoint
+CREATE UNIQUE INDEX "venue_access_one_invite_per_venue_email" ON "venue_access" USING btree ("venue_id",lower("invited_email")) WHERE "venue_access"."status" = 'invited';

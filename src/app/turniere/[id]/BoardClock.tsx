@@ -13,7 +13,7 @@ const mmss = (ms: number) => {
   return s >= 3600 ? `${Math.floor(s / 3600)}:${pad(Math.floor((s % 3600) / 60))}:${pad(s % 60)}` : `${pad(Math.floor(s / 60))}:${pad(s % 60)}`;
 };
 
-function Games({ games }: { games: ClockGame[] }) {
+function Games({ games, spielQuery = "" }: { games: ClockGame[]; spielQuery?: string }) {
   return (
     <ul className="space-y-0.5 text-left text-xs">
       {games.map((g) => (
@@ -21,7 +21,7 @@ function Games({ games }: { games: ClockGame[] }) {
           <span className="shrink-0 text-muted">Platz {g.court}</span>
           <span className="truncate">
             {g.fun ? "Spaßspiel: " : ""}
-            {g.nameA && g.nameB ? (g.matchId ? <Link href={`/spiele/${g.matchId}`} className="text-accent-fg underline">{g.nameA} – {g.nameB}</Link> : `${g.nameA} – ${g.nameB}`) : "Verlierer der Halbfinals"}
+            {g.nameA && g.nameB ? (g.matchId ? <Link href={`/spiele/${g.matchId}${spielQuery}`} className="text-accent-fg underline">{g.nameA} – {g.nameB}</Link> : `${g.nameA} – ${g.nameB}`) : "Verlierer der Halbfinals"}
           </span>
         </li>
       ))}
@@ -33,7 +33,7 @@ function Games({ games }: { games: ClockGame[] }) {
  * Anzeige über dem Finale, folgt dem Zeitplan: Countdown bis zum ersten Anstoß, dann pro Spielblock die Spielzeit mit
  * "Läuft gerade", in der Pause der Countdown bis zum nächsten Anstoß, am Ende "Turnier beendet".
  */
-export function BoardClock({ blocks, slotMinutes, gapMinutes }: { blocks: ClockBlock[]; slotMinutes: number; gapMinutes: number }) {
+export function BoardClock({ blocks, slotMinutes, gapMinutes, spielQuery = "" }: { blocks: ClockBlock[]; slotMinutes: number; gapMinutes: number; spielQuery?: string }) {
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
     const update = () => setNow(Date.now());
@@ -62,7 +62,7 @@ export function BoardClock({ blocks, slotMinutes, gapMinutes }: { blocks: ClockB
         ) : (
           <p className="text-sm">{live.games.some((g) => g.fun) ? "Finale beendet. Das Spaßspiel läuft ohne Wertung." : "Letzter Block beendet."}</p>
         )}
-        <Games games={live.games} />
+        <Games games={live.games} spielQuery={spielQuery} />
       </div>
     );
   }
@@ -81,7 +81,7 @@ export function BoardClock({ blocks, slotMinutes, gapMinutes }: { blocks: ClockB
         <div className="mx-auto h-1.5 overflow-hidden rounded-full bg-white/10" aria-hidden>
           <div className="h-full bg-accent" style={{ width: `${pct}%` }} />
         </div>
-        <Games games={live.games} />
+        <Games games={live.games} spielQuery={spielQuery} />
       </div>
     );
   }
@@ -94,7 +94,7 @@ export function BoardClock({ blocks, slotMinutes, gapMinutes }: { blocks: ClockB
           {first && upcoming.start - now > 86_400_000 ? `${Math.floor((upcoming.start - now) / 86_400_000)} T ${mmss((upcoming.start - now) % 86_400_000)}` : mmss(upcoming.start - now)}
         </p>
         <p className="text-xs text-muted">Als Nächstes: {upcoming.label}</p>
-        <Games games={upcoming.games} />
+        <Games games={upcoming.games} spielQuery={spielQuery} />
       </div>
     );
   }

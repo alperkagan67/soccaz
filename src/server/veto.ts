@@ -44,7 +44,7 @@ export async function startHallCheck(tx: Tx, match: MatchRow, city: string, now:
   // Frist = min(12 h, Anstoß − 1 h), nie nach dem Anstoß (Entscheid t2q P9). null = Vorlauf höchstens 1 Stunde: kein Antwortfenster, Hallen MIT Zugang bekommen keine Anfrage und fallen aus dem Pool (P11),
   // Hallen ohne Zugang bleiben (unmanaged); bleibt kein Kandidat, gilt der Weg „keine Halle frei, neuer Termin“.
   const replyDeadline = hallReplyDeadline(match.startsAt, now);
-  const holders = replyDeadline ? holdersAll : new Map<string, string>();
+  const holders = replyDeadline ? holdersAll : new Map<string, string[]>();
   const vorPool = buildPool(rows as PoolVenue[], city).filter((v) => replyDeadline || !holdersAll.has(v.id));
   // Hallen-Kalender (011 AC-12): geschlossene, gesperrte und zu diesem Termin belegte Hallen kommen nicht in die Auswahl; Hallen ohne Oeffnungszeiten ("Zeiten auf Anfrage") bleiben.
   // Hallenzeilen in fester Reihenfolge sperren (wie addClosure/assertHalleFrei): eine gleichzeitig eingetragene Sperrzeit und diese Pruefung ueberholen sich nicht
@@ -57,7 +57,7 @@ export async function startHallCheck(tx: Tx, match: MatchRow, city: string, now:
   }
   await tx.update(matches).set({ vetoStatus: "halls", vetoTurnTeamId: null, vetoTurnDeadline: replyDeadline }).where(eq(matches.id, match.id));
   const when = match.startsAt.toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
-  const managers = new Set(rows.filter((r) => pool.some((p) => p.id === r.id) && holders.has(r.id)).map((r) => holders.get(r.id)!));
+  const managers = new Set(rows.filter((r) => pool.some((p) => p.id === r.id) && holders.has(r.id)).flatMap((r) => holders.get(r.id)!)); // jeder aktive Zugang der Halle
   await notifyUsers([...managers], { type: "hall.request", title: "Neue Spielanfrage für deine Halle", body: `${when} Uhr, ${match.durationMin} Minuten. Bitte bestätige, ob die Halle frei ist.`, url: "/halle" }, tx);
   await settleHallCheck(tx, (await tx.select().from(matches).where(eq(matches.id, match.id)))[0], now);
 }

@@ -120,6 +120,7 @@ const OFFEN: Record<string, string> = {
   "src/server/turnier-assistent-actions.ts": "Turniere: Abschluss des Assistenten, ruft createTournamentAction",
   "src/server/tournament-confirm-actions.ts": "Turnier-Zusage der Halle (Turnier-Weg), Berechtigung im Dienst",
   "src/server/venue-calendar-actions.ts": "Öffnungs- und Sperrzeiten der Halle (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
+  "src/server/venue-staff-actions.ts": "Mitarbeiter der Halle einladen und entfernen (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
 };
 
 describe("alle 'use server'-Dateien sind klassifiziert (neue Datei = rot)", () => {

@@ -39,9 +39,12 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">Meine Halle</h1>
-      <p className="text-sm">
+      <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <Link href="/halle/kalender" className="underline" data-testid="kalender-link">
           Öffnungszeiten und Sperrzeiten
+        </Link>
+        <Link href="/halle/mitarbeiter" className="underline" data-testid="mitarbeiter-link">
+          Mitarbeiter
         </Link>
       </p>
       {ohneZeiten.length > 0 && (
