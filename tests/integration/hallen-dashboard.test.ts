@@ -62,11 +62,12 @@ describe("Schema und Einladung (M1-B)", () => {
     expect(await openRows(v.id)).toMatchObject([{ status: "invited", invitedEmail: "mixed.case@test.local", userId: null }]); // klein und getrimmt, keine Punkt-Normalisierung
   });
 
-  it("genau ein offener oder aktiver Zugang je Halle (Datenbank), Historie bleibt; CHECKs", async () => {
+  it("je Halle ein offener Zugang je Konto und eine offene Einladung je Adresse (Datenbank, v4), Historie bleibt; CHECKs", async () => {
     const owner = await getOwner();
     const v = await venue();
     await inviteVenueManager(owner.id, v.id, "a1@test.local", reason);
-    await expect(db.insert(venueAccess).values({ venueId: v.id, invitedEmail: "zweite@test.local", status: "invited" })).rejects.toThrow(); // partieller Unique
+    await expect(db.insert(venueAccess).values({ venueId: v.id, invitedEmail: "A1@Test.local", status: "invited" })).rejects.toThrow(); // dieselbe Adresse (Groß-/Kleinschreibung egal): partieller Unique
+    await expect(db.insert(venueAccess).values({ venueId: v.id, invitedEmail: "zweite@test.local", status: "invited" })).resolves.toBeDefined(); // eine andere Person derselben Halle ist erlaubt (Vertrag 011 v4)
     await expect(db.insert(venueAccess).values({ venueId: v.id, invitedEmail: null, status: "revoked" })).resolves.toBeDefined(); // widerrufene Zeilen sind beliebig viele
     const w = await venue();
     await expect(db.insert(venueAccess).values({ venueId: w.id, status: "invited", invitedEmail: null })).rejects.toThrow(); // invited braucht E-Mail
@@ -75,17 +76,17 @@ describe("Schema und Einladung (M1-B)", () => {
     await expect(db.insert(venueAccess).values({ venueId: w.id, status: "active", userId: null })).rejects.toThrow(); // active braucht ein Konto
   });
 
-  it("zweite Einladung entzieht den alten Zugang sofort und ersetzt ihn; Protokoll nur mit IDs und Grund, nie mit der Adresse", async () => {
+  it("zweite Einladung FÜGT HINZU (v4): der erste Zugang bleibt aktiv; Protokoll nur mit IDs und Grund, nie mit der Adresse", async () => {
     const owner = await getOwner();
     const v = await venue();
     const m = await activeManager(owner, v, "r2");
     expect(await hasVenueAccess(v.id, m.id)).toBe(true);
     const second = await inviteVenueManager(owner.id, v.id, "neu@test.local", "Wechsel");
-    expect(await hasVenueAccess(v.id, m.id)).toBe(false);
+    expect(await hasVenueAccess(v.id, m.id)).toBe(true); // nichts wird ersetzt
     const rows = await accessRows(v.id);
-    expect(rows.filter((r) => r.status === "revoked")).toHaveLength(1);
-    expect(rows.find((r) => r.status === "revoked")).toMatchObject({ userId: m.id, invitedEmail: null }); // E-Mail geleert, Konto bleibt als Historie
-    expect((await db.select({ m: venues.managerUserId }).from(venues).where(eq(venues.id, v.id)))[0].m).toBeNull(); // Rückfall-Spalte mitgeschrieben
+    expect(rows.filter((r) => r.status === "revoked")).toHaveLength(0);
+    expect(rows.map((r) => r.status).sort()).toEqual(["active", "invited"]);
+    expect((await db.select({ m: venues.managerUserId }).from(venues).where(eq(venues.id, v.id)))[0].m).toBe(m.id); // Altfeld bleibt die erste Person
     const log = await db.select().from(auditLog).where(and(eq(auditLog.entity, "venue"), eq(auditLog.entityId, v.id)));
     expect(JSON.stringify(log.map((l) => l.after))).not.toMatch(/@test\.local/);
     expect(log.some((l) => l.action === "venue.access.invite" && JSON.stringify(l.after).includes(second.accessId))).toBe(true);
@@ -187,7 +188,7 @@ describe("Einlösen beim Login (M1-C, M1-D, M1-H, M1-I)", () => {
     if (open[0].status === "active") expect(await hasVenueAccess(v.id, m.id)).toBe(false); // höchstens eingelöst, aber nie wirksam
   });
 
-  it("Einladung läuft nach 14 Tagen ab (P6) und blockiert die Halle nicht: neue Einladung ersetzt sie", async () => {
+  it("Einladung läuft nach 14 Tagen ab (P6) und blockiert die Halle nicht: eine neue Einladung derselben Adresse ist möglich", async () => {
     const owner = await getOwner();
     const v = await venue();
     const m = await makeUser("e2");

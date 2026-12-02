@@ -14,7 +14,7 @@ import { DomainError } from "./teams";
 import { addPriceRule, createVenue, listVenues, setVenueManager, setVenueVerified, updateVenue } from "./venues";
 import { setCardSwitch } from "./payment-switch";
 import { assertSpielOffen } from "./turnier-only";
-import { revokeVenueAccess } from "./venue-access";
+import { revokeVenueAccess, revokeVenueAccessEntry } from "./venue-access";
 import { approveVenue, rejectVenue } from "./venue-approval";
 
 type Permission = Parameters<typeof requirePermission>[0];
@@ -168,6 +168,13 @@ export async function rejectVenueAction(venueId: string, reason: string): Promis
 export async function revokeVenueAccessAction(venueId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
   return guarded("owner", "/admin/hallen", async (actor) => {
     await revokeVenueAccess(actor, venueId, String(fd.get("reason") ?? ""));
+  });
+}
+
+/** EINEN Zugang oder eine offene Einladung einer Halle entziehen (mehrere Zugänge je Halle, Vertrag 011 v4): nur Admin 1, Grund Pflicht, wirkt sofort; die übrigen Zugänge bleiben. */
+export async function revokeVenueAccessEntryAction(venueId: string, accessId: string, _prev: ActionState, fd: FormData): Promise<ActionState> {
+  return guarded("owner", "/admin/hallen", async (actor) => {
+    await revokeVenueAccessEntry(actor, venueId, accessId, String(fd.get("reason") ?? ""));
   });
 }
 
