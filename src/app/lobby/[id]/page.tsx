@@ -49,6 +49,8 @@ import { SchedulingPanel } from "./SchedulingPanel";
 import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
+import { lookAn } from "@/server/look-schalter";
+import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
 import { AbsageNachAbbuchung } from "./AbsageNachAbbuchung";
 import { isOwner } from "@/lib/roles";
 import { CoverButton, CoverCoveringCard, ReleaseCover } from "./CoverShare";
@@ -232,6 +234,14 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
   });
 
+  const imLook = await lookAn();
+  // Begriffsverzeichnis 7.1: Kurzsatz einmal am Ort der ersten Begegnung, einklappbar (eine Quelle für beide Darstellungen)
+  const erklaerung = (
+    <details className="text-sm text-muted" data-testid="lobby-erklaerung">
+      <summary className="inline-flex min-h-11 cursor-pointer items-center underline">Was ist das?</summary>
+      <p className="pb-2">Die Lobby ist die Seite eures Spiels: Hier klärt ihr Uhrzeit und Halle und meldet euch bereit.</p>
+    </details>
+  );
   let inviteUrl: string | null = null;
   // Dieselbe Regel wie auf dem Server (canManageInvite): Team-Admin des Heim-Teams oder Plattform-Admin, nicht jeder Admin des Gast-Teams
   const inviteManager = Boolean(isPrivate && user && (v.platformAdmin || v.adminOf.includes(match.homeId)));
@@ -246,17 +256,31 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
+      {imLook ? (
+        <>
+          <LobbyKopf
+            nummer={`${isPrivate ? "Privatspiel" : "Spiel"} #${match.number} · ${isPrivate ? "nicht öffentlich, nur per Einladungslink" : "Lobby"}`}
+            live={<LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />}
+            erklaerung={erklaerung}
+            heim={match.homeName}
+            gast={match.awayName}
+            meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}</>}
+            status={status.label}
+            statusTon={STATUS_TON_LOBBY[match.status] ?? "info"}
+            chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
+          />
+          <LobbyStand aktion={stand.aktion ?? null} text={stand.zeile} anmeldenHref={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} spielHref={`/spiele/${match.id}`} uebersichtHref={zurUebersicht ? `/lobby/${match.id}/uebersicht` : undefined} />
+        </>
+      ) : (
+        <>
       <header className="space-y-1">
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted" data-testid="game-number">{isPrivate ? "Privatspiel" : "Spiel"} #{match.number} · {isPrivate ? "nicht öffentlich, nur per Einladungslink" : "Lobby"}</p>
           <LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />
         </div>
         {/* Begriffsverzeichnis 7.1: Kurzsatz einmal am Ort der ersten Begegnung, einklappbar */}
-        <details className="text-sm text-muted" data-testid="lobby-erklaerung">
-          <summary className="inline-flex min-h-11 cursor-pointer items-center underline">Was ist das?</summary>
-          <p className="pb-2">Die Lobby ist die Seite eures Spiels: Hier klärt ihr Uhrzeit und Halle und meldet euch bereit.</p>
-        </details>
+        {erklaerung}
         <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-bold sm:text-3xl" aria-label={`${match.homeName} gegen ${match.awayName}`}>
           <span>{match.homeName}</span>
           <span className="rounded-md bg-accent px-2 py-0.5 font-heading text-lg font-extrabold text-accent-ink" aria-hidden>VS.</span>
@@ -280,6 +304,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
+        </>
+      )}
 
       {lobbyPause({ paymentsOn: payments.enabled, cardSwitchOn, deadlineModel: isDeadlineModel(match), hasLegacyMoney: participants.some((p) => p.paidCents > 0), priceCents: payments.priceCents, active }) && (
         <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">

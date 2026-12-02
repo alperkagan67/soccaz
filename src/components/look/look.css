@@ -630,3 +630,13 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look p a.underline:not(.min-h-11), .look li a.underline:not(.min-h-11) { display: inline; min-height: 0; padding-block: 0.5rem; }
 .look [data-lesetext] mark { white-space: normal; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-block: 0.0625rem; background: rgba(255, 255, 255, 0.06); border: 1px dashed var(--control-line); color: var(--muted) !important; border-radius: 6px; padding-inline: 0.25rem; }
 .look [data-lesetext] [role="note"] { font-size: 0.875rem; line-height: 1.55; color: var(--muted) !important; }
+/* Paket L3: Lobby im Look: Kopf mit Titel und VS-Plakette, Panels als ruhige Karten, genau eine gefüllte Primärfläche (die Hauptaktion in „Dein Stand“; Knöpfe der Panels als Umriss), Kleintexte lesbar */
+.look .lk-lobby-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; font-size: clamp(1.75rem, 7vw, 2.75rem); line-height: 1.05; }
+.look .lk-vs { padding: 0.125rem 0.625rem; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 1.125rem; font-weight: 800; }
+.look .lk-lobby-meta { color: var(--ink); }
+.look [data-lobbyseite]:has(.lk-btn-haupt) .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; } /* steht die Hauptaktion in „Dein Stand“, sind die Knöpfe der Panels Umriss; sonst bleibt die eine Hauptaktion des Panels gefüllt (wie bisher) */
+.look [data-lobbyseite] .text-xs, .look [data-lobbyseite] .text-sm { font-size: 0.875rem; }
+.look [data-lobbyseite] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-lobbyseite] .card { padding: 1rem; }
+/* Befund L3 (Kontrast 4,43 bis 4,48:1 beim Info-Zustand): Text und Symbol in der Textfarbe, Rand und Grund bleiben die Info-Farbe */
+.look .lk-status[data-status="info"] { color: var(--ink); font-weight: 700; background: rgba(255, 255, 255, 0.1); }

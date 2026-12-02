@@ -402,6 +402,34 @@ test("Angemeldeter Captain (390 und 1440 px): die /app-Unterseiten (Benachrichti
   } finally {
     await setPlatformSetting("look_start_enabled", true);
   }
+test("Lobby im Look (L3): Kopf mit Titel, Status und Stand, genau eine Hauptaktion, Panels darunter unverändert; Gast und Captain, 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const gast = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await gast.goto(`/lobby/${matchId}`);
+    await expect(gast.getByTestId("lobby-kopf")).toBeVisible({ timeout: 60_000 });
+    await imLook(gast, `Lobby Gast ${breite}`);
+    await expect(gast.getByRole("heading", { level: 1 })).toHaveAttribute("aria-label", /gegen/);
+    await expect(gast.getByTestId("match-status")).toBeVisible();
+    await expect(gast.getByTestId("lobby-stand")).toBeVisible();
+    expect(await gast.locator("[data-testid='lobby-stand'] .lk-btn-haupt").count(), "Gast: höchstens eine Hauptaktion in Dein Stand").toBeLessThanOrEqual(1);
+    expect(await gast.locator("main .lk-btn-haupt:visible").count(), "genau eine Hauptaktion auf der Seite").toBeLessThanOrEqual(1);
+    await kontrastMessen(gast, "lobby-gast", breite, gemessen);
+    await bild(gast, "lobby-gast-l3", breite);
+  }
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(page, captainA, "Spieler lkseia");
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+  await page.goto(`/lobby/${matchId}`);
+  await expect(page.getByTestId("lobby-kopf")).toBeVisible({ timeout: 60_000 });
+  await imLook(page, "Lobby Captain");
+  expect(await page.locator("main .lk-btn-haupt:visible").count(), "Captain: höchstens eine Hauptaktion").toBeLessThanOrEqual(1);
+  const klein = await page.locator("main summary, main button, main a.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
+  expect(klein, "Lobby: Tippflächen mindestens 44 px").toEqual([]);
+  await kontrastMessen(page, "lobby-captain", 390, gemessen);
+  await axeMelden(page, test.info(), "look-seiten-lobby-captain-l3");
+  await bild(page, "lobby-captain-l3", 390);
+  kontrastAuswerten(gemessen, "Lobby");
 });
 
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
