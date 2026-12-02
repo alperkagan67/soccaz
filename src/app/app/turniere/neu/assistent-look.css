@@ -320,7 +320,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-tag-monat { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
 
 /* Schnellwahl (Uhrzeiten) */
-.ak-schnell { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.ak-schnell { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; margin-bottom: 0.75rem; }
 .ak-pille {
   position: relative; display: inline-flex; min-height: 2.75rem; min-width: 4.5rem; cursor: pointer; align-items: center; justify-content: center; border: 1.5px solid var(--control-line); border-radius: 999px;
   padding: 0 1rem; background: rgba(255, 255, 255, 0.04); font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; transition: transform 140ms var(--ak-ease), border-color 140ms var(--ak-ease), background-color 140ms var(--ak-ease);
