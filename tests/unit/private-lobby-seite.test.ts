@@ -14,8 +14,8 @@ describe("Lobby-Seite im Privatspiel", () => {
     expect(page).toContain("planning || (isPrivate && match.schedulingOpen) ? 2 :");
     expect(page).toContain('{!isPrivate && <button className="btn btn-ghost w-full" disabled>Bereit machen</button>}');
   });
-  it("Texte der Ablaufleiste: eine Zeile für die Halle, kein Bannen", () => {
-    expect(page).toContain('isPrivate ? "Die Halle muss zusagen." : "Die Captains bannen abwechselnd Hallen."');
+  it("Texte der Ablaufleiste: eine Zeile für die Halle, kein Streichen", () => {
+    expect(page).toContain('isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen."');
     expect(page).toContain("Wartet auf die Zusage der Halle");
     expect(page).toContain("Nicht zugesagt: Halle oder Termin neu wählen");
   });

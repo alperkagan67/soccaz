@@ -110,7 +110,7 @@ export async function settleHallCheck(tx: Tx, match: MatchRow, now: Date): Promi
   }
   const first = randomInt(2) === 0 ? match.homeTeamId : match.awayTeamId; // Münzwurf
   await tx.update(matches).set({ vetoStatus: "running", vetoTurnTeamId: first, vetoTurnDeadline: new Date(now.getTime() + VETO_TURN_MS) }).where(eq(matches.id, match.id));
-  await notifyTurn(tx, match.id, first, "Die Hallen haben bestätigt. Münzwurf: Dein Team beginnt. Banne Hallen, die dein Team nicht spielen will.");
+  await notifyTurn(tx, match.id, first, "Die Hallen haben bestätigt. Münzwurf: Dein Team beginnt. Streiche Hallen, die dein Team nicht spielen will.");
 }
 
 /** Privatspiel (Vertrag 011 AC-16): Die gewählte Halle hat nicht zugesagt. Der Veranstalter ändert Halle oder Termin (eigener Weg, kein Abstimmen); bis dahin ist Zahlen und Bereit gesperrt (schedulingOpen). Bereit nur zurück, wenn kein Geld gebunden ist. */
@@ -225,13 +225,13 @@ export async function getHallCheck(matchId: string, status: string) {
 }
 
 async function notifyTurn(tx: Tx, matchId: string, teamId: string, text: string) {
-  await notifyUsers(await teamAdminIds(tx, teamId), { type: "veto.turn", title: "Du bist beim Hallen-Veto dran", body: text, url: `/lobby/${matchId}` }, tx);
+  await notifyUsers(await teamAdminIds(tx, teamId), { type: "veto.turn", title: "Du bist bei der Hallenwahl dran", body: text, url: `/lobby/${matchId}` }, tx);
 }
 
 async function lockRunning(tx: Tx, matchId: string): Promise<MatchRow> {
   const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
   if (!m) throw new DomainError("Spiel nicht gefunden.");
-  if (m.vetoStatus !== "running" || m.status !== "lobby") throw new DomainError("Das Hallen-Veto läuft nicht.");
+  if (m.vetoStatus !== "running" || m.status !== "lobby") throw new DomainError("Die Hallenwahl läuft nicht.");
   return m;
 }
 
@@ -240,7 +240,7 @@ async function applyBan(tx: Tx, match: MatchRow, teamId: string, venueId: string
   const halls = await tx.select().from(matchVetoHalls).where(eq(matchVetoHalls.matchId, match.id));
   const hall = halls.find((h) => h.venueId === venueId);
   if (!hall) throw new DomainError("Diese Halle steht nicht zur Wahl.");
-  if (hall.bannedByTeam) throw new DomainError("Diese Halle ist schon gebannt.");
+  if (hall.bannedByTeam) throw new DomainError("Diese Halle ist schon gestrichen.");
   const banned = halls.filter((h) => h.bannedByTeam).length;
   await tx.update(matchVetoHalls).set({ bannedByTeam: teamId, bannedAuto: auto, banOrder: banned + 1 }).where(and(eq(matchVetoHalls.matchId, match.id), eq(matchVetoHalls.venueId, venueId)));
 
@@ -251,7 +251,7 @@ async function applyBan(tx: Tx, match: MatchRow, teamId: string, venueId: string
   }
   const next = teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId;
   await tx.update(matches).set({ vetoTurnTeamId: next, vetoTurnDeadline: new Date(now.getTime() + VETO_TURN_MS) }).where(eq(matches.id, match.id));
-  await notifyTurn(tx, match.id, next, `${await teamName(tx, teamId)} hat eine Halle gebannt${auto ? " (automatisch, Zeit abgelaufen)" : ""}. Jetzt ist dein Team dran.`);
+  await notifyTurn(tx, match.id, next, `${await teamName(tx, teamId)} hat eine Halle gestrichen${auto ? " (automatisch, Zeit abgelaufen)" : ""}. Jetzt ist dein Team dran.`);
 }
 
 async function finishVeto(tx: Tx, match: MatchRow) {

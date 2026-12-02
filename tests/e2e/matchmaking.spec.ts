@@ -123,14 +123,14 @@ test("Matchmaking: Warteschlange, Gegner mit Kader sehen, erst Termin gemeinsam 
   await mine.getByRole("button", { name: "Dafür stimmen" }).click();
   await expect.poll(async () => (await query<{ scheduling_open: boolean }>("select scheduling_open from matches where id = $1", [matchId]))[0]?.scheduling_open).toBe(false);
 
-  // Jetzt das Hallen-Veto (Hallen ohne Betreiber-Konto bleiben im Rennen); nur wer dran ist, sieht Bannen-Knöpfe
+  // Jetzt die Hallenwahl (Hallen ohne Betreiber-Konto bleiben im Rennen); nur wer dran ist, sieht die Knöpfe „Halle streichen“
   await b.reload();
   await expect(b.getByTestId("scheduling")).toHaveCount(0);
   await expect(b.getByTestId("veto")).toBeVisible();
   await expect(b.getByTestId("steps")).toHaveAttribute("data-step", "2");
   expect(await b.getByTestId("hall").count()).toBeGreaterThanOrEqual(2);
-  await expect(b.getByTestId("lobby-stand-text")).toContainText(/Halle bannen|beim Bannen dran|Hallen werden angefragt/); // Veto-Phase: Schritt in Dein Stand
-  await expect(b.locator("main .btn-primary:visible")).toHaveCount(0); // Bannen ist je Halle ruhig
+  await expect(b.getByTestId("lobby-stand-text")).toContainText(/Halle streichen|beim Streichen dran|Hallen werden angefragt/); // Veto-Phase: Schritt in Dein Stand
+  await expect(b.locator("main .btn-primary:visible")).toHaveCount(0); // Streichen ist je Halle ruhig
   await expect(b.locator("main .card .card:visible")).toHaveCount(0);
   await expect(b.locator("main .card div.rounded-lg.border:visible")).toHaveCount(0);
   await expect(b.getByRole("button", { name: "Bereit machen" })).toBeDisabled(); // noch nicht aktiv
@@ -141,7 +141,7 @@ test("Matchmaking: Warteschlange, Gegner mit Kader sehen, erst Termin gemeinsam 
     for (const page of [a, b]) {
       await page.goto(lobbyUrl);
       await page.waitForLoadState("networkidle");
-      const ban = page.getByRole("button", { name: "Bannen" }).first();
+      const ban = page.getByRole("button", { name: "Halle streichen" }).first();
       if (await ban.isVisible().catch(() => false)) {
         const before = (await query("select 1 from match_veto_halls where match_id = $1 and banned_by_team is not null", [matchId])).length;
         await ban.click();

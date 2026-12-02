@@ -33,7 +33,7 @@ export function AcceptSearch({ entryId, teams, opponent, label, quiet = false }:
           className={`btn ${quiet ? "btn-ghost" : "btn-primary"} disabled:opacity-60`}
           disabled={pending || !fits}
           onClick={() => {
-            if (!window.confirm(`Gegen ${opponent.name} antreten? Ihr legt euch auf die Zeitfenster dieser Suche fest. Danach folgt das Hallen-Veto.`)) return;
+            if (!window.confirm(`Gegen ${opponent.name} antreten? Ihr legt euch auf die Zeitfenster dieser Suche fest. Danach folgt die Hallenwahl.`)) return;
             setError(undefined);
             start(async () => {
               const result = await acceptSearchAction(entryId, teamId); // bei Erfolg Weiterleitung in die Lobby

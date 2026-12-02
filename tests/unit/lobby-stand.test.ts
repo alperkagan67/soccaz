@@ -77,7 +77,7 @@ describe("lobbyStand: Privatspiel mit Halle (Vertrag 011 AC-16, AC-19)", () => {
   it("Anfrage läuft: 'Die Halle muss noch zusagen.', kein Veto-Wort, keine Aktion", () => {
     const z = lobbyStand({ ...basis, ...privat, planningPhase: "hallen" });
     expect(z).toEqual({ zeile: "Die Halle muss noch zusagen.", aktion: null });
-    expect(z.zeile).not.toMatch(/bann|Veto|Captains/i);
+    expect(z.zeile).not.toMatch(/bann|streich|Veto|Captains/i);
   });
   it("Halle hat nicht zugesagt: Veranstalter wird ins Feld unten geführt, andere Teilnehmer erfahren, wer wählt", () => {
     expect(lobbyStand({ ...basis, ...privat, planningPhase: null })).toEqual({ zeile: "Die Halle hat nicht zugesagt: Wähle im Feld unten Halle oder Termin neu.", aktion: null });
@@ -86,6 +86,6 @@ describe("lobbyStand: Privatspiel mit Halle (Vertrag 011 AC-16, AC-19)", () => {
     expect(z.zeile).not.toMatch(/Bereit machen kannst du danach|Captains wählen/);
   });
   it("Teamspiele unverändert", () => {
-    expect(lobbyStand({ ...basis, planning: true, isCaptain: true, planningPhase: "hallen" }).zeile).toBe("Die Hallen werden angefragt. Danach bannt ihr abwechselnd Hallen.");
+    expect(lobbyStand({ ...basis, planning: true, isCaptain: true, planningPhase: "hallen" }).zeile).toBe("Die Hallen werden angefragt. Danach streicht ihr abwechselnd Hallen.");
   });
 });

@@ -160,7 +160,7 @@ describe("Hallen-Veto", () => {
 
     await banHall(first.id, m.match.id, pool[0].venueId);
     await expect(banHall(first.id, m.match.id, pool[1].venueId)).rejects.toThrow(/nicht dran/); // jetzt der Gegner
-    await expect(banHall(second.id, m.match.id, pool[0].venueId)).rejects.toThrow(/schon gebannt/);
+    await expect(banHall(second.id, m.match.id, pool[0].venueId)).rejects.toThrow(/schon gestrichen/);
     const after1 = (await db.select().from(matches).where(eq(matches.id, m.match.id)))[0];
     expect(after1.vetoTurnTeamId).not.toBe(start.vetoTurnTeamId);
 
