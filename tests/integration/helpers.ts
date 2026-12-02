@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, like } from "drizzle-orm";
 import { Pool } from "pg";
 import { db } from "@/db";
 import { matchParticipants, matches, paymentProfiles, teamMembers, teams, users } from "@/db/schema";
@@ -41,6 +41,12 @@ export async function makeUser(tag = "u", role: "player" | "admin" | "owner" = "
     })
     .returning();
   return u;
+}
+
+/** Admin 1 für Tests: den vorhandenen Test-Owner wiederverwenden (es gibt höchstens einen je Datenbank), sonst anlegen. */
+export async function ownerUser(tag = "own") {
+  const [vorhanden] = await db.select().from(users).where(and(eq(users.isOwner, true), like(users.email, "%@test.local")));
+  return vorhanden ?? (await makeUser(tag, "owner"));
 }
 
 export async function makeTeam(adminId: string, name: string) {

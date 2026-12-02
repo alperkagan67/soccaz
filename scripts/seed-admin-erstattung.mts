@@ -5,7 +5,7 @@
 // die Schalter payments_enabled und card_payments_enabled an (die Erstattung läuft über den Zahlungsanbieter des Servers).
 // WICHTIG: Die Zahlungen sind erfundene Fake-Abbuchungen. Erstatten lässt sich nur mit dem Fake-Anbieter (Server mit PAYMENTS_FAKE=1 starten, nur im Testlauf, nie in Produktion).
 // Der Server startet mit TURNIER_ONLY=0 (sonst ist das Lobby-Spiel gesperrt); die Startsperre selbst wird hier nicht verändert. Es werden keine Schlüssel gelesen oder ausgegeben.
-// Jeder Lauf legt ein NEUES Spiel und zwei NEUE Turniere an (Konten bleiben dieselben, nichts wird gelöscht).
+// Jeder Lauf entfernt zuerst die eigenen Seed-Konten (erstattung-*@test.local) mit ihren Spielen und legt ein NEUES Spiel „Seed Rot gegen Seed Blau“ und zwei NEUE Turniere an; admin1@test.local bleibt.
 import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { randomUUID } from "node:crypto";
@@ -15,6 +15,9 @@ import { matchParticipants, matches, paymentCharges, paymentRefunds, users } fro
 import { ledgerEntries } from "../src/db/schema-finance";
 import { createPrivateGame } from "../src/server/privategame";
 import { setSetting } from "../src/server/settings";
+import pg from "pg";
+import { cleanupTestData } from "../tests/cleanup";
+import { teams } from "../src/db/schema";
 import { assertSeedAllowed } from "./lib/seed-guard";
 
 // Schutz wie bei den anderen Seed-Skripten: nur localhost:5433 mit soccav2 oder soccaz_w1 bis soccaz_w4, nie NODE_ENV=production, keine Query-Parameter.
@@ -46,6 +49,10 @@ try {
     console.error("In dieser Datenbank gibt es schon einen anderen Admin 1. Bitte eine eigene Datenbank (soccaz_w1 bis soccaz_w4) ohne Admin 1 verwenden. Es wurde nichts geändert.");
     process.exit(1);
   }
+  // Wiederholbar: vorher nur die EIGENEN Seed-Konten (E-Mail beginnt mit erstattung-, immer @test.local) samt ihren Spielen, Mannschaften und Turnieren entfernen; admin1@test.local bleibt
+  const aufraeumen = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+  await cleanupTestData(aufraeumen, "erstattung-");
+  await aufraeumen.end();
   const adminId = await konto(ADMIN, "Admin 1");
   await db.update(users).set({ role: "admin", isOwner: true }).where(eq(users.id, adminId));
   const spielerId = await konto(SPIELER, "Erstattung Spieler");
@@ -62,6 +69,8 @@ try {
     maxPlayers: 10,
     rentCents: 2 * ANTEIL,
   });
+  await db.update(teams).set({ name: "Seed Rot" }).where(eq(teams.id, match.homeTeamId));
+  await db.update(teams).set({ name: "Seed Blau" }).where(eq(teams.id, match.awayTeamId));
   const [vorhandenerPlatz] = await db.select({ userId: matchParticipants.userId }).from(matchParticipants).where(eq(matchParticipants.matchId, match.id));
   const platz1 = vorhandenerPlatz?.userId ?? spielerId;
   const zweiter = await konto("erstattung-spieler2@test.local", "Erstattung Spieler 2");

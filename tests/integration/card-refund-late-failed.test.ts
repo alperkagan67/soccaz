@@ -50,7 +50,7 @@ async function erstattet(n = 4, offen = false) {
   provider.setFee("*", 30);
   if (offen) for (const p of all) provider.setRefundOutcome(p.id, "pending");
   await runCharges(m.match.id);
-  const admin = await makeUser("lfadm", "admin");
+  const admin = owner;
   expect(await adminCancelMatch(admin.id, m.match.id, "Halle fällt aus")).toEqual({ state: offen ? "pending" : "cancelled" });
   const [row] = await db.select().from(paymentRefunds).where(eq(paymentRefunds.matchId, m.match.id));
   const [charge] = await db.select().from(paymentCharges).where(eq(paymentCharges.id, row.chargeId));
