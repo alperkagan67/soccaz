@@ -91,14 +91,12 @@ test("unter 16: Weiter bleibt im Schritt Alter mit klarem Text, das Konto besteh
   await expect(weiter).toBeEnabled({ timeout: 60_000 });
   await form.getByLabel(/^Stadt/).selectOption("Gelsenkirchen");
   await clickReady(weiter);
-  await form.getByLabel(/^Position/).selectOption("Angriff");
-  await clickReady(weiter);
-  await expect(form).toHaveAttribute("data-schritt", "3");
+  await expect(form).toHaveAttribute("data-schritt", "2"); // Alter (Paket 4c: direkt nach Du)
   await form.getByLabel("Geburtsdatum").fill(`${year}-06-01`);
   await expect(page.getByTestId("unter-16-hinweis")).toBeVisible(); // Hinweis schon VOR dem Weiter
   await clickReady(weiter);
   // der Stopp im Schritt Alter: kein Sprung weiter, klarer Text, kein Löschen
-  await expect(form).toHaveAttribute("data-schritt", "3");
+  await expect(form).toHaveAttribute("data-schritt", "2");
   await expect(page.getByTestId("error-birthDate")).toContainText("Socaz ist ab 16");
   expect(page.url()).not.toContain("unter-16");
   expect((await query("select 1 from users where email = $1", [`kid-${run}@test.local`])).length).toBe(1);

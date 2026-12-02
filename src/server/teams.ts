@@ -7,6 +7,7 @@ import { slugify } from "@/lib/slug";
 import { audit } from "./audit";
 import { userName } from "./names";
 import { notifyUsers } from "./notifications";
+import { meldeTeamVollstaendig } from "./team-pflicht";
 
 export const MAX_TEAMS_CREATED_PER_USER = 5;
 export const MAX_TEAM_MEMBERS = 20; // offene Entscheidung, bis dahin großzügig
@@ -22,7 +23,7 @@ export async function createTeam(userId: string, input: { name: string; city: st
     const [{ created }] = await tx
       .select({ created: count() })
       .from(teams)
-      .where(eq(teams.createdBy, userId));
+      .where(and(eq(teams.createdBy, userId), eq(teams.kind, "team"))); // Spiel-Teams und Platzhalter von Privatspielen zählen nicht
     if (created >= MAX_TEAMS_CREATED_PER_USER) {
       throw new DomainError(`Du kannst höchstens ${MAX_TEAMS_CREATED_PER_USER} Teams gründen.`);
     }
@@ -138,6 +139,7 @@ export async function joinWithInvite(userId: string, token: string) {
       tx,
       userId,
     );
+    await meldeTeamVollstaendig(tx, { id: team.teamId, name: team.teamName, slug: team.teamSlug }, n + 1); // genau beim vierten Mitglied: die Captains erfahren, dass das Team vollständig ist
     return false;
   });
   return { teamSlug: team.teamSlug, alreadyMember };

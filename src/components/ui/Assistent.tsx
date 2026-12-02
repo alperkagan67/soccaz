@@ -197,7 +197,12 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     if (fokusUeberschrift > 0) ueberschrift.current?.focus();
   }, [fokusUeberschrift]);
   useEffect(() => {
-    if (fokusFehler > 0) formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"], [data-fehler-fokus]')?.focus();
+    if (fokusFehler <= 0) return;
+    // Das ERSTE Element, das den Fokus wirklich annimmt: eine Gruppe (fieldset mit aria-invalid) ist nicht fokussierbar, dann zählt ihr erstes Radio (data-fehler-fokus).
+    for (const el of formRef.current?.querySelectorAll<HTMLElement>('[aria-invalid="true"], [data-fehler-fokus]') ?? []) {
+      el.focus();
+      if (document.activeElement === el) break;
+    }
   }, [fokusFehler]);
 
   useEffect(() => {

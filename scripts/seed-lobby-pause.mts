@@ -9,6 +9,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "../src/db";
 import { matchParticipants, teamMembers, teams, users } from "../src/db/schema";
 import { createPrivateGame } from "../src/server/privategame";
+import { vollesSeedTeam } from "./lib/seed-team";
 import { setSetting } from "../src/server/settings";
 import pg from "pg";
 import { cleanupTestData } from "../tests/cleanup";
@@ -43,6 +44,7 @@ try {
   await setSetting(null, "card_payments_enabled", false);
 
   const { match } = await createPrivateGame(spielerId, {
+    teamId: await vollesSeedTeam(spielerId, "pause-", "Pause Team"),
     city: "Essen",
     venueText: "Testhalle Pause",
     startsAt: new Date(Date.now() + 72 * 3_600_000),

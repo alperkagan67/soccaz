@@ -47,6 +47,11 @@ Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als
 - **Grenzen, bewusst:** (1) Bei `TURNIER_ONLY=1` bleibt die Sitemap-Liste der Profile unverändert (nur gast-sichtbare, nur bei eingeschalteter Indexierung); die Profilseiten selbst sind davon nicht betroffen. (2) Das Profilbild für Gäste wird nur kurz privat zwischengespeichert (300 Sekunden, `Cache-Control: private`, `Vary: Cookie`); schaltet jemand die Gäste-Sichtbarkeit aus, liefert die Plattform das Bild sofort nicht mehr, ein bereits im Browser des Besuchers liegendes Bild kann bis zu 5 Minuten sichtbar bleiben.
 - **Rückfall:** `drizzle/down/0065_down.sql` (bricht ab, solange jemand für Gäste sichtbar gewählt hat).
 
+## Index auf das Protokoll (Migration 0066, Backlog 414)
+
+- `audit_actor_action_at_idx` auf `audit_log (actor_id, action, at)` für Abfragen nach Person, Aktion und Zeit (Grenzen für Einspringer). Der Index wird ohne `CONCURRENTLY` angelegt: während des Anlegens warten Schreibzugriffe auf `audit_log`; bei der heutigen Größe kurz.
+- **Rückfall:** `drizzle/down/0066_down.sql` (löscht nur den Index, keine Daten).
+
 ## Monatsjob
 
 Am 1. jedes Monats schreibt `close-city-challenge` den Vormonat der Stadt-Challenge fest. Er ist mehrfach ausführbar und wirkt nur einmal. Alle Jobs: `src/server/jobs.ts`.

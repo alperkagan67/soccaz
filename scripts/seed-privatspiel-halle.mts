@@ -8,6 +8,7 @@ import pg from "pg";
 import { currentRoundOf } from "../src/server/evidence";
 import { db } from "../src/db";
 import { createPrivateGame } from "../src/server/privategame";
+import { vollesSeedTeam } from "./lib/seed-team";
 import { advanceVetos, answerHallRequest } from "../src/server/veto";
 import { assertSeedAllowed } from "./lib/seed-guard";
 
@@ -58,7 +59,8 @@ try {
     d.setUTCHours(stunde - 1, 0, 0, 0); // 19 Uhr Berlin im Winter
     return d;
   };
-  const neu = (n: number) => createPrivateGame(org, { city: "Essen", venueText: "", venueId: mit, startsAt: tage(n), durationMin: 60, maxPlayers: 10, rentCents: 8000 });
+  const teamId = await vollesSeedTeam(org, "ac19-", "Halle Team"); // ein vollständiges Team für alle Spiele dieses Seeds (Team-Pflicht)
+  const neu = (n: number) => createPrivateGame(org, { teamId, city: "Essen", venueText: "", venueId: mit, startsAt: tage(n), durationMin: 60, maxPlayers: 10, rentCents: 8000 });
   const abgelehnt = await neu(3);
   await answerHallRequest(wirt, abgelehnt.match.id, mit, false, { reasonCode: "belegt", reason: "", round: await currentRoundOf(db, abgelehnt.match.id) });
   const abgelaufen = await neu(4);
