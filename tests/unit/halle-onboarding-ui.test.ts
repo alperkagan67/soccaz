@@ -146,3 +146,17 @@ describe("Review R-T335: getrennte Entwürfe und Hinweis bei leerem Kontakt", ()
     expect(markup(4, full)).not.toContain("summary-contact-missing");
   });
 });
+
+describe("Wortlaut Halle anmelden (Backlog 383, 386)", () => {
+  it("jeder Schritt hat einen Kurznamen; Seite und Titel sagen Halle anmelden, nicht anfragen", async () => {
+    const { buildHalleSteps } = await import("@/app/halle/anfragen/HalleOnboarding");
+    const kurz = buildHalleSteps(10).map((s) => s.kurz);
+    expect(kurz).toEqual(["Halle", "Plätze", "Zeiten", "Preise", "Prüfen", "Senden"]);
+    const fs = await import("node:fs");
+    const seite = fs.readFileSync("src/app/halle/anfragen/page.tsx", "utf8");
+    expect(seite).toContain('title: "Halle anmelden"');
+    expect(seite).toContain("Halle erneut anmelden:");
+    expect(seite).not.toMatch(/Halle anfragen|Erneut anfragen/);
+    expect(fs.readFileSync("src/app/halle/anfragen/HalleOnboarding.tsx", "utf8")).toContain('titel="Anmeldung der Halle"');
+  });
+});
