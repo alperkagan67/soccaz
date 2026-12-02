@@ -479,3 +479,9 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   .ak-konfetti span { animation: ak-fall 1900ms ease-in both; animation-delay: var(--v, 0ms); left: var(--x, 50%); background: var(--c, #ff6a1f); }
   @keyframes ak-fall { 0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--dx, 0px), 105dvh, 0) rotate(560deg); } }
 }
+
+/* Feinschliff v5: Abstand vor Zählern in Blöcken; Abschlussseite am Desktop mittig in der Höhe */
+.ak-buehne * + .ak-feld:has(> .ak-feld-label + .ak-zaehler) { margin-top: 1.25rem; }
+@media (min-width: 900px) {
+  .ak-fertig-raster { align-content: center; min-height: calc(100dvh - 9rem); }
+}

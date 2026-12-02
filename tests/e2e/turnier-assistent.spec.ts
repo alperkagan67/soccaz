@@ -164,11 +164,10 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await clickReady(page.getByRole("button", { name: "Anderer Tag: eine Woche später" }));
   for (let i = 0; i < 4; i++) await clickReady(page.getByRole("button", { name: "Anderer Tag: mehr" }));
   await expect(page.locator('input[name="datum-schnell"]:checked')).toHaveCount(0); // 20 Tage liegen außerhalb der Karten
-  await expect(page.getByTestId("datum-zaehler")).toContainText(/(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), d{1,2}. [A-Za-zäöü]+ d{4}/);
+  await expect(page.getByTestId("datum-zaehler")).toContainText(/(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zäöü]+ \d{4}/);
   await expect(page.locator('input[name="datum"]')).toHaveCount(0); // das Browserfeld bleibt hinter seinem Knopf
   await page.getByRole("radio", { name: "10:00" }).check();
-  await clickReady(page.getByRole("button", { name: "Andere Startzeit wählen" }));
-  await expect(page.getByTestId("uhr-zaehler")).toContainText("10:00 Uhr");
+  await expect(page.getByTestId("uhr-zaehler")).toContainText("10:00 Uhr"); // der Fehler beim ersten Weiter hat den Zähler geöffnet
   await clickReady(page.getByRole("button", { name: "Startzeit: mehr" }));
   await expect(page.getByTestId("uhr-zaehler")).toContainText("10:30 Uhr"); // 30-Minuten-Raster
   await clickReady(page.getByRole("button", { name: "Startzeit: weniger" }));
@@ -178,7 +177,7 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
 
   await schritt(page, 5);
   await expect(page.getByTestId("anmeldeschluss-wert")).toContainText("10:00 Uhr");
-  await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/d{2}.d{2}.d{4}/);
+  await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/\d{2}\.\d{2}\.\d{4}/);
   await expect(page.getByTestId("summary-kosten")).toContainText("160,00");
   await expect(page.getByTestId("summary-spiel")).toContainText("15 Min. pro Spiel, 5 Min. Puffer");
   // Spielzeit und Puffer: Standard, in der Zusammenfassung änderbar
