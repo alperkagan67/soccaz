@@ -38,7 +38,11 @@ export const users = pgTable(
   city: text("city"),
   position: text("position"),
   isVerifiedPro: boolean("is_verified_pro").notNull().default(false),
-  profilePublic: boolean("profile_public").notNull().default(true),
+  profilePublic: boolean("profile_public").notNull().default(true), // sichtbar für angemeldete Mitglieder
+  // Profil für Gäste (ohne Anmeldung) sichtbar: eigene, getrennte Wahl (Entscheid t2q, Variante B). Standard AUS; nur zusammen mit profilePublic (CHECK in der Migration). Wirkt erst mit der Wahl der Person.
+  profileGuestVisible: boolean("profile_guest_visible").notNull().default(false),
+  // Wann die Person die Wahl getroffen hat (Willkommen oder Einstellungen); NULL = nie gefragt (Bestandskonten): steuert den Hinweis, speichert kein Alter.
+  profileGuestDecidedAt: timestamp("profile_guest_decided_at", { withTimezone: true }),
   bio: text("bio"), // kurzer Steckbrief, höchstens 280 Zeichen
   nickname: text("nickname"), // Spitzname / Gamertag, höchstens 24 Zeichen
   accentColor: text("accent_color"), // Profilfarbe (green, cyan, violet, pink, coral, yellow, sky)
@@ -60,6 +64,7 @@ export const users = pgTable(
     uniqueIndex("users_one_owner").on(t.isOwner).where(sql`${t.isOwner}`), // höchstens ein Admin 1
     uniqueIndex("users_apple_id_unique").on(t.appleId).where(sql`${t.appleId} is not null`), // eine Apple-Kennung gehört höchstens einem Konto
     check("users_owner_is_admin", sql`not ${t.isOwner} or ${t.role} = 'admin'`), // Admin 1 ist immer Plattform-Admin
+    check("users_guest_visible_needs_public", sql`not ${t.profileGuestVisible} or ${t.profilePublic}`), // für Gäste sichtbar nur zusammen mit "für Mitglieder sichtbar"
   ],
 );
 

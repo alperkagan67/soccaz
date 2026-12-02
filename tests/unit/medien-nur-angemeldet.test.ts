@@ -7,7 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const session = vi.hoisted(() => ({ user: null as { id: string; role: string } | null }));
 const store = vi.hoisted(() => ({ rows: new Map<string, { data: Buffer; mime: string; status: string }>(), calls: 0 }));
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => session.user }));
-vi.mock("@/server/media", () => ({ getMedia: async (id: string) => { store.calls += 1; return store.rows.get(id) ?? null; }, removeMedia: async () => undefined }));
+const gast = vi.hoisted(() => ({ offen: new Set<string>(), calls: 0 }));
+vi.mock("@/server/media", () => ({
+  getMedia: async (id: string) => { store.calls += 1; return store.rows.get(id) ?? null; },
+  // Variante B: Gäste bekommen nur das Profilbild einer Person, die ihr Profil für Gäste sichtbar gemacht hat (hier als Menge der freigegebenen Bild-IDs nachgestellt)
+  getMediaFuerGast: async (id: string) => { gast.calls += 1; return gast.offen.has(id) ? store.rows.get(id) ?? null : null; },
+  removeMedia: async () => undefined,
+}));
 
 const root = join(__dirname, "..", "..");
 const src = (f: string) => readFileSync(join(root, f), "utf8");
@@ -20,6 +26,8 @@ beforeEach(async () => {
   store.rows.set(ID, { data: Buffer.from("bild"), mime: "image/webp", status: "visible" });
 });
 afterEach(() => {
+  gast.offen.clear();
+  gast.calls = 0;
   session.user = null;
   store.calls = 0;
   store.rows.clear();
@@ -33,7 +41,17 @@ describe("GET /api/media/[id]", () => {
     expect(await r.text()).toBe(await unbekannt.text());
     expect(r.headers.get("Cache-Control")).toBe("no-store");
     expect(r.headers.get("Content-Type")).not.toBe("image/webp");
-    expect(store.calls, "Anmeldung vor Datenbank: für Gäste wird nie nach dem Bild gefragt").toBe(0);
+    expect(store.calls, "für Gäste wird nie die Angemeldeten-Abfrage benutzt").toBe(0);
+    expect(gast.calls).toBeGreaterThan(0); // Gäste fragen nur den engen Gast-Weg
+  });
+  it("Gast: das Profilbild einer gast-sichtbaren Person kommt (200), nur kurz privat zwischengespeichert; nicht freigegebene Bilder bleiben 404", async () => {
+    gast.offen.add(ID);
+    const r = await GET(new Request("http://x/api/media/" + ID), ctx(ID));
+    expect(r.status).toBe(200);
+    expect(r.headers.get("Cache-Control")).toBe("private, max-age=300");
+    expect(r.headers.get("Vary")).toBe("Cookie");
+    gast.offen.clear();
+    expect((await GET(new Request("http://x/api/media/" + ID), ctx(ID))).status).toBe(404);
   });
   it("Angemeldet: 200 mit dem Bild, aber nur privat zwischenspeicherbar (nie public), Vary Cookie", async () => {
     session.user = { id: "u1", role: "player" };

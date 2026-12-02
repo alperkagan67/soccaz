@@ -5,6 +5,7 @@
     "1": [
       "spielbericht-namen.spec.ts",
       "spieler-profil-gast.spec.ts",
+      "profil-gaeste.spec.ts",
       "community2.spec.ts",
       "kommentar-namen.spec.ts",
       "halle-ablehnen.spec.ts",
@@ -98,6 +99,7 @@
       "uebersicht.spec.ts",
       "ui-form.spec.ts",
       "termin-felder.spec.ts",
+      "einladung-auto-beitritt.spec.ts",
       "termin-felder-admin.spec.ts",
       "team-pflicht-turnier.spec.ts",
       "karte-fehler-nach-bestaetigung.spec.ts",

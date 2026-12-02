@@ -116,6 +116,7 @@ const OFFEN: Record<string, string> = {
   "src/server/evidence-admin-actions.ts": "Admin 1 (Beweisprotokoll-Schalter)",
   "src/server/locale-actions.ts": "Sprachumschalter",
   "src/server/team-admin-actions.ts": "Teams (bleiben offen: Turnier-Anmeldung braucht sie)",
+  "src/server/einladung-absicht-actions.ts": "Einladung zum Team (bleibt offen: Team-Beitritt ist Voraussetzung der Turnier-Anmeldung)",
   "src/server/tournament-actions.ts": "Turniere (das Angebot der Betriebsart)",
   "src/server/turnier-assistent-actions.ts": "Turniere: Abschluss des Assistenten, ruft createTournamentAction",
   "src/server/tournament-confirm-actions.ts": "Turnier-Zusage der Halle (Turnier-Weg), Berechtigung im Dienst",

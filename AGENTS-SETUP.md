@@ -111,6 +111,7 @@ Deine Rolle:
 - Arbeite nach Abschnitt 3a (Worktrees) und docs/loop/LOOP-SPEC.md (Writer: Plan, TDD, /goal; Reviewer siehe unten). Meldungsformate siehe Abschnitt 3b.
 - Worker pushen nie (CLAUDE.md, Konventionen).
 - Speicherregel und Schreib-Befehle: CLAUDE.md, Stolperfallen.
+- Browser-Regel: Browser und Server nach jedem Lauf schließen, auch bei Fehlschlag; Beleg am Ende: `tasklist` ohne eigene `chrome-headless-shell`-Prozesse, Port frei; höchstens 2 Browser-Tests gleichzeitig (CLAUDE.md, Stolperfallen).
 - Wer arbeitet, wartet nicht untätig, sondern meldet früh (NEEDS-USER nach spätestens 15 Minuten Blockade, Abschnitt 3b).
 ```
 
