@@ -545,6 +545,9 @@ export function assignSubstitute(actorId: string, matchId: string, targetUserId:
     }
     const target = await findParticipant(tx, matchId, targetUserId);
     if (!target || target.teamId !== null) throw new DomainError("Dieser Spieler wartet nicht auf eine Zuweisung.");
+    // Spiel ist gesperrt (mutateLobby): Teamzeile nur ohne Warten teilen-sperren (Spiel vor Team). Sonst Verklemmung mit mergeTeams (Team vor Spiele), Backlog 416
+    const gesperrtesTeam = await teamZeileSperrenOhneWarten(tx, teamId, "werfen", "share");
+    if (!gesperrtesTeam) throw new DomainError("Ungültiges Team.");
     if (!hasFreeSlot(await teamCount(tx, matchId, teamId), teamCapacity(match))) throw new DomainError("Das Team ist voll.");
     await tx
       .update(matchParticipants)
@@ -564,6 +567,8 @@ export function randomSplit(actorId: string, matchId: string, reshuffle = false,
     if (match.kind !== "private") throw new DomainError("Zufällig einteilen gibt es nur bei Privatspielen.");
     if (!(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurAlt")); // neue Spiele: nie Spieler in das Platzhalter-Team einteilen
     if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur der Veranstalter kann die Teams einteilen.");
+    // Spiel ist gesperrt (mutateLobby): beide Teamzeilen nur ohne Warten teilen-sperren, feste Reihenfolge nach ID (Spiel vor Team, Backlog 416; mergeTeams sperrt Team vor Spiele)
+    for (const id of [match.homeTeamId, match.awayTeamId].sort()) await teamZeileSperrenOhneWarten(tx, id, "werfen", "share");
     if (reshuffle) {
       // neue Einteilung: alle Uebernahmen dieses Spiels enden (neue Zustimmung noetig)
       await tx.update(matchParticipants).set({ coveredByUserId: null, coverMandateText: null, coverAcceptedAt: null }).where(and(eq(matchParticipants.matchId, matchId), isNotNull(matchParticipants.coveredByUserId)));

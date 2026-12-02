@@ -53,12 +53,14 @@ const istSperreBesetzt = (e: unknown): boolean => (e as { code?: string })?.code
  * Teamzeile für die Mitgliederänderung sperren, OHNE zu warten (FOR UPDATE NOWAIT, je Versuch in einem Savepoint). Wer schon ein SPIEL hält (Lobby-Aktionen), darf nie auf eine
  * Teamsperre warten: mergeTeams sperrt Team und dann Spiele, ein Warten wäre die Rückrichtung und ein Zyklus (docs/BETRIEB.md, Sperrreihenfolge). Ist die Zeile nach drei kurzen
  * Wiederholungen noch besetzt, bekommt die Person die Meldung "bitte gleich noch einmal". Liefert null, wenn das Team fehlt oder aufgelöst ist.
+ * `modus` "share" (FOR SHARE NOWAIT) für Zuteilungen (assignSubstitute, randomSplit): schließt mergeTeams, leaveTeam, removeMember und die Kontolöschung (FOR UPDATE) aus, lässt aber
+ * andere Zuteilungen und Beitritte zu (Backlog 416). "update" für Mitgliederänderungen (Einspringer-Beitritt).
  */
-export async function teamZeileSperrenOhneWarten(tx: Tx, teamId: string, bleibtBesetzt: "werfen" | "melden" = "werfen"): Promise<{ id: string; name: string; slug: string } | "besetzt" | null> {
+export async function teamZeileSperrenOhneWarten(tx: Tx, teamId: string, bleibtBesetzt: "werfen" | "melden" = "werfen", modus: "update" | "share" = "update"): Promise<{ id: string; name: string; slug: string } | "besetzt" | null> {
   for (let versuch = 0; versuch <= BESETZT_PAUSEN_MS.length; versuch++) {
     try {
       return await tx.transaction(async (sp) => {
-        const [t] = await sp.select({ id: teams.id, name: teams.name, slug: teams.slug, archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, teamId)).for("update", { noWait: true });
+        const [t] = await sp.select({ id: teams.id, name: teams.name, slug: teams.slug, archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, teamId)).for(modus, { noWait: true });
         return t && !t.archivedAt ? { id: t.id, name: t.name, slug: t.slug } : null;
       });
     } catch (e) {
