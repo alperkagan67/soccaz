@@ -26,6 +26,13 @@ test("Öffnungszeiten und Sperrzeiten pflegen, Aufforderung bei Zeiten auf Anfra
   await expect(page.getByTestId("auf-anfrage")).toBeVisible();
   await page.waitForLoadState("networkidle");
 
+  // Ein Tag ohne Haken zeigt keine Zeiten; mit Haken erscheinen sie
+  await expect(page.locator(`#von-${v.id}-6`)).toHaveCount(0);
+  await page.locator(`#open-${v.id}-6`).check();
+  await expect(page.locator(`#von-${v.id}-6`)).toBeVisible();
+  await page.locator(`#open-${v.id}-6`).uncheck();
+  await expect(page.locator(`#von-${v.id}-6`)).toHaveCount(0);
+
   // Fehler am Feld: Ende vor Beginn, nichts gespeichert
   await page.locator(`#open-${v.id}-1`).check();
   await page.locator(`#von-${v.id}-1`).fill("17:00");

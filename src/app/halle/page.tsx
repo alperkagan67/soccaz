@@ -46,7 +46,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
       </p>
       {ohneZeiten.length > 0 && (
         <p className="card text-sm" data-testid="zeiten-aufforderung">
-          <strong>Nächster Schritt:</strong> Tragt die Öffnungszeiten {ohneZeiten.length === 1 ? `von ${ohneZeiten[0].name}` : "eurer Hallen"} ein. Ohne Zeiten können Spieler die Halle nicht zu festen Zeiten wählen (Zeiten auf Anfrage).{" "}
+          <strong>Nächster Schritt:</strong> Trage die Öffnungszeiten {ohneZeiten.length === 1 ? `von ${ohneZeiten[0].name}` : "deiner Hallen"} ein. Ohne Zeiten können Spieler die Halle nicht zu festen Zeiten wählen (Zeiten auf Anfrage).{" "}
           <Link href="/halle/kalender" className="underline" data-testid="zeiten-link">
             Öffnungszeiten eintragen
           </Link>

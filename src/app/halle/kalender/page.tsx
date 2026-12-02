@@ -24,7 +24,7 @@ export default async function KalenderPage() {
     <section className="mx-auto mt-4 max-w-2xl space-y-6">
       <p>
         <Link href="/halle" className="underline">
-          Zurück zu den Anfragen
+          Meine Halle
         </Link>
       </p>
       <h1 className="text-2xl font-bold">Öffnungszeiten und Sperrzeiten</h1>
@@ -42,12 +42,12 @@ export default async function KalenderPage() {
               {h.aufAnfrage ? (
                 <p className="text-sm font-semibold" data-testid="auf-anfrage">
                   <span aria-hidden>■ </span>
-                  Zeiten auf Anfrage: Solange keine Öffnungszeiten eingetragen sind, können Spieler die Halle nicht zu festen Zeiten wählen. Tragt eure Zeiten ein, dann ist die Halle zu diesen Zeiten buchbar.
+                  Zeiten auf Anfrage: Solange keine Öffnungszeiten eingetragen sind, können Spieler die Halle nicht zu festen Zeiten wählen. Trage deine Zeiten ein, dann ist die Halle zu diesen Zeiten buchbar.
                 </p>
               ) : (
                 <p className="text-sm text-muted">Nur in diesen Zeiten kann die Halle gewählt werden. Ein Tag ohne Haken ist geschlossen. „Bis 00:00“ heißt bis Mitternacht. Ohne jeden Haken gilt wieder „Zeiten auf Anfrage“.</p>
               )}
-              <p className="text-sm text-muted">Für Buchungen außerhalb von Soccaz gelten nur eingetragene Sperrzeiten. Bereits bestätigte Buchungen bleiben gültig, wenn ihr die Zeiten ändert.</p>
+              <p className="text-sm text-muted">Für Buchungen außerhalb von Soccaz gelten nur eingetragene Sperrzeiten. Bereits bestätigte Buchungen bleiben gültig, wenn du die Zeiten änderst.</p>
               <OeffnungszeitenForm action={saveOpeningHoursAction.bind(null, h.id)} tage={tage} uid={h.id} />
             </div>
             <div className="card space-y-4">
