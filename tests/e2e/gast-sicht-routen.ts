@@ -101,7 +101,6 @@ export const ROUTEN: Record<string, Eintrag> = {
   "/app": a(APP),
   "/app/benachrichtigungen": a(APP),
   "/app/einstellungen": a(APP),
-  "/app/guthaben": a(APP),
   "/app/privatspiel/neu": a(APP),
   "/app/suche/neu": a(APP),
   "/app/teams/neu": a(APP),
