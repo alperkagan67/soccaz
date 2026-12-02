@@ -82,7 +82,7 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
     for (const k of ["home.start", "home.continue", "home.toTournaments", "home.viewRequests"]) expect(alles, k).toContain(k); // „Team gründen“ steht auf Meine Spiele und in den Schritten, im Kopf nur EIN Textlink
   });
   it("genau eine Hauptaktion (lk-btn-haupt) und sie hat die Test-ID home-main-action", () => {
-    expect(alles.match(/lk-btn-haupt/g)).toHaveLength(1);
+    expect(alles.match(/lk-btn-haupt/g)).toHaveLength(2); // Kopf (Gast) und kompakter Kopf (angemeldet): je Ansicht wird genau EIN Kopf gezeigt, also genau eine Hauptaktion
     expect(lesen("src/components/look/LookHero.tsx")).toMatch(/lk-btn lk-btn-haupt" data-testid="home-main-action"/);
   });
   it("Zweige Gast, angemeldet, Turnier-Betrieb und Zahlungen AUS sind wie bisher", () => {
@@ -140,21 +140,38 @@ describe("Startseite im Look: Rest der Abnahme", () => {
     const k = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
   };
-  const mischen = (hex: string, anteilWeiss: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - anteilWeiss) + 255 * anteilWeiss).toString(16).padStart(2, "0")).join("");
   const kontrast = (a: string, b: string) => {
     const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
     return (x + 0.05) / (y + 0.05);
   };
-  it("gedämpfte Schrift (Hinweiszeile) auf dem hellsten Ton des Kopfes ab 4,5:1, Tinte ab 7:1", () => {
-    const hell = mischen("#1f4130", 0.05);
-    expect(kontrast("#a3b5ab", hell), "muted auf Kopf").toBeGreaterThanOrEqual(4.5);
-    expect(kontrast("#eef4f0", hell), "Tinte auf Kopf").toBeGreaterThanOrEqual(7);
-    expect(lesen("src/components/look/look.css")).toContain("#1f4130 0%");
+  it("Kontrast im Kopf mit den echten Werten (Basis #1c3a2b nach #13281d, Mähstreifen 3,5 % Weiß, Flutlicht 22 %): Fließtext ab 4,5:1, große Zeile ab 3:1", () => {
+    const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+    const hexAus = (c: number[]) => "#" + c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+    const mix = (a: [number, number, number], b: [number, number, number], anteilB: number) => a.map((x, i) => x * (1 - anteilB) + b[i] * anteilB) as [number, number, number];
+    const weiss: [number, number, number] = [255, 255, 255];
+    const css = lesen("src/components/look/look.css");
+    // die Werte stammen aus dem Stil; hier nur die Quelle prüfen
+    expect(css).toContain("#1c3a2b 0%, #13281d 60%");
+    expect(css).toContain("rgba(255, 244, 214, 0.22)");
+    expect(css).toContain("rgba(255, 255, 255, 0.035)");
+    const basis = rgb("#1c3a2b");
+    // Fließtext und Hinweiszeile liegen unterhalb des Flutlichts (das Flutlicht reicht nur bis etwa ein Drittel der Höhe): Verlauf bei 40 % der Höhe plus Mähstreifen
+    const textgrund = hexAus(mix(mix(basis, rgb("#13281d"), 40 / 60), weiss, 0.035));
+    expect(kontrast("#a3b5ab", textgrund), "gedämpfte Schrift auf dem Textgrund").toBeGreaterThanOrEqual(4.5);
+    expect(kontrast("#eef4f0", textgrund), "Tinte auf dem Textgrund").toBeGreaterThanOrEqual(7);
+    // die große Zeile steht im Flutlicht: Basis mit 22 % Flutlicht und Mähstreifen (große Schrift: 3:1)
+    const flutlicht = hexAus(mix(mix(basis, rgb("#fff4d6"), 0.22), weiss, 0.035));
+    expect(kontrast("#eef4f0", flutlicht), "Tinte der Zeile im Flutlicht").toBeGreaterThanOrEqual(3);
+    expect(css).toContain(".lk-hero-titel span { color: #ffa070; }");
+    expect(kontrast("#ffa070", flutlicht), "Orange-Text der Zeile im Flutlicht").toBeGreaterThanOrEqual(3);
   });
   it("Sammelkarten mit Wasserzeichen (2, VS, 8), Kopf mit Textlink statt drittem Knopf (angemeldet), Zeitleiste mit Großziffern", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
     for (const z of ['zeichen="2"', 'zeichen="VS"', 'zeichen="8"']) expect(sp).toContain(z);
-    expect(lesen("src/components/look/LookHero.tsx")).toContain('className="lk-textlinks"');
+    // Hauptknopf und Textlink stehen in EINER Zeile (nebeneinander)
+    const heroTsx = lesen("src/components/look/LookHero.tsx");
+    expect(heroTsx.indexOf('className="lk-reihe"')).toBeLessThan(heroTsx.indexOf('className="lk-textlink"'));
+    expect(heroTsx.indexOf('className="lk-textlink"')).toBeLessThan(heroTsx.indexOf("</div>", heroTsx.indexOf('className="lk-reihe"')));
     const sch = lesen("src/components/look/LookSchritte.tsx");
     expect(sch).toContain("lk-zeitleiste");
     expect(sch).toContain("lk-ziffer");
@@ -193,13 +210,15 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
     expect(baum).toContain("lk-weg");
     expect(baum).toContain("8 Teams, 3 Runden, 7 Spiele.");
     expect(baum).not.toContain("lk-btn");
-    expect(css).toMatch(/\.lk-baum-breit \{ display: none; \}/);
+    expect(baum).toContain('<Wischbereich className="lk-baum-scroll" label="Turnierbaum, seitlich wischen">'); // am Handy ein wischbarer Ausschnitt, per Tastatur erreichbar
+    expect(lesen("src/components/look/Wischbereich.tsx")).toContain("tabIndex: 0"); // nur bei echtem Überlauf ein Tab-Stopp
+    expect(css).toMatch(/@media \(max-width: 639px\) \{ \.lk-baum-breit \{ min-width: 34rem;/);
   });
   it("Spielarten: Marke mit Wort neben dem Symbol, Turnier breiter, Privatspiel versetzt; kein erfundener Zahlenwert (nur die Teamzahlen des Assistenten 4 bis 16)", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
     for (const m of ['marke="2 Teams"', 'marke="Freunde"', 'marke="4 bis 16 Teams"', "lk-spielart-breit"]) expect(sp, m).toContain(m);
     expect(sp).not.toContain("lk-spielart-versetzt"); // kein Versatz ohne Grund: gemeinsamer Boden
-    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1\.1fr 1\.3fr; \}/);
+    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: repeat\(3, 1fr\); \}/); // bei 1440 gleich breite Karten
     expect(css).toMatch(/\.lk-spielart \.lk-reihe \{ margin-top: auto;/); // Wege unten bündig, Karten gleich hoch
     // keine Zahl und kein Bogen hinter dem Fließtext: die große Zahl steht im Kopfbereich der Karte, der Mittelkreis-Bogen der Zeitleiste ist entfallen
     expect(css).not.toMatch(/\.lk-wasserzeichen|\.lk-zeitleiste::after/);
@@ -214,8 +233,40 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
   it("Hauptknopf plus Textlinks als EIN Muster für Gast und angemeldet; Spielfeld ragt über die Kartenkante", () => {
     const hero = lesen("src/components/look/LookHero.tsx");
     expect(hero).not.toMatch(/lk-btn-leise/);
-    expect(hero.match(/lk-textlink"/g)?.length).toBe(1); // ein Textlink (Offene Lobbys ansehen), kein zweiter
+    expect(hero.match(/lk-textlink"/g)?.length).toBe(2); // je Kopf (Gast, angemeldet) genau ein Textlink (Offene Lobbys ansehen)
     expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: 1\.75rem;/); // liegt ganz in der Karte, Strafraum und Tor werden nicht abgeschnitten
+  });
+});
+
+describe("Startseite im Look: Politur v7", () => {
+  const css = lesen("src/components/look/look.css");
+  it("Fußzeile in Gruppen mit denselben Links wie die bisherige Fußzeile; die bisherige wird nur ausgeblendet, wenn die Gruppen dastehen", () => {
+    const alt = lesen("src/components/Footer.tsx");
+    const neu = lesen("src/components/look/LookFuss.tsx");
+    const hrefsAlt = [...alt.matchAll(/show\("(\/[a-z]+)"\)/g)].map((m) => m[1]);
+    expect(hrefsAlt.length).toBeGreaterThan(10);
+    for (const h of hrefsAlt) expect(neu, h).toContain(`"${h}"`);
+    expect(neu).toContain("hallenHref"); // Für Hallenbetreiber wie bisher
+    expect(neu).toContain("pfadGesperrt"); // Turnier-Betrieb: gesperrte Bereiche entfallen wie bisher
+    for (const g of ["Entdecken", "Hilfe", "Rechtliches", "Sprache"]) expect(neu, g).toContain(g);
+    expect(css).toContain('body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]) > footer { display: none; }');
+    expect(lesen("src/app/StartLook.tsx")).toContain("<LookFuss />");
+    expect(lesen("src/components/Footer.tsx")).not.toMatch(/look/i); // gemeinsame Datei unverändert
+  });
+  it("Fußzeilen-Kontrast: Links in Tinte, Überschrift in Orange-Text, Sprache gedämpft und gewählte Sprache fett in Tinte (Farben aus den gemessenen Tokens)", () => {
+    expect(css).toMatch(/\.lk-fuss-link \{[^}]*color: var\(--ink\)/);
+    expect(css).toMatch(/\.lk-fuss-titel \{[^}]*color: var\(--accent-text\)/);
+    expect(css).toContain('.lk-fuss-sprache button[aria-pressed="true"] { color: var(--ink)');
+  });
+  it("Kopf mit Wucht (4,5 rem am Desktop), Anstoß-Strich; Schritte am Desktop waagerecht; Baum als breites Band; Leerzustand mit großer Null und Knopf in voller Größe", () => {
+    expect(css).toContain(".lk-hero-titel { font-size: 4.5rem; }");
+    expect(lesen("src/components/look/LookHero.tsx")).toContain("lk-hero-strich");
+    expect(css).toContain(".lk-zeitleiste { grid-template-columns: repeat(4, minmax(0, 1fr));");
+    expect(css).toContain(".lk-turnierbaum { margin-inline: -3rem;");
+    const s = lesen("src/app/StartLook.tsx");
+    expect(s).toContain('className="lk-leer-zahl lk-anzeige"');
+    expect(s).toContain('lk-btn lk-btn-leise">Lobby aufmachen');
+    expect(s).not.toContain("lk-leer space-y-3");
   });
 });
 
@@ -232,5 +283,32 @@ describe("Startseite im Look: alle Bedienflächen mindestens 44 px", () => {
     const e2e = lesen("tests/e2e/look-start.spec.ts");
     expect(e2e).toContain("main .lk-link");
     expect(e2e.match(/await zuKlein\(page\)/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("Startseite im Look: Politur v8", () => {
+  const css = lesen("src/components/look/look.css");
+  it("EINE Seitenbreite für alle Abschnitte (bis 70 rem), die Kopfzeile der App passt sich nur auf Look-Seiten an, das Band ist erst ab 1280 px breiter", () => {
+    expect(css).toContain(".lk-breit { width: min(70rem, calc(100vw - 2rem));");
+    expect(css).toContain('header > div { max-width: min(70rem, calc(100vw - 2rem)); }');
+    expect(css).toContain("@media (min-width: 1280px) { .lk-turnierbaum { margin-inline: -3rem; } }");
+    expect(lesen("src/app/StartLook.tsx")).toContain('className="lk-breit space-y-8"');
+  });
+  it("Kopf (Gast): größere Zeile, Spielfeld über den Rand mit Glühen am Anstoßpunkt; angemeldet: kompakte Kopfzeile mit dem Knopf, ohne Werbeblock und ohne Einladungs-Hinweis", () => {
+    expect(css).toContain(".lk-hero-titel { font-size: 5rem; }");
+    expect(css).toContain(".lk-spielfeld { width: 27rem; right: -2.5rem; }");
+    expect(css).toMatch(/\.lk-ball \{[^}]*box-shadow: 0 0 40px 14px/);
+    const hero = lesen("src/components/look/LookHero.tsx");
+    const kompakt = hero.slice(hero.indexOf("if (signedIn)"), hero.indexOf("return (", hero.indexOf("if (signedIn)") + 400) );
+    expect(kompakt).toContain("lk-hero-kompakt");
+    expect(kompakt).not.toContain("start-einladung");
+    expect(kompakt).not.toContain("<Spielfeld");
+    expect(css).toMatch(/\.lk-hero-kompakt \{ min-height: 0;/);
+  });
+  it("Schritte mit gleicher Titelhöhe am Desktop; Fußzeile ausgeglichen (Entdecken zweispaltig, vier Gruppen nebeneinander)", () => {
+    expect(css).toMatch(/\.lk-etappe \.lk-titel \{ min-height: 3\.5rem;/);
+    expect(css).toContain(".lk-fuss-gruppe:first-child .lk-liste { columns: 2;");
+    expect(css).toContain(".lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr; }");
+    expect(css).toMatch(/@media \(max-width: 639px\) \{ \.lk-fuss \{ padding-bottom: calc\(6rem \+ env\(safe-area-inset-bottom\)\); \} \}/); // nie hinter der unteren Navigation
   });
 });
