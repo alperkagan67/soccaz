@@ -29,3 +29,15 @@ Nicht angefasst: Rechtetexte, Server und Auth-Logik, `DateParts` und `date-parts
 - Willkommen läuft im Fokus-Layout (Grund `#0b130f`), Anmelden und Einladung in der Look-Hülle (Grund `#0f1914`): beide dunkel, der Übergang tauscht Kopf und Navigation aus (gewollt: fokussierter Ablauf).
 - Nach dem Beitritt ist die Teamseite noch im bisherigen hellen Aussehen (nächste Pakete): der Stilbruch dort bleibt bis dahin sichtbar; darum bleibt der Schalter AUS.
 - Die Wächter `apple-verdrahtung` (Zählung des Wortes Apple in `page.tsx`) nimmt den Look-Zweig aus und prüft ihn eigens.
+
+## Paket 4b: Position, Stadt und Teamkontext (Nutzerentscheid 302)
+
+Nur im Look (Schalter `look_start_enabled`); bei AUS bleibt Willkommen mit Auswahlfeldern wie bisher.
+
+- **Position:** fünf Knöpfe Tor, Abwehr, Mittelfeld, Sturm, Flexibel (`PositionGruppe.tsx`): nichts vorausgewählt, ein Klick, Pflichtfeld. Technisch Radio-Eingaben (Pfeiltasten, Screenreader). Gespeichert werden die vorhandenen Werte `Torwart`, `Abwehr`, `Mittelfeld`, `Angriff`, `Flexibel` (`POSITIONS` unverändert, keine Migration); „Tor“ und „Sturm“ sind nur die Beschriftung.
+- **Stadt:** Auswahlfeld mit Suche beim Tippen (`StadtCombobox.tsx`, ARIA-1.2-Combobox mit Listbox): Pfeile, Enter, Esc, Tab; Suche ohne Unterschied bei Groß-/Kleinschreibung und Umlauten (`src/lib/stadt-suche.ts`); **kein Freitext**: nur ein Eintrag aus `CITIES` wird gespeichert, Eingabe ohne Treffer ergibt den Fehler „Bitte wähle eine Stadt aus der Liste.“ Die Server-Prüfung gegen die Liste ist unverändert.
+- **Bestandsnutzer** mit leerer Position werden nicht blockiert: die Pflicht gilt nur im Willkommen-Ablauf neuer Nutzer.
+- **Teamkontext auf Anmelden:** bei `?next=/einladung/<Token>` zeigt die Seite „Du wurdest zu <Team> (<Stadt>) eingeladen“ mit Wappen. `src/server/einladung-kontext.ts` liefert NUR Teamname und Stadt eines gültigen Tokens; unbekannt, abgelaufen und Datenbankfehler sind identisch leer (eine Abfrage, kein Protokoll des Tokens, kein users-Import); nur das Muster eines echten Tokens löst eine Abfrage aus.
+- **Rest-Punkte:** Willkommen am Desktop zentriert, „Pflichtfeld“ klein und gedämpft, Aktionsleiste ohne Rechteck-Verlauf, Header-Knopf „Anmelden“ auf der Look-Anmeldeseite neutral (CSS unter dem Look-Marker, `Header.tsx` unberührt).
+- **Kriterium:** Position + Stadt in höchstens 3 Klicks (Feld öffnen, Eintrag, Knopf; per Tastatur Tippen und Enter). Gemessen werden echte Klicks inklusive der Auswahlfelder: Start bis `/app` 11 (vorher 12), Einladung bis ins Team 12. Die Zählung von 8/9 in Paket 4 ließ die Klicks in nativen Auswahlfeldern aus.
+- **Tests:** `tests/unit/look-willkommen-4b.test.ts`, `tests/e2e/look-neuling.spec.ts`; der geteilte Helfer `onboard` (helpers.ts, Schutzdatei) bleibt für Schalter AUS, die Look-Specs nutzen `tests/e2e/helpers-look.ts`.

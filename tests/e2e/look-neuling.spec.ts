@@ -3,11 +3,13 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { axeMelden } from "./axe-meldung";
 import { clickReady } from "./flows";
-import { closeContexts, createTeam, newUser, onboard, run, teamIdByName } from "./helpers";
+import { closeContexts, createTeam, run, teamIdByName } from "./helpers";
+import { newUserLook as newUser, onboardLook as onboard } from "./helpers-look";
 import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
+import { devLogin } from "./helpers";
 
 // Paket 4: Weg des Neulings im Look (Schalter look_start_enabled): Anmelden, Willkommen (Fokus-Layout des Assistenten), Einladung.
-// Erstnutzer-Kriterium: Start -> Anmelden -> Willkommen -> /app ohne Stilbruch; die Klicks werden im Browser GEMESSEN (echte Klicks), nicht gerechnet: 8 (Plan war 7, das Häkchen der Zustimmung kommt dazu); Einladung als Neuling 9.
+// Erstnutzer-Kriterium: Start -> Anmelden -> Willkommen -> /app ohne Stilbruch; die Klicks werden im Browser GEMESSEN (echte Klicks, auch in Auswahlfeldern): 11 (Paket 4b; vorher 12), Einladung als Neuling 12.
 // Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder bei 390 und 1440 ab.
 const BILDER = process.env.BILDER_ZIEL;
 
@@ -105,7 +107,7 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
-test("Weg des Neulings bei 390 px: Start -> Anmelden -> Willkommen -> /app in 8 gemessenen Klicks, jeder Bildschirm dunkel, kein helles Aufblitzen", async ({ browser }) => {
+test("Weg des Neulings bei 390 px: Start -> Anmelden -> Willkommen -> /app in 11 gemessenen Klicks (Position und Stadt als Bedienelemente mitgezählt), jeder Bildschirm dunkel, kein helles Aufblitzen", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
   await hintergrundMessen(context);
   const page = await context.newPage();
@@ -126,10 +128,10 @@ test("Weg des Neulings bei 390 px: Start -> Anmelden -> Willkommen -> /app in 8 
   await onboard(page, "1995-05-05"); // vier Mal Weiter, Häkchen (Datenschutz und Hausordnung) und „Los geht's“; Auswählen und Tippen zählen nicht
   await expect(page).toHaveURL(/\/app$/, { timeout: 60_000 });
   await expect(page.getByTestId("first-steps")).toBeVisible({ timeout: 60_000 });
-  // gemessen, nicht gerechnet: Jetzt starten, Anmelden, 4 x Weiter, Häkchen, Los geht's = 8 (das Häkchen ist die Zustimmung und bleibt)
+  // gemessen, nicht gerechnet: Jetzt starten, Anmelden, Stadt (Feld öffnen, Eintrag wählen) 2, Position 1, 4 x Weiter, Häkchen, Los geht's = 11 echte Klicks (die Zählung von 8 in Paket 4 ließ die Klicks in den nativen Auswahlfeldern aus; mit Auswahl waren es 12)
   const klicks = await klickzahl(page);
   expect(klicks, "die Zählung funktioniert (mindestens die Knöpfe des Weges)").toBeGreaterThanOrEqual(6);
-  expect(klicks, "echte Klicks von Start bis /app").toBeLessThanOrEqual(8);
+  expect(klicks, "echte Klicks von Start bis /app").toBeLessThanOrEqual(11);
 
   // Stilbruch: kein einziger Eintrag im Verlauf des Hintergrunds ist hell (Start, Anmelden, Willkommen, /app)
   const eintraege = await verlauf(page);
@@ -154,7 +156,7 @@ async function einladungAnlegen(teamName: string, gueltig: boolean, schluessel =
   return token;
 }
 
-test("Einladung bei 390 px als Neuling: Link -> Anmelden und beitreten -> Willkommen -> zurück zur Einladung -> Team beitreten in höchstens 9 gemessenen Klicks, dunkel", async ({ browser }) => {
+test("Einladung bei 390 px als Neuling: Link -> Anmelden und beitreten -> Willkommen -> zurück zur Einladung -> Team beitreten in höchstens 12 gemessenen Klicks, dunkel", async ({ browser }) => {
   const captain = await (await browser.newContext({ colorScheme: "light" })).newPage();
   await newUser(captain, "lkcap");
   const teamName = `Lk Neu ${run}`;
@@ -184,8 +186,8 @@ test("Einladung bei 390 px als Neuling: Link -> Anmelden und beitreten -> Willko
   await bild(page, "einladung-angemeldet", 390);
   await clickReady(page.getByRole("button", { name: "Team beitreten" }));
   await expect(page).toHaveURL(/\/teams\/[a-z0-9-]+$/, { timeout: 60_000 });
-  // Anmelden und beitreten, Anmelden, 4 x Weiter, Häkchen, Los geht's, Team beitreten = 9 (gemessen)
-  expect(await klickzahl(page), "echte Klicks von der Einladung bis ins Team").toBeLessThanOrEqual(9);
+  // Anmelden und beitreten, Anmelden, Stadt 2, Position 1, 4 x Weiter, Häkchen, Los geht's, Team beitreten = 12 (gemessen)
+  expect(await klickzahl(page), "echte Klicks von der Einladung bis ins Team").toBeLessThanOrEqual(12);
   const hell = (await verlauf(page)).filter((e) => !e.startsWith("/teams/") && (helligkeit(e.split("|")[1] ?? "") ?? 999) >= DUNKEL);
   // wie oben: der helle „Lädt…“-Fallback der layout.tsx ist bekannt (Backlog) und wird festgehalten statt gewertet; Einladung und Anmeldeseite selbst bleiben dunkel
   test.info().annotations.push({ type: "flackern-einladung", description: `hell: ${hell.join(" ; ") || "keine"}` });
@@ -210,6 +212,125 @@ for (const [name, gueltig, titel] of [["ungültig", null, "Link ungültig"], ["a
     await bild(page, `einladung-${name}`, 390);
   });
 }
+
+test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausgewählt, Pflicht), Stadt als Combobox mit Suche und Tastatur, kein Freitext, Position + Stadt in höchstens 3 Klicks, axe", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+  await hintergrundMessen(context);
+  const page = await context.newPage();
+  await devLogin(page, `lk4b-${run}@test.local`, "Spieler lk4b");
+  await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
+  const form = page.getByTestId("assistent");
+  const weiter = page.getByTestId("assistent-weiter");
+  await expect(form).toBeVisible({ timeout: 30_000 });
+  const stadt = form.getByRole("combobox", { name: /Stadt/ });
+
+  // Pflicht: ohne Stadt kein Weiter, der Fehler steht am Feld und der Fokus geht dorthin
+  await clickReady(weiter);
+  await expect(page.getByTestId("error-city")).toBeVisible();
+  await expect(stadt).toHaveAttribute("aria-invalid", "true");
+  // Kein Freitext: eine Eingabe ohne Treffer ergibt keinen Wert und den Hinweis, Esc schließt die Liste
+  await stadt.fill("Atlantis");
+  await expect(form.getByText("Keine Stadt gefunden")).toBeVisible();
+  await stadt.press("Escape");
+  await expect(form.getByRole("listbox")).toHaveCount(0);
+  await stadt.blur();
+  await expect(page.getByTestId("error-city")).toContainText("aus der Liste");
+  // Suche ohne Unterschied bei Umlauten, Pfeiltasten und Enter wählen; Enter sendet das Formular nicht
+  await stadt.fill("koel");
+  await expect(form.getByRole("option")).toHaveCount(1);
+  await expect(stadt).toHaveAttribute("aria-expanded", "true");
+  await stadt.press("ArrowDown");
+  await expect(stadt).toHaveAttribute("aria-activedescendant", /.+/);
+  await stadt.press("Enter");
+  await expect(stadt).toHaveValue("Köln");
+  await expect(form).toHaveAttribute("data-schritt", "1");
+  await axeMelden(page, test.info(), "look-neuling-willkommen-stadt-390");
+  await bild(page, "willkommen-stadt-gewaehlt", 390);
+  // Die Eingabe wird nie als Text gespeichert, der nicht in der Liste steht: ein neuer Anfang, dann die Liste per Klick
+  await stadt.fill("");
+  await clickReady(stadt);
+  await expect(form.getByRole("option")).toHaveCount(15);
+  await bild(page, "willkommen-stadt-liste", 390);
+  const vorher = await klickzahl(page);
+  await clickReady(page.getByRole("option", { name: "Gelsenkirchen", exact: true }));
+  await expect(stadt).toHaveValue("Gelsenkirchen");
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "2");
+
+  // Position: fünf Knöpfe, nichts vorausgewählt, Pflicht
+  const knoepfe = form.getByRole("radio");
+  await expect(knoepfe).toHaveCount(5);
+  for (const name of ["Tor", "Abwehr", "Mittelfeld", "Sturm", "Flexibel"]) await expect(form.getByRole("radio", { name, exact: true }), name).not.toBeChecked();
+  await clickReady(weiter);
+  await expect(page.getByTestId("error-position")).toBeVisible();
+  await bild(page, "willkommen-position-fehler", 390);
+  await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
+  await expect(form.getByRole("radio", { name: "Sturm", exact: true })).toBeChecked();
+  const nachher = await klickzahl(page);
+  // Stadt (Feld ist schon offen: 1 Klick auf den Eintrag) + Position (1 Klick); das Öffnen des Feldes davor ist der dritte: zusammen höchstens 3
+  expect(nachher - vorher + 1, "Klicks für Position + Stadt (Feld öffnen, Eintrag, Knopf)").toBeLessThanOrEqual(3);
+  await axeMelden(page, test.info(), "look-neuling-willkommen-position-390");
+  await bild(page, "willkommen-position-gewaehlt", 390);
+  // Tastatur: Pfeile wechseln die Auswahl innerhalb der Gruppe
+  await form.getByRole("radio", { name: "Tor", exact: true }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(form.getByRole("radio", { name: "Abwehr", exact: true })).toBeChecked();
+});
+
+test("Teamkontext auf der Anmeldeseite: gültiger Einladungslink zeigt Teamname und Stadt, unbekannt und abgelaufen sind identisch leer, Header-Knopf neutral", async ({ browser }) => {
+  const captain = await (await browser.newContext({ colorScheme: "light" })).newPage();
+  await newUser(captain, "lkcap3");
+  const teamName = `Lk Kontext ${run}`;
+  await createTeam(captain, teamName);
+  const gueltig = await einladungAnlegen(teamName, true, "lkcap3");
+  const abgelaufen = await einladungAnlegen(teamName, false, "lkcap3");
+  const unbekannt = randomBytes(16).toString("base64url");
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: 900 }, colorScheme: "light" })).newPage();
+    await page.goto(`/anmelden?next=${encodeURIComponent(`/einladung/${gueltig}`)}`);
+    const karte = page.getByTestId("anmelden-einladung");
+    await expect(karte).toBeVisible({ timeout: 60_000 });
+    await expect(karte).toContainText(teamName);
+    await expect(karte).toContainText("Gelsenkirchen");
+    // der Header-Knopf „Anmelden“ ist hier keine zweite orange Aktion
+    const kopfKnopf = page.locator("header a[href='/anmelden']").first();
+    if (await kopfKnopf.count()) {
+      const farbe = await kopfKnopf.evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(["rgba(0, 0, 0, 0)", "transparent"], `Header-Knopf neutral, war ${farbe}`).toContain(farbe);
+    }
+    await bild(page, "anmelden-einladung", breite);
+    await page.close();
+  }
+  const antworten: string[] = [];
+  for (const token of [unbekannt, abgelaufen]) {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+    await page.goto(`/anmelden?next=${encodeURIComponent(`/einladung/${token}`)}`);
+    await expect(page.getByTestId("anmelden-look")).toBeVisible({ timeout: 60_000 });
+    await expect(page.getByTestId("anmelden-einladung"), "unbekannt und abgelaufen zeigen nichts").toHaveCount(0);
+    antworten.push(await page.getByTestId("anmelden-look").innerText());
+    await page.close();
+  }
+  expect(antworten[0], "unbekannt und abgelaufen sehen für den Besucher gleich aus").toBe(antworten[1]);
+  // Muster ungültig: keine Abfrage, ebenfalls nichts
+  const roh = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await roh.goto("/anmelden?next=" + encodeURIComponent("/einladung/zu-kurz"));
+  await expect(roh.getByTestId("anmelden-look")).toBeVisible({ timeout: 60_000 });
+  await expect(roh.getByTestId("anmelden-einladung")).toHaveCount(0);
+});
+
+test("Einladung bei 1440 px: dunkle Karte mit Teamname und Wappen", async ({ browser }) => {
+  const captain = await (await browser.newContext({ colorScheme: "light" })).newPage();
+  await newUser(captain, "lkcap4");
+  const teamName = `FC Lichtblick ${run}`;
+  await createTeam(captain, teamName);
+  const token = await einladungAnlegen(teamName, true, "lkcap4");
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" })).newPage();
+  await page.goto(`/einladung/${token}`);
+  await expect(page.getByTestId("einladung-karte")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator(".lk-wappen")).toHaveText("FL");
+  expect(helligkeit(await hintergrund(page))).toBeLessThan(DUNKEL);
+  await bild(page, "einladung-gast", 1440);
+});
 
 test("Schalter AUS: Anmelden, Willkommen und Einladung bleiben im bisherigen Aussehen", async ({ browser }) => {
   await setPlatformSetting("look_start_enabled", false);

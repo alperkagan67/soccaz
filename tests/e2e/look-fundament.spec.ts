@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { axeMelden } from "./axe-meldung";
-import { closeContexts, newUser, run } from "./helpers";
+import { closeContexts, run } from "./helpers";
+import { newUserLook as newUser } from "./helpers-look";
 import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
 // Paket 1 Fundament des neuen Looks (Schalter look_start_enabled): Kopf, Navigation und Fußzeile im dunklen Rasengrün, auch bei heller Systemeinstellung; nur auf Seiten in der Look-Hülle.

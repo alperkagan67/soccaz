@@ -476,3 +476,7 @@ body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [ari
 body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [aria-current="page"] > span[aria-hidden] { display: none; }
 .lk-wappenzeile { display: flex; align-items: center; gap: 0.75rem; }
 .lk-wappen { display: inline-grid; flex: none; width: 3rem; height: 3rem; place-items: center; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-size: 1.375rem; font-weight: 800; line-height: 1; }
+
+/* ---------- Paket 4b: Teamkontext auf Anmelden, Header-Knopf neutral ---------- */
+.lk-stark { color: var(--ink); font-weight: 700; }
+body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-primary[href="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }

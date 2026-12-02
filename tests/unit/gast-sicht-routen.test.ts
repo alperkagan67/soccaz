@@ -84,7 +84,7 @@ describe("Einträge sind vollständig", () => {
     const PERSONEN_FELDER = /\.(userName|authorName|organizerName|captainName|scorer|nickname)\b/;
     // Daten-Module, die ausschließlich Team-, Liga-, Hallen- oder Termin-Namen liefern (geprüft: sie importieren users nicht): je Route benannt statt pauschal erlaubt
     const ERLAUBT: Record<string, string[]> = {
-      "/anmelden": ["locale", "session", "look-schalter"], // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (Einstellung look_start_enabled, kein Personenbezug); dieser Test ist keine Schutzdatei
+      "/anmelden": ["locale", "session", "look-schalter", "einladung-kontext"], // einladung-kontext: nur Teamname und Stadt eines GÜLTIGEN Einladungslinks (dieselben Angaben wie die Einladungsseite für Gäste), kein users-Import, unbekannt/abgelaufen identisch leer; // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (Einstellung look_start_enabled, kein Personenbezug); dieser Test ist keine Schutzdatei
       "/agb": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/hausordnung": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/datenschutz": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)

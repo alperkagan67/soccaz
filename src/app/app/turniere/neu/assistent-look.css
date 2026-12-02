@@ -528,3 +528,22 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-willkommen [data-field="terms"]:has(> input:checked) > label::after { display: block; }
 .ak-willkommen [data-field="terms"]:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
 .ak-willkommen [data-field="terms"] > p { grid-column: 1 / -1; margin-top: 0.5rem; }
+
+/* ---------- Willkommen, Paket 4b: Position als Knöpfe, Stadt als Combobox, Desktop zentriert ---------- */
+@media (min-width: 900px) { .ak-willkommen .ak-raum { grid-template-columns: minmax(0, 40rem); } }
+.ak-willkommen .ak-aktionen { background: none; }
+.ak-willkommen [data-field] > label > span:last-child, .ak-willkommen [data-field] > legend > span, .ak-willkommen .ak-combo > label > span:last-child { margin-left: 0.5rem; font-size: 0.75rem; font-weight: 500; color: #8a9d92; }
+.ak-pos-gruppe { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ak-pos-gruppe > legend { padding: 0; margin-bottom: 0.5rem; }
+.ak-pos-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.625rem; }
+.ak-pos { position: relative; display: flex; min-height: 3.25rem; align-items: center; justify-content: center; border: 1.5px solid var(--control-line); border-radius: 14px; background: rgba(0, 0, 0, 0.2); color: var(--ink); font-weight: 700; cursor: pointer; }
+.ak-pos > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ak-pos:has(> input:checked) { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.ak-pos:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.ak-combo { position: relative; display: grid; gap: 0.25rem; }
+.ak-combo-feld { position: relative; }
+.ak-combo-liste { position: absolute; left: 0; right: 0; top: calc(100% + 0.25rem); z-index: 20; max-height: 15rem; margin: 0; padding: 0.25rem; overflow-y: auto; list-style: none; border: 1.5px solid var(--control-line); border-radius: 14px; background: #1b2a23; box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.8); }
+.ak-combo-option { display: flex; min-height: 2.75rem; align-items: center; padding: 0 0.75rem; border-radius: 10px; color: var(--ink); cursor: pointer; }
+.ak-combo-option[aria-selected="true"] { color: var(--accent-text); font-weight: 700; }
+.ak-combo-option[data-aktiv], .ak-combo-option:hover { background: rgba(255, 255, 255, 0.1); }
+.ak-combo-leer { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted); }

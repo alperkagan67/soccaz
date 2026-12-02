@@ -11,6 +11,8 @@ import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { teileAusIso, unterSechzehn } from "@/lib/date-parts";
 import { PLAYER_ONBOARDING_ID, PLAYER_ONBOARDING_STEPS, validatePlayerStep, type PlayerStepId } from "@/lib/player-onboarding";
 import { CITIES, POSITIONS } from "@/lib/validation";
+import { PositionGruppe } from "./PositionGruppe";
+import { StadtCombobox } from "./StadtCombobox";
 import type { ActionState } from "@/lib/validation";
 
 /** Fehler am Geburtsdatum bei erkennbar unter 16 (Weiter bleibt im Schritt; die Regel am Server ist unverändert). */
@@ -52,8 +54,8 @@ function Summary({ p }: { p: SchrittProps }) {
   );
 }
 
-/** Die fünf Schritte. */
-export function buildPlayerSteps(): readonly AssistentSchritt[] {
+/** Die fünf Schritte. Mit `look` (neuer Look, Schalter look_start_enabled): Stadt als Auswahlfeld mit Suche, Position als Knopfgruppe (Nutzerentscheid 302); sonst unverändert. */
+export function buildPlayerSteps(look = false): readonly AssistentSchritt[] {
   return [
     {
       ...info("spieler"),
@@ -65,16 +67,20 @@ export function buildPlayerSteps(): readonly AssistentSchritt[] {
           <Field name="name" label="Anzeigename" required error={p.fehler.name}>
             <input className={FIELD_CONTROL} maxLength={40} autoComplete="nickname" {...p.feld("name")} />
           </Field>
-          <Field name="city" label="Stadt" required error={p.fehler.city}>
-            <select className={FIELD_CONTROL} {...p.feld("city")}>
-              <option value="">Bitte wählen</option>
-              {CITIES.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {look ? (
+            <StadtCombobox p={p} staedte={CITIES} />
+          ) : (
+            <Field name="city" label="Stadt" required error={p.fehler.city}>
+              <select className={FIELD_CONTROL} {...p.feld("city")}>
+                <option value="">Bitte wählen</option>
+                {CITIES.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          )}
         </>
       ),
     },
@@ -83,18 +89,21 @@ export function buildPlayerSteps(): readonly AssistentSchritt[] {
       titel: "Position",
       beschreibung: "Auf welcher Position spielst du am liebsten?",
       pruefe: (w) => validatePlayerStep("position", w),
-      render: (p) => (
-        <Field name="position" label="Position" required error={p.fehler.position}>
-          <select className={FIELD_CONTROL} {...p.feld("position")}>
-            <option value="">Bitte wählen</option>
-            {POSITIONS.map((pos) => (
-              <option key={pos} value={pos}>
-                {pos}
-              </option>
-            ))}
-          </select>
-        </Field>
-      ),
+      render: (p) =>
+        look ? (
+          <PositionGruppe p={p} />
+        ) : (
+          <Field name="position" label="Position" required error={p.fehler.position}>
+            <select className={FIELD_CONTROL} {...p.feld("position")}>
+              <option value="">Bitte wählen</option>
+              {POSITIONS.map((pos) => (
+                <option key={pos} value={pos}>
+                  {pos}
+                </option>
+              ))}
+            </select>
+          </Field>
+        ),
     },
     {
       ...info("alter"),
@@ -134,6 +143,7 @@ export function buildPlayerSteps(): readonly AssistentSchritt[] {
 }
 
 const STEPS = buildPlayerSteps();
+const STEPS_LOOK = buildPlayerSteps(true); // stabile Identität: beide Listen stehen außerhalb der Komponente
 
 /** `userId`: Teil des Entwurfsschlüssels, damit auf einem geteilten Gerät ein zweiter Nutzer den Entwurf (Name, Stadt, Position) des ersten nie sieht oder als Anzeigename übernimmt. */
 export function PlayerOnboarding({ defaultName, next, userId, abschlussAction, look = false, klasse = "" }: { defaultName: string; next: string; userId: string; abschlussAction: (prev: ActionState, formData: FormData) => Promise<ActionState>; look?: boolean; klasse?: string }) {
@@ -141,7 +151,7 @@ export function PlayerOnboarding({ defaultName, next, userId, abschlussAction, l
     <Assistent
       id={`${PLAYER_ONBOARDING_ID}:${userId}`}
       titel="Willkommen"
-      schritte={STEPS}
+      schritte={look ? STEPS_LOOK : STEPS}
       anfangswerte={{ name: defaultName, next }}
       abschlussLabel="Los geht's"
       abschlussAction={abschlussAction}
