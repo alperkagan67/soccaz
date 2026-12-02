@@ -8,6 +8,7 @@ import { requireUser } from "../session";
 import { DomainError } from "../teams";
 import { assertNoFakeInProduction, getPaymentProvider } from "./provider";
 import { cardModeActive } from "../wallet";
+import { assertCardRegistrationAllowed } from "./card-gate";
 import { fakeCardAllowed } from "./mode";
 import { fakeAuthorizeCore, fakeAuthorizeTournamentCore } from "./fake-authorize";
 import { assertBereichOffen, assertSpielOffen } from "../turnier-only";
@@ -27,6 +28,7 @@ export async function fakeCardReadyAction(matchId: string): Promise<{ error?: st
   const user = await requireUser("/app");
   try {
     if (typeof matchId !== "string" || !UUID.test(matchId)) throw new DomainError("Du bist in diesem Spiel nicht angemeldet.");
+    await assertCardRegistrationAllowed(matchId); // dieselbe Regel und dieselbe Meldung wie beim echten Anbieter (Backlog 257)
     // Nur in einem Spiel, für das das Kartenmodell gilt (Schalter EIN, Frist-Regel-Spiel, keine bezahlten Plätze), sonst Guthaben-Modell
     const [m] = await db.select({ id: matches.id, kind: matches.kind, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
     if (!m || !(await cardModeActive(db, m))) throw new DomainError("Nicht verfügbar.");
