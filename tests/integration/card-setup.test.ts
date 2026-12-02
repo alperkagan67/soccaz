@@ -16,12 +16,14 @@ import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
 let provider: FakeProvider;
 beforeEach(async () => {
   await setSetting(null, "card_payments_enabled", true); // Voraussetzung für jede Karten-Einrichtung (AC-5: auch serverseitig geprüft)
+  await setSetting(null, "payments_enabled", true); // und Zahlungen AN (Backlog 257: ohne Spiel nur bei beiden Schaltern)
   provider = new FakeProvider();
   setPaymentProviderForTests(provider);
 });
 afterEach(() => setPaymentProviderForTests(null));
 afterAll(async () => {
   await setSetting(null, "card_payments_enabled", false);
+  await setSetting(null, "payments_enabled", false);
   await db.delete(stripeEvents).where(like(stripeEvents.eventId, "evt_cs_%"));
   await cleanup();
 });
