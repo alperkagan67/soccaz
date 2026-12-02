@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
@@ -20,10 +19,9 @@ export default async function FertigPage({ params }: PageProps<"/app/turniere/ne
   const data = await getTournament(id, { id: user.id, role: user.role }, null);
   if (!data || !data.viewer?.isOrganizer) notFound();
   const { tournament: t, pricing } = data;
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
-  const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-  const link = t.inviteToken ? `${process.env.APP_URL ?? `${proto}://${host}`}/turniere/${t.id}?t=${t.inviteToken}` : null;
+  // Feste Basis wie in notifications.ts, robots.ts und sitemap.ts: nie aus Anfrage-Kopfzeilen (x-forwarded-host) abgeleitet
+  const basis = (process.env.APP_URL ?? "http://localhost:3100").replace(/\/$/, "");
+  const link = t.inviteToken ? `${basis}/turniere/${t.id}?t=${t.inviteToken}` : null;
   const kosten = pricing.totalCents ? `${formatEuro(pricing.totalCents)} Hallenkosten` : "kostenlos";
   return (
     <TurnierFertig
