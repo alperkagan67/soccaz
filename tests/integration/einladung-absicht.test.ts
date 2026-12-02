@@ -1,11 +1,11 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, teamMembers, teams } from "@/db/schema";
 import { ABSICHT_COOKIE, absichtWert } from "@/lib/einladung-absicht";
 import { anmeldenMitEinladungAction, beitretenMitAbsichtAction, einladungslinkEinfuegenAction } from "@/server/einladung-absicht-actions";
 import { einladungAbsichtVorhanden } from "@/server/einladung-absicht";
-import { createInvite, MAX_TEAM_MEMBERS } from "@/server/teams";
+import { createInvite, joinWithInvite, MAX_TEAM_MEMBERS } from "@/server/teams";
 import { cleanup, makeTeam, makeUser } from "./helpers";
 
 // Absichts-Cookie und Beitritt per Server-Aktion (Anwaltspaket Team-Pflicht). Cookies und Sitzung sind simuliert; die Datenbank ist echt.
@@ -208,5 +208,65 @@ describe("beitretenMitAbsichtAction (Auto-Beitritt)", () => {
     expect(r).toMatchObject({ error: expect.stringMatching(/voll/) });
     expect(await mitglied(team.id, neu.id)).toBe(false);
     expect(jar.werte.has(ABSICHT_COOKIE)).toBe(false);
+  });
+});
+
+describe("Teamgröße unter Last (joinWithInvite zählt und fügt unter der Teamsperre ein)", () => {
+  /** Wartet, bis mindestens `anzahl` Verbindungen auf die Teamzeile warten (Sperrwarteschlange: der zweite Wartende steht hinter dem ersten, nicht hinter dem Halter), statt feste Zeiten zu raten. */
+  async function wartenAuf(halterPid: number, anzahl: number, timeoutMs = 15_000) {
+    const ende = Date.now() + timeoutMs;
+    for (;;) {
+      const r = await db.execute(sql`select count(*)::int as n from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock' and pid <> ${halterPid} and query ilike '%"teams"%'`);
+      if ((r.rows[0] as { n: number }).n >= anzahl) return;
+      if (Date.now() > ende) throw new Error("Es warten nicht alle Beitritte auf die Teamsperre (Zeitüberschreitung)");
+      await new Promise((res) => setTimeout(res, 25));
+    }
+  }
+
+  it("zwei gleichzeitige Beitritte bei 19 Mitgliedern: beide warten auf die Teamsperre, danach kommt genau einer hinein, das Team hat 20", async () => {
+    const { team, token } = await einladung();
+    await fuelleAuf(team.id, MAX_TEAM_MEMBERS - 1);
+    const a = await makeUser("eapar1");
+    const b = await makeUser("eapar2");
+    let freigeben!: () => void;
+    const tor = new Promise<void>((r) => (freigeben = r));
+    let gesperrt!: (pid: number) => void;
+    const sperreSteht = new Promise<number>((r) => (gesperrt = r));
+    // Ein Wettbewerber hält die Teamzeile FOR UPDATE (wie lockTeam); beide Beitritte müssen dahinter warten
+    const halter = db.transaction(async (tx) => {
+      await tx.select().from(teams).where(eq(teams.id, team.id)).for("update");
+      gesperrt(((await tx.execute(sql`select pg_backend_pid() as pid`)).rows[0] as { pid: number }).pid);
+      await tor;
+    });
+    halter.catch(() => undefined);
+    let beitritte: Promise<PromiseSettledResult<unknown>[]> | undefined;
+    try {
+      const pid = await sperreSteht;
+      beitritte = Promise.allSettled([joinWithInvite(a.id, token), joinWithInvite(b.id, token)]);
+      await wartenAuf(pid, 2); // ohne die Teamsperre im Beitritt würde nichts warten: Zeitüberschreitung, Test rot
+    } finally {
+      freigeben(); // immer freigeben, sonst hängt der Test bei einem Fehlschlag
+    }
+    await halter;
+    const ergebnis = await beitritte!;
+    expect(ergebnis.filter((r) => r.status === "fulfilled")).toHaveLength(1);
+    const abgelehnt = ergebnis.filter((r) => r.status === "rejected") as PromiseRejectedResult[];
+    expect(abgelehnt).toHaveLength(1);
+    expect(String(abgelehnt[0].reason)).toMatch(/voll/);
+    expect((await db.select().from(teamMembers).where(eq(teamMembers.teamId, team.id))).length).toBe(MAX_TEAM_MEMBERS);
+  });
+  it("dieselbe Person zweimal gleichzeitig: genau eine Zeile, beide Aufrufe kommen ohne Fehler zurück", async () => {
+    const { team, token } = await einladung();
+    const p = await makeUser("eadouble");
+    const r = await Promise.all([joinWithInvite(p.id, token), joinWithInvite(p.id, token)]);
+    expect(r.map((x) => x.alreadyMember).sort()).toEqual([false, true]);
+    expect(await mitglied(team.id, p.id)).toBe(true);
+  });
+  it("ein inzwischen aufgelöstes Team nimmt niemanden mehr auf (auch nach der Vorschau)", async () => {
+    const { team, token } = await einladung();
+    const p = await makeUser("eaarch");
+    await db.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, team.id));
+    await expect(joinWithInvite(p.id, token)).rejects.toThrow(/ungültig/);
+    expect(await mitglied(team.id, p.id)).toBe(false);
   });
 });

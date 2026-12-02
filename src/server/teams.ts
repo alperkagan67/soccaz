@@ -115,17 +115,20 @@ export async function joinWithInvite(userId: string, token: string) {
   const preview = await getInvitePreview(token);
   if (preview.status === "invalid") throw new DomainError("Dieser Einladungslink ist ungültig.");
   if (preview.status === "expired") throw new DomainError("Dieser Einladungslink ist abgelaufen. Bitte den Captain um einen neuen.");
-  const { team, members } = preview;
+  const { team } = preview;
 
-  const [existing] = await db
-    .select({ userId: teamMembers.userId })
-    .from(teamMembers)
-    .where(and(eq(teamMembers.teamId, team.teamId), eq(teamMembers.userId, userId)));
-  if (existing) return { teamSlug: team.teamSlug, alreadyMember: true };
-
-  if (members >= MAX_TEAM_MEMBERS) throw new DomainError("Dieses Team ist voll.");
-
-  await db.transaction(async (tx) => {
+  // Zählung und Einfügen in EINER Transaktion unter der Teamsperre (Teamzeile FOR UPDATE, wie lockTeam in team-admin.ts): zwei gleichzeitige Beitritte bei 19 Mitgliedern
+  // ergeben genau einen. Sperrreihenfolge: Team, danach Zeilen am Nutzer (Benachrichtigung); keine Turniersperre (registerTeam nimmt Turnier, dann Team FOR SHARE).
+  const alreadyMember = await db.transaction(async (tx) => {
+    const [gesperrt] = await tx.select({ archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, team.teamId)).for("update");
+    if (!gesperrt || gesperrt.archivedAt) throw new DomainError("Dieser Einladungslink ist ungültig.");
+    const [existing] = await tx
+      .select({ userId: teamMembers.userId })
+      .from(teamMembers)
+      .where(and(eq(teamMembers.teamId, team.teamId), eq(teamMembers.userId, userId)));
+    if (existing) return true;
+    const [{ n }] = await tx.select({ n: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.teamId));
+    if (n >= MAX_TEAM_MEMBERS) throw new DomainError("Dieses Team ist voll.");
     await tx.insert(teamMembers).values({ teamId: team.teamId, userId, role: "player" }).onConflictDoNothing();
     await audit(userId, "team.join", "team", team.teamId, { after: { via: "invite" } }, tx);
     const adminRows = await tx.select({ id: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, team.teamId), eq(teamMembers.role, "admin")));
@@ -135,8 +138,9 @@ export async function joinWithInvite(userId: string, token: string) {
       tx,
       userId,
     );
+    return false;
   });
-  return { teamSlug: team.teamSlug, alreadyMember: false };
+  return { teamSlug: team.teamSlug, alreadyMember };
 }
 
 export async function activeInvites(teamId: string) {
