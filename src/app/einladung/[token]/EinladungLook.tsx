@@ -14,9 +14,9 @@ type Vorschau = Awaited<ReturnType<typeof getInvitePreview>>;
 export function EinladungLook({ vorschau, token, angemeldet }: { vorschau: Vorschau; token: string; angemeldet: boolean }) {
   let inhalt;
   if (vorschau.status === "invalid") {
-    inhalt = <LookMeldung art="error" titel="Link ungültig" grund="Diesen Einladungslink gibt es nicht. Bitte frag den Captain nach einem neuen." aktion={{ label: "Zur Startseite", href: "/" }} />;
+    inhalt = <LookMeldung art="error" ueberschrift titel="Link ungültig" grund="Diesen Einladungslink gibt es nicht. Bitte frag den Captain nach einem neuen." aktion={{ label: "Zur Startseite", href: "/" }} />;
   } else if (vorschau.status === "expired") {
-    inhalt = <LookMeldung art="error" titel="Link abgelaufen" grund={`Die Einladung für ${vorschau.team.teamName} ist abgelaufen. Bitte den Captain um einen neuen Link.`} aktion={{ label: "Zur Startseite", href: "/" }} />;
+    inhalt = <LookMeldung art="error" ueberschrift titel="Link abgelaufen" grund={`Die Einladung für ${vorschau.team.teamName} ist abgelaufen. Bitte den Captain um einen neuen Link.`} aktion={{ label: "Zur Startseite", href: "/" }} />;
   } else {
     const { team, members } = vorschau;
     inhalt = (

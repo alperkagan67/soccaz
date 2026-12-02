@@ -24,7 +24,8 @@ export default async function SignInPage({ searchParams }: PageProps<"/anmelden"
   const fehler = typeof params.fehler === "string" ? params.fehler : "";
   const isDev = process.env.NODE_ENV !== "production";
 
-  // Neuer Look (Schalter look_start_enabled, Standard AUS): die Anmelde-Aktionen bleiben HIER, die Oberfläche steht in AnmeldenLook
+  // Neuer Look (Schalter look_start_enabled, Standard AUS): die Anmelde-Aktionen bleiben HIER, die Oberfläche steht in AnmeldenLook.
+  // ACHTUNG: Die Aktionen stehen unten im bisherigen Zweig noch einmal; beide Zweige gleich halten (tests/unit/look-neuling.test.ts prüft das).
   if (await lookAn()) {
     const anmelden = async (anbieter: "google" | "apple") => {
       "use server";

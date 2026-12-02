@@ -17,6 +17,23 @@ describe("Weichen: Schalter AUS = bisheriger JSX unverändert, AN = Look", () =>
     expect(look).not.toMatch(/signIn|"use server"|@\/auth/);
     for (const t of ["signin.title", "signin.google", "signin.apple", "signin.banned", "signin.appleEmail", "signin.appleKeineEmail", "signin.unavailable"]) expect(look, t).toContain(t);
   });
+  it("beide Zweige in page.tsx rufen dieselben Anmelde-Aktionen auf (Anbieter, Ziel, Felder), damit sie nicht auseinanderlaufen", () => {
+    const s = lesen("src/app/anmelden/page.tsx");
+    const ende = s.indexOf("\n  return ("); // der bisherige Zweig beginnt mit zwei Leerzeichen Einrückung (der Look-Zweig hat vier)
+    const look = s.slice(s.indexOf("if (await lookAn())"), ende);
+    const alt = s.slice(ende);
+    // Anbieter und Ziel: Look über eine Aktion mit Anbieter (google, apple), bisher je ein Aufruf; Ziel immer redirectTo: next
+    expect(look).toContain("await signIn(anbieter, { redirectTo: next });");
+    expect(look).toContain('anmelden.bind(null, "google")');
+    expect(look).toContain('anmelden.bind(null, "apple")');
+    expect(alt).toContain('await signIn("google", { redirectTo: next });');
+    expect(alt).toContain('await signIn("apple", { redirectTo: next });');
+    // der Dev-Login ist in beiden Zweigen wörtlich derselbe Aufruf
+    const dev = (t: string) => /await signIn\("dev", \{[\s\S]*?\}\);/.exec(t)?.[0].replace(/\s+/g, "").replace(/,\}/g, "}"); // Leerraum und letztes Komma sind Formatierung, die Felder und das Ziel müssen gleich sein
+    expect(dev(look)).toBeDefined();
+    expect(dev(look)).toBe(dev(alt));
+    expect(s).toContain("beide Zweige gleich halten");
+  });
   it("Anmelden im Look: genau ein Hauptknopf (Google), Apple und Dev-Login leise, Sperre und Fehler als Meldung mit Rolle alert", () => {
     const look = lesen("src/app/anmelden/AnmeldenLook.tsx");
     expect(look.match(/lk-btn-haupt/g)).toHaveLength(1);
@@ -33,6 +50,8 @@ describe("Weichen: Schalter AUS = bisheriger JSX unverändert, AN = Look", () =>
   });
   it("Einladung im Look: alle vier Zustände, Wortlaut der Knöpfe bleibt, genau eine Hauptaktion je Zustand", () => {
     const look = lesen("src/app/einladung/[token]/EinladungLook.tsx");
+    expect(look.match(/ueberschrift titel=/g)).toHaveLength(2); // ungültig und abgelaufen tragen die Seite: Titel als h1
+    expect(lesen("src/components/look/LookBausteine.tsx")).toContain('const Titel = ueberschrift ? "h1" : "p";');
     for (const t of ["Link ungültig", "Link abgelaufen", "Anmelden und beitreten", 'data-testid="invite-steps"', 'data-testid="einladung-karte"']) expect(look, t).toContain(t);
     expect(look).toContain('<JoinForm token={token} knopfClassName="lk-btn lk-btn-haupt" fehlerClassName="lk-fehler" />');
     const join = lesen("src/app/einladung/[token]/JoinForm.tsx");
