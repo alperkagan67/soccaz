@@ -11,28 +11,55 @@ export async function devLogin(page: Page, email: string, name: string, next?: s
 }
 
 /**
- * Spieler-Onboarding (Assistent, AC-26): Schritte Du (Name vorbelegt, Stadt), Position, Alter, Zusammenfassung, Abschluss. Felder und Knöpfe sind bis zur Hydration gesperrt
- * (Backlog 224); Playwright wartet auf "enabled", ein Wiederholen ist nicht nötig. Alles nur innerhalb des Assistenten adressieren (strict mode).
+ * Spieler-Onboarding (Assistent, AC-26): geht den Ablauf Schritt für Schritt nach der SCHRITTKENNUNG des Assistenten (data-testid "assistent-form-<id>") bis „Los geht's“, statt eine feste
+ * Reihenfolge zu klicken. So bleibt der Helfer grün, wenn sich Schritte ändern: heute Du, Position, Alter, Zusammenfassung, Abschluss; ebenso mit einem Schritt „profil“ (Profil für Gäste),
+ * ohne Zusammenfassung und mit einem gemeinsamen Schritt „start“ (Dein Start) (Position, Profil für Gäste, Rolle). Jeder Schritt tut genau das Gleiche wie bisher (Stadt Gelsenkirchen, Position Angriff, Geburtsdatum,
+ * Häkchen); Felder und Knöpfe sind bis zur Hydration gesperrt (Backlog 224), Playwright wartet auf "enabled". Alles nur innerhalb des Assistenten adressieren (strict mode).
+ * Nach jedem Weiter wird auf den NÄCHSTEN Schritt gewartet: bei einem Fehler (z. B. Pflichtfeld) kommt eine klare Meldung "data-schritt", nicht "Checkbox nicht gefunden".
+ * Nur angebotene Wahlen werden getroffen: das Profil für Gäste erscheint erst ab 18 („Nein, nur für angemeldete Mitglieder“), die Einstiegsweiche nur ohne Einladungslink („Erst mal umschauen“: das Ziel /app bleibt, es wird kein Team gegründet und keine Einladung eingelöst).
  */
 export async function onboard(page: Page, birthDate: string) {
   await expect(page).toHaveURL(/\/willkommen/);
   const form = page.getByTestId("assistent");
   const weiter = page.getByTestId("assistent-weiter");
-  // Nach jedem Weiter auf den Schritt warten: bei einem Fehler (z. B. Pflichtfeld) kommt eine klare Meldung "data-schritt", nicht "Checkbox nicht gefunden"
-  const schritt = (n: number) => expect(form).toHaveAttribute("data-schritt", String(n));
-  await form.getByLabel("Stadt").selectOption("Gelsenkirchen");
-  await weiter.click();
-  await schritt(2);
-  await form.getByLabel("Position").selectOption("Angriff");
-  await weiter.click();
-  await schritt(3);
-  await form.getByLabel("Geburtsdatum").fill(birthDate);
-  await weiter.click(); // Zusammenfassung
-  await schritt(4);
-  await weiter.click(); // Abschluss
-  await schritt(5);
-  await form.getByRole("checkbox").check();
-  await page.getByRole("button", { name: "Los geht's" }).click();
+  const schrittId = async () => {
+    const kennung = await page.locator('[data-testid^="assistent-form-"]').first().getAttribute("data-testid", { timeout: 30_000 });
+    return (kennung ?? "").replace("assistent-form-", "");
+  };
+  // Wahl in Knopfgruppen (Radio): nur wenn angeboten und noch nichts gewählt; erste passende Option
+  const waehleAngebotene = async () => {
+    for (const gruppe of await form.getByRole("radiogroup").all()) {
+      if ((await gruppe.getByRole("radio", { checked: true }).count()) > 0) continue;
+      for (const muster of [/^Nein/, /Erst mal umschauen/]) {
+        const option = gruppe.getByRole("radio", { name: muster });
+        if ((await option.count()) > 0) {
+          await option.first().check();
+          break;
+        }
+      }
+    }
+  };
+  for (let zug = 0; zug < 10; zug++) {
+    const id = await schrittId();
+    if (id === "abschluss") {
+      await form.getByRole("checkbox").check();
+      await page.getByRole("button", { name: "Los geht's" }).click();
+      return;
+    }
+    if (id === "spieler") await form.getByLabel("Stadt").selectOption("Gelsenkirchen");
+    else if (id === "position") await form.getByLabel("Position").selectOption("Angriff");
+    else if (id === "alter") await form.getByLabel("Geburtsdatum").fill(birthDate);
+    else if (id === "profil") await waehleAngebotene();
+    else if (id === "start") {
+      const position = form.getByLabel("Position");
+      if ((await position.count()) > 0) await position.selectOption("Angriff");
+      await waehleAngebotene();
+    } else if (id !== "zusammenfassung") throw new Error(`Willkommen: unbekannter Schritt "${id}"`);
+    const nummer = await form.getAttribute("data-schritt");
+    await weiter.click();
+    await expect(form).not.toHaveAttribute("data-schritt", nummer ?? "");
+  }
+  throw new Error("Willkommen: nach 10 Schritten kein Abschluss");
 }
 
 /** Neuer Nutzer, eingeloggt und eingerichtet. */
