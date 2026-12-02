@@ -96,7 +96,7 @@ export function buildPlayerSteps(): readonly AssistentSchritt[] {
       beschreibung: "Socaz ist ab 16.",
       pruefe: (w) => validatePlayerStep("alter", w),
       render: (p) => (
-        <Field name="birthDate" label="Geburtsdatum" required hint="Das Datum wird nur zur Prüfung verwendet und nicht gespeichert." error={p.fehler.birthDate}>
+        <Field name="birthDate" label="Geburtsdatum" required hint="Das Datum wird nur zur Prüfung verwendet und nicht gespeichert. Lädst du die Seite neu, gibst du es noch einmal ein; deine übrigen Angaben bleiben." error={p.fehler.birthDate}>
           <input type="date" className={FIELD_CONTROL} autoComplete="bday" {...p.feld("birthDate")} />
         </Field>
       ),

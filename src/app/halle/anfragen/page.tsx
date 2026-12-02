@@ -27,7 +27,7 @@ export default async function HallRequestPage({ searchParams }: PageProps<"/hall
     <section className="mx-auto mt-4 max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">{rejected ? `Erneut anfragen: ${rejected.name}` : "Halle anfragen"}</h1>
       <p className="text-sm text-muted">
-        Du betreibst eine Halle und möchtest Spiele und Turniere über Soccaz anbieten? In fünf kurzen Schritten sendest du uns die Angaben. Wir prüfen sie und schalten die Halle frei; bis dahin ist sie nicht sichtbar und nicht buchbar.
+        Du betreibst eine Halle und möchtest Spiele und Turniere über Soccaz anbieten? In sechs kurzen Schritten sendest du uns die Angaben. Wir prüfen sie und schalten die Halle frei; bis dahin ist sie nicht sichtbar und nicht buchbar.
       </p>
       {isPlatformAdmin(user) ? (
         <p className="card text-sm" data-testid="onboarding-admin-hint">

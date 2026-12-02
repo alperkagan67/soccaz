@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { STANDARD_BIS, STANDARD_VON, WOCHENTAGE } from "@/lib/halle-kalender";
 import { formatEuro, parseEuro } from "@/lib/money";
 import { CITIES } from "@/lib/validation";
 import { ONBOARDING_ID, ONBOARDING_STEPS, validateStep, type OnboardingStepId } from "@/lib/venue-onboarding";
@@ -26,6 +27,12 @@ function Check({ name, label, p, required = false, hint }: { name: string; label
       <input type="checkbox" className="h-5 w-5 ui-focus" checked={p.werte[name] === "on"} onChange={(e) => p.setze(name, e.target.checked ? "on" : "")} />
     </Field>
   );
+}
+
+/** Kurztext der Öffnungszeiten für die Zusammenfassung: "Mo 17:00 bis 21:30, Sa 10:00 bis 00:00". */
+function zeitenText(w: SchrittProps["werte"]): string {
+  const tage = [1, 2, 3, 4, 5, 6, 7].filter((n) => w[`open-${n}`] === "on").map((n) => `${WOCHENTAGE[n - 1].slice(0, 2)} ${w[`von-${n}`] || "?"} bis ${w[`bis-${n}`] || "?"}`);
+  return tage.length ? tage.join(", ") : "—";
 }
 
 function Summary({ p }: { p: SchrittProps }) {
@@ -55,19 +62,20 @@ function Summary({ p }: { p: SchrittProps }) {
       {row("Boden", w.surface || "—", "surface")}
       {row("Duschen", w.hasShowers === "on" ? "ja" : "nein", "showers")}
       {row("Parkplatz", w.hasParking === "on" ? "ja" : "nein", "parking")}
+      {row("Öffnungszeiten", zeitenText(w), "zeiten")}
       {row("Hallenmiete je Termin, 60 Minuten", euro(w.price60), "price60")}
       {row("Hallenmiete je Termin, 90 Minuten", euro(w.price90), "price90")}
     </dl>
   );
 }
 
-/** Die fünf Schritte. `commissionPercent` kommt vom Server (Standardsatz laut 012, nur Anzeige). */
+/** Die sechs Schritte. `commissionPercent` kommt vom Server (Standardsatz laut 012, nur Anzeige). */
 export function buildHalleSteps(commissionPercent: number): readonly AssistentSchritt[] {
   return [
     {
       ...info("halle"),
       titel: "Deine Halle",
-      beschreibung: "Wie heißt die Halle und wo steht sie? Diese Angaben sehen wir nach der Freischaltung auch die Spieler.",
+      beschreibung: "Wie heißt die Halle und wo steht sie? Nach der Freischaltung sehen auch die Spieler diese Angaben.",
       pruefe: (w) => validateStep("halle", w),
       render: (p) => (
         <>
@@ -108,6 +116,41 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
           </Field>
           <Check name="hasShowers" label="Duschen vorhanden" p={p} />
           <Check name="hasParking" label="Parkplatz vorhanden" p={p} />
+        </>
+      ),
+    },
+    {
+      ...info("zeiten"),
+      titel: "Öffnungszeiten",
+      beschreibung: "Wann ist die Halle für Spiele und Turniere geöffnet? Nur in diesen Zeiten kann sie gewählt werden. Ein Tag ohne Haken ist geschlossen. „Bis 00:00“ heißt bis Mitternacht. Sperrzeiten trägst du später ein.",
+      pruefe: (w) => validateStep("zeiten", w),
+      render: (p) => (
+        <>
+          {p.fehler.zeiten && (
+            <p className="error flex items-start gap-2 text-sm" role="alert" data-testid="error-zeiten">
+              <span aria-hidden>⚠</span>
+              <span>{p.fehler.zeiten}</span>
+            </p>
+          )}
+          {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+            <fieldset key={n} className="space-y-2 rounded-[10px] border border-line p-3" data-testid={`tag-${n}`}>
+              <legend className="sr-only">{WOCHENTAGE[n - 1]}</legend>
+              <label className="flex min-h-[var(--tap)] cursor-pointer items-center gap-3">
+                <input type="checkbox" className="h-5 w-5 ui-focus" name={`open-${n}`} checked={p.werte[`open-${n}`] === "on"} onChange={(e) => { p.setze(`open-${n}`, e.target.checked ? "on" : ""); if (e.target.checked) { if (!p.werte[`von-${n}`]) p.setze(`von-${n}`, STANDARD_VON); if (!p.werte[`bis-${n}`]) p.setze(`bis-${n}`, STANDARD_BIS); } }} />
+                <span className="text-base font-semibold">{WOCHENTAGE[n - 1]} geöffnet</span>
+              </label>
+              {p.werte[`open-${n}`] === "on" && ( // Von und Bis erst mit Haken: ein geschlossener Tag zeigt keine Zeiten
+                <div className="grid grid-cols-2 gap-3">
+                  <Field name={`von-${n}`} label="Von" error={p.fehler[`von-${n}`]}>
+                    <input className={FIELD_CONTROL} type="time" step={900} {...p.feld(`von-${n}`)} />
+                  </Field>
+                  <Field name={`bis-${n}`} label="Bis" error={p.fehler[`bis-${n}`]}>
+                    <input className={FIELD_CONTROL} type="time" step={900} {...p.feld(`bis-${n}`)} />
+                  </Field>
+                </div>
+              )}
+            </fieldset>
+          ))}
         </>
       ),
     },

@@ -8,6 +8,7 @@ import { answerHallAction, declineHallAction } from "@/server/matchmaking-action
 import { listTournamentConfirmations, rentText } from "@/server/tournament-confirm";
 import { confirmTournamentVenueAction, declineTournamentVenueFormAction } from "@/server/tournament-confirm-actions";
 import { myPendingVenues } from "@/server/venue-approval";
+import { meineHallenKalender } from "@/server/venue-calendar";
 import { bereichGesperrt } from "@/server/turnier-only";
 import { listVenueBookings, listVenuePayouts } from "@/server/venue-reporting";
 import { requireVenueManager } from "@/server/venue-session";
@@ -30,6 +31,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
   const ohneSpiele = await bereichGesperrt();
   const inquiries = ohneSpiele ? [] : await pendingHallInquiries(user.id);
   const pendingVenues = await myPendingVenues(user.id); // Hallen-Anfragen ohne Freischaltung (013 v3 AC-31)
+  const ohneZeiten = (await meineHallenKalender(user.id)).filter((h) => h.aufAnfrage); // Hallen ohne Öffnungszeiten: "Zeiten auf Anfrage"
   const confirmations = await listTournamentConfirmations(user.id); // Turniere, die auf die Zusage der Halle warten (M5-7b, namenfrei)
   const sp = await searchParams;
   const monat = typeof sp.monat === "string" ? sp.monat : null; // Form prüft venue-reporting; Ungültiges ergibt die Standardansicht
@@ -37,6 +39,19 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-4">
       <h1 className="text-2xl font-bold">Meine Halle</h1>
+      <p className="text-sm">
+        <Link href="/halle/kalender" className="underline" data-testid="kalender-link">
+          Öffnungszeiten und Sperrzeiten
+        </Link>
+      </p>
+      {ohneZeiten.length > 0 && (
+        <p className="card text-sm" data-testid="zeiten-aufforderung">
+          <strong>Nächster Schritt:</strong> Trage die Öffnungszeiten {ohneZeiten.length === 1 ? `von ${ohneZeiten[0].name}` : "deiner Hallen"} ein. Ohne Zeiten können Spieler die Halle nicht zu festen Zeiten wählen (Zeiten auf Anfrage).{" "}
+          <Link href="/halle/kalender" className="underline" data-testid="zeiten-link">
+            Öffnungszeiten eintragen
+          </Link>
+        </p>
+      )}
       <AntwortRahmen>
       {pendingVenues.map((v) => (
         <p key={v.id} className="card text-sm" data-testid={`venue-${v.status}`}>

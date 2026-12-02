@@ -4,19 +4,22 @@ import { Pager } from "@/components/Pager";
 import { formatDateTime } from "@/lib/time";
 import { listAllMatches } from "@/server/admin";
 import { requirePermission } from "@/server/session";
+import { canUser } from "@/lib/roles";
+import { formatEuro } from "@/lib/money";
 
 export const metadata: Metadata = { title: "Admin: Spiele" };
 
 const STATUS: Record<string, string> = { lobby: "Lobby", confirmed: "Bestätigt", played: "Gespielt", disputed: "Strittig", cancelled: "Abgesagt" };
 
 export default async function AdminMatches({ searchParams }: PageProps<"/admin/spiele">) {
-  await requirePermission("admin", "/admin/spiele");
+  const user = await requirePermission("admin", "/admin/spiele");
+  const finanzen = canUser(user, "finance"); // Admin 1: Link zu Finanzen und Absage mit Erstattung
   const sp = await searchParams;
   const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
   const status = one(sp.status);
   const q = one(sp.q);
   const page = Number(one(sp.page)) || 1;
-  const { rows, hasMore } = await listAllMatches({ status, q, page });
+  const { rows, hasMore } = await listAllMatches({ status, q, page, mitZahlungen: finanzen });
 
   return (
     <div className="space-y-4">
@@ -48,10 +51,12 @@ export default async function AdminMatches({ searchParams }: PageProps<"/admin/s
                   {formatDateTime(m.startsAt)} Uhr · {STATUS[m.status]} · {m.visibility === "public" ? "öffentlich" : "privat"}
                   {m.venueText ? ` · ${m.venueText}` : ""}
                 </span>
+                {finanzen && m.payers !== null && <span className="block text-sm" data-testid="zahlungsstatus">{m.payers > 0 ? (m.status === "cancelled" ? `Abgesagt, ${formatEuro(m.refundedCents ?? 0)} von ${formatEuro(m.paidCents ?? 0)} zurückgezahlt` : `Bezahlt: ${m.payers} ${m.payers === 1 ? "Platz" : "Plätze"}, zusammen ${formatEuro(m.paidCents ?? 0)}`) : "Noch nichts abgebucht"}</span>}
               </span>
               <span className="flex gap-2 text-sm">
                 <Link href={`/lobby/${m.id}`} className="btn btn-ghost !min-h-9">Lobby</Link>
                 <Link href={`/spiele/${m.id}`} className="btn btn-ghost !min-h-9">Spiel</Link>
+                {finanzen && m.status !== "cancelled" && m.status !== "played" && <Link href={`/admin/finanzen/spiel/${m.id}`} className="btn btn-ghost !min-h-9" data-testid="finanzen-link">Finanzen und Absage mit Erstattung</Link>}
               </span>
             </li>
           ))}
