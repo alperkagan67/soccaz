@@ -19,6 +19,7 @@ try {
 
 const { enableCardModel } = await tsImport("./lib/seed-switches.ts", import.meta.url);
 const { createPrivateGame } = await tsImport("../src/server/privategame.ts", import.meta.url);
+const { vollesSeedTeam } = await tsImport("./lib/seed-team.ts", import.meta.url);
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
 
 const MIETE_CENT = 2000; // 20 Euro, bei acht Spielern 2,50 Euro je Karte
@@ -48,7 +49,11 @@ try {
   const geschaltet = await enableCardModel(pool); // wie die anderen Dev-Seeds: nur diese lokale Datenbank
   const spiele = [];
   for (const s of SZENARIEN) {
+    // Neue Privatspiele laufen zwischen zwei Teams. Dieses Szenario braucht Einzelspieler mit Einteilung (Warteliste): darum wird das Spiel zum Altspiel gemacht
+    // (Heim-Team = Wegwerf-Team, der Veranstalter ist Captain beider Teams, wie vor der Team-Pflicht).
+    const teamId = await vollesSeedTeam(veranstalter.id, "stripe", "Stripe Seed", 4);
     const { match } = await createPrivateGame(veranstalter.id, {
+      teamId,
       city: "Essen",
       venueText: "Testhalle Stripe",
       startsAt: new Date(Date.now() + s.stunden * 3_600_000),
@@ -56,6 +61,10 @@ try {
       maxPlayers: PLAETZE,
       rentCents: MIETE_CENT,
     });
+    await pool.query("delete from team_members where team_id = $1 and role <> 'admin'", [match.homeTeamId]);
+    await pool.query("update teams set kind = 'private', name = 'Team Rot', slug = $2 where id = $1", [match.homeTeamId, `seed-rot-${match.id.slice(0, 8)}`]);
+    await pool.query("update teams set name = 'Team Blau' where id = $1", [match.awayTeamId]);
+    await pool.query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin') on conflict do nothing", [match.awayTeamId, veranstalter.id]);
     // Einteilung: die ersten vier ins Heimteam, die nächsten vier ins Auswärtsteam, der Rest wartet ohne Team (Warteliste für den Nachrücker)
     for (let i = 0; i < PLAETZE + s.warteliste; i++) {
       const team = i < PLAETZE / 2 ? match.homeTeamId : i < PLAETZE ? match.awayTeamId : null;
