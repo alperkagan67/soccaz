@@ -11,7 +11,7 @@ import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "../src/db";
-import { matchParticipants, matches, paymentCharges, paymentRefunds, users } from "../src/db/schema";
+import { matchParticipants, matches, paymentCharges, paymentDisputes, paymentRefunds, users } from "../src/db/schema";
 import { ledgerEntries } from "../src/db/schema-finance";
 import { createPrivateGame } from "../src/server/privategame";
 import { setSetting } from "../src/server/settings";
@@ -93,6 +93,8 @@ try {
     const [abbuchung] = await db.insert(paymentCharges).values({ tournamentId: row.id, userId: zweiter, amountCents: ANTEIL, status: "succeeded", paymentIntentId: pi, idempotencyKey: `charge:t:${row.id}:${zweiter}` }).returning({ id: paymentCharges.id });
     await db.insert(ledgerEntries).values({ debitAccount: "clearing", creditAccount: "venue_payable", amountCents: ANTEIL, kind: "tournament_entry", tournamentId: row.id, idempotencyKey: `charge:${pi}`, reason: "Seed Abbuchung Startgeld (Karte)" });
     await db.insert(paymentRefunds).values({ chargeId: abbuchung.id, tournamentId: row.id, userId: zweiter, amountCents: ANTEIL, status: "failed", idempotencyKey: `refund:${abbuchung.id}`, failureCode: code });
+    // Zahlungsstreit zur Abbuchung: ohne Datensatz zeigt die Seite Zahlungsstreit sonst "Noch kein Zahlungsstreit" (nur Testdaten, Status needs_response, Beweisfrist in 7 Tagen)
+    if (code === "charge_disputed") await db.insert(paymentDisputes).values({ disputeId: `dp_seed_${randomUUID()}`, chargeId: abbuchung.id, paymentIntentId: pi, tournamentId: row.id, payerUserId: zweiter, amountCents: ANTEIL, currency: "eur", reason: "fraudulent", status: "needs_response", evidenceDueBy: new Date(Date.now() + 7 * 86_400_000), lastEventAt: new Date() });
     turniere.push({ id: row.id, name: row.name, code });
   }
 
