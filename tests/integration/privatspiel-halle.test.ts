@@ -186,6 +186,17 @@ describe("Vertrag 011 AC-16: Neuwahl durch den Veranstalter", () => {
     expect(await zeile(id)).toMatchObject({ venueId: frei.v.id, venueText: frei.v.name, schedulingOpen: false });
   });
 
+  it("Änderung ohne Geld: Bereit und Bestätigungen werden zurückgesetzt (auch ohne vorherige Absage)", async () => {
+    const org = await makeUser("a16o");
+    const { match } = await anlegen(org.id, null, 300, "Freie Halle 1");
+    await bereit(match.id);
+    await db.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date() }).where(eq(matches.id, match.id));
+    expect(await bereitAnzahl(match.id)).toBeGreaterThan(0);
+    await aenderePrivatspiel(org.id, match.id, { startsAt: ab(400) });
+    expect(await bereitAnzahl(match.id)).toBe(0);
+    expect(await zeile(match.id)).toMatchObject({ homeFinalAt: null, awayFinalAt: null });
+  });
+
   it("Rechte: nur der Veranstalter; Fremder und Teammitglied (kein Admin) scheitern, nichts ändert sich", async () => {
     const { org, b, id } = await nachAbsage();
     const fremd = await makeUser("a16f");
