@@ -9,6 +9,9 @@ import { getCurrentUser } from "@/server/session";
 import { activeSponsors } from "@/server/sponsors";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { LookSeite } from "@/components/look/LookSeite";
+import { lookAn } from "@/server/look-schalter";
+import { StartLook } from "./StartLook";
 
 function OpenRequests() {
   return <BoardSection limit={6} />;
@@ -37,6 +40,8 @@ async function Sponsors() {
 export default async function Home() {
   const [user, { t }, aus] = await Promise.all([getCurrentUser(), getT(), zahlungenAus()]);
   const nurTurnier = gesperrtFuerNutzer(user); // TURNIER_ONLY: Hauptaktion Turniere, keine Spiel-Bereiche
+  // Neuer Look (Schalter look_start_enabled, Standard AUS): ohne ihn bleibt alles darunter wie bisher
+  if (await lookAn()) return <LookSeite><StartLook user={user} t={t} aus={aus} nurTurnier={nurTurnier} /></LookSeite>;
 
   return (
     <div className="space-y-8">

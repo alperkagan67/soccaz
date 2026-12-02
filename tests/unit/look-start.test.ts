@@ -1,0 +1,104 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { ReactNode } from "react";
+
+// Paket 2: Startseite im Look hinter look_start_enabled. AUS = bisheriger Baum, AN = StartLook; Test-IDs, Wortlaut und eine Hauptaktion bleiben.
+const zustand = vi.hoisted(() => ({ an: false, user: null as null | { id: string; onboardedAt: Date | null }, nurTurnier: false }));
+
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => zustand.an }));
+vi.mock("@/server/locale", () => ({ getT: async () => ({ locale: "de", t: (k: string) => k }) }));
+vi.mock("@/server/session", () => ({ getCurrentUser: async () => zustand.user }));
+vi.mock("@/server/zahlungen-aus", () => ({ zahlungenAus: async () => false }));
+vi.mock("@/server/sponsors", () => ({ activeSponsors: async () => [] }));
+vi.mock("@/lib/turnier-only", () => ({ gesperrtFuerNutzer: () => zustand.nurTurnier }));
+vi.mock("@/components/BoardSection", () => ({ BoardSection: function BoardSection() { return null; } }));
+vi.mock("@/components/MyGames", () => ({ MyGames: function MyGames() { return null; } }));
+vi.mock("@/components/GameModes", () => ({ GameModes: function GameModes() { return null; } }));
+vi.mock("@/components/HowItWorks", () => ({ HowItWorks: function HowItWorks() { return null; } }));
+vi.mock("@/components/look/LookSeite", () => ({ LookSeite: function LookSeite({ children }: { children: ReactNode }) { return children; } }));
+vi.mock("@/app/StartLook", () => ({ StartLook: function StartLook() { return null; } }));
+vi.mock("next/image", () => ({ default: function Image() { return null; } }));
+
+import Home from "@/app/page";
+
+const root = path.resolve(__dirname, "../..");
+const lesen = (p: string) => readFileSync(path.join(root, p), "utf8");
+
+function namen(knoten: ReactNode, aus: string[] = []): string[] {
+  if (!knoten || typeof knoten !== "object") return aus;
+  if (Array.isArray(knoten)) {
+    knoten.forEach((k) => namen(k, aus));
+    return aus;
+  }
+  const el = knoten as { type?: unknown; props?: { children?: ReactNode } };
+  if (typeof el.type === "function") aus.push((el.type as { name: string }).name);
+  namen(el.props?.children, aus);
+  return aus;
+}
+
+describe("Startseite: Schalter look_start_enabled", () => {
+  beforeEach(() => {
+    zustand.an = false;
+    zustand.user = null;
+    zustand.nurTurnier = false;
+  });
+  it("AUS (Standard): der bisherige Baum mit GameModes, HowItWorks und den offenen Lobbys (OpenRequests), kein StartLook", async () => {
+    const gefunden = namen(await Home());
+    expect(gefunden).toEqual(expect.arrayContaining(["GameModes", "HowItWorks", "OpenRequests"]));
+    expect(gefunden).not.toContain("StartLook");
+    expect(gefunden).not.toContain("LookSeite");
+  });
+  it("AN: StartLook in der Look-Hülle, nicht der bisherige Baum", async () => {
+    zustand.an = true;
+    const gefunden = namen(await Home());
+    expect(gefunden).toEqual(["LookSeite", "StartLook"]);
+  });
+  it("AN gilt auch für Angemeldete und im Turnier-Betrieb", async () => {
+    zustand.an = true;
+    zustand.user = { id: "u1", onboardedAt: new Date() };
+    expect(namen(await Home())).toContain("StartLook");
+    zustand.nurTurnier = true;
+    expect(namen(await Home())).toContain("StartLook");
+  });
+  it("die Weiche ist klein: der bisherige JSX steht unverändert in page.tsx (Quelltext-Wächter bleiben gültig)", () => {
+    const s = lesen("src/app/page.tsx");
+    expect(s).toContain('btn btn-primary" data-testid="home-main-action"');
+    expect(s).toContain("<GameModes signedIn={Boolean(user)} quiet aus={aus} nurTurnier={nurTurnier} t={t} />");
+    expect(s).toMatch(/if \(await lookAn\(\)\) return <LookSeite>/);
+  });
+});
+
+describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", () => {
+  const dateien = ["src/app/StartLook.tsx", "src/components/look/LookHero.tsx", "src/components/look/LookSpielarten.tsx", "src/components/look/LookSchritte.tsx"];
+  const alles = dateien.map(lesen).join("\n");
+  it("Test-IDs der bisherigen Seite bleiben", () => {
+    for (const id of ["home-main-action", "game-modes", "mode-team", "mode-private", "mode-tournament", "how-it-works", "platform-stats"]) expect(alles, id).toContain(`data-testid="${id}"`);
+    expect(lesen("src/app/StartLook.tsx")).toContain("<MyGames userId={user.id} />"); // my-games, my-game
+  });
+  it("Linktexte der Spielarten bleiben", () => {
+    for (const t of ["Lobby aufmachen", "Offene Lobbys ansehen", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
+    for (const k of ["home.start", "home.continue", "home.toTournaments", "home.createTeam", "home.viewRequests"]) expect(alles, k).toContain(k);
+  });
+  it("genau eine Hauptaktion (lk-btn-haupt) und sie hat die Test-ID home-main-action", () => {
+    expect(alles.match(/lk-btn-haupt/g)).toHaveLength(1);
+    expect(lesen("src/components/look/LookHero.tsx")).toMatch(/lk-btn lk-btn-haupt" data-testid="home-main-action"/);
+  });
+  it("Zweige Gast, angemeldet, Turnier-Betrieb und Zahlungen AUS sind wie bisher", () => {
+    const hero = lesen("src/components/look/LookHero.tsx");
+    expect(hero).toContain('nurTurnier ? "/turniere" : signedIn ? "/app" : "/anmelden"');
+    expect(lesen("src/components/look/LookSchritte.tsx")).toMatch(/zahlungenAus\(\)/);
+    expect(lesen("src/app/StartLook.tsx")).toContain("!nurTurnier && <MyGames") ;
+  });
+  it("kein Hero-Foto: nur das Logo, keine Bilddatei des Reels, keine fremde Adresse", () => {
+    expect(alles).not.toMatch(/socca-reel|\.mp4|<video|\.jpg/);
+    expect(alles).not.toMatch(/https?:\/\//);
+    expect([...alles.matchAll(/<Image[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/brand/socca-logo.jpeg"]);
+  });
+  it("Meine Turniere: höchstens zwei, nur laufende oder kommende, nur Anzeige", () => {
+    const s = lesen("src/app/StartLook.tsx");
+    expect(s).toContain("myTournamentsAsPlayerOrOrganizer");
+    expect(s).toContain('x.status !== "finished" && x.status !== "cancelled"');
+    expect(s).toContain(".slice(0, 2)");
+  });
+});
