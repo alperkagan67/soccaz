@@ -226,7 +226,8 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   expect(t).toMatchObject({ venue_id: halleIds[0], hourly_cents: 8000, total_cents: 16000, city: STADT });
   await expect(page.getByRole("heading", { name: `Assistent-Cup ${run}` })).toBeVisible();
   await expect(page.getByTestId("tournament-link")).toBeVisible();
-  await expect(page.locator("body > header, body > footer")).toBeHidden(); // fokussiertes Layout auch hier
+  await expect(page.locator("body > header")).toBeHidden(); // fokussiertes Layout auch hier
+  await expect(page.locator("body > footer")).toBeHidden();
   await page.waitForLoadState("networkidle");
   await schauen(page, testInfo, "6-angelegt");
   await clickReady(page.getByTestId("fertig-zum-turnier"));
