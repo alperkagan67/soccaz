@@ -2,6 +2,7 @@
 
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
+import { ZeitHinweis } from "@/components/ZeitHinweis";
 import { proposeOptionAction, voteOptionAction, withdrawOptionAction } from "@/server/matchmaking-actions";
 
 export type OptionView = { id: string; label: string; proposedBy: "system" | string; proposedByTeamId: string | null; votedTeamIds: string[] };
@@ -16,6 +17,8 @@ export function SchedulingPanel({
   minStart,
   slots,
   dayText,
+  stadt = null,
+  durationMin = null,
   main = false,
   mainOptionId = null,
   nachHallenabsage = false,
@@ -34,6 +37,9 @@ export function SchedulingPanel({
   minStart: string;
   slots: { value: string; label: string }[]; // Uhrzeiten im vereinbarten Fenster; leer = Tag und Uhrzeit frei wählbar
   dayText: string | null;
+  /** Stadt des Heimteams und Dauer des Spiels: für den Hinweis, ob zur gewählten Zeit eine Halle frei ist (Vertrag 011 AC-12). */
+  stadt?: string | null;
+  durationMin?: number | null;
 }) {
   const myVote = options.find((o) => myTeamId && o.votedTeamIds.includes(myTeamId))?.id;
   const nameOf = (id: string) => teams.find((t) => t.id === id)?.name ?? "?";
@@ -104,6 +110,7 @@ export function SchedulingPanel({
               </>
             )}
           </div>
+          {stadt && durationMin ? <ZeitHinweis startsAtId="opt-start" stadt={stadt} dauerMin={durationMin} danach="Vorschlag machen" erklaerung={`Die Frist bis ${deadlineText} gilt für eure Einigung, nicht für den Spieltermin: das Spiel kann später stattfinden.`} /> : null}
         </ActionForm>
       )}
     </section>

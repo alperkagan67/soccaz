@@ -9,6 +9,7 @@ import { initialTeamElo } from "@/lib/elo";
 import { findPairs, overlap, suggestSlots, strengthOk, type Pair, MAX_WINDOW_DAYS_AHEAD, MAX_WINDOWS, MIN_LEAD_MS, QUEUE_LIFETIME_MS, usableWindows, type QueueEntry } from "@/lib/matchmaking";
 import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
+import { zeitInStadt } from "./venue-availability";
 import { audit } from "./audit";
 import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
@@ -144,8 +145,15 @@ async function createPairedMatch(tx: Tx, pair: Pair, now: Date) {
     })
     .returning();
 
-  // Erst der Termin (aus der Überschneidung der Zeitfenster); danach werden die Hallen angefragt und das Veto beginnt
-  await insertOptions(tx, match.id, pair.slots.map((startsAt) => ({ startsAt })));
+  // Erst der Termin (aus der Überschneidung der Zeitfenster); danach werden die Hallen angefragt und das Veto beginnt.
+  // Hallen-Kalender (011 AC-12, Option A): Zeiten, zu denen in der Stadt keine Halle frei ist, werden nicht vorgeschlagen (bleibt keine übrig, schlagen die Teams selbst vor).
+  const slots: Date[] = [];
+  for (const startsAt of pair.slots) {
+    const z = await zeitInStadt(pair.a.city, startsAt, pair.a.durationMin, { exec: tx });
+    if (z.art !== "keine-halle-frei") slots.push(startsAt);
+  }
+  if (slots.length) await insertOptions(tx, match.id, slots.map((startsAt) => ({ startsAt })));
+  if (slots.length && slots[0].getTime() !== pair.slots[0].getTime()) await tx.update(matches).set({ startsAt: slots[0] }).where(eq(matches.id, match.id));
 
   const admins = await tx
     .select({ userId: teamMembers.userId, teamId: teamMembers.teamId })

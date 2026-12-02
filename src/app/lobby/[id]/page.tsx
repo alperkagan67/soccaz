@@ -320,6 +320,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           minStart={scheduling.minStart}
           slots={slots}
           dayText={dayText}
+          stadt={scheduling.stadt}
+          durationMin={match.durationMin}
           options={scheduling.options.map((o) => ({ id: o.id, label: `${formatDateTime(o.startsAt)} Uhr`, proposedBy: o.proposedByTeam ? nameOfTeam(o.proposedByTeam) : "system", proposedByTeamId: o.proposedByTeam, votedTeamIds: o.votedTeamIds }))}
         />
       )}
