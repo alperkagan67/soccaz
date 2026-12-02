@@ -29,6 +29,7 @@ import { graceText } from "@/lib/grace";
 import { lobbySicht, personRef } from "@/lib/lobby-namen";
 import { lobbyStand, mainTermOption } from "@/lib/lobby-stand";
 import { istZahlungspflichtig, preisZustand } from "@/lib/zahlungspflicht";
+import { LOBBY_PAUSE_TEXT, lobbyPause } from "@/lib/lobby-pause";
 import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
@@ -261,6 +262,13 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
+
+      {lobbyPause({ paymentsOn: payments.enabled, cardOn, priceCents: payments.priceCents, active }) && (
+        <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">
+          <span aria-hidden>■ </span>
+          {LOBBY_PAUSE_TEXT}
+        </p>
+      )}
 
       {/* Handlungsbereich: die Hauptaktion steht direkt unter Dein Stand (Impeccable Lauf 2, P1-2), im Fluss, keine feste Leiste */}
 
