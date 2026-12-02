@@ -149,8 +149,13 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
 
 export type MatchPage = NonNullable<Awaited<ReturnType<typeof getMatchPage>>>;
 
-export function canViewMatch(page: MatchPage): boolean {
-  if (page.match.visibility === "public" || page.match.kind === "tournament") return true; // Turnierspiele darf jeder ansehen
+/**
+ * Darf die Person das Spiel sehen? Turnierspiele entscheidet `turnierspielSichtbar` (src/server/turnier-sicht.ts: öffentliches Turnier jeder, privates nur Beteiligte, Halle oder Einladungslink);
+ * der Aufrufer reicht das Ergebnis als `turnierSicht` herein. Ohne Angabe gilt ein Turnierspiel als NICHT sichtbar (fail closed).
+ */
+export function canViewMatch(page: MatchPage, turnierSicht = false): boolean {
+  if (page.match.kind === "tournament") return turnierSicht;
+  if (page.match.visibility === "public") return true;
   const v = page.viewer;
   return Boolean(v && (v.platformAdmin || v.membership));
 }

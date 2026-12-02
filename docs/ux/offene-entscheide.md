@@ -14,12 +14,12 @@ Grenzen: Ich habe den Code gelesen, aber nichts im Browser angesehen. **Rechts- 
 - **Folge der Entscheidung:** Backlog 296 erledigen, Satz im Anlagenverzeichnis der Partner-Mappe anpassen (dort Marke: „Socaz“, wenn (A)).
 
 ## 2. Position im Willkommen: Pflicht oder freiwillig (Backlog 302): **entschieden**
-**Entscheid: JA, (b).** Die Position ist im Willkommen freiwillig, vorbelegt mit „Flexibel“. Umsetzung: w4, **nach Look-Paket 4** (`PlayerOnboarding.tsx` liegt sonst im Konflikt mit w1).
+**Entscheid (Nutzer, ersetzt den früheren Entscheid „freiwillig, vorbelegt Flexibel“): KEINE Vorbelegung.** Die Position im Willkommen ist eine **Knopfgruppe Tor, Abwehr, Mittelfeld, Sturm, Flexibel**, **nichts vorausgewählt**, ein Klick, **Pflichtfeld**. Die Stadt ist ein **Auswahlfeld mit Suche**. Umsetzung: **w1 nach #551** (`PlayerOnboarding.tsx` liegt bei w1; die frühere Zuweisung an w4 entfällt).
 
 - **Ausgangslage:** Im Willkommen (`PlayerOnboarding.tsx`) ist „Position“ ein Pflichtfeld (`required`) ohne Überspringen; zwei Erstnutzer-Tests (484, 486) haben das als Hürde gemeldet. Das Konto gilt erst nach dem Willkommen als eingerichtet. Die Seeds legen Test-Konten mit der Position „Flexibel“ an; „Flexibel“ ist also schon ein gültiger Wert.
 - **Optionen:** (a) Pflicht bleibt; (b) freiwillig, vorbelegt mit „Flexibel“ (der Schritt bleibt sichtbar, ein Tippen auf „Weiter“ reicht); (c) Schritt entfällt, Position später im Profil.
-- **Empfehlung: (b).** Die Position braucht die Plattform nicht für den ersten Spielerfolg; Regel R1 (Assistent, nur Mögliches) und das Ziel „so wenige Eingaben wie nötig“ sprechen gegen ein Pflichtfeld. Vorbelegung statt Entfernen hält die Karte vollständig und lässt Nutzer, die es wissen wollen, wählen. Aufwand unter einem Task-Tag (Validierung, Text, ein E2E-Pfad); hängt an T1 (`umbau-reihenfolge.md`).
-- **Zu klären vorher:** Ob irgendwo (Spielerkarte, Statistik) „Flexibel“ anders wirkt als eine echte Position; ich habe das nicht geprüft.
+- **Frühere Empfehlung (überholt):** (b) freiwillig und vorbelegt. Der Nutzer hat anders entschieden: Pflichtfeld ohne Vorbelegung, aber als Knopfgruppe mit einem Klick statt Auswahlliste.
+- **Folge:** Die Spielerkarte und die Statistik bekommen weiter eine echte Position (auch „Flexibel“ ist eine Wahl); die Hürde der Erstnutzer-Tests (Auswahlliste, Überspringen unklar) wird durch die Knopfgruppe gelöst, nicht durch Wegfall der Pflicht. Ob die Knopfgruppe die Hürde wirklich löst, prüft der Erstnutzer-Test nach der Umsetzung.
 
 ## 3. Absagegrund in der Lobby und Datenschutz (Backlog 372): **entschieden**
 **Entscheid: JA, (b).** Feste Gründe in der Lobby; der Freitext bleibt nur für Captain und Admin sichtbar. Die Datenschutzfrage zu Freitexten wird **gesammelt** in `docs/loop/KANZLEI-FRAGEN.md` (die Agenten beantworten sie nicht). Umsetzung: w3 (Lobby).
@@ -42,6 +42,6 @@ Grenzen: Ich habe den Code gelesen, aber nichts im Browser angesehen. **Rechts- 
 | Frage | Stand | Umsetzung |
 |---|---|---|
 | 1 Marke (296) | wartet auf den Nutzer; nichts umstellen | – |
-| 2 Position (302) | entschieden: freiwillig, vorbelegt „Flexibel“ | w4, nach Paket 4 |
+| 2 Position (302) | entschieden (Nutzer): Pflicht, keine Vorbelegung, Knopfgruppe Tor/Abwehr/Mittelfeld/Sturm/Flexibel; Stadt als Auswahlfeld mit Suche | w1, nach #551 |
 | 3 Absagegrund (372) | entschieden: feste Gründe, Freitext nur Captain/Admin; Datenschutzfrage in `KANZLEI-FRAGEN.md` | w3 (Lobby) |
 | 4 Hell/dunkel | entschieden: nur dunkel | w1 (Look) |
