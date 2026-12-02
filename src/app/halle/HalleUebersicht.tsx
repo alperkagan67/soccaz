@@ -19,8 +19,8 @@ const STAND: Record<string, string> = {
   finished: "Beendet",
 };
 const ZUSAGE: Record<HallStatus, { status: BadgeStatus; label: string }> = {
-  zugesagt: { status: "ok", label: "Von euch zugesagt" },
-  abgelehnt: { status: "danger", label: "Von euch abgelehnt" },
+  zugesagt: { status: "ok", label: "Von dir zugesagt" },
+  abgelehnt: { status: "danger", label: "Von dir abgelehnt" },
   offen: { status: "warn", label: "Zusage offen" },
   "keine-anfrage": { status: "neutral", label: "Keine Anfrage" },
 };
@@ -55,7 +55,7 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
 
       <section className="space-y-3" aria-labelledby="halle-buchungen">
         <h2 id="halle-buchungen" className="text-lg font-semibold">Buchungen</h2>
-        <p className="text-sm text-muted">Spiele und Turniere an eurer Halle: {wann}.</p>
+        <p className="text-sm text-muted">Spiele und Turniere an deiner Halle: {wann}.</p>
         {buchungen.rows.length === 0 ? (
           <p className="card text-muted" data-testid="keine-buchungen">Keine Buchungen in diesem Zeitraum.</p>
         ) : (
@@ -84,7 +84,7 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
 
       <section className="space-y-3" aria-labelledby="halle-durchlaufgeld">
         <h2 id="halle-durchlaufgeld" className="text-lg font-semibold">Durchlaufgeld (vorgemerkt)</h2>
-        <p className="text-sm text-pretty text-muted">Für eure Halle eingezogene Anteile abzüglich Provision, Bonus und Erstattungen: {wann}. Vorgemerkt heißt: noch nicht ausgezahlt.</p>
+        <p className="text-sm text-pretty text-muted">Für deine Halle eingezogene Anteile abzüglich Provision, Bonus und Erstattungen: {wann}. Vorgemerkt heißt: noch nicht ausgezahlt.</p>
         {auszahlungen.rows.length === 0 ? (
           <p className="card text-muted" data-testid="kein-durchlaufgeld">In diesem Zeitraum ist nichts vorgemerkt.</p>
         ) : (

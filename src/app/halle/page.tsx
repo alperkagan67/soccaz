@@ -55,7 +55,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
       <AntwortRahmen>
       {pendingVenues.map((v) => (
         <p key={v.id} className="card text-sm" data-testid={`venue-${v.status}`}>
-          <strong>{v.name}:</strong> {v.status === "requested" ? "Die Anfrage wartet auf Freischaltung. Bis dahin ist die Halle nicht sichtbar und nicht buchbar." : `Die Anfrage wurde abgelehnt: ${v.reason}.${ohneSpiele ? "" : " Nach einer Änderung könnt ihr sie erneut senden."}`}
+          <strong>{v.name}:</strong> {v.status === "requested" ? "Die Anfrage wartet auf Freischaltung. Bis dahin ist die Halle nicht sichtbar und nicht buchbar." : `Die Anfrage wurde abgelehnt: ${v.reason}.${ohneSpiele ? "" : " Nach einer Änderung kannst du sie erneut senden."}`}
           {v.status === "rejected" && !ohneSpiele && (
             <>
               {" "}
@@ -66,9 +66,9 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
       ))}
       {!ohneSpiele && (
         <>
-          <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätigt, wenn die Halle dann frei ist, oder lehnt ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
+          <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätige, wenn die Halle dann frei ist, oder lehne ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
           {inquiries.length === 0 ? (
-            <p className="card text-muted" data-testid="no-inquiries">Keine offenen Anfragen. Wir benachrichtigen euch, sobald ein Team eure Halle anfragt.</p>
+            <p className="card text-muted" data-testid="no-inquiries">Keine offenen Anfragen. Wir benachrichtigen dich, sobald ein Team deine Halle anfragt.</p>
           ) : (
             <ul className="space-y-3">
               {inquiries.map((q) => {
@@ -111,11 +111,11 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
           )}
         </>
       )}
-      {ohneSpiele && confirmations.length === 0 && <p className="card text-muted" data-testid="keine-zusagen">Gerade fehlt für kein Turnier die Zusage eurer Halle.</p>}
+      {ohneSpiele && confirmations.length === 0 && <p className="card text-muted" data-testid="keine-zusagen">Gerade fehlt für kein Turnier die Zusage deiner Halle.</p>}
       {confirmations.length > 0 && (
         <section className="space-y-3" aria-labelledby="zusage-turniere" data-testid="tournament-confirmations">
           <h2 id="zusage-turniere" className="text-lg font-semibold">Zusage der Halle</h2>
-          <p className="text-sm text-muted">Für diese Turniere fehlt die Zusage der Halle. Ohne Zusage wird nichts abgebucht, und das Turnier fällt zur Frist aus. Ihr sagt ein Turnier im Namen der Halle zu oder lehnt es mit Grund ab.</p>
+          <p className="text-sm text-muted">Für diese Turniere fehlt die Zusage der Halle. Ohne Zusage wird nichts abgebucht, und das Turnier fällt zur Frist aus. Du sagst ein Turnier im Namen der Halle zu oder lehnst es mit Grund ab.</p>
           <ul className="space-y-3">
             {confirmations.map((c) => (
               <li key={c.tournamentId} className="card space-y-2" data-testid="tournament-confirmation" data-declined={c.declined ? "ja" : undefined}>
@@ -127,17 +127,17 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                 </p>
                 {c.declined ? (
                   <p className="text-sm" data-testid="tournament-declined-note">
-                    <span aria-hidden>■ </span>Ihr habt dieses Turnier abgelehnt. {HALL_DECLINE_FINAL_NOTE} {HALL_DECLINE_NEXT}
+                    <span aria-hidden>■ </span>Du hast dieses Turnier abgelehnt. {HALL_DECLINE_FINAL_NOTE} {HALL_DECLINE_NEXT}
                   </p>
                 ) : (
                   <div className="flex flex-wrap items-start gap-2">
                     <ZusageDialog
                       trigger={{ label: "Zusagen", variant: "primary" }}
                       title={`${c.name} zusagen?`}
-                      body="Die Zusage ist verbindlich und lässt sich nicht rückgängig machen. Ihr sagt das Turnier im Namen der Halle zu."
+                      body="Die Zusage ist verbindlich und lässt sich nicht rückgängig machen. Du sagst das Turnier im Namen der Halle zu."
                       confirmLabel="Zusagen"
                       action={confirmTournamentVenueAction.bind(null, c.tournamentId)}
-                      erfolg={`Danke, ihr habt ${c.name} zugesagt.`}
+                      erfolg={`Danke, du hast ${c.name} zugesagt.`}
                     />
                     {c.chargesStarted ? (
                       <p className="text-sm text-muted" data-testid="tournament-decline-locked">Die Abbuchung hat begonnen: Ablehnen ist nicht mehr möglich.</p>
