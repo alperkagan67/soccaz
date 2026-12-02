@@ -7,10 +7,12 @@ import {
   fortschritt,
   istLetzterSchritt,
   leseEntwurf,
+  schrittAusVerlauf,
   schrittStatus,
   serialisiereEntwurf,
   setzeWert,
   springeZuFehler,
+  springeZurueckZu,
   startZustand,
   weiter,
   zurueck,
@@ -133,5 +135,21 @@ describe("Assistent: Entwurf (sessionStorage)", () => {
       expect(leseEntwurf(roh as string | null | undefined, schritte), String(roh)).toBeNull();
     }
     expect(leseEntwurf("x".repeat(MAX_ENTWURF_ZEICHEN + 1), schritte)).toBeNull();
+  });
+});
+
+describe("Assistent: Ändern und Browser-Zurück (nur zuschaltbar)", () => {
+  const dritter = { ...startZustand({ name: "Halle A" }), schritt: 2, fehler: { preis60: "x" } };
+
+  it("springt nur zu einem früheren Schritt und behält die Eingaben", () => {
+    expect(springeZurueckZu(dritter, 0)).toMatchObject({ schritt: 0, fehler: {}, werte: { name: "Halle A" } });
+    for (const ziel of [2, 3, -1, 0.5, Number.NaN]) expect(springeZurueckZu(dritter, ziel)).toBe(dritter);
+  });
+
+  it("liest den Schritt nur aus eigenen Verlaufseinträgen und begrenzt ihn", () => {
+    expect(schrittAusVerlauf({ assistent: { id: "a", schritt: 2 } }, "a", 5)).toBe(2);
+    expect(schrittAusVerlauf({ assistent: { id: "a", schritt: 99 } }, "a", 5)).toBe(4);
+    expect(schrittAusVerlauf({ assistent: { id: "a", schritt: -3 } }, "a", 5)).toBe(0);
+    for (const fremd of [null, undefined, {}, { assistent: { id: "b", schritt: 1 } }, { assistent: { id: "a", schritt: "1" } }]) expect(schrittAusVerlauf(fremd, "a", 5)).toBeNull();
   });
 });
