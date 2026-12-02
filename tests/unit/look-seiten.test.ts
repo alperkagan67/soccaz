@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
@@ -114,5 +114,29 @@ describe("Paket 5a: Anpassungen für die dunkle Haut (look.css)", () => {
   });
   it("Chips, Captain-Pille, Tippflächen, Suchfeld und Titel der Team-Karte sind abgedeckt", () => {
     for (const t of ['[data-tier="kreide"]', '[data-testid="form"] > span', 'span.text-sm.text-muted:not([data-testid])', "@layer utilities { .look .btn { min-height: 2.75rem !important;", 'form[role="search"] .field', '[data-testid="team-card-name"]']) expect(teil, t).toContain(t);
+  });
+});
+
+describe("Paket 5a-3a: spiel/[token] und die /app-Unterseiten", () => {
+  const MIT_SPERRE = ["spiel", "app/privatspiel", "app/suche"];
+  const OHNE_SPERRE = ["app/benachrichtigungen", "app/einstellungen", "app/teams", "app/turniere"];
+  it("Layouts mit Sperre: Hülle außen, BereichGate unverändert innen", () => {
+    for (const b of MIT_SPERRE) {
+      const l = lesen(`src/app/${b}/layout.tsx`);
+      expect(l, b).toContain("<BereichGate>{children}</BereichGate>");
+      expect(l.indexOf("<LookHuelle>"), b).toBeGreaterThan(-1);
+      expect(l.indexOf("<LookHuelle>"), `${b}: Hülle außen`).toBeLessThan(l.indexOf("<BereichGate>"));
+    }
+  });
+  it("Layouts ohne Sperre sind nur die Hülle; /app (Startseite) bleibt bei seiner eigenen LookSeite und bekommt KEIN Layout (sonst doppelt)", () => {
+    for (const b of OHNE_SPERRE) expect(lesen(`src/app/${b}/layout.tsx`), b).toContain("<LookHuelle>{children}</LookHuelle>");
+    expect(existsSync(path.join(root, "src/app/app/layout.tsx"))).toBe(false);
+    expect(lesen("src/app/app/page.tsx")).toContain("LookSeite");
+  });
+  it("die Seiten selbst bleiben unverändert (keine Look-Bezüge in den Unterseiten) und die Druckansicht trägt keine eigene Hülle (Druck setzt look.css auf Weiß zurück)", () => {
+    for (const s of ["src/app/app/benachrichtigungen/page.tsx", "src/app/app/einstellungen/page.tsx", "src/app/app/teams/neu/page.tsx", "src/app/app/turniere/neu/fertig/[id]/page.tsx", "src/app/spiel/[token]/page.tsx"]) {
+      expect(lesen(s), s).not.toMatch(/LookHuelle|data-look/);
+    }
+    expect(lesen("src/components/look/look.css")).toContain("@media print");
   });
 });
