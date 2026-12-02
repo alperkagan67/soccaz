@@ -15,8 +15,9 @@ Grenzen: Der Aufwand ist die Schätzung der Einzelpläne, nicht gemessen und **n
 ## 1. Merge-Stand (Voraussetzungen)
 | Baustein | Stand | Auswirkung |
 |---|---|---|
-| Musterseite „Turnier anlegen“ (`feat/turnier-assistent-look`, w1) | Zweig, **nicht auf `main`**; Abnahme und Merge stehen aus | Der Look der übrigen Seiten bezieht sich auf sie (Voraussetzung im Look-Plan). |
-| Look-Fundament, Paket 1 „Hülle“ (`feat/look-fundament`, w1) | Zweig mit Schalter `look_start_enabled` (Standard AUS), **nicht auf `main`** | Voraussetzung für jede Seitengruppe im neuen Look. |
+| Musterseite „Turnier anlegen“ (w1) | **auf `main`** (#503, Look der Musterseite hinter dem Schalter `turnier_assistent_enabled`, Standard AUS) | Voraussetzung im Look-Plan erfüllt; die Erstnutzer-Tests Turnier-Assistent (Erst- und Wiederholungslauf) sind bestanden. |
+| Look-Fundament, Paket 1 „Hülle“ (`feat/look-fundament`, w1) | Zweig mit Schalter `look_start_enabled` (Standard AUS), **vor dem Merge** (noch nicht auf `main`) | Voraussetzung für jede Seitengruppe im neuen Look. |
+| Look-Start (`feat/look-start`, w1): Startseite und Meine Spiele im Look | Zweig, **vor dem Merge**; der Erstnutzer-Test „Startseite im Look“ (Wiederholung) ist bestanden, Ziel 1 (Einladungslink) bis T4 eingeschränkt | Entspricht Look-Paket 2 und dem Anfang von Paket 3 (L1, L2). |
 | Assistenten-Baustein-Ausbau (`src/components/ui/Assistent.tsx`, w1) | Heute ohne bedingte Schritte, Vorbelegung zwischen Schritten, „Ändern“ aus der Zusammenfassung | Voraussetzung für den Such-Assistenten (Teil 3) und das Halle-Onboarding. |
 | K5 Zeitwahl nach Hallenverfügbarkeit (w3) | **nicht auf `main`** (PR-Text liegt vor) | Voraussetzung für Schritt 3a des Such-Assistenten (blockierte Zeiten); ohne K5 prüft der Server wie heute erst beim Speichern. |
 | H5 (AC-10, AC-15, w3) | Zweig `feat/h5-belege`, **nicht auf `main`** | Berührt `scheduled.ts`, `veto.ts`; keine Dateiüberschneidung mit den Seiten dieses Plans, aber die Lobby-Pause und die Absage hängen am selben Pfad. |
@@ -43,7 +44,7 @@ Disjunkte Dateien, einzeln mergebar, parallel nach Dateiliste vorab; keine Abhä
 | T1 | **Turnier anlegen: Weg** (Knopf im Menü Turniere, Zustände, Willkommen blockiert nicht, Backlog 365/366) | 1 bis 2; Willkommen weitere 1 bis 2 nach Entscheid zu Backlog 302 | – | D1 (höchstens 3 Aktionen), D1b (12), D1c (4) |
 | T2 | Begriffe und Texte der Suche („Spiel suchen“, „Offene Spiele“, Liste zuerst) | 1 | – | B1 vorbereitend, keine eigene Messung |
 | T3 | Lobby, Schritt 1: Zustände und Texte (Knöpfe in der Pause deaktivieren, ein Wortlaut, Meldung sichtbar, Begriffe; Backlog 357 bis 364, 371, 372) | 2 | `fix/lobby-pause-hinweis` gemergt | C1, C3, C3b |
-| T4 | Startseite und Meine Spiele: Texte und Reihenfolge der Karten | 1 bis 2 | – | A2, A3, A4 |
+| T4 | Startseite und Meine Spiele: Texte und Reihenfolge der Karten; **das Feld „Einladungslink einfügen“ (Backlog 376, A5) liegt jetzt in w1 Paket 3** (Look-Start), nicht mehr als eigenes Paket hier | 1 bis 2 (ohne das Link-Feld) | – | A2, A3, A4; A5 mit w1 Paket 3 |
 | T5 | Turnier-Seiten: Texte, Begriffe, Einladung als ein Schritt, Reihenfolge der Bausteine | 2 bis 3 | – | D2, D3 |
 | T6 | Halle: Du-Anrede, Wege (Backlog 352, 305, 311), Vorbelegung 353, Komfort-Taste 300 | 1 bis 2 | – | F1, F2 |
 | T7 | Einstellungen in Unterseiten teilen (Profil, Benachrichtigungen, Zahlung, Meine Daten, Konto löschen) | 2 | V5 | E1 bis E3 |
