@@ -23,7 +23,7 @@ export async function createTeam(userId: string, input: { name: string; city: st
     const [{ created }] = await tx
       .select({ created: count() })
       .from(teams)
-      .where(eq(teams.createdBy, userId));
+      .where(and(eq(teams.createdBy, userId), eq(teams.kind, "team"))); // Spiel-Teams und Platzhalter von Privatspielen zählen nicht
     if (created >= MAX_TEAMS_CREATED_PER_USER) {
       throw new DomainError(`Du kannst höchstens ${MAX_TEAMS_CREATED_PER_USER} Teams gründen.`);
     }

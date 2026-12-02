@@ -217,7 +217,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/sp
         />
       )}
 
-      {matchPhotosEnabled() && <MatchPhotos matchId={match.id} photos={photos} canUpload={v?.canUploadPhoto ?? false} canModerate={v?.platformAdmin ?? false} />}
+      {matchPhotosEnabled() && <MatchPhotos matchId={match.id} photos={photos} canUpload={v?.canUploadPhoto ?? false} canModerate={v?.platformAdmin ?? false} token={match.kind === "tournament" ? token : null} />}
 
       <section className="card space-y-2">
         <h2 className="font-semibold">Spielverlauf</h2>

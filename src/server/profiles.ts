@@ -365,7 +365,7 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
         sum(m.gf - m.ga)::int as gd, sum(m.gf)::int as gf,
         sum(case when m.gf > m.ga then 3 when m.gf = m.ga then 1 else 0 end)::int as points
       from m join teams t on t.id = m.team_id
-      where t.archived_at is null and (${city}::text is null or t.city = ${city})
+      where t.archived_at is null and t.kind = 'team' and (${city}::text is null or t.city = ${city})
       group by t.id, t.name, t.slug, t.city
       order by points desc, gd desc, gf desc, t.name asc limit 30`),
   );
@@ -374,7 +374,7 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
     .select({ id: teams.id, name: teams.name, slug: teams.slug, city: teams.city, elo: teamStats.elo, matches: teamStats.matches, wins: teamStats.wins })
     .from(teamStats)
     .innerJoin(teams, eq(teams.id, teamStats.teamId))
-    .where(and(gte(teamStats.matches, ELO_MIN_GAMES_FOR_RANKING), isNull(teams.archivedAt), city ? eq(teams.city, city) : undefined))
+    .where(and(gte(teamStats.matches, ELO_MIN_GAMES_FOR_RANKING), isNull(teams.archivedAt), eq(teams.kind, "team"), city ? eq(teams.city, city) : undefined))
     .orderBy(desc(teamStats.elo), asc(teams.name))
     .limit(30);
 
