@@ -13,7 +13,8 @@ vi.mock("@/auth", () => ({ auth: async () => (currentUserId ? { user: { id: curr
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); } }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
-const { createPrivateGame, joinPrivateGame } = await import("@/server/privategame");
+const { joinPrivateGame } = await import("@/server/privategame");
+const { altesPrivatspiel: createPrivateGame } = await import("./helpers-privat-alt");
 const { default: Einladungsseite } = await import("@/app/spiel/[token]/page");
 
 const alt = process.env.TURNIER_ONLY;

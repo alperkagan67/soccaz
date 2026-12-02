@@ -12,7 +12,7 @@ import { adminCancelMatch } from "@/server/payments/refund";
 import { setSetting } from "@/server/settings";
 import { recordExpense } from "@/server/booking";
 import { getAlerts, manualRefund } from "@/server/finance";
-import { createPrivateGame } from "@/server/privategame";
+import { altesPrivatspiel as createPrivateGame } from "./helpers-privat-alt";
 import { createVenue } from "@/server/venues";
 import { addPlayer, cleanup, makeMatch, makeUser, ownerUser } from "./helpers";
 

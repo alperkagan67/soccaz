@@ -11,6 +11,7 @@ import pg from "pg";
 import { db } from "../src/db";
 import { users } from "../src/db/schema";
 import { createPrivateGame } from "../src/server/privategame";
+import { vollesSeedTeam } from "./lib/seed-team";
 import { setSetting } from "../src/server/settings";
 import { cleanupTestData } from "../tests/cleanup";
 import { assertSeedAllowed } from "./lib/seed-guard";
@@ -41,6 +42,7 @@ try {
   await setSetting(null, "payments_enabled", false);
 
   const { match, token } = await createPrivateGame(veranstalter, {
+    teamId: await vollesSeedTeam(veranstalter, "link-", "Link Team"),
     city: "Essen",
     venueText: "Testhalle Link",
     startsAt: new Date(Date.now() + 72 * 3_600_000),

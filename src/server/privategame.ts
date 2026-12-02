@@ -1,22 +1,44 @@
 import { randomBytes } from "node:crypto";
-import { and, count, eq, gt } from "drizzle-orm";
+import { and, count, eq, gt, isNull } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { gameInvites } from "@/db/schema-matchmaking";
-import { DEFAULT_PRIVATE_PLAYERS, MAX_PRIVATE_PLAYERS, MIN_PRIVATE_PLAYERS } from "@/lib/lobby-rules";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { DEFAULT_PRIVATE_PLAYERS, MAX_PRIVATE_PLAYERS, MIN_PRIVATE_PLAYERS, mindestJeTeam } from "@/lib/lobby-rules";
 import { parseEuro } from "@/lib/money";
 import { turnierOnlyOn } from "@/lib/turnier-only";
 import { audit } from "./audit";
 import { assertMinLead, assertMinLeadHalle } from "./min-lead";
 import { notifyUsers } from "./notifications";
+import { teamZuKleinMeldung } from "./team-pflicht";
 import { startHallCheck } from "./veto";
 import { venueHasActiveAccess } from "./venue-access-rules";
 import { joinClosed } from "./wallet";
 import { DomainError } from "./teams";
 
+/**
+ * Welches Team legt das Privatspiel an? Das gewählte; ohne Wahl das einzige Team, dessen Captain die Person ist. Ohne Captain-Team die Meldung mit den zwei Wegen
+ * (weiche Sperre an der Eintrittsstelle, Entscheid t2q: nie Anmeldung oder Browsen sperren); bei mehreren die Aufforderung zu wählen.
+ */
+export async function privatspielTeamWaehlen(userId: string, gewaehlt: string | null): Promise<string> {
+  if (gewaehlt) return gewaehlt;
+  const rows = await db
+    .select({ id: teams.id })
+    .from(teamMembers)
+    .innerJoin(teams, eq(teams.id, teamMembers.teamId))
+    .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), eq(teams.kind, "team"), isNull(teams.archivedAt)));
+  if (rows.length === 1) return rows[0].id;
+  throw new DomainError(translate(DEFAULT_LOCALE, rows.length === 0 ? "team.privat.keinTeam" : "team.privat.teamWaehlen"));
+}
+
+/** Name des Platzhalter-Teams, solange der Gegner-Captain noch nicht angenommen hat. */
+export const PLATZHALTER_NAME = "Gegner offen";
+
 export type PrivateGameInput = {
+  /** Das echte Team des Captains, das das Spiel anlegt (Team-Pflicht: Privatspiele laufen zwischen zwei Teams). */
+  teamId: string;
   city: string;
   venueText: string;
   /** Freiwillig (Vertrag 011 AC-16): eine freigegebene Halle der Plattform; ohne Angabe gilt der Freitext wie bisher. */
@@ -58,6 +80,7 @@ export function parseRentFuerSchalter(aus: boolean, mode: string, text: string):
  * sichtbar, nur über den Einladungslink erreichbar und zählt nicht für Elo oder Rangliste.
  */
 export async function createPrivateGame(userId: string, input: PrivateGameInput) {
+  if (!isUuid(input.teamId)) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.teamWaehlen"));
   const maxPlayers = input.maxPlayers ?? DEFAULT_PRIVATE_PLAYERS;
   if (!Number.isInteger(maxPlayers) || maxPlayers < MIN_PRIVATE_PLAYERS || maxPlayers > MAX_PRIVATE_PLAYERS || maxPlayers % 2 !== 0) {
     throw new DomainError(`Die Spielerzahl muss gerade sein, zwischen ${MIN_PRIVATE_PLAYERS} und ${MAX_PRIVATE_PLAYERS}.`);
@@ -73,6 +96,14 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
   return db.transaction(async (tx) => {
     const [u] = await tx.select({ id: users.id, banned: users.bannedAt }).from(users).where(eq(users.id, userId));
     if (!u || u.banned) throw new DomainError("Dein Konto kann kein Spiel anlegen.");
+    // Team-Pflicht (Entscheid t2q): das Spiel legt ein Captain für sein echtes, VOLLSTÄNDIGES Team an (Mindestzahl nach Spielformat, wie beim Bestätigen)
+    const [team] = await tx.select().from(teams).where(eq(teams.id, input.teamId)).for("share"); // Mitglieder können während des Anlegens nicht gehen
+    if (!team || team.archivedAt || team.kind !== "team") throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.teamWaehlen"));
+    const [captain] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, team.id), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
+    if (!captain) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurCaptain"));
+    const mindest = mindestJeTeam({ kind: "private", maxPlayers });
+    const [{ ist }] = await tx.select({ ist: count() }).from(teamMembers).where(eq(teamMembers.teamId, team.id));
+    if (ist < mindest) throw new DomainError(teamZuKleinMeldung(ist, mindest));
     // Gewählte Halle der Plattform: nur freigegebene und aktive; mit Zugang gilt der Mindestvorlauf von 2 Stunden (AC-16), die Halle muss zusagen
     let hall: { id: string; name: string } | null = null;
     let hallMitZugang = false;
@@ -83,24 +114,19 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
       if (hallMitZugang) assertMinLeadHalle(input.startsAt);
     }
     const suffix = randomBytes(4).toString("hex");
-    const [red, blue] = await tx
+    // Platzhalter für den Gegner: ein Spiel-Team ohne Mitglieder, ohne Statistik, nie in Listen, Suche, Ranglisten, Sitemap oder Export (kind "private"); matches.away_team_id ist NOT NULL.
+    // Es verschwindet, sobald der Gegner-Captain annimmt (acceptPrivateInvite) und ist bis dahin nur als "Gegner offen" im Spiel zu sehen.
+    const [platzhalter] = await tx
       .insert(teams)
-      .values([
-        { name: "Team Rot", slug: `privat-${suffix}-rot`, city: input.city, createdBy: userId, kind: "private" as const },
-        { name: "Team Blau", slug: `privat-${suffix}-blau`, city: input.city, createdBy: userId, kind: "private" as const },
-      ])
+      .values({ name: PLATZHALTER_NAME, slug: `privat-${suffix}-gegner`, city: input.city, createdBy: userId, kind: "private" as const })
       .returning({ id: teams.id });
-    await tx.insert(teamMembers).values([
-      { teamId: red.id, userId, role: "admin" },
-      { teamId: blue.id, userId, role: "admin" },
-    ]);
     const [match] = await tx
       .insert(matches)
       .values({
         kind: "private",
         visibility: "private",
-        homeTeamId: red.id,
-        awayTeamId: blue.id,
+        homeTeamId: team.id,
+        awayTeamId: platzhalter.id,
         startsAt: input.startsAt,
         durationMin: input.durationMin,
         venueText: hall ? hall.name : venue,
@@ -111,10 +137,10 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
         costCents: rent,
       })
       .returning();
-    await tx.insert(matchParticipants).values({ matchId: match.id, userId, teamId: null });
+    await tx.insert(matchParticipants).values({ matchId: match.id, userId, teamId: team.id }); // der Captain spielt im echten Team mit
     const token = randomBytes(16).toString("base64url");
     await tx.insert(gameInvites).values({ token, matchId: match.id, createdBy: userId, expiresAt: new Date(input.startsAt.getTime() + INVITE_DAYS_AFTER_START * 86_400_000) });
-    await audit(userId, "private.create", "match", match.id, { after: { maxPlayers, startsAt: input.startsAt, ...(hall ? { venueId: hall.id } : {}) } }, tx);
+    await audit(userId, "private.create", "match", match.id, { after: { maxPlayers, teamId: team.id, startsAt: input.startsAt, ...(hall ? { venueId: hall.id } : {}) } }, tx);
     if (hall && hallMitZugang) await startHallCheck(tx, match, input.city, new Date(), { nurHalle: hall.id }); // Anfrage nur an diese Halle, Frist nach AC-14
     return { match, token };
   });
