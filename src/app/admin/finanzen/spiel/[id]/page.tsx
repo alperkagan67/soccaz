@@ -27,6 +27,9 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
   const [players, entries, money, failedRefunds] = await Promise.all([playerFinance(id), matchEntries(id), matchMoneyOf([id]), listFailedRefundsOfMatch(id)]);
   const cancelState = await getCancelState(id);
   const offen = header.status === "lobby" || header.status === "confirmed";
+  const abgesagt = header.status === "cancelled";
+  const erstattungen = players.filter((p) => p.refundedCents > 0);
+  const erstattetSumme = erstattungen.reduce((s, p) => s + p.refundedCents, 0);
   const { revenueCents: revenue, costCents: cost } = money.get(id)!; // dieselbe Rechenstelle wie die Spieleliste (Kartenmodell: Einnahmen aus den Hauptbuch-Konten, nicht aus den Spieler-Beträgen)
 
   return (
@@ -37,10 +40,16 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         <p className="text-muted">
           {formatDateTime(header.startsAt)} Uhr · Status {STATUS[header.status] ?? header.status}
           {header.priceCents !== null && ` · Hallenpreis ${formatEuro(header.priceCents)}`}
-          {header.costCents !== null && ` · Hallenkosten nach Regel ${formatEuro(header.costCents)} (Sollwert, noch nicht gebucht)`}
+          {header.costCents !== null && !abgesagt && ` · Hallenkosten nach Regel ${formatEuro(header.costCents)} (Sollwert, noch nicht gebucht)`}
           {header.finalShareCents ? ` · Anteil ${formatEuro(header.finalShareCents)}` : " · nicht abgerechnet"}
         </p>
       </header>
+
+      {abgesagt && (
+        <p className="card text-sm" role="status" data-testid="absage-ergebnis">
+          {erstattungen.length > 0 ? `Spiel abgesagt, ${erstattungen.length} ${erstattungen.length === 1 ? "Erstattung" : "Erstattungen"} veranlasst (${formatEuro(erstattetSumme)}): auf die Karte zurückgezahlt.` : "Spiel abgesagt. Es gab nichts zu erstatten."}
+        </p>
+      )}
 
       <dl className="grid grid-cols-3 gap-3 text-center">
         <div className="card"><dt className="text-xs text-muted">Einnahmen</dt><dd className="font-bold">{formatEuro(revenue)}</dd></div>
@@ -63,7 +72,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
                   </span>
                 </div>
                 <p className="text-xs text-muted">
-                  {p.inLobby ? (p.hasPaidNow ? "In der Lobby, Anteil bezahlt" : "In der Lobby, offen") : "Nicht mehr in der Lobby"}
+                  {abgesagt ? (p.refundedCents > 0 ? `Spiel abgesagt, ${formatEuro(p.refundedCents)} zurückgezahlt` : "Spiel abgesagt") : p.inLobby ? (p.hasPaidNow ? "In der Lobby, Anteil bezahlt" : "In der Lobby, offen") : "Nicht mehr in der Lobby"}
                   {p.pendingRefundCents > 0 && ` · Erstattung ${formatEuro(p.pendingRefundCents)} offen (früheres Guthaben, von Hand klären)`}
                 </p>
                 {(p.walletNetCents > 0 || p.cardRefundableCents > 0) && (

@@ -110,6 +110,7 @@ export async function listAllMatches(filter: { status?: string; q?: string; page
       awayName: away.name,
       // Zahlungsstatus je Spiel (nur Zahl und Summe der erfolgreichen Abbuchungen, keine Personendaten)
       payers: filter.mitZahlungen ? sql<number | null>`(select count(*)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')` : sql<number | null>`null::int`,
+      refundedCents: filter.mitZahlungen ? sql<number | null>`(select coalesce(sum(r.amount_cents), 0)::int from payment_refunds r where r.match_id = ${matches.id} and r.status = 'succeeded')` : sql<number | null>`null::int`,
       paidCents: filter.mitZahlungen ? sql<number | null>`(select coalesce(sum(c.amount_cents), 0)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')` : sql<number | null>`null::int`,
     })
     .from(matches)

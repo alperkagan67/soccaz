@@ -119,5 +119,10 @@ describe("Absage mit Abbuchungen: nur Admin 1", () => {
     expect(JSON.stringify(eintrag.after)).not.toContain("Halle");
     expect((await reloadMatch(g.match.id)).cancelReason).toBe("Halle fällt aus");
     expect((await getCancelState(g.match.id)).requested).toBe(true);
+    // Liste: nach der Absage steht die zurückgezahlte Summe neben der bezahlten; ohne Finanzen-Berechtigung (Admin 2) null
+    const { rows } = await listAllMatches({ q: g.home.name, mitZahlungen: true });
+    expect(rows.find((r) => r.id === g.match.id)).toMatchObject({ status: "cancelled", paidCents: 4000, refundedCents: 4000 });
+    const { rows: ohne } = await listAllMatches({ q: g.home.name });
+    expect(ohne.find((r) => r.id === g.match.id)).toMatchObject({ refundedCents: null });
   });
 });

@@ -51,7 +51,7 @@ export default async function AdminMatches({ searchParams }: PageProps<"/admin/s
                   {formatDateTime(m.startsAt)} Uhr · {STATUS[m.status]} · {m.visibility === "public" ? "öffentlich" : "privat"}
                   {m.venueText ? ` · ${m.venueText}` : ""}
                 </span>
-                {finanzen && m.payers !== null && <span className="block text-sm" data-testid="zahlungsstatus">{m.payers > 0 ? `Bezahlt: ${m.payers} ${m.payers === 1 ? "Platz" : "Plätze"}, zusammen ${formatEuro(m.paidCents ?? 0)}` : "Noch nichts abgebucht"}</span>}
+                {finanzen && m.payers !== null && <span className="block text-sm" data-testid="zahlungsstatus">{m.payers > 0 ? (m.status === "cancelled" ? `Abgesagt, ${formatEuro(m.refundedCents ?? 0)} von ${formatEuro(m.paidCents ?? 0)} zurückgezahlt` : `Bezahlt: ${m.payers} ${m.payers === 1 ? "Platz" : "Plätze"}, zusammen ${formatEuro(m.paidCents ?? 0)}`) : "Noch nichts abgebucht"}</span>}
               </span>
               <span className="flex gap-2 text-sm">
                 <Link href={`/lobby/${m.id}`} className="btn btn-ghost !min-h-9">Lobby</Link>
