@@ -50,11 +50,18 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   await devLogin(zwei, `tezwei-${run}@test.local`, "Admin tezwei", "/app");
   await zwei.goto(url);
   await expect(zwei.getByTestId("failed-refunds")).toHaveCount(0);
+  await zwei.goto("/admin"); // Aufgabenübersicht: Admin 2 sieht die gescheiterte Turnier-Erstattung nicht
+  await expect(zwei.getByRole("heading", { name: /Aufgaben/ })).toBeVisible();
+  await expect(zwei.getByTestId("aufgabe-turnier-erstattung")).toHaveCount(0);
 
   // Admin 1: Hinweis in der Finanzübersicht, Seite mit beiden Fällen
   const adm = await (await browser.newContext()).newPage();
   await devLogin(adm, `teadm-${run}@test.local`, "Admin teadm", "/admin/finanzen");
   await expect(adm.getByTestId("tournament-refunds-open")).toContainText(`Erstattungs-Cup ${run}`);
+  await adm.goto("/admin"); // Aufgabenübersicht: Admin 1 sieht das Turnier mit Link auf die Seite
+  const aufgabe = adm.getByTestId("aufgabe-turnier-erstattung").filter({ hasText: `Erstattungs-Cup ${run}` });
+  await expect(aufgabe).toContainText("2 Erstattungen");
+  await expect(aufgabe.getByRole("link")).toHaveAttribute("href", `/admin/finanzen/turnier/${t.id}`);
   await adm.goto("/admin/finanzen/turnier/keine-gueltige-id"); // ungültige ID: Seite nicht gefunden statt Fehler
   await expect(adm.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible();
   await adm.goto(url);
