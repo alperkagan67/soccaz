@@ -24,8 +24,8 @@ describe("Neuversuch und Abschreiben: Quelltext", () => {
   it("die Funktionen pruefen Admin 1 selbst (canUser finance = Admin 1), vor jeder Aenderung", () => {
     const src = read("src/server/payments/refund.ts");
     expect(src).toContain('if (!canUser(actor, "finance")) throw');
-    expect(between(src, "export async function retryFailedRefund", "export async function writeOffFailedRefund")).toMatch(/await requireOwner\(actorId\);\s*const matchId = await db\.transaction/);
-    expect(between(src, "export async function writeOffFailedRefund", "export async function listFailedRefundsOfMatch")).toMatch(/await requireOwner\(actorId\);\s*const matchId = await db\.transaction/);
+    expect(between(src, "export async function retryFailedRefund", "export async function writeOffFailedRefund")).toMatch(/await requireOwner\(actorId\);\s*const target = await db\.transaction/);
+    expect(between(src, "export async function writeOffFailedRefund", "export async function listFailedRefundsOfTournament")).toMatch(/await requireOwner\(actorId\);\s*const target = await db\.transaction/);
   });
 
   it("Abschreiben bewegt kein Geld: kein Stripe-Aufruf, keine Hauptbuchbuchung, kein neuer Status", () => {

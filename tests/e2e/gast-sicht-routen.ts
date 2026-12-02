@@ -86,6 +86,7 @@ export const ROUTEN: Record<string, Eintrag> = {
   "/admin/finanzen/export": a(ADMIN),
   "/admin/finanzen/rechnungen": a(ADMIN),
   "/admin/finanzen/spiel/[id]": a(ADMIN),
+  "/admin/finanzen/turnier/[id]": a(ADMIN),
   "/admin/hallen": a(ADMIN),
   "/admin/hallen/anfragen": a(ADMIN),
   "/admin/ligen": a(ADMIN),
