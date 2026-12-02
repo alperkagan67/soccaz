@@ -14,6 +14,10 @@ export const metadata: Metadata = { title: "Admin: Spiel-Finanzen" };
 
 const KIND: Record<string, string> = { topup: "Aufladung", fee: "Gebühr", promo_credit: "Bonus", match_share: "Startgebühr", refund: "Erstattung", venue_cost: "Hallenkosten", adjustment: "Korrektur", chargeback: "Rückbuchung" };
 
+const STATUS: Record<string, string> = { lobby: "Lobby offen", confirmed: "Bestätigt", played: "Gespielt", disputed: "Im Streit", cancelled: "Abgesagt" };
+/** Konten des Hauptbuchs in Klartext (nur Anzeige; der Buchungstext bleibt unverändert). */
+const KONTO: Record<string, string> = { wallet: "Guthaben", clearing: "Zahlungsdurchlauf", bank: "Bank", revenue: "Einnahmen", venue_cost: "Hallenkosten", fees: "Gebühren", promo: "Bonus", chargeback: "Rückbuchung", tournament: "Turnier", venue_payable: "Schuld an die Halle", commission: "Provision" };
+
 export default async function MatchFinancePage({ params }: PageProps<"/admin/finanzen/spiel/[id]">) {
   const { id } = await params;
   await requirePermission("finance", `/admin/finanzen/spiel/${id}`);
@@ -31,9 +35,9 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         <p className="text-sm text-muted"><Link href="/admin/finanzen" className="underline">Finanzen</Link> / Spiel</p>
         <h1 className="text-2xl font-bold">{header.home} gegen {header.away}</h1>
         <p className="text-muted">
-          {formatDateTime(header.startsAt)} Uhr · Status {header.status}
+          {formatDateTime(header.startsAt)} Uhr · Status {STATUS[header.status] ?? header.status}
           {header.priceCents !== null && ` · Hallenpreis ${formatEuro(header.priceCents)}`}
-          {header.costCents !== null && ` · Kosten laut Regel ${formatEuro(header.costCents)}`}
+          {header.costCents !== null && ` · Hallenkosten nach Regel ${formatEuro(header.costCents)} (Sollwert, noch nicht gebucht)`}
           {header.finalShareCents ? ` · Anteil ${formatEuro(header.finalShareCents)}` : " · nicht abgerechnet"}
         </p>
       </header>
@@ -63,6 +67,8 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
                   {p.pendingRefundCents > 0 && ` · Erstattung ${formatEuro(p.pendingRefundCents)} offen (früheres Guthaben, von Hand klären)`}
                 </p>
                 {(p.walletNetCents > 0 || p.cardRefundableCents > 0) && (
+                  <>
+                  <p className="text-xs text-muted">Nur für einen einzelnen Spieler im Ausnahmefall. Das ganze Spiel absagen und alle erstatten: weiter unten „Spiel absagen und erstatten“.</p>
                   <ActionForm action={manualRefundAction.bind(null, id, p.userId)} submit="Ausnahme-Erstattung buchen" className="grid grid-cols-[1fr_2fr_auto] items-end gap-2" successText="Erstattung angefordert." keepOnSuccess>
                     <div>
                       <label className="label" htmlFor={`amt-${p.userId}`}>Betrag</label>
@@ -73,6 +79,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
                       <input id={`why-${p.userId}`} name="reason" className="field" required minLength={3} />
                     </div>
                   </ActionForm>
+                  </>
                 )}
               </li>
             ))}
@@ -140,7 +147,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         <ul className="space-y-1 text-sm">
           {entries.map((e) => (
             <li key={e.id} className="card flex items-center justify-between gap-3 !p-2">
-              <span className="min-w-0 truncate">{KIND[e.kind] ?? e.kind}{e.userName ? ` · ${e.userName}` : ""} <span className="text-xs text-muted">({e.debit} an {e.credit}{e.reason ? `, ${e.reason}` : ""})</span></span>
+              <span className="min-w-0 truncate">{KIND[e.kind] ?? e.kind}{e.userName ? ` · ${e.userName}` : ""} <span className="text-xs text-muted">({KONTO[e.debit] ?? e.debit} an {KONTO[e.credit] ?? e.credit}{e.reason ? `, ${e.reason}` : ""})</span></span>
               <span className="shrink-0 tabular-nums">{formatEuro(e.amountCents)}</span>
             </li>
           ))}

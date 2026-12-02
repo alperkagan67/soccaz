@@ -586,7 +586,7 @@ export function cancelMatch(actorId: string, matchId: string, reason: string) {
 }
 
 /** Nach der ersten Abbuchung sagt nur Admin 1 ab (012 AC-21): Admin-Bereich, Finanzen, dieses Spiel, "Spiel absagen und erstatten". */
-export const ABSAGE_NACH_ABBUCHUNG = "Für dieses Spiel wurde schon abgebucht. Jetzt kann nur noch Admin 1 das Spiel absagen und das Geld an die Spieler zurückgeben (Admin-Bereich, Finanzen, dieses Spiel, „Spiel absagen und erstatten“). Captains und andere Admins können nicht mehr absagen.";
+export const ABSAGE_NACH_ABBUCHUNG = "Für dieses Spiel wurde schon abgebucht. Jetzt kann nur noch der Inhaber von Soccaz (Admin 1) das Spiel absagen und das Geld an die Spieler zurückgeben (Admin-Bereich, Finanzen, dieses Spiel, „Spiel absagen und erstatten“). Captains und andere Admins können nicht mehr absagen.";
 
 /** Sagt ein Spiel ab, protokolliert es und informiert alle Beteiligten. Wird auch von der automatischen Absage genutzt. */
 export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | null, reason: string, opts: { afterRefund?: boolean } = {}) {

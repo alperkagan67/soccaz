@@ -80,7 +80,7 @@ export default async function MatchPage({ params }: PageProps<"/spiele/[id]">) {
           <p className="text-sm text-muted">{formatDateTime(match.startsAt)} Uhr · {match.durationMin} Min{match.venueText ? ` · ${match.venueText}` : ""}</p>
           {/* feste Breite, linksbündig: der Wechsel "○ Verbinde…" -> "● Live" verschiebt nichts (CLS, AC-21) */}
           <span className="inline-block w-24 text-left">
-            <LiveIndicator eventsUrl={`/api/spiele/${match.id}/events`} />
+            <LiveIndicator eventsUrl={`/api/spiele/${match.id}/events`} verbundenText={phase === "upcoming" || phase === "cancelled" ? "● Verbunden" : undefined} />
           </span>
         </div>
         <div className="card grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">

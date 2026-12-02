@@ -69,7 +69,7 @@ describe("Admin-Spieleliste und Absage-Meldung", () => {
 
   it("der Captain bekommt nach der Abbuchung einen klaren Satz mit dem Weg über Admin 1 (kein Verweis auf den Support)", async () => {
     const g = await abgebucht();
-    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/nur noch Admin 1.*Finanzen/);
+    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/nur noch der Inhaber.*Finanzen/);
     await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.not.toThrow(/Support/);
     expect(await status(g.match.id)).toBe("confirmed");
   });
