@@ -5,20 +5,31 @@ import { ActionForm } from "@/components/ActionForm";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { matchEntries, matchHeader, matchMoneyOf, playerFinance } from "@/server/finance";
-import { manualRefundAction, recordExpenseAction, retryRefundAction, writeOffRefundAction } from "@/server/admin-finance-actions";
-import { listFailedRefundsOfMatch } from "@/server/payments/refund";
+import { cancelWithRefundAction, manualRefundAction, recordExpenseAction, retryRefundAction, writeOffRefundAction } from "@/server/admin-finance-actions";
+import { CancelWithRefund } from "./CancelWithRefund";
+import { getCancelState, listFailedRefundsOfMatch } from "@/server/payments/refund";
 import { requirePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Admin: Spiel-Finanzen" };
 
 const KIND: Record<string, string> = { topup: "Aufladung", fee: "Gebühr", promo_credit: "Bonus", match_share: "Startgebühr", refund: "Erstattung", venue_cost: "Hallenkosten", adjustment: "Korrektur", chargeback: "Rückbuchung" };
 
+const STATUS: Record<string, string> = { lobby: "Lobby offen", confirmed: "Bestätigt", played: "Gespielt", disputed: "Im Streit", cancelled: "Abgesagt" };
+/** Konten des Hauptbuchs in Klartext (nur Anzeige; der Buchungstext bleibt unverändert). */
+const KONTO: Record<string, string> = { wallet: "Guthaben", clearing: "Zahlungsdurchlauf", bank: "Bank", revenue: "Einnahmen", venue_cost: "Hallenkosten", fees: "Gebühren", promo: "Bonus", chargeback: "Rückbuchung", tournament: "Turnier", venue_payable: "Schuld an die Halle", commission: "Provision" };
+
 export default async function MatchFinancePage({ params }: PageProps<"/admin/finanzen/spiel/[id]">) {
   const { id } = await params;
   await requirePermission("finance", `/admin/finanzen/spiel/${id}`);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) notFound(); // keine gültige ID: 404 statt Datenbankfehler
   const header = await matchHeader(id);
   if (!header) notFound();
   const [players, entries, money, failedRefunds] = await Promise.all([playerFinance(id), matchEntries(id), matchMoneyOf([id]), listFailedRefundsOfMatch(id)]);
+  const cancelState = await getCancelState(id);
+  const offen = header.status === "lobby" || header.status === "confirmed";
+  const abgesagt = header.status === "cancelled";
+  const erstattungen = players.filter((p) => p.refundedCents > 0);
+  const erstattetSumme = erstattungen.reduce((s, p) => s + p.refundedCents, 0);
   const { revenueCents: revenue, costCents: cost } = money.get(id)!; // dieselbe Rechenstelle wie die Spieleliste (Kartenmodell: Einnahmen aus den Hauptbuch-Konten, nicht aus den Spieler-Beträgen)
 
   return (
@@ -27,12 +38,18 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         <p className="text-sm text-muted"><Link href="/admin/finanzen" className="underline">Finanzen</Link> / Spiel</p>
         <h1 className="text-2xl font-bold">{header.home} gegen {header.away}</h1>
         <p className="text-muted">
-          {formatDateTime(header.startsAt)} Uhr · Status {header.status}
+          {formatDateTime(header.startsAt)} Uhr · Status {STATUS[header.status] ?? header.status}
           {header.priceCents !== null && ` · Hallenpreis ${formatEuro(header.priceCents)}`}
-          {header.costCents !== null && ` · Kosten laut Regel ${formatEuro(header.costCents)}`}
+          {header.costCents !== null && !abgesagt && ` · Hallenkosten nach Regel ${formatEuro(header.costCents)} (Sollwert, noch nicht gebucht)`}
           {header.finalShareCents ? ` · Anteil ${formatEuro(header.finalShareCents)}` : " · nicht abgerechnet"}
         </p>
       </header>
+
+      {abgesagt && (
+        <p className="card text-sm" role="status" data-testid="absage-ergebnis">
+          {erstattungen.length > 0 ? `Spiel abgesagt, ${erstattungen.length} ${erstattungen.length === 1 ? "Erstattung" : "Erstattungen"} veranlasst (${formatEuro(erstattetSumme)}): auf die Karte zurückgezahlt.` : "Spiel abgesagt. Es gab nichts zu erstatten."}
+        </p>
+      )}
 
       <dl className="grid grid-cols-3 gap-3 text-center">
         <div className="card"><dt className="text-xs text-muted">Einnahmen</dt><dd className="font-bold">{formatEuro(revenue)}</dd></div>
@@ -55,10 +72,12 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
                   </span>
                 </div>
                 <p className="text-xs text-muted">
-                  {p.inLobby ? (p.hasPaidNow ? "In der Lobby, Anteil bezahlt" : "In der Lobby, offen") : "Nicht mehr in der Lobby"}
+                  {abgesagt ? (p.refundedCents > 0 ? `Spiel abgesagt, ${formatEuro(p.refundedCents)} zurückgezahlt` : "Spiel abgesagt") : p.inLobby ? (p.hasPaidNow ? "In der Lobby, Anteil bezahlt" : "In der Lobby, offen") : "Nicht mehr in der Lobby"}
                   {p.pendingRefundCents > 0 && ` · Erstattung ${formatEuro(p.pendingRefundCents)} offen (früheres Guthaben, von Hand klären)`}
                 </p>
                 {(p.walletNetCents > 0 || p.cardRefundableCents > 0) && (
+                  <>
+                  <p className="text-xs text-muted">Nur für einen einzelnen Spieler im Ausnahmefall. Das ganze Spiel absagen und alle erstatten: weiter unten „Spiel absagen und erstatten“.</p>
                   <ActionForm action={manualRefundAction.bind(null, id, p.userId)} submit="Ausnahme-Erstattung buchen" className="grid grid-cols-[1fr_2fr_auto] items-end gap-2" successText="Erstattung angefordert." keepOnSuccess>
                     <div>
                       <label className="label" htmlFor={`amt-${p.userId}`}>Betrag</label>
@@ -69,12 +88,27 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
                       <input id={`why-${p.userId}`} name="reason" className="field" required minLength={3} />
                     </div>
                   </ActionForm>
+                  </>
                 )}
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {offen && (
+        <section className="card space-y-2" data-testid="cancel-with-refund">
+          <h2 className="text-lg font-semibold">Spiel absagen und erstatten</h2>
+          {cancelState.requested ? (
+            <p className="text-sm" role="status" data-testid="cancel-requested">Die Absage ist angefordert, die Erstattungen laufen. Das Spiel gilt als abgesagt, sobald alle Erstattungen durch sind.</p>
+          ) : (
+            <>
+              <p className="text-sm text-muted">Nur Admin 1. Alle Abbuchungen dieses Spiels gehen auf die Karten zurück, die Stripe-Gebühr bleibt bei Soccaz. Ein Captain kann nach der ersten Abbuchung nicht mehr absagen.</p>
+              <CancelWithRefund amounts={players.map((p) => p.cardRefundableCents).filter((c) => c > 0)} cancelAction={cancelWithRefundAction.bind(null, id)} />
+            </>
+          )}
+        </section>
+      )}
 
       {failedRefunds.length > 0 && (
         <section className="space-y-2" data-testid="failed-refunds">
@@ -122,7 +156,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         <ul className="space-y-1 text-sm">
           {entries.map((e) => (
             <li key={e.id} className="card flex items-center justify-between gap-3 !p-2">
-              <span className="min-w-0 truncate">{KIND[e.kind] ?? e.kind}{e.userName ? ` · ${e.userName}` : ""} <span className="text-xs text-muted">({e.debit} an {e.credit}{e.reason ? `, ${e.reason}` : ""})</span></span>
+              <span className="min-w-0 truncate">{KIND[e.kind] ?? e.kind}{e.userName ? ` · ${e.userName}` : ""} <span className="text-xs text-muted">({KONTO[e.debit] ?? e.debit} an {KONTO[e.credit] ?? e.credit}{e.reason ? `, ${e.reason}` : ""})</span></span>
               <span className="shrink-0 tabular-nums">{formatEuro(e.amountCents)}</span>
             </li>
           ))}
