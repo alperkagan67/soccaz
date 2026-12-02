@@ -86,8 +86,28 @@ describe("Look-Fundament: nur der Look-Bereich ist betroffen", () => {
     expect(nurRegeln).toContain(':not([data-look-ende]):not([style*="display: none"])');
     expect(lesen("src/components/look/LookSeite.tsx")).toContain('setAttribute("data-look-ende", "")');
   });
-  it("keine Bewegung im Fundament (keine Animation, keine Übergänge), keine Anfrage nach außen", () => {
-    expect(nurRegeln).not.toMatch(/animation|@keyframes|transition/);
+  it("Bewegung nur in @media (prefers-reduced-motion: no-preference) und nur als Übergang von transform und Farben (keine Animation, keine Keyframes)", () => {
+    // Blöcke „no-preference“ (auch zusammen mit hover) herauslösen: Klammern zählen
+    let rest = nurRegeln;
+    const bloecke: string[] = [];
+    for (let i = rest.search(/@media[^{]*prefers-reduced-motion: no-preference[^{]*\{/); i >= 0; i = rest.search(/@media[^{]*prefers-reduced-motion: no-preference[^{]*\{/)) {
+      let tiefe = 0;
+      let j = rest.indexOf("{", i);
+      for (; j < rest.length; j++) {
+        if (rest[j] === "{") tiefe++;
+        if (rest[j] === "}" && --tiefe === 0) break;
+      }
+      bloecke.push(rest.slice(i, j + 1));
+      rest = rest.slice(0, i) + rest.slice(j + 1);
+    }
+    expect(rest, "außerhalb von no-preference keine Bewegung").not.toMatch(/animation|@keyframes|transition/);
+    const innen = bloecke.join("\n");
+    expect(innen).not.toMatch(/animation|@keyframes/);
+    for (const m of innen.matchAll(/transition:\s*([^;]+);/g)) {
+      for (const teil of m[1].split(",")) expect(teil.trim().split(/\s+/)[0], teil).toMatch(/^(transform|opacity|border-color|background-color|color)$/);
+    }
+  });
+  it("keine Anfrage nach außen", () => {
     expect(nurRegeln).not.toMatch(/@import|https?:\/\//);
   });
   it("die gemeinsamen Dateien sind nicht angefasst: kein Bezug zum Look in globals.css, layout.tsx, Header, BottomNav, Footer", () => {
