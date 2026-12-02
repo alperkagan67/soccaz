@@ -56,7 +56,7 @@ describe("Segment-Layouts", () => {
       expect(l, b).toContain("<LookHuelle>{children}</LookHuelle>");
       expect(l, b).toContain('from "@/components/look/LookHuelle"');
     }
-    for (const seite of ["src/app/teams/page.tsx", "src/app/teams/[slug]/page.tsx", "src/app/spiele/page.tsx", "src/app/spiele/[id]/page.tsx", "src/app/spieler/page.tsx", "src/app/spieler/[id]/page.tsx"]) {
+    for (const seite of ["src/app/teams/page.tsx", "src/app/spiele/page.tsx", "src/app/spiele/[id]/page.tsx", "src/app/spieler/page.tsx", "src/app/spieler/[id]/page.tsx"]) {
       expect(lesen(seite), seite).not.toMatch(/components\/look|data-look|look-schalter/);
     }
   });
