@@ -108,17 +108,19 @@ const MAX_INVITES_PER_HOUR = 10;
  * Legt eine Einladung für eine Halle an (Aufrufer: Halle gesperrt, Recht geprüft). Fügt hinzu, ersetzt nie: persönliche Zugänge je Mitarbeiter (Vertrag 011 v4).
  * Abgewiesen: ungültige oder anonymisierte Adresse, Admin- und gesperrtes Konto, Adresse schon eingeladen, Konto hat schon Zugang, Obergrenze erreicht.
  */
-class NichtEinladbar extends DomainError {}
 const NICHT_EINLADBAR = "Diese Adresse kann nicht eingeladen werden.";
+type EinladeErgebnis = { ok: true; accessId: string } | { ok: false; grund: "admin" | "gesperrt" | "doppelt" };
 
-async function addInvite(tx: Tx, actorId: string, venueId: string, email: string, neutral = false): Promise<{ accessId: string }> {
+/**
+ * Legt eine Einladung an, ohne Ausnahme für die drei Gründe, die ein Konto verraten würden (Admin-Konto, gesperrt, schon Zugang oder eingeladen): der Ablauf ist für alle gleich
+ * (Konto nachschlagen, abgelaufene Einladungen bereinigen, zählen, Dublettenprüfung) und entscheidet erst am Ende; der Aufrufer sieht nur "nicht einladbar" und kann den Fehlversuch
+ * in DERSELBEN Transaktion protokollieren (nicht zurückgerollt, zählt exakt für das Limit). Formfehler, anonymisierte Adresse und die Obergrenze bleiben Ausnahmen (verraten kein Konto).
+ */
+async function pruefeUndLegeEinladungAn(tx: Tx, actorId: string, venueId: string, email: string): Promise<EinladeErgebnis> {
   const mail = normalizeEmail(email);
   if (mail.length > 254 || !EMAIL.test(mail)) throw new DomainError("Bitte gib eine gültige E-Mail-Adresse an.");
   if (isAnonymizedEmail(mail)) throw new DomainError("Diese Adresse kann nicht zugeordnet werden.");
   const [u] = await tx.select({ id: users.id, role: users.role, bannedAt: users.bannedAt }).from(users).where(eq(users.email, mail));
-  // Einladen durch die Halle (neutral): keine Auskunft, ob ein Konto existiert, Admin ist, gesperrt ist oder schon Zugang hat (kein Konto-Orakel); Admin 1 bekommt die genauen Gründe
-  if (isPlatformAdmin(u)) throw neutral ? new NichtEinladbar(NICHT_EINLADBAR) : new DomainError("Ein Admin-Konto kann keine Halle betreiben.");
-  if (u?.bannedAt) throw neutral ? new NichtEinladbar(NICHT_EINLADBAR) : new DomainError("Dieses Konto ist gesperrt.");
   // Abgelaufene Einladungen (älter als INVITE_VALID_DAYS) blockieren weder die Obergrenze noch eine neue Einladung derselben Adresse: sie werden hier entzogen, die Adresse geleert
   await tx
     .update(venueAccess)
@@ -128,10 +130,18 @@ async function addInvite(tx: Tx, actorId: string, venueId: string, email: string
   if ((offen?.n ?? 0) >= MAX_ACCESS_PER_VENUE) throw new DomainError(`Eine Halle kann höchstens ${MAX_ACCESS_PER_VENUE} Zugänge und Einladungen haben.`);
   const gleiche = u ? sql`(${venueAccess.userId} = ${u.id} or lower(${venueAccess.invitedEmail}) = ${mail})` : sql`lower(${venueAccess.invitedEmail}) = ${mail}`;
   const [dup] = await tx.select({ id: venueAccess.id }).from(venueAccess).where(and(eq(venueAccess.venueId, venueId), sql`${venueAccess.status} <> 'revoked'`, gleiche)).limit(1);
-  if (dup) throw neutral ? new NichtEinladbar(NICHT_EINLADBAR) : new DomainError("Diese Person hat schon Zugang oder ist schon eingeladen.");
+  if (isPlatformAdmin(u)) return { ok: false, grund: "admin" };
+  if (u?.bannedAt) return { ok: false, grund: "gesperrt" };
+  if (dup) return { ok: false, grund: "doppelt" };
   const [row] = await tx.insert(venueAccess).values({ venueId, invitedEmail: mail, status: "invited", invitedAt: new Date(), assignedBy: actorId }).returning({ id: venueAccess.id });
-  return { accessId: row.id };
+  return { ok: true, accessId: row.id };
 }
+
+const GRUND_TEXT = {
+  admin: "Ein Admin-Konto kann keine Halle betreiben.",
+  gesperrt: "Dieses Konto ist gesperrt.",
+  doppelt: "Diese Person hat schon Zugang oder ist schon eingeladen.",
+} as const;
 
 /** Admin 1 gibt eine Google-E-Mail für eine Halle frei (keine Mail-Zustellung, Entscheid P1). Die Einladung kommt zu den bestehenden Zugängen hinzu (Vertrag 011 v4). Der Zugang wird erst beim nächsten verifizierten Google-Login aktiv (P10). */
 export async function inviteVenueManager(actorId: string, venueId: string, email: string, reason: string): Promise<{ accessId: string }> {
@@ -140,9 +150,10 @@ export async function inviteVenueManager(actorId: string, venueId: string, email
     await assertOwner(tx, actorId);
     const [v] = await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for("update");
     if (!v) throw new DomainError("Halle nicht gefunden.");
-    const { accessId } = await addInvite(tx, actorId, venueId, email);
-    await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId, reason: why } }, tx);
-    return { accessId };
+    const r = await pruefeUndLegeEinladungAn(tx, actorId, venueId, email);
+    if (!r.ok) throw new DomainError(GRUND_TEXT[r.grund]); // Admin 1 bekommt die genauen Gründe
+    await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId: r.accessId, reason: why } }, tx);
+    return { accessId: r.accessId };
   });
 }
 
@@ -154,26 +165,20 @@ const NO_ACCESS = "Dafür fehlt dir der Zugang zu dieser Halle.";
  * Eingriffsprotokoll nur mit IDs, nie mit der Adresse.
  */
 export async function inviteColleague(actorId: string, venueId: string, email: string): Promise<{ accessId: string }> {
-  try {
-    return await einladen(actorId, venueId, email);
-  } catch (e) {
-    // Fehlversuche (Adresse nicht einladbar) zählen für das Limit; die Transaktion ist zurückgerollt, darum eigener Eintrag danach (nur IDs, nie die Adresse)
-    if (e instanceof NichtEinladbar) await audit(actorId, "venue.access.invite_failed", "venue", venueId, { after: { by: "hall" } });
-    throw e;
-  }
-}
-
-async function einladen(actorId: string, venueId: string, email: string): Promise<{ accessId: string }> {
-  return db.transaction(async (tx) => {
+  const r = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"venue-invite:" + actorId}))`);
     await lockVenues(tx, [venueId]);
     if (!(await hasVenueAccess(venueId, actorId, tx))) throw new DomainError(NO_ACCESS);
-    const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(and(eq(auditLog.actorId, actorId), inArray(auditLog.action, ["venue.access.invite", "venue.access.invite_failed"]), sql`${auditLog.at} > now() - interval '1 hour'`));
-    if ((r?.n ?? 0) >= MAX_INVITES_PER_HOUR) throw new DomainError("Du hast gerade viele Einladungen verschickt. Bitte versuche es später noch einmal.");
-    const { accessId } = await addInvite(tx, actorId, venueId, email, true);
-    await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId, by: "hall" } }, tx);
-    return { accessId };
+    const [z] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(and(eq(auditLog.actorId, actorId), inArray(auditLog.action, ["venue.access.invite", "venue.access.invite_failed"]), sql`${auditLog.at} > now() - interval '1 hour'`));
+    if ((z?.n ?? 0) >= MAX_INVITES_PER_HOUR) throw new DomainError("Du hast gerade viele Einladungen verschickt. Bitte versuche es später noch einmal.");
+    const e = await pruefeUndLegeEinladungAn(tx, actorId, venueId, email);
+    // Fehlversuch (nicht einladbar) wird in DERSELBEN Transaktion protokolliert und committet (kein Rollback): unter der Sperre je Person zählt das Limit damit auch bei gleichzeitigen Versuchen exakt. Nur IDs, nie die Adresse.
+    if (e.ok) await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId: e.accessId, by: "hall" } }, tx);
+    else await audit(actorId, "venue.access.invite_failed", "venue", venueId, { after: { by: "hall" } }, tx);
+    return e;
   });
+  if (!r.ok) throw new DomainError(NICHT_EINLADBAR); // neutral: keine Auskunft über Konto, Rolle, Sperre oder bestehenden Zugang
+  return { accessId: r.accessId };
 }
 
 /**

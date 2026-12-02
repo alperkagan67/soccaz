@@ -256,4 +256,34 @@ describe("AC-17: mehrere persönliche Zugänge je Halle", () => {
     expect(logins.reduce((x, y) => x + y, 0)).toBe(1);
     expect((await offen(v.id)).filter((r) => r.userId === m.id)).toHaveLength(1);
   });
+
+  it("Fehlversuche gleichzeitig: zwölf parallele Versuche einer Person ergeben genau zehn protokollierte Fehlversuche (Limit exakt, nicht zurückgerollt), die übrigen scheitern am Limit", async () => {
+    const v = await venue("fehl-parallel");
+    const a = await ersterZugang(v, "g1");
+    const admin = await makeUser("g2", "admin");
+    const res = await Promise.allSettled(Array.from({ length: 12 }, () => inviteColleague(a.id, v.id, admin.email)));
+    const meldungen = res.map((r) => (r.status === "rejected" ? String(r.reason.message) : "ok"));
+    expect(meldungen.filter((m) => m === NEUTRAL)).toHaveLength(10);
+    expect(meldungen.filter((m) => /viele Einladungen/.test(m))).toHaveLength(2);
+    const log = await db.select().from(auditLog).where(and(eq(auditLog.entityId, v.id), eq(auditLog.action, "venue.access.invite_failed")));
+    expect(log).toHaveLength(10);
+  });
+
+  it("gleicher Ablauf für Admin, gesperrt, schon Zugang und unbekannte Adresse: überall wird zuerst bereinigt und gezählt, erst am Ende entschieden (abgelaufene Einladung wird auch bei einer Abweisung entzogen)", async () => {
+    const v = await venue("ablauf");
+    const a = await ersterZugang(v, "h1");
+    const admin = await makeUser("h2", "admin");
+    const gesperrt = await makeUser("h3");
+    await db.update(users).set({ bannedAt: new Date() }).where(eq(users.id, gesperrt.id));
+    const adressen = [admin.email, gesperrt.email, a.email, "gibt-es-nicht@test.local"];
+    for (const adresse of adressen) {
+      await db.insert(venueAccess).values({ venueId: v.id, invitedEmail: "alt-" + adresse, status: "invited", invitedAt: new Date(Date.now() - 20 * 86_400_000) });
+      const vorher = (await offen(v.id)).length;
+      if (adresse === "gibt-es-nicht@test.local") await inviteColleague(a.id, v.id, adresse);
+      else await expect(inviteColleague(a.id, v.id, adresse)).rejects.toThrow(NEUTRAL);
+      const abgelaufen = (await db.select().from(venueAccess).where(eq(venueAccess.venueId, v.id))).filter((r) => r.invitedAt.getTime() < Date.now() - 15 * 86_400_000 && r.status !== "revoked");
+      expect(abgelaufen, `abgelaufene Einladung nach Versuch mit ${adresse}`).toHaveLength(0); // bei Abweisung genauso bereinigt wie bei Erfolg
+      expect(vorher).toBeGreaterThan(0);
+    }
+  });
 });
