@@ -17,7 +17,7 @@ export async function LookSchritte({ nurTurnier = false }: { nurTurnier?: boolea
   const { t } = await getT();
   const aus = await zahlungenAus();
   const price = nurTurnier ? null : await priceFor(db, null, 60);
-  const counts = nurTurnier ? null : ((await db.execute(sql`select (select count(*)::int from teams where archived_at is null) as teams, (select count(*)::int from users where onboarded_at is not null and banned_at is null) as players, (select count(*)::int from matches where status = 'played') as games`)).rows as { teams: number; players: number; games: number }[])[0];
+  const counts = nurTurnier ? null : ((await db.execute(sql`select (select count(*)::int from teams where archived_at is null and kind = 'team') as teams, (select count(*)::int from users where onboarded_at is not null and banned_at is null) as players, (select count(*)::int from matches where status = 'played') as games`)).rows as { teams: number; players: number; games: number }[])[0];
   const zahlen = counts
     ? ([
         [counts.teams, "Teams"],

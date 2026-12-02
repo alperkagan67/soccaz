@@ -108,6 +108,7 @@ describe("Platzhalter-Team: Stellen, die nicht über Mitglieder oder Spiele lauf
   const lesen = (p: string) => readFileSync(p, "utf8");
   it("öffentliche Zähler, Teamliste, Sitemap, Ligateam per Adresse, Ranglisten, Admin", () => {
     expect(lesen("src/components/HowItWorks.tsx")).toContain("archived_at is null and kind = 'team'");
+    expect(lesen("src/components/look/LookSchritte.tsx")).toContain("archived_at is null and kind = 'team'");
     expect(lesen("src/app/teams/page.tsx")).toContain('eq(teams.kind, "team")');
     expect(lesen("src/app/sitemap.ts")).toContain('eq(teams.kind, "team")');
     expect(lesen("src/server/league-actions.ts")).toContain('eq(teams.kind, "team")');
