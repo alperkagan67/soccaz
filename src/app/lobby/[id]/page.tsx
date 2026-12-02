@@ -18,7 +18,8 @@ import { fakeCardAllowed } from "@/server/payments/mode";
 import { getCoverView } from "@/server/payments/cover-view";
 import { MIN_CHARGE_CENTS } from "@/server/payments/charge-run";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
-import { cardModeActive, hasChargeRows } from "@/server/wallet";
+import { cardModeActive, hasChargeRows, isDeadlineModel } from "@/server/wallet";
+import { cardPaymentsEnabled } from "@/server/settings";
 import { cardView } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
 import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
@@ -29,6 +30,7 @@ import { graceText } from "@/lib/grace";
 import { lobbySicht, personRef } from "@/lib/lobby-namen";
 import { lobbyStand, mainTermOption } from "@/lib/lobby-stand";
 import { istZahlungspflichtig, preisZustand } from "@/lib/zahlungspflicht";
+import { LOBBY_PAUSE_TEXT, lobbyPause } from "@/lib/lobby-pause";
 import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
@@ -77,6 +79,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false; // nach der ersten Abbuchung gibt es kein Absage-Formular mehr (nur Admin 1, Finanzbereich)
   // Kartenmodell (Vertrag 012): Schalter card_payments_enabled, Standard AUS = Spiele ohne Kartenpflicht
   const zahlungenAusSeite = await zahlungenAus(); // Zahlungen AUS: kein Bezahl-Text auf der Seite
+  const cardSwitchOn = await cardPaymentsEnabled(); // Schalter der Kartenzahlung (nicht das Kartenmodell dieses Spiels), nur für den Pausen-Hinweis
   const cardOn = await cardModeActive(db, match); // pro Spiel: Schalter EIN, Frist-Regel-Spiel und keine bezahlten Plätze aus dem Altmodell
   // Sichtbarkeit je Betrachter wird HIER auf dem Server entschieden (Vertrag 012, AC-12/AC-20): Gäste sehen keinen Status je Person, Mitspieler nur die neutrale
   // rote Ampel ohne Grund, nur der Betroffene und der Captain/Veranstalter den echten Status. Der Rohstatus erreicht die Seite nie.
@@ -261,6 +264,13 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
+
+      {lobbyPause({ paymentsOn: payments.enabled, cardSwitchOn, deadlineModel: isDeadlineModel(match), hasLegacyMoney: participants.some((p) => p.paidCents > 0), priceCents: payments.priceCents, active }) && (
+        <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">
+          <span aria-hidden>■ </span>
+          {LOBBY_PAUSE_TEXT}
+        </p>
+      )}
 
       {/* Handlungsbereich: die Hauptaktion steht direkt unter Dein Stand (Impeccable Lauf 2, P1-2), im Fluss, keine feste Leiste */}
 

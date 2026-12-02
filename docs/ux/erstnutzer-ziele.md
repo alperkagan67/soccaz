@@ -14,10 +14,11 @@ Status: **Entwurf, ohne Termine.** Liste der Ziele in Nutzersprache für die nä
 ## Gruppe A: Startseite und Meine Spiele
 | Nr | Ziel (Nutzersprache) | Rolle / Testkonto | Start | Betrieb | Seed | X | Stand |
 |---|---|---|---|---|---|---|---|
-| A1 | Ich möchte mich bei Soccaz anmelden. | Gast | `/` oder `/anmelden` | V und T | keiner | 4 | Test zu #486 gelaufen |
-| A2 | Ich bin neu und möchte mit meinem Team mitspielen. | frischer Spieler | `/` | V | keiner | 12 | offen |
+| A1 | Ich möchte mich bei Soccaz anmelden. | Gast | `/` oder `/anmelden` | V und T | keiner | 4 | bestanden (Startseite im Look, Wiederholung bestanden; vorher Test zu #486) |
+| A2 | Ich bin neu und möchte mit meinem Team mitspielen. | frischer Spieler | `/` | V | keiner | 12 | bestanden (Startseite im Look, Wiederholung) |
 | A3 | Ich möchte mein Turnier wiederfinden. | Captain mit privatem Turnier | `/app` | V und T | `seed-tournament.mts` | 3 | offen |
 | A4 | Ich möchte sehen, was ich als Nächstes tun kann. | Spieler mit einem Spiel | `/app` | V | `seed-frontend.mts` oder `seed-lobby.mts` | 2 | offen |
+| A5 | Ich habe einen Einladungslink und möchte meinem Team beitreten. | frischer Spieler ohne Team | `/app` nach der Anmeldung | V | Seed mit Team und Einladungslink (neuer Seed nötig) | 4 | eingeschränkt bis T4: es gibt auf `/app` noch keinen Weg „Ich habe einen Einladungslink“ (Backlog 376, Konzept in `umbau-start-lobby-suche.md` Gruppe A) |
 
 ## Gruppe B: Spiel suchen
 | Nr | Ziel | Rolle / Testkonto | Start | Betrieb | Seed | X | Stand |
@@ -37,7 +38,7 @@ Status: **Entwurf, ohne Termine.** Liste der Ziele in Nutzersprache für die nä
 ## Gruppe D: Turnier-Seiten
 | Nr | Ziel | Rolle / Testkonto | Start | Betrieb | Seed | X | Stand |
 |---|---|---|---|---|---|---|---|
-| D1 | Ich möchte ein Turnier anlegen. | eingerichteter Veranstalter (`isOrganizer`) | `/` | V und T | Veranstalter-Seed (`seed-tournament.mts` prüfen) | 3 bis zum Assistenten | Funde 365 bis 370 aus einem früheren Lauf |
+| D1 | Ich möchte ein Turnier anlegen. | eingerichteter Veranstalter (`isOrganizer`) | `/` | V und T | Veranstalter-Seed (`seed-tournament.mts` prüfen) | 3 bis zum Assistenten | Turnier-Assistent bestanden (Erstnutzer und Wiederholung); der Weg „Turnier anlegen“ (Menü, Willkommen) folgt, siehe `turnier-anlegen-weg.md` |
 | D1b | Dasselbe als frischer Veranstalter. | freigeschaltet, nie angemeldet | `/` | V und T | wie oben, ohne Willkommen | 12 | offen |
 | D1c | Ich möchte wissen, wie ich Veranstalter werde. | angemeldeter Spieler ohne Freischaltung | `/turniere` | V und T | keiner | 4 | offen |
 | D2 | Ich möchte mein Team zum Turnier anmelden und meine Spieler einladen. | Captain | `/turniere` | V und T | `seed-tournament.mts` | 8 | offen |
@@ -47,7 +48,7 @@ Status: **Entwurf, ohne Termine.** Liste der Ziele in Nutzersprache für die nä
 ## Gruppe E: Profil und Einstellungen
 | Nr | Ziel | Rolle / Testkonto | Start | Betrieb | Seed | X | Stand |
 |---|---|---|---|---|---|---|---|
-| E1 | Ich möchte meine Karte ändern. | Spieler mit Karte, Z an, K an | `/app/einstellungen` | V | `seed-stripe-test.mjs` | 4 | offen; erst nach den Änderungen von w4 |
+| E1 | Ich möchte meine Karte ändern. | Spieler mit Karte, Z an, K an | `/app/einstellungen` | V | `seed-stripe-test.mjs` | 4 | Karte nur bei Zahlungen AN (Backlog 257): bestanden; „Karte ändern“ insgesamt offen, erst nach den Änderungen von w4 |
 | E2 | Ich möchte keine Mitteilungen mehr zu <Thema>. | beliebiger Spieler | `/app/einstellungen` | V und T | keiner | 4 | offen |
 | E3 | Ich möchte mein Konto löschen und weiß, was mit meinem Team passiert. | Captain | `/app/einstellungen` | V | Captain mit Team | 5 | offen |
 | E4 | Ich möchte mein Profil ansehen und meine Position ändern. | Spieler | `/app` | V und T | keiner | 3 | offen |
@@ -55,8 +56,9 @@ Status: **Entwurf, ohne Termine.** Liste der Ziele in Nutzersprache für die nä
 ## Gruppe F: Halle
 | Nr | Ziel | Rolle / Testkonto | Start | Betrieb | Seed | X | Stand |
 |---|---|---|---|---|---|---|---|
-| F1 | Ich betreibe eine Halle und möchte Spiele über Soccaz anbieten. | Nutzer ohne Halle | `/` (Fußzeile) | V | keiner | 10 | Ziel A (Hallen-Kalender) nach #487 bestanden; das Onboarding ist im Turnier-Betrieb gesperrt |
-| F2 | Ich möchte meine Öffnungszeiten ändern und eine Sperrzeit eintragen. | Hallenbetreiber | `/halle` | V und T (mit Zugang) | Seed mit Halle und Zugang (neuer Seed nötig) | 6 | Ziel B (Hallen-Kalender) bestanden |
+| F1 | Ich betreibe eine Halle und möchte Spiele über Soccaz anbieten. | Nutzer ohne Halle | `/` (Fußzeile) | V | keiner | 10 | Hallen-Kalender (Ziel A) nach #487 bestanden; Menü „Halle anmelden“ bestanden; Absenden und Bestätigung siehe F1b (offen); das Onboarding ist im Turnier-Betrieb gesperrt |
+| F1b | Ich habe die Anfrage abgeschickt und verstehe, was jetzt passiert. (Fortsetzung von F1: „Anfrage senden“ und die Bestätigung) | Nutzer ohne Halle, Anfrage ausgefüllt | letzter Schritt von `/halle/anfragen` | V | wie F1, Zustand vor dem Absenden (bei Bedarf neuer Seed) | 3 | offen; im Erstnutzer-Test Halle anmelden noch nicht geprüft; Erwartung: die Bestätigung nennt, wer prüft, wann Bescheid kommt und wo man den Stand sieht |
+| F2 | Ich möchte meine Öffnungszeiten ändern und eine Sperrzeit eintragen. | Hallenbetreiber | `/halle` | V und T (mit Zugang) | Seed mit Halle und Zugang (neuer Seed nötig) | 6 | Ziel B (Hallen-Kalender) bestanden; Komfort-Taste Hallenzeiten bestanden |
 | F3 | Ich möchte eine Anfrage zusagen oder ablehnen. | Hallenbetreiber | `/halle` | V | Seed mit Anfrage (neuer Seed nötig) | 4 | offen |
 | F4 | Ich möchte einen Mitarbeiter in meine Halle einladen. | Hallenbetreiber | `/halle` | V | nach Backlog 340 (Migration) | 5 | offen, Seite entsteht erst danach |
 

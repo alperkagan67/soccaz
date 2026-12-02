@@ -94,6 +94,7 @@
       "karte-warteliste.spec.ts",
       "admin-turnier-erstattung.spec.ts",
       "admin-absage-erstattung.spec.ts",
+      "karte-zahlungen-aus.spec.ts",
       "karte-uebernahme-freigabe.spec.ts",
       "ui-seiten.spec.ts",
       "wertung-bewegung.spec.ts",
