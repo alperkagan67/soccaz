@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, futureLocal, newUser, run } from "./helpers";
+import { vollesTeamAnlegen } from "./helpers-team";
 import { clickReady, waitHydrated } from "./flows";
 import { query, seedUserRole } from "./helpers-db";
 
@@ -35,6 +36,7 @@ const berlinIn = (minuten: number) => new Date(Math.ceil((Date.now() + minuten *
 test("Halle mit Zugang: Hinweis, unter 2 Stunden eine klare Meldung, mit genug Vorlauf entsteht das Spiel mit Anfrage an die Halle (390 Pixel)", async ({ browser }) => {
   const org = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await newUser(org, "ac16o");
+  await vollesTeamAnlegen(org, "ac16o", run);
   await org.goto("/app/privatspiel/neu");
   await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");
@@ -60,6 +62,7 @@ test("Halle mit Zugang: Hinweis, unter 2 Stunden eine klare Meldung, mit genug V
 test("Halle ohne Zugang: kein Hinweis, Freitext entfällt, das Spiel entsteht ab 1 Stunde ohne Anfrage; Freitext bleibt als Weg", async ({ browser }) => {
   const org = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await newUser(org, "ac16p");
+  await vollesTeamAnlegen(org, "ac16p", run);
   await org.goto("/app/privatspiel/neu");
   await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");

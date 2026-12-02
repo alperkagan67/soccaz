@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { closeContexts, createTeam, newUser, run } from "./helpers";
+import { vollesTeamAnlegen } from "./helpers-team";
 import { query } from "./helpers-db";
 
 // Backlog 347 Phase 2: Termin-Felder einheitlich (DateTimeField, DateField, TimeField). Sichtkontrolle je Maske bei 390 px: Hinweis unter dem Feld, Pflichtwort, 44 px Höhe,
@@ -31,6 +32,7 @@ async function axeImFormular(page: Page, formular: Locator, name: string) {
 test("Privatspiel anlegen: Anstoß als DateTimeField (Hinweis Zeitzone und frühester Zeitpunkt, Pflichtwort, 15-Minuten-Raster)", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await newUser(page, "tfp");
+  await vollesTeamAnlegen(page, "tfp", run);
   await page.goto("/app/privatspiel/neu");
   const feld = page.getByLabel("Anstoß (Datum und Uhrzeit)");
   await expect(feld).toBeVisible({ timeout: 60_000 });

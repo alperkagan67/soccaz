@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady, clickWhenReady } from "./flows";
 import { closeContexts, closeTestDb, futureLocal, newUser, run } from "./helpers";
+import { alsAltspiel, vollesTeamAnlegen } from "./helpers-team";
 import { query, seedCardReady, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
 // Vertrag 012, AC-6/7/20: Scheitert die Abbuchung NACH der Bestätigung beider Captains, muss die Lobby mit Fehlerhinweis und Zahlweg erreichbar bleiben
@@ -46,6 +47,7 @@ async function bankAntwort(matchId: string, userId: string, art: "freigabe" | "a
 test("nach der echten Bestätigung: Betroffene und Captain bleiben in der Lobby, Unbeteiligte sehen die Übersicht", async ({ browser }) => {
   test.setTimeout(600_000);
   const org = await person(browser, "nborg");
+  await vollesTeamAnlegen(org.page, org.key, run);
   await org.page.goto("/app/privatspiel/neu");
   await org.page.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00")); // langer Vorlauf: die Bestätigung bucht noch nicht ab
   await org.page.getByLabel("Halle und Adresse").fill(`E2E Nachhalle ${run}, Hauptstr. 7`);
@@ -55,6 +57,8 @@ test("nach der echten Bestätigung: Betroffene und Captain bleiben in der Lobby,
   await clickReady(org.page.getByRole("button", { name: "Privatspiel anlegen" }));
   await slow(org.page).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const matchId = org.page.url().split("/").pop()!;
+  await alsAltspiel(matchId); // Einzelspieler-Szenario: Altspiel (Veranstalter teilt ein)
+  await org.page.reload();
   const lobby = new RegExp(`/lobby/${matchId}$`);
   const uebersicht = new RegExp(`/lobby/${matchId}/uebersicht$`);
   const link = await org.page.getByTestId("game-invite").getByRole("textbox").inputValue();

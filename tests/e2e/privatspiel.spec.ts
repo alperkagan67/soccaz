@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { closeContexts, devLogin, futureLocal, newUser, onboard, run } from "./helpers";
 import { callJob, query, seedCardReady, setMatchTimes, setPlatformSetting, userIdByEmail } from "./helpers-db";
 import { clickWhenReady } from "./flows";
+import { alsAltspiel, vollesTeamAnlegen } from "./helpers-team";
 
 test.setTimeout(180_000);
 
@@ -23,6 +24,7 @@ test.afterEach(async ({ browser }) => {
 test("Privatspiel: anlegen, per Link beitreten (auch neu registriert), nicht öffentlich, Teams einteilen", async ({ browser }) => {
   const org = await (await browser.newContext()).newPage();
   await newUser(org, "pgorg");
+  await vollesTeamAnlegen(org, "pgorg", run);
 
   // drei Spielarten klar getrennt
   await org.goto("/app");
@@ -49,6 +51,8 @@ test("Privatspiel: anlegen, per Link beitreten (auch neu registriert), nicht öf
   const matchId = lobbyUrl.split("/").pop()!;
   await expect(org.getByTestId("game-number")).toContainText("Privatspiel #");
   await expect(org.getByTestId("win-chance")).toHaveCount(0); // keine Elo-Anzeige im Privatspiel
+  await alsAltspiel(org.url().split("/").pop()!); // Einzelspieler-Szenario: Altspiel
+  await org.reload();
   const link = await org.getByTestId("game-invite").getByRole("textbox").inputValue();
   expect(link).toContain("/spiel/");
   await expect(org.getByTestId("game-invite")).toContainText("1 von 10 Plätzen belegt");
@@ -107,6 +111,7 @@ test("Privatspiel: anlegen, per Link beitreten (auch neu registriert), nicht öf
 test("Privatspiel kostenlos: bewusst gewählt, die Lobby zeigt 'kostenlos' statt eines Preisblocks", async ({ browser }) => {
   const org = await (await browser.newContext()).newPage();
   await newUser(org, "pgfree");
+  await vollesTeamAnlegen(org, "pgfree", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
   await org.getByLabel("Halle und Adresse").fill(`E2E Gratishalle ${run}, Hauptstr. 2`);
@@ -123,6 +128,7 @@ test("Privatspiel kostenlos: bewusst gewählt, die Lobby zeigt 'kostenlos' statt
 test("Privatspiel: Fremde und Anonyme bekommen überall dieselbe Fehlerseite wie bei einem nicht vorhandenen Spiel (AC-12)", async ({ browser }) => {
   const org = await (await browser.newContext()).newPage();
   await newUser(org, "pgsecret");
+  await vollesTeamAnlegen(org, "pgsecret", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(7, "19:00"));
   await org.getByLabel("Halle und Adresse").fill(`E2E Geheimhalle ${run}, Hauptstr. 3`);
@@ -131,6 +137,8 @@ test("Privatspiel: Fremde und Anonyme bekommen überall dieselbe Fehlerseite wie
   await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const matchId = org.url().split("/").pop()!;
+  await alsAltspiel(matchId);
+  await org.reload();
   const missingId = "00000000-0000-4000-8000-000000000000";
 
   const anon = await (await browser.newContext()).newPage();
@@ -211,6 +219,7 @@ test("Privatspiel: Fremde und Anonyme bekommen überall dieselbe Fehlerseite wie
 test("Privatspiel: Einladungslink zurückziehen und neu erzeugen (AC-10)", async ({ browser }) => {
   const org = await (await browser.newContext()).newPage();
   await newUser(org, "pglink");
+  await vollesTeamAnlegen(org, "pglink", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "20:00"));
   await org.getByLabel("Halle und Adresse").fill(`E2E Linkhalle ${run}, Hauptstr. 3`);
@@ -218,6 +227,8 @@ test("Privatspiel: Einladungslink zurückziehen und neu erzeugen (AC-10)", async
   await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const matchId = org.url().split("/").pop()!;
+  await alsAltspiel(org.url().split("/").pop()!); // Einzelspieler-Szenario: Altspiel
+  await org.reload();
   const oldLink = await org.getByTestId("game-invite").getByRole("textbox").inputValue();
 
   // ein Spieler tritt mit dem alten Link bei
@@ -257,12 +268,15 @@ test("Privatspiel: Einladungslink zurückziehen und neu erzeugen (AC-10)", async
 test("Privatspiel: Teilen per WhatsApp enthält den Einladungslink, nur der Veranstalter sieht ihn (AC-14)", async ({ browser }) => {
   const org = await (await browser.newContext()).newPage();
   await newUser(org, "pgwa");
+  await vollesTeamAnlegen(org, "pgwa", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "18:00"));
   await org.getByLabel("Halle und Adresse").fill(`E2E Teilenhalle ${run}, Hauptstr. 4`);
   await org.getByLabel("Kostenlos (0 €)").check();
   await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
+  await alsAltspiel(org.url().split("/").pop()!); // Einzelspieler-Szenario: Altspiel
+  await org.reload();
   const link = await org.getByTestId("game-invite").getByRole("textbox").inputValue();
   const href = (await org.getByTestId("game-invite-whatsapp").getAttribute("href"))!;
   const url = new URL(href);
@@ -286,6 +300,7 @@ test("Privatspiel: sinkt die Spielerzahl, bleibt der Platz der anderen bestehen 
   try {
     const org = await (await browser.newContext()).newPage();
     await newUser(org, "pgdue");
+    await vollesTeamAnlegen(org, "pgdue", run);
     await org.goto("/app/privatspiel/neu");
     await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
     await org.getByLabel("Halle und Adresse").fill(`E2E Nachzahlhalle ${run}, Hauptstr. 5`);
@@ -295,6 +310,8 @@ test("Privatspiel: sinkt die Spielerzahl, bleibt der Platz der anderen bestehen 
     await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
     await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
     const matchId = org.url().split("/").pop()!;
+    await alsAltspiel(org.url().split("/").pop()!); // Einzelspieler-Szenario: Altspiel
+    await org.reload();
     const link = await org.getByTestId("game-invite").getByRole("textbox").inputValue();
 
     const others = [];
@@ -337,6 +354,7 @@ test("Privatspiel Gesamtablauf: Miete, Link teilen, 10 Spieler (einer neu), alle
   try {
     const org = await (await browser.newContext()).newPage();
     await newUser(org, "pgfull");
+    await vollesTeamAnlegen(org, "pgfull", run);
     await org.goto("/app/privatspiel/neu");
     await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
     await org.getByLabel("Halle und Adresse").fill(`E2E Gesamthalle ${run}, Hauptstr. 6`);
@@ -348,6 +366,8 @@ test("Privatspiel Gesamtablauf: Miete, Link teilen, 10 Spieler (einer neu), alle
     const matchId = org.url().split("/").pop()!;
 
     // Link teilen: der WhatsApp-Link enthält den vollständigen Einladungslink
+    await alsAltspiel(org.url().split("/").pop()!); // Einzelspieler-Szenario: Altspiel
+    await org.reload();
     const link = await org.getByTestId("game-invite").getByRole("textbox").inputValue();
     expect((await org.getByTestId("game-invite-whatsapp").getAttribute("href"))!).toContain(encodeURIComponent(link));
 
@@ -430,6 +450,7 @@ test("Privatspiel ohne volle Miete: zur 48-h-Frist vor Anstoß wird abgesagt (ni
   try {
     const org = await (await browser.newContext()).newPage();
     await newUser(org, "pgcov");
+    await vollesTeamAnlegen(org, "pgcov", run);
     await org.goto("/app/privatspiel/neu");
     await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
     await org.getByLabel("Halle und Adresse").fill(`E2E Deckungshalle ${run}, Hauptstr. 7`);
@@ -439,6 +460,8 @@ test("Privatspiel ohne volle Miete: zur 48-h-Frist vor Anstoß wird abgesagt (ni
     await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
     await slow(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
     const matchId = org.url().split("/").pop()!;
+    await alsAltspiel(org.url().split("/").pop()!); // Einzelspieler-Szenario: Altspiel
+    await org.reload();
     const link = await org.getByTestId("game-invite").getByRole("textbox").inputValue();
 
     const others = [];
