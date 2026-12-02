@@ -100,11 +100,12 @@ export async function getInvitePreview(token: string) {
       city: teams.city,
       logoUrl: teams.logoUrl,
       expiresAt: invites.expiresAt,
+      archivedAt: teams.archivedAt,
     })
     .from(invites)
     .innerJoin(teams, eq(teams.id, invites.teamId))
     .where(eq(invites.token, token));
-  if (!row) return { status: "invalid" as const };
+  if (!row || row.archivedAt) return { status: "invalid" as const }; // ein aufgelöstes Team nimmt niemanden mehr auf: dieselbe Antwort wie ein unbekannter Link
   if (row.expiresAt.getTime() < Date.now()) return { status: "expired" as const, team: row };
   const [{ members }] = await db.select({ members: count() }).from(teamMembers).where(eq(teamMembers.teamId, row.teamId));
   return { status: "valid" as const, team: row, members };
