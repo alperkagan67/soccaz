@@ -42,7 +42,7 @@ test("Halle mit Zugang: Hinweis, unter 2 Stunden eine klare Meldung, mit genug V
   if (await org.getByLabel("Kostenlos (0 €)").count()) await org.getByLabel("Kostenlos (0 €)").check(); // bei Zahlungen AUS gibt es keine Mietwahl (check() würde sonst bis zum Testende warten)
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(berlinIn(90));
   await clickReady(org.getByRole("button", { name: "Privatspiel anlegen" }));
-  await expect(org.getByRole("alert")).toContainText("2 Stunden");
+  await expect(org.locator("p.error")).toContainText("2 Stunden");
   await expect(org).toHaveURL(/\/app\/privatspiel\/neu/);
 
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(3, "19:00"));
