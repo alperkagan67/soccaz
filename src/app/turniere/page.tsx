@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { formatEuro } from "@/lib/money";
+import { isPlatformAdmin } from "@/lib/roles";
 import { CITIES } from "@/lib/validation";
 import { getCurrentUser } from "@/server/session";
 import { zahlungenAus } from "@/server/zahlungen-aus";
@@ -21,12 +22,19 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
   const aus = await zahlungenAus(); // Modus Zahlungen AUS (Go-live): keine Preis- und Zahlungstexte
   const STATUS = aus ? { ...STATUS_BASIS, payment: "Bereit melden" } : STATUS_BASIS;
   const [list, captain] = await Promise.all([listTournaments({ city, viewerId: user?.id ?? null }), user ? isCaptainOfAnyTeam(user.id) : Promise.resolve(false)]);
+  // Turnier anlegen: nur Anzeige. Wer die Seite wirklich nutzen darf, entscheidet /app/turniere/neu am Server (isOrganizer oder Plattform-Admin); ein Nutzer ohne abgeschlossenes Willkommen geht über /willkommen?next=/app/turniere/neu und kommt danach zum Assistenten zurück.
+  const mayHost = Boolean(user && (user.isOrganizer || isPlatformAdmin(user)));
   return (
     <div className="space-y-6">
       <header className="space-y-1">
         <h1 className="text-3xl font-bold">Turniere</h1>
         <p className="text-muted">Öffentliche Turniere und deine eigenen. Private Turniere erreichst du nur über den Einladungslink des Veranstalters. {aus ? ZAHLUNGEN_AUS_HINWEIS : "Jeder Spieler zahlt seinen Eintritt selbst."}</p>
       </header>
+      {mayHost && (
+        <Link href="/app/turniere/neu" className="btn btn-primary w-full" data-testid="turnier-anlegen">
+          Turnier anlegen
+        </Link>
+      )}
       <form className="flex gap-2">
         <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto flex-1">
           <option value="">Alle Städte</option>
@@ -36,12 +44,6 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
         </select>
         <button className="btn btn-ghost">Anzeigen</button>
       </form>
-      {user?.onboardedAt && (
-        <Link href="/app/turniere/neu" className="btn btn-ghost w-full">
-          Turnier veranstalten
-        </Link>
-      )}
-      <p className="text-sm text-muted">Nur freigeschaltete Veranstalter legen Turniere an. Wenn du ein Turnier starten willst, ruf den Socaz-Admin an oder schreib uns eine E-Mail.</p>
       {list.length === 0 ? (
         <p className="card text-muted">Aktuell sind keine Turniere eingetragen.</p>
       ) : (
@@ -78,6 +80,11 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
             );
           })}
         </ul>
+      )}
+      {!mayHost && (
+        <p className="text-sm text-muted" data-testid="veranstalter-hinweis">
+          Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an. <Link href="/kontakt" className="text-accent-fg underline">So wirst du Veranstalter</Link>
+        </p>
       )}
     </div>
   );
