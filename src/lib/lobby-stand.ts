@@ -81,7 +81,7 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
   if (!s.participant) {
     if (s.canJoin) return { zeile: "Du bist noch nicht dabei. Nächster Schritt: dem Spiel beitreten.", aktion: "beitreten" };
     if (s.teamFull) return { zeile: "Für dein Team ist kein Platz mehr frei.", aktion: null };
-    if (s.canJoinAsSubstitute) return { zeile: "Du bist noch nicht dabei. Nächster Schritt: als Ersatzspieler anbieten.", aktion: "ersatz" };
+    if (s.canJoinAsSubstitute) return { zeile: "Du bist noch nicht dabei. Nächster Schritt: als Einspringer beitreten.", aktion: "ersatz" };
     return { zeile: "Du schaust zu.", aktion: null };
   }
   if (!s.hasTeam) return { zeile: "Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.", aktion: null };

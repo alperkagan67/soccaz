@@ -44,14 +44,14 @@ describe("Formular: Turnier anlegen", () => {
 });
 
 describe("Texte nur zentral", () => {
-  it("der Gratis-Hinweis nennt: kostenlos auf Soccaz, Teilnahmegebühr regelt der Veranstalter außerhalb von Soccaz", () => {
+  it("der Gratis-Hinweis nennt: kostenlos auf Socaz, Teilnahmegebühr regelt der Veranstalter außerhalb von Socaz", () => {
     expect(ZP.tournamentFreeNote).toMatch(/kostenlos/);
     expect(ZP.tournamentFreeNote).toMatch(/Teilnahmegebühr/);
-    expect(ZP.tournamentFreeNote).toMatch(/außerhalb von Soccaz/);
+    expect(ZP.tournamentFreeNote).toMatch(/außerhalb von Socaz/);
   });
   it("die Seiten tragen den Satz nicht als Streutext, sondern über ZP", () => {
     for (const f of ["src/app/app/turniere/neu/TournamentForm.tsx", "src/app/turniere/[id]/page.tsx"]) {
-      expect(src(f), f).not.toContain("außerhalb von Soccaz");
+      expect(src(f), f).not.toContain("außerhalb von Socaz");
     }
     expect(src("src/app/turniere/[id]/page.tsx")).toContain("ZP.tournamentFreeNote");
   });

@@ -4,7 +4,7 @@ import { ZAHLUNGEN_AUS_HINWEIS, ZAHLUNGEN_AUS_AGB_TEXT, ZAHLUNGEN_AUS_DATENSCHUT
 // Modus "Zahlungen AUS" (Go-live-Paket): zentraler Hinweissatz und Wortliste für die Zustand-Matrix-Tests. Der Schalter selbst: tests/integration/zahlungen-aus.test.ts.
 describe("Hinweissatz", () => {
   it("lautet genau so (ENTWURF) und enthält selbst kein verbotenes Zahlungswort", () => {
-    expect(ZAHLUNGEN_AUS_HINWEIS).toBe("Die Teilnahmegebühr regelt der Veranstalter außerhalb von Soccaz.");
+    expect(ZAHLUNGEN_AUS_HINWEIS).toBe("Die Teilnahmegebühr regelt der Veranstalter außerhalb von Socaz.");
     expect(zahlungsWorte(ZAHLUNGEN_AUS_HINWEIS)).toEqual([]);
     for (const re of ZAHLUNGSWORTE) expect(re.test(ZAHLUNGEN_AUS_HINWEIS), re.source).toBe(false);
   });
@@ -53,7 +53,7 @@ describe("zahlungsWorte: verbotene Wörter im Modus Zahlungen AUS", () => {
 
 describe("Tatsache bei Zahlungen AUS", () => {
   it("lautet genau so, zählt selbst nicht als Zahlungswort, ein Zahlungswort daneben trifft weiterhin", () => {
-    expect(ZAHLUNGEN_AUS_TATSACHE).toBe("In Soccaz werden derzeit keine Zahlungen abgewickelt.");
+    expect(ZAHLUNGEN_AUS_TATSACHE).toBe("In Socaz werden derzeit keine Zahlungen abgewickelt.");
     expect(zahlungsWorte(ZAHLUNGEN_AUS_TATSACHE)).toEqual([]);
     expect(zahlungsWorte(`${ZAHLUNGEN_AUS_TATSACHE} Bezahlen mit Karte.`).length).toBeGreaterThan(0);
     expect(zahlungsWorte("Es werden Zahlungen abgewickelt.").length).toBeGreaterThan(0); // ohne den festen Satz bleibt "Zahlung" verboten
@@ -62,8 +62,8 @@ describe("Tatsache bei Zahlungen AUS", () => {
 
 describe("Wortlaut der Nutzer-Freigabe (Datenschutz-Listenpunkt und AGB 3 bei Zahlungen AUS)", () => {
   it("genau diese Sätze, ohne Marker; kein Zahlungswort, ein Wort daneben trifft weiterhin", () => {
-    expect(ZAHLUNGEN_AUS_DATENSCHUTZ_PUNKT).toBe("Zahlungen: In Soccaz werden derzeit keine Zahlungen abgewickelt.");
-    expect(ZAHLUNGEN_AUS_AGB_TEXT).toBe("Die Nutzung von Soccaz ist kostenlos. Eine Teilnahmegebühr für ein Turnier vereinbaren Veranstalter und Teams direkt miteinander, außerhalb von Soccaz. Soccaz ist an dieser Vereinbarung und Zahlung nicht beteiligt.");
+    expect(ZAHLUNGEN_AUS_DATENSCHUTZ_PUNKT).toBe("Zahlungen: In Socaz werden derzeit keine Zahlungen abgewickelt.");
+    expect(ZAHLUNGEN_AUS_AGB_TEXT).toBe("Die Nutzung von Socaz ist kostenlos. Eine Teilnahmegebühr für ein Turnier vereinbaren Veranstalter und Teams direkt miteinander, außerhalb von Socaz. Socaz ist an dieser Vereinbarung und Zahlung nicht beteiligt.");
     for (const s of [ZAHLUNGEN_AUS_DATENSCHUTZ_PUNKT, ZAHLUNGEN_AUS_AGB_TEXT]) {
       expect(s).not.toContain("[ENTWURF");
       expect(zahlungsWorte(s), s).toEqual([]);

@@ -106,7 +106,7 @@ const de = {
   "turnier.noTeam.captainText": "Gründe dein Team. Danach kommst du direkt hierher zurück und meldest es an.",
   "turnier.noTeam.create": "Team gründen",
   "team.pflicht.keinTeam": "Zum Spielen brauchst du ein Team. Gründe eins oder öffne den Einladungslink, den dir dein Captain schickt.",
-  "team.pflicht.zuKlein": "Euer Team hat erst {ist} von {soll} Mitgliedern. Teile den Einladungslink deines Teams, dann kannst du es anmelden.",
+  "team.pflicht.zuKlein": "Dein Team hat erst {ist} von {soll} Mitgliedern. Teile den Einladungslink deines Teams, dann kannst du es anmelden.",
   "team.kader.title": "Dein Team ist für ein Turnier angemeldet",
   "team.kader.join": "Zum Turnier: Kader beitreten",
   "konto.hint": "Zum Mitmachen brauchst du ein Google-Konto (kostenlos).",
@@ -139,6 +139,13 @@ const de = {
   "team.einladung.wirdBeigetreten": "Du wirst dem Team hinzugefügt …",
   "team.einladung.beigetreten": "Du bist jetzt im Team {team}.",
   "ui.dateMax": "Spätestens {when}",
+  "team.complete.title": "Dein Team ist vollständig",
+  "team.complete.body": "{team} hat jetzt {n} Mitglieder. Du kannst es zu einem Turnier anmelden oder ein Privatspiel anlegen.",
+  "team.einspringer.title": "Neuer Einspringer im Team",
+  "team.einspringer.body": "{name} ist eingesprungen und jetzt Mitglied von {team}. Du kannst ihn im Kader wieder entfernen.",
+  "team.einspringer.besetzt": "Das Team wird gerade geändert. Bitte gleich noch einmal versuchen.",
+  "team.entfernt.title": "Aus dem Spiel entfernt",
+  "team.entfernt.body": "Ein Captain hat dich aus Spiel #{nummer} entfernt.",
   "ui.timeHint": "Uhrzeit in deutscher Zeit, in 15-Minuten-Schritten",
   "ui.saved": "Gespeichert.",
   "ui.checkFields": "Bitte prüfe die markierten Felder.",
@@ -158,10 +165,10 @@ const de = {
   "ui.assistent.noscript": "Dieser Ablauf braucht JavaScript. Ist es ausgeschaltet oder lädt die Seite nicht vollständig, bleibt das Formular gesperrt; es wird nichts abgeschickt und nichts geht verloren.",
   "ui.assistent.noscriptLink": "Hilfe und Kontakt",
   // ENTWURF, rechtlich NICHT geprüft (Rechtsliste/FEHLT-NOCH, Anwalt, blockiert Go-live). Schlüssel und Version (TERMS_VERSION in venue-onboarding.ts) gehen in das Protokoll: den Wortlaut nie still ändern, sondern Schlüssel und Version erhöhen.
-  "hallen.onboarding.terms.entwurf": "Mit der Anfrage bestätigst du: Du bist berechtigt, diese Halle anzumelden. Deine Angaben stimmen. Die Halle ist erst nach der Freischaltung durch Soccaz sichtbar und buchbar; Soccaz kann die Anfrage ablehnen. Für gebuchte Spiele berechnet Soccaz eine Provision auf die Hallenmiete (Satz siehe oben). Die endgültigen Bedingungen werden vor dem Start der Plattform ergänzt.",
+  "hallen.onboarding.terms.entwurf": "Mit der Anfrage bestätigst du: Du bist berechtigt, diese Halle anzumelden. Deine Angaben stimmen. Die Halle ist erst nach der Freischaltung durch Socaz sichtbar und buchbar; Socaz kann die Anfrage ablehnen. Für gebuchte Spiele berechnet Socaz eine Provision auf die Hallenmiete (Satz siehe oben). Die endgültigen Bedingungen werden vor dem Start der Plattform ergänzt.",
   "hallen.onboarding.terms.draftNote": "ENTWURF, rechtlich noch nicht geprüft",
   // ENTWURF, Rechtstext durch Anwalt (GO-LIVE G2-012). Wortlaut UNVERÄNDERLICH: gespeichert wird der Schlüssel samt Zustimmungszeitpunkt (match_participants.cover_mandate_text). Eine neue Fassung bekommt einen neuen Schlüssel (v2), dieser bleibt unverändert.
-  "cover.mandate.v1.entwurf": "Ich erlaube Soccaz, zusätzlich zu meinem eigenen Anteil den Anteil des genannten Mitspielers zur Frist von meiner hinterlegten Karte abzubuchen (Mindestbetrag 0,50 EUR je Posten). Scheitert dieser Zusatzposten, verfällt nur der Platz des Mitspielers; ich verliere nur diesen Posten. Ich kann innerhalb des Fensters eine andere Karte hinterlegen, dann wird einmal erneut versucht. Bis zur Frist kann ich die Übernahme in der Lobby zurücknehmen. (Entwurf, Rechtstext durch Anwalt)",
+  "cover.mandate.v1.entwurf": "Ich erlaube Socaz, zusätzlich zu meinem eigenen Anteil den Anteil des genannten Mitspielers zur Frist von meiner hinterlegten Karte abzubuchen (Mindestbetrag 0,50 EUR je Posten). Scheitert dieser Zusatzposten, verfällt nur der Platz des Mitspielers; ich verliere nur diesen Posten. Ich kann innerhalb des Fensters eine andere Karte hinterlegen, dann wird einmal erneut versucht. Bis zur Frist kann ich die Übernahme in der Lobby zurücknehmen. (Entwurf, Rechtstext durch Anwalt)",
 } as const;
 
 export type MessageKey = keyof typeof de;
@@ -293,6 +300,13 @@ const en: Record<MessageKey, string> = {
   "team.einladung.wirdBeigetreten": "Adding you to the team …",
   "team.einladung.beigetreten": "You are now in team {team}.",
   "ui.dateMax": "Latest {when}",
+  "team.complete.title": "Your team is complete",
+  "team.complete.body": "{team} now has {n} members. You can register it for a tournament or create a private game.",
+  "team.einspringer.title": "New stand-in in your team",
+  "team.einspringer.body": "{name} stepped in and is now a member of {team}. You can remove them from the squad again.",
+  "team.einspringer.besetzt": "The team is being changed right now. Please try again in a moment.",
+  "team.entfernt.title": "Removed from the game",
+  "team.entfernt.body": "A captain removed you from game #{nummer}.",
   "ui.timeHint": "Time in German time, in 15-minute steps",
   "ui.saved": "Saved.",
   "ui.checkFields": "Please check the marked fields.",
@@ -312,10 +326,10 @@ const en: Record<MessageKey, string> = {
   "ui.assistent.noscript": "This flow needs JavaScript. If it is turned off or the page does not load completely, the form stays locked; nothing is sent and nothing is lost.",
   "ui.assistent.noscriptLink": "Help and contact",
   // DRAFT, legal text to be set by a lawyer (blocks go-live). Never change the wording silently: raise the key and the version.
-  "hallen.onboarding.terms.entwurf": "By sending this request you confirm: you are entitled to register this venue. Your details are correct. The venue is visible and bookable only after Soccaz has approved it; Soccaz may reject the request. For booked games Soccaz charges a commission on the venue rent (rate shown above). The final terms will be added before the platform launches.",
+  "hallen.onboarding.terms.entwurf": "By sending this request you confirm: you are entitled to register this venue. Your details are correct. The venue is visible and bookable only after Socaz has approved it; Socaz may reject the request. For booked games Socaz charges a commission on the venue rent (rate shown above). The final terms will be added before the platform launches.",
   "hallen.onboarding.terms.draftNote": "DRAFT, not yet checked legally",
   // DRAFT, legal text to be set by a lawyer (GO-LIVE G2-012). Wording is IMMUTABLE: the key and the time of consent are stored. A new version gets a new key (v2).
-  "cover.mandate.v1.entwurf": "I allow Soccaz to additionally charge the named teammate's share to my stored card at the deadline, on top of my own share (minimum amount EUR 0.50 per item). If this additional item fails, only the teammate's place lapses; I lose only this item. I can store another card within the window, and the charge is then tried once more. Until the deadline I can take the takeover back in the lobby. (Draft, legal text by a lawyer)",
+  "cover.mandate.v1.entwurf": "I allow Socaz to additionally charge the named teammate's share to my stored card at the deadline, on top of my own share (minimum amount EUR 0.50 per item). If this additional item fails, only the teammate's place lapses; I lose only this item. I can store another card within the window, and the charge is then tried once more. Until the deadline I can take the takeover back in the lobby. (Draft, legal text by a lawyer)",
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { de, en };
