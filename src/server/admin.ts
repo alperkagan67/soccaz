@@ -158,15 +158,16 @@ export async function listUsers(filter: { q?: string; role?: string; banned?: bo
 }
 
 export async function setBanned(actorId: string, userId: string, banned: boolean, reason: string) {
-  const text = reason.trim();
-  if (banned && text.length < 3) throw new DomainError("Bitte gib einen Grund für die Sperre an.");
+  // Sperren UND Aufheben verlangen eine Begründung (Vertrag 009 AC-8); der Wert kommt vom Browser, Steuerzeichen werden vor der Längenprüfung zu Leerzeichen
+  const text = String(reason ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+  if (text.length < 3 || text.length > 200) throw new DomainError("Bitte gib einen Grund an (3 bis 200 Zeichen).");
   if (actorId === userId) throw new DomainError("Du kannst dich nicht selbst sperren.");
   await db.transaction(async (tx) => {
     const [target] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
     if (!target) throw new DomainError("Nutzer nicht gefunden.");
     if (target.role === "admin") throw new DomainError("Plattform-Admins können nicht gesperrt werden. Entziehe zuerst die Rolle.");
     await tx.update(users).set({ bannedAt: banned ? new Date() : null }).where(eq(users.id, userId));
-    await audit(actorId, banned ? "user.ban" : "user.unban", "user", userId, { before: { bannedAt: target.bannedAt }, after: { banned, reason: text || null } }, tx);
+    await audit(actorId, banned ? "user.ban" : "user.unban", "user", userId, { before: { bannedAt: target.bannedAt }, after: { banned, reason: text } }, tx);
   });
 }
 

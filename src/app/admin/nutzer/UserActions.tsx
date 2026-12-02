@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { setBannedAction, setProBadgeAction, setRoleAction } from "@/server/admin-actions";
 import { ASSIGNABLE_ROLES, ROLE_LABEL, type Role } from "@/lib/roles";
 
@@ -30,17 +31,16 @@ export function UserActions({ userId, role, banned, pro, isSelf, canSetRole = fa
         {pro ? "Profi-Badge entziehen" : "Profi-Badge geben"}
       </button>
       {!isSelf && (
-        <button
-          className={`btn !min-h-9 ${banned ? "btn-ghost" : "btn-danger"}`}
-          disabled={pending}
-          onClick={() => {
-            if (banned) return run(() => setBannedAction(userId, false, ""));
-            const reason = prompt("Grund für die Sperre (wird protokolliert):");
-            if (reason) run(() => setBannedAction(userId, true, reason));
-          }}
-        >
-          {banned ? "Entsperren" : "Sperren"}
-        </button>
+        // Sperren und Aufheben mit Pflicht-Grund (Vertrag 009 AC-8); die Prüfung liegt im Server. Wortlaut ohne "gesperrt": das Wort ist das Kennzeichen der Karte
+        <ConfirmDialog
+          trigger={{ label: banned ? "Entsperren" : "Sperren", variant: banned ? "secondary" : "danger", size: "sm" }}
+          title={banned ? "Sperre aufheben?" : "Nutzer sperren?"}
+          body={banned ? "Die Person kann sich danach wieder anmelden und alles nutzen." : "Die Person kommt danach nicht mehr in angemeldete Bereiche."}
+          confirmLabel={banned ? "Sperre aufheben" : "Nutzer jetzt sperren"}
+          danger={!banned}
+          field={{ label: "Grund (wird protokolliert)", minLength: 3, maxLength: 200 }}
+          onConfirmAction={({ value }) => setBannedAction(userId, !banned, value)}
+        />
       )}
       {error && <p className="error w-full" role="alert">{error}</p>}
     </div>
