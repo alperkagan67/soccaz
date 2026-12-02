@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 // Impeccable Lauf 3, P2-2 (AC-30 b, AC-3): Zeilenaktionen auf / und /suche (Lobby-Board, Herausforderungen, Herausfordern, Annehmen) sind ruhig (ghost) und nicht unter 44 px;
-// die eine Hauptaktion je Seite bleibt Hero bzw. "Lobby aufmachen". Quelltext + gerenderte Bausteine.
+// die eine Hauptaktion je Seite bleibt Hero bzw. "Spiel anbieten". Quelltext + gerenderte Bausteine.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
 const noop = async () => undefined;
@@ -42,7 +42,7 @@ describe("Quelltext: keine orange Zeilenaktion, kein Knopf unter 44 px", () => {
     expect(s).toContain("<ChallengeNow quiet");
     expect(s).toContain("<AcceptSearch quiet");
   });
-  it("die Hauptaktion bleibt: Start Hero und /suche 'Lobby aufmachen' sind die einzigen btn-primary ihrer Seite (Quelltext)", () => {
+  it("die Hauptaktion bleibt: Start Hero und /suche 'Spiel anbieten' sind die einzigen btn-primary ihrer Seite (Quelltext)", () => {
     expect(src("src/app/suche/page.tsx").match(/\bbtn-primary\b/g)).toHaveLength(1);
     expect(src("src/app/page.tsx")).toMatch(/btn btn-primary" data-testid="home-main-action"/);
     expect(src("src/components/MyGames.tsx")).not.toMatch(/btn-primary|variant="primary"/);

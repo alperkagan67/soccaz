@@ -43,7 +43,7 @@ describe("Startseite: Schalter look_start_enabled", () => {
     zustand.user = null;
     zustand.nurTurnier = false;
   });
-  it("AUS (Standard): der bisherige Baum mit GameModes, HowItWorks und den offenen Lobbys (OpenRequests), kein StartLook", async () => {
+  it("AUS (Standard): der bisherige Baum mit GameModes, HowItWorks und den offenen Spielen (OpenRequests), kein StartLook", async () => {
     const gefunden = namen(await Home());
     expect(gefunden).toEqual(expect.arrayContaining(["GameModes", "HowItWorks", "OpenRequests"]));
     expect(gefunden).not.toContain("StartLook");
@@ -77,8 +77,8 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
     expect(lesen("src/app/StartLook.tsx")).toContain("<MyGames userId={user.id} />"); // my-games, my-game
   });
   it("Linktexte der Spielarten bleiben", () => {
-    for (const t of ["Lobby aufmachen", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
-    expect(lesen("src/components/look/LookSpielarten.tsx"), "„Offene Lobbys ansehen“ steht schon im Kopf, nicht doppelt in der Karte").not.toContain("Offene Lobbys ansehen");
+    for (const t of ["Spiel anbieten", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
+    expect(lesen("src/components/look/LookSpielarten.tsx"), "„Offene Spiele ansehen“ steht schon im Kopf, nicht doppelt in der Karte").not.toContain("Offene Spiele ansehen");
     for (const k of ["home.start", "home.continue", "home.toTournaments", "home.viewRequests"]) expect(alles, k).toContain(k); // „Team gründen“ steht auf Meine Spiele und in den Schritten, im Kopf nur EIN Textlink
   });
   it("genau eine Hauptaktion (lk-btn-haupt) und sie hat die Test-ID home-main-action", () => {
@@ -117,7 +117,7 @@ describe("Startseite im Look: Überarbeitung nach der Abnahme", () => {
     expect(ohneUmbruch("Mehrere Teams, K.-o.-System, ein Sieger.")).toBe("Mehrere Teams, K.-\u2060o.-\u2060System, ein Sieger.");
     expect(ohneUmbruch("ohne Treffer")).toBe("ohne Treffer");
   });
-  it("Ladezustand im Look (Karten, Suspense) und Leerzustand der offenen Lobbys als Karte mit Knopf", () => {
+  it("Ladezustand im Look (Karten, Suspense) und Leerzustand der offenen Spiele als Karte mit Knopf", () => {
     const s = lesen("src/app/StartLook.tsx");
     expect(s).toContain("<Suspense fallback={<Laden");
     expect(s).toContain('data-testid="home-no-requests"');
@@ -233,7 +233,7 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
   it("Hauptknopf plus Textlinks als EIN Muster für Gast und angemeldet; Spielfeld ragt über die Kartenkante", () => {
     const hero = lesen("src/components/look/LookHero.tsx");
     expect(hero).not.toMatch(/lk-btn-leise/);
-    expect(hero.match(/lk-textlink"/g)?.length).toBe(2); // je Kopf (Gast, angemeldet) genau ein Textlink (Offene Lobbys ansehen)
+    expect(hero.match(/lk-textlink"/g)?.length).toBe(2); // je Kopf (Gast, angemeldet) genau ein Textlink (Offene Spiele ansehen)
     expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: 1\.75rem;/); // liegt ganz in der Karte, Strafraum und Tor werden nicht abgeschnitten
   });
 });
@@ -265,7 +265,7 @@ describe("Startseite im Look: Politur v7", () => {
     expect(css).toContain(".lk-turnierbaum { margin-inline: -3rem;");
     const s = lesen("src/app/StartLook.tsx");
     expect(s).toContain('className="lk-leer-zahl lk-anzeige"');
-    expect(s).toContain('lk-btn lk-btn-leise">Lobby aufmachen');
+    expect(s).toContain('lk-btn lk-btn-leise">Spiel anbieten');
     expect(s).not.toContain("lk-leer space-y-3");
   });
 });

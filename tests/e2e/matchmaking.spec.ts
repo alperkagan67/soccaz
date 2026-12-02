@@ -43,7 +43,7 @@ test("Matchmaking: Warteschlange, Gegner mit Kader sehen, erst Termin gemeinsam 
     await page.getByLabel(/^Zeitfenster 1/).fill(day);
     await page.getByLabel(/^Von/).first().fill("18:00");
     await page.getByLabel(/^Bis/).first().fill("21:00");
-    await page.getByRole("button", { name: "Lobby aufmachen", exact: true }).click();
+    await page.getByRole("button", { name: "Spiel anbieten", exact: true }).click();
   };
 
   await enter(a);
@@ -74,7 +74,7 @@ test("Matchmaking: Warteschlange, Gegner mit Kader sehen, erst Termin gemeinsam 
   // Beide Teams sehen Spielstärke; zuerst wird der Termin gewählt, Veto und Bereit gibt es noch nicht
   a.on("dialog", (d) => void d.accept());
   const matchId = lobbyUrl.split("/").pop()!;
-  // Mein aktuelles Spiel: eigene, auffällige Sektion über den offenen Lobbys anderer
+  // Mein aktuelles Spiel: eigene, auffällige Sektion über den offenen Spielen anderer
   await a.goto("/suche");
   await expect(a.getByTestId("my-games")).toContainText("Uhrzeit");
   await expect(a.getByTestId("my-game")).toContainText(nameB);
@@ -209,7 +209,7 @@ async function slugOf(name: string) {
   return (await query<{ slug: string }>("select slug from teams where name = $1", [name]))[0].slug;
 }
 
-test("Offene Suchen: alle Details sehen und eine Suche direkt annehmen", async ({ browser }) => {
+test("Offene Spiele: alle Details sehen und eine Suche direkt annehmen", async ({ browser }) => {
   await cancelWaiting();
   await seedHalls();
   const a = await (await browser.newContext()).newPage();
@@ -229,7 +229,7 @@ test("Offene Suchen: alle Details sehen und eine Suche direkt annehmen", async (
   await a.getByLabel(/^Zeitfenster 1/).fill(futureLocal(3).slice(0, 10));
   await a.getByLabel(/^Von/).first().fill("18:00");
   await a.getByLabel(/^Bis/).first().fill("21:00");
-  await a.getByRole("button", { name: "Lobby aufmachen", exact: true }).click();
+  await a.getByRole("button", { name: "Spiel anbieten", exact: true }).click();
   await expect(a).toHaveURL(/\/lobby\/offen\//, { timeout: 30_000 });
   // AC-5: Teammitglied sieht den Spielernamen, Fremde und nicht eingeloggte Nutzer nur die Anzahl
   const lobbyUrl = a.url();
@@ -242,7 +242,7 @@ test("Offene Suchen: alle Details sehen und eine Suche direkt annehmen", async (
     await expect(viewer.getByTestId("open-lobby-player")).toHaveCount(0);
     await expect(viewer.getByText("Captain")).toHaveCount(0);
     // Backlog B-b AC-1: Fremde und Gäste sehen die offene Lobby neutral, keine Texte nur für Mitglieder, keine Beitreten-Knöpfe
-    await expect(viewer.getByTestId("open-lobby-title")).toHaveText(`Offene Lobby von ${nameA}`);
+    await expect(viewer.getByTestId("open-lobby-title")).toHaveText(`Offenes Spiel von ${nameA}`);
     await expect(viewer.getByTestId("open-lobby-status")).not.toContainText("Eure");
     await expect(viewer.getByText(/Eure Lobby/)).toHaveCount(0);
     await expect(viewer.getByText(/Bezahlen und Bereitmachen/)).toHaveCount(0);
@@ -265,7 +265,7 @@ test("Offene Suchen: alle Details sehen und eine Suche direkt annehmen", async (
   await expect(card).toBeVisible();
   await expect(card).toContainText("Elo 1000");
   await expect(card).toContainText("Stufe 2 bis 4");
-  // Lauf 3 (P2-2): Zeilenaktionen im Board sind ruhig und 44 px hoch, die Seite hat genau eine Hauptaktion (Lobby aufmachen)
+  // Lauf 3 (P2-2): Zeilenaktionen im Board sind ruhig und 44 px hoch, die Seite hat genau eine Hauptaktion (Spiel anbieten)
   await expect(b.locator("main .btn-primary:visible")).toHaveCount(1);
   const klein = await card.locator(".btn:visible").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44));
   expect(klein, "Knöpfe in der Board-Zeile mindestens 44 px").toEqual([]);
@@ -275,7 +275,7 @@ test("Offene Suchen: alle Details sehen und eine Suche direkt annehmen", async (
   await expect(card).toContainText("18:00 bis 21:00"); // Zeitfenster
   await b.goto("/matchmaking");
   await expect(b.getByTestId("open-search").filter({ hasText: nameA })).toBeVisible();
-  await expect(b.getByRole("heading", { name: /Offene Suchen \(1\)/ })).toBeVisible();
+  await expect(b.getByRole("heading", { name: /Offene Spiele \(1\)/ })).toBeVisible();
 
   // direkt annehmen
   b.on("dialog", (d) => void d.accept());

@@ -21,7 +21,7 @@ test("Neuling: Dein Stand mit Team gründen, Leerzustand, keine Lobby-aufmachen-
   await expect(p.getByTestId("page-action").getByRole("link", { name: "Team gründen" })).toBeVisible(); // die eine Hauptaktion
   await expect(p.getByTestId("first-steps")).toContainText("Team gründen"); // bleibt (AC-5)
   await expect(p.getByTestId("my-matches")).toContainText("Noch keine Spiele");
-  await expect(p.getByRole("navigation", { name: "Schnellzugriff" }).getByRole("link", { name: "Lobby aufmachen" })).toHaveCount(0);
+  await expect(p.getByRole("navigation", { name: "Schnellzugriff" }).getByRole("link", { name: "Spiel anbieten" })).toHaveCount(0);
   await expect(p.getByRole("main")).not.toContainText(/Guthaben|Aufladen/);
   await expect(p.getByTestId("game-modes")).toBeVisible(); // Spielarten bleiben (AC-5)
 });

@@ -12,7 +12,7 @@ import { joinQueueAction } from "@/server/matchmaking-actions";
 export function QueueForm({ teams, minDay }: { teams: { id: string; name: string; city: string }[]; minDay: string }) {
   const [windows, setWindows] = useState(1);
   return (
-    <ActionForm action={joinQueueAction} submit="Lobby aufmachen">
+    <ActionForm action={joinQueueAction} submit="Spiel anbieten">
       <h2 className="font-semibold">Neue Lobby für dein Team</h2>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">

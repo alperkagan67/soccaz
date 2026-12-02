@@ -72,7 +72,7 @@ test("Sprache: Englisch wählen, bleibt erhalten, Deutsch bleibt Standard", asyn
   await page.waitForLoadState("networkidle");
   await clickWhenReady(page, "English");
   await expect(page.getByRole("heading", { name: /Indoor football/ })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link", { name: "Open lobbies" }).first()).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Open games" }).first()).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await page.goto("/anmelden");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();

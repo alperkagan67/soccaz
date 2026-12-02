@@ -74,7 +74,7 @@ export default async function DashboardPage() {
           <ol className="space-y-2 text-sm text-muted">
             <li><strong className="text-ink">1. Team gründen</strong> oder den Einladungslink deines Teams öffnen.</li>
             <li><strong className="text-ink">2. Mitspieler einladen</strong> (Link per WhatsApp).</li>
-            <li><strong className="text-ink">3. Lobby aufmachen</strong> und auf ein Team warten, das antritt.</li>
+            <li><strong className="text-ink">3. Spiel anbieten</strong> und auf ein Team warten, das antritt.</li>
           </ol>
           <LinkButton href="/hilfe">Wie funktioniert das?</LinkButton>
         </section>
@@ -84,7 +84,7 @@ export default async function DashboardPage() {
         <h2 className="text-lg font-semibold">Meine Spiele</h2>
         {current.open.length > 0 && (
           <div className="space-y-2" data-testid="my-matches-open">
-            <h3 className="text-sm font-semibold text-muted">Offene Lobbys deiner Teams</h3>
+            <h3 className="text-sm font-semibold text-muted">Offene Spiele deiner Teams</h3>
             <ul className="space-y-2">
               {current.open.map((o) => (
                 <li key={o.id}>

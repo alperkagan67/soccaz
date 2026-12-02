@@ -74,7 +74,7 @@ function Laden({ n = 1, hoch = false }: { n?: number; hoch?: boolean }) {
   );
 }
 
-/** Offene Lobbys: bei leerem Brett eine echte Karte mit Knopf, sonst die bisherige Liste. */
+/** Offene Spiele: bei leerem Brett eine echte Karte mit Knopf, sonst die bisherige Liste. */
 async function OffeneLobbys({ t }: { t: Translator }) {
   const eintraege = await listBoard({});
   return (
@@ -87,7 +87,7 @@ async function OffeneLobbys({ t }: { t: Translator }) {
             <h3 className="lk-titel">Gerade ist keine Lobby offen</h3>
             <p className="lk-text">{t("home.noRequests")}</p>
             <div className="lk-reihe">
-              <Link href="/matchmaking" className="lk-btn lk-btn-leise">Lobby aufmachen</Link>
+              <Link href="/matchmaking" className="lk-btn lk-btn-leise">Spiel anbieten</Link>
             </div>
           </div>
         </div>

@@ -143,7 +143,7 @@ test("Dritte sehen nur die neutrale rote Ampel; Gäste sehen keinen Status und n
   ).toBe("");
 });
 
-test("Offene Lobbys auf Start und Suche: Gäste sehen nur Initialen und keinen Status je Person (HTML und RSC), Angemeldete die Namen", async ({
+test("Offene Spiele auf Start und Suche: Gäste sehen nur Initialen und keinen Status je Person (HTML und RSC), Angemeldete die Namen", async ({
   browser,
 }) => {
   const { a, matchId } = await setupLobby(browser, "kq");

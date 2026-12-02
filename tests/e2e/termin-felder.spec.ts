@@ -103,8 +103,8 @@ test("Datumsfilter der Lobby-Liste: DateField, Name date, ein ungültiger Wert i
   // ungültige Eingabe in der Adresse (Skript, falsches Format): keine Fehlerseite, das Feld bleibt leer (filterSchema verwirft sie)
   await page.goto("/suche?date=" + encodeURIComponent("<script>alert(1)</script>"));
   await expect(page.getByLabel("Datum")).toHaveValue("");
-  await expect(page.getByRole("heading", { name: /Offene Lobbys/ })).toBeVisible();
-  const form = page.locator("form[aria-label='Lobbys filtern']");
+  await expect(page.getByRole("heading", { name: /Offene Spiele/ })).toBeVisible();
+  const form = page.locator("form[aria-label='Spiele filtern']");
   await axeImFormular(page, form, "suche-filter");
 });
 

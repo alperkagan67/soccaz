@@ -57,7 +57,7 @@ export default async function Home() {
             <span className="text-accent-fg">{t(nurTurnier ? "home.turnier.title2" : "home.title2")}</span>
           </h1>
           <p className="max-w-md text-muted">{t(nurTurnier ? "home.turnier.lead" : "home.lead")}</p>
-          {/* Eine Hauptaktion (AC-30 b): Angemeldete gehen weiter zu Meine Spiele, Gäste starten. Alles andere ist ruhig (ghost); "Lobby aufmachen" steht in der Karte Teamspiel. */}
+          {/* Eine Hauptaktion (AC-30 b): Angemeldete gehen weiter zu Meine Spiele, Gäste starten. Alles andere ist ruhig (ghost); "Spiel anbieten" steht in der Karte Teamspiel. */}
           <div className="flex flex-wrap gap-2">
             <Link href={nurTurnier ? "/turniere" : user ? "/app" : "/anmelden"} className="btn btn-primary" data-testid="home-main-action">
               {nurTurnier ? t("home.toTournaments") : user ? t("home.continue") : t("home.start")}

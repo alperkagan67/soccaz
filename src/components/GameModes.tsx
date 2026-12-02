@@ -4,7 +4,7 @@ import type { Translator } from "@/lib/i18n";
 /** Die drei Spielarten, klar getrennt: Teamspiel, Privatspiel, Turnier. aus = Zahlungen AUS (keine Zahlungsaussage). nurTurnier (Startseite, TURNIER_ONLY): nur die Turnier-Karte, Texte aus i18n (t). */
 export function GameModes({ signedIn, aus, quiet = false, nurTurnier = false, t }: { signedIn: boolean; aus: boolean; quiet?: boolean; nurTurnier?: boolean; t?: Translator }) {
   const card = "card flex flex-col gap-2";
-  // !py-2: .btn hat keinen senkrechten Innenabstand; bricht ein Label in der schmalen Spalte (z. B. „Offene Lobbys ansehen“ bei 1280 px) in zwei Zeilen, saß der Text sonst bei 3,5 px am Rand (Impeccable-Lauf M3, cramped-padding)
+  // !py-2: .btn hat keinen senkrechten Innenabstand; bricht ein Label in der schmalen Spalte (z. B. „Offene Spiele ansehen“ bei 1280 px) in zwei Zeilen, saß der Text sonst bei 3,5 px am Rand (Impeccable-Lauf M3, cramped-padding)
   const main = quiet ? "btn btn-ghost !py-2" : "btn btn-primary !py-2"; // quiet: auf Seiten mit eigener Hauptaktion (/app) kein weiterer oranger Knopf
   const turnier = nurTurnier && t
     ? { section: t("modes.turnier.heading"), heading: t("modes.turnier.heading"), title: t("modes.turnier.title"), text: t("modes.turnier.text"), view: t("modes.turnier.view"), host: t("modes.turnier.host") }
@@ -18,8 +18,8 @@ export function GameModes({ signedIn, aus, quiet = false, nurTurnier = false, t 
         <div className={card} data-testid="mode-team">
           <h3 className="font-bold">Teamspiel</h3>
           <p className="flex-1 text-sm text-muted">Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.</p>
-          <Link href="/matchmaking" className={main}>Lobby aufmachen</Link>
-          <Link href="/suche" className="btn btn-ghost !py-2">Offene Lobbys ansehen</Link>
+          <Link href="/matchmaking" className={main}>Spiel anbieten</Link>
+          <Link href="/suche" className="btn btn-ghost !py-2">Offene Spiele ansehen</Link>
         </div>
         <div className={card} data-testid="mode-private">
           <h3 className="font-bold">Privatspiel</h3>

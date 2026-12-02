@@ -30,7 +30,7 @@ export async function BoardSection({ filter = {}, limit }: { filter?: BoardFilte
       {limit && all.length > limit && (
         <p className="text-sm">
           <Link href="/suche" className="text-accent-fg underline">
-            Alle {all.length} offenen Lobbys und Suchen ansehen
+            Alle {all.length} offenen Spiele ansehen
           </Link>
         </p>
       )}

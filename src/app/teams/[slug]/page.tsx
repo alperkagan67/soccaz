@@ -103,8 +103,8 @@ export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
         )}
         {!nurTurnier && isMyTeam && (
           <div className="pt-2" data-testid="team-open-lobby">
-            <Link href="/matchmaking" className="btn btn-primary">Lobby aufmachen</Link>
-            <p className="mt-1 text-sm text-muted">Tag und Zeitfenster festlegen, dann sehen alle Teams eure offene Lobby und können antreten.</p>
+            <Link href="/matchmaking" className="btn btn-primary">Spiel anbieten</Link>
+            <p className="mt-1 text-sm text-muted">Tag und Zeitfenster festlegen, dann sehen alle Teams euer offenes Spiel und können antreten.</p>
           </div>
         )}
         {!nurTurnier && canChallenge && (

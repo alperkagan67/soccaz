@@ -297,7 +297,7 @@ test("Untere Leiste (Handy): Teamspiel, Privatspiel, Mittelknopf Spiel suchen, T
   await expect(p).toHaveURL(/\/suche$/, { timeout: 30_000 });
   await p.waitForLoadState("networkidle");
   await expect(nav.getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("aria-current", "page");
-  await expect(p.getByRole("heading", { name: /Offene Lobbys/ })).toBeVisible();
+  await expect(p.getByRole("heading", { name: /Offene Spiele/ })).toBeVisible();
   // Aktive Seite: Turniere
   await nav.getByRole("link", { name: "Turniere" }).click();
   await expect(p).toHaveURL(/\/turniere$/, { timeout: 30_000 });

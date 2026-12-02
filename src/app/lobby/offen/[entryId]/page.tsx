@@ -15,7 +15,7 @@ import { personRef } from "@/lib/lobby-namen";
 import { getCurrentUser } from "@/server/session";
 import { getViewerSicht } from "@/server/viewer-sicht";
 
-export const metadata: Metadata = { title: "Offene Lobby", robots: { index: false } };
+export const metadata: Metadata = { title: "Offenes Spiel", robots: { index: false } };
 
 /** Übersicht der eigenen offenen Lobby: Das Team mit allen Plätzen, wer schon beigetreten ist, Einladungslink und Warten auf einen Gegner. */
 export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/[entryId]">) {
@@ -36,7 +36,7 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
     <div className="space-y-4">
       <header className="space-y-1">
         <p className="text-sm text-muted" data-testid="game-number">Spiel #{lobby.number} · Lobby</p>
-        <h1 className="text-2xl font-bold sm:text-3xl" data-testid="open-lobby-title">{isMember ? lobby.team.name : `Offene Lobby von ${lobby.team.name}`}</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl" data-testid="open-lobby-title">{isMember ? lobby.team.name : `Offenes Spiel von ${lobby.team.name}`}</h1>
         <p className={`text-sm font-semibold ${open ? "text-ink" : "text-muted"}`} data-testid="open-lobby-status">
           {open ? (isMember ? "Eure Lobby ist offen und wartet auf einen Gegner" : "Diese Lobby ist offen und wartet auf einen Gegner") : "Diese Lobby ist nicht mehr offen"}
         </p>
@@ -108,7 +108,7 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
       </section>
 
       <div className="flex flex-wrap gap-2">
-        <Link href="/suche" className="btn btn-ghost">Alle offenen Lobbys</Link>
+        <Link href="/suche" className="btn btn-ghost">Alle offenen Spiele</Link>
         {open && lobby.viewer.isAdmin && (
           <ActionButton action={leaveQueueAction.bind(null, lobby.team.id)} label="Lobby schließen" confirm="Lobby wirklich schließen?" thenGo="/matchmaking" />
         )}
