@@ -254,3 +254,19 @@ describe("Startseite im Look: Politur v7", () => {
     expect(s).not.toContain("lk-leer space-y-3");
   });
 });
+
+describe("Startseite im Look: alle Bedienflächen mindestens 44 px", () => {
+  const css = lesen("src/components/look/look.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  it(".lk-link (Mehr dazu in der Gebühr) hat wie Knöpfe und Textlinks mindestens 2,75 rem Höhe", () => {
+    const i = css.indexOf(".lk-link {");
+    const b = css.slice(i, css.indexOf("}", i));
+    expect(b).toContain("display: inline-flex");
+    expect(b).toMatch(/min-height:\s*2\.75rem/);
+    expect(b).toMatch(/min-width:\s*2\.75rem/);
+  });
+  it("der e2e misst die Links auch in Karten (.lk-link) und im angemeldeten Zustand", () => {
+    const e2e = lesen("tests/e2e/look-start.spec.ts");
+    expect(e2e).toContain("main .lk-link");
+    expect(e2e.match(/await zuKlein\(page\)/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+});
