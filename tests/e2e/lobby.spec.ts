@@ -102,7 +102,8 @@ test("Lobby: Teammitglied tritt bei, Team voll, Einspringer von außen tritt aut
   await expect(late.getByText("Dein Team ist voll")).toBeVisible();
   await expect(late.getByRole("button", { name: "Dem Spiel beitreten" })).toHaveCount(0);
 
-  // Ein Fremder springt ein: Team B hat noch Platz, er wird automatisch dauerhaft Mitglied (Team-Pflicht)
+  // Ein Fremder springt ein: Team B hat noch Platz und mindestens 2 Mitglieder, er wird automatisch dauerhaft Mitglied (Team-Pflicht)
+  await addTeamMember(await teamIdByName(nameB), await seedUser("l2bm"));
   const s = await (await browser.newContext()).newPage();
   await newUser(s, "l2s");
   await s.goto(`/lobby/${matchId}`);

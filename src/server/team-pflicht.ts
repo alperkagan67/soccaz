@@ -1,11 +1,11 @@
 // Team-Pflicht (Anwaltspaket, Entscheid t2q): Zum Spielen gehört ein Team, und ein Captain meldet sein Team erst an, wenn es vollständig ist.
 // Eine Stelle für die Regel und ihre Meldungen. Nie gesperrt wird Anmeldung, Browsen oder Konto: die Pflicht gilt nur an den Eintrittsstellen
 // (Turnier-Anmeldung, später Privatspiel und Ersatz); die Stellen zeigen statt eines blanken Fehlers die Karte mit den zwei Wegen.
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { teamMembers, teams } from "@/db/schema";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
-import { MIN_READY_PER_TEAM } from "@/lib/lobby-rules";
+import { EINSPRINGER_AKTIV, EINSPRINGER_PRO_TAG, MIN_READY_PER_TEAM } from "@/lib/lobby-rules";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
@@ -54,7 +54,7 @@ const istSperreBesetzt = (e: unknown): boolean => (e as { code?: string })?.code
  * Teamsperre warten: mergeTeams sperrt Team und dann Spiele, ein Warten wäre die Rückrichtung und ein Zyklus (docs/BETRIEB.md, Sperrreihenfolge). Ist die Zeile nach drei kurzen
  * Wiederholungen noch besetzt, bekommt die Person die Meldung "bitte gleich noch einmal". Liefert null, wenn das Team fehlt oder aufgelöst ist.
  */
-export async function teamZeileSperrenOhneWarten(tx: Tx, teamId: string): Promise<{ id: string; name: string; slug: string } | null> {
+export async function teamZeileSperrenOhneWarten(tx: Tx, teamId: string, bleibtBesetzt: "werfen" | "melden" = "werfen"): Promise<{ id: string; name: string; slug: string } | "besetzt" | null> {
   for (let versuch = 0; versuch <= BESETZT_PAUSEN_MS.length; versuch++) {
     try {
       return await tx.transaction(async (sp) => {
@@ -67,6 +67,7 @@ export async function teamZeileSperrenOhneWarten(tx: Tx, teamId: string): Promis
         await new Promise((r) => setTimeout(r, BESETZT_PAUSEN_MS[versuch]));
         continue;
       }
+      if (bleibtBesetzt === "melden") return "besetzt"; // der Aufrufer versucht ein anderes Team
       throw new DomainError(translate(DEFAULT_LOCALE, "team.einspringer.besetzt"));
     }
   }
@@ -84,4 +85,19 @@ export async function meldeTeamVollstaendig(tx: Tx, team: { id: string; name: st
     { type: "team.complete", title: translate(DEFAULT_LOCALE, "team.complete.title"), body: translate(DEFAULT_LOCALE, "team.complete.body", { team: team.name, n: mitgliederNachher }), url: `/teams/${team.slug}` },
     tx,
   );
+}
+
+/**
+ * Grenzen für den automatischen Einspringer-Beitritt je Konto (Entscheid t2q), gezählt aus vorhandenen Daten, ohne IP und ohne eigene Tabelle:
+ *  - höchstens EINSPRINGER_PRO_TAG automatische Beitritte in 24 Stunden (audit_log "lobby.substitute.join" mit auto = true; auch verlassene und entfernte zählen),
+ *  - höchstens EINSPRINGER_AKTIV bestehende Einspringer-Mitgliedschaften (audit_log "team.join" via substitute, UND die Mitgliedschaft besteht noch).
+ * Ein Advisory-Lock je Konto macht die Zählung gegen gleichzeitige Beitritte desselben Kontos (zwei Lobbys, zwei Tabs) dicht.
+ */
+export async function einspringerGrenzenOk(tx: Tx, userId: string, jetzt: Date = new Date()): Promise<boolean> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"einspringer:" + userId}))`);
+  const seit = new Date(jetzt.getTime() - 24 * 3_600_000);
+  const [{ tag }] = (await tx.execute(sql`select count(*)::int as tag from audit_log where actor_id = ${userId} and action = 'lobby.substitute.join' and at > ${seit} and after ->> 'auto' = 'true'`)).rows as { tag: number }[];
+  if (tag >= EINSPRINGER_PRO_TAG) return false;
+  const [{ aktiv }] = (await tx.execute(sql`select count(distinct a.entity_id)::int as aktiv from audit_log a join team_members m on m.team_id::text = a.entity_id and m.user_id = a.actor_id where a.actor_id = ${userId} and a.action = 'team.join' and a.after ->> 'via' = 'substitute'`)).rows as { aktiv: number }[];
+  return aktiv < EINSPRINGER_AKTIV;
 }
