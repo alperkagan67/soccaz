@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
+import { DateTimeField } from "@/components/ui/DateTimeField";
 import { useFormAction } from "@/components/useFormAction";
 import { CITIES } from "@/lib/validation";
 import { createPrivateGameAction } from "@/server/privategame-actions";
@@ -15,10 +16,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false }: { min: string
   return (
     <form action={formAction} onSubmit={onSubmit} className="card space-y-4">
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label" htmlFor="startsAt">Anstoß (Datum und Uhrzeit)</label>
-          <input id="startsAt" name="startsAt" type="datetime-local" min={min} step={900} className="field" required />
-        </div>
+        <DateTimeField name="startsAt" label="Anstoß (Datum und Uhrzeit)" min={min} required error={fe.startsAt} />
         <div>
           <label className="label" htmlFor="durationMin">Dauer</label>
           <select id="durationMin" name="durationMin" defaultValue="60" className="field">
