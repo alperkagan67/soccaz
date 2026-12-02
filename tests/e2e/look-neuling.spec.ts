@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { axeMelden } from "./axe-meldung";
+import { clickReady } from "./flows";
 import { closeContexts, createTeam, newUser, onboard, run, teamIdByName } from "./helpers";
 import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
@@ -110,11 +111,11 @@ test("Weg des Neulings bei 390 px: Start -> Anmelden -> Willkommen -> /app in 8 
   const page = await context.newPage();
   await page.goto("/");
   await expect(page.getByTestId("start-hero")).toBeVisible({ timeout: 60_000 });
-  await page.getByTestId("home-main-action").click(); // Jetzt starten
+  await clickReady(page.getByTestId("home-main-action")); // Jetzt starten
   await expect(page).toHaveURL(/\/anmelden/);
   await page.getByLabel("E-Mail").fill(`lkneu-${run}@test.local`);
   await page.getByLabel("Name").fill("Spieler lkneu");
-  await page.getByRole("button", { name: "Als Dev-Nutzer anmelden" }).click(); // Anmelden (hier der Dev-Login statt Google)
+  await clickReady(page.getByRole("button", { name: "Als Dev-Nutzer anmelden" })); // Anmelden (hier der Dev-Login statt Google)
   await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
   // Willkommen im Fokus-Layout: dunkel, ohne Kopf, Navigation und Fußzeile
   await expect(page.getByTestId("assistent")).toBeVisible({ timeout: 30_000 });
@@ -171,17 +172,17 @@ test("Einladung bei 390 px als Neuling: Link -> Anmelden und beitreten -> Willko
   expect(await page.locator("main .lk-btn-haupt").count(), "genau eine Hauptaktion").toBe(1);
   await bild(page, "einladung-gast", 390);
   await axeMelden(page, test.info(), "look-neuling-einladung-390");
-  await page.getByRole("link", { name: "Anmelden und beitreten" }).click();
+  await clickReady(page.getByRole("link", { name: "Anmelden und beitreten" }));
   await expect(page).toHaveURL(/\/anmelden\?next=/);
   await page.getByLabel("E-Mail").fill(`lkneu2-${run}@test.local`);
   await page.getByLabel("Name").fill("Spieler lkneu2");
-  await page.getByRole("button", { name: "Als Dev-Nutzer anmelden" }).click();
+  await clickReady(page.getByRole("button", { name: "Als Dev-Nutzer anmelden" }));
   await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
   await onboard(page, "1995-05-05");
   await expect(page).toHaveURL(new RegExp(`/einladung/${token}$`), { timeout: 60_000 });
   await expect(page.getByRole("button", { name: "Team beitreten" })).toBeVisible({ timeout: 30_000 });
   await bild(page, "einladung-angemeldet", 390);
-  await page.getByRole("button", { name: "Team beitreten" }).click();
+  await clickReady(page.getByRole("button", { name: "Team beitreten" }));
   await expect(page).toHaveURL(/\/teams\/[a-z0-9-]+$/, { timeout: 60_000 });
   // Anmelden und beitreten, Anmelden, 4 x Weiter, Häkchen, Los geht's, Team beitreten = 9 (gemessen)
   expect(await klickzahl(page), "echte Klicks von der Einladung bis ins Team").toBeLessThanOrEqual(9);
@@ -225,7 +226,7 @@ test("Schalter AUS: Anmelden, Willkommen und Einladung bleiben im bisherigen Aus
     await page.goto("/anmelden");
     await page.getByLabel("E-Mail").fill(`lkaus-${run}@test.local`);
     await page.getByLabel("Name").fill("Spieler lkaus");
-    await page.getByRole("button", { name: "Als Dev-Nutzer anmelden" }).click();
+    await clickReady(page.getByRole("button", { name: "Als Dev-Nutzer anmelden" }));
     await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
     await expect(page.getByTestId("assistent")).toBeVisible({ timeout: 30_000 });
     await expect(page.locator(".assistent-look, [data-fokus-layout]"), "kein Fokus-Layout bei AUS").toHaveCount(0);
