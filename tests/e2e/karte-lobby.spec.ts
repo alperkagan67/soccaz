@@ -57,6 +57,16 @@ test("Kartenmodell: ohne Karte rot mit Wort, Testkarte hinterlegen, grün mit Wo
   await expect(a.getByRole("button", { name: "Ich bin bereit" })).toBeEnabled();
 });
 
+test("Backlog 43: bei einem kostenlosen Spiel (Preis 0) steht kein Hinweis auf den Mindestbetrag, bei einem Spiel mit Preis schon", async ({ browser }) => {
+  const { a, matchId } = await setupLobby(browser, "kmh");
+  await a.goto(`/lobby/${matchId}`);
+  await expect(a.getByTestId("card-min-hint")).toBeVisible(); // Spiel mit Preis
+  await query("update matches set price_cents = 0, cost_cents = 0 where id = $1", [matchId]);
+  await a.goto(`/lobby/${matchId}`);
+  await expect(a.getByTestId("card-hint")).toContainText("Dieses Spiel ist kostenlos");
+  await expect(a.getByTestId("card-min-hint")).toHaveCount(0); // kein Widerspruch zu: es wird nichts abgebucht
+});
+
 test("Kartenmodell pro Spiel: liegt schon Geld im Spiel (bezahlter Platz), bleibt die Lobby im Guthaben-Modell", async ({ browser }) => {
   const { a, matchId } = await setupLobby(browser, "kmps"); // eigener Schluessel: "km" ergab kma-<Lauf>@test.local wie community2.spec.ts (gleicher Worker, gleicher Lauf-Schluessel)
   await query("update match_participants set paid_cents = 100 where match_id = $1", [matchId]);
