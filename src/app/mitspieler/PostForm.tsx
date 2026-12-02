@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
+import { DateField } from "@/components/ui/DateField";
 import { useFormAction } from "@/components/useFormAction";
 import { CITIES } from "@/lib/validation";
 import { closePostAction, createPostAction, requestPlayerAction } from "@/server/freeplayers-actions";
@@ -16,10 +17,7 @@ export function PostForm({ defaultCity, min }: { defaultCity: string | null; min
     <form ref={ref} action={formAction} onSubmit={onSubmit} className="card space-y-3">
       <h2 className="font-semibold">Ich suche ein Spiel</h2>
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label" htmlFor="day">Tag</label>
-          <input id="day" name="day" type="date" min={min} required className="field" />
-        </div>
+        <DateField name="day" label="Tag" min={min} required />
         <div>
           <label className="label" htmlFor="city">Stadt</label>
           <select id="city" name="city" defaultValue={defaultCity ?? CITIES[0]} className="field">
