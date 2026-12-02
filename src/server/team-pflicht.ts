@@ -75,7 +75,7 @@ export async function teamZeileSperrenOhneWarten(tx: Tx, teamId: string, bleibtB
 }
 
 /**
- * Mitteilung "Euer Team ist vollständig" an die Captains: GENAU beim Überschreiten der Mindestzahl (die Mitgliederzahl NACH dem Einfügen ist gleich der Mindestzahl),
+ * Mitteilung "Dein Team ist vollständig" an die Captains: GENAU beim Überschreiten der Mindestzahl (die Mitgliederzahl NACH dem Einfügen ist gleich der Mindestzahl),
  * nicht davor und nicht bei jedem weiteren Beitritt. Der Aufrufer ruft sie in derselben Transaktion nach dem Einfügen.
  */
 export async function meldeTeamVollstaendig(tx: Tx, team: { id: string; name: string; slug: string }, mitgliederNachher: number): Promise<void> {

@@ -173,6 +173,39 @@ describe("Wann es KEINEN Auto-Beitritt gibt (Warteliste wie heute)", () => {
   });
 });
 
+describe("Bereitschaft und Status bleiben nach dem Auto-Beitritt unverändert (Zahlungen AN)", () => {
+  it("vier bereite Spieler je Team, Spiel angesetzt (confirmed): der Einspringer kommt hinein, readyAt der anderen und der Status bleiben unverändert", async () => {
+    await setSetting(null, "payments_enabled", true);
+    try {
+      const m = await spiel();
+      const bereit = new Date(Date.now() - 3_600_000);
+      for (const teamId of [m.home.id, m.away.id]) {
+        for (let i = 0; i < 4; i++) {
+          const u = await makeUser("t2b");
+          await db.insert(teamMembers).values({ teamId, userId: u.id, role: "player" });
+          await db.insert(matchParticipants).values({ matchId: m.match.id, userId: u.id, teamId, readyAt: bereit });
+        }
+      }
+      await db.update(matches).set({ status: "confirmed" }).where(eq(matches.id, m.match.id));
+      const vorher = await db.select().from(matchParticipants).where(eq(matchParticipants.matchId, m.match.id));
+      const s = await makeUser("t2b9");
+      await joinAsSubstitute(s.id, m.match.id);
+      expect(await imTeam(m.home.id, s.id)).toBeDefined(); // Auto-Beitritt (Gleichstand: Heim)
+      const nachher = await db.select().from(matchParticipants).where(eq(matchParticipants.matchId, m.match.id));
+      for (const v of vorher) expect(nachher.find((n) => n.userId === v.userId)?.readyAt?.getTime(), "readyAt bleibt").toBe(v.readyAt?.getTime());
+      expect((await teilnahme(m.match.id, s.id)).readyAt).toBeNull(); // der Einspringer ist nicht bereit
+      const z = await spielZeile(m.match.id);
+      expect(z.status).toBe("confirmed");
+      expect(z.finalShareCents).toBeNull();
+      // die Anteilsberechnung läuft (ein Spieler mehr), setzt aber nichts zurück: Bestätigungen und feste Summe sind leer, bleiben leer; es entsteht nur der Protokolleintrag
+      expect(z.homeFinalAt).toBeNull();
+      expect(z.awayFinalAt).toBeNull();
+    } finally {
+      await setSetting(null, "payments_enabled", false);
+    }
+  });
+});
+
 describe("Grenzen je Konto (aus vorhandenen Daten gezählt)", () => {
   it(`höchstens ${EINSPRINGER_PRO_TAG} automatische Beitritte in 24 Stunden: der nächste kommt auf die Warteliste; verlassene und entfernte zählen mit`, async () => {
     const s = await makeUser("t2g1");
@@ -314,7 +347,7 @@ describe("Wettlauf und besetzte Teamzeile", () => {
   });
 });
 
-describe("Mitteilung 'Euer Team ist vollständig' (genau beim Erreichen der 4)", () => {
+describe("Mitteilung 'Dein Team ist vollständig' (genau beim Erreichen der 4)", () => {
   it("3 Mitglieder + Einspringer = 4: eine Mitteilung an den Captain; der nächste Beitritt (5) löst keine neue aus; davor (2 auf 3) keine", async () => {
     const m = await spiel(); // Heim: Captain + 1 = 2
     const s1 = await makeUser("t2m2");
@@ -327,7 +360,7 @@ describe("Mitteilung 'Euer Team ist vollständig' (genau beim Erreichen der 4)",
     expect(await imTeam(m.home.id, s3.id)).toBeDefined();
     expect(await mitteilungen(m.adminA.id, "team.complete")).toBe(1);
     const [n] = await db.select().from(notifications).where(and(eq(notifications.userId, m.adminA.id), eq(notifications.type, "team.complete")));
-    expect(n.title).toBe("Euer Team ist vollständig");
+    expect(n.title).toBe("Dein Team ist vollständig");
     expect(n.body).toContain("4 Mitglieder");
     expect(n.url).toMatch(/^\/teams\//);
     // weitere Beitritte lösen keine zweite Mitteilung aus
