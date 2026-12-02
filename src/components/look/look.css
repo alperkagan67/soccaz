@@ -205,7 +205,7 @@ body[data-look-an] {
 
 /* Rest der Abnahme: Wasserzeichen auf den Sammelkarten, Textlink im Kopf, Zeitleiste statt Kreisen, schlichte Gebühr */
 .lk-spielart { isolation: isolate; }
-.lk-wasserzeichen { position: absolute; right: 0.75rem; bottom: -0.75rem; z-index: -1; font-size: 7.5rem; font-weight: 800; line-height: 1; color: rgba(255, 255, 255, 0.07); pointer-events: none; user-select: none; }
+.lk-wasserzeichen { position: absolute; right: 2.5rem; top: 0.25rem; z-index: -1; font-size: 5.5rem; font-weight: 800; line-height: 1; color: rgba(255, 255, 255, 0.07); pointer-events: none; user-select: none; }
 .lk-textlink { display: inline-flex; min-height: 2.75rem; align-items: center; padding: 0 0.25rem; color: var(--accent-text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
 .lk-zeitleiste { display: grid; gap: 0; }
 .lk-etappe { position: relative; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.75rem; padding-bottom: 1.25rem; }
@@ -225,3 +225,6 @@ body[data-look-an] {
 .lk-baum-linie.lk-baum-sieger { stroke: var(--accent); stroke-width: 4; filter: drop-shadow(0 0 5px rgba(255, 106, 31, 0.7)); }
 .lk-baum-feld.lk-baum-sieger { fill: rgba(255, 106, 31, 0.25); stroke: var(--accent); filter: drop-shadow(0 0 5px rgba(255, 106, 31, 0.6)); }
 .lk-baum-pokal { color: var(--accent-text); }
+
+/* Kopf am Desktop: die Titelzeile bleibt in drei Zeilen (Spalte ist schmaler als am Handy) */
+@media (min-width: 900px) { .lk-hero-titel { font-size: 3.5rem; } }
