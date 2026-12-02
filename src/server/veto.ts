@@ -14,7 +14,6 @@ import { audit } from "./audit";
 import { currentRoundOf, currentRoundsOf } from "./evidence";
 import { geldGebunden } from "./geld-gebunden";
 import { teamName } from "./names";
-import { hasChargeRows, legacyMoney } from "./wallet";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { reportOpsFailure } from "./ops-report";
 import { priceFor } from "./pricing";
@@ -90,7 +89,7 @@ export async function settleHallCheck(tx: Tx, match: MatchRow, now: Date): Promi
     await tx.delete(matchHallRequests).where(eq(matchHallRequests.matchId, match.id));
     // Vertrag 011 AC-15 (Entscheid des Orchestrators 2026-12-02): "Bereit" beider Teams und die Bestätigungen der Captains gelten nicht mehr, die Teams machen sich nach der neuen Wahl wieder bereit.
     // Es bleibt alles stehen, wenn das Geld schon gebunden ist: Abbuchungszeilen, Altgeld (paid_cents > 0) oder ein fixierter privater Anteil (wie revalidateFinal; fixShare kann nicht neu fixieren).
-    const gebunden = (await hasChargeRows(tx, match.id)) || (await legacyMoney(tx, match.id)).rows > 0 || match.finalShareCents !== null;
+    const gebunden = await geldGebunden(tx, match); // eine Quelle (geld-gebunden.ts): Abrechnung begonnen, Altgeld oder fixierter Anteil
     if (!gebunden) {
       await tx.update(matchParticipants).set({ readyAt: null }).where(eq(matchParticipants.matchId, match.id));
       await tx.update(matches).set({ homeFinalAt: null, awayFinalAt: null }).where(eq(matches.id, match.id));
