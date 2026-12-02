@@ -5,7 +5,11 @@ import { Field } from "@/components/ui/Field";
 
 // Erstnutzer-Fund: "PositionPflichtfeld" klebte am Label. Label-Text und Pflichtwort brauchen im Textinhalt ein Leerzeichen dazwischen (Screenreader, Snapshots).
 const html = (required: boolean) => renderToStaticMarkup(createElement(Field as never, { name: "position", label: "Position", required } as never, createElement("input", { type: "text" })));
-const labelText = (m: string) => (/<label[^>]*>([\s\S]*?)<\/label>/.exec(m)?.[1] ?? "").replace(/<[^>]+>/g, "");
+// Textteile des Labels ohne Entfernen von Tags (kein Regex-Tag-Strip): alle Texte zwischen ">" und "<" im Label, in Reihenfolge, zusammengesetzt
+const labelText = (m: string) => {
+  const label = /<label[^>]*>([\s\S]*?)<\/label>/.exec(m)?.[1] ?? "";
+  return [...label.matchAll(/>([^<]+)</g)].map((x) => x[1]).join("");
+};
 
 describe("Field: Label mit Pflichtwort", () => {
   it("Pflichtfeld: der Textinhalt des Labels ist 'Position Pflichtfeld' (mit Leerzeichen)", () => {
