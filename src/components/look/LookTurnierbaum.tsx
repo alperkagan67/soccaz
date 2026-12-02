@@ -50,7 +50,7 @@ export function LookTurnierbaum() {
         <p className="lk-text">{ohneUmbruch("Gespielt wird im K.-o.-System nach Spielplan: Nach jedem Ergebnis rückt der Sieger eine Runde weiter, bis der Turniersieger feststeht.")}</p>
       </div>
       <div className="lk-karte lk-turnierbaum">
-        <svg viewBox="0 0 640 280" role="presentation" aria-hidden focusable={false} className="lk-baum">
+        <svg viewBox="0 0 640 280" role="presentation" aria-hidden focusable={false} className="lk-baum lk-baum-breit">
           {linien.map((l, i) => (
             <path key={i} d={l.d} className={l.sieger ? "lk-baum-linie lk-baum-sieger" : "lk-baum-linie"} />
           ))}
@@ -66,9 +66,18 @@ export function LookTurnierbaum() {
             </g>
           </g>
         </svg>
-        <div className="lk-reihe">
-          <Link href="/turniere" className="lk-btn lk-btn-leise lk-btn-klein">Turniere ansehen</Link>
-        </div>
+        <ol className="lk-weg lk-liste" aria-label="Der Weg zum Pokal">
+          {["Viertelfinale", "Halbfinale", "Finale", "Pokal"].map((runde, i) => (
+            <li key={runde} className={i === 3 ? "lk-weg-schritt lk-weg-pokal" : "lk-weg-schritt"}>
+              <span className="lk-weg-punkt" aria-hidden />
+              {runde}
+            </li>
+          ))}
+        </ol>
+        <p className="lk-baum-zeile">
+          <span className="lk-baum-zahlen">8 Teams, 3 Runden, 7 Spiele.</span>
+          <Link href="/turniere" className="lk-textlink">Turniere ansehen</Link>
+        </p>
       </div>
     </section>
   );

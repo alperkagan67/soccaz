@@ -151,10 +151,10 @@ describe("Startseite im Look: Rest der Abnahme", () => {
     expect(kontrast("#eef4f0", hell), "Tinte auf Kopf").toBeGreaterThanOrEqual(7);
     expect(lesen("src/components/look/look.css")).toContain("#1f4130 0%");
   });
-  it("Sammelkarten mit Wasserzeichen (2, 5:5, 8), Kopf mit Textlink statt drittem Knopf (angemeldet), Zeitleiste mit Großziffern", () => {
+  it("Sammelkarten mit Wasserzeichen (2, VS, 8), Kopf mit Textlink statt drittem Knopf (angemeldet), Zeitleiste mit Großziffern", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
-    for (const z of ['zeichen="2"', 'zeichen="5:5"', 'zeichen="8"']) expect(sp).toContain(z);
-    expect(lesen("src/components/look/LookHero.tsx")).toContain('signedIn ? "lk-textlink" : "lk-btn lk-btn-leise"');
+    for (const z of ['zeichen="2"', 'zeichen="VS"', 'zeichen="8"']) expect(sp).toContain(z);
+    expect(lesen("src/components/look/LookHero.tsx")).toContain('className="lk-textlinks"');
     const sch = lesen("src/components/look/LookSchritte.tsx");
     expect(sch).toContain("lk-zeitleiste");
     expect(sch).toContain("lk-ziffer");
@@ -174,5 +174,36 @@ describe("Startseite im Look: Turnierbaum-Teaser", () => {
     expect(s.indexOf("<LookSpielarten")).toBeLessThan(s.indexOf("<LookTurnierbaum"));
     expect(s.indexOf("<LookTurnierbaum")).toBeLessThan(s.indexOf("<LookSchritte"));
     expect(s).not.toMatch(/nurTurnier[^\n]*<LookTurnierbaum/);
+  });
+});
+
+describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
+  const css = lesen("src/components/look/look.css").replace(/\/\*[\s\S]*?\*\//g, "");
+  const hoehe = (sel: string): number => {
+    const i = css.indexOf(`${sel} {`);
+    const b = i < 0 ? "" : css.slice(i, css.indexOf("}", i));
+    const v = /min-height:\s*([\d.]+)rem/.exec(b)?.[1];
+    return v ? Number(v) * 16 : 0;
+  };
+  it("Tippflächen: Knöpfe, kleine Knöpfe und Textlinks mindestens 44 px (2,75 rem)", () => {
+    for (const s of [".lk-btn", ".lk-btn-klein", ".lk-textlink", ".lk-weg-schritt"]) expect(hoehe(s), s).toBeGreaterThanOrEqual(44);
+  });
+  it("Turnierbaum am Handy als Weg zum Pokal, am Desktop als Baum; Zeile mit Zahlen und Link in der Textzeile", () => {
+    const baum = lesen("src/components/look/LookTurnierbaum.tsx");
+    expect(baum).toContain("lk-weg");
+    expect(baum).toContain("8 Teams, 3 Runden, 7 Spiele.");
+    expect(baum).not.toContain("lk-btn");
+    expect(css).toMatch(/\.lk-baum-breit \{ display: none; \}/);
+  });
+  it("Spielarten: Marke mit Wort neben dem Symbol, Turnier breiter, Privatspiel versetzt; kein erfundener Zahlenwert (nur die Teamzahlen des Assistenten 4 bis 16)", () => {
+    const sp = lesen("src/components/look/LookSpielarten.tsx");
+    for (const m of ['marke="2 Teams"', 'marke="Freunde"', 'marke="4 bis 16 Teams"', "lk-spielart-breit", "lk-spielart-versetzt"]) expect(sp, m).toContain(m);
+    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1fr 1\.35fr;/);
+  });
+  it("Hauptknopf plus Textlinks als EIN Muster für Gast und angemeldet; Spielfeld ragt über die Kartenkante", () => {
+    const hero = lesen("src/components/look/LookHero.tsx");
+    expect(hero).not.toMatch(/lk-btn-leise/);
+    expect(hero.match(/lk-textlink"/g)?.length).toBe(2);
+    expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: -3\.5rem;/);
   });
 });
