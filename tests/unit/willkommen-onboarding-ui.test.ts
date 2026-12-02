@@ -70,6 +70,7 @@ describe("Inhalt der Schritte", () => {
     const out = markup(2, full, { birthDate: "Bitte gib dein Geburtsdatum an." });
     expect(out).toContain('type="date"');
     expect(out).toContain("nur zur Prüfung verwendet und nicht gespeichert");
+    expect(out).toContain("Lädst du die Seite neu, gibst du es noch einmal ein");
     expect(out).toContain("Bitte gib dein Geburtsdatum an.");
   });
 
