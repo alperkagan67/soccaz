@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Dunkler Lade-Fallback (Schalter look_start_enabled): AUS = nichts anders als bisher, AN = nur der Fallback „Lädt…“ wird dunkel, jeder Fehler beim Lesen = AUS.
 const zustand = vi.hoisted(() => ({ wert: false as unknown, fehler: false, aufrufe: 0 }));
+vi.mock("next/server", () => ({ connection: async () => {} })); // außerhalb einer Anfrage gibt es kein connection(); hier genügt der Platzhalter
 vi.mock("@/server/settings", () => ({
   getSetting: async () => {
     zustand.aufrufe++;
@@ -66,6 +67,13 @@ describe("LadenStil: bei AUS nichts, bei AN genau ein Stil-Element", () => {
 });
 
 describe("Stil und Layout", () => {
+  it("die Uhr wird erst NACH connection() gelesen (Cache Components: Date.now() beim Prerender bricht den Build)", () => {
+    const q = lesen("src/server/look-laden.ts");
+    expect(q).toContain('import { connection } from "next/server";');
+    expect(q.indexOf("await connection();")).toBeGreaterThan(-1);
+    expect(q.indexOf("await connection();")).toBeLessThan(q.indexOf("Date.now()", q.indexOf("export async function lookLadenAn")));
+    expect(q).not.toContain("jetzt: number = Date.now()"); // kein Standardparameter mit Date.now() mehr (der wird beim Prerender ausgewertet)
+  });
   it("der Stil wirkt nur auf den Fallback (Element mit data-laedt), setzt nur Variablen und die Farbschema-Angabe, keine fremden Quellen", () => {
     expect(LADEN_STIL.startsWith("body:has([data-laedt]){")).toBe(true);
     expect(LADEN_STIL).toMatch(/^body:has\(\[data-laedt\]\)\{(--[a-z]+:#[0-9a-f]{6};)+color-scheme:dark\}$/);

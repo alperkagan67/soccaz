@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { getSetting } from "./settings";
 
 /**
@@ -15,7 +16,9 @@ export const LADEN_STIL = "body:has([data-laedt]){--bg:#0f1914;--ink:#eef4f0;--m
 
 let stand: { an: boolean; bis: number } | null = null;
 
-export async function lookLadenAn(jetzt: number = Date.now()): Promise<boolean> {
+export async function lookLadenAn(jetztVorgabe?: number): Promise<boolean> {
+  await connection(); // Cache Components: zuerst zur Anfragezeit werden, DANN die Uhr lesen (Date.now() beim Prerender ist ein Fehler im Build, Muster src/app/teams/page.tsx)
+  const jetzt = jetztVorgabe ?? Date.now();
   if (stand && stand.bis > jetzt) return stand.an;
   let an = false;
   try {
