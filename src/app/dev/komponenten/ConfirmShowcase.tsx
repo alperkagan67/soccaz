@@ -58,6 +58,18 @@ export function ConfirmShowcase() {
           onConfirmAction={done("Konto gelöscht")}
         />
         <ConfirmDialog
+          trigger={{ label: "Antrag ablehnen" }}
+          title="Antrag ablehnen?"
+          body="Der Antragsteller bekommt den Grund mitgeteilt."
+          confirmLabel="Antrag ablehnen"
+          field={{ label: "Grund der Ablehnung", minLength: 3, maxLength: 200 }}
+          onConfirmAction={async ({ value }) => {
+            await wait();
+            setResult(`Antrag abgelehnt (Grund: ${value})`);
+            return { ok: true };
+          }}
+        />
+        <ConfirmDialog
           trigger={{ label: "Lobby verlassen" }}
           title="Lobby verlassen?"
           body="Dein Platz wird frei."
