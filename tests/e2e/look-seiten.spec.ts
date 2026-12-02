@@ -35,6 +35,10 @@ test.beforeAll(async ({ browser }) => {
   captainA = `lkseia-${run}@test.local`;
   await startMatchNow(matchId, 5);
   welt = await seedWorld("lksei");
+  // zwei Kommentare des Gegners am Heimteam: der angemeldete Spieler sieht daran den Knopf „Melden“ (Tippfläche wird gemessen)
+  const heim = (await query<{ id: string }>("select id from teams where name like $1 order by created_at desc limit 1", ["Kontrast Heim lksei %"]))[0]?.id;
+  const gegner = await userIdByEmail(`kzglksei-${run}@test.local`);
+  if (heim) for (const text of ["Faires Spiel, gern wieder.", "Pünktlich und freundlich."]) await query("insert into comments (target_type, target_id, author_id, body) values ('team', $1, $2, $3)", [heim, gegner, text]);
   await lobby.a.context().close();
   await lobby.b.context().close();
   await setPlatformSetting("look_start_enabled", true);
@@ -197,7 +201,9 @@ test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Komme
   }
   const namen = await page.getByTestId("player-row-name").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent ?? "").trim()));
   expect(namen, "Namen in der Kaderzeile werden nicht gekürzt").toEqual([]);
-  for (const melden of await page.getByRole("button", { name: "Melden", exact: true }).all()) {
+  const meldeKnoepfe = await page.getByRole("button", { name: "Melden", exact: true }).all();
+  expect(meldeKnoepfe.length, "die Kommentare des Gegners tragen den Knopf Melden").toBeGreaterThan(0);
+  for (const melden of meldeKnoepfe) {
     expect((await melden.boundingBox())?.height ?? 0, "Melden: Tippfläche mindestens 44 px").toBeGreaterThanOrEqual(43.5);
   }
   const form = page.getByTestId("form");
