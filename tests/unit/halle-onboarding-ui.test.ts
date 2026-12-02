@@ -17,6 +17,9 @@ const full: Werte = {
   surface: "Kunstrasen",
   hasShowers: "on",
   hasParking: "",
+  "open-1": "on",
+  "von-1": "17:00",
+  "bis-1": "21:30",
   price60: "40,00",
   price90: "55,00",
   terms: "on",
@@ -43,8 +46,19 @@ describe("Schritte folgen der gemeinsamen Quelle", () => {
   it("jedes deklarierte Feld erscheint im Markup seines Schrittes mit genau diesem Namen (Formular und Server benutzen dieselben Namen)", () => {
     steps.forEach((s, i) => {
       const out = markup(i);
-      for (const f of s.felder) expect(out, `${s.id}.${f}`).toMatch(new RegExp(`name="${f}"`));
+      for (const f of s.felder.filter((x) => x !== "zeiten")) expect(out, `${s.id}.${f}`).toMatch(new RegExp(`name="${f}"`)); // "zeiten" ist nur der Schlüssel des Fehlers "kein Tag"
     });
+  });
+});
+
+describe("Schritt Öffnungszeiten (Pflicht)", () => {
+  it("sieben Tage mit Haken, Von und Bis; der Fehler \"kein Tag\" steht als Hinweis mit Wort und Symbol", () => {
+    const out = markup(2, {}, { zeiten: "Bitte trage mindestens einen Öffnungstag ein." });
+    for (let n = 1; n <= 7; n++) for (const f of [`open-${n}`, `von-${n}`, `bis-${n}`]) expect(out, f).toMatch(new RegExp(`name="${f}"`));
+    expect(out).toContain('data-testid="error-zeiten"');
+    expect(out).toContain("Montag geöffnet");
+    expect(out).toContain('type="time"');
+    expect(out.match(/<fieldset[^>]*>\s*<legend class="sr-only">/g)).toHaveLength(7); // je Wochentag eine Gruppe mit Legende (Von und Bis werden nicht siebenmal gleich vorgelesen)
   });
 });
 
@@ -71,27 +85,28 @@ describe("Inhalt der Schritte", () => {
   });
 
   it("Schritt 3 nennt die Hallenmiete je Termin (kein Spielerpreis); die Zusammenfassung zeigt Beträge als Euro und keine rohen Eingaben", () => {
-    expect(markup(2)).toContain("Hallenmiete je Termin");
-    const sum = markup(3);
+    expect(markup(3)).toContain("Hallenmiete je Termin");
+    const sum = markup(4);
+    expect(sum).toContain("Mo 17:00 bis 21:30");
     expect(sum).toContain("40,00");
     expect(sum).toContain("55,00");
     expect(sum).toContain("Soccerhalle Nord");
   });
 
   it("Zusammenfassung escaped Eingaben (kein HTML aus Nutzertext)", () => {
-    const out = markup(3, { ...full, name: "<script>alert(1)</script>", address: "\"><img src=x onerror=1>" });
+    const out = markup(4, { ...full, name: "<script>alert(1)</script>", address: "\"><img src=x onerror=1>" });
     expect(out).not.toContain("<script>");
     expect(out).not.toContain("<img");
   });
 
   it("Abschluss: Bedingungen als gekennzeichneter ENTWURF, Provisionssatz sichtbar, Häkchen mit Namen terms und Pflichtmarke", () => {
-    const out = markup(4, { ...full, terms: "" });
+    const out = markup(5, { ...full, terms: "" });
     expect(out).toContain("ENTWURF, rechtlich noch nicht geprüft");
     expect(out).toContain('data-testid="onboarding-terms"');
     expect(out).toMatch(/name="terms"/);
     expect(out).not.toMatch(/name="terms"[^>]*checked/);
-    expect(String(steps[4].beschreibung)).toContain("10,00 %");
-    expect(markup(4, full)).toMatch(/checked/);
+    expect(String(steps[5].beschreibung)).toContain("10,00 %");
+    expect(markup(5, full)).toMatch(/checked/);
   });
 });
 
@@ -107,7 +122,7 @@ describe("Review R-T335: getrennte Entwürfe und Hinweis bei leerem Kontakt", ()
   });
 
   it("Zusammenfassung: ohne Kontakt (z. B. nach dem Neuladen) steht ein Hinweis auf Schritt 1, mit Kontakt nicht", () => {
-    expect(markup(3, { ...full, contact: "" })).toContain('data-testid="summary-contact-missing"');
-    expect(markup(3, full)).not.toContain("summary-contact-missing");
+    expect(markup(4, { ...full, contact: "" })).toContain('data-testid="summary-contact-missing"');
+    expect(markup(4, full)).not.toContain("summary-contact-missing");
   });
 });

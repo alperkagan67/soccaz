@@ -6,6 +6,7 @@ import { formatEuro } from "@/lib/money";
 import { addPriceRuleAction, createVenueAction, revokeVenueAccessAction, setVenueCommissionAction, setVenueManagerAction, toggleVenueAction, verifyVenueAction } from "@/server/admin-finance-actions";
 import { formatDateTime } from "@/lib/time";
 import { listVenueAccess } from "@/server/venue-access";
+import { hallenMitOeffnungszeiten } from "@/server/venue-calendar";
 import { canUser } from "@/lib/roles";
 import { requirePermission } from "@/server/session";
 import { countVenueRequests } from "@/server/venue-approval";
@@ -63,6 +64,8 @@ export default async function VenuesPage() {
   const canAssign = canUser(user, "owner"); // Betreiber zuordnen nur Admin 1 (Vertrag 011 AC-7); Admin 2 sieht nur, ob einer zugewiesen ist
   const venues = await listVenues();
   const openRequests = await countVenueRequests();
+  const zeiten = await hallenMitOeffnungszeiten(); // Hallen ohne Öffnungszeiten: "Zeiten auf Anfrage" (Vertrag 011 AC-12)
+  const ohneZeiten = venues.filter((v) => v.active && v.approvalStatus === "approved" && !zeiten.has(v.id)).length;
   const access = new Map((await listVenueAccess({ isOwner: canAssign })).map((a) => [a.venueId, a])); // E-Mail nur für Admin 1 (Entscheid P7), Admin 2 sieht Status und Datum
 
   return (
@@ -70,6 +73,10 @@ export default async function VenuesPage() {
       <h1 className="text-2xl font-bold">Hallen und Preise</h1>
       <p>
         <Link href="/admin/hallen/anfragen" className="underline" data-testid="venue-requests-link">Hallen-Anfragen ({openRequests} offen)</Link>
+      </p>
+
+      <p className="text-sm" data-testid="hallen-ohne-zeiten">
+        {ohneZeiten === 0 ? "Alle aktiven Hallen haben Öffnungszeiten eingetragen." : `${ohneZeiten} aktive ${ohneZeiten === 1 ? "Halle hat" : "Hallen haben"} keine Öffnungszeiten eingetragen (Zeiten auf Anfrage, keine wählbaren Zeiten).`}
       </p>
 
       <section className="space-y-2">
@@ -131,6 +138,7 @@ export default async function VenuesPage() {
                   <p className="text-xs text-ink">Ungeprüft: Angaben stammen aus OpenStreetMap. Buchbarkeit, Adresse und Preis bitte prüfen.{v.website ? " " : ""}{v.website && <a href={v.website} target="_blank" rel="noopener noreferrer nofollow" className="underline">Webseite</a>}</p>
                 )}
                 <p className="text-xs text-muted">{[v.address, v.surface, v.contact, v.hasShowers && "Duschen", v.hasParking && "Parkplätze"].filter(Boolean).join(" · ")}</p>
+                <p className="text-xs text-muted" data-testid="venue-zeiten-status">{zeiten.has(v.id) ? `Öffnungszeiten an ${zeiten.get(v.id)} Tag${zeiten.get(v.id) === 1 ? "" : "en"} eingetragen` : "Keine Öffnungszeiten: Zeiten auf Anfrage"}</p>
                 <Rules venueId={v.id} />
                 <PriceForm venueId={v.id} canEdit={canPrices} />
                 {canCommission && (

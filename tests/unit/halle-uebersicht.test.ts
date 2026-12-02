@@ -15,6 +15,7 @@ vi.mock("@/server/veto", () => ({ pendingHallInquiries: async () => [] }));
 vi.mock("@/server/tournament-confirm", () => ({ rentText: () => "", listTournamentConfirmations: async () => [] }));
 vi.mock("@/server/matchmaking-actions", () => ({ answerHallAction: async () => undefined, declineHallAction: async () => undefined }));
 vi.mock("@/server/tournament-confirm-actions", () => ({ confirmTournamentVenueAction: async () => undefined, declineTournamentVenueFormAction: async () => undefined }));
+vi.mock("@/server/venue-calendar", () => ({ meineHallenKalender: async () => [] }));
 vi.mock("@/server/venue-reporting", () => ({
   listVenueBookings: async (...a: unknown[]) => (stand.aufrufe.push(["buchungen", ...a]), { venues: [{ id: "v1", name: "Halle Nord" }], monat: null, monate: [], standard: ["2026-12", "2026-11"], rows: [] }),
   listVenuePayouts: async (...a: unknown[]) => (stand.aufrufe.push(["geld", ...a]), { venues: [{ id: "v1", name: "Halle Nord" }], monat: null, monate: [], standard: ["2026-12", "2026-11"], rows: [], totalNetCents: 0 }),

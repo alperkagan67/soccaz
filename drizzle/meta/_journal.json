@@ -442,6 +442,13 @@
       "when": 1795559864230,
       "tag": "0062_turnier_tiebreak_puffer",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796152715139,
+      "tag": "0063_hallen_kalender",
+      "breakpoints": true
     }
   ]
 }
