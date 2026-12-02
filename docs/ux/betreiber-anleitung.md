@@ -1,6 +1,6 @@
 # Betreiber-Anleitung für Admin 1 (Entwurf)
 
-Status: **Entwurf, nur Doku.** Stand 02.12.2026. Dieselbe Quelle erzeugt die Mappe, Dokument 05 (PDF, außerhalb des Repos). Angaben nur aus gemergtem Code und den Entwürfen; **KOMMT MIT CODE-PR** kennzeichnet Punkte, die erst mit einem noch nicht gemergten PR gelten (Look-Schalter für Admin 1 feat/look-schalter-admin, Entsperren mit Grund Backlog 281, Einspringer T2 und Privatspiel T3, Gäste-Umfang Backlog 418). Keine Rechts- oder Steuerberatung.
+Status: **Entwurf, nur Doku.** Stand 03.12.2026. Dieselbe Quelle erzeugt die Mappe, Dokument 05 (PDF, außerhalb des Repos). Angaben nur aus gemergtem Code und den Entwürfen; **KOMMT MIT CODE-PR** kennzeichnet Punkte, die erst mit einem noch nicht gemergten PR gelten (derzeit nur: Entsperren mit Grund, Backlog 281). Keine Rechts- oder Steuerberatung.
 
 Aufbau: Schritt für Schritt, für Laien, ohne Fachbegriffe. Die Seitennamen sind die Namen im Admin-Bereich (Menüpunkte „Nutzer“, „Hallen“, „Protokoll“, „Einstellungen“).
 
@@ -18,7 +18,7 @@ Diese Anleitung ist für Dich als Betreiber („Admin 1“). Du brauchst keine V
 
 ## 1. Neues Aussehen (dunkle Oberfläche) ein- und ausschalten
 
-> **Stand:** KOMMT MIT CODE-PR: Der Schalter im Admin-Bereich ist noch nicht gemergt (Branch `feat/look-schalter-admin`). Bis dahin schaltet das technische Team den Look; lege es nicht selbst um.
+> **Stand:** Der Schalter ist gebaut (#598); er ist Admin 1 vorbehalten. Schalte den neuen Look erst ein, wenn das technische Team es freigegeben hat.
 
 Die Seite hat ein neues, dunkles Aussehen. Es ist zunächst ausgeschaltet. Du schaltest es für alle Besucher gemeinsam ein oder aus.
 
@@ -73,7 +73,7 @@ Spieler können ihr Profil auch für Besucher ohne Anmeldung („Gäste“) sich
 
 1. Jeder Spieler wählt selbst: bei der Anmeldung im Willkommen (Schritt „Dein Start“, nur ab 18) und später jederzeit in seinen Einstellungen („Auch für Gäste sichtbar?“). Es ist nichts vorausgewählt; ohne Wahl sehen Gäste das Profil nicht.
 2. Wer „ja“ wählt, bestätigt mit einem Häkchen, dass er mindestens 18 Jahre alt ist. Das Häkchen wird nicht gespeichert.
-3. Gäste sehen dann nur: Profilbild, Name, Stadt, Position, Statistik, Abzeichen und Teams. Kommende Spiele, Spielverlauf, Hallen, Orte und Uhrzeiten sehen nur angemeldete Mitglieder. Unter 18 bleibt das Profil privat. Dieser Umfang ist entschieden; der Code wird noch angepasst (KOMMT MIT CODE-PR, Backlog 418).
+3. Gäste sehen dann nur: Profilbild, Name, Stadt, Position, Statistik, Abzeichen und Teams. Kommende Spiele, Spielverlauf, Hallen, Orte und Uhrzeiten sehen nur angemeldete Mitglieder. Unter 18 bleibt das Profil privat. Dieser Umfang gilt seit #597.
 
 **Gut zu wissen:**
 - **Suchmaschinen (zum Beispiel Google)** finden Profile erst, wenn eine Einstellung eingeschaltet ist. Sie ist **ausgeschaltet** und bleibt es, bis die Kanzlei die offenen Fragen beantwortet hat. Schalte sie nicht selbst ein; das technische Team macht es nur nach Deiner Freigabe.
@@ -86,7 +86,7 @@ Zum Spielen gehört ein Team. Ein Captain meldet sein Team erst an, wenn es voll
 1. **Turnier-Anmeldung** (schon gebaut): Ein Team kann sich erst ab 4 Mitgliedern anmelden. Sonst erscheint statt eines Fehlers eine Karte mit zwei Wegen.
 2. **Einladungslink** (schon gebaut): Wer „Anmelden und beitreten“ wählt, ist nach Anmeldung und Willkommen automatisch im Team, ohne zweiten Klick.
 3. **Einspringer** (schon gebaut): Wer für ein Team einspringt, wird automatisch dauerhaft Mitglied dieses Teams. Der Captain kann ihn wieder entfernen. Grenzen: ein Team hat höchstens 20 Mitglieder; ein Konto höchstens 3 automatische Beitritte in 24 Stunden und höchstens 5 Einspringer-Mitgliedschaften gleichzeitig; ein fixiertes, abgerechnetes oder bestätigtes Spiel läuft über die Warteliste.
-4. **Privatspiele** (KOMMT MIT CODE-PR): Sie laufen nur zwischen zwei Teams. Der Captain legt es für sein vollständiges Team an; der Link geht an den Captain des Gegners.
+4. **Privatspiele** (schon gebaut): Sie laufen nur zwischen zwei Teams. Der Captain legt es für sein vollständiges Team an; der Link geht an den Captain des Gegners.
 
 **Gut zu wissen:**
 - Wenn sich ein Spieler beschwert, er sei ohne sein Zutun in einem Team: Prüfe die Mitglieder des Teams unter „Teams“ und lass den Captain ihn entfernen.
@@ -97,12 +97,12 @@ Alle wichtigen Änderungen stehen im Änderungsprotokoll: wer, wann, was.
 
 1. Öffne im Admin-Bereich „Protokoll“.
 2. Suche eine Person, eine Aktion oder eine Kennung im Feld „Suche“, oder wähle bei „Objekt“ zum Beispiel „user“ (Nutzer).
-3. Im Feld „Aktion beginnt mit“ kannst Du den Anfang einer Aktion eintragen, zum Beispiel „user.ban“ (Sperre), „venue.access“ (Hallenzugang) oder „look.“ (Aussehen, KOMMT MIT CODE-PR).
+3. Im Feld „Aktion beginnt mit“ kannst Du den Anfang einer Aktion eintragen, zum Beispiel „user.ban“ (Sperre), „venue.access“ (Hallenzugang) oder „look.“ (Aussehen: look.on und look.off).
 4. Wähle „Filtern“. Mit den Seitenknöpfen blätterst Du weiter.
 
 **Gut zu wissen:**
 - Das Protokoll wird nicht von selbst gelöscht und enthält keine Passwörter. Bei Sperren steht der Grund im Protokoll; bei Hallenzugängen stehen nur Kennungen, nie die E-Mail-Adressen.
 
 ## Offene Punkte
-- Der Look-Schalter, das Entsperren mit Grund, Einspringer, Privatspiele und der Gäste-Umfang sind noch nicht gemergt; die Anleitung wird nach den Merges auf Ist umgestellt.
+- Das Entsperren mit Grund (Backlog 281) ist noch nicht gemergt; die Anleitung wird nach dem Merge auf Ist umgestellt. Look-Schalter, Einspringer, Privatspiele und der Gäste-Umfang sind gebaut (#598, #585, #594, #597).
 - Rechts- und Steuerfragen beantwortet diese Anleitung nicht; sie stehen als Fragen in `docs/loop/KANZLEI-FRAGEN.md`.
