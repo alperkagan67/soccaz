@@ -92,7 +92,7 @@ export async function settleHallCheck(tx: Tx, match: MatchRow, now: Date): Promi
     await tx.update(matches).set({ vetoStatus: "none", vetoTurnDeadline: null, schedulingOpen: true, schedulingDeadline: new Date(now.getTime() + 48 * 3_600_000) }).where(eq(matches.id, match.id));
     await notifyUsers(
       [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-      { type: "match.found", title: "Keine Halle frei", body: "Zu diesem Termin ist keine Halle frei. Wählt bitte einen neuen Termin. Danach macht ihr euch wieder bereit: euer „Bereit“ wurde zurückgesetzt.", url: `/lobby/${match.id}` },
+      { type: "match.found", title: "Keine Halle frei", body: "Zu diesem Termin ist keine Halle frei. Wähle bitte mit dem anderen Team einen neuen Termin. Danach macht sich dein Team wieder bereit: das „Bereit“ wurde zurückgesetzt.", url: `/lobby/${match.id}` },
       tx,
     );
     return;
