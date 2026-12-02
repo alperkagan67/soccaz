@@ -128,11 +128,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = STATUS[match.status] ?? STATUS.lobby;
-  const scheduling = await getScheduling(match);
-  const veto = await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
+  // Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto, Halle und Termin ändert der Veranstalter im Feld PrivateHallSection
+  const scheduling = isPrivate ? null : await getScheduling(match);
+  const veto = isPrivate ? null : await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
   const hallCheck = await getHallCheck(match.id, match.vetoStatus);
   const planning = match.status === "lobby" && (match.vetoStatus === "halls" || match.vetoStatus === "running");
-  const open = Boolean(scheduling) || planning;
+  const open = Boolean(scheduling) || planning || (isPrivate && match.schedulingOpen); // Privatspiel nach Absage der Halle: Bezahlen und Bereit bleiben ausgeblendet bis zur Neuwahl
   const challengePending = match.challengeStatus === "pending" && match.status === "lobby";
   const teamIds = [match.homeId, match.awayId];
   const teamLabel = (id: string) => (id === match.homeId ? match.homeName : match.awayName);
@@ -288,7 +289,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {isPrivate && <PrivateHallSection matchId={match.id} userId={user?.id ?? null} />}
 
-      {veto && !isPrivate && (
+      {veto && (
         <VetoPanel
           matchId={match.id}
           halls={veto.halls}
@@ -300,7 +301,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         />
       )}
 
-      {scheduling && !isPrivate && !challengePending && (
+      {scheduling && !challengePending && (
         <SchedulingPanel
           matchId={match.id}
           teams={[{ id: match.homeId, name: match.homeName }, { id: match.awayId, name: match.awayName }]}
