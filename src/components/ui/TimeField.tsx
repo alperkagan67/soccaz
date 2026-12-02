@@ -15,13 +15,15 @@ export type TimeFieldProps = {
   error?: string;
   /** Raster in Sekunden (Standard 900 = 15 Minuten). */
   step?: number;
+  /** Kein Hinweis unter dem Feld (nur wenn die Maske den Zusammenhang schon erklärt). */
+  ohneHinweis?: boolean;
   onChange?: (e: ChangeEvent<HTMLInputElement>) => void;
   inputRef?: Ref<HTMLInputElement>;
 };
 
-export function TimeField({ name, label, value, required, error, step = 900, onChange, inputRef }: TimeFieldProps) {
+export function TimeField({ name, label, value, required, error, step = 900, ohneHinweis, onChange, inputRef }: TimeFieldProps) {
   return (
-    <Field name={name} label={label} required={required} error={error} hint={translate(DEFAULT_LOCALE, "ui.timeHint")}>
+    <Field name={name} label={label} required={required} error={error} hint={ohneHinweis ? undefined : translate(DEFAULT_LOCALE, "ui.timeHint")}>
       <input type="time" defaultValue={value} step={step} onChange={onChange} ref={inputRef} className={FIELD_CONTROL} />
     </Field>
   );

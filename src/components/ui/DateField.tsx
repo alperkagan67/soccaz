@@ -17,6 +17,10 @@ export type DateFieldProps = {
   max?: string;
   required?: boolean;
   error?: string;
+  /** Zusätzlicher Hinweis hinter dem Standardhinweis. */
+  zusatz?: string;
+  /** Kein Hinweis unter dem Feld (nur wenn die Maske den Zusammenhang schon erklärt). */
+  ohneHinweis?: boolean;
   onChange?: (e: ChangeEvent<HTMLInputElement>) => void;
   inputRef?: Ref<HTMLInputElement>;
 };
@@ -29,10 +33,10 @@ function when(day: string | undefined, key: "ui.dateMin" | "ui.dateMax"): string
 }
 
 /** Volle Breite, mindestens 44 px hoch, Schrift 16 px (kein Zoom am iPhone); der Browser zeigt den Wähler in der Sprache des Geräts. */
-export function DateField({ name, label, value, min, max, required, error, onChange, inputRef }: DateFieldProps) {
-  const parts = [translate(DEFAULT_LOCALE, "ui.dateHint"), when(min, "ui.dateMin"), when(max, "ui.dateMax")].filter(Boolean);
+export function DateField({ name, label, value, min, max, required, error, zusatz, ohneHinweis, onChange, inputRef }: DateFieldProps) {
+  const parts = ohneHinweis ? [] : [translate(DEFAULT_LOCALE, "ui.dateHint"), when(min, "ui.dateMin"), when(max, "ui.dateMax"), zusatz].filter(Boolean);
   return (
-    <Field name={name} label={label} required={required} error={error} hint={parts.join(" · ")}>
+    <Field name={name} label={label} required={required} error={error} hint={parts.length > 0 ? parts.join(" · ") : undefined}>
       <input type="date" defaultValue={value} min={min} max={max} onChange={onChange} ref={inputRef} className={FIELD_CONTROL} />
     </Field>
   );
