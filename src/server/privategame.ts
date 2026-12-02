@@ -3,19 +3,24 @@ import { and, count, eq, gt } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
+import { venues } from "@/db/schema-finance";
 import { gameInvites } from "@/db/schema-matchmaking";
 import { DEFAULT_PRIVATE_PLAYERS, MAX_PRIVATE_PLAYERS, MIN_PRIVATE_PLAYERS } from "@/lib/lobby-rules";
 import { parseEuro } from "@/lib/money";
 import { turnierOnlyOn } from "@/lib/turnier-only";
 import { audit } from "./audit";
-import { assertMinLead } from "./min-lead";
+import { assertMinLead, assertMinLeadHalle } from "./min-lead";
 import { notifyUsers } from "./notifications";
+import { startHallCheck } from "./veto";
+import { venueHasActiveAccess } from "./venue-access-rules";
 import { joinClosed } from "./wallet";
 import { DomainError } from "./teams";
 
 export type PrivateGameInput = {
   city: string;
   venueText: string;
+  /** Freiwillig (Vertrag 011 AC-16): eine freigegebene Halle der Plattform; ohne Angabe gilt der Freitext wie bisher. */
+  venueId?: string | null;
   startsAt: Date;
   durationMin: number;
   maxPlayers?: number;
@@ -60,7 +65,7 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
   if (![60, 90].includes(input.durationMin)) throw new DomainError("Ein Spiel dauert 60 oder 90 Minuten.");
   assertMinLead(input.startsAt); // zentraler Mindestvorlauf (1 Stunde)
   const venue = input.venueText.trim().slice(0, 120);
-  if (!venue) throw new DomainError("Bitte gib die Halle oder den Ort an.");
+  if (!venue && !input.venueId) throw new DomainError("Bitte gib die Halle oder den Ort an.");
   const rent = input.rentCents;
   if (rent === null || rent === undefined) throw new DomainError(RENT_ERROR);
   if (!Number.isInteger(rent) || rent < 0 || rent > MAX_RENT_CENTS) throw new DomainError("Die Hallenmiete liegt zwischen 0 und 1.000 Euro.");
@@ -68,6 +73,15 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
   return db.transaction(async (tx) => {
     const [u] = await tx.select({ id: users.id, banned: users.bannedAt }).from(users).where(eq(users.id, userId));
     if (!u || u.banned) throw new DomainError("Dein Konto kann kein Spiel anlegen.");
+    // Gewählte Halle der Plattform: nur freigegebene und aktive; mit Zugang gilt der Mindestvorlauf von 2 Stunden (AC-16), die Halle muss zusagen
+    let hall: { id: string; name: string } | null = null;
+    let hallMitZugang = false;
+    if (input.venueId) {
+      [hall = null] = await tx.select({ id: venues.id, name: venues.name }).from(venues).where(and(eq(venues.id, input.venueId), eq(venues.active, true), eq(venues.approvalStatus, "approved")));
+      if (!hall) throw new DomainError("Diese Halle gibt es nicht oder sie ist nicht freigegeben.");
+      hallMitZugang = await venueHasActiveAccess(hall.id, tx);
+      if (hallMitZugang) assertMinLeadHalle(input.startsAt);
+    }
     const suffix = randomBytes(4).toString("hex");
     const [red, blue] = await tx
       .insert(teams)
@@ -89,7 +103,8 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
         awayTeamId: blue.id,
         startsAt: input.startsAt,
         durationMin: input.durationMin,
-        venueText: venue,
+        venueText: hall ? hall.name : venue,
+        venueId: hall && !hallMitZugang ? hall.id : null, // mit Zugang steht die Halle erst mit der Zusage fest
         maxPlayers,
         schedulingOpen: false,
         priceCents: rent,
@@ -99,7 +114,8 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
     await tx.insert(matchParticipants).values({ matchId: match.id, userId, teamId: null });
     const token = randomBytes(16).toString("base64url");
     await tx.insert(gameInvites).values({ token, matchId: match.id, createdBy: userId, expiresAt: new Date(input.startsAt.getTime() + INVITE_DAYS_AFTER_START * 86_400_000) });
-    await audit(userId, "private.create", "match", match.id, { after: { maxPlayers, startsAt: input.startsAt } }, tx);
+    await audit(userId, "private.create", "match", match.id, { after: { maxPlayers, startsAt: input.startsAt, ...(hall ? { venueId: hall.id } : {}) } }, tx);
+    if (hall && hallMitZugang) await startHallCheck(tx, match, input.city, new Date(), { nurHalle: hall.id }); // Anfrage nur an diese Halle, Frist nach AC-14
     return { match, token };
   });
 }
