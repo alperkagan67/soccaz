@@ -273,3 +273,18 @@ describe("Vertrag 011 AC-16: Neuwahl durch den Veranstalter", () => {
     }
   });
 });
+
+describe("Vertrag 011 AC-19: Übersicht Meine Spiele (Dein Stand) fürs Privatspiel", () => {
+  it("Anfrage läuft und Absage haben eigene Sätze, keine Terminwahl- oder Veto-Wörter", async () => {
+    const { myCurrent } = await import("@/server/mygame");
+    const org = await makeUser("a16o");
+    const { v, manager } = await halle(true);
+    const { match } = await anlegen(org.id, v.id, 300);
+    const phase = async () => (await myCurrent(org.id)).games.find((g) => g.id === match.id)!.phase;
+    expect(await phase()).toBe("Die Halle muss noch zusagen");
+    await answerHall(manager.id, match.id, v.id, false, { reasonCode: "belegt", reason: "" });
+    const nach = await phase();
+    expect(nach).toBe("Halle nicht frei: Halle oder Termin neu wählen");
+    expect(nach).not.toMatch(/Uhrzeit|Veto|Hallen werden/);
+  });
+});

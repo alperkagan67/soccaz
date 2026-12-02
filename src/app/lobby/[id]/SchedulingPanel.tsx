@@ -47,7 +47,6 @@ export function SchedulingPanel({
       </div>
       {nachHallenabsage && (
         <p className="text-sm font-semibold" role="note" data-testid="scheduling-nach-absage">
-          <span aria-hidden>■ </span>
           Keine Halle hat zugesagt. Wähle hier mit dem anderen Team einen neuen Termin; danach macht sich dein Team wieder bereit (das „Bereit“ wurde zurückgesetzt).
         </p>
       )}

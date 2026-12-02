@@ -13,6 +13,8 @@ export type LobbyStandInput = {
   planning: boolean; // Termin- oder Hallenwahl läuft: nur Captains handeln
   /** Phase der Planung: termin = Uhrzeit wird gewählt, hallen = Hallen werden angefragt, veto = Captains bannen. */
   planningPhase?: "termin" | "hallen" | "veto" | null;
+  /** Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto; die Halle muss zusagen, der Veranstalter wählt nach einer Absage Halle oder Termin neu. */
+  privat?: boolean;
   isCaptain?: boolean; // Team-Admin eines der beiden Teams (darf in der Planung handeln)
   myTurn?: boolean; // im Veto: das eigene Team ist am Zug
   optionCount?: number; // Termin: Zahl der Vorschläge
@@ -54,6 +56,10 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     return s.challengeRole === "target"
       ? { zeile: "Dein Team ist herausgefordert. Nächster Schritt: die Herausforderung annehmen.", aktion: "annehmen" }
       : { zeile: "Die Herausforderung wartet auf die Annahme durch das andere Team.", aktion: null };
+  }
+  if (s.planning && s.privat) {
+    if (s.planningPhase === "hallen") return { zeile: "Die Halle muss noch zusagen.", aktion: null };
+    return { zeile: s.isCaptain ? "Die Halle hat nicht zugesagt: Wähle im Feld unten Halle oder Termin neu." : "Die Halle hat nicht zugesagt. Der Veranstalter wählt Halle oder Termin neu.", aktion: null };
   }
   if (s.planning) {
     // Impeccable Lauf 2, P1-4: der Captain sieht den Schritt, nicht nur "wartet". Termin: Vorschlag machen ist die Hauptaktion (Zustimmen bleibt ruhig). Veto: Bannen ist je Halle ein ruhiger Knopf, keine orange Hauptaktion.

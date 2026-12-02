@@ -78,7 +78,6 @@ export function PrivateHallPanel({
         <div>
           <h2 className="font-semibold">Halle nicht frei</h2>
           <p className="text-sm font-semibold" role="note" data-testid="private-hall-status">
-            <span aria-hidden>■ </span>
             Die Halle hat nicht zugesagt. Wähle hier eine andere Halle oder einen anderen Termin; danach macht sich dein Team wieder bereit (das „Bereit“ wurde zurückgesetzt). Wählst du nichts Neues, fällt das Spiel aus, es wird nichts abgebucht.
           </p>
         </div>
