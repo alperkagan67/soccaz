@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { matches } from "@/db/schema";
 import { ActionForm } from "@/components/ActionForm";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
@@ -28,6 +31,8 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
   const cancelState = await getCancelState(id);
   const offen = header.status === "lobby" || header.status === "confirmed";
   const abgesagt = header.status === "cancelled";
+  // Grund der Absage (Klartext steht allein am Spiel, nie im Protokoll); direkt gelesen, matchHeader bleibt unverändert
+  const [absage] = abgesagt ? await db.select({ reason: matches.cancelReason, at: matches.cancelRequestedAt }).from(matches).where(eq(matches.id, id)) : [];
   const erstattungen = players.filter((p) => p.refundedCents > 0);
   const erstattetSumme = erstattungen.reduce((s, p) => s + p.refundedCents, 0);
   const { revenueCents: revenue, costCents: cost } = money.get(id)!; // dieselbe Rechenstelle wie die Spieleliste (Kartenmodell: Einnahmen aus den Hauptbuch-Konten, nicht aus den Spieler-Beträgen)
@@ -47,6 +52,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
 
       {abgesagt && (
         <p className="card text-sm" role="status" data-testid="absage-ergebnis">
+          <span className="block" data-testid="absage-grund">Grund der Absage: {absage?.reason ? `„${absage.reason}“` : "nicht angegeben"}{absage?.at ? ` (angefordert ${formatDateTime(absage.at)} Uhr)` : ""}</span>
           {erstattungen.length > 0 ? `Spiel abgesagt, ${erstattungen.length} ${erstattungen.length === 1 ? "Erstattung" : "Erstattungen"} veranlasst (${formatEuro(erstattetSumme)}): auf die Karte zurückgezahlt.` : "Spiel abgesagt. Es gab nichts zu erstatten."}
         </p>
       )}
@@ -155,8 +161,8 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         <h2 className="text-lg font-semibold">Buchungen</h2>
         <ul className="space-y-1 text-sm">
           {entries.map((e) => (
-            <li key={e.id} className="card flex items-center justify-between gap-3 !p-2">
-              <span className="min-w-0 truncate">{KIND[e.kind] ?? e.kind}{e.userName ? ` · ${e.userName}` : ""} <span className="text-xs text-muted">({KONTO[e.debit] ?? e.debit} an {KONTO[e.credit] ?? e.credit}{e.reason ? `, ${e.reason}` : ""})</span></span>
+            <li key={e.id} className="card flex flex-wrap items-start justify-between gap-x-3 gap-y-1 !p-2">
+              <span className="min-w-0 flex-1 break-words">{KIND[e.kind] ?? e.kind}{e.userName ? ` · ${e.userName}` : ""} <span className="text-xs text-muted">({KONTO[e.debit] ?? e.debit} an {KONTO[e.credit] ?? e.credit}{e.reason ? `, ${e.reason}` : ""})</span></span>
               <span className="shrink-0 tabular-nums">{formatEuro(e.amountCents)}</span>
             </li>
           ))}

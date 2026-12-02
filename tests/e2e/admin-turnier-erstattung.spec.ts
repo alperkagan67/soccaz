@@ -48,7 +48,9 @@ test("Admin 1 versucht eine gescheiterte Turnier-Erstattung neu und schließt ei
   await seedUserRole("tezwei", "admin", "Admin tezwei");
   const zwei = await (await browser.newContext()).newPage();
   await devLogin(zwei, `tezwei-${run}@test.local`, "Admin tezwei", "/app");
+  await zwei.waitForURL((u) => u.pathname === "/app"); // die Anmeldung ist fertig, bevor die nächste Seite aufgerufen wird (sonst bricht goto die Anmeldung ab)
   await zwei.goto(url);
+  await expect(zwei).toHaveURL((u) => u.pathname === "/app"); // Admin 2 wird auf /app geleitet: erst diese Weiterleitung abwarten, sonst bricht das nächste goto sie ab (ERR_ABORTED, CI-Flake)
   await expect(zwei.getByTestId("failed-refunds")).toHaveCount(0);
   await zwei.goto("/admin"); // Aufgabenübersicht: Admin 2 sieht die gescheiterte Turnier-Erstattung nicht
   await expect(zwei.getByRole("heading", { name: /Aufgaben/ })).toBeVisible();

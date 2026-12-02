@@ -5,6 +5,7 @@ const CARD_LOCKED: string[] = ["card_ready", "charge_pending", "charged"];
 import { db } from "@/db";
 import { matchParticipants, matches, paymentProfiles, paymentSetupIntents, users } from "@/db/schema";
 import { DomainError } from "../teams";
+import { assertCardRegistrationAllowed } from "./card-gate";
 import { cardModeActive } from "../wallet";
 import { BUSY_MESSAGE, isLockTimeout, MANDATE_TEXT, SETUP_LIMIT_PER_HOUR } from "./card-setup";
 import { getPaymentProvider } from "./provider";
@@ -46,6 +47,7 @@ export async function applyStoredCard(userId: string, matchId: string, mandateAc
   if (!seat) throw new DomainError("Du bist in diesem Spiel nicht angemeldet.");
   if (!["lobby", "confirmed"].includes(seat.status) || seat.startsAt.getTime() <= Date.now()) throw new DomainError("Dieses Spiel ist nicht mehr offen.");
   if (CARD_LOCKED.includes(seat.cardStatus)) return { alreadyReady: true }; // schon bereit oder in der Abbuchung: Status nie zurücksetzen
+  await assertCardRegistrationAllowed(matchId); // Kartenschalter AN und (Zahlungen AN oder Spiel abrechnungsgebunden); sonst keine neue Hinterlegung
   const [profile] = await db.select().from(paymentProfiles).where(eq(paymentProfiles.userId, userId));
   if (!profile?.paymentMethodId) throw new StoredCardInvalidError("Du hast noch keine Karte hinterlegt. Bitte hinterlege eine Karte.");
 

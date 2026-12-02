@@ -37,6 +37,9 @@ describe("Konstanten", () => {
     expect(read("src/app/lobby/[id]/FinalConfirm.tsx")).toContain("label={payable ? ZP.finalConfirm : ZP.finalConfirmFree}");
     expect(ZP.gameReadyFree).toBe("Ich bin bereit"); // ohne Zahlung kein Zahlungspflicht-Zusatz
     expect(ZP.tournamentReadyFree).toBe("Bereit");
+    // Backlog 43: Mindestbetrag nur als Anzeige-Hinweis (keine Rechtsaussage, kein Guthaben-Wort, nennt den Betrag)
+    expect(ZP.cardMinHint).toContain("0,50 EUR");
+    expect(ZP.cardMinHint).not.toMatch(/Guthaben|Rechts|garantiert|verpflichtet/);
     for (const l of [ZP.cardSave, ZP.cardChange, ZP.cardUseStored]) expect(l.endsWith("und Abbuchung erlauben"), l).toBe(true); // Mandat: Erlaubnis, jetzt wird nichts abgebucht
   });
 

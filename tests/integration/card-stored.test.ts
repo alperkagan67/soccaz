@@ -169,7 +169,7 @@ describe("nur im Kartenmodell", () => {
     const { u } = await userWithCard();
     const m = await lobbyFor(u.id);
     await setSetting(null, "card_payments_enabled", false);
-    await expect(applyStoredCard(u.id, m.match.id, true)).rejects.toThrow(/nicht per Karte/);
+    await expect(applyStoredCard(u.id, m.match.id, true)).rejects.toThrow(/nicht verfügbar/); // Notabschaltung: die Sperre am Eingang meldet sie vor der Prüfung des Spiels
     expect((await seatOf(m.match.id, u.id)).cardStatus).toBe("none");
     expect(await rowsOf(u.id)).toHaveLength(0);
   });

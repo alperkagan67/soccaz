@@ -73,6 +73,11 @@ describe("Prüfung je Schritt", () => {
     for (const p of ["", "0", "0,99", "1000,01", "-5", "abc", "12,345"]) expect(validateStep("preise", { ...ok, price60: p }).price60, p).toBeTruthy();
     for (const p of ["1", "1,00", "40", "40,5", "1000", "1000,00", "12.5"]) expect(validateStep("preise", { ...ok, price90: p }).price90, p).toBeUndefined();
     expect(Object.keys(validateStep("preise", { ...ok, price60: "", price90: "" })).sort()).toEqual(["price60", "price90"]);
+    // Backlog 385: je Feld das passende Beispiel (60 Minuten 40,00; 90 Minuten 55,00)
+    const fehler = validateStep("preise", { ...ok, price60: "", price90: "" });
+    expect(fehler.price60).toContain("Beispiel 40,00");
+    expect(fehler.price90).toContain("Beispiel 55,00");
+    expect(fehler.price90).not.toContain("40,00");
     expect(validateStep("preise", { ...ok, price60: "" }).price90).toBeUndefined();
   });
 

@@ -280,6 +280,7 @@ describe("Review M4b-1 (security): Sperren, laufende Zahlungen, Karteneinrichtun
     const { createCardSetup } = await import("@/server/payments/card-setup");
     const { setSetting } = await import("@/server/settings");
     await setSetting(null, "card_payments_enabled", true);
+    await setSetting(null, "payments_enabled", true); // Backlog 257: neue Karte nur bei Zahlungen AN
     try {
       const p = await payer("acsu");
       // Eine laufende Karteneinrichtung (haelt den Advisory-Lock) verschiebt die Loeschung
@@ -304,6 +305,7 @@ describe("Review M4b-1 (security): Sperren, laufende Zahlungen, Karteneinrichtun
       expect(await db.select().from(paymentProfiles).where(eq(paymentProfiles.userId, p.u.id))).toHaveLength(0);
     } finally {
       await setSetting(null, "card_payments_enabled", false);
+      await setSetting(null, "payments_enabled", false);
     }
   });
 });
