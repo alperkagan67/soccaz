@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
@@ -14,6 +14,7 @@ import { venueHasActiveAccess } from "./venue-access-rules";
 export const AENDERN_VERBOTEN = "Nur der Veranstalter kann Halle und Termin ändern.";
 export const AENDERN_GELD = "Es ist schon Geld gebunden: Halle und Termin lassen sich nicht mehr ändern. Bitte wende dich an den Support.";
 const INVITE_DAYS_AFTER_START = 1;
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 export type PrivateChange = { venueId?: string | null; venueText?: string; startsAt?: Date };
 
@@ -24,6 +25,12 @@ export type PrivateChange = { venueId?: string | null; venueText?: string; start
  */
 export async function aenderePrivatspiel(userId: string, matchId: string, change: PrivateChange): Promise<{ changed: boolean }> {
   return db.transaction(async (tx) => {
+    // Sperrreihenfolge Halle -> Spiel (Backlog 400, docs/BETRIEB.md): der Hallen-Check unten sperrt die Halle; stünde diese Sperre NACH der Spielsperre, verklemmte sie mit dem Entzug des Hallenzugangs
+    // (Halle -> Spiele mit offener Anfrage). NO KEY UPDATE wie startHallCheck: schließt den Entzug (FOR UPDATE) aus, blockiert aber Fremdschlüssel auf die Halle nicht.
+    const [vorher] = await tx.select({ kind: matches.kind, venueId: matches.venueId }).from(matches).where(eq(matches.id, matchId));
+    const hallen = vorher?.kind === "private" ? [...new Set([change.venueId, vorher.venueId].filter((x): x is string => typeof x === "string" && UUID.test(x)))].sort() : [];
+    if (hallen.length) await tx.select({ id: venues.id }).from(venues).where(inArray(venues.id, hallen)).orderBy(asc(venues.id)).for("no key update");
+
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!m || m.kind !== "private") throw new DomainError(AENDERN_VERBOTEN);
     const [admin] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.homeTeamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));

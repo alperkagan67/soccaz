@@ -7,7 +7,10 @@ import { ImageUpload } from "@/components/ImageUpload";
 
 type Photo = { id: string; mine: boolean };
 
-export function MatchPhotos({ matchId, photos, canUpload, canModerate }: { matchId: string; photos: Photo[]; canUpload: boolean; canModerate: boolean }) {
+/** Bild-Adresse; bei einem Turnierspiel hängt der Einladungslink-Prüfwert (?t=) dran, sonst sähe wer nur den Link hat (ohne Mitgliedschaft) die Fotos nicht (Backlog 397). */
+export const fotoUrl = (id: string, token?: string | null) => `/api/media/${id}${token ? `?t=${encodeURIComponent(token)}` : ""}`;
+
+export function MatchPhotos({ matchId, photos, canUpload, canModerate, token = null }: { matchId: string; photos: Photo[]; canUpload: boolean; canModerate: boolean; token?: string | null }) {
   const router = useRouter();
   const [error, setError] = useState<string>();
 
@@ -26,8 +29,8 @@ export function MatchPhotos({ matchId, photos, canUpload, canModerate }: { match
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {photos.map((p) => (
             <li key={p.id} className="relative">
-              <a href={`/api/media/${p.id}`} target="_blank" rel="noreferrer">
-                <Image src={`/api/media/${p.id}`} alt="Foto vom Spiel" width={400} height={300} unoptimized className="aspect-[4/3] w-full rounded-lg object-cover" />
+              <a href={fotoUrl(p.id, token)} target="_blank" rel="noreferrer">
+                <Image src={fotoUrl(p.id, token)} alt="Foto vom Spiel" width={400} height={300} unoptimized className="aspect-[4/3] w-full rounded-lg object-cover" />
               </a>
               {(p.mine || canModerate) && (
                 <button className="absolute right-1 top-1 rounded bg-bg/80 px-2 py-0.5 text-xs text-ink" onClick={() => remove(p.id)} aria-label="Foto löschen">
