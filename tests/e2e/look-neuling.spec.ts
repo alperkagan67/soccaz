@@ -331,6 +331,8 @@ test("Willkommen bei 1440 px: zentriert, Kopf und Formular auf einer Achse, Akti
   await clickReady(weiter);
   await expect(form).toHaveAttribute("data-schritt", "5");
   await bild(page, "willkommen-schritt5", 1440);
+  const abgeschnitten = await page.locator(".ak-punkt-text").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent ?? "").trim()));
+  expect(abgeschnitten, "keine Stepper-Beschriftung ist abgeschnitten (Schritt 5, 1440 px)").toEqual([]);
 });
 
 test("Teamkontext auf der Anmeldeseite: gültiger Einladungslink zeigt Teamname und Stadt, unbekannt und abgelaufen sind identisch leer, Header-Knopf neutral", async ({ browser }) => {

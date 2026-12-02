@@ -106,6 +106,11 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       await page.goto(pfad);
       await expect(page.getByRole("heading", { level: 1 }).first(), `${was}: Überschrift`).toBeVisible({ timeout: 60_000 });
       await imLook(page, was);
+      if (name === "teamliste") {
+        const feld = await page.locator("form[role='search'] input[name='q']").boundingBox();
+        expect(feld?.width ?? 0, "Suchfeld der Teamliste hat die Breite der Zeile (Platzhalter lesbar)").toBeGreaterThanOrEqual(Math.min(300, breite - 48));
+        expect(feld?.height ?? 0, "Suchfeld mindestens 44 px hoch").toBeGreaterThanOrEqual(43.5);
+      }
       await bild(page, name, breite);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
       await kontrastMessen(page, `${name}`, breite, gemessen);
@@ -117,10 +122,20 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
 test("Angemeldeter Captain (390 px): Teamseite mit Einladungsfeld und Einstellungen und das eigene Profil im Look, axe", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
   await devLogin(page, captainA, "Spieler lkseia");
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 }); // ohne Warten bliebe die Sitzung aus: die Bilder zeigten den Gast
   await page.goto(`/teams/${slugA}`);
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("header a[href='/anmelden']"), "angemeldet: kein Anmelden-Knopf im Kopf").toHaveCount(0);
   await imLook(page, "Teamseite als Captain");
   await bild(page, "teamseite-captain", 390);
+  // Tippflächen mindestens 44 px und der Titel der Team-Karte wird nicht abgeschnitten
+  for (const [name, ziel] of [["Team verlassen", page.getByRole("button", { name: "Team verlassen" })], ["Logo hochladen", page.locator("label.btn", { hasText: "Logo hochladen" })]] as const) {
+    if ((await ziel.count()) === 0) continue; // der Captain eines Teams mit einem Mitglied sieht nicht jede Aktion
+    const kasten = await ziel.first().boundingBox();
+    expect(kasten?.height ?? 0, `${name}: Tippfläche mindestens 44 px hoch`).toBeGreaterThanOrEqual(43.5);
+  }
+  const titel = await page.getByTestId("team-card-name").evaluate((el) => ({ abgeschnitten: el.scrollWidth > el.clientWidth + 1 }));
+  expect(titel.abgeschnitten, "Titel der Team-Karte nicht abgeschnitten").toBe(false);
   await axeMelden(page, test.info(), "look-seiten-teamseite-captain-390");
   const gemessen: Evaluated[] = [];
   await kontrastMessen(page, "teamseite-captain", 390, gemessen);
@@ -173,6 +188,13 @@ test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Komme
   await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
   await imLook(page, "Teamseite (Spieler)");
   await bild(page, "reich-spieler-team", 390);
+  const kreide = page.locator('[data-testid="player-card-tier"][data-tier="kreide"]');
+  if ((await kreide.count()) > 0) {
+    const farbe = await kreide.first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(helligkeit(farbe) ?? 999, "Kreide-Chip in der dunklen Haut (nicht hellgrau)").toBeLessThan(DUNKEL + 120);
+  }
+  const form = page.getByTestId("form");
+  if ((await form.count()) > 0) expect((await form.first().locator("span").first().boundingBox())?.width ?? 0, "Form-Chips groß genug").toBeGreaterThanOrEqual(27);
   await axeMelden(page, test.info(), "look-seiten-reich-spieler-team-390");
   const gemessen: Evaluated[] = [];
   await kontrastMessen(page, "spieler-team", 390, gemessen);

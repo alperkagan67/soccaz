@@ -565,3 +565,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   .ak-willkommen .ak-raum-form { min-height: 0; }
   .ak-willkommen .ak-raum-form > .ak-aktionen { margin-top: 1.5rem; position: static; }
 }
+
+/* Willkommen: das Häkchen im Stepper entfällt (die gefüllten Balken zeigen „erledigt“, der Text sagt es Screenreadern); so schneidet auch „Zusammenfassung“ nicht ab */
+.ak-willkommen .ak-punkt[data-status="erledigt"] .ak-punkt-haken { display: none; }
+.ak-willkommen .ak-punkt-text { overflow: visible; text-overflow: clip; }
