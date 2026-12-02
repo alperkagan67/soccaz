@@ -177,6 +177,11 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
 
   await schritt(page, 5);
   await expect(page.getByTestId("anmeldeschluss-wert")).toContainText("10:00 Uhr");
+  await expect(page.getByText("Bis dahin können sich Teams anmelden.")).toBeVisible(); // Begriff erklärt
+  // „Ändern“ öffnet Tag und Uhrzeit; ein Zeitpunkt vor jetzt ist nicht möglich (UI hebt auf den frühesten Zeitpunkt an)
+  await clickReady(page.getByRole("button", { name: "Anmeldeschluss ändern" }));
+  for (let i = 0; i < 3; i++) await clickReady(page.getByRole("button", { name: "Anmeldeschluss: Tag: weniger" }));
+  await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/2020|2021|2022|2023|2024|2025/);
   await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/\d{2}\.\d{2}\.\d{4}/);
   await expect(page.getByTestId("summary-kosten")).toContainText("160,00");
   await expect(page.getByTestId("summary-spiel")).toContainText("15 Min. pro Spiel, 5 Min. Puffer");

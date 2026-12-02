@@ -293,6 +293,7 @@ export function Tage({ ab, anzahl = 14, wert, onWaehle }: { ab: string; anzahl?:
           );
         })}
       </div>
+      <p className="ak-hilfe ak-wisch">Wische zur Seite für weitere Tage.</p>
     </fieldset>
   );
 }

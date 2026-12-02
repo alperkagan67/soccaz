@@ -35,7 +35,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis
 import { CITIES } from "@/lib/validation";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
-import { AufWunsch, DatumZaehler, datumLang, FeldSymbol, Hinweis, IconInfo, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, UhrZaehler, Zaehler } from "./assistent-look";
+import { AufWunsch, DatumZaehler, Fehlerzeile, datumLang, FeldSymbol, Hinweis, IconInfo, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, UhrZaehler, Zaehler } from "./assistent-look";
 
 
 export type TurnierAssistentProps = {
@@ -250,7 +250,7 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
           testId="hallenzeit"
         />
         <p className="ak-hilfe" data-testid="kosten-hinweis">
-          Der Spielplan dauert höchstens {plan} Minuten. {kostenSatz(p, a)}
+          Der Spielplan dauert höchstens {plan} Minuten (Standard: {Number(p.werte.matchMinutes) || 15} Min. pro Spiel, {Number(p.werte.gapMinutes) || 0} Min. Puffer; am Ende änderbar). {kostenSatz(p, a)}
         </p>
       </div>
       {overMinutes > 0 && (
@@ -375,9 +375,13 @@ function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssist
   const [tag, uhr] = wert.split("T");
   const fehler = p.fehler.registrationDeadline;
   const zeigen = offen || Boolean(fehler);
-  const setzeTeil = (neuerTag: string, neueUhr: string) => p.setze("registrationDeadline", `${neuerTag}T${neueUhr}`);
+  // nie vor „jetzt“ (a.min = nächste Viertelstunde): wer „+“ drückt, bekommt keinen Zeitpunkt in der Vergangenheit; die Regeln (Zukunft, vor Beginn) prüft pruefeZeit unverändert
+  const setzeTeil = (neuerTag: string, neueUhr: string) => {
+    const neu = `${neuerTag}T${neueUhr}`;
+    p.setze("registrationDeadline", neu < a.min ? a.min : neu);
+  };
   return (
-    <div className="ak-feld" data-field="registrationDeadline" data-fehler={fehler ? "true" : undefined}>
+    <div className="ak-feld" data-field="registrationDeadline" data-fehler={fehler ? "true" : undefined} tabIndex={fehler ? -1 : undefined} data-fehler-fokus={fehler ? "" : undefined}>
       <p className="ak-feld-label" style={{ marginBottom: "0.5rem" }}>
         <span>Anmeldeschluss</span>
         <span className="ak-feld-pflicht">Pflichtfeld</span>
@@ -390,10 +394,17 @@ function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssist
           Ändern
         </button>
       </div>
-      <p className="ak-hilfe">{vorschlag ? "Vorschlag: 4 Tage vor Beginn, änderbar." : "Der Beginn ist zu nah für den Vorschlag von 4 Tagen davor: bitte selbst eintragen."}</p>
+      <p className="ak-hilfe">
+        Bis dahin können sich Teams anmelden. {vorschlag ? "Vorschlag: 4 Tage vor Beginn, änderbar." : "Der Beginn ist zu nah für den Vorschlag von 4 Tagen davor: bitte Tag und Uhrzeit selbst wählen."}
+      </p>
+      {fehler && (
+        <Fehlerzeile id="field-registrationDeadline-error" name="registrationDeadline">
+          {fehler}
+        </Fehlerzeile>
+      )}
       {zeigen && (
         <div className="space-y-3" data-testid="anmeldeschluss-bearbeiten">
-          <DatumZaehler name="registrationDeadline" label="Anmeldeschluss: Tag" wert={tag ?? ""} ab={a.min.slice(0, 10)} onAendere={(t) => setzeTeil(t, uhr || "12:00")} fehler={fehler} />
+          <DatumZaehler name="registrationDeadline" label="Anmeldeschluss: Tag" wert={tag ?? ""} ab={a.min.slice(0, 10)} onAendere={(t) => setzeTeil(t, uhr || "12:00")} />
           <UhrZaehler name="registrationDeadlineUhr" label="Anmeldeschluss: Uhrzeit" wert={uhr ?? ""} schritt={15} start="12:00" onAendere={(u) => setzeTeil(tag || a.min.slice(0, 10), u)} />
           <AufWunsch offen={false} knopf="Anmeldeschluss direkt eingeben">
             <Kachel name="registrationDeadlineNativ" label="Anmeldeschluss">
@@ -402,7 +413,6 @@ function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssist
           </AufWunsch>
         </div>
       )}
-      {fehler && !zeigen && <p className="ak-fehler">{fehler}</p>}
     </div>
   );
 }

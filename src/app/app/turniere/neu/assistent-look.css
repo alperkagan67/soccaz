@@ -494,3 +494,12 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-admin-kopf { display: flex; min-height: 2.75rem; cursor: pointer; align-items: center; gap: 0.75rem; list-style: none; }
 .ak-admin-kopf::-webkit-details-marker { display: none; }
 .ak-admin-kopf svg { width: 1.25rem; height: 1.25rem; flex: none; color: var(--info); }
+
+/* Erstnutzer-Test: Zähler mit vier Tasten am Handy in zwei Zeilen (Wert oben), Fehler nie unter der festen Leiste, Wisch-Hinweis */
+@media (max-width: 519px) {
+  .ak-zaehler:has(.ak-gross) { flex-wrap: wrap; justify-content: center; row-gap: 0.5rem; }
+  .ak-zaehler:has(.ak-gross) .ak-zaehler-wert { order: -1; flex: 1 0 100%; padding-top: 0.25rem; }
+}
+.ak-feld[data-fehler="true"], .ak-fehler, .ak-gruppe[data-fehler="true"], .ak-zaehler[data-fehler-fokus] { scroll-margin-bottom: 9rem; scroll-margin-top: 6rem; }
+.ak-wisch { margin-top: 0; }
+@media (min-width: 900px) { .ak-wisch { display: none; } }
