@@ -14,7 +14,7 @@ export const turnierOnlyOn = (env: Record<string, string | undefined> = process.
 export const KOMMT_BALD_TEXT = "Dieser Bereich kommt bald. Im Moment gibt es auf Soccaz Turniere.";
 
 // Präfixe, die samt allem darunter gesperrt sind (Segmentgrenze: "/halle" sperrt "/halle/x", nicht "/halleluja").
-const GESPERRT = ["/matchmaking", "/suche", "/hallen", "/halle", "/rangliste", "/mitspieler", "/ligen", "/overlay", "/profitag", "/lobby", "/spiel", "/app/privatspiel", "/app/suche", "/app/guthaben", "/api/lobby", "/api/spiele"];
+const GESPERRT = ["/matchmaking", "/suche", "/hallen", "/halle", "/rangliste", "/mitspieler", "/ligen", "/overlay", "/profitag", "/lobby", "/spiel", "/app/privatspiel", "/app/suche", "/api/lobby", "/api/spiele"];
 // Nur der Pfad selbst gesperrt, darunter entscheidet die Seite: /spiele/<id> ist das Spiel eines Turniers (Ergebnis melden), dort prüft die Seite die Spielart.
 const NUR_EXAKT = ["/spiele"];
 
