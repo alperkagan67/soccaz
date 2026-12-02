@@ -2,27 +2,27 @@
 
 Status: **Übersicht, nur Doku.** Stand 2026-12-02, `origin/main` c2962a70 (GitHub-Actions-Ausfall: seit 17:08 keine Läufe, die offenen Branches sind nicht gemergt). Zweck: Hilfe-Texte (`docs/recht/entwuerfe-4c.md` Abschnitt 7c), Mappe (A3, A4) und die Unterlagen für die Kanzlei sollen **eine** Quelle für das Verhalten haben. Entscheid (t2q): **Ohne Team kein Spiel**; ein Captain meldet sein Team erst an, wenn es vollständig ist; wer einspringt, wird Mitglied des Teams; Privatspiele laufen nur zwischen Teams.
 
-Grenzen: Beschrieben ist das Verhalten laut Quelltext und Kommentaren der Branches (gelesen, nicht ausgeführt, nicht im Browser gesehen). Die PR-Nummern der Teile T2 und T3 sind mir nicht bekannt. **Die Erstnutzer-Kriterien P1 bis P4 wurden mir nicht übermittelt** und stehen deshalb nur als Platz (Abschnitt 5).
+Grenzen: Beschrieben ist das Verhalten laut Quelltext und Kommentaren der Branches (gelesen, nicht ausgeführt, nicht im Browser gesehen). T2 und T3 sind noch nicht gepusht und haben keine PR-Nummer; PR 4 ist #577 (nicht mehr #573); die Kontolöschung (405) ist ebenfalls noch nicht gepusht. Die Kriterien P1 bis P4 (Privatspiel) stammen aus dem Konzept von w4 und stehen in Abschnitt 5.
 
 ## 1. Status je Teil
 | Teil | Inhalt | Branch | Stand |
 |---|---|---|---|
 | Team-Pflicht 1 | Turnier-Anmeldung nur mit vollständigem Team (ab 4 Mitgliedern) | `feat/team-pflicht-1` | **gemergt** (#569, 737f7344) |
-| PR 4 (#573) | Einladung mit Absicht: Absichts-Cookie, Auto-Beitritt per Server-Aktion, Cookie-Pfad „/“ | `feat/einladung-absicht` | offen (CI) |
+| PR 4 (#577) | Einladung mit Absicht: Absichts-Cookie, Auto-Beitritt per Server-Aktion, Cookie-Pfad „/“ | `feat/einladung-absicht` | offen (CI) |
 | Cookie-Abmelden | Abmelden löscht das Absichts-Cookie (Backlog 406) | `fix/einladung-cookie-abmelden` | offen |
-| T2 | Einspringer wird dauerhaft Mitglied (Grenzen 3 je 24 Stunden, 5 gleichzeitig aktiv, höchstens 20 je Team) | `feat/team-pflicht-2` | offen |
-| T3 | Privatspiel nur zwischen Teams, Platzhalter-Team für den Gegner, Gegner-Captain nimmt per Link an | `feat/privatspiel-teams-a` | offen |
-| Konto löschen | Teamsperre bei der Kontolöschung (Backlog 405, 413, 414) | `fix/konto-loeschen-team-sperre` | offen |
+| T2 | Einspringer wird dauerhaft Mitglied (Grenzen 3 je 24 Stunden, 5 gleichzeitig aktiv, höchstens 20 je Team) | `feat/team-pflicht-2` | offen, noch nicht gepusht (keine PR-Nummer) |
+| T3 | Privatspiel nur zwischen Teams, Platzhalter-Team für den Gegner, Gegner-Captain nimmt per Link an | `feat/privatspiel-teams-a` | offen, noch nicht gepusht (keine PR-Nummer) |
+| Konto löschen | Teamsperre bei der Kontolöschung (Backlog 405, 413, 414) | `fix/konto-loeschen-team-sperre` | offen, noch nicht gepusht |
 | 4c Willkommen | Einstiegsweiche, Schritt „Dein Start“, Sichtbarkeit; Konzept `docs/ux/willkommen-entlasten.md` | `feat/willkommen-4c` | offen (w1) |
 | Profil A (#572) | Profil für Gäste, Migration 0065 | `feat/profil-gaeste` | offen (CI) |
-| Bestandsnutzer ohne Team | Hinweis auf der Startseite, keine Sperre | – | im Auftrag („Bestandsnutzer ohne Team: Hinweis auf der Startseite, keine Sperre“); Stand im Code nicht geprüft |
+| Bestandsnutzer ohne Team | Hinweis auf der Startseite, keine Sperre | – | im Auftrag („Hinweis auf der Startseite, keine Sperre“); **nicht geprüft** |
 | Apple-Login | Spielen nur mit Google oder Apple; Apple hinter `APPLE_LOGIN_ENABLED` | – | Stand nicht geprüft |
 
 ## 2. Ablauf alt und neu
 | Stelle | Alt (`origin/main` vor #569) | Neu | Teil |
 |---|---|---|---|
 | **Turnier-Anmeldung** | Ein Captain konnte jedes seiner Teams anmelden, auch mit einem Mitglied | Erst ab **4 Mitgliedern** (`MIN_PLAYERS_PER_TEAM`, `src/server/team-pflicht.ts`, Prüfung in `registerTeam`, nur für neue Anmeldungen); statt eines blanken Fehlers zeigt die Stelle eine Karte mit zwei Wegen; Sperrreihenfolge Turnier `FOR UPDATE`, Team `FOR SHARE` | #569 (gemergt) |
-| **Einladungslink** | Link öffnen, dann Knopf „Team beitreten“ (zweiter Klick); ohne Konto: Anmeldung, Willkommen, zurück zum Link | Knopf **„Anmelden und beitreten“**: der Klick setzt selbst die Absicht, **diesem** Team beizutreten (Cookie `socaz_einladung`, signiert, `httpOnly`, 30 Minuten, einmal verbraucht, Pfad „/“); nach Anmeldung und Willkommen tritt eine Server-Aktion (POST) bei, **ohne zweiten Klick**; ein Link im Willkommen einfügen setzt dieselbe Absicht; ein fremder Aufruf des Links (GET) hat kein Cookie und behält den Knopf (kein Beitritt im GET, kein Beitritt ohne eigene Absicht); Teamgröße höchstens 20 auch unter Last | PR 4 (#573) |
+| **Einladungslink** | Link öffnen, dann Knopf „Team beitreten“ (zweiter Klick); ohne Konto: Anmeldung, Willkommen, zurück zum Link | Knopf **„Anmelden und beitreten“**: der Klick setzt selbst die Absicht, **diesem** Team beizutreten (Cookie `socaz_einladung`, signiert, `httpOnly`, 30 Minuten, einmal verbraucht, Pfad „/“); nach Anmeldung und Willkommen tritt eine Server-Aktion (POST) bei, **ohne zweiten Klick**; ein Link im Willkommen einfügen setzt dieselbe Absicht; ein fremder Aufruf des Links (GET) hat kein Cookie und behält den Knopf (kein Beitritt im GET, kein Beitritt ohne eigene Absicht); Teamgröße höchstens 20 auch unter Last | PR 4 (#577) |
 | **Abmelden** | Das Absichts-Cookie gab es nicht | Abmelden löscht das Cookie; die Abmeldung läuft auch bei einem Fehler (`try/finally`) | Cookie-Abmelden |
 | **Einspringer in der öffentlichen Lobby** | Wer in keinem der beiden Teams war, kam auf die **Warteliste**; ein Captain wies zu (`assignSubstitute`) | **Automatischer Beitritt**, dauerhaft normales Mitglied des Teams mit freiem Platz (zuerst das kleinere, bei Gleichstand das Heimteam), der Captain kann entfernen. Bedingungen: Spiel nicht fixiert oder abgerechnet und kein Captain hat bestätigt (sonst Warteliste); Team mit mindestens 2 und höchstens 20 Mitgliedern; je Konto höchstens **3 automatische Beitritte in 24 Stunden** (verlassene oder entfernte zählen mit) und höchstens **5 gleichzeitig aktive** Einspringer-Mitgliedschaften (verlassene oder entfernte zählen nicht); ein Beitritt je Person und Spiel. Sonst bleibt es bei der Warteliste. Teamzeile mit `FOR UPDATE NOWAIT`, nach drei kurzen Wiederholungen die Meldung „bitte gleich noch einmal“. Mitteilungen: „Dein Team ist vollständig“ (an die Captains, genau beim Überschreiten der Mindestzahl), „Neuer Einspringer im Team“, „Aus dem Spiel entfernt“ | T2 |
 | **Privatspiel anlegen** | Zwei Wegwerf-Teams „Team Rot“ und „Team Blau“ (`kind: "private"`), Einzelspieler traten per Link bei, der Veranstalter teilte ein | Der **Captain legt für sein echtes, vollständiges Team** an (Mindestzahl nach Spielformat, `mindestJeTeam`, #565); bei mehreren Teams mit Captain-Rolle wählt er; ohne Captain-Team erscheint die Meldung mit den zwei Wegen. Für den Gegner entsteht ein **Platzhalter-Team** (ohne Mitglieder, ohne Statistik, nie in Listen, Suche, Ranglisten, Sitemap oder Export; nur als „Gegner offen“ zu sehen). **Der Einladungslink geht an den Captain des Gegners**, nicht an Einzelspieler | T3 |
@@ -58,9 +58,15 @@ Gemessene Läufe (Übersicht `docs/ux/erstnutzer-belege.md`):
 | Einladung bis Teamseite | ca. 13 | – | Reihe 5a-1 |
 | Unter 18 | – | 10 und 11 | Konzept (gerechnet, nicht gemessen) |
 
-**Kriterien P1 bis P4: nicht übermittelt.** Sobald der Task Manager sie nennt (Weg, Budget, bestanden oder nicht), trage ich sie hier ein; bis dahin sind sie weder erfunden noch aus `docs/ux/erstnutzer-ziele.md` abgeleitet.
+**Kriterien Privatspiel P1 bis P4** (Quelle: Konzept von w4, vom Task Manager übermittelt; noch nicht gemessen):
+| Nr | Weg | Kriterium |
+|---|---|---|
+| P1 | Captain legt ein Privatspiel an | höchstens **10 Aktionen**; bei unvollständigem Team steht der Stand „n von N“ statt eines Fehlers |
+| P2 | Gegner-Captain nimmt an | höchstens **4 Aktionen** nach der Anmeldung (Link → Team wählen → annehmen) |
+| P3 | Mitspieler | höchstens **3 Klicks** (Beitritt über die Lobby wie im Teamspiel) |
+| P4 | Nutzer ohne Team | weiche Sperre mit **zwei Wegen** (Team gründen / Einladungslink), nie ein blanker Fehler |
 
 ## 6. Offen
-- PR-Nummern von T2 und T3 und der Merge-Stand nach dem Actions-Ausfall.
-- Stand „Bestandsnutzer ohne Team: Hinweis auf der Startseite“ und Apple-Login im Code.
-- Kriterien P1 bis P4.
+- PR-Nummern von T2, T3 und 405 (noch nicht gepusht) und der Merge-Stand nach dem Actions-Ausfall.
+- Hinweis für Bestandsnutzer ohne Team und Apple-Login: nicht im Code geprüft.
+- Messung der Kriterien P1 bis P4 im Erstnutzer-Test nach dem Merge von T3.
