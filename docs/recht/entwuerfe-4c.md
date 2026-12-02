@@ -1,6 +1,6 @@
 # Entwürfe zu Anwaltspaket 4c: Textänderungen (NEEDS-USER)
 
-Status: **NEEDS-USER, Entwurf, Wortlaut nicht freigegeben; rechtlich nicht geprüft.** Die Rechtstexte (AGB, Datenschutz, Hausordnung) ändert nur der Nutzer; jede Änderung braucht vorher die Antwort der Kanzlei auf die zugehörige Frage (`docs/loop/KANZLEI-FRAGEN.md`, K5 bis K8 und K11 bis K16). Der Hilfe-Text (Abschnitte 4, 4b und 5) ist kein Rechtstext und ein normaler Text-Entwurf für w4. Grundlage: `docs/ux/anwaltspaket-4c-ist-verhalten.md` (Stand `origin/main` baa995ca).
+Status: **NEEDS-USER, Entwurf, Wortlaut nicht freigegeben; rechtlich nicht geprüft.** Die Rechtstexte (AGB, Datenschutz, Hausordnung) ändert nur der Nutzer; jede Änderung braucht vorher die Antwort der Kanzlei auf die zugehörige Frage (`docs/loop/KANZLEI-FRAGEN.md`, K5 bis K8 und K11 bis K17). Der Hilfe-Text (Abschnitte 4, 4b und 5) ist kein Rechtstext und ein normaler Text-Entwurf für w4. Grundlage: `docs/ux/anwaltspaket-4c-ist-verhalten.md` (Stand `origin/main` baa995ca).
 
 Schreibweise: Marke „Socaz“ (Entscheid des Nutzers); in den Entwürfen ist sie schon so gesetzt. **Markiert** ist jede Änderung des Wortlauts mit „alt“ und „neu“. Nichts hier sagt, etwas sei rechtlich zulässig; wo eine Entscheidung offen ist, steht die Frage.
 
@@ -78,6 +78,33 @@ Datei: `src/app/hilfe/page.tsx` Zeilen 122 bis 123 (und die Abschnitte der gespe
 - Umsetzung: Code-PR bei w4 (Text und Bedingung), kein Rechtstext. Test: Quelltext-Wächter, der jede Hilfe-Frage einem Pfad zuordnet.
 
 ## 6. Reihenfolge der Umsetzung
-1. Antworten der Kanzlei auf K5, K7, K8 und K11 bis K16 abwarten (K6 ist überholt, siehe Abschnitt 1) (Nutzer sammelt und gibt weiter).
+1. Antworten der Kanzlei auf K5, K7, K8 und K11 bis K17 abwarten (K6 ist überholt, siehe Abschnitt 1) (Nutzer sammelt und gibt weiter).
 2. Entwurf-PR für AGB, Datenschutz und Hausordnung (NEEDS-USER, markierte Wortlaut-Änderungen aus den Abschnitten 1 bis 3).
 3. Hilfe-PR für w4 (Abschnitte 4, 4b und 5) kann vorher laufen, soweit sie nur das Beschriebene an den Ist-Stand anpasst (Profil, gesperrte Bereiche); Turniere erst nach P1.
+
+## 7. Team-Pflicht: Einspringer und Privatspiele (Soll-Zustand, **gilt erst nach dem Code-PR „Team-Paket“**; Nachtrag Entscheid t2q Q3; Frage K17)
+Diese Texte beschreiben das **künftige** Verhalten. Sie dürfen erst in AGB, Datenschutzerklärung und Hilfe stehen, wenn der Code gebaut und gemergt ist; sonst stimmt der Text nicht mit dem Verhalten überein (siehe 4c).
+
+**Ist-Stand (Beleg):** Ein Privatspiel legt zwei Wegwerf-Teams „Team Rot“ und „Team Blau“ an (`kind: "private"`, `src/server/privategame.ts:89-90`); Spieler treten per Einladungslink bei. Im Text der AGB, der Datenschutzerklärung und der Hilfe steht dazu heute nichts (`git grep` nach „Privatspiel“ in `src/app/agb`, `src/app/hilfe`, `src/app/datenschutz`: keine Treffer). Im Hilfe-Text zur Lobby steht: „Ist die Lobby öffentlich, können sich fremde Spieler als Ersatz eintragen. Ein Captain weist sie dem Team zu.“ (`src/app/hilfe/page.tsx:76`).
+
+**Soll (Entscheid):** Ohne Team kein Spiel. Privatspiele laufen nur zwischen Teams: Der Captain meldet ein vollständiges Team an. Wer einspringt, wird **dauerhaft** normales Mitglied des Teams (sieht, was Mitglieder sehen); der Beitritt geschieht automatisch, einmal je Person und Spiel; ein Team hat höchstens 20 Mitglieder; der Captain kann Mitglieder entfernen.
+
+### 7a. Datenschutzerklärung (Rechtstext, NEEDS-USER)
+Ort: `src/app/datenschutz/page.tsx`, neuer Absatz bei „Was öffentlich sichtbar ist“ oder bei den Teams (Stelle legt der Nutzer mit der Kanzlei fest).
+- neu (Entwurf, Soll): „Wenn du bei einem Spiel einspringst, wirst du automatisch Mitglied des Teams. Als Mitglied siehst du, was alle Mitglieder sehen (Teamseite, Kader, Mitteilungen des Teams), und die anderen Mitglieder sehen dich. Du wirst je Spiel nur einmal aufgenommen. Der Captain kann dich jederzeit aus dem Team entfernen; du kannst das Team auch selbst verlassen. Ein Team hat höchstens 20 Mitglieder.“
+- Beleg Ist-Stand: nicht vorhanden. Umsetzung: das Team-Paket (Auftrag Teil B); Aufräumen des Altwegs: Backlog 401 und 402.
+- Offen (Frage K17): Rechtsgrundlage, Information und Einwilligung beim automatischen Beitritt; Sichtbarkeit der Person für das Team.
+
+### 7b. AGB (Rechtstext, NEEDS-USER)
+Ort: `src/app/agb/page.tsx`, neuer Abschnitt (Platz und Nummer legt der Nutzer fest).
+- neu (Entwurf, Soll): „Spiele finden zwischen Teams statt. Ein Team meldet der Captain erst an, wenn es vollständig ist. Wer bei einem Spiel einspringt, wird Mitglied des Teams; der Captain kann Mitglieder entfernen. Privatspiele sind Spiele zwischen zwei Teams.“
+- Beleg Ist-Stand: nicht vorhanden; Verweis auf die Teilnahme im Abschnitt „Absage und Abmeldung“ (Abschnitt 1 oben): Die Abmeldefrist gilt je Teilnahme.
+
+### 7c. Hilfe (kein Rechtstext, Text-Entwurf für w4)
+Ort: `src/app/hilfe/page.tsx`, bei den Fragen zu Lobby und Spiel (nach Zeile 76).
+- neu (Entwurf, Soll): Frage „Wie funktioniert ein Privatspiel?“ – „Ein Privatspiel läuft zwischen zwei Teams. Der Captain meldet sein vollständiges Team an und lädt das andere Team ein.“
+- neu (Entwurf, Soll): Frage „Ich springe für ein Team ein. Was passiert?“ – „Du wirst automatisch Mitglied des Teams und siehst, was Mitglieder sehen. Der Captain kann dich später wieder entfernen; du kannst auch selbst gehen. Ein Team hat höchstens 20 Mitglieder.“
+- alt: „Ist die Lobby öffentlich, können sich fremde Spieler als Ersatz eintragen. Ein Captain weist sie dem Team zu.“ – wird mit dem Code-PR angepasst (kein manuelles Zuweisen mehr, sondern automatischer Beitritt); bis dahin bleibt der alte Satz.
+
+Tests (mit dem Code-PR): je Satz ein Quelltext-Wächter, der nur dann besteht, wenn der Code das Verhalten hat (Teamgröße 20, ein Beitritt je Person und Spiel, Captain entfernt).
+
