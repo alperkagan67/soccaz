@@ -180,18 +180,18 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await expect(page.getByText("Bis dahin können sich Teams anmelden.")).toBeVisible(); // Begriff erklärt
   // „Ändern“ öffnet Tag und Uhrzeit; ein Zeitpunkt vor jetzt ist nicht möglich (UI hebt auf den frühesten Zeitpunkt an)
   await clickReady(page.getByRole("button", { name: "Anmeldeschluss ändern" }));
-  // so oft „früher“, dass der Tag an der Untergrenze (heute) anliegt; Datum und Uhrzeit werden gegen HEUTE und JETZT (Berlin) geprüft, ohne feste Jahreszahl
+  // Untergrenze „nie vor jetzt“, tageszeit-unabhängig: die Untergrenze liest der Test selbst aus dem Browserfeld (min-Attribut = früheste Zeit, die die Seite beim Aufbau berechnet hat).
+  // Tag auf die Untergrenze drehen, die Uhrzeit so weit zurück, dass eine Anhebung IMMER nötig ist; dann muss der Wert genau der Untergrenze entsprechen (auch um Mitternacht).
+  await clickReady(page.getByRole("button", { name: "Anmeldeschluss direkt eingeben" }));
+  const untergrenze = (await page.locator('input[name="registrationDeadlineNativ"]').getAttribute("min")) ?? "";
+  expect(untergrenze, "das Browserfeld nennt die früheste Zeit").toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   const frueher = page.getByRole("button", { name: "Anmeldeschluss: Tag: weniger" });
   for (let i = 0; i < 40 && (await frueher.getAttribute("aria-disabled")) !== "true"; i++) await clickReady(frueher); // an der Untergrenze ist die Taste gesperrt (aria-disabled)
   await expect(frueher).toHaveAttribute("aria-disabled", "true");
-  const jetzt = new Date();
-  const heuteLang = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(jetzt);
-  await expect(page.getByTestId("anmeldeschluss-wert")).toContainText(heuteLang); // nie ein Tag vor heute
-  const uhr = /(\d{2}):(\d{2}) Uhr/.exec(await page.getByTestId("anmeldeschluss-wert").innerText());
-  expect(uhr, "der Anmeldeschluss zeigt eine Uhrzeit").not.toBeNull();
-  const berlin = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).formatToParts(jetzt);
-  const jetztMin = Number(berlin.find((t) => t.type === "hour")?.value) * 60 + Number(berlin.find((t) => t.type === "minute")?.value);
-  expect(Number(uhr![1]) * 60 + Number(uhr![2]), "heute nie vor jetzt (20 Minuten Spielraum für die Rundung auf die Viertelstunde und die Ladezeit)").toBeGreaterThanOrEqual(jetztMin - 20);
+  const uhrFrueher = page.getByRole("button", { name: "Anmeldeschluss: Uhrzeit: weniger" });
+  for (let i = 0; i < 45 && (await uhrFrueher.getAttribute("aria-disabled")) !== "true"; i++) await clickReady(uhrFrueher); // bis 00:00 (spätestens dort gesperrt); jeder Schritt unter die Untergrenze wird angehoben
+  const tagLang = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${untergrenze.slice(0, 10)}T12:00:00Z`));
+  await expect(page.getByTestId("anmeldeschluss-wert"), "Wert = Untergrenze (nie davor)").toContainText(`${tagLang}, ${untergrenze.slice(11)} Uhr`);
   // zurück in die Zukunft (vor dem Beginn), damit das Anlegen unten gültig bleibt
   for (let i = 0; i < 2; i++) await clickReady(page.getByRole("button", { name: /Anmeldeschluss: Tag: .*eine Woche später/ }));
   await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/\d{2}\.\d{2}\.\d{4}/);
