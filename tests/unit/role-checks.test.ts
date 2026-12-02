@@ -12,7 +12,7 @@ const FROZEN: Record<string, number> = {
   "app/app/turniere/neu/page.tsx": 1,
   "app/lobby/[id]/uebersicht/page.tsx": 1,
   "app/spieler/[id]/page.tsx": 2,
-  "app/teams/[slug]/page.tsx": 2,
+  "app/teams/[slug]/page.tsx": 1,
   "auth.ts": 1,
   "server/account.ts": 2,
   "server/admin.ts": 2,
