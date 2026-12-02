@@ -1,10 +1,21 @@
-// Pause der Kartenzahlung in der Lobby (Backlog 348, Rest von 209): Zahlungen sind AN, der Kartenfluss ist AUS (Notschalter), das Spiel kostet etwas.
-// Dann weist der Server "Bereit" und die letzte Bestätigung mit BEZAHLUNG_NICHT_MOEGLICH ab (src/server/lobby.ts), der Beitritt bleibt möglich.
-// Diese reine Funktion spiegelt die Bedingung der Server-Prüfung für die Anzeige; der Server bleibt maßgeblich.
+// Pause der Kartenzahlung in der Lobby (Backlog 348, Rest von 209): Zahlungen sind AN, der Kartenschalter ist AUS (Notabschaltung), das Spiel gehört dem Fristmodell an und kostet (oder der Preis ist noch unbekannt).
+// Dann weist der Server "Bereit" und die letzte Bestätigung mit BEZAHLUNG_NICHT_MOEGLICH ab (src/server/lobby.ts, Zeilen 335 und 438); der Beitritt bleibt möglich.
+// Diese reine Funktion spiegelt die Bedingung für die Anzeige, der Server bleibt maßgeblich. Ausdrücklich KEIN Hinweis (hier steht etwas anderes oder nichts):
+// - Altspiele (`legacyShareModel`) und Turnierspiele (kein Fristmodell, src/server/wallet.ts isDeadlineModel),
+// - Spiele mit Altgeld (ein Platz mit paid_cents > 0): dort darf "Bereit" laut setReady weiter gehen,
+// - Kartenschalter AN (auch wenn das Spiel selbst gerade nicht im Kartenmodell ist),
+// - kostenlose Spiele. Preis `null` (unbekannt) zählt wie der Server als nicht kostenlos (`!== 0`).
 
 export const LOBBY_PAUSE_TEXT =
   "Bezahlung ist gerade nicht möglich. Beitreten kannst du weiter. „Bereit“ und die Bestätigung des Captains gehen wieder, sobald die Bezahlung läuft.";
 
-export function lobbyPause(p: { paymentsOn: boolean; cardOn: boolean; priceCents: number | null; active: boolean }): boolean {
-  return p.active && p.paymentsOn && !p.cardOn && Boolean(p.priceCents);
+export function lobbyPause(p: {
+  paymentsOn: boolean; // Schalter „Zahlungen“
+  cardSwitchOn: boolean; // Schalter „Kartenzahlung“ (cardPaymentsEnabled), NICHT das Kartenmodell des einzelnen Spiels
+  deadlineModel: boolean; // Privat- oder Teamspiel des neuen Modells (isDeadlineModel)
+  hasLegacyMoney: boolean; // mindestens ein Platz mit paid_cents > 0
+  priceCents: number | null;
+  active: boolean;
+}): boolean {
+  return p.active && p.paymentsOn && !p.cardSwitchOn && p.deadlineModel && !p.hasLegacyMoney && p.priceCents !== 0;
 }
