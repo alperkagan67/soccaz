@@ -55,7 +55,10 @@ test.describe("Konto-Menü: Tastatur und Fokus", () => {
     await page.keyboard.press("ArrowDown");
     expect(await activeName(page)).toContain("Mein Profil");
     await page.keyboard.press("ArrowDown");
+    expect(await activeName(page)).toContain("Halle anmelden"); // Spieler ohne Halle
+    await page.keyboard.press("ArrowDown");
     expect(await activeName(page)).toContain("Benachrichtigungen");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     expect(await activeName(page)).toContain("Mein Profil");
     await page.keyboard.press("End");
