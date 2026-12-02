@@ -98,6 +98,7 @@
       "uebersicht.spec.ts",
       "ui-form.spec.ts",
       "termin-felder.spec.ts",
+      "einladung-auto-beitritt.spec.ts",
       "termin-felder-admin.spec.ts",
       "team-pflicht-turnier.spec.ts",
       "karte-fehler-nach-bestaetigung.spec.ts",

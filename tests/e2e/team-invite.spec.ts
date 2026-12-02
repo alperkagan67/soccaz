@@ -33,15 +33,14 @@ test("Team gründen, Link erzeugen, zweiter Spieler tritt bei", async ({ browser
   const b = await (await browser.newContext()).newPage();
   await b.goto(link);
   await expect(b.getByRole("heading", { name: `FC Test ${run}` })).toBeVisible();
-  await b.getByRole("link", { name: "Anmelden und beitreten" }).click();
+  await b.getByRole("button", { name: "Anmelden und beitreten" }).click();
   await b.getByLabel("E-Mail").fill(`b-${run}@test.local`);
   await b.getByLabel("Name").fill("Spieler Ben");
   await b.getByRole("button", { name: "Als Dev-Nutzer anmelden" }).click();
   await onboard(b, "1998-01-01");
-  // nach dem Onboarding zurück zum Einladungslink
-  await expect(b).toHaveURL(/\/einladung\//);
-  await clickWhenReady(b, "Team beitreten");
-  await expect(b).toHaveURL(/\/teams\/fc-test-/);
+  // nach dem Onboarding zurück zum Einladungslink: der Beitritt läuft von selbst (Absicht aus "Anmelden und beitreten"), kein Klick auf "Team beitreten"
+  await expect(b).toHaveURL(/\/teams\/fc-test-[a-z0-9-]*\?beigetreten=1/, { timeout: 60_000 });
+  await expect(b.getByTestId("team-beigetreten")).toContainText("Du bist jetzt im Team");
   await expect(b.getByText("Spieler Ben")).toBeVisible();
   await expect(b.getByText("Kader (2)")).toBeVisible();
 
