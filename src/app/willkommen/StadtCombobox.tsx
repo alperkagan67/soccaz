@@ -30,6 +30,12 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
     setTimeout(() => eingabe.current?.select(), 0); // nach der Wahl ist der Text markiert: weiteres Tippen ersetzt ihn
   };
 
+  // Öffnen: ist schon eine Stadt gewählt und nichts getippt, steht in der ungefilterten Liste GENAU diese als aktiver Eintrag
+  const oeffne = () => {
+    setOffen(true);
+    setAktiv(wert && getippt === null ? staedte.indexOf(wert) : -1);
+  };
+
   const fehlerText = p.fehler.city ?? (ohneTreffer ? "Bitte wähle eine Stadt aus der Liste." : undefined);
   const fehlerId = `${id}-error`;
   const hilfeId = `${id}-hilfe`;
@@ -61,7 +67,7 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
           aria-describedby={[wert ? null : hilfeId, fehlerText ? fehlerId : null].filter(Boolean).join(" ") || undefined}
           placeholder="Stadt eingeben oder wählen"
           onFocus={(e) => {
-            setOffen(true);
+            oeffne();
             frischFokussiert.current = true;
             e.currentTarget.select(); // nach einer Auswahl ersetzt neues Tippen die Stadt
           }}
@@ -73,7 +79,7 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
             }
             frischFokussiert.current = false;
           }}
-          onClick={() => setOffen(true)}
+          onClick={oeffne}
           onChange={(e) => {
             const neu = e.target.value;
             setText(neu);

@@ -245,8 +245,14 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await stadt.press("Enter");
   await expect(stadt).toHaveValue("Köln");
   await expect(form.getByText("Tippe, um zu suchen"), "nach der Wahl entfällt der Hinweis").toHaveCount(0);
-  // Treffer-Filter und aktiver Eintrag (Beleg): Tippen ERSETZT die gewählte Stadt (kein Anhängen), die Liste zeigt nur Treffer, Pfeil runter markiert einen Eintrag
+  await expect(form).toHaveAttribute("data-schritt", "1");
+  await axeMelden(page, test.info(), "look-neuling-willkommen-stadt-390");
+  await bild(page, "willkommen-stadt-gewaehlt", 390); // der Zustand direkt NACH der Wahl: das Feld zeigt die Stadt
+  // ungefilterte Liste: der gewählte Eintrag ist der aktive
   await stadt.click();
+  await expect(form.locator('[role="option"][data-aktiv]'), "in der ungefilterten Liste ist die gewählte Stadt aktiv").toHaveText("Köln");
+  await bild(page, "willkommen-stadt-liste-aktiv", 390);
+  // Treffer-Filter und aktiver Eintrag (Beleg): Tippen ERSETZT die gewählte Stadt (kein Anhängen), die Liste zeigt nur Treffer, Pfeil runter markiert einen Eintrag
   await page.keyboard.type("Es");
   await expect(stadt).toHaveValue("Es");
   const gefiltert = form.getByRole("option");
@@ -256,9 +262,6 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await expect(form.locator('[role="option"][data-aktiv]'), "genau ein aktiver Eintrag").toHaveCount(1);
   await bild(page, "willkommen-stadt-filter-aktiv", 390);
   await stadt.press("Escape");
-  await expect(form).toHaveAttribute("data-schritt", "1");
-  await axeMelden(page, test.info(), "look-neuling-willkommen-stadt-390");
-  await bild(page, "willkommen-stadt-gewaehlt", 390);
   // Die Eingabe wird nie als Text gespeichert, der nicht in der Liste steht: ein neuer Anfang, dann die Liste per Klick
   await stadt.fill("");
   await clickReady(stadt);
