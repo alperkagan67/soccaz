@@ -44,7 +44,7 @@ body[data-look-an] {
     radial-gradient(75% 42% at 50% -6%, rgba(255, 244, 214, 0.2), transparent 68%),
     radial-gradient(40% 30% at 8% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
     radial-gradient(40% 30% at 92% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
-    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0 5.5rem, rgba(0, 0, 0, 0.05) 5.5rem 11rem),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0, rgba(0, 0, 0, 0.05) 5.5rem, rgba(255, 255, 255, 0.032) 11rem),
     linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
 }
 @media (min-width: 900px) {
@@ -53,7 +53,7 @@ body[data-look-an] {
       radial-gradient(75% 46% at 50% -6%, rgba(255, 244, 214, 0.26), transparent 68%),
       radial-gradient(40% 32% at 8% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
       radial-gradient(40% 32% at 92% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
-      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0 5.5rem, rgba(0, 0, 0, 0.07) 5.5rem 11rem),
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0, rgba(0, 0, 0, 0.07) 5.5rem, rgba(255, 255, 255, 0.05) 11rem),
       linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
   }
 }
@@ -127,7 +127,7 @@ body[data-look-an] {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 24px 50px -24px rgba(0, 0, 0, 0.9);
 }
 @media (min-width: 640px) { .lk-hero { padding: 2.25rem 2rem 2.5rem; } }
-.lk-hero-titel { margin: 0.75rem 0 0; font-size: clamp(2.75rem, 12vw, 4.25rem); line-height: 0.98; font-weight: 800; letter-spacing: 0; text-wrap: balance; }
+.lk-hero-titel { margin: 0; font-size: clamp(2.75rem, 12vw, 4.25rem); line-height: 0.98; font-weight: 800; letter-spacing: 0; text-wrap: balance; }
 .lk-hero-titel span { display: block; color: var(--accent-text); }
 .lk-hero-text { margin: 0.75rem 0 0; max-width: 32rem; color: var(--ink); opacity: 0.92; font-size: 1.0625rem; line-height: 1.5; text-wrap: pretty; }
 .lk-hero .lk-reihe { margin-top: 1.25rem; }
@@ -171,3 +171,34 @@ body[data-look-an] {
 .lk-karte-turnier { border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 16px 36px -18px rgba(255, 106, 31, 0.55); }
 .lk-karte-turnier .lk-zeile-name { font-size: 1.125rem; }
 .lk-karte-turnier .lk-pille { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+
+/* Überarbeitung nach der Abnahme: Hero zweispaltig mit Spielfeld, Sammelkarten für die Spielarten, Ladezustand, Leerzustand */
+.lk-hero-spalte { min-width: 0; }
+.lk-spielfeld {
+  display: none; position: relative; width: 100%; max-width: 15rem; aspect-ratio: 7 / 10; justify-self: end;
+  border: 3px solid rgba(207, 224, 214, 0.45); border-radius: 12px;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0, rgba(0, 0, 0, 0.08) 3rem, rgba(255, 255, 255, 0.06) 6rem), rgba(10, 30, 20, 0.25);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35), 0 0 40px rgba(255, 214, 160, 0.08);
+}
+.lk-spielfeld::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: rgba(207, 224, 214, 0.45); }
+.lk-spielfeld::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid rgba(207, 224, 214, 0.45); border-radius: 50%; }
+.lk-strafraum { position: absolute; left: 20%; right: 20%; height: 20%; border: 3px solid rgba(207, 224, 214, 0.45); }
+.lk-oben { top: -3px; border-top: 0; }
+.lk-unten { bottom: -3px; border-bottom: 0; }
+.lk-ball { position: absolute; left: 50%; top: 50%; width: 0.9rem; height: 0.9rem; transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent); box-shadow: 0 0 22px 6px rgba(255, 106, 31, 0.6); }
+@media (min-width: 900px) {
+  .lk-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); align-items: center; gap: 2rem; }
+  .lk-spielfeld { display: block; }
+}
+
+.lk-spielart { overflow: hidden; }
+.lk-spielart::after { content: ""; position: absolute; top: 0; right: 0; width: 2rem; height: 2rem; background: linear-gradient(225deg, var(--accent) 50%, transparent 50%); }
+.lk-spielart-bild { display: grid; width: 3rem; height: 3rem; place-items: center; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); }
+.lk-spielart-bild svg { width: 1.75rem; height: 1.75rem; }
+.lk-spielart:focus-within { border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 16px 36px -18px rgba(255, 106, 31, 0.55); }
+@media (hover: hover) { .lk-spielart:hover { border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 16px 36px -18px rgba(255, 106, 31, 0.55); } }
+
+.lk-laden { display: grid; gap: 0.75rem; }
+.lk-laden-karte { min-height: 5rem; opacity: 0.6; }
+.lk-laden-hoch { min-height: 9rem; }
+.lk-leer { border-style: dashed; }

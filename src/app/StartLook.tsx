@@ -1,10 +1,12 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { BoardSection } from "@/components/BoardSection";
 import { LookHero } from "@/components/look/LookHero";
 import { LookSchritte } from "@/components/look/LookSchritte";
 import { LookSpielarten } from "@/components/look/LookSpielarten";
 import { MyGames } from "@/components/MyGames";
 import type { Translator } from "@/lib/i18n";
+import { listBoard } from "@/server/board";
 import { activeSponsors } from "@/server/sponsors";
 import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 
@@ -59,22 +61,61 @@ async function Partner({ t }: { t: Translator }) {
   );
 }
 
+/** Ladezustand im Look: Karten statt nacktem Text (kein Layoutsprung, keine Bewegung). */
+function Laden({ n = 1, hoch = false }: { n?: number; hoch?: boolean }) {
+  return (
+    <div className="lk-laden" role="status" aria-label="Lädt">
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className={hoch ? "lk-karte lk-laden-karte lk-laden-hoch" : "lk-karte lk-laden-karte"} />
+      ))}
+    </div>
+  );
+}
+
+/** Offene Lobbys: bei leerem Brett eine echte Karte mit Knopf, sonst die bisherige Liste. */
+async function OffeneLobbys({ t }: { t: Translator }) {
+  const eintraege = await listBoard({});
+  return (
+    <section className="space-y-3">
+      <h2 className="lk-abschnitt">{t("home.openRequests")}</h2>
+      {eintraege.length === 0 ? (
+        <div className="lk-karte lk-leer space-y-3" data-testid="home-no-requests">
+          <h3 className="lk-titel">Gerade ist keine Lobby offen</h3>
+          <p className="lk-text">{t("home.noRequests")}</p>
+          <div className="lk-reihe">
+            <Link href="/matchmaking" className="lk-btn lk-btn-leise lk-btn-klein">Lobby aufmachen</Link>
+          </div>
+        </div>
+      ) : (
+        <BoardSection limit={6} />
+      )}
+    </section>
+  );
+}
+
 /** Startseite im neuen Look (Schalter look_start_enabled). Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite: Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS. */
 export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; onboardedAt: Date | null } | null; t: Translator; aus: boolean; nurTurnier: boolean }) {
   return (
     <div className="space-y-8">
       {user?.onboardedAt && !nurTurnier && <MyGames userId={user.id} />}
-      {user && <MeineTurniere userId={user.id} aus={aus} />}
+      {user && (
+        <Suspense fallback={null}>
+          <MeineTurniere userId={user.id} aus={aus} />
+        </Suspense>
+      )}
       <LookHero signedIn={Boolean(user)} nurTurnier={nurTurnier} t={t} />
       <LookSpielarten signedIn={Boolean(user)} aus={aus} nurTurnier={nurTurnier} t={t} />
-      <LookSchritte nurTurnier={nurTurnier} />
+      <Suspense fallback={<Laden n={3} hoch />}>
+        <LookSchritte nurTurnier={nurTurnier} />
+      </Suspense>
       {!nurTurnier && (
-        <section className="space-y-3">
-          <h2 className="lk-abschnitt">{t("home.openRequests")}</h2>
-          <BoardSection limit={6} />
-        </section>
+        <Suspense fallback={<Laden />}>
+          <OffeneLobbys t={t} />
+        </Suspense>
       )}
-      <Partner t={t} />
+      <Suspense fallback={null}>
+        <Partner t={t} />
+      </Suspense>
     </div>
   );
 }

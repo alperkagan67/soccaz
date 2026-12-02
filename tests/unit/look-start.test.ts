@@ -73,11 +73,12 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
   const dateien = ["src/app/StartLook.tsx", "src/components/look/LookHero.tsx", "src/components/look/LookSpielarten.tsx", "src/components/look/LookSchritte.tsx"];
   const alles = dateien.map(lesen).join("\n");
   it("Test-IDs der bisherigen Seite bleiben", () => {
-    for (const id of ["home-main-action", "game-modes", "mode-team", "mode-private", "mode-tournament", "how-it-works", "platform-stats"]) expect(alles, id).toContain(`data-testid="${id}"`);
+    for (const id of ["home-main-action", "game-modes", "mode-team", "mode-private", "mode-tournament", "how-it-works", "platform-stats", "home-no-requests"]) expect(alles, id).toMatch(new RegExp(`(data-testid|testId)="${id}"`));
     expect(lesen("src/app/StartLook.tsx")).toContain("<MyGames userId={user.id} />"); // my-games, my-game
   });
   it("Linktexte der Spielarten bleiben", () => {
-    for (const t of ["Lobby aufmachen", "Offene Lobbys ansehen", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
+    for (const t of ["Lobby aufmachen", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
+    expect(lesen("src/components/look/LookSpielarten.tsx"), "„Offene Lobbys ansehen“ steht schon im Kopf, nicht doppelt in der Karte").not.toContain("Offene Lobbys ansehen");
     for (const k of ["home.start", "home.continue", "home.toTournaments", "home.createTeam", "home.viewRequests"]) expect(alles, k).toContain(k);
   });
   it("genau eine Hauptaktion (lk-btn-haupt) und sie hat die Test-ID home-main-action", () => {
@@ -90,15 +91,45 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
     expect(lesen("src/components/look/LookSchritte.tsx")).toMatch(/zahlungenAus\(\)/);
     expect(lesen("src/app/StartLook.tsx")).toContain("!nurTurnier && <MyGames") ;
   });
-  it("kein Hero-Foto: nur das Logo, keine Bilddatei des Reels, keine fremde Adresse", () => {
+  it("kein Hero-Foto und keine Logo-Kachel im Kopf (das Logo steht in der Kopfzeile der App), keine Bilddatei des Reels, keine fremde Adresse", () => {
     expect(alles).not.toMatch(/socca-reel|\.mp4|<video|\.jpg/);
     expect(alles).not.toMatch(/https?:\/\//);
-    expect([...alles.matchAll(/<Image[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual(["/brand/socca-logo.jpeg"]);
+    expect([...alles.matchAll(/<Image[^>]*src="([^"]+)"/g)].map((m) => m[1])).toEqual([]);
   });
   it("Meine Turniere: höchstens zwei, nur laufende oder kommende, nur Anzeige", () => {
     const s = lesen("src/app/StartLook.tsx");
     expect(s).toContain("myTournamentsAsPlayerOrOrganizer");
     expect(s).toContain('x.status !== "finished" && x.status !== "cancelled"');
     expect(s).toContain(".slice(0, 2)");
+  });
+});
+
+describe("Startseite im Look: Überarbeitung nach der Abnahme", () => {
+  it("Zähler unter der Schwelle werden nicht gezeigt, die Leiste erst ab zwei Zählern, am Ende statt zwischen Überschrift und Schritten", () => {
+    const s = lesen("src/components/look/LookSchritte.tsx");
+    expect(s).toContain("export const ZAHL_SCHWELLE = 10;");
+    expect(s).toContain(".filter(([n]) => n >= ZAHL_SCHWELLE)");
+    expect(s).toContain("zahlen.length >= 2");
+    expect(s.indexOf('data-testid="platform-stats"')).toBeGreaterThan(s.indexOf("<ol "));
+  });
+  it("K.-o.-System bricht nicht mitten im Wort", async () => {
+    const { ohneUmbruch } = await import("@/components/look/text");
+    expect(ohneUmbruch("Mehrere Teams, K.-o.-System, ein Sieger.")).toBe("Mehrere Teams, K.-\u2060o.-\u2060System, ein Sieger.");
+    expect(ohneUmbruch("ohne Treffer")).toBe("ohne Treffer");
+  });
+  it("Ladezustand im Look (Karten, Suspense) und Leerzustand der offenen Lobbys als Karte mit Knopf", () => {
+    const s = lesen("src/app/StartLook.tsx");
+    expect(s).toContain("<Suspense fallback={<Laden");
+    expect(s).toContain('data-testid="home-no-requests"');
+    expect(s).toMatch(/eintraege\.length === 0/);
+  });
+  it("Spielarten als Sammelkarten: Eselsohr und orange Rand bei Hover und Fokus", () => {
+    const css = lesen("src/components/look/look.css");
+    expect(css).toMatch(/\.lk-spielart::after/);
+    expect(css).toMatch(/\.lk-spielart:focus-within/);
+  });
+  it("Kopf ab 900 px zweispaltig mit dem Spielfeld aus CSS (aria-hidden, nur Schmuck)", () => {
+    expect(lesen("src/components/look/look.css")).toMatch(/@media \(min-width: 900px\) \{\s*\.lk-hero \{ display: grid;/);
+    expect(lesen("src/components/look/LookHero.tsx")).toContain('className="lk-spielfeld" aria-hidden');
   });
 });

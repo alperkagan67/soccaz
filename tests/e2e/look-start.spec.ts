@@ -46,7 +46,19 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     await expect(page.getByTestId("home-main-action")).toContainText("Jetzt starten");
     await expect(page.getByTestId("start-einladung"), "Weg für Teams, die es schon gibt").toContainText("Einladungslink");
     await expect(page.locator('main img[src*="reel"], main video')).toHaveCount(0);
-    for (const id of ["game-modes", "mode-team", "mode-private", "mode-tournament", "how-it-works", "platform-stats"]) await expect(page.getByTestId(id), id).toBeVisible();
+    for (const id of ["game-modes", "mode-team", "mode-private", "mode-tournament", "how-it-works"]) await expect(page.getByTestId(id), id).toBeVisible();
+    // Zähler unter der Schwelle sind ausgeblendet („0 Spiele“ wirbt nicht): jede gezeigte Zahl ist mindestens 10
+    for (const wert of await page.locator("[data-testid=platform-stats] .lk-zahlen-wert").allInnerTexts()) expect(Number(wert), "gezeigter Zähler").toBeGreaterThanOrEqual(10);
+    // Kopf ab 900 px zweispaltig mit dem Spielfeld, darunter nur der Text; keine Logo-Kachel im Kopf
+    const feld = page.locator(".lk-spielfeld");
+    if (breite >= 900) {
+      await expect(feld).toBeVisible();
+      const [t, f] = await Promise.all([page.locator(".lk-hero-spalte").boundingBox(), feld.boundingBox()]);
+      expect(f!.x, "Spielfeld rechts neben dem Text").toBeGreaterThan(t!.x + t!.width - 1);
+    } else {
+      await expect(feld).toBeHidden();
+    }
+    await expect(page.locator(".lk-hero img")).toHaveCount(0);
     // Tippflächen mindestens 44 px
     const klein = await page.locator("main .lk-btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 43.5 || r.width < 43.5).length);
     expect(klein, "Knöpfe unter 44 px").toBe(0);
