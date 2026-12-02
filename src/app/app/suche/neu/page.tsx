@@ -22,7 +22,7 @@ export default async function NewRequestPage({ searchParams }: PageProps<"/app/s
       <p className="text-sm text-muted">Du legst Zeit und Dauer fest, jedes Team kann die Suche in den offenen Lobbys annehmen. Lieber flexibel? Dann nutze das <Link href="/matchmaking" className="text-accent-fg underline">Matchmaking</Link>.</p>
       {teams.length === 0 ? (
         <div className="card space-y-3">
-          <p className="text-muted">Du brauchst ein Team, bei dem du Team-Admin bist.</p>
+          <p className="text-muted">Du brauchst ein Team, bei dem du Captain bist.</p>
           <Link href="/app/teams/neu" className="btn btn-primary w-full">Team gründen</Link>
         </div>
       ) : (

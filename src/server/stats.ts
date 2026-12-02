@@ -157,7 +157,7 @@ export async function markNoShow(actorId: string, matchId: string, userId: strin
     if (!part || !part.teamId) throw new DomainError("Dieser Spieler stand nicht auf der Liste.");
     const [actor] = await tx.select({ role: users.role }).from(users).where(eq(users.id, actorId));
     const isAdminOfTeam = await tx.execute(sql`select 1 from team_members where team_id = ${part.teamId} and user_id = ${actorId} and role = 'admin'`);
-    if (actor?.role !== "admin" && isAdminOfTeam.rows.length === 0) throw new DomainError("Nur Team-Admins können das markieren.");
+    if (actor?.role !== "admin" && isAdminOfTeam.rows.length === 0) throw new DomainError("Nur Captains können das markieren.");
     if (actorId === userId) throw new DomainError("Du kannst dich nicht selbst als nicht erschienen markieren.");
     if (part.noShow === value) return;
 

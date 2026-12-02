@@ -51,7 +51,7 @@ export default async function ProEventPage({ params }: PageProps<"/profitag/[id]
         <Link href={`/anmelden?next=${encodeURIComponent(`/profitag/${event.id}`)}`} className="btn btn-primary w-full">Anmelden und bewerben</Link>
       )}
       {open && user && eligible.length > 0 && <ApplyForm action={applyProEventAction.bind(null, event.id)} teams={eligible.map((t) => ({ id: t.id, name: t.name }))} />}
-      {open && user && mine.length === 0 && <p className="card text-sm text-muted">Nur Team-Admins können sich bewerben.</p>}
+      {open && user && mine.length === 0 && <p className="card text-sm text-muted">Nur Captains können sich bewerben.</p>}
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Bewerbungen ({applicants.length})</h2>

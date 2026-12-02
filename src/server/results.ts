@@ -298,7 +298,7 @@ type AdminCtx = { platformAdmin: boolean; side: "home" | "away" | null; organize
 /** Ein Ereignis in der Transaktion des Aufrufers erfassen (recordEvent und submitScore: Tore und Ergebnis in EINER Transaktion). */
 async function recordEventIn(tx: Tx, userId: string, matchId: string, match: MatchRow, ctx: AdminCtx, input: EventInput) {
   {
-    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Team-Admins und der Veranstalter können Ereignisse erfassen.");
+    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Captains und der Veranstalter können Ereignisse erfassen.");
     if (!isReferee(ctx, match)) requireStarted(match);
     if (input.teamId !== match.homeTeamId && input.teamId !== match.awayTeamId) throw new DomainError("Ungültiges Team.");
     const [pending] = await tx.select({ matchId: matchResults.matchId }).from(matchResults).where(eq(matchResults.matchId, matchId));
@@ -328,7 +328,7 @@ export function recordEvent(userId: string, matchId: string, input: EventInput) 
 
 export function undoLastEvent(userId: string, matchId: string) {
   return mutateMatch(userId, matchId, PLAYING, async (tx, match, ctx) => {
-    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Team-Admins und der Veranstalter können Ereignisse zurücknehmen.");
+    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Captains und der Veranstalter können Ereignisse zurücknehmen.");
     const [pending] = await tx.select({ matchId: matchResults.matchId }).from(matchResults).where(eq(matchResults.matchId, matchId));
     if (pending) throw new DomainError("Das Endergebnis ist schon gemeldet.");
     const [last] = await tx.select().from(matchEvents).where(eq(matchEvents.matchId, matchId)).orderBy(desc(matchEvents.createdAt)).limit(1);
@@ -360,7 +360,7 @@ async function finishMatch(tx: Tx, match: MatchRow, actorId: string | null) {
 /** Das Ergebnis in der Transaktion des Aufrufers melden bzw. (Veranstalter/Admin) endgueltig eintragen. */
 async function submitResultIn(tx: Tx, userId: string, matchId: string, match: MatchRow, ctx: AdminCtx, homeScore: number, awayScore: number) {
   {
-    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Team-Admins können das Ergebnis melden.");
+    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Captains können das Ergebnis melden.");
     if (!isReferee(ctx, match)) requireStarted(match);
     const [existing] = await tx.select().from(matchResults).where(eq(matchResults.matchId, matchId));
 

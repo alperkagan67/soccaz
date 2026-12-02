@@ -53,7 +53,7 @@ export function LookHero({ signedIn, nurTurnier, t }: { signedIn: boolean; nurTu
             </Link>
           )}
         </div>
-        <p className="lk-hero-hinweis" data-testid="start-einladung">Dein Team gibt es schon? Öffne den Einladungslink, den dir dein Team-Admin geschickt hat.</p>
+        <p className="lk-hero-hinweis" data-testid="start-einladung">Dein Team gibt es schon? Öffne den Einladungslink, den dir dein Captain geschickt hat.</p>
       </div>
       <Spielfeld />
     </section>
