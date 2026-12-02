@@ -198,9 +198,9 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     for (const t of ["dabei seit", "Gelbe Karten", "Siegesserie", "Spieler des Spiels", "Elo-Verlauf", "Mein geheimer Steckbrief", "Blitzer", "Kommende Spiele", "Halle Geheim", " · 2 Tore", "× Gelb", "× Rot"]) expect(m, t).toContain(t);
   });
 
-  it("die Wahl-Texte nennen genau diese Sicht (eine Quelle: GAST_SICHT_TEXT in allen drei Stellen)", async () => {
+  it("die Wahl-Texte nennen genau diese Sicht (eine Quelle: GAST_SICHT_TEXT in Einstellungen und Hinweis, im Willkommen kommt sie mit Paket 4c)", async () => {
     const { GAST_SICHT_TEXT } = await import("@/lib/profil-gast");
     expect(GAST_SICHT_TEXT).toBe("Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse");
-    for (const f of ["src/app/app/einstellungen/ProfileForm.tsx", "src/app/spieler/[id]/GastProfilHinweis.tsx", "src/app/willkommen/GastProfilGruppe.tsx"]) expect(read(f), f).toContain("{GAST_SICHT_TEXT}");
+    for (const f of ["src/app/app/einstellungen/ProfileForm.tsx", "src/app/spieler/[id]/GastProfilHinweis.tsx"]) expect(read(f), f).toContain("{GAST_SICHT_TEXT}"); // der Willkommen-Schritt (w1, Paket 4c) nimmt dieselbe Konstante
   });
 });
