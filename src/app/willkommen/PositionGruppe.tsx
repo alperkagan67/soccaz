@@ -17,7 +17,7 @@ export function PositionGruppe({ p }: { p: SchrittProps }) {
   const fehler = p.fehler.position;
   const fehlerId = "field-position-error";
   return (
-    <fieldset className="ak-pos-gruppe" data-field="position" aria-required="true" aria-invalid={fehler ? true : undefined} aria-describedby={fehler ? fehlerId : undefined}>
+    <fieldset role="radiogroup" className="ak-pos-gruppe" data-field="position" aria-required="true" aria-invalid={fehler ? true : undefined} aria-describedby={fehler ? fehlerId : undefined}>
       <legend className="label">
         Position <span>Pflichtfeld</span>
       </legend>

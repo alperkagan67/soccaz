@@ -230,7 +230,7 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await expect(stadt).toHaveAttribute("aria-invalid", "true");
   // Kein Freitext: eine Eingabe ohne Treffer ergibt keinen Wert und den Hinweis, Esc schließt die Liste
   await stadt.fill("Atlantis");
-  await expect(form.getByText("Keine Stadt gefunden")).toBeVisible();
+  await expect(form.locator(".ak-combo-leer")).toBeVisible(); // sichtbarer Hinweis; derselbe Satz steht zusätzlich für Screenreader im Status
   await stadt.press("Escape");
   await expect(form.getByRole("listbox")).toHaveCount(0);
   await stadt.blur();
@@ -251,8 +251,9 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await clickReady(stadt);
   await expect(form.getByRole("option")).toHaveCount(15);
   await bild(page, "willkommen-stadt-liste", 390);
-  const vorher = await klickzahl(page);
+  const vorOption = await klickzahl(page);
   await clickReady(page.getByRole("option", { name: "Gelsenkirchen", exact: true }));
+  const nachOption = await klickzahl(page); // der Eintrag: 1 Klick
   await expect(stadt).toHaveValue("Gelsenkirchen");
   await clickReady(weiter);
   await expect(form).toHaveAttribute("data-schritt", "2");
@@ -264,11 +265,12 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await clickReady(weiter);
   await expect(page.getByTestId("error-position")).toBeVisible();
   await bild(page, "willkommen-position-fehler", 390);
+  const vorRadio = await klickzahl(page);
   await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
   await expect(form.getByRole("radio", { name: "Sturm", exact: true })).toBeChecked();
-  const nachher = await klickzahl(page);
+  const nachRadio = await klickzahl(page); // der Knopf: 1 Klick
   // Stadt (Feld ist schon offen: 1 Klick auf den Eintrag) + Position (1 Klick); das Öffnen des Feldes davor ist der dritte: zusammen höchstens 3
-  expect(nachher - vorher + 1, "Klicks für Position + Stadt (Feld öffnen, Eintrag, Knopf)").toBeLessThanOrEqual(3);
+  expect(1 + (nachOption - vorOption) + (nachRadio - vorRadio), "Klicks für Stadt (Feld öffnen, Eintrag) und Position (Knopf)").toBeLessThanOrEqual(3);
   await axeMelden(page, test.info(), "look-neuling-willkommen-position-390");
   await bild(page, "willkommen-position-gewaehlt", 390);
   // Tastatur: Pfeile wechseln die Auswahl innerhalb der Gruppe
