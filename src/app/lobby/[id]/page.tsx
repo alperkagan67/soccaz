@@ -150,14 +150,14 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         ? teamIds.map((id) => {
             const bans = veto.halls.filter((h) => h.bannedByTeam === id).sort((a, b) => (a.banOrder ?? 0) - (b.banOrder ?? 0));
             const turn = veto.status === "running" && veto.turnTeamId === id;
-            return { teamId: id, teamName: teamLabel(id), done: !turn && veto.status === "done", active: turn, text: turn ? `Captain ist dran${bans.length ? `, gebannt: ${bans.map((b) => b.name).join(", ")}` : ""}` : bans.length ? `Gebannt: ${bans.map((b) => b.name).join(", ")}` : "Noch keine Halle gebannt" };
+            return { teamId: id, teamName: teamLabel(id), done: !turn && veto.status === "done", active: turn, text: turn ? `Captain ist dran${bans.length ? `, gestrichen: ${bans.map((b) => b.name).join(", ")}` : ""}` : bans.length ? `Gestrichen: ${bans.map((b) => b.name).join(", ")}` : "Noch keine Halle gestrichen" };
           })
         : step === 2
           ? teamIds.map((id) => ({ teamId: id, teamName: teamLabel(id), done: true, text: "Uhrzeit bestätigt, wartet auf die Hallen" }))
           : step === 3 || step === 4
             ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome }, { id: match.awayId, name: match.awayName, ready: counts.readyAway }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= MIN_READY_PER_TEAM, text: `${t.ready} von ${MIN_READY_PER_TEAM} Spielern bereit` }))
             : [];
-  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains bannen abwechselnd Hallen.") : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
+  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen.") : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
   const slots = scheduling ? windowSlots(scheduling.windows, match.durationMin, new Date()).map((d) => ({ value: toBerlinInputValue(d), label: `${formatTime(d)} Uhr` })) : [];
   const dayText = scheduling && scheduling.windows.length ? scheduling.windows.map((w) => new Date(w.from).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit" })).filter((d, i, a) => a.indexOf(d) === i).join(" oder ") : null;
   const myAdminTeam = [match.homeId, match.awayId].find((id) => v.adminOf.includes(id)) ?? null;
@@ -246,13 +246,18 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           <p className="text-sm text-muted" data-testid="game-number">{isPrivate ? "Privatspiel" : "Spiel"} #{match.number} · {isPrivate ? "nicht öffentlich, nur per Einladungslink" : "Lobby"}</p>
           <LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />
         </div>
+        {/* Begriffsverzeichnis 7.1: Kurzsatz einmal am Ort der ersten Begegnung, einklappbar */}
+        <details className="text-sm text-muted" data-testid="lobby-erklaerung">
+          <summary className="inline-flex min-h-11 cursor-pointer items-center underline">Was ist das?</summary>
+          <p className="pb-2">Die Lobby ist die Seite eures Spiels: Hier klärt ihr Uhrzeit und Halle und meldet euch bereit.</p>
+        </details>
         <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-bold sm:text-3xl" aria-label={`${match.homeName} gegen ${match.awayName}`}>
           <span>{match.homeName}</span>
           <span className="rounded-md bg-accent px-2 py-0.5 font-heading text-lg font-extrabold text-accent-ink" aria-hidden>VS.</span>
           <span>{match.awayName}</span>
         </h1>
         <p className="text-muted">
-          {scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallen-Veto läuft" : ""}`}
+          {scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}
           {active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}
         </p>
         <p className={`text-sm font-semibold ${status.tone}`} data-testid="match-status">{status.label}</p>
@@ -403,7 +408,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p className="card text-muted">Spielort noch nicht festgelegt. Die Team-Admins legen den Ort fest.</p>)}
+      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p className="card text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">

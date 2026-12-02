@@ -69,7 +69,7 @@ function TeamColumn({ team, players, ready, free, loggedIn, paymentsOn }: { team
 
 function MatchCard({ m, mine, shareBase, loggedIn, paymentsOn }: { m: BoardMatch; mine: Mine[]; shareBase: string; loggedIn: boolean; paymentsOn: boolean }) {
   const targetAdmin = m.challengePending && mine.some((t) => t.id === m.away.id);
-  const status = m.challengePending ? "Herausforderung: wartet auf Annahme" : m.vetoRunning ? "Hallen-Veto läuft" : m.schedulingOpen ? "Termin wird gewählt" : m.confirmed ? "Bestätigt" : "Wartet auf Spieler";
+  const status = m.challengePending ? "Herausforderung: wartet auf Annahme" : m.vetoRunning ? "Hallenwahl läuft" : m.schedulingOpen ? "Termin wird gewählt" : m.confirmed ? "Bestätigt" : "Wartet auf Spieler";
   const tone = m.confirmed ? "text-accent-fg" : "text-ink";
   const url = `${shareBase}/lobby/${m.id}`;
   return (

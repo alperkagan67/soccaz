@@ -5,10 +5,15 @@
 // (weder im Browser-Entwurf noch in der Datenbank) und steht auch nicht im Klartext in der Zusammenfassung. Die Schritte stehen außerhalb der Komponente (stabile Identität).
 import type { ReactNode } from "react";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
+import { DateParts } from "@/components/ui/DateParts";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
+import { teileAusIso, unterSechzehn } from "@/lib/date-parts";
 import { PLAYER_ONBOARDING_ID, PLAYER_ONBOARDING_STEPS, validatePlayerStep, type PlayerStepId } from "@/lib/player-onboarding";
 import { CITIES, POSITIONS } from "@/lib/validation";
 import type { ActionState } from "@/lib/validation";
+
+/** Fehler am Geburtsdatum bei erkennbar unter 16 (Weiter bleibt im Schritt; die Regel am Server ist unverändert). */
+const UNTER_16_FEHLER = "Socaz ist ab 16. Mit diesem Datum kannst du kein Konto anlegen. Bitte prüfe, ob Tag, Monat und Jahr stimmen.";
 
 const info = (id: PlayerStepId) => PLAYER_ONBOARDING_STEPS.find((s) => s.id === id)!;
 
@@ -94,11 +99,20 @@ export function buildPlayerSteps(): readonly AssistentSchritt[] {
       ...info("alter"),
       titel: "Alter",
       beschreibung: "Socaz ist ab 16.",
-      pruefe: (w) => validatePlayerStep("alter", w),
+      // Erkennbar unter 16: schon im Schritt "Alter" stoppen (klarer Text am Feld statt zwei Schritte später die Ablehnung). Der Server und seine Regel bleiben unverändert (Absicherung beim Abschluss).
+      pruefe: (w) => {
+        const fehler = validatePlayerStep("alter", w);
+        if (Object.keys(fehler).length > 0) return fehler;
+        return unterSechzehn(teileAusIso(w.birthDate ?? "")) ? { birthDate: UNTER_16_FEHLER } : fehler;
+      },
       render: (p) => (
-        <Field name="birthDate" label="Geburtsdatum" required hint="Das Datum wird nur zur Prüfung verwendet und nicht gespeichert. Lädst du die Seite neu, gibst du es noch einmal ein; deine übrigen Angaben bleiben." error={p.fehler.birthDate}>
-          <input type="date" className={FIELD_CONTROL} autoComplete="bday" {...p.feld("birthDate")} />
-        </Field>
+        // Drei Felder (Tag, Monat, Jahr) statt eines nativen Datumsfelds (Backlog 347); nach außen bleibt der Wert "JJJJ-MM-TT", Prüfung und Server unverändert.
+        <DateParts
+          value={p.werte.birthDate ?? ""}
+          onChangeAction={(iso) => p.setze("birthDate", iso)}
+          error={p.fehler.birthDate}
+          hint="Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990. Das Datum wird nur zur Prüfung verwendet und nicht gespeichert. Lädst du die Seite neu, gibst du es noch einmal ein; deine übrigen Angaben bleiben."
+        />
       ),
     },
     {

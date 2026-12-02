@@ -34,9 +34,9 @@ async function setup(browser: import("@playwright/test").Browser, key: string) {
 async function openLobby(page: Page) {
   await page.goto("/matchmaking");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Zeitfenster 1", { exact: true }).fill(futureLocal(3).slice(0, 10));
-  await page.getByLabel("Von", { exact: true }).first().fill("18:00");
-  await page.getByLabel("Bis", { exact: true }).first().fill("21:00");
+  await page.getByLabel(/^Zeitfenster 1/).fill(futureLocal(3).slice(0, 10));
+  await page.getByLabel(/^Von/).first().fill("18:00");
+  await page.getByLabel(/^Bis/).first().fill("21:00");
   await page.getByRole("button", { name: "Lobby aufmachen", exact: true }).click();
   await expect(page).toHaveURL(/\/lobby\/offen\/[0-9a-f-]{36}$/, { timeout: 30_000 });
 }

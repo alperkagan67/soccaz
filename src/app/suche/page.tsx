@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveIndicator } from "@/components/LiveIndicator";
+import { DateField } from "@/components/ui/DateField";
 import { BoardSection } from "@/components/BoardSection";
 import { MyGames } from "@/components/MyGames";
 import { Challenges } from "@/components/Challenges";
@@ -63,10 +64,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
             ))}
           </select>
         </div>
-        <div>
-          <label className="label" htmlFor="date">Datum</label>
-          <input id="date" name="date" type="date" defaultValue={filter.date ?? ""} className="field" />
-        </div>
+        <DateField name="date" label="Datum" value={filter.date ?? ""} />
         <div>
           <label className="label" htmlFor="durationMin">Dauer</label>
           <select id="durationMin" name="durationMin" defaultValue={filter.durationMin ?? ""} className="field">

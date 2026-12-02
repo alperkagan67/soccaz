@@ -16,6 +16,18 @@ const text = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim()
 export const alsSperrzeit = (d: Date): string =>
   `${d.toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr`;
 
+/** Komfort-Taste: die Zeiten von Montag auf Dienstag bis Freitag übernehmen. Der Text sagt vorher, dass vorhandene Zeiten von Dienstag bis Freitag ersetzt werden. */
+export const WERKTAGE_TASTE = "Montagszeiten auf Dienstag bis Freitag übernehmen";
+export const WERKTAGE_HINWEIS = "Ersetzt die Zeiten von Dienstag bis Freitag. Samstag und Sonntag bleiben, wie sie sind.";
+export const werktageUebernommen = (von: string, bis: string, danach: string): string => `Dienstag bis Freitag haben jetzt die Zeiten von Montag (${von} bis ${bis}). ${danach}`;
+
+/** Die Zeiten von Montag, wenn Montag geöffnet ist und Von und Bis zusammen einen gültigen Zeitraum ergeben ("bis 00:00" heißt Mitternacht); sonst null (dann gibt es nichts zu übernehmen). */
+export function montagZeiten(offen: boolean, von: string, bis: string): { von: string; bis: string } | null {
+  if (!offen) return null;
+  const r = parseOeffnungszeiten({ get: (n: string) => (n === "open-1" ? "on" : n === "von-1" ? von : n === "bis-1" ? bis : null) });
+  return r.ok && r.zeiten.length === 1 ? { von, bis } : null;
+}
+
 export const alsUhrzeit = (min: number) => `${String(Math.floor(min / 60) % 24).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
 /** Für die Anzeige: 1440 heißt 24:00 Uhr. */
 export const alsAnzeige = (min: number) => (min >= 1440 ? "24:00" : alsUhrzeit(min));

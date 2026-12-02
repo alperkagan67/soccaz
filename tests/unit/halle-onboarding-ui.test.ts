@@ -68,6 +68,20 @@ describe("Schritt Öffnungszeiten (Pflicht)", () => {
   });
 });
 
+describe("Komfort-Taste im Schritt Öffnungszeiten", () => {
+  it("die Taste steht nur bei geöffnetem Montag mit gültigen Zeiten, mit Hinweis, dass Dienstag bis Freitag ersetzt werden; es gibt einen Status-Bereich für die Rückmeldung", () => {
+    const mit = markup(2, full);
+    expect(mit).toContain('data-testid="werktage-taste"');
+    expect(mit).toContain("Montagszeiten auf Dienstag bis Freitag übernehmen");
+    expect(mit).toContain("Ersetzt die Zeiten von Dienstag bis Freitag");
+    expect(mit).toMatch(/<button[^>]*type="button"[^>]*data-testid="werktage-taste"|<button[^>]*data-testid="werktage-taste"[^>]*type="button"/);
+    expect(mit).toMatch(/role="status"[^>]*data-testid="werktage-meldung"|data-testid="werktage-meldung"[^>]*role="status"/);
+    for (const ohne of [{ ...full, "open-1": "" }, { ...full, "von-1": "" }, { ...full, "bis-1": "16:00" }]) {
+      expect(markup(2, ohne)).not.toContain('data-testid="werktage-taste"');
+    }
+  });
+});
+
 describe("Auflage: Zustimmung und Kontakt gelangen nie in den Entwurf (nichtSpeichern)", () => {
   it("Kontakt und Zustimmung stehen unter nichtSpeichern, und der Entwurf im Browser enthält weder Kontakt noch Zustimmung", () => {
     const nicht = steps.flatMap((s) => [...(s.nichtSpeichern ?? [])]).sort();

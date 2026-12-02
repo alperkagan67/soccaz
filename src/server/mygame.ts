@@ -62,7 +62,7 @@ export async function myCurrent(userId: string): Promise<{ games: MyGame[]; open
           : m.vetoStatus === "halls"
             ? "Die Hallen werden angefragt"
             : m.vetoStatus === "running"
-              ? captain ? "Hallen-Veto läuft: Der Captain bannt" : "Hallen-Veto läuft"
+              ? captain ? "Hallenwahl läuft: Der Captain streicht" : "Hallenwahl läuft"
               : m.status === "confirmed" ? "Spiel ist angesetzt, Halle wird gebucht" : aus ? "Bereit machen" : "Bereit machen und bezahlen"; // Zahlungen AUS: kein Bezahl-Text (Gesamt-Wortscan)
     return { kind: "game", id: m.id, number: m.number, home: m.homeName, away: m.awayName, homeColor: m.homeKind === "team" ? effectiveColorKey(m.homeColor, m.homeSlug) : null, awayColor: m.awayKind === "team" ? effectiveColorKey(m.awayColor, m.awaySlug) : null, startsAt: m.startsAt, timeOpen: m.schedulingOpen, phase, captain, confirmed: m.status === "confirmed" };
   });
