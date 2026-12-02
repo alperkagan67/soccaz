@@ -175,19 +175,19 @@ body[data-look-an] {
 /* Überarbeitung nach der Abnahme: Hero zweispaltig mit Spielfeld, Sammelkarten für die Spielarten, Ladezustand, Leerzustand */
 .lk-hero-spalte { min-width: 0; }
 .lk-spielfeld {
-  display: none; position: relative; width: 100%; max-width: 15rem; aspect-ratio: 7 / 10; justify-self: end;
-  border: 3px solid rgba(207, 224, 214, 0.45); border-radius: 12px;
-  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.06) 0, rgba(0, 0, 0, 0.08) 3rem, rgba(255, 255, 255, 0.06) 6rem), rgba(10, 30, 20, 0.25);
-  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.35), 0 0 40px rgba(255, 214, 160, 0.08);
+  display: none; position: relative; width: 100%; max-width: 19rem; aspect-ratio: 7 / 9; justify-self: end;
+  border: 4px solid rgba(231, 242, 235, 0.8); border-radius: 12px;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.1) 0, rgba(0, 0, 0, 0.06) 3rem, rgba(255, 255, 255, 0.1) 6rem), rgba(40, 95, 62, 0.45);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.25), 0 0 60px rgba(255, 214, 160, 0.14);
 }
-.lk-spielfeld::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 3px; margin-top: -1.5px; background: rgba(207, 224, 214, 0.45); }
-.lk-spielfeld::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 3px solid rgba(207, 224, 214, 0.45); border-radius: 50%; }
-.lk-strafraum { position: absolute; left: 20%; right: 20%; height: 20%; border: 3px solid rgba(207, 224, 214, 0.45); }
-.lk-oben { top: -3px; border-top: 0; }
-.lk-unten { bottom: -3px; border-bottom: 0; }
+.lk-spielfeld::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: rgba(231, 242, 235, 0.8); }
+.lk-spielfeld::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid rgba(231, 242, 235, 0.8); border-radius: 50%; }
+.lk-strafraum { position: absolute; left: 20%; right: 20%; height: 20%; border: 4px solid rgba(231, 242, 235, 0.8); }
+.lk-oben { top: -4px; border-top: 0; }
+.lk-unten { bottom: -4px; border-bottom: 0; }
 .lk-ball { position: absolute; left: 50%; top: 50%; width: 0.9rem; height: 0.9rem; transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent); box-shadow: 0 0 22px 6px rgba(255, 106, 31, 0.6); }
 @media (min-width: 900px) {
-  .lk-hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr); align-items: center; gap: 2rem; }
+  .lk-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: center; gap: 2rem; }
   .lk-spielfeld { display: block; }
 }
 
@@ -202,3 +202,16 @@ body[data-look-an] {
 .lk-laden-karte { min-height: 5rem; opacity: 0.6; }
 .lk-laden-hoch { min-height: 9rem; }
 .lk-leer { border-style: dashed; }
+
+/* Rest der Abnahme: Wasserzeichen auf den Sammelkarten, Textlink im Kopf, Zeitleiste statt Kreisen, schlichte Gebühr */
+.lk-spielart { isolation: isolate; }
+.lk-wasserzeichen { position: absolute; right: 0.75rem; bottom: -0.75rem; z-index: -1; font-size: 7.5rem; font-weight: 800; line-height: 1; color: rgba(255, 255, 255, 0.07); pointer-events: none; user-select: none; }
+.lk-textlink { display: inline-flex; min-height: 2.75rem; align-items: center; padding: 0 0.25rem; color: var(--accent-text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
+.lk-zeitleiste { display: grid; gap: 0; }
+.lk-etappe { position: relative; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.75rem; padding-bottom: 1.25rem; }
+.lk-etappe:last-child { padding-bottom: 0; }
+.lk-etappe::before { content: ""; position: absolute; left: 1.625rem; top: 3.25rem; bottom: 0.25rem; width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), rgba(255, 106, 31, 0.15)); }
+.lk-etappe:last-child::before { display: none; }
+.lk-ziffer { display: block; font-size: 3.5rem; font-weight: 800; line-height: 1; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.lk-etappe-text { padding-top: 0.25rem; }
+.lk-gebuehr { padding-left: 1rem; border-left: 3px solid var(--accent); }

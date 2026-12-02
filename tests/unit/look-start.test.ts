@@ -133,3 +133,31 @@ describe("Startseite im Look: Überarbeitung nach der Abnahme", () => {
     expect(lesen("src/components/look/LookHero.tsx")).toContain('className="lk-spielfeld" aria-hidden');
   });
 });
+
+describe("Startseite im Look: Rest der Abnahme", () => {
+  // Hinweiszeile und Text im Kopf liegen auf dem Rasenverlauf: heller Punkt = hellster Verlaufston (#1f4130) mit dem Mähstreifen (5 % Weiß)
+  const lum = (hex: string) => {
+    const k = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
+  };
+  const mischen = (hex: string, anteilWeiss: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - anteilWeiss) + 255 * anteilWeiss).toString(16).padStart(2, "0")).join("");
+  const kontrast = (a: string, b: string) => {
+    const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+    return (x + 0.05) / (y + 0.05);
+  };
+  it("gedämpfte Schrift (Hinweiszeile) auf dem hellsten Ton des Kopfes ab 4,5:1, Tinte ab 7:1", () => {
+    const hell = mischen("#1f4130", 0.05);
+    expect(kontrast("#a3b5ab", hell), "muted auf Kopf").toBeGreaterThanOrEqual(4.5);
+    expect(kontrast("#eef4f0", hell), "Tinte auf Kopf").toBeGreaterThanOrEqual(7);
+    expect(lesen("src/components/look/look.css")).toContain("#1f4130 0%");
+  });
+  it("Sammelkarten mit Wasserzeichen (2, 5:5, 8), Kopf mit Textlink statt drittem Knopf (angemeldet), Zeitleiste mit Großziffern", () => {
+    const sp = lesen("src/components/look/LookSpielarten.tsx");
+    for (const z of ['zeichen="2"', 'zeichen="5:5"', 'zeichen="8"']) expect(sp).toContain(z);
+    expect(lesen("src/components/look/LookHero.tsx")).toContain('signedIn ? "lk-textlink" : "lk-btn lk-btn-leise"');
+    const sch = lesen("src/components/look/LookSchritte.tsx");
+    expect(sch).toContain("lk-zeitleiste");
+    expect(sch).toContain("lk-ziffer");
+    expect(sch).not.toContain("lk-zahl\"");
+  });
+});

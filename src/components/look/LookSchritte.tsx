@@ -31,18 +31,18 @@ export async function LookSchritte({ nurTurnier = false }: { nurTurnier?: boolea
         <h2 id="how-h" className="lk-abschnitt">{t("how.title")}</h2>
         <p className="lk-text">{ohneUmbruch(t(nurTurnier ? "how.t.lead" : aus ? "how.leadAus" : "how.lead"))}</p>
       </div>
-      <ol className="lk-raster lk-raster-2 lk-liste">
+      <ol className="lk-zeitleiste lk-liste">
         {(nurTurnier ? TURNIER_STEPS : STEPS).map((s, i) => (
-          <li key={s} className="lk-karte lk-schritt">
-            <span className="lk-zahl" aria-hidden>{i + 1}</span>
-            <span>
+          <li key={s} className="lk-etappe">
+            <span className="lk-ziffer lk-anzeige" aria-hidden>{i + 1}</span>
+            <span className="lk-etappe-text">
               <span className="lk-titel lk-block">{t(`how.${s}.title` as const)}</span>
               <span className="lk-text lk-block">{ohneUmbruch(t(`how.${s}.text` as const))}</span>
             </span>
           </li>
         ))}
       </ol>
-      <div className="lk-karte space-y-1">
+      <div className="lk-gebuehr space-y-1">
         <h3 className="lk-titel">{t(aus ? "how.fee.title" : "how.price.title")}</h3>
         <p className="lk-text">{ohneUmbruch(aus ? t("how.fee.text") : nurTurnier ? t("how.t.price.text") : t("how.price.text", { price60: price ? formatEuro(price.priceCents) : "–" }))}</p>
         <Link href="/hilfe" className="lk-text lk-link">{t("how.more")}</Link>

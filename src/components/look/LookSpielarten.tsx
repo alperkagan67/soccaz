@@ -26,10 +26,11 @@ const IconPokal = () => (
 );
 
 /** Spielart als Sammelkarte: Eselsohr, Symbol in Orange, orange Rand und Leuchten bei Hover und Fokus. */
-function Spielart({ testId, bild, titel, text, children }: { testId: string; bild: ReactNode; titel: string; text: string; children: ReactNode }) {
+function Spielart({ testId, bild, zeichen, titel, text, children }: { testId: string; bild: ReactNode; zeichen: string; titel: string; text: string; children: ReactNode }) {
   return (
     <div className="lk-karte lk-spielart space-y-3" data-testid={testId}>
       <span className="lk-spielart-bild" aria-hidden>{bild}</span>
+      <span className="lk-wasserzeichen lk-anzeige" aria-hidden>{zeichen}</span>
       <h3 className="lk-titel">{titel}</h3>
       <p className="lk-text">{ohneUmbruch(text)}</p>
       <div className="lk-reihe">{children}</div>
@@ -56,15 +57,15 @@ export function LookSpielarten({ signedIn, aus, nurTurnier = false, t }: { signe
       <div className={nurTurnier ? "lk-raster" : "lk-raster lk-raster-3"}>
         {!nurTurnier && (
           <>
-            <Spielart testId="mode-team" bild={<IconTeam />} titel="Teamspiel" text="Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.">
+            <Spielart testId="mode-team" bild={<IconTeam />} zeichen="2" titel="Teamspiel" text="Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.">
               <Link href="/matchmaking" className="lk-btn lk-btn-leise lk-btn-klein">Lobby aufmachen</Link>
             </Spielart>
-            <Spielart testId="mode-private" bild={<IconPrivat />} titel="Privatspiel" text="Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Du teilst die Spieler in zwei Teams ein.">
+            <Spielart testId="mode-private" bild={<IconPrivat />} zeichen="5:5" titel="Privatspiel" text="Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Du teilst die Spieler in zwei Teams ein.">
               <Link href={signedIn ? "/app/privatspiel/neu" : "/anmelden?next=/app/privatspiel/neu"} className="lk-btn lk-btn-leise lk-btn-klein">Privatspiel anlegen</Link>
             </Spielart>
           </>
         )}
-        <Spielart testId="mode-tournament" bild={<IconPokal />} titel={turnier.title} text={turnier.text}>
+        <Spielart testId="mode-tournament" bild={<IconPokal />} zeichen="8" titel={turnier.title} text={turnier.text}>
           <Link href="/turniere" className="lk-btn lk-btn-leise lk-btn-klein">{turnier.view}</Link>
           <Link href={signedIn ? "/app/turniere/neu" : "/anmelden?next=/app/turniere/neu"} className="lk-btn lk-btn-leise lk-btn-klein">{turnier.host}</Link>
         </Spielart>

@@ -32,7 +32,7 @@ export function LookHero({ signedIn, nurTurnier, t }: { signedIn: boolean; nurTu
             </Link>
           )}
           {!nurTurnier && (
-            <Link href="/suche" className="lk-btn lk-btn-leise">
+            <Link href="/suche" className={signedIn ? "lk-textlink" : "lk-btn lk-btn-leise"}>
               {t("home.viewRequests")}
             </Link>
           )}
