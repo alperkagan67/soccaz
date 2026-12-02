@@ -104,6 +104,7 @@ for (const [teamBreite, teamHoehe] of [[390, 844], [1440, 900]] as const) test(`
   expect(await page.locator("main").getByRole("link", { name: "Spiel suchen" }).count(), "Spiel suchen höchstens einmal im Hauptbereich (Stand-Karte ODER Leerkarte)").toBeLessThanOrEqual(1);
   expect(await zuKlein(page), "Bedienflächen unter 44 x 44 px").toEqual([]);
   // das Ende der Seite liegt nach dem Scrollen nicht hinter der festen unteren Navigation
+  await expect(page.locator(".lk-fuss-sprache button").last(), "Fußzeile ist geladen (Streaming), bevor nach unten gescrollt wird").toBeVisible({ timeout: 30_000 });
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
   const verdeckt = await page.locator(".lk-fuss-sprache button").last().evaluate((el) => {
     const r = el.getBoundingClientRect();
