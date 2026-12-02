@@ -501,5 +501,5 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   .ak-zaehler:has(.ak-gross) .ak-zaehler-wert { order: -1; flex: 1 0 100%; padding-top: 0.25rem; }
 }
 .ak-feld[data-fehler="true"], .ak-fehler, .ak-gruppe[data-fehler="true"], .ak-zaehler[data-fehler-fokus] { scroll-margin-bottom: 9rem; scroll-margin-top: 6rem; }
-.ak-wisch { margin-top: 0; }
+.ak-wisch { margin-top: 0; margin-bottom: 0.5rem; }
 @media (min-width: 900px) { .ak-wisch { display: none; } }
