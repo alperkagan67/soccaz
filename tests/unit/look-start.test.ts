@@ -197,13 +197,16 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
   });
   it("Spielarten: Marke mit Wort neben dem Symbol, Turnier breiter, Privatspiel versetzt; kein erfundener Zahlenwert (nur die Teamzahlen des Assistenten 4 bis 16)", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
-    for (const m of ['marke="2 Teams"', 'marke="Freunde"', 'marke="4 bis 16 Teams"', "lk-spielart-breit", "lk-spielart-versetzt"]) expect(sp, m).toContain(m);
-    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1fr 1\.35fr;/);
+    for (const m of ['marke="2 Teams"', 'marke="Freunde"', 'marke="4 bis 16 Teams"', "lk-spielart-breit"]) expect(sp, m).toContain(m);
+    expect(sp).not.toContain("lk-spielart-versetzt"); // kein Versatz ohne Grund: gemeinsamer Boden
+    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1fr 1\.35fr; \}/);
+    expect(css).toMatch(/\.lk-spielart \.lk-reihe \{ margin-top: auto;/); // Wege unten bündig, Karten gleich hoch
+    expect(css).toMatch(/\.lk-wasserzeichen \{[^}]*rgba\(255, 255, 255, 0\.06\)/); // nicht aufdringlich hinter dem Fließtext
   });
   it("Hauptknopf plus Textlinks als EIN Muster für Gast und angemeldet; Spielfeld ragt über die Kartenkante", () => {
     const hero = lesen("src/components/look/LookHero.tsx");
     expect(hero).not.toMatch(/lk-btn-leise/);
     expect(hero.match(/lk-textlink"/g)?.length).toBe(2);
-    expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: -3\.5rem;/);
+    expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: 1\.75rem;/); // liegt ganz in der Karte, Strafraum und Tor werden nicht abgeschnitten
   });
 });

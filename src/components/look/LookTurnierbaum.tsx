@@ -66,6 +66,7 @@ export function LookTurnierbaum() {
             </g>
           </g>
         </svg>
+        <div className="lk-baum-text">
         <ol className="lk-weg lk-liste" aria-label="Der Weg zum Pokal">
           {["Viertelfinale", "Halbfinale", "Finale", "Pokal"].map((runde, i) => (
             <li key={runde} className={i === 3 ? "lk-weg-schritt lk-weg-pokal" : "lk-weg-schritt"}>
@@ -78,6 +79,7 @@ export function LookTurnierbaum() {
           <span className="lk-baum-zahlen">8 Teams, 3 Runden, 7 Spiele.</span>
           <Link href="/turniere" className="lk-textlink">Turniere ansehen</Link>
         </p>
+        </div>
       </div>
     </section>
   );

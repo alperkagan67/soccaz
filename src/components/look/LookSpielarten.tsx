@@ -28,7 +28,7 @@ const IconPokal = () => (
 /** Spielart als Sammelkarte: Eselsohr, Symbol in Orange, orange Rand und Leuchten bei Hover und Fokus. */
 function Spielart({ testId, bild, zeichen, marke, titel, text, children, klasse = "" }: { testId: string; bild: ReactNode; zeichen: string; marke: string; titel: string; text: string; children: ReactNode; klasse?: string }) {
   return (
-    <div className={`lk-karte lk-spielart space-y-3 ${klasse}`} data-testid={testId}>
+    <div className={`lk-karte lk-spielart ${klasse}`} data-testid={testId}>
       <div className="lk-spielart-kopf">
         <span className="lk-spielart-bild" aria-hidden>{bild}</span>
         <span className="lk-marke">{marke}</span>
@@ -63,7 +63,7 @@ export function LookSpielarten({ signedIn, aus, nurTurnier = false, t }: { signe
             <Spielart testId="mode-team" bild={<IconTeam />} zeichen="2" marke="2 Teams" titel="Teamspiel" text="Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.">
               <Link href="/matchmaking" className="lk-btn lk-btn-leise lk-btn-klein">Lobby aufmachen</Link>
             </Spielart>
-            <Spielart testId="mode-private" bild={<IconPrivat />} zeichen="VS" marke="Freunde" klasse="lk-spielart-versetzt" titel="Privatspiel" text="Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Du teilst die Spieler in zwei Teams ein.">
+            <Spielart testId="mode-private" bild={<IconPrivat />} zeichen="VS" marke="Freunde" titel="Privatspiel" text="Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Du teilst die Spieler in zwei Teams ein.">
               <Link href={signedIn ? "/app/privatspiel/neu" : "/anmelden?next=/app/privatspiel/neu"} className="lk-btn lk-btn-leise lk-btn-klein">Privatspiel anlegen</Link>
             </Spielart>
           </>
