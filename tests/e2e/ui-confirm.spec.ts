@@ -42,6 +42,28 @@ test.describe("ConfirmDialog: Tastatur und Fokus", () => {
     expect(await activeText(page)).toBe("Abbrechen");
   });
 
+  test("Freitextfeld: Escape und Abbrechen lassen den Grund stehen, nach einem Erfolg ist das Feld beim nächsten Öffnen leer", async ({ page }) => {
+    await open(page);
+    const btn = trigger(page, "Antrag ablehnen");
+    const dlg = dialogOf(page, "Antrag ablehnen?");
+    const feld = dlg.getByLabel("Grund der Ablehnung");
+    await clickReady(btn);
+    await feld.fill("Halle zu klein");
+    await page.keyboard.press("Escape");
+    await expect(dlg).toBeHidden();
+    await clickReady(btn);
+    await expect(feld).toHaveValue("Halle zu klein"); // Escape löscht die Eingabe nicht
+    await clickReady(dlg.getByRole("button", { name: "Abbrechen" }));
+    await expect(dlg).toBeHidden();
+    await clickReady(btn);
+    await expect(feld).toHaveValue("Halle zu klein"); // Abbrechen auch nicht
+    await clickReady(dlg.getByRole("button", { name: "Antrag ablehnen", exact: true })); // bestätigen
+    await expect(page.getByTestId("confirm-result")).toContainText("Grund: Halle zu klein");
+    await expect(dlg).toBeHidden();
+    await clickReady(btn);
+    await expect(feld).toHaveValue(""); // nach dem Erfolg beginnt der nächste Dialog leer
+  });
+
   test("Escape schließt, der Fokus kehrt zum öffnenden Knopf zurück, nichts wurde bestätigt", async ({ page }) => {
     await open(page);
     const btn = trigger(page, "Spieler entfernen");

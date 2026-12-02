@@ -158,6 +158,15 @@ describe("ConfirmDialog mit Textfeld (field, Hallen-Anfragen)", () => {
     expect(d).not.toContain("confirm-field");
   });
 
+  // Quelltext-Wächter, KEIN Verhaltenstest (vitest läuft hier ohne DOM): das Verhalten belegt der Browsertest ui-confirm.spec.ts ("Freitextfeld: Escape und Abbrechen lassen den Grund stehen ...").
+  it("Freitextfeld: geleert wird nur in confirm() nach einem Erfolg, nie beim Öffnen (Quelltext-Wächter)", () => {
+    const src = readFileSync(path.join(process.cwd(), "src/components/ui/ConfirmDialog.tsx"), "utf8");
+    const open = src.slice(src.indexOf("function open("), src.indexOf("function close("));
+    const confirm = src.slice(src.indexOf("async function confirm("), src.indexOf("// Fokus-Falle"));
+    expect(open).not.toContain('setValue("")'); // das Öffnen leert das Feld nicht
+    expect(confirm).toMatch(/else \{\s*setValue\(""\);[^\n]*\n\s*succeeded\.current = true/); // nur im Erfolgszweig
+  });
+
   it("danger mit Feld bleibt ein Gefahrendialog (Rahmen, Symbol, Bestätigung als danger)", () => {
     const d = dialog(html({ field, danger: true }));
     expect(d).toContain("border-2 border-danger");

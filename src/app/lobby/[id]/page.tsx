@@ -18,7 +18,7 @@ import { fakeCardAllowed } from "@/server/payments/mode";
 import { getCoverView } from "@/server/payments/cover-view";
 import { MIN_CHARGE_CENTS } from "@/server/payments/charge-run";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
-import { cardModeActive } from "@/server/wallet";
+import { cardModeActive, hasChargeRows } from "@/server/wallet";
 import { cardView } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
 import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
@@ -46,6 +46,8 @@ import { windowSlots } from "@/lib/matchmaking";
 import { SchedulingPanel } from "./SchedulingPanel";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
+import { AbsageNachAbbuchung } from "./AbsageNachAbbuchung";
+import { isOwner } from "@/lib/roles";
 import { CoverButton, CoverCoveringCard, ReleaseCover } from "./CoverShare";
 import { LobbyRoster, ParticipantName } from "./LobbyRoster";
 import { LobbyCaptainBarFor } from "./LobbyCaptainBar";
@@ -72,6 +74,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const v = view.viewer ?? { id: "", platformAdmin: false, membershipTeamId: null, adminOf: [] as string[], participant: null, canManage: false, canJoin: false, teamFull: false, canJoinAsSubstitute: false };
   if (match.kind === "tournament") redirect(`/spiele/${match.id}`); // Turnierspiele haben keine eigene Lobby: Ergebnis auf der Spielseite, Überblick im Turnier
   const confirmed = match.status === "confirmed";
+  const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false; // nach der ersten Abbuchung gibt es kein Absage-Formular mehr (nur Admin 1, Finanzbereich)
   // Kartenmodell (Vertrag 012): Schalter card_payments_enabled, Standard AUS = Spiele ohne Kartenpflicht
   const zahlungenAusSeite = await zahlungenAus(); // Zahlungen AUS: kein Bezahl-Text auf der Seite
   const cardOn = await cardModeActive(db, match); // pro Spiel: Schalter EIN, Frist-Regel-Spiel und keine bezahlten Plätze aus dem Altmodell
@@ -515,7 +518,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         />
       )}
 
-      {active && v.canManage && <CancelForm matchId={match.id} />}
+      {active && v.canManage && (abgebucht ? <AbsageNachAbbuchung matchId={match.id} istAdmin1={isOwner(user)} /> : <CancelForm matchId={match.id} />)}
     </div>
   );
 }

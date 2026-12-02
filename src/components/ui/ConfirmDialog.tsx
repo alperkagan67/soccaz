@@ -71,7 +71,7 @@ export function ConfirmDialog({ trigger, title, body, consequence, consequenceLa
     setError(undefined);
     setTyped("");
     setAgreed(false);
-    setValue("");
+    // der getippte Grund bleibt bei Escape, Abbrechen und Fehler stehen; geleert wird er nur nach einem Erfolg (in confirm)
     succeeded.current = false;
     dialog.showModal();
     // Startfokus: mit Textfeld das Feld, sonst bei `danger` Abbrechen (die sichere Wahl), mit Bestätigungswort das Eingabefeld, sonst die Bestätigung
@@ -91,6 +91,7 @@ export function ConfirmDialog({ trigger, title, body, consequence, consequenceLa
       const message = errorText(await onConfirmAction({ consent: Boolean(consent) && agreed, value: value.trim() }));
       if (message) setError(message);
       else {
+        setValue(""); // nach einem Erfolg beginnt der nächste Dialog mit leerem Feld
         succeeded.current = true; // der Fokus geht danach an `focusAfterSuccessAction` (falls gesetzt), nicht an den öffnenden Knopf
         close();
       }
