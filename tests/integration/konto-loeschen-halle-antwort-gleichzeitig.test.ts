@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
-import { matches, teamMembers, teams, users } from "@/db/schema";
+import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { matchOptions } from "@/db/schema-matchmaking";
 import { deleteAccount } from "@/server/account";
@@ -81,25 +81,51 @@ describe("Backlog 413: Hallenantwort (Spiel -> Beweiseintrag) gegen Konto lösch
     await lauf; // der Vorgang läuft nach der Freigabe zu Ende (kein Rest in afterAll/cleanup)
     expect(ergebnis, "die Hallenantwort wartet auf die Team-Zeile: Spiel -> Team gegen Team -> Spiel möglich (Backlog 413 belegt)").not.toBe("wartet");
   }, 60_000);
-  it("Sonde 2: joinLobby (Spiel FOR UPDATE, dann Einfügen mit Team-Fremdschlüssel) wartet auf eine gehaltene Team-Zeile = Spiel -> Team", async () => {
-    const d = await duel();
-    const [m] = await db.select({ home: matches.homeTeamId }).from(matches).where(eq(matches.id, d.id));
+  /** Hält die Team-Zeile in der angegebenen Stärke, führt `tun` aus (Grenze `ms`) und lässt den Vorgang nach der Freigabe zu Ende laufen. */
+  async function mitGehaltenerTeamzeile(teamId: string, staerke: "update" | "no key update", tun: () => Promise<unknown>, ms: number) {
     let freigeben!: () => void;
     const frei = new Promise<void>((res) => (freigeben = res));
     let gesperrt!: () => void;
     const istGesperrt = new Promise<void>((res) => (gesperrt = res));
     const halter = db.transaction(async (tx) => {
-      await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, m.home)).for("update");
+      await tx.select({ id: teams.id }).from(teams).where(eq(teams.id, teamId)).for(staerke);
       gesperrt();
       await frei;
     });
     await istGesperrt;
-    const lauf = joinLobby(d.mitglied.id, d.id).then(() => "ok", (e: unknown) => e);
-    const ergebnis = await Promise.race([lauf, new Promise((res) => setTimeout(() => res("wartet"), 3000))]);
+    const lauf = tun().then(() => "ok", (e: unknown) => e);
+    const ergebnis = await Promise.race([lauf, new Promise((res) => setTimeout(() => res("wartet"), ms))]);
     freigeben();
     await halter;
     await lauf; // der Vorgang läuft nach der Freigabe zu Ende (kein Rest in afterAll/cleanup)
-    expect(ergebnis, "joinLobby (Spiel -> Team-Fremdschlüssel) wartet auf eine mit FOR UPDATE gehaltene Team-Zeile: deshalb sperrt deleteAccount die Teams mit NO KEY UPDATE (blockiert den Fremdschlüssel nicht), sonst Verklemmung").toBe("wartet");
+    return ergebnis;
+  }
+  const imSpiel = async (matchId: string, userId: string) => (await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, userId)))).length;
+
+  // Seit Backlog 413 sperrt joinLobby die Team-Zeile selbst (FOR SHARE NOWAIT): unter der Spielsperre wird nie auf ein Team gewartet, also kann kein Kreis Spiel -> Team gegen Team -> Spiel entstehen.
+  for (const staerke of ["update", "no key update"] as const) {
+    it(`Sonde 2: hält jemand die Team-Zeile (FOR ${staerke.toUpperCase()}), wartet joinLobby NICHT, sondern meldet "gleich noch einmal" und schreibt nichts`, async () => {
+      const d = await duel();
+      const [m] = await db.select({ home: matches.homeTeamId }).from(matches).where(eq(matches.id, d.id));
+      const ergebnis = await mitGehaltenerTeamzeile(m.home, staerke, () => joinLobby(d.mitglied.id, d.id), 20_000);
+      expect(ergebnis, "joinLobby darf auf die Team-Zeile nicht warten").not.toBe("wartet");
+      expect(ergebnis).toBeInstanceOf(DomainError);
+      expect((ergebnis as Error).message).toMatch(/gleich noch einmal/);
+      expect(await imSpiel(d.id, d.mitglied.id)).toBe(0); // nichts geschrieben
+      await joinLobby(d.mitglied.id, d.id); // Team wieder frei: der Beitritt geht
+      expect(await imSpiel(d.id, d.mitglied.id)).toBe(1);
+    }, 60_000);
+  }
+
+  // Die Wahl NO KEY UPDATE in deleteAccount (Backlog 405) bleibt nötig: andere Pfade fügen unter der Spielsperre mit Team-Fremdschlüssel ein, ohne die Team-Zeile selbst zu sperren.
+  it("Sonde 3: ein Einfügen mit Team-Fremdschlüssel wartet auf FOR UPDATE, aber nicht auf FOR NO KEY UPDATE", async () => {
+    const einfuegen = async (staerke: "update" | "no key update", ms: number) => {
+      const d = await duel();
+      const [m] = await db.select({ home: matches.homeTeamId }).from(matches).where(eq(matches.id, d.id));
+      return mitGehaltenerTeamzeile(m.home, staerke, () => db.insert(matchParticipants).values({ matchId: d.id, userId: d.mitglied.id, teamId: m.home }), ms);
+    };
+    expect(await einfuegen("no key update", 20_000)).toBe("ok");
+    expect(await einfuegen("update", 3_000)).toBe("wartet");
   }, 60_000);
 
   it("deleteAccount eines Teammitglieds mit offenem Spiel gegen joinLobby eines anderen Mitglieds desselben Teams (Team -> Spiel gegen Spiel -> Team; vor der Umstellung auf NO KEY UPDATE: Verklemmung 40P01)", async () => {
