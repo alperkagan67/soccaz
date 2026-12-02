@@ -404,6 +404,6 @@ Gilt nur für Seiten in der Look-Hülle (`src/components/look/Look.tsx`); Standa
 ### Startseite im Look (Paket 2, hinter dem Schalter `look_start_enabled`)
 
 - **Hero ohne Foto:** Rasen per CSS (senkrechte Mähstreifen, Flutlicht von oben, dunkler Verlauf), Logo, Titel in Barlow Condensed (zweite Zeile in `accent-text`), ein Satz, **eine** Hauptaktion (`lk-btn-haupt`: Gäste „Jetzt starten“, Angemeldete „Weiter zu Meine Spiele“, Turnier-Betrieb „Zu den Turnieren“); alle anderen Wege sind ruhig (`lk-btn-leise`). Keine Linien unter dem Text.
-- **Karten:** Verlauf, Lichtrand oben, weicher Schatten (`lk-karte`); Spielarten als drei Karten mit ruhigen Wegen, vier Schritte als nummerierte Karten (Zahl in Barlow auf Orange), Zähler als drei Karten, Meine Turniere (bis zu zwei laufende oder kommende) als Zeilenkarten mit Zustandswort.
+- **Karten:** Verlauf, Lichtrand oben, weicher Schatten (`lk-karte`); Spielarten als drei Karten mit ruhigen Wegen, vier Schritte als nummerierte Karten (Zahl in Barlow auf Orange), Zähler als drei Karten, Meine Turniere (bis zu zwei laufende oder kommende) als oberste Karte vor dem Kopf, orange umrandet, mit Zustandswort; unter den Knöpfen im Kopf eine ruhige Zeile für Teams, die es schon gibt (Einladungslink).
 - **Bewegung** nur bei `prefers-reduced-motion: no-preference` und nur als Übergang von `transform` und Farben; Hover nur mit Zeiger.
 - Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite (Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS).
