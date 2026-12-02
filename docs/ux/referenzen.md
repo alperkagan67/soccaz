@@ -4,7 +4,7 @@ Bezug: `docs/ux/struktur.md`, Regel R1 (Schritt für Schritt) und R2 (Erstnutzer
 
 ## So wurde angesehen
 - Abrufdatum aller Quellen: 2026-12-02. Es wurden nur **lesende Textabrufe öffentlicher Seiten** gemacht: kein Konto, keine Eingaben, keine Formulare, kein Browser-Ablauf.
-- Es gab keine Sperre und keine Ablehnung. Die vier Seiten unten wurden vollständig gelesen.
+- Es gab keine Sperre und keine Ablehnung. Die vier Seiten unten wurden gelesen. **Der Inhalt wurde von einem Lese-Subagenten zusammengefasst und nicht gegen die Seiten nachgeprüft.**
 - **Nicht angesehen** (bewusst, wegen der Regeln: nur öffentliche Seiten, Abbruch vor Anmeldung, Buchung und Zahlung; für Abläufe mit Browser stand kein Browser-Werkzeug zur Verfügung): Bahn-Verbindungssuche, Eversports, Playtomic, Doctolib, öffentliche Veranstaltungsseiten (Meetup), Material Design und Apple Human Interface Guidelines (Navigation), Hilfeseiten zu Einladungslinks. Aussagen zu Anlagensuche, Einladen und Wiederfinden sind deshalb **offen**.
 
 ## Quellen
@@ -24,7 +24,7 @@ Bis wohin gegangen: Text der Seiten bis zum Ende gelesen. Nichts ausgefüllt.
 | Eine Angabe wird in einem Vorgang nur einmal erfragt; bekannte Antworten werden vorausgefüllt. | Q1, Q3 | Nur-Mögliches-Regel; Vorbelegung zwischen Schritten (heute im Baustein noch nicht möglich) | – |
 | Jeder Schritt hat einen Weg zurück, und der Zurück-Knopf des Browsers bleibt brauchbar; bei einmaligen Aktionen (absenden, zahlen) erscheint eine verständliche Meldung statt einer stillen Wiederholung. | Q1 | Zurück im Browser geht einen Schritt zurück (DESIGN.md); Doppel-Absenden bei Zahlungspfaden | – |
 | „Frage x von y“ nur zeigen, wenn die Gesamtzahl verlässlich ist. | Q1 | Fortschrittsanzeige im Assistenten; bei bedingten Schritten keine falsche Gesamtzahl | – |
-| Freiwillige Felder werden als „optional“ benannt. | Q1 | Formulare allgemein | Q1 rät von Sternchen für Pflichtfelder ab; Soccaz hat im Form-Muster eine Pflichtmarke (013, K15). Nicht übernommen, bis der Erstnutzer-Test etwas anderes zeigt. |
+| Freiwillige Felder werden als „optional“ benannt. | Q1 | Formulare allgemein | Q1 rät von Sternchen für Pflichtfelder ab; Soccaz hat im Form-Muster eine Pflichtmarke (Cluster K15 in `docs/design/analyse-frontend-verdichtung.md`, Pflichtmarke auch in `docs/design/011-m2-plan.md`, Zeile 268). Nicht übernommen, bis der Erstnutzer-Test etwas anderes zeigt. |
 | „Weiter“ steht links, ein Wort für die Handlung statt „Nächster“. | Q1, Q3 | Knopfzeile im Assistenten | Q3 will beschreibende Knopfnamen; Soccaz nennt nur auf der letzten Seite die Wirkung („Turnier anlegen“). Offen, ob auch „Weiter“ je Schritt beschrieben werden soll. |
 | Ein Assistent lohnt bei seltenen Vorgängen oder unerfahrenen Nutzern; bei häufig wiederholten Vorgängen eine schnelle Alternative anbieten. | Q3 | Veranstalter legen Turniere oft an: Schnellweg für Wiederholungen prüfen (Komfort-Punkt Backlog 300) | Nicht entschieden, nur ein Hinweis aus Q3. |
 | Abbrechen und Zwischenstand behalten, damit man später weitermacht. | Q3 | Entwurf im Browser (`sessionStorage`) bleibt beim Neuladen; Geburtsdatum bewusst nicht (#486) | Server-Entwürfe gibt es nicht; Entscheid offen. |
