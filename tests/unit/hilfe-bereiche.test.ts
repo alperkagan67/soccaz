@@ -80,8 +80,8 @@ describe("Hilfe-Texte", () => {
     expect(zahlungsWorte(turniere.split("ZAHLUNGEN_AUS_HINWEIS").join(" ")), "kein Zahlungswort (Modus Zahlungen AUS); der Hinweissatz selbst ist erlaubt").toEqual([]);
   });
   it("Profil: privat = nur der Name; Geburtsdatum und E-Mail sehen andere nicht (Entwurf 4c Abschnitt 4)", () => {
-    expect(quelle).toContain("dann sehen andere nur deinen Namen");
-    expect(quelle).toContain("Dein Geburtsdatum und deine E-Mail sehen andere nicht.");
+    expect(quelle).toContain("dann sehen andere Spieler nur deinen Namen");
+    expect(quelle).toContain("Dein Geburtsdatum und deine E-Mail sehen andere Spieler nicht.");
     expect(quelle).not.toContain("sieht niemand");
   });
 });

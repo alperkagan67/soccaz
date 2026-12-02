@@ -125,7 +125,7 @@ export default async function HelpPage() {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Konto und Daten</h2>
         <Q q="Wer sieht mein Profil?" bereich="offen">
-          <p>Standardmäßig ist es öffentlich (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen; dann sehen andere nur deinen Namen. Dein Geburtsdatum und deine E-Mail sehen andere nicht.</p>
+          <p>Standardmäßig ist es öffentlich (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen; dann sehen andere Spieler nur deinen Namen. Dein Geburtsdatum und deine E-Mail sehen andere Spieler nicht.</p>
         </Q>
         <Q q="Wie lösche ich mein Konto?" bereich="offen">
           <p>In den Einstellungen unter „Deine Daten“. {aus ? "Du darfst dafür in keinem kommenden Spiel stehen und kein Team allein verwalten." : "Vorher darf keine Zahlung offen sein und ein Restbetrag muss über den Support geklärt sein, du darfst in keinem kommenden Spiel stehen und kein Team allein verwalten."} Dort kannst du auch alle deine Daten herunterladen.</p>
