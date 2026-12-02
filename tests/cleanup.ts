@@ -4,14 +4,7 @@ import { dbUrlAllowed } from "./integration/db-guard";
 /** Muster für Konten, die allein aufgeräumt werden: Anfang der E-Mail (nur Kleinbuchstaben, Ziffern, Bindestrich; kein Platzhalter) plus immer @test.local. */
 const KONTO_PRAEFIX = /^[a-z0-9][a-z0-9-]{2,40}$/;
 
-/**
- * Entfernt alle Testdaten: Nutzer mit @test.local samt Teams, Spielen, Buchungen, Zahlungen und Belegen.
- * Das Buchungsjournal ist unveränderlich; das Aufräumen nutzt die Wartungsfreigabe des Triggers, nur in dieser Transaktion.
- * Standard: alles; oder, mit `nurKontenMitPraefix`, nur die Daten der @test.local-Konten, deren E-Mail so beginnt (z. B. "erstattung-", für den Seed).
- * Das Muster trifft nie etwas anderes als @test.local-Konten; ein ungültiges Muster (leer, mit Platzhalter, zu kurz) wirft.
- * Im Muster-Modus laufen nur Anweisungen, die an diese Konten und ihre Teams/Spiele/Turniere gebunden sind: die GLOBALEN Anweisungen (Hallen und Sponsoren anderer Testläufe, Hallenzugänge,
- * Streitfälle dp_test%, Zurücksetzen der Schalter, Neunummerierung der Beweiskette) entfallen (engVariante). Der Aufrufer setzt die Schalter selbst.
- */
+/** Eng-Variante einer Anweisung für den Muster-Modus von cleanupTestData: `null` = die Anweisung entfällt (global), sonst die Anweisung ohne die globalen Zusätze. */
 export function engVariante(s: string): string | null {
   const t = s.trimStart();
   if (t.startsWith("do $$") || t.startsWith("delete from booking_evidence")) return null; // Beweiskette: nie mitten aus der Kette löschen oder neu nummerieren
@@ -22,6 +15,14 @@ export function engVariante(s: string): string | null {
     .replace(" or lower(invited_email) like '%@test.local' or venue_id in (select id from venues where name like 'E2E %' or manager_user_id in (select id from _tu))", " or venue_id in (select id from venues where manager_user_id in (select id from _tu))");
 }
 
+/**
+ * Entfernt alle Testdaten: Nutzer mit @test.local samt Teams, Spielen, Buchungen, Zahlungen und Belegen.
+ * Das Buchungsjournal ist unveränderlich; das Aufräumen nutzt die Wartungsfreigabe des Triggers, nur in dieser Transaktion.
+ * Standard: alles; oder, mit `nurKontenMitPraefix`, nur die Daten der @test.local-Konten, deren E-Mail so beginnt (z. B. "erstattung-", für den Seed).
+ * Das Muster trifft nie etwas anderes als @test.local-Konten; ein ungültiges Muster (leer, mit Platzhalter, zu kurz) wirft.
+ * Im Muster-Modus laufen nur Anweisungen, die an diese Konten und ihre Teams/Spiele/Turniere gebunden sind: die GLOBALEN Anweisungen (Hallen und Sponsoren anderer Testläufe, Hallenzugänge,
+ * Streitfälle dp_test%, Zurücksetzen der Schalter, Neunummerierung der Beweiskette) entfallen (engVariante). Der Aufrufer setzt die Schalter selbst.
+ */
 export async function cleanupTestData(pool: Pool, nurKontenMitPraefix?: string) {
   if (nurKontenMitPraefix !== undefined && !KONTO_PRAEFIX.test(nurKontenMitPraefix)) throw new Error("cleanupTestData: ungültiges Konto-Muster");
   const muster = nurKontenMitPraefix === undefined ? "%@test.local" : `${nurKontenMitPraefix}%@test.local`;
