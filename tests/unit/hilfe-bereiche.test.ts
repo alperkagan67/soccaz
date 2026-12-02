@@ -86,4 +86,9 @@ describe("Hilfe-Texte", () => {
     expect(quelle).toContain("Dein Geburtsdatum und deine E-Mail sehen andere Spieler nicht.");
     expect(quelle).not.toContain("sieht niemand");
   });
+  it("Profil für Gäste: nur auf ausdrückliche Erlaubnis, der Umfang kommt aus der einen Quelle GAST_SICHT_TEXT, Spielverlauf nur für Angemeldete", () => {
+    expect(quelle).toContain("sehen dein Profil nur, wenn du es dafür ausdrücklich erlaubst");
+    expect(quelle).toContain("{GAST_SICHT_TEXT}");
+    expect(quelle).toContain("Kommende Spiele und Ergebnisse sehen nur angemeldete Mitglieder");
+  });
 });
