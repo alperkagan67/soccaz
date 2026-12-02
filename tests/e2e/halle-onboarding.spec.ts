@@ -274,7 +274,7 @@ test("Neues Konto findet den Weg zur Hallen-Anmeldung: Footer, Hilfe und /hallen
     }
     if (weg === "hallen") await clickReady(page.getByTestId("halle-anfragen-link").getByRole("link", { name: "Halle anmelden" }));
     await expect(page).toHaveURL(/\/halle\/anfragen$/);
-    await expect(page.getByRole("heading", { name: "Halle anfragen", level: 1 })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Halle anmelden", level: 1 })).toBeVisible();
     await expect(page.getByTestId("assistent")).toBeVisible();
   }
 });
