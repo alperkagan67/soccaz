@@ -234,7 +234,7 @@ body[data-look-an] {
 .lk-marke { padding: 0.25rem 0.625rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
 .lk-spielart .lk-text { text-wrap: balance; }
 @media (min-width: 640px) {
-  .lk-raster-3 { grid-template-columns: 1fr 1.1fr 1.3fr; }
+  .lk-raster-3 { grid-template-columns: repeat(3, 1fr); }
 }
 /* gemeinsamer Boden: alle drei Karten gleich hoch, die Wege stehen unten bündig */
 .lk-spielart { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -249,8 +249,7 @@ body[data-look-an] {
 .lk-textlinks { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 0.5rem; }
 
 /* Turnierbaum: am Handy der Weg zum Pokal als lesbare Leiter, am Desktop der Baum */
-.lk-baum-breit { display: none; }
-@media (min-width: 640px) { .lk-baum-breit { display: block; } }
+.lk-baum-breit { display: block; }
 .lk-weg { display: grid; gap: 0; margin: 0 0 1rem; padding: 0 0 0 0.25rem; }
 .lk-weg-schritt { position: relative; display: flex; align-items: center; gap: 0.875rem; min-height: 3.25rem; font-size: 1.125rem; font-weight: 700; }
 .lk-weg-punkt { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(255, 106, 31, 0.7); }
@@ -278,10 +277,6 @@ body[data-look-an] {
 /* Tippflächen der Textlinks: mindestens 44 x 44 px */
 .lk-textlink { min-width: 2.75rem; padding: 0 0.5rem; }
 
-/* Fußzeile (nicht Teil des Looks, nur ihre Anordnung am Handy): zwei ruhige Spalten statt loser Reihen */
-@media (max-width: 639px) {
-  body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) footer nav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
-}
 
 /* ---------- Nachbesserung nach Prüfer v5 ---------- */
 /* Spielarten: große Zahl im Kopfbereich (kein Wasserzeichen hinter dem Text) */
@@ -309,4 +304,53 @@ body[data-look-an] {
 
 /* Textlinks: sichtbare Fläche von mindestens 44 px (dezente Pille), Fußzeilenlinks ebenso (nur auf Look-Seiten) */
 .lk-textlink { min-height: 2.75rem; padding: 0 1rem; border: 1px solid rgba(255, 143, 87, 0.4); border-radius: 999px; background: var(--accent-soft); text-decoration: none; }
-body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) footer nav a { border-radius: 10px; background: rgba(255, 255, 255, 0.04); }
+
+/* ---------- Politur v7 ---------- */
+/* Kopf mit Wucht: größere Zeile, Hauptknopf und Textlink nebeneinander, ruhigere Streifen, Anstoß-Strich als Wiedererkennung */
+.lk-hero {
+  background:
+    radial-gradient(80% 55% at 35% -10%, rgba(255, 244, 214, 0.22), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0, rgba(0, 0, 0, 0.05) 4rem, rgba(255, 255, 255, 0.035) 8rem),
+    linear-gradient(180deg, #1c3a2b 0%, #13281d 60%, #0d1c14 100%);
+}
+.lk-hero-strich { display: block; width: 4rem; height: 5px; margin: 1rem 0 0; border-radius: 3px; background: var(--accent); box-shadow: 0 0 14px rgba(255, 106, 31, 0.6); }
+.lk-hero .lk-reihe { align-items: center; gap: 0.5rem 1.25rem; }
+@media (min-width: 900px) {
+  .lk-hero-titel { font-size: 4.5rem; }
+  .lk-hero-spalte { max-width: 60%; }
+  .lk-spielfeld { width: 15rem; right: 1.5rem; }
+}
+
+/* Schritte am Desktop waagerecht mit durchgehender Linie, Turnierbaum als breites Band: der Rhythmus wechselt */
+@media (min-width: 900px) {
+  .lk-zeitleiste { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
+  .lk-etappe { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding-bottom: 0; }
+  .lk-etappe-text { padding-top: 0; }
+  .lk-zeitleiste::before { left: 1.5rem; right: calc(25% - 1.75rem); top: 2.5rem; bottom: auto; width: auto; height: 3px; background: linear-gradient(90deg, var(--accent), rgba(255, 106, 31, 0.25)); }
+  .lk-turnierbaum { margin-inline: -3rem; padding: 2rem 3rem; border-radius: 28px; }
+}
+
+/* Turnierbaum am Handy: ein seitlich wischbarer Ausschnitt, darunter der Weg */
+.lk-baum-scroll { overflow-x: auto; border-radius: 12px; -webkit-overflow-scrolling: touch; }
+.lk-baum-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.lk-baum-hinweis { margin: 0.5rem 0 1rem; font-size: 0.875rem; }
+@media (max-width: 639px) { .lk-baum-breit { min-width: 34rem; margin-bottom: 0.5rem; } }
+@media (min-width: 640px) { .lk-baum-hinweis { display: none; } }
+
+/* Leere Lobbys als echter Aufruf: große Null, Spielfeldlinien, Knopf in voller Größe */
+.lk-leer { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 7rem 1.5rem 1.25rem; }
+.lk-leer-zahl { flex: none; font-size: 6rem; font-weight: 800; line-height: 0.85; color: var(--accent-text); opacity: 0.9; }
+.lk-leer-inhalt { min-width: 0; display: grid; gap: 0.5rem; }
+@media (max-width: 479px) { .lk-leer { padding-right: 5rem; } .lk-leer-zahl { font-size: 4.5rem; } }
+
+/* Fußzeile der Look-Seiten in Gruppen; die bisherige Fußzeile ist dann ausgeblendet (die Links stehen genau einmal da) */
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]) > footer { display: none; }
+.lk-fuss { margin-top: 1rem; padding: 1.5rem 0 1rem; border-top: 1px solid var(--line); }
+.lk-fuss-gruppen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+@media (min-width: 640px) { .lk-fuss-gruppen { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lk-fuss-titel { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-text); }
+.lk-fuss-link { display: flex; min-height: 2.75rem; min-width: 2.75rem; align-items: center; padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 10px; color: var(--ink); font-size: 0.9375rem; text-decoration: none; }
+.lk-fuss-sprache { color: var(--ink); }
+.lk-fuss-sprache button { color: var(--muted); font-size: 0.9375rem; }
+.lk-fuss-sprache button[aria-pressed="true"] { color: var(--ink); font-weight: 800; }
+@media (hover: hover) { .lk-fuss-link:hover { background: rgba(255, 255, 255, 0.06); } }

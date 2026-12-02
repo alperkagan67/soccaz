@@ -21,19 +21,18 @@ export function LookHero({ signedIn, nurTurnier, t }: { signedIn: boolean; nurTu
           {t("home.title1")}
           <span>{t(nurTurnier ? "home.turnier.title2" : "home.title2")}</span>
         </h1>
+        <span className="lk-hero-strich" aria-hidden />
         <p className="lk-hero-text">{t(nurTurnier ? "home.turnier.lead" : "home.lead")}</p>
         <div className="lk-reihe">
           <Link href={nurTurnier ? "/turniere" : signedIn ? "/app" : "/anmelden"} className="lk-btn lk-btn-haupt" data-testid="home-main-action">
             {nurTurnier ? t("home.toTournaments") : signedIn ? t("home.continue") : t("home.start")}
           </Link>
-        </div>
-        {!nurTurnier && (
-          <div className="lk-textlinks">
+          {!nurTurnier && (
             <Link href="/suche" className="lk-textlink">
               {t("home.viewRequests")}
             </Link>
-          </div>
-        )}
+          )}
+        </div>
         <p className="lk-hero-hinweis" data-testid="start-einladung">Dein Team gibt es schon? Öffne den Einladungslink, den dir dein Team-Admin geschickt hat.</p>
       </div>
       <Spielfeld />

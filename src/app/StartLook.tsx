@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { BoardSection } from "@/components/BoardSection";
 import { LookHero } from "@/components/look/LookHero";
 import { LookSchritte } from "@/components/look/LookSchritte";
+import { LookFuss } from "@/components/look/LookFuss";
 import { LookTurnierbaum } from "@/components/look/LookTurnierbaum";
 import { LookSpielarten } from "@/components/look/LookSpielarten";
 import { MyGames } from "@/components/MyGames";
@@ -80,11 +81,14 @@ async function OffeneLobbys({ t }: { t: Translator }) {
     <section className="space-y-3">
       <h2 className="lk-abschnitt">{t("home.openRequests")}</h2>
       {eintraege.length === 0 ? (
-        <div className="lk-karte lk-leer space-y-3" data-testid="home-no-requests">
-          <h3 className="lk-titel">Gerade ist keine Lobby offen</h3>
-          <p className="lk-text">{t("home.noRequests")}</p>
-          <div className="lk-reihe">
-            <Link href="/matchmaking" className="lk-btn lk-btn-leise lk-btn-klein">Lobby aufmachen</Link>
+        <div className="lk-karte lk-leer" data-testid="home-no-requests">
+          <span className="lk-leer-zahl lk-anzeige" aria-hidden>0</span>
+          <div className="lk-leer-inhalt">
+            <h3 className="lk-titel">Gerade ist keine Lobby offen</h3>
+            <p className="lk-text">{t("home.noRequests")}</p>
+            <div className="lk-reihe">
+              <Link href="/matchmaking" className="lk-btn lk-btn-leise">Lobby aufmachen</Link>
+            </div>
           </div>
         </div>
       ) : (
@@ -117,6 +121,9 @@ export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; on
       )}
       <Suspense fallback={null}>
         <Partner t={t} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <LookFuss />
       </Suspense>
     </div>
   );

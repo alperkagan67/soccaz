@@ -61,8 +61,13 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       await expect(feld).toBeHidden();
     }
     await expect(page.locator(".lk-hero img")).toHaveCount(0);
+    // Fußzeile in Gruppen: die bisherige ist ausgeblendet (die Links stehen genau einmal da), vier Gruppen mit Überschrift
+    await expect(page.locator("body > footer")).toBeHidden();
+    await expect(page.getByTestId("look-fuss")).toBeVisible();
+    await expect(page.locator(".lk-fuss-gruppe")).toHaveCount(4);
+    await expect(page.getByRole("link", { name: "Impressum" })).toHaveCount(1);
     // Tippflächen mindestens 44 px
-    const klein = await page.locator("main .lk-btn, main .lk-textlink, footer a").evaluateAll((els) => els.map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 30), r: e.getBoundingClientRect() })).filter((x) => x.r.height < 43.5 || x.r.width < 43.5).map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`));
+    const klein = await page.locator("main .lk-btn, main .lk-textlink, .lk-fuss-link, .lk-fuss-sprache button").evaluateAll((els) => els.map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 30), r: e.getBoundingClientRect() })).filter((x) => x.r.height < 43.5 || x.r.width < 43.5).map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`));
     expect(klein, "Knöpfe, Textlinks und Fußzeilenlinks unter 44 x 44 px").toEqual([]);
     // Tastatur: Tab erreicht die Hauptaktion, der Fokusring ist sichtbar (3 px)
     let ring = "";

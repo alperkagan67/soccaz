@@ -154,7 +154,10 @@ describe("Startseite im Look: Rest der Abnahme", () => {
   it("Sammelkarten mit Wasserzeichen (2, VS, 8), Kopf mit Textlink statt drittem Knopf (angemeldet), Zeitleiste mit Großziffern", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
     for (const z of ['zeichen="2"', 'zeichen="VS"', 'zeichen="8"']) expect(sp).toContain(z);
-    expect(lesen("src/components/look/LookHero.tsx")).toContain('className="lk-textlinks"');
+    // Hauptknopf und Textlink stehen in EINER Zeile (nebeneinander)
+    const heroTsx = lesen("src/components/look/LookHero.tsx");
+    expect(heroTsx.indexOf('className="lk-reihe"')).toBeLessThan(heroTsx.indexOf('className="lk-textlink"'));
+    expect(heroTsx.indexOf('className="lk-textlink"')).toBeLessThan(heroTsx.indexOf("</div>", heroTsx.indexOf('className="lk-reihe"')));
     const sch = lesen("src/components/look/LookSchritte.tsx");
     expect(sch).toContain("lk-zeitleiste");
     expect(sch).toContain("lk-ziffer");
@@ -193,13 +196,14 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
     expect(baum).toContain("lk-weg");
     expect(baum).toContain("8 Teams, 3 Runden, 7 Spiele.");
     expect(baum).not.toContain("lk-btn");
-    expect(css).toMatch(/\.lk-baum-breit \{ display: none; \}/);
+    expect(baum).toContain('role="region" aria-label="Turnierbaum, seitlich wischen" tabIndex={0}'); // am Handy ein wischbarer Ausschnitt, per Tastatur erreichbar
+    expect(css).toMatch(/@media \(max-width: 639px\) \{ \.lk-baum-breit \{ min-width: 34rem;/);
   });
   it("Spielarten: Marke mit Wort neben dem Symbol, Turnier breiter, Privatspiel versetzt; kein erfundener Zahlenwert (nur die Teamzahlen des Assistenten 4 bis 16)", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
     for (const m of ['marke="2 Teams"', 'marke="Freunde"', 'marke="4 bis 16 Teams"', "lk-spielart-breit"]) expect(sp, m).toContain(m);
     expect(sp).not.toContain("lk-spielart-versetzt"); // kein Versatz ohne Grund: gemeinsamer Boden
-    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1\.1fr 1\.3fr; \}/);
+    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: repeat\(3, 1fr\); \}/); // bei 1440 gleich breite Karten
     expect(css).toMatch(/\.lk-spielart \.lk-reihe \{ margin-top: auto;/); // Wege unten bündig, Karten gleich hoch
     // keine Zahl und kein Bogen hinter dem Fließtext: die große Zahl steht im Kopfbereich der Karte, der Mittelkreis-Bogen der Zeitleiste ist entfallen
     expect(css).not.toMatch(/\.lk-wasserzeichen|\.lk-zeitleiste::after/);
@@ -216,5 +220,37 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
     expect(hero).not.toMatch(/lk-btn-leise/);
     expect(hero.match(/lk-textlink"/g)?.length).toBe(1); // ein Textlink (Offene Lobbys ansehen), kein zweiter
     expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: 1\.75rem;/); // liegt ganz in der Karte, Strafraum und Tor werden nicht abgeschnitten
+  });
+});
+
+describe("Startseite im Look: Politur v7", () => {
+  const css = lesen("src/components/look/look.css");
+  it("Fußzeile in Gruppen mit denselben Links wie die bisherige Fußzeile; die bisherige wird nur ausgeblendet, wenn die Gruppen dastehen", () => {
+    const alt = lesen("src/components/Footer.tsx");
+    const neu = lesen("src/components/look/LookFuss.tsx");
+    const hrefsAlt = [...alt.matchAll(/show\("(\/[a-z]+)"\)/g)].map((m) => m[1]);
+    expect(hrefsAlt.length).toBeGreaterThan(10);
+    for (const h of hrefsAlt) expect(neu, h).toContain(`"${h}"`);
+    expect(neu).toContain("hallenHref"); // Für Hallenbetreiber wie bisher
+    expect(neu).toContain("pfadGesperrt"); // Turnier-Betrieb: gesperrte Bereiche entfallen wie bisher
+    for (const g of ["Entdecken", "Hilfe", "Rechtliches", "Sprache"]) expect(neu, g).toContain(g);
+    expect(css).toContain('body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]) > footer { display: none; }');
+    expect(lesen("src/app/StartLook.tsx")).toContain("<LookFuss />");
+    expect(lesen("src/components/Footer.tsx")).not.toMatch(/look/i); // gemeinsame Datei unverändert
+  });
+  it("Fußzeilen-Kontrast: Links in Tinte, Überschrift in Orange-Text, Sprache gedämpft und gewählte Sprache fett in Tinte (Farben aus den gemessenen Tokens)", () => {
+    expect(css).toMatch(/\.lk-fuss-link \{[^}]*color: var\(--ink\)/);
+    expect(css).toMatch(/\.lk-fuss-titel \{[^}]*color: var\(--accent-text\)/);
+    expect(css).toContain('.lk-fuss-sprache button[aria-pressed="true"] { color: var(--ink)');
+  });
+  it("Kopf mit Wucht (4,5 rem am Desktop), Anstoß-Strich; Schritte am Desktop waagerecht; Baum als breites Band; Leerzustand mit großer Null und Knopf in voller Größe", () => {
+    expect(css).toContain(".lk-hero-titel { font-size: 4.5rem; }");
+    expect(lesen("src/components/look/LookHero.tsx")).toContain("lk-hero-strich");
+    expect(css).toContain(".lk-zeitleiste { grid-template-columns: repeat(4, minmax(0, 1fr));");
+    expect(css).toContain(".lk-turnierbaum { margin-inline: -3rem;");
+    const s = lesen("src/app/StartLook.tsx");
+    expect(s).toContain('className="lk-leer-zahl lk-anzeige"');
+    expect(s).toContain('lk-btn lk-btn-leise">Lobby aufmachen');
+    expect(s).not.toContain("lk-leer space-y-3");
   });
 });
