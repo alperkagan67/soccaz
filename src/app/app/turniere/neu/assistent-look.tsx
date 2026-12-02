@@ -331,7 +331,7 @@ export function DatumZaehler({ name, label, wert, ab, onAendere, fehler, testId 
       min={0}
       max={730}
       schritt={1}
-      gross={{ schritt: 7, weniger: "eine Woche früher", mehr: "eine Woche später", zeichenWeniger: "−7", zeichenMehr: "+7" }}
+      gross={{ schritt: 7, weniger: "−7 Tage, eine Woche früher", mehr: "+7 Tage, eine Woche später", zeichenWeniger: "−7", zeichenMehr: "+7" }}
       onAendere={(n) => onAendere(new Date(tagMs(ab) + n * TAG_MS).toISOString().slice(0, 10))}
       anzeige={tage >= 0 ? datumLang(wert) : <span className="ak-leer-wert">Noch nicht gewählt</span>}
       fehler={fehler}

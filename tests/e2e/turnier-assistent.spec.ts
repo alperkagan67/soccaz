@@ -161,7 +161,7 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await page.locator('input[name="datum-schnell"]').nth(9).check(); // eine Tageskarte
   await expect(page.locator('input[name="datum-schnell"]:checked')).toHaveCount(1);
   // anderer Tag ohne Browserfeld: Zähler mit Wochen- und Tagesschritt, deutsch ausgeschrieben (nie dd.mm.yyyy)
-  await clickReady(page.getByRole("button", { name: "Anderer Tag: eine Woche später" }));
+  await clickReady(page.getByRole("button", { name: /Anderer Tag: .*eine Woche später/ }));
   for (let i = 0; i < 4; i++) await clickReady(page.getByRole("button", { name: "Anderer Tag: mehr" }));
   await expect(page.locator('input[name="datum-schnell"]:checked')).toHaveCount(0); // 20 Tage liegen außerhalb der Karten
   await expect(page.getByTestId("datum-zaehler")).toContainText(/(Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag), \d{1,2}\. [A-Za-zäöü]+ \d{4}/);
@@ -181,7 +181,9 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   // „Ändern“ öffnet Tag und Uhrzeit; ein Zeitpunkt vor jetzt ist nicht möglich (UI hebt auf den frühesten Zeitpunkt an)
   await clickReady(page.getByRole("button", { name: "Anmeldeschluss ändern" }));
   // so oft „früher“, dass der Tag an der Untergrenze (heute) anliegt; Datum und Uhrzeit werden gegen HEUTE und JETZT (Berlin) geprüft, ohne feste Jahreszahl
-  for (let i = 0; i < 20; i++) await clickReady(page.getByRole("button", { name: "Anmeldeschluss: Tag: weniger" }));
+  const frueher = page.getByRole("button", { name: "Anmeldeschluss: Tag: weniger" });
+  for (let i = 0; i < 40 && (await frueher.getAttribute("aria-disabled")) !== "true"; i++) await clickReady(frueher); // an der Untergrenze ist die Taste gesperrt (aria-disabled)
+  await expect(frueher).toHaveAttribute("aria-disabled", "true");
   const jetzt = new Date();
   const heuteLang = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(jetzt);
   await expect(page.getByTestId("anmeldeschluss-wert")).toContainText(heuteLang); // nie ein Tag vor heute
@@ -191,7 +193,7 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   const jetztMin = Number(berlin.find((t) => t.type === "hour")?.value) * 60 + Number(berlin.find((t) => t.type === "minute")?.value);
   expect(Number(uhr![1]) * 60 + Number(uhr![2]), "heute nie vor jetzt (20 Minuten Spielraum für die Rundung auf die Viertelstunde und die Ladezeit)").toBeGreaterThanOrEqual(jetztMin - 20);
   // zurück in die Zukunft (vor dem Beginn), damit das Anlegen unten gültig bleibt
-  for (let i = 0; i < 2; i++) await clickReady(page.getByRole("button", { name: "Anmeldeschluss: Tag: eine Woche später" }));
+  for (let i = 0; i < 2; i++) await clickReady(page.getByRole("button", { name: /Anmeldeschluss: Tag: .*eine Woche später/ }));
   await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/\d{2}\.\d{2}\.\d{4}/);
   await expect(page.getByTestId("summary-kosten")).toContainText("160,00");
   await expect(page.getByTestId("summary-spiel")).toContainText("15 Min. pro Spiel, 5 Min. Puffer");
