@@ -17,6 +17,12 @@ async function form(free: boolean) {
 }
 
 describe("Formular: Turnier anlegen", () => {
+  it("Anwaltspaket 4b: weder Treuhandkonto noch Auszahlung an den Veranstalter im Formular (mit und ohne Zahlungen), Provision bleibt sichtbar", async () => {
+    const mit = await form(false);
+    for (const html of [mit, await form(true)]) for (const verboten of ["Treuhand", "Auszahlung", "Gelder liegen"]) expect(html, verboten).not.toContain(verboten);
+    expect(mit).toContain("Provision der Plattform: 10 %.");
+  });
+
   it("Zahlungen AUS: kein Preisfeld (Voreinstellung 0), kein Erklärkasten mit Treuhandkonto/Zahlung vorab/Provision, dafür der Gratis-Hinweis; Teamlimit 16", async () => {
     const html = await form(true);
     expect(html).toContain('name="hourlyRent"');

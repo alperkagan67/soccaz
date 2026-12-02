@@ -112,6 +112,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("halle"),
       titel: "Deine Halle",
+      kurz: "Halle",
       beschreibung: "Wie heißt die Halle und wo steht sie? Nach der Freischaltung sehen auch die Spieler diese Angaben.",
       pruefe: (w) => validateStep("halle", w),
       render: (p) => (
@@ -141,6 +142,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("plaetze"),
       titel: "Plätze",
+      kurz: "Plätze",
       beschreibung: "Wie viele Plätze hat die Halle?",
       pruefe: (w) => validateStep("plaetze", w),
       render: (p) => (
@@ -159,6 +161,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("zeiten"),
       titel: "Öffnungszeiten",
+      kurz: "Zeiten",
       beschreibung: "Wann ist die Halle für Spiele und Turniere geöffnet? Nur in diesen Zeiten kann sie gewählt werden. Ein Tag ohne Haken ist geschlossen. „Bis 00:00“ heißt bis Mitternacht. Sperrzeiten trägst du später ein.",
       pruefe: (w) => validateStep("zeiten", w),
       render: (p) => (
@@ -197,6 +200,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("preise"),
       titel: "Preise",
+      kurz: "Preise",
       beschreibung: "Was kostet die Halle je Termin? Der Preis gilt für alle Plätze und ist die Hallenmiete (kein Spielerpreis).",
       pruefe: (w) => validateStep("preise", w),
       render: (p) => (
@@ -213,6 +217,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("zusammenfassung"),
       titel: "Zusammenfassung",
+      kurz: "Prüfen",
       beschreibung: "Stimmt alles? Mit „Zurück“ kannst du etwas ändern.",
       pruefe: (w) => validateStep("zusammenfassung", w),
       render: (p) => <Summary p={p} />,
@@ -220,6 +225,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("abschluss"),
       titel: "Anfrage senden",
+      kurz: "Senden",
       beschreibung: `Für gebuchte Spiele berechnet Soccaz eine Provision von ${commissionPercent.toFixed(2).replace(".", ",")} % der Hallenmiete.`,
       pruefe: (w) => validateStep("abschluss", w),
       render: (p) => (
@@ -241,7 +247,7 @@ export function HalleOnboarding({ commissionPercent, abschlussAction, anfangswer
   return (
     <Assistent
       id={onboardingDraftId(resubmitVenueId)}
-      titel="Halle anfragen"
+      titel="Anmeldung der Halle"
       schritte={buildHalleSteps(commissionPercent)}
       anfangswerte={anfangswerte}
       abschlussLabel="Anfrage senden"

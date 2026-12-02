@@ -416,3 +416,11 @@ Einzelheiten und Belege: `docs/design/look-app.md`.
 - **Keine Wiederholungen:** kein Banner neben den Wegen, keine leeren Abschnitte, kein zweites „Spiel suchen“.
 - **Leerzustand:** große Null in Barlow (`lk-leer-zahl`) statt Symbol, ein Satz, höchstens eine Handlung. Fehler: Symbol, Wort und Rahmen, `role="alert"`.
 - **Fußzeile** in Gruppen (`LookFuss`), die bisherige wird nur dann ausgeblendet.
+
+### Weg des Neulings im Look (Paket 4, hinter dem Schalter `look_start_enabled`)
+
+Einzelheiten und Belege: `docs/design/look-neuling.md`.
+
+- **Anmelden und Einladung** in der Look-Hülle mit **einer** Hauptaktion je Zustand (Google, „Anmelden und beitreten“ bzw. „Team beitreten“); Sperre, Fehler und ungültige Links als Meldung mit Symbol, Wort und Rahmen.
+- **Willkommen** im Fokus-Layout des Assistenten (dunkel, ohne Kopf und Navigation); Schritte und Datumsfelder unverändert.
+- **Kriterium:** Start bis `/app` in 8 gemessenen Klicks, Einladung als Neuling in 9, jeder Bildschirm dunkel.
