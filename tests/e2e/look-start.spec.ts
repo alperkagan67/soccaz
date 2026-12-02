@@ -66,6 +66,14 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       await expect(feld).toBeHidden();
     }
     await expect(page.locator(".lk-hero img")).toHaveCount(0);
+    // EINE Seitenbreite: Kopf, Spielarten, Schritte und Fußzeile stehen links und rechts bündig (am Desktop 1100 px, am Handy die Seitenspalte); nichts ragt über den Bildschirm
+    const raender = await page.evaluate(() => ["start-hero", "game-modes", "how-it-works", "look-fuss"].map((id) => { const r = document.querySelector("[data-testid=" + id + "]")!.getBoundingClientRect(); return { id, links: Math.round(r.left), rechts: Math.round(r.right) }; }));
+    for (const r of raender) {
+      expect(Math.abs(r.links - raender[0].links), r.id + " links bündig").toBeLessThanOrEqual(2);
+      expect(Math.abs(r.rechts - raender[0].rechts), r.id + " rechts bündig").toBeLessThanOrEqual(2);
+      expect(r.rechts, r.id + " innerhalb des Bildschirms").toBeLessThanOrEqual(breite);
+    }
+    if (breite >= 900) expect(raender[0].rechts - raender[0].links, "Seitenbreite am Desktop").toBeGreaterThan(1000);
     // Fußzeile in Gruppen: die bisherige ist ausgeblendet (die Links stehen genau einmal da), vier Gruppen mit Überschrift
     await expect(page.locator("body > footer")).toBeHidden();
     await expect(page.getByTestId("look-fuss")).toBeVisible();

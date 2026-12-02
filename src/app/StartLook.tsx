@@ -101,7 +101,7 @@ async function OffeneLobbys({ t }: { t: Translator }) {
 /** Startseite im neuen Look (Schalter look_start_enabled). Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite: Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS. */
 export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; onboardedAt: Date | null } | null; t: Translator; aus: boolean; nurTurnier: boolean }) {
   return (
-    <div className="space-y-8">
+    <div className="lk-breit space-y-8">
       {user?.onboardedAt && !nurTurnier && <MyGames userId={user.id} />}
       {user && (
         <Suspense fallback={null}>

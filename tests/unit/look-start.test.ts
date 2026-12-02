@@ -82,7 +82,7 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
     for (const k of ["home.start", "home.continue", "home.toTournaments", "home.viewRequests"]) expect(alles, k).toContain(k); // „Team gründen“ steht auf Meine Spiele und in den Schritten, im Kopf nur EIN Textlink
   });
   it("genau eine Hauptaktion (lk-btn-haupt) und sie hat die Test-ID home-main-action", () => {
-    expect(alles.match(/lk-btn-haupt/g)).toHaveLength(1);
+    expect(alles.match(/lk-btn-haupt/g)).toHaveLength(2); // Kopf (Gast) und kompakter Kopf (angemeldet): je Ansicht wird genau EIN Kopf gezeigt, also genau eine Hauptaktion
     expect(lesen("src/components/look/LookHero.tsx")).toMatch(/lk-btn lk-btn-haupt" data-testid="home-main-action"/);
   });
   it("Zweige Gast, angemeldet, Turnier-Betrieb und Zahlungen AUS sind wie bisher", () => {
@@ -218,7 +218,7 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
   it("Hauptknopf plus Textlinks als EIN Muster für Gast und angemeldet; Spielfeld ragt über die Kartenkante", () => {
     const hero = lesen("src/components/look/LookHero.tsx");
     expect(hero).not.toMatch(/lk-btn-leise/);
-    expect(hero.match(/lk-textlink"/g)?.length).toBe(1); // ein Textlink (Offene Lobbys ansehen), kein zweiter
+    expect(hero.match(/lk-textlink"/g)?.length).toBe(2); // je Kopf (Gast, angemeldet) genau ein Textlink (Offene Lobbys ansehen)
     expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: 1\.75rem;/); // liegt ganz in der Karte, Strafraum und Tor werden nicht abgeschnitten
   });
 });
@@ -268,5 +268,31 @@ describe("Startseite im Look: alle Bedienflächen mindestens 44 px", () => {
     const e2e = lesen("tests/e2e/look-start.spec.ts");
     expect(e2e).toContain("main .lk-link");
     expect(e2e.match(/await zuKlein\(page\)/g)?.length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("Startseite im Look: Politur v8", () => {
+  const css = lesen("src/components/look/look.css");
+  it("EINE Seitenbreite für alle Abschnitte (bis 70 rem), die Kopfzeile der App passt sich nur auf Look-Seiten an, das Band ist erst ab 1280 px breiter", () => {
+    expect(css).toContain(".lk-breit { width: min(70rem, calc(100vw - 2rem));");
+    expect(css).toContain('header > div { max-width: min(70rem, calc(100vw - 2rem)); }');
+    expect(css).toContain("@media (min-width: 1280px) { .lk-turnierbaum { margin-inline: -3rem; } }");
+    expect(lesen("src/app/StartLook.tsx")).toContain('className="lk-breit space-y-8"');
+  });
+  it("Kopf (Gast): größere Zeile, Spielfeld über den Rand mit Glühen am Anstoßpunkt; angemeldet: kompakte Kopfzeile mit dem Knopf, ohne Werbeblock und ohne Einladungs-Hinweis", () => {
+    expect(css).toContain(".lk-hero-titel { font-size: 5rem; }");
+    expect(css).toContain(".lk-spielfeld { width: 27rem; right: -2.5rem; }");
+    expect(css).toMatch(/\.lk-ball \{[^}]*box-shadow: 0 0 40px 14px/);
+    const hero = lesen("src/components/look/LookHero.tsx");
+    const kompakt = hero.slice(hero.indexOf("if (signedIn)"), hero.indexOf("return (", hero.indexOf("if (signedIn)") + 400) );
+    expect(kompakt).toContain("lk-hero-kompakt");
+    expect(kompakt).not.toContain("start-einladung");
+    expect(kompakt).not.toContain("<Spielfeld");
+    expect(css).toMatch(/\.lk-hero-kompakt \{ min-height: 0;/);
+  });
+  it("Schritte mit gleicher Titelhöhe am Desktop; Fußzeile ausgeglichen (Entdecken zweispaltig, vier Gruppen nebeneinander)", () => {
+    expect(css).toMatch(/\.lk-etappe \.lk-titel \{ min-height: 3\.5rem;/);
+    expect(css).toContain(".lk-fuss-gruppe:first-child .lk-liste { columns: 2;");
+    expect(css).toContain(".lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr 1fr; }");
   });
 });
