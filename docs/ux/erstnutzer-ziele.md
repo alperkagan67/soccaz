@@ -57,6 +57,7 @@ Status: **Entwurf, ohne Termine.** Liste der Ziele in Nutzersprache für die nä
 | Nr | Ziel | Rolle / Testkonto | Start | Betrieb | Seed | X | Stand |
 |---|---|---|---|---|---|---|---|
 | F1 | Ich betreibe eine Halle und möchte Spiele über Soccaz anbieten. | Nutzer ohne Halle | `/` (Fußzeile) | V | keiner | 10 | Hallen-Kalender (Ziel A) nach #487 bestanden; Menü „Halle anmelden“ bestanden; Absenden und Bestätigung siehe F1b (offen); das Onboarding ist im Turnier-Betrieb gesperrt |
+| F1b | Ich habe die Anfrage abgeschickt und verstehe, was jetzt passiert. (Fortsetzung von F1: „Anfrage senden“ und die Bestätigung) | Nutzer ohne Halle, Anfrage ausgefüllt | letzter Schritt von `/halle/anfragen` | V | wie F1, Zustand vor dem Absenden (bei Bedarf neuer Seed) | 3 | offen; im Erstnutzer-Test Halle anmelden noch nicht geprüft; Erwartung: die Bestätigung nennt, wer prüft, wann Bescheid kommt und wo man den Stand sieht |
 | F2 | Ich möchte meine Öffnungszeiten ändern und eine Sperrzeit eintragen. | Hallenbetreiber | `/halle` | V und T (mit Zugang) | Seed mit Halle und Zugang (neuer Seed nötig) | 6 | Ziel B (Hallen-Kalender) bestanden; Komfort-Taste Hallenzeiten bestanden |
 | F3 | Ich möchte eine Anfrage zusagen oder ablehnen. | Hallenbetreiber | `/halle` | V | Seed mit Anfrage (neuer Seed nötig) | 4 | offen |
 | F4 | Ich möchte einen Mitarbeiter in meine Halle einladen. | Hallenbetreiber | `/halle` | V | nach Backlog 340 (Migration) | 5 | offen, Seite entsteht erst danach |
