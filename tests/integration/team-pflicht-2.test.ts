@@ -5,7 +5,7 @@ import { auditLog, matchParticipants, matches, notifications, teamMembers, teams
 import { EINSPRINGER_AKTIV, EINSPRINGER_PRO_TAG } from "@/lib/lobby-rules";
 import { joinAsSubstitute, removeParticipant } from "@/server/lobby";
 import { removeMember } from "@/server/team-admin";
-import { MAX_TEAM_MEMBERS } from "@/server/teams";
+import { createInvite, joinWithInvite, MAX_TEAM_MEMBERS } from "@/server/teams";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeMatch, makeUser } from "./helpers";
 
@@ -368,6 +368,21 @@ describe("Mitteilung 'Dein Team ist vollständig' (genau beim Erreichen der 4)",
     await joinAsSubstitute(s4.id, m.match.id);
     const s5 = await makeUser("t2m6");
     await joinAsSubstitute(s5.id, m.match.id);
+    expect(await mitteilungen(m.adminA.id, "team.complete")).toBe(1);
+  });
+
+  it("auch beim Beitritt per Einladungslink: genau beim vierten Mitglied eine Mitteilung an den Captain, davor und danach keine", async () => {
+    const m = await spiel(); // Heim: Captain + 1 = 2 Mitglieder
+    const { token } = await createInvite(m.adminA.id, m.home.id);
+    const u1 = await makeUser("t2i1");
+    await joinWithInvite(u1.id, token); // 3
+    expect(await mitteilungen(m.adminA.id, "team.complete")).toBe(0);
+    const u2 = await makeUser("t2i2");
+    await joinWithInvite(u2.id, token); // 4
+    expect(await mitteilungen(m.adminA.id, "team.complete")).toBe(1);
+    const u3 = await makeUser("t2i3");
+    await joinWithInvite(u3.id, token); // 5
+    await joinWithInvite(u2.id, token); // schon Mitglied: nichts
     expect(await mitteilungen(m.adminA.id, "team.complete")).toBe(1);
   });
 });
