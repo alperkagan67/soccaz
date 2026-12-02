@@ -92,7 +92,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
   const { user, stats, gamer } = p;
   const accent = accentCss(gamer.accentColor);
   const gast = !viewer;
-  // Gäste: nur gespielte öffentliche Spiele mit Ergebnis, ohne Ort, Tore, Karten und Spieler des Spiels, keine kommenden Spiele (Entscheid t2q F5); die Kürzung macht der Server (playerSchedule, 4. Argument)
+  // Gäste (Nutzerentscheid K11): keine Spiele, weder kommende noch vergangene; das entscheidet der Server (playerSchedule, 4. Argument)
   const schedule = await playerSchedule(user.id, p.isSelf || viewer?.role === "admin", page, gast);
 
   return (
@@ -154,15 +154,11 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
       </header>
 
       <section aria-label="Statistik" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {/* Gäste sehen nur die Spielstärke (Elo), nicht die übrigen Zahlen: so steht es in der Wahl (Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams, Ergebnisse) */}
-        {!gast && (
-          <>
-            <StatTile label="Spiele" value={stats.matches} />
-            <StatTile label="Siege" value={stats.wins} hint={`${stats.draws} Remis · ${stats.losses} Niederlagen`} />
-            <StatTile label="Tore" value={stats.goals} />
-            <StatTile label="Spieler des Spiels" value={stats.mvps} />
-          </>
-        )}
+        {/* Gäste (K11): Spiele, Siege (mit Unentschieden und Niederlagen), Tore und Spielstärke; Wortlaut der Wahl: GAST_SICHT_TEXT */}
+        <StatTile label="Spiele" value={stats.matches} />
+        <StatTile label="Siege" value={stats.wins} hint={`${stats.draws} Remis · ${stats.losses} Niederlagen`} />
+        <StatTile label="Tore" value={stats.goals} />
+        {!gast && <StatTile label="Spieler des Spiels" value={stats.mvps} />}
         <StatTile label="Spielstärke (Elo)" value={stats.matches > 0 ? stats.elo : "–"} hint={p.cityRank ? `Platz ${p.cityRank}${user.city ? ` in ${user.city}` : ""}` : "Rang ab 5 Spielen"} />
         {!gast && (
           <>
@@ -200,6 +196,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
       </section>
       )}
 
+      {!gast && (
       <section className="space-y-2" aria-label="Spielverlauf">
         <h2 className="text-lg font-semibold">Spielverlauf</h2>
         {schedule.past.length === 0 ? (
@@ -231,6 +228,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
           </div>
         )}
       </section>
+      )}
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Abzeichen</h2>

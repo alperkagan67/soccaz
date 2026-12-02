@@ -16,10 +16,10 @@ vi.mock("@/server/profiles", () => ({
   },
   playerSchedule: async (_userId: string, _seesPrivate: boolean, _page: number, fuerGast = false) => {
     prof.schedule.push(fuerGast);
-    // wie der echte Server: für Gäste ohne Ort, Tore, Karten, Spieler des Spiels und ohne kommende Spiele
+    // wie der echte Server (K11): Gäste bekommen gar keine Spiele
     return {
       upcoming: fuerGast ? [] : [{ matchId: "m-up", kind: "team", startsAt: new Date("2027-01-01T18:00:00Z"), status: "confirmed", teamName: "A", opponentName: "B", venue: "Halle Geheim", schedulingOpen: false, isPrivate: false }],
-      past: [{ matchId: "m-1", kind: "team", startsAt: new Date("2026-11-01T18:00:00Z"), status: "played", teamName: "A", opponentName: "B", venue: fuerGast ? null : "Halle Geheim", goalsFor: 3, goalsAgainst: 1, outcome: "W", goals: fuerGast ? 0 : 2, yellow: fuerGast ? 0 : 1, red: fuerGast ? 0 : 1, mvp: !fuerGast, schedulingOpen: false, isPrivate: false }],
+      past: fuerGast ? [] : [{ matchId: "m-1", kind: "team", startsAt: new Date("2026-11-01T18:00:00Z"), status: "played", teamName: "A", opponentName: "B", venue: "Halle Geheim", goalsFor: 3, goalsAgainst: 1, outcome: "W", goals: 2, yellow: 1, red: 1, mvp: true, schedulingOpen: false, isPrivate: false }],
       hasMorePast: false,
       page: 1,
     };
@@ -121,8 +121,8 @@ describe("Suchmaschinen", () => {
   });
 });
 
-// Was Gäste bei einem gast-sichtbaren Profil sehen, ist GENAU das, was die Wahl verspricht (GAST_SICHT_TEXT): Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse (ohne Ort).
-// Alles andere ist für Gäste ausgeblendet; je ausgeblendetes Feld ein Beleg.
+// Was Gäste bei einem gast-sichtbaren Profil sehen, ist GENAU das, was die Wahl verspricht (GAST_SICHT_TEXT, Nutzerentscheid K11): Name, Profilbild, Stadt, Position, Spiele, Siege, Unentschieden, Niederlagen, Tore, Spielstärke, Abzeichen und Teams.
+// Alles andere ist für Gäste ausgeblendet, vor allem jede Spielzeile (Ergebnis, Ort, Uhrzeit); je ausgeblendetes Feld ein Beleg.
 describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
   const voll = {
     hidden: false,
@@ -150,15 +150,9 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     return renderToStaticMarkup(await PlayerPage(params("u1")));
   };
 
-  it("Gast sieht: Name, Stadt, Spielstärke (Elo), Abzeichen, Teams, öffentliche Ergebnisse", async () => {
+  it("Gast sieht: Name, Stadt, Position, Spiele, Siege mit Unentschieden und Niederlagen, Tore, Spielstärke (Elo), Abzeichen, Teams", async () => {
     const m = await html(false);
-    expect(m).toContain(NAME);
-    expect(m).toContain("Essen");
-    expect(m).toContain("1111"); // Elo-Zahl
-    expect(m).toContain("Spielstärke (Elo)");
-    expect(m).toContain("Teamname");
-    expect(m).toContain("Spielverlauf");
-    expect(m).toContain("A 3:1 B"); // Ergebnis
+    for (const t of [NAME, "Essen · Angriff", ">12<", ">Spiele<", ">7<", ">Siege<", "1 Remis · 4 Niederlagen", ">9<", ">Tore<", "1111", "Spielstärke (Elo)", "Abzeichen", "Teamname"]) expect(m, t).toContain(t);
   });
 
   it.each([
@@ -168,7 +162,10 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     ["Siegesserie", "Siegesserie"],
     ["Spieler des Spiels (MVP)", "Spieler des Spiels"],
     ["Elo-Verlauf", "Elo-Verlauf"],
-    ["Spiele/Siege/Tore", "Siegquote"],
+    ["Siegquote", "Siegquote"],
+    ["Spielverlauf", "Spielverlauf"],
+    ["Ergebniszeile", "A 3:1 B"],
+    ["Spielzeile (Verweis)", "past-match"],
     ["Tore pro Spiel", "Tore pro Spiel"],
     ["Ort der Spiele", "Halle Geheim"],
     ["Tore je Spiel", " · 2 Tore"],
@@ -177,7 +174,7 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     ["Spieler des Spiels je Spiel", "Spieler des Spiels"],
     ["Kommende Spiele", "Kommende Spiele"],
     ["Kommentare", "Kommentare"],
-  ])("Gast: %s ist ausgeblendet (Steckbrief, Spitzname, Nummer, Verein, Fuß, Position kürzt schon der Server: Integration profil-gaeste)", async (_name, text) => {
+  ])("Gast: %s ist ausgeblendet (Steckbrief, Spitzname, Nummer, Verein und Fuß kürzt schon der Server: Integration profil-gaeste)", async (_name, text) => {
     expect(await html(false)).not.toContain(text);
   });
 
@@ -200,7 +197,7 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
 
   it("die Wahl-Texte nennen genau diese Sicht (eine Quelle: GAST_SICHT_TEXT in Einstellungen und Hinweis, im Willkommen kommt sie mit Paket 4c)", async () => {
     const { GAST_SICHT_TEXT } = await import("@/lib/profil-gast");
-    expect(GAST_SICHT_TEXT).toBe("Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse");
+    expect(GAST_SICHT_TEXT).toBe("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore), Spielstärke, Abzeichen und Teams");
     for (const f of ["src/app/app/einstellungen/ProfileForm.tsx", "src/app/spieler/[id]/GastProfilHinweis.tsx"]) expect(read(f), f).toContain("{GAST_SICHT_TEXT}"); // der Willkommen-Schritt (w1, Paket 4c) nimmt dieselbe Konstante
   });
 });

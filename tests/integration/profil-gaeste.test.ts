@@ -2,7 +2,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { db } from "@/db";
-import { auditLog, matchEvents, matchResults, matches, teamMembers, users } from "@/db/schema";
+import { auditLog, matchEvents, matchResults, matches, teamMembers, users } from "@/db/schema"
+import { playerStats } from "@/db/schema-community";;
 import { media } from "@/db/schema-content";
 import { deleteAccount, exportMyData, setzeGastProfil, updateProfile } from "@/server/account";
 import { getMedia, getMediaFuerGast } from "@/server/media";
@@ -28,7 +29,7 @@ async function mitGastSichtbar(tag: string, over: Partial<typeof users.$inferIns
 }
 
 describe("Profilseite für Gäste (getPlayerProfile ohne Betrachter)", () => {
-  it("gast-sichtbar: ja, aber nur Name, Bild, Stadt, Stärke, Abzeichen, Teams, Ergebnisse (kein Steckbrief, Spitzname, Nummer, Position)", async () => {
+  it("gast-sichtbar: ja, mit Name, Bild, Stadt, Position, Zahlen, Stärke, Abzeichen, Teams; ohne Steckbrief, Spitzname, Nummer (Nutzerentscheid K11)", async () => {
     const u = await mitGastSichtbar("g1");
     const p = await getPlayerProfile(u.id, null);
     expect(p && !p.hidden).toBe(true);
@@ -36,7 +37,9 @@ describe("Profilseite für Gäste (getPlayerProfile ohne Betrachter)", () => {
     expect(p.gast).toBe(true);
     expect(p.user.name).toBe(u.name);
     expect(p.bio).toBeNull();
-    expect(p.user.position).toBeNull();
+    expect(p.user.position).toBe("Angriff");
+    expect(p.results).toEqual([]);
+    expect(p.form).toEqual([]);
     expect(p.gamer).toMatchObject({ nickname: null, shirtNumber: null, favoriteClub: null, strongFoot: null });
     expect(p.reliability).toBeUndefined(); // Zuverlässigkeit nie für Gäste
     // ein angemeldeter Fremder sieht weiter alles wie bisher
@@ -212,27 +215,29 @@ describe("Hinweis auf dem eigenen Profil (setzeGastProfil)", () => {
 });
 
 describe("Spieleliste für Gäste: der Server liefert nichts darüber hinaus", () => {
-  it("Gast: gespielte öffentliche Spiele mit Ergebnis, aber ohne Ort, Tore, Karten, Spieler des Spiels; keine kommenden Spiele. Angemeldet: alles wie bisher", async () => {
+  it("Gast: gar keine Spiele (weder kommende noch vergangene, K11); das Profil liefert ihm weder Ergebniszeilen noch Form. Angemeldet: alles wie bisher", async () => {
     const m = await makeMatch({ hoursAhead: -48 });
     const spieler = m.adminA;
+    await db.update(users).set({ profileGuestVisible: true, profileGuestDecidedAt: new Date() }).where(eq(users.id, spieler.id));
     await db.update(matches).set({ status: "played", venueText: "Halle Geheim", visibility: "public", mvpUserId: spieler.id }).where(eq(matches.id, m.match.id));
     await db.insert(matchResults).values({ matchId: m.match.id, homeScore: 3, awayScore: 1, confirmedHome: true, confirmedAway: true } as never);
     for (const type of ["goal", "goal", "yellow_card", "red_card"] as const) await db.insert(matchEvents).values({ matchId: m.match.id, type, teamId: m.home.id, userId: spieler.id, minute: 5 } as never);
-    // ein kommendes öffentliches Spiel derselben Person
-    const k = await makeMatch({ hoursAhead: 72 });
-    await db.update(matches).set({ status: "confirmed", visibility: "public" }).where(eq(matches.id, k.match.id));
-    await db.update(matches).set({ homeTeamId: m.home.id }).where(eq(matches.id, k.match.id)).catch(() => null);
 
-    const gast = await playerSchedule(spieler.id, false, 1, true);
-    expect(gast.upcoming).toEqual([]);
-    expect(gast.past).toHaveLength(1);
-    expect(gast.past[0]).toMatchObject({ venue: null, goals: 0, yellow: 0, red: 0, mvp: false, goalsFor: 3, goalsAgainst: 1, outcome: "W" }); // Ergebnis bleibt
+    expect(await playerSchedule(spieler.id, false, 1, true)).toEqual({ upcoming: [], past: [], hasMorePast: false, page: 1 });
     const mitglied = await playerSchedule(spieler.id, false, 1, false);
-    expect(mitglied.past[0]).toMatchObject({ venue: "Halle Geheim", goals: 2, yellow: 1, red: 1, mvp: true });
+    expect(mitglied.past[0]).toMatchObject({ venue: "Halle Geheim", goals: 2, yellow: 1, red: 1, mvp: true, goalsFor: 3, goalsAgainst: 1, outcome: "W" });
+
+    const gast = await getPlayerProfile(spieler.id, null);
+    expect(gast && !gast.hidden && [gast.results, gast.form]).toEqual([[], []]);
+    expect(JSON.stringify(gast)).not.toContain("Halle Geheim");
+    const fremd = await makeUser("k11f");
+    const voll = await getPlayerProfile(spieler.id, { id: fremd.id, role: "player" });
+    expect(voll && !voll.hidden && voll.results).toHaveLength(1);
   });
 
-  it("Profil für Gäste: kein Elo-Verlauf, kein Beitrittsdatum, nur Elo und Spielzahl in den Zahlen, keine Torzahl je Ergebnis; Mitglieder wie bisher", async () => {
+  it("Profil für Gäste: Spiele, Siege, Unentschieden, Niederlagen, Tore und Elo ja; Karten, Spieler des Spiels, Serien, Elo-Verlauf, Quoten und Beitrittsdatum nein; Mitglieder wie bisher", async () => {
     const u = await mitGastSichtbar("sp1");
+    await db.insert(playerStats).values({ userId: u.id, matches: 12, wins: 7, draws: 1, losses: 4, goals: 9, yellowCards: 2, redCards: 1, mvps: 3, elo: 1111, winStreak: 4, cleanStreak: 2 });
     const g = await getPlayerProfile(u.id, null);
     expect(g && !g.hidden).toBe(true);
     if (!g || g.hidden) return;
@@ -240,8 +245,8 @@ describe("Spieleliste für Gäste: der Server liefert nichts darüber hinaus", (
     expect(g.user.createdAt).toBeNull();
     expect(g.winRate).toBeNull();
     expect(g.goalsPerGame).toBeNull();
-    expect(g.stats).toMatchObject({ wins: 0, draws: 0, losses: 0, goals: 0, yellowCards: 0, redCards: 0, mvps: 0, winStreak: 0, cleanStreak: 0 });
-    for (const r of g.results) expect(r.goals).toBe(0);
+    expect(g.stats).toMatchObject({ matches: 12, wins: 7, draws: 1, losses: 4, goals: 9, elo: 1111, yellowCards: 0, redCards: 0, mvps: 0, winStreak: 0, cleanStreak: 0 });
+    expect(g.results).toEqual([]);
     const fremd = await makeUser("sp1f");
     const m = await getPlayerProfile(u.id, { id: fremd.id, role: "player" });
     expect(m && !m.hidden && m.user.createdAt).toBeInstanceOf(Date);
