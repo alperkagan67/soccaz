@@ -10,7 +10,7 @@ export function ChallengePanel({ matchId, homeName, awayName, role, deadlineText
       <div>
         <h2 className="font-semibold text-ink">Herausforderung wartet auf Annahme</h2>
         <p className="text-sm text-muted">
-          {homeName} hat {awayName} herausgefordert. Nimmt {awayName} an, beginnt das Hallen-Veto, danach wählt ihr gemeinsam den Termin. Antwort bis {deadlineText}.
+          {homeName} hat {awayName} herausgefordert. Nimmt {awayName} an, beginnt die Hallenwahl, danach wählt ihr gemeinsam den Termin. Antwort bis {deadlineText}.
         </p>
       </div>
       {role === "target" && (

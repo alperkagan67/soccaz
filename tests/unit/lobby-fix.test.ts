@@ -53,9 +53,9 @@ describe("P1-4: Captain in der Planung sieht den Schritt in Dein Stand", () => {
     expect(n.aktion).toBeNull();
     expect(n.zeile).toContain("Die Captains wählen Uhrzeit und Halle");
   });
-  it("Veto: am Zug 'eine Halle bannen' (keine orange Hauptaktion, Bannen ist je Halle ruhig), sonst 'Das andere Team ist beim Bannen dran'", () => {
-    expect(mit({ planningPhase: "veto", myTurn: true })).toEqual({ zeile: "Nächster Schritt: eine Halle bannen.", aktion: null });
-    expect(mit({ planningPhase: "veto", myTurn: false })).toEqual({ zeile: "Das andere Team ist beim Bannen dran.", aktion: null });
+  it("Veto: am Zug 'eine Halle streichen' (keine orange Hauptaktion, Streichen ist je Halle ruhig), sonst 'Das andere Team ist beim Streichen dran'", () => {
+    expect(mit({ planningPhase: "veto", myTurn: true })).toEqual({ zeile: "Nächster Schritt: eine Halle streichen.", aktion: null });
+    expect(mit({ planningPhase: "veto", myTurn: false })).toEqual({ zeile: "Das andere Team ist beim Streichen dran.", aktion: null });
   });
   it("Hallen-Anfrage: der Captain weiß, dass gewartet wird und was danach kommt", () => {
     expect(mit({ planningPhase: "hallen" }).zeile).toContain("Die Hallen werden angefragt");
@@ -105,7 +105,7 @@ describe("P1-1: Karte in Karte aufgelöst (gerendertes HTML je Baustein)", () =>
     expect(framed(veto)).toBe(0);
     expect(cards(veto)).toBe(1);
     expect(veto.match(/data-testid="hall"/g)).toHaveLength(2);
-    expect(primaries(veto)).toBe(0); // Bannen ist je Halle ruhig (danger), keine orange Hauptaktion
+    expect(primaries(veto)).toBe(0); // Streichen ist je Halle ruhig (danger), keine orange Hauptaktion
   });
   it("Terminwahl: genau EIN Primary: 'Dafür stimmen' der Hauptoption (abstimmen) ODER 'Vorschlag machen' (vorschlagen), alle anderen ruhig", async () => {
     const { SchedulingPanel } = await import("../../src/app/lobby/[id]/SchedulingPanel");

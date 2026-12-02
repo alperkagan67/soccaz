@@ -4,14 +4,13 @@ import { describe, expect, it } from "vitest";
 
 // Begriffsverzeichnis, Abschnitt 7 (Entscheide des Orchestrators): In der Oberfläche heißt es überall "Captain", nicht "Team-Admin".
 // Quelltext-Wächter über den sichtbaren Text (Kommentare zählen nicht). Ausnahmen: Admin-Bereich und Rechtstexte (Datenschutz, AGB, Impressum).
-// Server-Meldungen (src/server) folgen in einem eigenen Paket (Rechte-Code); die "Bannen"-Wörter ziehen mit dem Knopf der Hallenwahl um.
+// Server-Meldungen prüft begriffe-server.test.ts; die Wörter der Hallenwahl (streichen statt bannen) prüft der vorletzte Block.
 const root = path.resolve(import.meta.dirname, "../..");
 const AUSNAHMEN = [
   /^src\/app\/admin\//,
   /^src\/app\/datenschutz\//,
   /^src\/app\/agb\//,
   /^src\/app\/impressum\//,
-  /^src\/app\/lobby\/\[id\]\/page\.tsx$/, // vorläufig: Lobby-Seite und Hallen-Veto-Panel stehen bei AC-16 (w3); ihre Texte ziehen später um
 ];
 
 function dateien(dir: string): string[] {
@@ -61,6 +60,24 @@ describe("Weitere Wortentscheide der Oberfläche", () => {
     expect(quelle).toContain("3. Hallenwahl:");
     expect(quelle).toContain("streicht jedes Team eine Halle");
     expect(quelle).not.toMatch(/Hallen-Veto|bannt|Counter-Strike|FACEIT/);
+  });
+
+  it("Hallenwahl: „Halle streichen“ statt „Bannen“ und „Hallenwahl“ statt „Hallen-Veto“ im sichtbaren Text (Lobby, Wörterbuch, Meldungen)", () => {
+    const quellen = ["src/app", "src/components", "src/lib", "src/server"].flatMap(dateien);
+    const treffer = quellen.filter((rel) => /Hallen-Veto|Halle bannen|\bbannt\b|\bBanne\b|\bBannen\b|Bann \{|gebannt/.test(ohneKommentare(readFileSync(path.join(root, rel), "utf8"))));
+    expect(treffer).toEqual([]);
+    const panel = lesen("src/app/lobby/[id]/VetoPanel.tsx");
+    expect(panel).toContain('label="Halle streichen"');
+    expect(panel).toContain("Gestrichen ({h.banOrder}.)");
+    expect(panel).toContain('"Hallenwahl"');
+  });
+
+  it("Lobby-Kopf: Kurzsatz einmal, einklappbar („Was ist das?“)", () => {
+    const quelle = lesen("src/app/lobby/[id]/page.tsx");
+    expect(quelle).toContain('data-testid="lobby-erklaerung"');
+    expect(quelle).toContain("Was ist das?");
+    expect(quelle).toContain("Die Lobby ist die Seite eures Spiels: Hier klärt ihr Uhrzeit und Halle und meldet euch bereit.");
+    expect(quelle.split("Die Lobby ist die Seite eures Spiels").length - 1).toBe(1);
   });
 
   it("Rechtstexte bleiben unverändert: Datenschutz nennt weiter „Team-Admins“ (Anwaltsprüfung, Begriffsverzeichnis 5a)", () => {

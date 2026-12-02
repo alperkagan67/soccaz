@@ -112,20 +112,20 @@ describe("So funktioniert Socaz", () => {
   it("aus: vier Schritte und Zähler wie bisher", async () => {
     const h = await html(false);
     expect(h).toContain('data-testid="platform-stats"');
-    for (const s of ["Team gründen", "Gegner finden", "Termin wählen, Halle bannen", "Spielen und zählen"]) expect(h).toContain(s);
+    for (const s of ["Team gründen", "Gegner finden", "Termin wählen, Halle streichen", "Spielen und zählen"]) expect(h).toContain(s);
     expect(stand.abfragen).toBe(1);
   });
-  it("an: Weg zum Turnier, ohne Lobby, Halle bannen, Rangliste und ohne Zähler (de und en)", async () => {
+  it("an: Weg zum Turnier, ohne Lobby, Halle streichen, Rangliste und ohne Zähler (de und en)", async () => {
     for (const aus of [true, false]) {
       stand.aus = aus;
       const h = await html(true);
       for (const s of ["Team gründen", "Zum Turnier anmelden", "Kader vollzählig melden", "Spielen"]) expect(h).toContain(s);
       expect(h).not.toContain("platform-stats");
-      expect(text(h)).not.toMatch(/Lobby|bannen|bannt|Rangliste|Gegner|Hallenmiete|Eintritt/);
+      expect(text(h)).not.toMatch(/Lobby|bannen|bannt|streichen|streicht|Rangliste|Gegner|Hallenmiete|Eintritt/);
       if (aus) expect(zahlungsWorte(text(h))).toEqual([]);
     }
     expect(stand.abfragen).toBe(0);
     stand.locale = "en";
-    expect(text(await html(true))).not.toMatch(/lobby|ban halls|ranking|opponent/i);
+    expect(text(await html(true))).not.toMatch(/lobby|ban halls|strike out halls|ranking|opponent/i);
   });
 });
