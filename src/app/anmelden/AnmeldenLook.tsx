@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { KontoHinweis } from "@/components/KontoHinweis";
 import { LookFuss } from "@/components/look/LookFuss";
+import { initialen } from "@/components/look/initialen";
+import type { EinladungKontext } from "@/server/einladung-kontext";
 import { LookMeldung } from "@/components/look/LookBausteine";
 import { getT } from "@/server/locale";
 
@@ -14,21 +16,31 @@ export type AnmeldenLookProps = {
   googleAktion: () => Promise<void>;
   appleAktion: () => Promise<void>;
   devAktion: (formData: FormData) => Promise<void>;
+  /** Wer über einen Einladungslink kommt, sieht, zu welchem Team (nur Name und Stadt eines gültigen Links, sonst nichts). */
+  einladung?: EinladungKontext | null;
 };
 
 /**
  * „Anmelden“ im neuen Look (Schalter look_start_enabled). Dieselben Zustände, Texte (i18n) und Aktionen wie die bisherige Seite: gesperrt, Apple-Fehler, Google nicht eingerichtet, mit und ohne Apple, Dev-Login.
  * Eine Hauptaktion: „Mit Google anmelden“; Apple ist gleichwertig ruhig. Gäste kommen von der Startseite („Jetzt starten“) und gehen nach der Anmeldung weiter zu „Willkommen“.
  */
-export async function AnmeldenLook({ gesperrt, fehler, hatGoogle, hatApple, istDev, googleAktion, appleAktion, devAktion }: AnmeldenLookProps) {
+export async function AnmeldenLook({ gesperrt, fehler, hatGoogle, hatApple, istDev, googleAktion, appleAktion, devAktion, einladung = null }: AnmeldenLookProps) {
   const { t } = await getT();
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" data-look-anmelden>
       <section className="lk-schmal space-y-4" data-testid="anmelden-look">
         <h1 className="lk-seitentitel lk-anzeige">{t("signin.title")}</h1>
         {gesperrt && <LookMeldung art="error" titel="Konto gesperrt" grund={t("signin.banned")} />}
         {fehler === "apple_email" && <LookMeldung art="error" titel="Anmeldung nicht möglich" grund={t("signin.appleEmail")} />}
         {fehler === "apple_keine_email" && <LookMeldung art="error" titel="Anmeldung nicht möglich" grund={t("signin.appleKeineEmail")} />}
+        {einladung && (
+          <div className="lk-karte lk-wappenzeile" data-testid="anmelden-einladung">
+            <span className="lk-wappen lk-anzeige" aria-hidden>{initialen(einladung.teamName)}</span>
+            <p className="lk-text">
+              Du wurdest zu <strong className="lk-stark">{einladung.teamName}</strong> ({einladung.city}) eingeladen. Melde dich an, danach richtest du dein Konto ein und trittst dem Team bei.
+            </p>
+          </div>
+        )}
         <p className="lk-text">{t(hatApple ? "signin.leadApple" : "signin.lead")}</p>
 
         {hatGoogle ? (

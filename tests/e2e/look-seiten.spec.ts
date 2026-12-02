@@ -1,0 +1,243 @@
+import { randomBytes } from "node:crypto";
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page } from "@playwright/test";
+import { auditPasses, groupEvaluations, summarize, type Evaluated } from "../../src/lib/contrast-audit";
+import { axeMelden } from "./axe-meldung";
+import { clickReady, setupLobby } from "./flows";
+import { closeContexts, closeTestDb, devLogin, run, teamIdByName } from "./helpers";
+import { newUserLook } from "./helpers-look";
+import { measurePage } from "./kontrast/messen";
+import { seedWorld, type World } from "./kontrast/seiten";
+import { query, setPlatformSetting, startMatchNow, userIdByEmail } from "./helpers-db";
+
+// Paket 5a-1: Teams, Spiele und Spieler im Look (Schalter look_start_enabled), als Hülle um die unveränderten Seiten.
+// Die Daten (Teams, Spiel) entstehen mit Schalter AUS (die geteilten Helfer arbeiten mit der bisherigen Oberfläche); danach schaltet der Test ein.
+// Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder bei 390 und 1440 ab.
+const BILDER = process.env.BILDER_ZIEL;
+const DUNKEL = 150; // Summe der Kanäle (Rasengrund 15, 25, 20 liegt weit darunter, jedes Hell weit darüber)
+
+test.describe.configure({ mode: "serial" });
+test.setTimeout(240_000);
+
+let matchId = "";
+let nameA = "";
+let slugA = "";
+let captainA = "";
+let welt: World | undefined; // reiche Daten (gespielte Spiele, Form, Kader) aus der Kontrast-Welt des Projekts
+
+test.beforeAll(async ({ browser }) => {
+  await setPlatformSetting("look_start_enabled", false);
+  const lobby = await setupLobby(browser, "lksei");
+  matchId = lobby.matchId;
+  nameA = lobby.nameA;
+  const teamId = await teamIdByName(nameA);
+  slugA = (await query<{ slug: string }>("select slug from teams where id = $1", [teamId]))[0].slug;
+  captainA = `lkseia-${run}@test.local`;
+  await startMatchNow(matchId, 5);
+  welt = await seedWorld("lksei");
+  // zwei Kommentare des Gegners am Heimteam: der angemeldete Spieler sieht daran den Knopf „Melden“ (Tippfläche wird gemessen)
+  const heim = (await query<{ id: string }>("select id from teams where name like $1 order by created_at desc limit 1", ["Kontrast Heim lksei %"]))[0]?.id;
+  const gegner = await userIdByEmail(`kzglksei-${run}@test.local`);
+  if (heim) for (const text of ["Faires Spiel, gern wieder.", "Pünktlich und freundlich."]) await query("insert into comments (target_type, target_id, author_id, body) values ('team', $1, $2, $3)", [heim, gegner, text]);
+  await lobby.a.context().close();
+  await lobby.b.context().close();
+  await setPlatformSetting("look_start_enabled", true);
+});
+test.afterAll(async () => {
+  await setPlatformSetting("look_start_enabled", false);
+  await closeTestDb();
+});
+test.afterEach(async ({ browser }) => {
+  await closeContexts(browser);
+});
+
+const helligkeit = (farbe: string): number | null => {
+  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/.exec(farbe);
+  if (!m || (m[4] !== undefined && Number(m[4]) === 0)) return null;
+  return Number(m[1]) + Number(m[2]) + Number(m[3]);
+};
+const hintergrund = (page: Page) => page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
+
+async function bild(page: Page, name: string, breite: number) {
+  if (!BILDER) return;
+  mkdirSync(BILDER, { recursive: true });
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await page.setViewportSize({ width: breite, height: 900 });
+  await page.waitForTimeout(300);
+  const hoehe = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: breite, height: Math.min(Math.max(hoehe, 800), 7000) });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${BILDER}/${name}-${breite}.png` });
+}
+
+/** Kontrast der gerenderten Seite mit der Messung des Projekts (AC-27, pixelbasiert: erfasst auch Text über dem Rasenverlauf, den axe nur als „unvollständig“ meldet). Befunde werden NICHT gelockert. */
+async function kontrastMessen(page: Page, name: string, viewport: number, sammeln: Evaluated[]) {
+  const res = await measurePage(page, { page: name, role: "gast", scheme: "light", viewport });
+  sammeln.push(...res.evaluated);
+  for (const f of res.errors) console.log(`[kontrast] ${name}: Messfehler: ${f}`);
+}
+function kontrastAuswerten(liste: Evaluated[], was: string) {
+  const z = summarize(liste);
+  console.log(`[kontrast] ${was}: ${z.total} Messpunkte, ${z.fail} durchgefallen, ${z.unlesbar} unlesbar`);
+  for (const g of groupEvaluations(liste).filter((x) => x.example.status === "fail")) {
+    const raw = g.example.raw;
+    console.log(`[kontrast] ${was}: BEFUND ${raw.page}: ${raw.selector} (${raw.sample.slice(0, 40)}) ${g.example.ratio.toFixed(2)}:1 < ${g.example.limit}:1 (${g.count}x)`);
+  }
+  expect(liste.length, `${was}: es wurde gemessen`).toBeGreaterThan(0);
+  expect(auditPasses(liste), `${was}: Kontrast der Look-Seiten (Befunde siehe Ausgabe)`).toBe(true);
+}
+
+/** Die Seite steht im Look: dunkel trotz hellem System, die kompakte Look-Fußzeile ist da und die bisherige Fußzeile ist ausgeblendet, kein seitliches Scrollen. */
+async function imLook(page: Page, was: string) {
+  await expect(page.locator("[data-testid='look-fuss']:visible").first(), `${was}: Look-Fußzeile`).toBeVisible({ timeout: 60_000 });
+  expect(helligkeit(await hintergrund(page)), `${was}: dunkel trotz hellem Schema`).toBeLessThan(DUNKEL);
+  await expect(page.locator("body > footer"), `${was}: die bisherige Fußzeile ist ausgeblendet`).toBeHidden();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${was}: kein seitliches Scrollen`).toBe(true);
+}
+
+for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
+  test(`Gast (helles System) bei ${breite} px: Teamliste, Teamseite, Spieleliste, Spielseite, Spielerliste im Look, axe`, async ({ browser }) => {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    const seiten: [string, string, string][] = [
+      ["/teams", "Teamliste", "teamliste"],
+      [`/teams/${slugA}`, "Teamseite", "teamseite"],
+      ["/spiele", "Spieleliste", "spieleliste"],
+      [`/spiele/${matchId}`, "Spielseite", "spielseite"],
+      ["/spieler", "Spielerliste", "spielerliste"],
+    ];
+    const gemessen: Evaluated[] = [];
+    for (const [pfad, was, name] of seiten) {
+      await page.goto(pfad);
+      await expect(page.getByRole("heading", { level: 1 }).first(), `${was}: Überschrift`).toBeVisible({ timeout: 60_000 });
+      await imLook(page, was);
+      if (name === "teamliste") {
+        const feld = await page.locator("form[role='search'] input[name='q']").boundingBox();
+        expect(feld?.width ?? 0, "Suchfeld der Teamliste hat die Breite der Zeile (Platzhalter lesbar)").toBeGreaterThanOrEqual(Math.min(300, breite - 48));
+        expect(feld?.height ?? 0, "Suchfeld mindestens 44 px hoch").toBeGreaterThanOrEqual(43.5);
+      }
+      await bild(page, name, breite);
+      await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      await kontrastMessen(page, `${name}`, breite, gemessen);
+    }
+    kontrastAuswerten(gemessen, `Gast ${breite} px`);
+  });
+}
+
+test("Angemeldeter Captain (390 px): Teamseite mit Einladungsfeld und Einstellungen und das eigene Profil im Look, axe", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(page, captainA, "Spieler lkseia");
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 }); // ohne Warten bliebe die Sitzung aus: die Bilder zeigten den Gast
+  await page.goto(`/teams/${slugA}`);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("header a[href='/anmelden']"), "angemeldet: kein Anmelden-Knopf im Kopf").toHaveCount(0);
+  await imLook(page, "Teamseite als Captain");
+  await bild(page, "teamseite-captain", 390);
+  // Tippflächen mindestens 44 px und der Titel der Team-Karte wird nicht abgeschnitten
+  for (const [name, ziel] of [["Team verlassen", page.getByRole("button", { name: "Team verlassen" })], ["Logo hochladen", page.locator("label.btn", { hasText: "Logo hochladen" })]] as const) {
+    if ((await ziel.count()) === 0) continue; // der Captain eines Teams mit einem Mitglied sieht nicht jede Aktion
+    const kasten = await ziel.first().boundingBox();
+    expect(kasten?.height ?? 0, `${name}: Tippfläche mindestens 44 px hoch`).toBeGreaterThanOrEqual(43.5);
+  }
+  const titel = await page.getByTestId("team-card-name").evaluate((el) => ({ abgeschnitten: el.scrollWidth > el.clientWidth + 1 }));
+  expect(titel.abgeschnitten, "Titel der Team-Karte nicht abgeschnitten").toBe(false);
+  await axeMelden(page, test.info(), "look-seiten-teamseite-captain-390");
+  const gemessen: Evaluated[] = [];
+  await kontrastMessen(page, "teamseite-captain", 390, gemessen);
+  const id = await userIdByEmail(captainA);
+  await page.goto(`/spieler/${id}`);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await imLook(page, "Profil");
+  await bild(page, "profil", 390);
+  await axeMelden(page, test.info(), "look-seiten-profil-390");
+  await kontrastMessen(page, "profil", 390, gemessen);
+  kontrastAuswerten(gemessen, "Captain 390 px");
+});
+
+for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
+  test(`Reiche Daten bei ${breite} px: Teamseite mit Statistik, Form und Kader sowie ein gespieltes Spiel im Look (Kontrast, axe)`, async ({ browser }) => {
+    const spiel = welt?.pages.find((p) => p.id === "gast-spiel-gespielt");
+    expect(spiel, "gespieltes Spiel der reichen Daten vorhanden").toBeTruthy();
+    const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    const gemessen: Evaluated[] = [];
+    const pruefen = async (id: string) => {
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+      await imLook(page, id);
+      await bild(page, `reich-${id}`, breite);
+      await axeMelden(page, test.info(), `look-seiten-reich-${id}-${breite}`);
+      await kontrastMessen(page, id, breite, gemessen);
+    };
+    await page.goto(spiel!.path);
+    await pruefen("spiel-gespielt");
+    // beendetes Spiel: der Verbindungspunkt sagt nicht „Live“
+    await expect(page.getByTitle("Live verbunden"), "bei beendetem Spiel steht Verbunden, nicht Live").toHaveText("● Verbunden", { timeout: 30_000 });
+    // von der Spielseite zur Teamseite (Ergebnisse, Form, Kader, Statistik des Seeds)
+    const team = await page.locator("a[href^='/teams/']").first().getAttribute("href");
+    expect(team, "das Team ist auf der Spielseite verlinkt").toBeTruthy();
+    await page.goto(team!);
+    await pruefen("team");
+    kontrastAuswerten(gemessen, `Reiche Daten ${breite} px`);
+  });
+}
+
+test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
+  const spieler = welt?.players.spieler;
+  const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");
+  expect(spieler && seite, "Daten vorhanden").toBeTruthy();
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(page, spieler!.email, spieler!.name);
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+  await page.goto(seite!.path);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  const team = await page.locator("a[href^='/teams/']").first().getAttribute("href");
+  expect(team, "das Team ist auf der Spielseite verlinkt").toBeTruthy();
+  await page.goto(team!);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await imLook(page, "Teamseite (Spieler)");
+  await bild(page, "reich-spieler-team", 390);
+  const kreide = page.locator('[data-testid="player-card-tier"][data-tier="kreide"]');
+  if ((await kreide.count()) > 0) {
+    const farbe = await kreide.first().evaluate((el) => getComputedStyle(el).backgroundColor);
+    expect(helligkeit(farbe) ?? 999, "Kreide-Chip in der dunklen Haut (nicht hellgrau)").toBeLessThan(DUNKEL + 120);
+  }
+  const namen = await page.getByTestId("player-row-name").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent ?? "").trim()));
+  expect(namen, "Namen in der Kaderzeile werden nicht gekürzt").toEqual([]);
+  const meldeKnoepfe = await page.getByRole("button", { name: "Melden", exact: true }).all();
+  expect(meldeKnoepfe.length, "die Kommentare des Gegners tragen den Knopf Melden").toBeGreaterThan(0);
+  for (const melden of meldeKnoepfe) {
+    expect((await melden.boundingBox())?.height ?? 0, "Melden: Tippfläche mindestens 44 px").toBeGreaterThanOrEqual(43.5);
+  }
+  const form = page.getByTestId("form");
+  if ((await form.count()) > 0) expect((await form.first().locator("span").first().boundingBox())?.width ?? 0, "Form-Chips groß genug").toBeGreaterThanOrEqual(27);
+  await axeMelden(page, test.info(), "look-seiten-reich-spieler-team-390");
+  const gemessen: Evaluated[] = [];
+  await kontrastMessen(page, "spieler-team", 390, gemessen);
+  kontrastAuswerten(gemessen, "Spieler Teamseite 390 px");
+});
+
+test("Erstnutzer: Beitritt über die Einladung führt auf eine dunkle Teamseite (kein Stilbruch nach dem Beitreten)", async ({ browser }) => {
+  const teamId = await teamIdByName(nameA);
+  const token = randomBytes(16).toString("base64url");
+  await query("insert into invites (token, team_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [token, teamId, await userIdByEmail(captainA)]);
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await newUserLook(page, "lkseineu"); // Anmelden und Willkommen im Look
+  await page.goto(`/einladung/${token}`);
+  await clickReady(page.getByRole("button", { name: "Team beitreten" }));
+  await expect(page).toHaveURL(new RegExp(`/teams/${slugA}$`), { timeout: 60_000 });
+  await imLook(page, "Teamseite nach dem Beitritt");
+  await bild(page, "teamseite-nach-beitritt", 390);
+});
+
+test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", async ({ browser }) => {
+  await setPlatformSetting("look_start_enabled", false);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+    for (const pfad of [`/teams/${slugA}`, "/spieler", "/teams"]) {
+      await page.goto(pfad);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator("[data-look], [data-testid='look-fuss']"), `${pfad}: kein Look`).toHaveCount(0);
+      expect(helligkeit(await hintergrund(page)), `${pfad}: bleibt hell`).toBeGreaterThan(DUNKEL);
+    }
+  } finally {
+    await setPlatformSetting("look_start_enabled", true);
+  }
+});

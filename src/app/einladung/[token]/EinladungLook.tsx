@@ -2,18 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LookFuss } from "@/components/look/LookFuss";
 import { LookMeldung } from "@/components/look/LookBausteine";
+import { initialen } from "@/components/look/initialen";
 import type { getInvitePreview } from "@/server/teams";
 import { JoinForm } from "./JoinForm";
 
 type Vorschau = Awaited<ReturnType<typeof getInvitePreview>>;
-
-/** Initialen für das Wappen: die ersten Buchstaben der ersten zwei Wörter („FC Lichtblick“ = FL), sonst die ersten zwei Zeichen. */
-const initialen = (name: string): string => {
-  const woerter = name.trim().split(/\s+/).filter(Boolean);
-  const roh = woerter.length >= 2 ? woerter[0][0] + woerter[1][0] : name.trim().slice(0, 2);
-  return roh.toUpperCase();
-};
-
 /**
  * Einladungsseite im neuen Look (Schalter look_start_enabled). Dieselben Zustände und Wörter wie die bisherige Seite: ungültig, abgelaufen, gültig als Gast, gültig angemeldet.
  * Eine Hauptaktion je Zustand: Gast „Anmelden und beitreten“, angemeldet „Team beitreten“. Der Weg für Neulinge (anmelden, einrichten, beitreten) steht als ruhige Zeile darunter.

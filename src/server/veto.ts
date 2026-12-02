@@ -75,8 +75,16 @@ export async function settleHallCheck(tx: Tx, match: MatchRow, now: Date): Promi
   const expired = await hallExpiredInDb(tx, match.id);
   if (reqs.some((r) => r.status === "pending") && !expired) return;
   if (expired) {
+    // Backlog 298 (Vertrag 011: "keine Antwort = abgelehnt" gilt nur für Hallen MIT Zugang): eine offene Anfrage an eine Halle, die inzwischen keinen aktiven Zugang mehr hat (Entzug im engen Zeitfenster),
+    // bleibt im Rennen (unmanaged) statt still abgelehnt zu werden.
+    const mitZugang = await accessHolders(tx);
+    const offen = reqs.filter((r) => r.status === "pending");
+    const ohneZugang = offen.filter((r) => !mitZugang.has(r.venueId)).map((r) => r.venueId);
+    if (ohneZugang.length > 0) {
+      await tx.update(matchHallRequests).set({ status: "unmanaged" }).where(and(eq(matchHallRequests.matchId, match.id), eq(matchHallRequests.status, "pending"), inArray(matchHallRequests.venueId, ohneZugang)));
+    }
     await tx.update(matchHallRequests).set({ status: "declined" }).where(and(eq(matchHallRequests.matchId, match.id), eq(matchHallRequests.status, "pending")));
-    reqs = reqs.map((r) => (r.status === "pending" ? { ...r, status: "declined" as const } : r));
+    reqs = reqs.map((r) => (r.status === "pending" ? { ...r, status: ohneZugang.includes(r.venueId) ? ("unmanaged" as const) : ("declined" as const) } : r));
   }
   const free = reqs.filter((r) => r.status === "confirmed" || r.status === "unmanaged");
   if (free.length === 0) {

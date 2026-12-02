@@ -2,7 +2,8 @@ import { mkdirSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { axeMelden } from "./axe-meldung";
 import { clickReady } from "./flows";
-import { closeContexts, newUser, run } from "./helpers";
+import { closeContexts, run } from "./helpers";
+import { newUserLook as newUser } from "./helpers-look";
 import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
 // Paket 2: Startseite im Look (Schalter look_start_enabled). Ziel 1 „Ich bin neu und möchte mit meinem Team mitspielen“ (Start, Anmelden bzw. Meine Spiele), Ziel 2 „Ich möchte mein Turnier wiederfinden“.

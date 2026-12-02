@@ -1,7 +1,8 @@
 import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { axeMelden } from "./axe-meldung";
-import { closeContexts, newUser, run } from "./helpers";
+import { closeContexts, run } from "./helpers";
+import { newUserLook as newUser } from "./helpers-look";
 import { setPlatformSetting } from "./helpers-db";
 
 // Paket 3: /app (Meine Spiele) im neuen Look (Schalter look_start_enabled). Ziel: „Ich habe einen Einladungslink“ führt von hier bis /einladung/<Token>; Neuling hat zwei gleichwertige Wege.
