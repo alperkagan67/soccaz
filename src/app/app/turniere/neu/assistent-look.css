@@ -517,9 +517,14 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-willkommen [data-field] > label, .ak-willkommen [data-field] > legend { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
 .ak-willkommen [data-field] + [data-field] { margin-top: 1.25rem; }
 .ak-willkommen [data-field="birthDate"] label { display: block; margin-bottom: 0.5rem; }
+/* Häkchen als ganze Karte: das echte Eingabefeld liegt unsichtbar über der Karte (Klick und Tastatur treffen es, mindestens 56 px hoch), die Box zeichnet das Label */
 .ak-willkommen [data-field="terms"] { position: relative; display: grid; grid-template-columns: 1.75rem 1fr; align-items: center; gap: 0 0.875rem; min-height: 3.5rem; padding: 0.625rem 0.875rem; border: 1.5px solid var(--control-line); border-radius: 14px; background: rgba(0, 0, 0, 0.2); }
-.ak-willkommen [data-field="terms"] > label { grid-column: 2; grid-row: 1; display: block; margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
-.ak-willkommen [data-field="terms"] > label::after { content: ""; position: absolute; inset: 0; border-radius: 14px; }
+.ak-willkommen [data-field="terms"] > label { position: relative; grid-column: 2; grid-row: 1; display: block; margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
 .ak-willkommen [data-field="terms"] > label > span:last-child { display: inline; margin-left: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
-.ak-willkommen [data-field="terms"] > input { grid-column: 1; grid-row: 1; width: 1.75rem; height: 1.75rem; }
+.ak-willkommen [data-field="terms"] > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ak-willkommen [data-field="terms"] > label::before { content: ""; position: absolute; left: -2.625rem; top: 50%; width: 1.75rem; height: 1.75rem; transform: translateY(-50%); border: 2px solid var(--control-line); border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+.ak-willkommen [data-field="terms"] > label::after { content: ""; display: none; position: absolute; left: -2rem; top: 50%; width: 0.5rem; height: 0.9rem; border: solid var(--accent-ink); border-width: 0 3px 3px 0; transform: translateY(-62%) rotate(45deg); }
+.ak-willkommen [data-field="terms"]:has(> input:checked) > label::before { border-color: var(--accent); background: var(--accent); }
+.ak-willkommen [data-field="terms"]:has(> input:checked) > label::after { display: block; }
+.ak-willkommen [data-field="terms"]:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
 .ak-willkommen [data-field="terms"] > p { grid-column: 1 / -1; margin-top: 0.5rem; }
