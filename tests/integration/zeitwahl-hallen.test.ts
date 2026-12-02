@@ -120,18 +120,21 @@ describe("zeitInStadt", () => {
 });
 
 describe("zeitInStadt mit Kandidaten (Auswahl im vereinbarten Zeitfenster)", () => {
-  it("die nächste freie Zeit stammt nur aus den Kandidaten: Samstag-Kandidaten sind nie frei, der erste Montag-Kandidat in der Öffnungszeit ist die Antwort; ohne freien Kandidaten: keine", async () => {
+  it("die nächste freie Zeit stammt nur aus den Kandidaten, die NACH der verlangten Zeit und NACH dem Vorlauf liegen; ohne Kandidaten: keine", async () => {
     await entferneHallen();
-    await halle([{ weekday: MO, von: 1020, bis: 1260 }]);
-    const sa = [tag(SA, "17:00"), tag(SA, "17:15"), tag(SA, "19:00")];
-    const mo = [tag(MO, "10:00"), tag(MO, "18:15"), tag(MO, "19:00")];
-    const r = await zeitInStadt(stadt, tag(SA, "19:00"), 60, { kandidaten: [...sa, ...mo] });
-    expect(r).toEqual({ art: "keine-halle-frei", naechste: null }); // Montag liegt VOR dem Samstag der Anfrage: nur spätere Kandidaten zählen
-    const r2 = await zeitInStadt(stadt, tag(SA, "19:00", 0, 4), 60, { kandidaten: [...sa, tag(MO, "10:00", 1, 4), tag(MO, "18:15", 1, 4), tag(MO, "19:00", 1, 4)] });
-    expect(r2.naechste).toEqual(tag(MO, "18:15", 1, 4)); // 10:00 ist geschlossen, 18:15 ist die erste freie Zeit aus der Liste (kein 15-Minuten-Raster der Halle nötig)
-    expect(await zeitInStadt(stadt, tag(SA, "19:00"), 60, { kandidaten: [] })).toEqual({ art: "keine-halle-frei", naechste: null });
+    const h = await halle([1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, von: 1020, bis: 1260 }))); // jeden Tag 17 bis 21 Uhr
+    const anfrage = tag(SA, "19:00");
+    await db.insert(venueClosures).values({ venueId: h.id, startsAt: new Date(anfrage.getTime() - 4 * 3_600_000), endsAt: new Date(anfrage.getTime() + 4 * 3_600_000) });
+    const tage = (n: number) => new Date(anfrage.getTime() + n * 86_400_000);
+    const [freitag, sonntag, montag] = [tage(-1), tage(1), tage(2)];
+    // Freitag liegt VOR der Anfrage und ist frei, zählt aber nicht; der Sonntag ist die erste Zeit danach
+    expect((await zeitInStadt(stadt, anfrage, 60, { kandidaten: [freitag, sonntag, montag] })).naechste).toEqual(sonntag);
+    // Vorlauf: liegt `ab` hinter dem Sonntag, ist der Montag die Antwort
+    expect((await zeitInStadt(stadt, anfrage, 60, { ab: new Date(sonntag.getTime() + 3_600_000), kandidaten: [freitag, sonntag, montag] })).naechste).toEqual(montag);
+    // die Anfrage selbst ist kein Kandidat (sie ist ja nicht frei)
+    expect((await zeitInStadt(stadt, anfrage, 60, { kandidaten: [anfrage] }))).toEqual({ art: "keine-halle-frei", naechste: null });
+    expect(await zeitInStadt(stadt, anfrage, 60, { kandidaten: [] })).toEqual({ art: "keine-halle-frei", naechste: null });
   });
-
   it("ohne.spielId: die eigene Hallenanfrage des Spiels zählt nicht als Belegung der nächsten freien Zeit", async () => {
     await entferneHallen();
     const h = await halle([{ weekday: MO, von: 1080, bis: 1140 }]); // nur Montag 18:00 bis 19:00: genau ein Beginn je Woche
@@ -206,11 +209,11 @@ describe("Terminvorschlag in der Lobby", () => {
     await halle([{ weekday: MO, von: 1020, bis: 1260 }]);
     const g = await makeMatch({ ledgerModel: "legacy", hoursAhead: 24 * 12 });
     await db.update(teams).set({ city: stadt }).where(eq(teams.id, g.home.id));
-    const fenster = [{ from: tag(SA, "17:00", 0, 5).toISOString(), to: tag(SA, "21:00", 0, 5).toISOString() }, { from: tag(MO, "16:00", 1, 5).toISOString(), to: tag(MO, "22:00", 1, 5).toISOString() }];
+    const fenster = [{ from: tag(SA, "17:00", 0, 5).toISOString(), to: tag(SA, "21:00", 0, 5).toISOString() }, { from: tag(MO, "17:15", 1, 5).toISOString(), to: tag(MO, "22:00", 1, 5).toISOString() }];
     await db.update(matches).set({ schedulingOpen: true, schedulingDeadline: new Date(Date.now() + 48 * 3_600_000), durationMin: 60, timeWindows: fenster }).where(eq(matches.id, g.match.id));
     const msg = await meldung(proposeOption(g.adminA.id, g.match.id, { startsAt: tag(SA, "19:00", 0, 5) }));
     expect(msg).toMatch(/Nächste freie Zeit: Mo\./);
-    const erste = tag(MO, "17:00", 1, 5); // das Fenster beginnt Montag 16:00, die Halle öffnet 17:00: erste Zeit im Fenster mit offener Halle
+    const erste = tag(MO, "17:15", 1, 5); // das Fenster beginnt Montag 17:15 (die Halle öffnet 17:00): ohne die Fensterliste käme 17:00, außerhalb des Fensters
     expect(windowSlots(fenster, 60, new Date()).map((d) => d.getTime())).toContain(erste.getTime());
     expect(msg).toContain(formatDateTime(erste));
     // Und genau diese Zeit nimmt der Server an
