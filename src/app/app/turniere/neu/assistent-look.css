@@ -57,9 +57,8 @@ body[data-fokus-layout] > footer,
 body[data-fokus-layout] > nav { display: none; }
 body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 
-/* Hintergrund mit Tiefe: zwei Flutlichtkegel (warm und kühl), ein Rasenschimmer unten links und ein Spielfeld aus feinen Linien. Fest hinter dem Inhalt, nie animiert (billig am Handy). */
-.assistent-look::before,
-.assistent-look::after {
+/* Hintergrund mit Tiefe: Flutlichtkegel von oben, Mähstreifen und Rasenverlauf. Eine feste Ebene hinter dem Inhalt, nie animiert (billig am Handy). Eine Spielfeld-Grafik gibt es bewusst nicht mehr: sie lief durch den Text. */
+.assistent-look::before {
   content: "";
   position: fixed;
   inset: 0;
@@ -74,14 +73,6 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
     repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0 5.5rem, rgba(0, 0, 0, 0.05) 5.5rem 11rem),
     linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
 }
-.assistent-look::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='450' viewBox='0 0 900 450' fill='none' stroke='%23cfe0d6' stroke-width='2.5'%3E%3Ccircle cx='450' cy='450' r='170'/%3E%3Ccircle cx='450' cy='450' r='7' fill='%23cfe0d6'/%3E%3Cpath d='M-20 448H920'/%3E%3Cpath d='M120 448V300H330M780 448V300H570'/%3E%3C/svg%3E");
-  background-position: center bottom;
-  background-repeat: no-repeat;
-  background-size: min(170vw, 1400px) auto;
-  opacity: 0.3;
-}
-@media (min-width: 900px) { .assistent-look::after { background-size: 1700px auto; opacity: 0.28; } }
 
 /* ---------- Gerüst ---------- */
 .ak-spalte { width: 100%; max-width: 42rem; margin-inline: auto; padding-inline: 1rem; }
@@ -136,6 +127,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   .ak-raum { display: grid; grid-template-columns: minmax(0, 40rem) 21rem; justify-content: center; gap: 3.5rem; max-width: 67.5rem; margin-inline: auto; padding-inline: 1.5rem; align-items: start; }
   .ak-raum-form .ak-spalte { max-width: none; padding-inline: 0; }
   .ak-seite { position: sticky; top: 1.5rem; display: block; padding-top: 2.5rem; }
+  .ak-raum-form { flex: 0 0 auto; }
 }
 .ak-stapel { display: flex; flex-direction: column; gap: 1rem; }
 .ak-buehne > * + * { margin-top: 1.5rem; }
@@ -147,7 +139,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 
 /* Aktionsleiste unten: klebt am Rand, Weiter in Daumenreichweite */
 .ak-aktionen { position: sticky; bottom: 0; z-index: 5; padding-block: 1.25rem max(1rem, env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(9, 16, 12, 0.94) 55%, rgba(9, 16, 12, 0)); }
-@media (min-width: 900px) { .ak-aktionen { padding-block: 1.5rem 2rem; } .ak-raum-form { min-height: calc(100dvh - 9rem); } .ak-raum-form > .ak-aktionen { margin-top: auto; } .ak-teamkarte { min-height: 13rem; } .ak-zahl { font-size: 6rem; } .ak-raster-staedte { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 900px) { .ak-aktionen { position: static; padding-block: 1.25rem 2rem; background: none; } .ak-teamkarte { min-height: 13rem; } .ak-zahl { font-size: 6rem; } .ak-raster-staedte { grid-template-columns: repeat(4, 1fr); } }
 .ak-aktionen-reihe { display: flex; gap: 0.75rem; }
 .ak-aktionen-reihe > .ak-btn-haupt { flex: 1; }
 
@@ -165,11 +157,17 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(120, 30, 0, 0.22);
 }
 .ak-btn-haupt::before { box-shadow: 0 12px 26px -8px rgba(255, 106, 31, 0.7), 0 2px 6px rgba(0, 0, 0, 0.4); opacity: 0.75; }
-.ak-btn-leise { color: var(--ink); border-color: var(--control-line); background: rgba(255, 255, 255, 0.04); }
+.ak-btn-leise {
+  color: var(--ink); border-color: var(--control-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+}
+.ak-btn-leise::before { box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.8); }
 @media (hover: hover) {
   .ak-btn-haupt:not([aria-disabled="true"]):hover { transform: translateY(-2px); }
   .ak-btn-haupt:not([aria-disabled="true"]):hover::before { opacity: 1; }
-  .ak-btn-leise:not([aria-disabled="true"]):hover { border-color: var(--rim); background: rgba(255, 255, 255, 0.1); transform: translateY(-1px); }
+  .ak-btn-leise:not([aria-disabled="true"]):hover { border-color: var(--rim); background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%); transform: translateY(-2px); }
+  .ak-btn-leise:not([aria-disabled="true"]):hover::before { opacity: 1; }
 }
 .ak-btn:not([aria-disabled="true"]):active { transform: translateY(1px) scale(0.985); }
 .ak-btn-haupt:not([aria-disabled="true"]):active::before { opacity: 0.35; }
@@ -312,6 +310,7 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 /* Tage als Karten zum seitlichen Wischen */
 .ak-tage { display: flex; gap: 0.625rem; margin: 0 -1rem; padding: 0.25rem 1rem 0.75rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 1rem; scrollbar-width: none; }
 .ak-tage::-webkit-scrollbar { display: none; }
+.ak-tage { -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 1rem, #000 calc(100% - 1.75rem), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 1rem, #000 calc(100% - 1.75rem), transparent 100%); }
 @media (min-width: 900px) { .ak-tage { margin: 0; padding-inline: 0.25rem; } }
 .ak-tag { flex: none; min-width: 4.5rem; min-height: 5.5rem; flex-direction: column; justify-content: center; gap: 0; padding: 0.5rem; text-align: center; scroll-snap-align: start; border-radius: 16px; }
 .ak-tag-wochentag { font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
@@ -369,6 +368,8 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-seitenkarte .ak-zeile { padding-block: 0.625rem; }
 .ak-seitenkarte .ak-spielerkarte-kopf { align-items: center; }
 .ak-seitenkarte .ak-pips { margin: 0 0 0 auto; }
+.ak-seitenstand { height: 0.375rem; margin: 0 0 0.875rem; overflow: hidden; border-radius: 999px; background: rgba(207, 224, 214, 0.16); }
+.ak-seitenstand-bar { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8f57, #ff6a1f); transform-origin: left; transition: transform 320ms var(--ak-ease); }
 .ak-seitenkarte-titel { margin: 0 0 0.75rem; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
 
 /* ---------- Bewegung ---------- */
@@ -393,4 +394,31 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 @media (prefers-reduced-motion: reduce) {
   .assistent-look *, .assistent-look *::before, .assistent-look *::after { transition-duration: 1ms !important; }
   .ak-karte:hover, .ak-karte:active, .ak-karte.ak-an, .ak-btn:active { transform: none; }
+}
+
+/* ---------- Flutlicht-Puls beim Schrittwechsel ---------- */
+.ak-buehne { position: relative; isolation: isolate; }
+.ak-buehne::before {
+  content: ""; position: absolute; inset: -3rem -2rem auto; z-index: -1; height: 16rem; pointer-events: none; opacity: 0;
+  background: radial-gradient(60% 100% at 50% 0%, rgba(255, 214, 160, 0.24), transparent 72%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ak-buehne::before { animation: ak-puls 900ms var(--ak-ease) both; }
+  @keyframes ak-puls { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+}
+
+/* ---------- Abschlussseite: das Turnier steht ---------- */
+.ak-fertig .ak-titel { font-size: clamp(2.5rem, 12vw, 4.5rem); }
+.ak-fertig-ueber { margin: 0 0 0.5rem; display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; font-weight: 700; color: var(--ok); }
+.ak-fertig-haken { display: inline-grid; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: 999px; background: rgba(74, 222, 128, 0.16); box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.5); }
+.ak-fertig-haken svg { width: 1rem; height: 1rem; }
+.ak-fertig-karte { position: relative; padding: 1.25rem; }
+.ak-fertig-link { display: block; width: 100%; min-height: 3.25rem; padding: 0 1rem; border: 1.5px solid var(--control-line); border-radius: 14px; background: rgba(0, 0, 0, 0.28); color: var(--ink); font: inherit; font-size: 0.9375rem; }
+.ak-fertig-reihe { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
+.ak-fertig-reihe > .ak-btn { flex: 1 1 10rem; }
+.ak-fertig-titel { margin: 0 0 0.75rem; font-size: 1.125rem; font-weight: 800; }
+.ak-fertig-klein { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; text-wrap: pretty; }
+@media (prefers-reduced-motion: no-preference) {
+  .ak-fertig-haken { animation: ak-haken 700ms var(--ak-ease) both; }
+  @keyframes ak-haken { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
 }

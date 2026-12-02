@@ -1,5 +1,6 @@
 "use server";
 
+import { redirect } from "next/navigation";
 import { db } from "@/db";
 import { EIGENE_HALLE, anmeldeschluss, beginn, eigeneHalleOhneKosten, hallenzeit } from "@/lib/turnier-assistent";
 import { nextQuarterHourInput } from "@/lib/time";
@@ -40,7 +41,16 @@ export async function turnierAusAssistentAction(_prev: ActionState, f: FormData)
     daten.set("city", halle.city);
     daten.set("hourlyRent", (halle.price60Cents / 100).toFixed(2).replace(".", ","));
   }
-  const antwort = await createTournamentAction(undefined, daten);
+  let antwort: ActionState;
+  try {
+    antwort = await createTournamentAction(undefined, daten);
+  } catch (e) {
+    // createTournamentAction endet mit redirect("/turniere/<id>"): der Assistent leitet stattdessen auf die Abschlussseite im selben Look um (die Turnierseite bleibt über dort erreichbar)
+    const digest = (e as { digest?: unknown })?.digest;
+    const treffer = typeof digest === "string" ? /^NEXT_REDIRECT;[^;]*;\/turniere\/([0-9a-f-]{36});/.exec(digest) : null;
+    if (treffer) redirect(`/app/turniere/neu/fertig/${treffer[1]}`);
+    throw e;
+  }
   if (!antwort?.fieldErrors) return antwort;
   // Feldnamen des bisherigen Formulars auf die Felder des Assistenten abbilden, damit der Fehler im richtigen Schritt steht
   const namen: Record<string, string> = { durationHours: "dauer", hourlyRent: "venueId" };

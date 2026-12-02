@@ -5,7 +5,7 @@
 // Nur Oberfläche und Texte: Rechnen und Prüfen in src/lib/turnier-assistent.ts, Anlegen in src/server/turnier-assistent-actions.ts (der Browser schickt nie einen Preis).
 import "./assistent-look.css";
 import { useMemo, useState, type ReactNode } from "react";
-import localFont from "next/font/local";
+import { anzeige } from "./anzeige-font";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
 import { formatEuro } from "@/lib/money";
@@ -37,17 +37,6 @@ import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
 import { AufWunsch, FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, Zaehler } from "./assistent-look";
 
-// Zweite Schrift nur für die Musterseite: Zahlen und Überschriften (Barlow Condensed 700 und 800, Latin, SIL Open Font License 1.1, Lizenztext in ./fonts/OFL.txt).
-// Aus dem Repository selbst gehostet (next/font/local): kein Abruf bei Build oder Laufzeit, keine Anfrage an Google.
-const anzeige = localFont({
-  src: [
-    { path: "./fonts/BarlowCondensed-700.woff2", weight: "700", style: "normal" },
-    { path: "./fonts/BarlowCondensed-800.woff2", weight: "800", style: "normal" },
-  ],
-  variable: "--font-anzeige",
-  display: "swap",
-  adjustFontFallback: "Arial", // Ersatzschrift mit angepassten Maßen: kein Umbruchsprung beim Laden
-});
 
 export type TurnierAssistentProps = {
   min: string;
@@ -269,7 +258,7 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
       <div className="space-y-3">
         <Tage ab={a.min.slice(0, 10)} wert={p.werte.datum} onWaehle={(tag) => p.setze("datum", tag)} />
         <AufWunsch offen={Boolean(p.fehler.datum) || (Boolean(p.werte.datum) && !tageKarten.includes(p.werte.datum))} knopf="Anderes Datum wählen">
-          <Kachel name="datum" label="Tag" required error={p.fehler.datum}>
+          <Kachel name="datum" label="Tag" required error={p.fehler.datum} hint={datumKlar(p.werte.datum)}>
             <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
           </Kachel>
         </AufWunsch>
@@ -315,7 +304,7 @@ function PruefenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps })
       <div className="ak-spielerkarte" data-testid="turnier-zusammenfassung">
         <div className="ak-spielerkarte-kopf">
           <span className="ak-spielerkarte-zahl">{w.maxTeams}</span>
-          <span className="ak-spielerkarte-wort">Teams im K.-o.-System</span>
+          <span className="ak-spielerkarte-wort">Teams im K.-⁠o.-⁠System</span>
         </div>
         <ul aria-label="Deine Angaben" className="ak-zeilen">
           <Zeile p={p} schluessel="teams" aendern="teams" label="Teams" wert={`${w.maxTeams} Teams`} />
@@ -371,6 +360,23 @@ function kostenKurz(p: SchrittProps, a: TurnierAssistentProps): string | null {
   return null;
 }
 
+/** Das gewählte Datum ausgeschrieben („Samstag, 12.12.2026“): das native Feld zeigt je nach Browser Monat oder Tag zuerst. */
+function datumKlar(tag: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(tag)) return "Eingabe: Tag, Monat, Jahr";
+  return new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric", timeZone: "UTC" }).format(new Date(`${tag}T12:00:00Z`));
+}
+
+/** Grobe Schätzung pro Spieler (4 bis 6 Spieler je Team); der Preis steht erst fest, wenn alle Kader voll sind. */
+function proSpieler(p: SchrittProps, a: TurnierAssistentProps, teams: number): string | null {
+  if (a.free) return "kostenlos";
+  const halle = gewaehlt(p, a.hallen);
+  const minuten = hallenzeit(p.werte);
+  const cents = halle ? hallenKostenCents(halle.price60Cents, minuten) : p.werte.venueId === EIGENE_HALLE && !eigeneHalleOhneKosten(a.kartenzahlung, a.standardCents) && a.standardCents ? hallenKostenCents(a.standardCents, minuten) : p.werte.venueId === EIGENE_HALLE ? 0 : null;
+  if (cents === null) return null;
+  if (cents === 0) return "kostenlos";
+  return `ca. ${formatEuro(Math.round(cents / (teams * 6)))} bis ${formatEuro(Math.round(cents / (teams * 4)))}`;
+}
+
 /** Turnierkarte rechts (ab 900 px): wächst mit den Antworten; Offenes steht gedämpft da. Nur Anzeige, für Screenreader ausgeblendet. */
 function Seite({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
   const w = p.werte;
@@ -382,10 +388,16 @@ function Seite({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
     ["Halle", halle ? halle.name : w.venueId === EIGENE_HALLE ? w.venueText || "Eigene Halle" : null],
     ["Zeit", start ? `${formatDateTime(start)} Uhr, ${dauerText(hallenzeit(w))}` : null],
     ["Kosten", kostenKurz(p, a)],
+    ["Spielplan", `${teams - 1} Spiele in ${Math.ceil(Math.log2(teams))} Runden`],
+    ["Pro Spieler", proSpieler(p, a, teams)],
   ];
+  const beantwortet = zeilen.slice(0, 4).filter(([, wert]) => wert).length;
   return (
     <>
       <p className="ak-seitenkarte-titel">Dein Turnier</p>
+      <div className="ak-seitenstand" aria-hidden>
+        <span className="ak-seitenstand-bar" style={{ transform: `scaleX(${beantwortet / 4})` }} />
+      </div>
       <div className="ak-spielerkarte ak-seitenkarte">
         <div className="ak-spielerkarte-kopf">
           <span className="ak-spielerkarte-zahl">{teams}</span>
@@ -417,7 +429,7 @@ function baueSchritte(a: TurnierAssistentProps): readonly AssistentSchritt[] {
       kurz: "Teams",
       felder: ["maxTeams", "matchMinutes", "gapMinutes"],
       titel: "Wie viele Teams?",
-      beschreibung: "Tippe eine Karte an. Gespielt wird im K.-o.-System.",
+      beschreibung: "Tippe eine Karte an. Gespielt wird im K.-⁠o.-⁠System.",
       pruefe: pruefeTeams,
       render: (p) => (
         <Inhalt>

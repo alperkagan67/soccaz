@@ -6,11 +6,11 @@ Status: **Vorschau, nicht abgenommen.** Gilt nur für `/app/turniere/neu` hinter
 
 Der Ablauf passt, das Aussehen war nicht abgenommen (nur Farbe geändert, flacher Hintergrund, Standardknöpfe, nacktes Formular). Vorbilder (Ultimate-Team-Spiele, Vero) gelten nur als **Stimmung**: dunkel, hochwertig, Tiefe. Nichts davon wird kopiert (keine Namen, Logos, Kartenformen, Schriften, Marken, Fremdbilder).
 
-**Idee „Flutlicht-Abend im Rasengrün“:** ein Spielabend auf dem Platz. Dunkles Rasengrün wie die ursprüngliche Seite, Mähstreifen, ein warmer Flutlichtschein von oben, eine deutlich sichtbare Platzmarkierung unten. Die Leuchtfarbe Orange gehört der einen nächsten Handlung (Entscheid und Messung im Vergleich mit Leuchtgrün: `DESIGN.md`, Abschnitt „Musterseite „Turnier anlegen“: Rasengrün“). Alles Auswählbare ist eine große Karte mit Tiefe.
+**Idee „Flutlicht-Abend im Rasengrün“:** ein Spielabend auf dem Platz. Dunkles Rasengrün wie die ursprüngliche Seite, Mähstreifen, ein warmer Flutlichtschein von oben. Die Leuchtfarbe Orange gehört der einen nächsten Handlung (Entscheid und Messung im Vergleich mit Leuchtgrün: `DESIGN.md`, Abschnitt „Musterseite „Turnier anlegen“: Rasengrün“). Alles Auswählbare ist eine große Karte mit Tiefe.
 
 | Baustein | Umsetzung | Datei |
 |---|---|---|
-| Hintergrund mit Tiefe | Grundverlauf in Rasengrün, Mähstreifen (waagerechte Bänder), Flutlichtschein von oben, Platzmarkierung (Halbkreis, Mittellinie, Strafräume) unten fest und klar sichtbar; zwei feste Ebenen, nie animiert, ohne Maske (leicht für das Handy) | `assistent-look.css` |
+| Hintergrund mit Tiefe | Grundverlauf in Rasengrün, Mähstreifen (waagerechte Bänder), Flutlichtschein von oben; eine feste Ebene, nie animiert, ohne Maske (leicht für das Handy); keine Spielfeld-Grafik mehr (sie lief durch den Text) | `assistent-look.css` |
 | Fokussiertes Layout | Kopf, Fuß und Navigation weg per `display: none` (Marker `data-fokus-layout`, Rückfall ohne `:has` über ein Attribut am `body`); „Abbrechen“ oben, „Zurück“ unten | `assistent-look.css`, `Assistent.tsx` |
 | Fortschritt | fünf Abschnitte (10 px), erledigt mit Haken, aktueller leuchtet und pulsiert leise; Text „Schritt n von 5 · Name“ | `Assistent.tsx` (nur mit `look`) |
 | Schritt 1 | nur die Teamzahl, Karten 4, 6, 8, 12, 16 (Sammelkarte: Eckkerbe, große Zahl, Geisterzahl, ein Punkt je Team) | `TurnierAssistent.tsx` |
@@ -45,7 +45,7 @@ Der Ablauf passt, das Aussehen war nicht abgenommen (nur Farbe geändert, flache
 | Tippflächen ≥ 44 px | Unit-Test misst die CSS-Werte (Knöpfe, Pillen, Karten, Abbrechen, Schalter); Zähler-Tasten 52 px. |
 | `prefers-reduced-motion` | Unit-Test (Keyframes nur `transform`/`opacity`, Bewegung nur in `no-preference`); e2e (Kontext mit `reducedMotion`): keine Bewegung der Bühne und der Karten. |
 | axe | e2e im Meldemodus über alle Schritte und Fehlerzustände bei 390 px und Desktop: **keine Verstöße** (13 + 3 Aufrufe). Der bekannte Fund am Konto-Knopf (Backlog 292) entfällt hier, weil Kopf und Navigation im Assistenten fehlen. |
-| Leistung am Handy | e2e im Meldemodus, CPU 4-fach gedrosselt, **Dev-Server**: Bildabstand Median 17 ms und 95. Perzentil 17 ms (60 fps), längste Aufgabe 214 ms (React im Dev-Modus beim Schrittwechsel). Effekte: zwei feste Ebenen ohne Maske, Animation nur `transform`/`opacity`. Messung am Produktionsbau steht aus. |
+| Leistung am Handy | e2e im Meldemodus, CPU 4-fach gedrosselt, **Dev-Server**: Bildabstand Median 17 ms und 95. Perzentil 17 ms (60 fps), längste Aufgabe 214 ms (React im Dev-Modus beim Schrittwechsel). Effekte: eine feste Ebene ohne Maske, Animation nur `transform`/`opacity`. Messung am Produktionsbau steht aus. |
 | Keine Anfrage an Google | e2e: alle Anfragen eines kompletten Durchlaufs, keine an einen Google-Host; Unit-Test: Schrift per `next/font/local`, WOFF2-Dateien und OFL-Text liegen im Repo. |
 | Ablauf nicht schlechter | alle Funktionstests des Ablaufs (Karten, Fehler am Feld, Zurück im Browser, Ändern, Preis nur vom Server, Admin-Sicht, Zahlungen AUS, Kartenzahlung) laufen in `tests/e2e/turnier-assistent.spec.ts`; Erstnutzer-Test mit frischem Agenten wiederholt der Task Manager. |
 | Altes Formular und Onboarding | `Assistent.tsx` hat einen neuen Zweig nur mit `look`; ohne die Option ist die Darstellung unverändert (Tests `assistent.test.ts` und das Hallen-Onboarding unverändert grün). |
@@ -53,5 +53,5 @@ Der Ablauf passt, das Aussehen war nicht abgenommen (nur Farbe geändert, flache
 ## Risiken
 
 - Die Hallenzeit ist ein Zähler in 15-Minuten-Schritten (von 30 Minuten bis 12 Stunden): lange Wege am Handy (z. B. 4 Stunden = 16 Tipper). Wenn der Erstnutzer-Test das bemängelt, kommt eine Schnellwahl (1, 2, 3 Stunden).
-- Der Hintergrund hängt an zwei festen Ebenen; auf sehr alten Geräten ist `position: fixed` mit Verlauf nicht gratis. Messung am Produktionsbau steht aus.
+- Der Hintergrund hängt an einer festen Ebene; auf sehr alten Geräten ist `position: fixed` mit Verlauf nicht gratis. Messung am Produktionsbau steht aus.
 - `:has()` trägt Auswahl- und Fokuszustände der Karten nur teilweise (Auswahl hängt an einer Klasse, Fokus hat einen Rückfall); ältere Browser (vor 2023) bekommen eine schlichtere, aber benutzbare Darstellung.

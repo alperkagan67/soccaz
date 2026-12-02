@@ -171,7 +171,7 @@ describe("Look der Musterseite: Bewegung und Tippflächen", () => {
 describe("Look der Musterseite: Schrift aus dem Repository (kein Google-Abruf)", () => {
   const neu = path.join(root, "src/app/app/turniere/neu");
   it("die Anzeigeschrift kommt per next/font/local aus Dateien im Repository, mit Lizenztext", () => {
-    const code = readFileSync(path.join(neu, "TurnierAssistent.tsx"), "utf8");
+    const code = readFileSync(path.join(neu, "anzeige-font.ts"), "utf8");
     expect(code).toContain('from "next/font/local"');
     expect(code).not.toMatch(/next\/font\/google/);
     for (const datei of ["BarlowCondensed-700.woff2", "BarlowCondensed-800.woff2"]) {
@@ -185,6 +185,6 @@ describe("Look der Musterseite: Schrift aus dem Repository (kein Google-Abruf)",
   });
   it("kein Stil und keine Komponente des Ablaufs lädt etwas von außen (kein @import, keine fremde URL)", () => {
     expect(nurRegeln.replace("xmlns='http://www.w3.org/2000/svg'", "")).not.toMatch(/@import|https?:\/\//); // der Namensraum im eingebetteten SVG ist keine Anfrage
-    for (const f of ["TurnierAssistent.tsx", "assistent-look.tsx"]) expect(readFileSync(path.join(neu, f), "utf8")).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
+    for (const f of ["TurnierAssistent.tsx", "assistent-look.tsx", "anzeige-font.ts"]) expect(readFileSync(path.join(neu, f), "utf8")).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
   });
 });

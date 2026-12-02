@@ -6,7 +6,7 @@ Status: **Entwurf zur Einordnung, ohne Termine.** Nur Reihenfolge und Aufwand in
 
 - **Ein Look, zwei Gerüste.** *Fokussiert* (Assistenten, Formulare mit mehr als einer Entscheidung: kein Kopf, keine Fußzeile, Fortschritt, Abbrechen) und *Standard* (Kopfzeile und Navigation bleiben; Hintergrund, Karten, Knöpfe und Schrift wie in der Musterseite). Lesende Seiten (Ranglisten, Listen) brauchen nur den Standard.
 - **Tokens zuerst.** Die Werte stehen heute nur unter `.assistent-look`. Der erste Schritt ist, sie als Tokens und Bausteine in die gemeinsame Ebene zu heben (siehe Paket 0); danach holen die Seitengruppen nur noch Bausteine ab.
-- **Bausteine aus der Musterseite**, die wiederverwendet werden: Hintergrund (Mähstreifen, Flutlicht, Platzmarkierung), `Karten` (Auswahl als große Karten), `Kachel` (Eingabe), `Zaehler`, `Schalter`, `Pillen`, Hauptknopf und leiser Knopf mit allen Zuständen, Infotext ohne Kasten, Spielerkarte (Zusammenfassung).
+- **Bausteine aus der Musterseite**, die wiederverwendet werden: Hintergrund (Mähstreifen, Flutlicht), `Karten` (Auswahl als große Karten), `Kachel` (Eingabe), `Zaehler`, `Schalter`, `Pillen`, Hauptknopf und leiser Knopf mit allen Zuständen, Infotext ohne Kasten, Spielerkarte (Zusammenfassung).
 - **Pro Seitengruppe ein PR mit** allen sechs Impeccable-Befehlen einzeln, Kontrastmessung (AC-27), Tastatur- und Fokusprüfung, Tippflächen mindestens 44 px, `prefers-reduced-motion`, axe, Leistungsmessung am Handy und Erstnutzer-Test. Die Look-Entscheidung selbst ist mit der Musterseite getroffen und wird nicht je Gruppe neu verhandelt.
 - **Gemeinsame Dateien** (`globals.css`, `layout.tsx`, Kopfzeile, Navigation) nur seriell und nur in Paket 0 und 1; zwei Writer parallel nur bei disjunkten Dateien.
 
@@ -31,6 +31,6 @@ Summe grob 44 bis 59 Task-Tage; Pakete 2 bis 9 sind nach Paket 1 weitgehend unab
 
 - **Hell oder nur dunkel:** Die Musterseite ist immer dunkel. Für die übrigen Seiten ist zu entscheiden, ob Hell bleibt (dann braucht jedes Paket eine zweite Messung und Bilder) oder ob die App dunkel wird. Das ändert den Aufwand von Paket 0 und aller folgenden um etwa ein Viertel.
 - **Zweite Schrift:** Barlow Condensed ist nur für Zahlen und Überschriften der Musterseite eingebunden (selbst gehostet, OFL). Für die App ist die Ausweitung eine Entscheidung (Ladegewicht: zwei Dateien zu je rund 15 KB).
-- **Hintergrund und Leistung:** zwei feste Ebenen ohne Animation; am Handy gemessen, auf der Hülle in Paket 0 gemeinsam zu halten (keine Seite baut eigene Verläufe).
+- **Hintergrund und Leistung:** eine feste Ebene ohne Animation; am Handy gemessen, auf der Hülle in Paket 0 gemeinsam zu halten (keine Seite baut eigene Verläufe).
 - **Bestehende Tests:** Seiten, die heute Klassen wie `.card`, `.btn`, `.field` benutzen, werden nicht umgeschrieben, sondern über die Bausteine umgestellt; die Test-IDs bleiben (Wächter `ac5-urls-testids`).
 - **Daten und Datenschutz:** der Look ändert keine Sichtbarkeit; Gestaltung deutet nichts an, was die Datenschutzregeln verbergen (PRODUCT.md, Sichtbarkeit).

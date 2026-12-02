@@ -221,12 +221,16 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await page.getByLabel("Name des Turniers").fill(`Assistent-Cup ${run}`);
   await schauen(page, testInfo, "5-pruefen");
   await clickReady(page.getByRole("button", { name: "Turnier anlegen" }));
-  await page.waitForURL(/\/turniere\/[0-9a-f-]{36}$/, { timeout: 90_000 });
+  await page.waitForURL(/\/app\/turniere\/neu\/fertig\/[0-9a-f-]{36}$/, { timeout: 90_000 });
   const [t] = await query<{ venue_id: string; hourly_cents: number; total_cents: number; city: string }>("select venue_id, hourly_cents, total_cents, city from tournaments where organizer_id = $1", [id]);
   expect(t).toMatchObject({ venue_id: halleIds[0], hourly_cents: 8000, total_cents: 16000, city: STADT });
-  await expect(page.getByText(`Assistent-Cup ${run}`).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: `Assistent-Cup ${run}` })).toBeVisible();
+  await expect(page.getByTestId("tournament-link")).toBeVisible();
+  await expect(page.locator("body > header, body > footer")).toBeHidden(); // fokussiertes Layout auch hier
   await page.waitForLoadState("networkidle");
-  await bild(page, "6-angelegt");
+  await schauen(page, testInfo, "6-angelegt");
+  await clickReady(page.getByTestId("fertig-zum-turnier"));
+  await page.waitForURL(/\/turniere\/[0-9a-f-]{36}$/);
   // Schrift und Bilder kommen vom eigenen Server: keine Anfrage an Google (Netzwerk-Beleg)
   expect(anfragen.filter((u) => /google/i.test(new URL(u).hostname)), "keine Anfrage an Google").toEqual([]);
 });

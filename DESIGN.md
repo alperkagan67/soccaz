@@ -378,8 +378,9 @@ Gemessen auf den Flächen des Rasengrüns (schlechteste Fläche zählt):
 - Grundverlauf von `#13241b` über `#0f1914` nach `#09110d`.
 - **Mähstreifen:** waagerechte Bänder (je 5,5 rem), abwechselnd 3 % heller und 5 % dunkler.
 - **Flutlichtschein von oben:** ein warmweißer Kegel in der Mitte (20 %) und zwei Streulichter an den oberen Ecken (14 %).
-- **Platzmarkierung** (Mittelkreis, Mittellinie, Strafräume) unten fest, deutlich sichtbar (Deckkraft 26 %, am Handy 160 vw breit), hinter allem Inhalt; sie läuft nur an den Rändern des Inhalts durch.
-- Alles liegt auf zwei festen Ebenen und wird nicht animiert.
+- **Keine Spielfeld-Grafik:** eine Platzmarkierung (Mittelkreis, Linien) lief auf dem Desktop durch den Text und ist bewusst weggelassen; Rasen, Mähstreifen und Flutlicht tragen den Hintergrund.
+- **Flutlicht-Puls:** beim Schrittwechsel leuchtet der Kegel hinter dem Titel einmal auf (nur `opacity`, nur ohne reduzierte Bewegung).
+- Der Hintergrund liegt auf einer festen Ebene und wird nicht animiert.
 
 ### Karten, Knöpfe, Eingaben
 
