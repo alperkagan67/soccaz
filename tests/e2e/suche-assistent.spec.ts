@@ -51,12 +51,15 @@ test("flexibel: Zeitfenster, Zusammenfassung mit Ändern, danach die offene Lobb
   await page.getByLabel("Zeitfenster 1: Tag").fill(futureLocal(6).slice(0, 10));
   await page.getByLabel("Von", { exact: true }).fill("18:00");
   await page.getByLabel("Bis", { exact: true }).fill("20:00");
+  expect((await page.getByLabel("Dauer").boundingBox())!.height).toBeGreaterThanOrEqual(44); // Tippfläche
   await weiter(page);
   await weiter(page);
   await weiter(page);
   const z = page.getByTestId("suche-zusammenfassung");
   await expect(z).toContainText("Zeitfenster 1");
   await expect(z).toContainText("18:00 bis 20:00");
+  await expect(z).not.toContainText(/d{4}-d{2}-d{2}/); // kein ISO-Datum
+  await expect(z).toContainText("Sichtbar");
   // Ändern springt zum Schritt zurück
   await clickReady(z.getByRole("button", { name: "Ändern" }).nth(2));
   await expect(page.getByTestId("assistent")).toHaveAttribute("data-schritt", "2");

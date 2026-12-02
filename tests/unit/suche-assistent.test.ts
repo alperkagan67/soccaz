@@ -11,6 +11,7 @@ import {
   schrittIds,
   zusammenfassung,
 } from "@/lib/suche-assistent";
+import { parseBerlinLocal } from "@/lib/time";
 
 const jetzt = new Date("2026-12-10T12:00:00Z");
 const staerke = (v: string) => `S${v}`;
@@ -76,8 +77,10 @@ describe("Spiel suchen als Assistent: Schritte und Prüfungen", () => {
     expect(fest.find((z) => z.label === "Sichtbar")?.wert).toBe("Nur wer den Link bekommt");
     expect(fest.find((z) => z.label === "Gesuchte Stärke")?.schritt).toBe("wo");
     const flex = zusammenfassung({ art: "flexibel", day1: "2026-12-12", from1: "18:00", to1: "20:00", durationMin: "60", city: "Bochum", wantMin: "2", wantMax: "" }, "Team B", staerke, fmt);
-    expect(flex.map((z) => z.label)).toEqual(["Team", "Art", "Zeitfenster 1", "Dauer", "Stadt", "Gesuchte Stärke"]);
+    expect(flex.map((z) => z.label)).toEqual(["Team", "Art", "Zeitfenster 1", "Dauer", "Stadt", "Gesuchte Stärke", "Sichtbar"]);
     expect(flex.find((z) => z.label === "Gesuchte Stärke")?.wert).toBe("von S2 bis egal");
+    expect(flex.find((z) => z.label === "Zeitfenster 1")?.wert).toBe(`${fmt(parseBerlinLocal("2026-12-12T18:00")!)} bis 20:00 Uhr`); // Datum über die Formatierung der Oberfläche, nicht roh
+    expect(flex.find((z) => z.label === "Sichtbar")?.schritt).toBe("sicht");
     expect(ART_TEXT.fest.titel).toBe("Fester Termin");
   });
 });
@@ -130,6 +133,9 @@ describe("Spiel suchen als Assistent: Schalter AUS bleibt der alte Weg (Wächter
   const quelle = readFileSync("src/app/app/suche/neu/page.tsx", "utf8");
   it("der Assistent steht nur hinter dem Schalter und nur mit Captain-Team", () => {
     expect(quelle).toMatch(/teams\.length > 0 && \(await sucheAssistentAn\(\)\)/);
+  });
+  it("der Seitentitel bleibt bei AUS der bisherige, bei AN neutral", () => {
+    expect(quelle).toContain("(await sucheAssistentAn()) ? \"Spiel suchen\" : \"Spiel mit festem Termin suchen\"");
   });
   it("das bisherige Formular und seine Texte stehen unverändert da", () => {
     for (const teil of [

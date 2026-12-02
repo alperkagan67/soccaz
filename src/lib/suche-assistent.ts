@@ -99,7 +99,8 @@ export function zusammenfassung(w: Werte, teamName: string, staerke: (wert: stri
   } else {
     for (let i = 1; i <= MAX_WINDOWS; i++) {
       if (!(w[`day${i}`] ?? "").trim()) continue;
-      zeilen.push({ schritt: "wann", label: `Zeitfenster ${i}`, wert: `${w[`day${i}`]}, ${w[`from${i}`]} bis ${w[`to${i}`]} Uhr` });
+      const von = parseBerlinLocal(`${w[`day${i}`]}T${w[`from${i}`]}`);
+      zeilen.push({ schritt: "wann", label: `Zeitfenster ${i}`, wert: `${von ? formatiere(von) : w[`day${i}`]} bis ${w[`to${i}`]} Uhr` }); // wie der feste Termin: "Sa., 05.12., 18:00 bis 22:00 Uhr"
     }
     zeilen.push({ schritt: "wann", label: "Dauer", wert: `${w.durationMin || "60"} Minuten` });
   }
@@ -112,6 +113,7 @@ export function zusammenfassung(w: Werte, teamName: string, staerke: (wert: stri
     const von = w.wantMin ? staerke(w.wantMin) : "egal";
     const bis = w.wantMax ? staerke(w.wantMax) : "egal";
     zeilen.push({ schritt: "wo", label: "Gesuchte Stärke", wert: von === "egal" && bis === "egal" ? "egal" : `von ${von} bis ${bis}` });
+    zeilen.push({ schritt: "sicht", label: "Sichtbar", wert: SICHT_TEXT.public }); // ein flexibles Angebot steht immer in der Liste
   }
   if ((w.note ?? "").trim()) zeilen.push({ schritt: "sicht", label: "Hinweis", wert: w.note.trim() });
   return zeilen;

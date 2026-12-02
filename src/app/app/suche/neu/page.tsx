@@ -8,7 +8,10 @@ import { sucheAssistentAn } from "@/server/suche-assistent";
 import { RequestForm } from "./RequestForm";
 import { SucheAssistent } from "./SucheAssistent";
 
-export const metadata: Metadata = { title: "Spiel mit festem Termin suchen" };
+// Mit dem Assistenten (Schalter) heißt die Seite neutral "Spiel suchen" (beide Wege), ohne ihn bleibt der bisherige Titel.
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await sucheAssistentAn()) ? "Spiel suchen" : "Spiel mit festem Termin suchen" };
+}
 
 export default async function NewRequestPage({ searchParams }: PageProps<"/app/suche/neu">) {
   const sp = await searchParams;

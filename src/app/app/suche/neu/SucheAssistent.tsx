@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { DateField } from "@/components/ui/DateField";
 import { DateTimeField } from "@/components/ui/DateTimeField";
-import { Field } from "@/components/ui/Field";
+import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { TimeField } from "@/components/ui/TimeField";
 import { STRENGTH_LABELS } from "@/lib/labels";
 import { MAX_WINDOWS } from "@/lib/matchmaking";
@@ -51,7 +51,7 @@ function Auswahl({ p, name, optionen }: { p: SchrittProps; name: string; optione
 function Auswahlfeld({ p, name, label, children, hint }: { p: SchrittProps; name: string; label: string; children: React.ReactNode; hint?: string }) {
   return (
     <Field name={name} label={label} error={p.fehler[name]} hint={hint}>
-      <select {...p.feld(name)}>{children}</select>
+      <select className={FIELD_CONTROL} {...p.feld(name)}>{children}</select>
     </Field>
   );
 }
@@ -177,7 +177,7 @@ export function SucheAssistent({ teams, min, minTag }: { teams: TeamOption[]; mi
               </Auswahlfeld>
             )}
             <Field name="note" label="Hinweis für andere Teams (optional)" error={p.fehler.note}>
-              <textarea rows={2} maxLength={200} placeholder="z. B. Halle, besondere Wünsche" {...p.feld("note")} />
+              <textarea className={FIELD_CONTROL} rows={2} maxLength={200} placeholder="z. B. Halle, besondere Wünsche" {...p.feld("note")} />
             </Field>
           </div>
         ),
