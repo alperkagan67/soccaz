@@ -32,6 +32,7 @@ export default async function FertigPage({ params }: PageProps<"/app/turniere/ne
       stadt={t.city}
       zeit={t.startsAt ? `${formatDateTime(t.startsAt)} Uhr` : "—"}
       kosten={kosten}
+      anmeldeschluss={t.registrationDeadline ? `${formatDateTime(t.registrationDeadline)} Uhr` : null}
       privat={t.isPrivate}
       link={link}
       kontoSatz={(await kontoSatz()) || undefined}

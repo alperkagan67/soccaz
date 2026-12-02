@@ -76,6 +76,9 @@ export const beginn = (werte: Readonly<Record<string, string>>): string => (wert
 /** Anmeldeschluss: Angabe des Veranstalters, sonst Vorschlag 4 Tage vor Beginn; leer, wenn der Beginn dafür zu nah ist. */
 export const anmeldeschluss = (werte: Readonly<Record<string, string>>, min: string): string => werte.registrationDeadline || anmeldeschlussVorschlag(beginn(werte), min) || "";
 
+/** Ein gewählter Zeitpunkt „JJJJ-MM-TTTHH:MM“ nie vor `min` (der nächsten Viertelstunde): was davor liegt, wird auf `min` gehoben. Keine Regel, nur die Bedienung; geprüft wird weiter in `pruefeZeit`. */
+export const nichtVorMin = (zeitpunkt: string, min: string): string => (zeitpunkt < min ? min : zeitpunkt);
+
 // Prüfungen je Schritt: Fehlertext je Feldname. Der Server prüft beim Anlegen alles erneut.
 export function pruefeTeams(werte: Readonly<Record<string, string>>): Record<string, string> {
   const f: Record<string, string> = {};

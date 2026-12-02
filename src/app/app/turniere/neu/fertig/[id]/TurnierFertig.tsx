@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { IconHaken, IconPfeilRechts, Punkte } from "../../assistent-look";
 
-type Props = { klasse: string; id: string; name: string; teams: number; stadt: string; zeit: string; kosten: string; privat: boolean; link: string | null; kontoSatz?: string };
+type Props = { klasse: string; id: string; name: string; teams: number; stadt: string; zeit: string; kosten: string; anmeldeschluss: string | null; privat: boolean; link: string | null; kontoSatz?: string };
 
 const Pokal = () => (
   <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden focusable={false}>
@@ -20,7 +20,7 @@ const Pokal = () => (
 const KONFETTI = Array.from({ length: 18 }, (_, i) => ({ x: `${4 + ((i * 53) % 92)}%`, v: `${(i * 97) % 600}ms`, dx: `${((i % 5) - 2) * 36}px`, c: ["#ff6a1f", "#ffc4a0", "#4ade80", "#eef4f0"][i % 4] }));
 
 /** Abschlussseite im Look der Musterseite: das Turnier steht (Feier-Moment), Einladungslink zum Kopieren und Teilen, weiter zur Turnierseite. */
-export function TurnierFertig({ klasse, id, name, teams, stadt, zeit, kosten, privat, link, kontoSatz }: Props) {
+export function TurnierFertig({ klasse, id, name, teams, stadt, zeit, kosten, anmeldeschluss, privat, link, kontoSatz }: Props) {
   const [kopiert, setKopiert] = useState(false);
   const abschnitt = useRef<HTMLElement>(null);
   const titel = useRef<HTMLHeadingElement>(null);
@@ -48,6 +48,7 @@ export function TurnierFertig({ klasse, id, name, teams, stadt, zeit, kosten, pr
     ["Stadt", stadt],
     ["Zeit", zeit],
     ["Kosten", kosten],
+    ...(anmeldeschluss ? ([["Anmeldeschluss", anmeldeschluss]] as [string, string][]) : []),
     ["Sichtbarkeit", privat ? "Privat, nur über den Einladungslink" : "Öffentlich in der Turnierliste"],
   ];
   return (

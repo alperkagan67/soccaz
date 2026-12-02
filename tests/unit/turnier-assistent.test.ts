@@ -6,6 +6,7 @@ import {
   hallenKostenCents,
   hallenzeit,
   hallenzeitVorschlag,
+  nichtVorMin,
   ordneHallen,
   planDauer,
   pruefeAbschluss,
@@ -76,5 +77,22 @@ describe("Turnier-Assistent: jede Antwort grenzt die nächste ein", () => {
     expect(pruefeAbschluss({ ...w, registrationDeadline: "2027-01-29T10:00" }, MIN, jetzt)).toHaveProperty("registrationDeadline"); // unter 48 Stunden
     expect(pruefeAbschluss({ ...w, name: "x" }, MIN, jetzt)).toHaveProperty("name");
     expect(pruefeAbschluss({ ...w, datum: "2027-01-12" }, MIN, jetzt)).toHaveProperty("registrationDeadline"); // zu nah: kein Vorschlag
+  });
+});
+
+describe("Turnier-Assistent: Anmeldeschluss nie vor jetzt (nichtVorMin)", () => {
+  const min = "2030-05-10T14:15";
+  it("davor: auf den frühesten Zeitpunkt gehoben", () => {
+    expect(nichtVorMin("2030-05-10T12:00", min)).toBe(min);
+    expect(nichtVorMin("2030-05-09T23:45", min)).toBe(min);
+    expect(nichtVorMin("2029-12-31T10:00", min)).toBe(min);
+  });
+  it("gleich oder danach: unverändert", () => {
+    expect(nichtVorMin(min, min)).toBe(min);
+    expect(nichtVorMin("2030-05-10T14:30", min)).toBe("2030-05-10T14:30");
+    expect(nichtVorMin("2030-05-11T00:00", min)).toBe("2030-05-11T00:00");
+  });
+  it("das Ergebnis behält das Format JJJJ-MM-TTTHH:MM", () => {
+    for (const z of ["2030-05-10T12:00", min, "2031-01-02T03:04"]) expect(nichtVorMin(z, min)).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   });
 });

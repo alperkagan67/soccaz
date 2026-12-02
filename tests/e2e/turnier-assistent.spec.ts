@@ -180,8 +180,18 @@ test("Veranstalter geht die fünf Schritte durch: Karten, eingegrenzt, mit Zurü
   await expect(page.getByText("Bis dahin können sich Teams anmelden.")).toBeVisible(); // Begriff erklärt
   // „Ändern“ öffnet Tag und Uhrzeit; ein Zeitpunkt vor jetzt ist nicht möglich (UI hebt auf den frühesten Zeitpunkt an)
   await clickReady(page.getByRole("button", { name: "Anmeldeschluss ändern" }));
-  for (let i = 0; i < 3; i++) await clickReady(page.getByRole("button", { name: "Anmeldeschluss: Tag: weniger" }));
-  await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/2020|2021|2022|2023|2024|2025/);
+  // so oft „früher“, dass der Tag an der Untergrenze (heute) anliegt; Datum und Uhrzeit werden gegen HEUTE und JETZT (Berlin) geprüft, ohne feste Jahreszahl
+  for (let i = 0; i < 20; i++) await clickReady(page.getByRole("button", { name: "Anmeldeschluss: Tag: weniger" }));
+  const jetzt = new Date();
+  const heuteLang = new Intl.DateTimeFormat("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "Europe/Berlin" }).format(jetzt);
+  await expect(page.getByTestId("anmeldeschluss-wert")).toContainText(heuteLang); // nie ein Tag vor heute
+  const uhr = /(\d{2}):(\d{2}) Uhr/.exec(await page.getByTestId("anmeldeschluss-wert").innerText());
+  expect(uhr, "der Anmeldeschluss zeigt eine Uhrzeit").not.toBeNull();
+  const berlin = new Intl.DateTimeFormat("de-DE", { hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "Europe/Berlin" }).formatToParts(jetzt);
+  const jetztMin = Number(berlin.find((t) => t.type === "hour")?.value) * 60 + Number(berlin.find((t) => t.type === "minute")?.value);
+  expect(Number(uhr![1]) * 60 + Number(uhr![2]), "heute nie vor jetzt (20 Minuten Spielraum für die Rundung auf die Viertelstunde und die Ladezeit)").toBeGreaterThanOrEqual(jetztMin - 20);
+  // zurück in die Zukunft (vor dem Beginn), damit das Anlegen unten gültig bleibt
+  for (let i = 0; i < 2; i++) await clickReady(page.getByRole("button", { name: "Anmeldeschluss: Tag: eine Woche später" }));
   await expect(page.getByTestId("anmeldeschluss-wert")).not.toContainText(/\d{2}\.\d{2}\.\d{4}/);
   await expect(page.getByTestId("summary-kosten")).toContainText("160,00");
   await expect(page.getByTestId("summary-spiel")).toContainText("15 Min. pro Spiel, 5 Min. Puffer");

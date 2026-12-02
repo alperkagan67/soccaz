@@ -180,7 +180,7 @@ export function Zaehler({
   fehler?: string;
   name: string;
   /** Zweiter, größerer Schritt (z. B. eine Woche): zwei weitere Tasten außen. */
-  gross?: { schritt: number; weniger: string; mehr: string };
+  gross?: { schritt: number; weniger: string; mehr: string; zeichenWeniger?: string; zeichenMehr?: string };
 }) {
   const id = useId();
   const klemme = (n: number) => Math.min(max, Math.max(min, n));
@@ -192,7 +192,7 @@ export function Zaehler({
       <div role="group" aria-labelledby={`${id}-label`} className="ak-zaehler" tabIndex={fehler ? -1 : undefined} data-fehler-fokus={fehler ? "" : undefined} aria-describedby={fehler ? `${id}-fehler` : undefined}>
         {gross && (
           <button type="button" className="ak-btn ak-btn-leise ak-rund ak-gross" aria-label={`${label}: ${gross.weniger}`} aria-disabled={wert - gross.schritt < min || undefined} onClick={() => wert - gross.schritt >= min && onAendere(klemme(wert - gross.schritt))}>
-            <span aria-hidden>«</span>
+            <span aria-hidden>{gross.zeichenWeniger ?? "«"}</span>
           </button>
         )}
         <button type="button" className="ak-btn ak-btn-leise ak-rund" aria-label={`${label}: weniger`} aria-disabled={wert <= min || undefined} onClick={() => wert > min && onAendere(klemme(wert - schritt))}>
@@ -207,7 +207,7 @@ export function Zaehler({
         </button>
         {gross && (
           <button type="button" className="ak-btn ak-btn-leise ak-rund ak-gross" aria-label={`${label}: ${gross.mehr}`} aria-disabled={wert + gross.schritt > max || undefined} onClick={() => wert + gross.schritt <= max && onAendere(klemme(wert + gross.schritt))}>
-            <span aria-hidden>»</span>
+            <span aria-hidden>{gross.zeichenMehr ?? "»"}</span>
           </button>
         )}
       </div>
@@ -293,7 +293,7 @@ export function Tage({ ab, anzahl = 14, wert, onWaehle }: { ab: string; anzahl?:
           );
         })}
       </div>
-      <p className="ak-hilfe ak-wisch">Wische zur Seite für weitere Tage.</p>
+      <p className="ak-hilfe ak-wisch">Wische zur Seite für weitere Tage. Noch weiter: „Anderes Datum wählen“.</p>
     </fieldset>
   );
 }
@@ -323,6 +323,7 @@ export const uhrText = (minuten: number): string => `${String(Math.floor(minuten
 export function DatumZaehler({ name, label, wert, ab, onAendere, fehler, testId }: { name: string; label: string; wert: string; ab: string; onAendere: (iso: string) => void; fehler?: string; testId?: string }) {
   const tage = ISO_TAG.test(wert) ? Math.round((tagMs(wert) - tagMs(ab)) / TAG_MS) : -1;
   return (
+    <>
     <Zaehler
       name={name}
       label={label}
@@ -330,12 +331,14 @@ export function DatumZaehler({ name, label, wert, ab, onAendere, fehler, testId 
       min={0}
       max={730}
       schritt={1}
-      gross={{ schritt: 7, weniger: "eine Woche früher", mehr: "eine Woche später" }}
+      gross={{ schritt: 7, weniger: "eine Woche früher", mehr: "eine Woche später", zeichenWeniger: "−7", zeichenMehr: "+7" }}
       onAendere={(n) => onAendere(new Date(tagMs(ab) + n * TAG_MS).toISOString().slice(0, 10))}
       anzeige={tage >= 0 ? datumLang(wert) : <span className="ak-leer-wert">Noch nicht gewählt</span>}
       fehler={fehler}
       testId={testId}
     />
+    <p className="ak-hilfe">− und + ändern um einen Tag, −7 und +7 um eine Woche.</p>
+    </>
   );
 }
 

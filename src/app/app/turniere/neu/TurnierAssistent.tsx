@@ -22,6 +22,7 @@ import {
   HALLENZEIT_SCHRITT,
   hallenKostenCents,
   hallenzeit,
+  nichtVorMin,
   planDauer,
   pruefeAbschluss,
   pruefeHalle,
@@ -377,8 +378,7 @@ function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssist
   const zeigen = offen || Boolean(fehler);
   // nie vor „jetzt“ (a.min = nächste Viertelstunde): wer „+“ drückt, bekommt keinen Zeitpunkt in der Vergangenheit; die Regeln (Zukunft, vor Beginn) prüft pruefeZeit unverändert
   const setzeTeil = (neuerTag: string, neueUhr: string) => {
-    const neu = `${neuerTag}T${neueUhr}`;
-    p.setze("registrationDeadline", neu < a.min ? a.min : neu);
+    p.setze("registrationDeadline", nichtVorMin(`${neuerTag}T${neueUhr}`, a.min));
   };
   return (
     <div className="ak-feld" data-field="registrationDeadline" data-fehler={fehler ? "true" : undefined} tabIndex={fehler ? -1 : undefined} data-fehler-fokus={fehler ? "" : undefined}>
