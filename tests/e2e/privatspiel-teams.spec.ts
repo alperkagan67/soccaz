@@ -61,7 +61,7 @@ test("Ohne Team: weicher Block mit Weg zum Team, beim Anlegen und beim Annehmen 
   const karte = x.getByTestId("privatspiel-kein-team");
   await expect(karte).toContainText("Zwei Wege");
   await expect(karte.getByRole("link", { name: /Eigenes Team gründen/ })).toBeVisible();
-  await expect(karte.getByRole("link", { name: /Einem Team beitreten/ })).toHaveAttribute("href", "/teams"); // zweiter Weg
+  await expect(karte.getByTestId("einladungslink-einfuegen")).toBeVisible(); // zweiter Weg: Link einfügen
   await expect(x.getByRole("button", { name: "Privatspiel anlegen" })).toHaveCount(0);
 
   // Gegner ohne Team öffnet einen Link
@@ -77,7 +77,7 @@ test("Ohne Team: weicher Block mit Weg zum Team, beim Anlegen und beim Annehmen 
   await x.goto(link);
   await expect(x.getByTestId("gegner-kein-team")).toContainText("Zwei Wege");
   await expect(x.getByRole("link", { name: /Eigenes Team gründen/ })).toHaveAttribute("href", /next=/);
-  await expect(x.getByTestId("gegner-kein-team").getByRole("link", { name: /Einem Team beitreten/ })).toBeVisible(); // zweiter Weg
+  await expect(x.getByTestId("gegner-kein-team").getByTestId("einladungslink-einfuegen")).toBeVisible(); // zweiter Weg
 });
 
 test("Team mit zu wenigen Mitgliedern: das Formular nennt n von N statt eines Fehlers beim Absenden", async ({ browser }) => {
@@ -90,4 +90,26 @@ test("Team mit zu wenigen Mitgliedern: das Formular nennt n von N statt eines Fe
   await a.getByLabel("Spieler insgesamt").fill("22");
   await expect(a.getByTestId("team-stand")).toContainText("11 je Team"); // Format erklärt: Mindestzahl je Team, Rest füllt die Lobby
 
+});
+
+test("Ohne Team, zweiter Weg: Einladungslink eines Teams einfügen führt ins Team; ein ungültiger Link zeigt eine klare Meldung (P4)", async ({ browser }) => {
+  const cap = await (await browser.newContext()).newPage();
+  await newUser(cap, "ptE");
+  const teamName = await vollesTeamAnlegen(cap, "ptE", run);
+  const [t] = await query<{ id: string; slug: string; created_by: string }>("select id, slug, created_by from teams where name = $1", [teamName]);
+  // Einladungstoken zur Laufzeit gebildet (keine festen Schlüssel-Literale im Repo)
+  const token = Buffer.from(`${run}${Date.now()}`.padEnd(16, "x")).toString("base64url").slice(0, 22);
+  await query("insert into invites (token, team_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [token, t.id, t.created_by]);
+
+  const x = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(x, "ptF");
+  await x.goto("/app/privatspiel/neu");
+  const feld = x.getByTestId("einladungslink-einfuegen");
+  await feld.getByLabel("Einladungslink eines Teams einfügen").fill("das ist kein link");
+  await feld.getByRole("button", { name: "Link prüfen und Team beitreten" }).click();
+  await expect(feld.getByRole("alert")).toBeVisible();
+  await feld.getByLabel("Einladungslink eines Teams einfügen").fill(`${new URL(x.url()).origin}/einladung/${token}`);
+  await feld.getByRole("button", { name: "Link prüfen und Team beitreten" }).click();
+  await expect(x).toHaveURL((u) => u.pathname === `/teams/${t.slug}` && u.search === "?beigetreten=1", { timeout: 60_000 });
+  await expect(x.getByTestId("team-beigetreten")).toBeVisible();
 });

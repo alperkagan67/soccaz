@@ -7,6 +7,7 @@ import { mindestJeTeam } from "@/lib/lobby-rules";
 import { getGameInvitePreview, joinPrivateGame } from "@/server/privategame";
 import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
+import { EinladungslinkFeld } from "@/app/einladung/EinladungslinkFeld";
 import { GegnerAnnehmen } from "./GegnerAnnehmen";
 import { DomainError } from "@/server/teams";
 
@@ -43,7 +44,7 @@ export default async function GameInvitePage({ params }: PageProps<"/spiel/[toke
           <div className="card space-y-2 text-left" data-testid="gegner-kein-team">
             <p className="text-sm">Ein Spiel nimmt der Captain eines Teams an. Du hast noch kein Team, bei dem du Captain bist. Zwei Wege:</p>
             <Link href={`/app/teams/neu?next=${encodeURIComponent(`/spiel/${token}`)}`} className="btn btn-primary w-full">Eigenes Team gründen (du wirst Captain)</Link>
-            <Link href="/teams" className="btn btn-ghost w-full">Einem Team beitreten (Einladungslink vom Captain)</Link>
+            <EinladungslinkFeld />
           </div>
         ) : (
           <GegnerAnnehmen token={token} teams={meine.map((t) => ({ id: t.id, name: t.name }))} hinweis={`Dein Team braucht mindestens ${mindest} Mitglieder. Danach können sich eure Spieler in der Lobby eintragen.`} />

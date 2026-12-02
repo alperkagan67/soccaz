@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { nextQuarterHourInput } from "@/lib/time";
 import Link from "next/link";
+import { EinladungslinkFeld } from "@/app/einladung/EinladungslinkFeld";
 import { privatspielTeamsFuer } from "@/server/privategame";
 import { requireUser } from "@/server/session";
 import { accessHolders } from "@/server/venue-access-rules";
@@ -26,7 +27,7 @@ export default async function NewPrivateGamePage() {
         <div className="card space-y-3" data-testid="privatspiel-kein-team">
           <p className="text-sm">Ein Privatspiel legt der Captain eines Teams an. Du hast noch kein Team, bei dem du Captain bist. Zwei Wege:</p>
           <Link href="/app/teams/neu?next=%2Fapp%2Fprivatspiel%2Fneu" className="btn btn-primary w-full">Eigenes Team gründen (du wirst Captain)</Link>
-          <Link href="/teams" className="btn btn-ghost w-full" data-testid="kein-team-link-weg">Einem Team beitreten (Einladungslink vom Captain)</Link>
+          <EinladungslinkFeld />
           <p className="text-sm text-muted">Spielst du schon in einem Team, legt dessen Captain das Spiel an; du trägst dich danach in der Lobby ein.</p>
         </div>
       ) : (
