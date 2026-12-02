@@ -85,7 +85,7 @@ describe("Statistik nach dem Spiel", () => {
 
   it("nicht erschienen: nur Team-Admin des Spielers, nicht für sich selbst, reversibel", async () => {
     // rival gehört zum Gast-Team, dessen Admin ist adminB
-    await expect(markNoShow(m.adminA.id, m.match.id, m.rival.id, true)).rejects.toThrow(/Team-Admins/);
+    await expect(markNoShow(m.adminA.id, m.match.id, m.rival.id, true)).rejects.toThrow(/Captains/);
     await expect(markNoShow(m.adminB.id, m.match.id, m.adminB.id, true)).rejects.toThrow(/selbst/);
     await markNoShow(m.adminB.id, m.match.id, m.rival.id, true);
     expect(await reliabilityOf(m.rival.id)).toMatchObject({ attended: 0, noShows: 1 });

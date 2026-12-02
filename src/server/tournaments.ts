@@ -185,7 +185,7 @@ export async function registerTeam(userId: string, tournamentId: string, teamId:
     // Privates Turnier: nur mit dem richtigen Einladungstoken (oder als Veranstalter/Plattform-Admin). Dieselbe neutrale Meldung für fehlenden und falschen Token, VOR allen anderen Prüfungen (kein Orakel über Teams/Plätze).
     if (t.isPrivate && !tokenGueltig(t.inviteToken, token) && !(await canManage(tx, userId, t))) throw new DomainError(TOKEN_UNGUELTIG_TEXT);
     requireOpen(t);
-    if (!(await isTeamAdmin(tx, userId, teamId))) throw new DomainError("Nur Team-Admins können ihr Team anmelden.");
+    if (!(await isTeamAdmin(tx, userId, teamId))) throw new DomainError("Nur Captains können ihr Team anmelden.");
     const [team] = await tx.select({ archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, teamId));
     if (!team || team.archivedAt) throw new DomainError("Team nicht gefunden.");
     const [{ n }] = await tx.select({ n: count() }).from(tournamentTeams).where(eq(tournamentTeams.tournamentId, tournamentId));

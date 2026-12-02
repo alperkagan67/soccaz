@@ -82,7 +82,7 @@ export async function isTeamAdmin(userId: string, teamId: string): Promise<boole
 }
 
 export async function createInvite(userId: string, teamId: string) {
-  if (!(await isTeamAdmin(userId, teamId))) throw new DomainError("Nur Team-Admins können Einladungen erstellen.");
+  if (!(await isTeamAdmin(userId, teamId))) throw new DomainError("Nur Captains können Einladungen erstellen.");
   const token = randomBytes(16).toString("base64url"); // 128 Bit
   const expiresAt = new Date(Date.now() + INVITE_TTL_DAYS * 24 * 60 * 60 * 1000);
   await db.insert(invites).values({ token, teamId, createdBy: userId, expiresAt });
@@ -113,7 +113,7 @@ export async function getInvitePreview(token: string) {
 export async function joinWithInvite(userId: string, token: string) {
   const preview = await getInvitePreview(token);
   if (preview.status === "invalid") throw new DomainError("Dieser Einladungslink ist ungültig.");
-  if (preview.status === "expired") throw new DomainError("Dieser Einladungslink ist abgelaufen. Bitte den Team-Admin um einen neuen.");
+  if (preview.status === "expired") throw new DomainError("Dieser Einladungslink ist abgelaufen. Bitte den Captain um einen neuen.");
   const { team, members } = preview;
 
   const [existing] = await db

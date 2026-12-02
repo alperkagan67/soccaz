@@ -633,8 +633,8 @@ describe("Turnier im Kartenmodell: Ergebnisrechte des Veranstalters", () => {
     const m = await openSemi(t.id);
     const stranger = await makeUser("fremd");
     const otherOrg = await organizer();
-    await expect(submitResult(stranger.id, m.matchId!, 2, 1)).rejects.toThrow(/Team-Admins/);
-    await expect(submitResult(otherOrg.id, m.matchId!, 2, 1)).rejects.toThrow(/Team-Admins/);
+    await expect(submitResult(stranger.id, m.matchId!, 2, 1)).rejects.toThrow(/Captains/);
+    await expect(submitResult(otherOrg.id, m.matchId!, 2, 1)).rejects.toThrow(/Captains/);
     await expect(decideResult(stranger.id, m.matchId!, 2, 1, "ich bestimme")).rejects.toThrow(/entscheiden/);
     await expect(decideResult(otherOrg.id, m.matchId!, 2, 1, "ich bestimme")).rejects.toThrow(/entscheiden/);
     expect(await scoreOf(m.id)).toBeNull();

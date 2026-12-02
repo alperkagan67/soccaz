@@ -38,7 +38,7 @@ async function adminTeam(tx: Pick<typeof db, "select">, userId: string, match: M
     .select({ teamId: teamMembers.teamId })
     .from(teamMembers)
     .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
-  if (rows.length === 0) throw new DomainError("Nur Team-Admins der beiden Teams können Termin und Ort wählen.");
+  if (rows.length === 0) throw new DomainError("Nur Captains der beiden Teams können Termin und Ort wählen.");
   return rows[0].teamId;
 }
 
