@@ -141,7 +141,7 @@ describe("Backlog 413: Team-Vorgänge (FOR UPDATE) gegen joinLobby", () => {
     });
     await istGesperrt;
     const lauf = joinLobby(d.mitglied.id, d.id).then(() => "ok", (e: unknown) => e);
-    const ergebnis = await Promise.race([lauf, new Promise((res) => setTimeout(() => res("wartet"), 8000))]);
+    const ergebnis = await Promise.race([lauf, new Promise((res) => setTimeout(() => res("wartet"), 20_000))]);
     freigeben();
     await halter;
     await lauf;
