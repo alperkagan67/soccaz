@@ -9,7 +9,7 @@ const src = (f: string) => readFileSync(path.join(process.cwd(), f), "utf8");
 describe("Turnier anlegen: Weg", () => {
   it("der Knopf hängt an isOrganizer oder Plattform-Admin (nur Anzeige); der Server in /app/turniere/neu entscheidet weiter selbst", () => {
     const liste = src("src/app/turniere/page.tsx");
-    expect(liste).toContain('user.isOrganizer || user.role === "admin"');
+    expect(liste).toContain("user.isOrganizer || isPlatformAdmin(user)");
     expect(liste).toContain('data-testid="turnier-anlegen"');
     expect(src("src/app/app/turniere/neu/page.tsx")).toContain('const allowed = user.isOrganizer || user.role === "admin"');
   });

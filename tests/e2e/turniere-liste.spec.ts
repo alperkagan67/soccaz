@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { clickReady } from "./flows";
 import { closeContexts, createTeam, devLogin, newUser, onboard, run } from "./helpers";
 import { query, seedUserRole } from "./helpers-db";
 import { axeMelden } from "./axe-meldung";
@@ -61,7 +62,7 @@ test("Turnier anlegen: eingerichteter Veranstalter erreicht den Assistenten mit 
   const knopfY = (await knopf.boundingBox())!.y;
   const filterY = (await orga.getByLabel("Stadt").boundingBox())!.y;
   expect(knopfY).toBeLessThan(filterY);
-  await knopf.click();
+  await clickReady(knopf);
   await expect(orga).toHaveURL(/\/app\/turniere\/neu$/);
   await expect(orga.getByRole("heading", { name: "Turnier anlegen" })).toBeVisible();
 
@@ -87,7 +88,7 @@ test("Turnier anlegen: Veranstalter mit offenem Willkommen sieht den Knopf, geht
   await devLogin(neu, `taf-${run}@test.local`, "Veranstalter taf", "/turniere");
   await neu.waitForURL(/\/turniere$/);
   await neu.goto("/turniere");
-  await neu.getByTestId("turnier-anlegen").click();
+  await clickReady(neu.getByTestId("turnier-anlegen"));
   await expect(neu).toHaveURL(/\/willkommen\?next=%2Fapp%2Fturniere%2Fneu$/);
   await onboard(neu, "1995-05-05");
   await expect(neu).toHaveURL(/\/app\/turniere\/neu$/); // zurück zum Ziel, nicht auf /app

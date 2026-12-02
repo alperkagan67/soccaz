@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { formatEuro } from "@/lib/money";
+import { isPlatformAdmin } from "@/lib/roles";
 import { CITIES } from "@/lib/validation";
 import { getCurrentUser } from "@/server/session";
 import { zahlungenAus } from "@/server/zahlungen-aus";
@@ -22,7 +23,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
   const STATUS = aus ? { ...STATUS_BASIS, payment: "Bereit melden" } : STATUS_BASIS;
   const [list, captain] = await Promise.all([listTournaments({ city, viewerId: user?.id ?? null }), user ? isCaptainOfAnyTeam(user.id) : Promise.resolve(false)]);
   // Turnier anlegen: nur Anzeige. Wer die Seite wirklich nutzen darf, entscheidet /app/turniere/neu am Server (isOrganizer oder Plattform-Admin); ein Nutzer ohne abgeschlossenes Willkommen geht über /willkommen?next=/app/turniere/neu und kommt danach zum Assistenten zurück.
-  const mayHost = Boolean(user && (user.isOrganizer || user.role === "admin"));
+  const mayHost = Boolean(user && (user.isOrganizer || isPlatformAdmin(user)));
   return (
     <div className="space-y-6">
       <header className="space-y-1">
