@@ -1,0 +1,25 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/backup-verschluesselung.md, Abschnitt 4.
+# Zweck: abgelaufene Dateien der ZWEITEN KOPIE nennen (und nach Freigabe einzeln entfernen).
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel: der Zielordner ist ein Platzhalter, die Frist ist ein Platzhalter (Frage K9 an die Kanzlei).
+#
+# Aufruf (Entwurf): DRY_RUN=1 sh kopie-aufraeumen.sh   # Standard: nur auflisten
+set -eu
+
+KOPIE_DIR="${KOPIE_DIR:-<ORDNER_DER_ZWEITEN_KOPIE>}"
+FRIST_TAGE="${FRIST_TAGE:-<FRIST_TAGE>}"
+DRY_RUN="${DRY_RUN:-1}"
+
+case "$KOPIE_DIR" in "<ORDNER_DER_ZWEITEN_KOPIE>"|"") echo "[aufraeumen] Abbruch: kein Ordner gesetzt" >&2; exit 2 ;; esac
+case "$FRIST_TAGE" in ""|*[!0-9]*) echo "[aufraeumen] Abbruch: Frist ist keine Zahl (Platzhalter nicht ersetzt)" >&2; exit 2 ;; esac
+[ "$FRIST_TAGE" -ge 7 ] || { echo "[aufraeumen] Abbruch: Frist unter 7 Tagen wird nicht akzeptiert" >&2; exit 2; }
+
+# Nur Dateien des Musters socaz-*.sql.gz.age im Ordner selbst (keine Unterordner, keine anderen Dateien), die aelter sind als die Frist
+find "$KOPIE_DIR" -maxdepth 1 -type f -name 'socaz-*.sql.gz.age' -mtime +"$FRIST_TAGE" | sort | while IFS= read -r datei; do
+  if [ "$DRY_RUN" != "0" ]; then
+    echo "[aufraeumen] Trockenlauf: abgelaufen, wuerde entfernen: $datei"
+  else
+    rm -f -- "$datei"
+    echo "[aufraeumen] entfernt: $datei"
+  fi
+done
+# Zeiten gelten fuer die letzte Aenderung der Datei; die Neuanlage jeder Kopie setzt sie neu. Ein Lauf entfernt nie mehr als die Dateien dieses Musters.
