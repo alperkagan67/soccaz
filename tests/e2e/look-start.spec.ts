@@ -23,11 +23,27 @@ test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
 
-/** Alle Bedienflächen der Startseite im Look (Knöpfe, Textlinks, Textlinks in Karten, Fußzeilenlinks) mit gemessener Größe unter 44 x 44 px: leer heißt in Ordnung. */
-const zuKlein = (page: Page) =>
-  page
-    .locator("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-karte-link, .lk-fuss-link, .lk-fuss-sprache button")
-    .evaluateAll((els) => els.map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 30), r: e.getBoundingClientRect() })).filter((x) => x.r.height < 43.5 || x.r.width < 43.5).map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`));
+/**
+ * Alle Bedienflächen der Startseite im Look (Knöpfe, Textlinks, Textlinks in Karten, Fußzeilenlinks) mit gemessener Größe unter 44 x 44 px: leer heißt in Ordnung.
+ * Die Look-Fußzeile und die Karten kommen per Streaming nach (bis dahin stehen sie im Dokument, sind aber 0 x 0): darum erst warten, bis die Fußzeile sichtbar ist, nur GEZEICHNETE Elemente
+ * messen und verlangen, dass wirklich gemessen wurde (sonst bliebe die Prüfung leer grün oder, vor dem Laden, voller 0 x 0).
+ */
+async function zuKlein(page: Page): Promise<string[]> {
+  await expect(page.locator(".lk-fuss").first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator(".lk-fuss-sprache button").last()).toBeVisible({ timeout: 30_000 });
+  const { gemessen, klein } = await page.locator("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-karte-link, .lk-fuss-link, .lk-fuss-sprache button").evaluateAll((els) => {
+    const gezeichnet = els.filter((e) => e.getClientRects().length > 0);
+    return {
+      gemessen: gezeichnet.length,
+      klein: gezeichnet
+        .map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 30), r: e.getBoundingClientRect() }))
+        .filter((x) => x.r.height < 43.5 || x.r.width < 43.5)
+        .map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`),
+    };
+  });
+  expect(gemessen, "es wurden wirklich Bedienflächen gemessen (Knöpfe, Links, Fußzeile)").toBeGreaterThanOrEqual(12);
+  return klein;
+}
 const hintergrund = (page: Page) => page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
 async function bild(page: Page, name: string, breite: number) {
   if (!BILDER) return;
