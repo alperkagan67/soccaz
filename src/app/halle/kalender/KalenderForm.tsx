@@ -1,7 +1,7 @@
 "use client";
 
 // Öffnungszeiten je Wochentag und neue Sperrzeit (Vertrag 011 AC-12). Bestehende Bausteine: Form (Fehler am Feld, Eingaben bleiben), Field. Der Server prüft alles noch einmal.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { Form } from "@/components/ui/Form";
 import { montagZeiten, werktageUebernommen, WERKTAGE_HINWEIS, WERKTAGE_TASTE, WOCHENTAGE } from "@/lib/halle-kalender";
@@ -36,19 +36,33 @@ function TagZeile({ t, uid, onChange }: { t: Tag; uid: string; onChange: (neu: P
 export function OeffnungszeitenForm({ action, tage: start, uid }: { action: Aktion; tage: Tag[]; uid: string }) {
   const [tage, setTage] = useState(start);
   const [meldung, setMeldung] = useState<string | null>(null);
+  const [ungespeichert, setUngespeichert] = useState(false); // seit dem letzten Speichern geändert: die alte Meldung "Gespeichert." gilt nicht mehr
   const aendere = (weekday: number, neu: Partial<Tag>) => {
     setTage((alt) => alt.map((t) => (t.weekday === weekday ? { ...t, ...neu } : t)));
     setMeldung(null);
+    setUngespeichert(true);
   };
+  // Beim Absenden gilt die Meldung "Noch nicht gespeichert" nicht mehr; das Ergebnis meldet das Formular selbst
+  useEffect(() => {
+    const form = (document.getElementById(`open-${uid}-1`) as HTMLInputElement | null)?.form;
+    if (!form) return;
+    const beimAbsenden = () => {
+      setMeldung(null);
+      setUngespeichert(false);
+    };
+    form.addEventListener("submit", beimAbsenden);
+    return () => form.removeEventListener("submit", beimAbsenden);
+  }, [uid]);
   const montag = tage.find((t) => t.weekday === 1)!;
   const zeiten = montagZeiten(montag.offen, montag.von, montag.bis);
   const uebernehmen = () => {
     if (!zeiten) return;
     setTage((alt) => alt.map((t) => (t.weekday >= 2 && t.weekday <= 5 ? { ...t, offen: true, von: zeiten.von, bis: zeiten.bis } : t)));
     setMeldung(werktageUebernommen(zeiten.von, zeiten.bis, "Noch nicht gespeichert: Jetzt „Öffnungszeiten speichern“ wählen."));
+    setUngespeichert(true);
   };
   return (
-    <Form action={action} submitLabel="Öffnungszeiten speichern" keepOnSuccess successText="Gespeichert.">
+    <Form action={action} submitLabel="Öffnungszeiten speichern" keepOnSuccess successText={ungespeichert ? "" : "Gespeichert."}>
       <div className="space-y-3">
         {tage.map((t) => (
           <div key={t.weekday} className="space-y-3">

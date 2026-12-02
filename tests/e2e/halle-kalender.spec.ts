@@ -83,6 +83,12 @@ test("Öffnungszeiten und Sperrzeiten pflegen, Aufforderung bei Zeiten auf Anfra
     ...[1, 2, 3, 4, 5].map((weekday) => ({ weekday, opens_min: 1020, closes_min: 1290 })),
     { weekday: 6, opens_min: 600, closes_min: 1440 },
   ]);
+  // Nach dem Speichern: eine neue Änderung und die Taste löschen die alte Meldung "Gespeichert." (sie gilt nicht mehr)
+  await page.locator(`#bis-${v.id}-1`).fill("22:00");
+  await expect(page.getByText("Gespeichert.", { exact: true })).toHaveCount(0);
+  await clickReady(taste);
+  await expect(page.getByTestId("werktage-meldung")).toContainText("Noch nicht gespeichert");
+  await expect(page.getByText("Gespeichert.", { exact: true })).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("auf-anfrage")).toHaveCount(0);
   await expect(page.locator(`#von-${v.id}-1`)).toHaveValue("17:00");
