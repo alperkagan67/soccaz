@@ -4,7 +4,8 @@ import { expect, test, type Page } from "@playwright/test";
 import { auditPasses, groupEvaluations, summarize, type Evaluated } from "../../src/lib/contrast-audit";
 import { axeMelden } from "./axe-meldung";
 import { clickReady, setupLobby } from "./flows";
-import { addTeamMember, closeContexts, closeTestDb, devLogin, run, seedUser, teamIdByName } from "./helpers";
+import { knockout } from "../../src/lib/tournament";
+import { addTeamMember, closeContexts, closeTestDb, devLogin, run, seedUser, teamIdByName, testDb } from "./helpers";
 import { newUserLook } from "./helpers-look";
 import { measurePage } from "./kontrast/messen";
 import { seedWorld, type World } from "./kontrast/seiten";
@@ -402,6 +403,81 @@ test("Angemeldeter Captain (390 und 1440 px): die /app-Unterseiten (Benachrichti
   } finally {
     await setPlatformSetting("look_start_enabled", true);
   }
+/** Laufendes Turnier mit Baum (per DB, knockout() wie der Server) für den Baum im Look. */
+async function baumTurnier(n: number) {
+  const db = testDb();
+  const org = await seedUser(`lkb${n}`, `Veranstalter Baum ${n}`);
+  await db.query("update users set is_organizer = true where id = $1", [org]);
+  const { rows } = await db.query(
+    `insert into tournaments (organizer_id, name, city, starts_on, format, max_teams, status, starts_at, duration_min, match_minutes, is_private, final_share_cents, bracket_generated_at)
+     values ($1, $2, 'Essen', (now() + interval '6 days')::date, 'knockout', $3, 'running', now() + interval '6 days', 120, 20, false, 0, now()) returning id`,
+    [org, `Baum-Cup ${n} ${run}`, n],
+  );
+  const tid = rows[0].id as string;
+  const teamIds: string[] = [];
+  for (let k = 0; k < n; k++) {
+    const cap = await seedUser(`lkbc${n}-${k}`, `Kapitaen ${n}-${k}`);
+    const team = await db.query("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`Baum ${n}-${k} ${run}`, `baum-${n}-${k}-${run}`, cap]);
+    await db.query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin')", [team.rows[0].id, cap]);
+    await db.query("insert into tournament_teams (tournament_id, team_id, captain_id, ready_at, paid_ready_at) values ($1, $2, $3, now(), now())", [tid, team.rows[0].id, cap]);
+    teamIds.push(team.rows[0].id);
+  }
+  const fixtures = knockout(teamIds);
+  const idOf = new Map<string, string>();
+  const key = (f: { stage: string; round: number; slot: number }) => `${f.stage}|${f.round}|${f.slot}`;
+  for (const f of fixtures) {
+    const x = await db.query("insert into tournament_matches (tournament_id, stage, round, slot, team_a, team_b) values ($1, $2, $3, $4, $5, $6) returning id", [tid, f.stage, f.round, f.slot, f.a, f.b]);
+    idOf.set(key(f), x.rows[0].id);
+  }
+  for (const f of fixtures) if (f.feeds) await db.query("update tournament_matches set feeds_match_id = $1, feeds_side = $2 where id = $3", [idOf.get(key(f.feeds)), f.feeds.side, idOf.get(key(f))]);
+  return { tid, games: fixtures.length };
+}
+
+test("Turnierbaum im Look (5b-2c): bis 8 Teams kompakt, ab 9 Teams auf dem Handy eine Runde je Bildschirm mit Runden-Navigation, am Desktop alle Runden nebeneinander", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const n of [8, 12]) {
+    const { tid, games } = await baumTurnier(n);
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      await page.goto(`/turniere/${tid}`);
+      await expect(page.getByTestId("bracket")).toBeVisible({ timeout: 60_000 });
+      await imLook(page, `Baum ${n} Teams ${breite}`);
+      await expect(page.getByTestId("tournament-match"), "jedes Spiel steht im Baum").toHaveCount(games);
+      const spalten = page.locator(".lk-baum-spalten");
+      const masse = await spalten.evaluate((e) => ({ breit: e.scrollWidth, sicht: e.clientWidth }));
+      if (breite === 1440) {
+        expect(masse.breit, "Desktop: alle Runden nebeneinander ohne seitliches Scrollen").toBeLessThanOrEqual(masse.sicht + 1);
+        await expect(page.getByTestId("bracket-runden")).toBeHidden();
+        expect(await page.locator(".lk-verb:visible").count(), "Desktop: Verbindungslinien").toBeGreaterThan(0);
+        const linie = await page.locator(".lk-verb-rechts:visible").first().evaluate((e) => ({ dick: e.getBoundingClientRect().height, farbe: getComputedStyle(e).backgroundColor }));
+        expect(linie.dick, "Verbindungslinien mindestens 2 px").toBeGreaterThanOrEqual(2);
+        // Chrome liefert color-mix als color(srgb r g b / a): Kanäle 0..1 in Summe 0..765 umrechnen
+        const kanaele = (/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/.exec(linie.farbe) ?? []).slice(1).map(Number);
+        const summe = kanaele.length === 3 ? kanaele.reduce((x, y) => x + y * 255, 0) : (helligkeit(linie.farbe) ?? 0);
+        expect(summe, "Verbindungslinien hell genug (nicht die Randfarbe)").toBeGreaterThan(300);
+        const titelX = await page.locator(".lk-baum-titel").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().left));
+        const breiteRunde = await page.locator("[data-testid='tournament-match']").first().evaluate((e) => e.getBoundingClientRect().width);
+        for (let k = 1; k < titelX.length; k++) expect(titelX[k] - titelX[k - 1] - breiteRunde, "Abstand zwischen den Runden mindestens 40 px").toBeGreaterThanOrEqual(40);
+        const baumBreite = await page.getByTestId("bracket").evaluate((e) => e.getBoundingClientRect().width);
+        expect(baumBreite, "Desktop: der Baum steht über der vollen Breite, nicht in der halben Spalte").toBeGreaterThan(900);
+      } else if (n > 8) {
+        expect(masse.breit, "Handy, mehr als 8 Teams: wischbar (eine Runde je Bildschirm)").toBeGreaterThan(masse.sicht + 40);
+        await expect(page.getByTestId("bracket-runden")).toBeVisible();
+        await expect(page.getByTestId("bracket-hint"), "kein Wisch-Hinweis mehr (die Runden-Navigation ersetzt ihn)").toHaveCount(0);
+        const erste = await page.locator(".lk-baum-runde").first().evaluate((e) => e.getBoundingClientRect().width);
+        expect(erste, "eine Runde ist höchstens so breit wie der Bildschirm").toBeLessThanOrEqual(390);
+        expect(erste, "eine Runde füllt die Breite (kein abgeschnittener Streifen der nächsten)").toBeGreaterThanOrEqual(masse.sicht - 2);
+        for (const h of await page.locator(".lk-runden-nav a").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height))) expect(h, "Runden-Link mindestens 44 px").toBeGreaterThanOrEqual(43.5);
+      }
+      if (n === 12) {
+        await expect(page.getByText("Freilos").first(), "Freilose sind gekennzeichnet").toBeVisible();
+        expect(await page.locator(".lk-baum-spiel [title]").count(), "volle Namen als Tooltip").toBeGreaterThan(0);
+      }
+      await kontrastMessen(page, `baum-${n}`, breite, gemessen);
+      await bild(page, `turnierbaum-${n}-teams-5b2c`, breite);
+    }
+  }
+  kontrastAuswerten(gemessen, "Turnierbaum");
 });
 
 test("Lobby im Look (L3): Kopf mit Titel, Status und Stand, genau eine Hauptaktion, Panels darunter unverändert; Gast und Captain, 390 und 1440 px", async ({ browser }) => {
