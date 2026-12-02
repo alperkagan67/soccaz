@@ -93,7 +93,7 @@ describe("Meine Spiele im Look: Test-IDs, Zweige, gleichwertige Wege, nichts wir
   });
   it("genau eine Hauptaktion je Zustand (nie eine feste Leiste über der Navigation); das Eselsohr gehört nur der Karte mit Hauptaktion", () => {
     expect(spiele.match(/lk-btn-haupt/g)).toHaveLength(1); // nur der Neuling-Weg „Team gründen“; dann hat die Stand-Karte keine Aktion
-    expect(turnier.match(/lk-btn-haupt/g)).toHaveLength(1);
+    expect(turnier, "im Turnier-Betrieb steht die Hauptaktion nur in der Stand-Karte (Zu den Turnieren)").not.toContain("lk-btn-haupt");
     expect(bausteine.match(/lk-btn-haupt/g)).toHaveLength(1);
     expect(bausteine).toContain('aktion ? "lk-karte lk-stand lk-stand-haupt space-y-3"');
     expect(lesen("src/components/look/look.css")).toContain(".lk-stand:not(.lk-stand-haupt)::after { display: none; }");

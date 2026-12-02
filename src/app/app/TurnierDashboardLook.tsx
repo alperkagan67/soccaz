@@ -60,7 +60,7 @@ export async function TurnierDashboardLook({ user }: { user: { id: string; name:
               <h3 className="lk-titel">Team gründen</h3>
               <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein.</p>
               <div className="lk-reihe lk-wegkarte-unten">
-                <Link href="/app/teams/neu" className="lk-btn lk-btn-haupt">Team gründen</Link>
+                <Link href="/app/teams/neu" className="lk-btn lk-btn-leise">Team gründen</Link>
               </div>
             </div>
             <div className="lk-karte lk-wegkarte" data-testid="weg-einladungslink">
