@@ -389,3 +389,14 @@ Gemessen auf den Flächen des Rasengrüns (schlechteste Fläche zählt):
 - **Eingaben** sind Kacheln (Beschriftung klein oben, Wert groß), Auswahl immer als Karten; native Datums- und Zeitfelder nur auf Wunsch.
 - **Infotext** steht ohne Kasten (Symbol und ruhiger Text); nur Warnungen sind gerahmt.
 - **Logo:** `public/brand/socca-logo.jpeg` (vorhanden, nichts erfunden), 40 px mit Radius 10 px, `alt="Socaz"`, daneben das Wort SOCAZ.
+
+### Standard-Gerüst im Look (Paket 1 Fundament, hinter dem Schalter `look_start_enabled`)
+
+Gilt nur für Seiten in der Look-Hülle (`src/components/look/Look.tsx`); Standard AUS, dann bleibt jede Seite Zeichen für Zeichen wie bisher.
+
+- **Nur dunkel.** Die Haut setzt am `body` die dunklen Werte von `:root` (`src/app/globals.css`) und `color-scheme: dark`, auch bei heller Systemeinstellung. Hell bleibt auf allen anderen Seiten wie es ist.
+- **Ohne Änderung der gemeinsamen Dateien.** `Header`, `BottomNav`, `Footer`, `UserMenu`, `globals.css` und `layout.tsx` bleiben unverändert: ihre Klassen (`bg-bg`, `text-muted`, `btn`, `card` …) lesen die Variablen, also färben sie sich über den Marker `data-look` selbst um. Der Test `tests/unit/look-fundament.test.ts` hält die Werte der Haut gleich den dunklen Werten in `globals.css` und deckt jede Farbe ab, die die helle Systemeinstellung überschreibt.
+- **Marker mit Ende-Zeichen.** Next hält die vorherige Seite versteckt im Dokument; die Hülle setzt beim Verlassen `data-look-ende`, das CSS wirkt nur ohne dieses Zeichen. Rückfall ohne `:has()`: `data-look-an` am `body`.
+- **Hintergrund:** wie die Musterseite (Rasenverlauf, Mähstreifen, Flutlicht von oben), eine feste Ebene, keine Animation, kein Spielfeld-Bild.
+- **Schrift:** Barlow Condensed 700/800 (selbst gehostet, OFL, `next/font/local`) nur in der Hülle, für Zahlen und Überschriften (`.lk-anzeige`); Text bleibt in der App-Schrift.
+- **Kontrast gemessen** (Test): Tinte ab 7:1 auf Grund und Flächen, gedämpfte Schrift ab 4,5:1, Schrift auf Orange ab 4,5:1, Rand der Bedienelemente und Fokus ab 3:1, Status-Farben ab 4,5:1.

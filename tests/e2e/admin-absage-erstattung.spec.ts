@@ -38,7 +38,9 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   await seedUserRole("abzwei", "admin", "Admin abzwei");
   const zwei = await (await browser.newContext()).newPage();
   await devLogin(zwei, `abzwei-${run}@test.local`, "Admin abzwei", "/app");
+  await zwei.waitForURL((u) => u.pathname === "/app"); // Anmeldung fertig, bevor die nächste Seite aufgerufen wird
   await zwei.goto(url);
+  await expect(zwei).toHaveURL((u) => u.pathname === "/app"); // die Weiterleitung für Admin 2 abwarten (sonst kann ein folgendes goto sie abbrechen)
   await expect(zwei.getByTestId("cancel-with-refund")).toHaveCount(0);
 
   // Admin 1
@@ -90,6 +92,16 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   await adm.getByLabel("Team").fill(`AB-Heim ${run}`);
   await clickReady(adm.getByRole("button", { name: "Filtern" }));
   await expect(adm.locator("li", { hasText: `AB-Heim ${run}` }).first().getByTestId("zahlungsstatus")).toContainText(/20,00\s*€\s*von\s*20,00\s*€\s*zurückgezahlt/);
+  // Backlog 307: bei abgesagten Spielen führt die Liste weiter zu den Finanzen; dort steht der Grund, und die Buchungszeilen sind auf dem Handy nicht abgeschnitten
+  const abgesagtZeile = adm.locator("li", { hasText: `AB-Heim ${run}` }).first();
+  await expect(abgesagtZeile.getByTestId("finanzen-link")).toContainText("Finanzen und Erstattungen");
+  await adm.setViewportSize({ width: 390, height: 800 });
+  await clickReady(abgesagtZeile.getByTestId("finanzen-link"));
+  await expect(adm.getByTestId("absage-grund")).toContainText("Grund der Absage: „Halle gesperrt“");
+  expect(await adm.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true); // kein seitliches Scrollen
+  const buchung = adm.locator("section", { has: adm.getByRole("heading", { name: "Buchungen" }) }).locator("li").first();
+  await expect(buchung).toBeVisible();
+  expect(await buchung.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true); // Text bricht um statt abgeschnitten zu werden
   expect((await query<{ r: string }>("select cancel_reason as r from matches where id = $1", [matchId]))[0].r).toBe("Halle gesperrt");
   expect((await query("select 1 from audit_log where action = 'match.cancel_requested' and entity_id = $1", [matchId])).length).toBe(1);
 });

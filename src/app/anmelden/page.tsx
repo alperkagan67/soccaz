@@ -53,7 +53,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/anmelden"
       ) : (
         <p className="card text-sm text-muted">
           {isDev
-            ? "Google-Login ist noch nicht eingerichtet (AUTH_GOOGLE_ID fehlt). Lokal kannst du den Dev-Login nutzen."
+            ? "Google-Login ist hier nicht eingerichtet. Zum Ausprobieren melde dich unten mit dem Dev-Login an."
             : t("signin.unavailable")}
         </p>
       )}

@@ -55,6 +55,8 @@ export const ZP = {
   cardChange: "Karte ändern und Abbuchung erlauben",
   cardUseStored: "Karte für diese Lobby nutzen und Abbuchung erlauben",
   cardOther: "Andere Karte hinterlegen",
+  /** Nur ein Anzeige-Hinweis (Backlog 43), keine Rechtsaussage und kein Teil des Mandatstextes: Stripe verlangt mindestens 0,50 EUR je Abbuchung. */
+  cardMinHint: "Hinweis: Kleine Anteile werden auf 0,50 EUR angehoben (Mindestbetrag bei Stripe).",
   /** Bank-Freigabe (3-D-Secure) einer bestehenden Zahlung: kein eigener Vertragsschluss, Text unverändert. */
   authorize: "Zahlung freigeben",
   /** Mittelbare Knöpfe (keine Abbuchung ohne Karte, Mandat und Bereit): Hinweiszeile statt Knopftext. */
