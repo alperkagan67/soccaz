@@ -1,6 +1,6 @@
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { matches, users } from "@/db/schema";
+import { auditLog, matches, users } from "@/db/schema";
 import { venueAccess, venues } from "@/db/schema-finance";
 import { matchHallRequests } from "@/db/schema-matchmaking";
 import { isPlatformAdmin } from "@/lib/roles";
@@ -9,7 +9,7 @@ import { DomainError } from "./teams";
 import type { Tx } from "./tx";
 import { armConfirmationForNewAccess } from "./tournament-confirm";
 import { settleHallCheck } from "./veto";
-import { INVITE_VALID_DAYS, isAnonymizedEmail, normalizeEmail } from "./venue-access-rules";
+import { hasVenueAccess, INVITE_VALID_DAYS, isAnonymizedEmail, normalizeEmail, venueAccessHolderIds, venueHasActiveAccess } from "./venue-access-rules";
 
 export { INVITE_VALID_DAYS, normalizeEmail } from "./venue-access-rules";
 
@@ -65,24 +65,133 @@ async function revokeOpen(tx: Tx, venueId: string, now: Date) {
   return open ?? null;
 }
 
-/** Admin 1 gibt eine Google-E-Mail für eine Halle frei (keine Mail-Zustellung, Entscheid P1). Ein bisheriger Zugang wird sofort entzogen und ersetzt. Der Zugang wird erst beim nächsten verifizierten Google-Login aktiv (P10). */
-export async function inviteVenueManager(actorId: string, venueId: string, email: string, reason: string): Promise<{ accessId: string }> {
+/** Altfeld `venues.manager_user_id` = „erste Person“ (Entscheid F6): zeigt nach einem Entzug auf den ältesten verbleibenden aktiven Zugang, sonst leer. */
+async function fixManager(tx: Tx, venueId: string): Promise<void> {
+  const [erste] = await venueAccessHolderIds(venueId, tx); // älteste verbleibende aktive Person (eine Quelle: venue-access-rules)
+  await tx.update(venues).set({ managerUserId: erste ?? null }).where(eq(venues.id, venueId));
+}
+
+/**
+ * Entzieht EINEN Zugang (aktiv oder Einladung). Offene Anfragen der Halle werden erst freigegeben, wenn kein aktiver Zugang mehr bleibt (Vertrag 011 v4, AC-17): Kollegen mit Zugang beantworten sie weiter.
+ * Aufrufer sperrt vorher die Halle. Gibt die Zeile zurück oder null (schon entzogen).
+ */
+async function revokeOne(tx: Tx, venueId: string, accessId: string, now: Date) {
+  const [row] = await tx
+    .update(venueAccess)
+    .set({ status: "revoked", revokedAt: now, invitedEmail: null })
+    .where(and(eq(venueAccess.id, accessId), eq(venueAccess.venueId, venueId), sql`${venueAccess.status} <> 'revoked'`))
+    .returning({ id: venueAccess.id, userId: venueAccess.userId });
+  if (!row) return null;
+  await fixManager(tx, venueId);
+  if (!(await venueHasActiveAccess(venueId, tx))) await releasePendingRequests(tx, venueId, now);
+  return row;
+}
+
+/** Obergrenze: Zugänge (aktiv) plus offene Einladungen je Halle (Vertrag 011 v4, Entscheid F4). */
+export const MAX_ACCESS_PER_VENUE = 10;
+/** Höchstens so viele Einladungen je Person und Stunde (Rate-Limit, gezählt aus dem Eingriffsprotokoll). */
+const MAX_INVITES_PER_HOUR = 10;
+
+/**
+ * Legt eine Einladung für eine Halle an (Aufrufer: Halle gesperrt, Recht geprüft). Fügt hinzu, ersetzt nie: persönliche Zugänge je Mitarbeiter (Vertrag 011 v4).
+ * Abgewiesen: ungültige oder anonymisierte Adresse, Admin- und gesperrtes Konto, Adresse schon eingeladen, Konto hat schon Zugang, Obergrenze erreicht.
+ */
+async function addInvite(tx: Tx, actorId: string, venueId: string, email: string): Promise<{ accessId: string }> {
   const mail = normalizeEmail(email);
   if (mail.length > 254 || !EMAIL.test(mail)) throw new DomainError("Bitte gib eine gültige E-Mail-Adresse an.");
   if (isAnonymizedEmail(mail)) throw new DomainError("Diese Adresse kann nicht zugeordnet werden.");
+  const [u] = await tx.select({ id: users.id, role: users.role, bannedAt: users.bannedAt }).from(users).where(eq(users.email, mail));
+  if (isPlatformAdmin(u)) throw new DomainError("Ein Admin-Konto kann keine Halle betreiben.");
+  if (u?.bannedAt) throw new DomainError("Dieses Konto ist gesperrt.");
+  // Abgelaufene Einladungen (älter als INVITE_VALID_DAYS) blockieren weder die Obergrenze noch eine neue Einladung derselben Adresse: sie werden hier entzogen, die Adresse geleert
+  await tx
+    .update(venueAccess)
+    .set({ status: "revoked", revokedAt: new Date(), invitedEmail: null })
+    .where(and(eq(venueAccess.venueId, venueId), eq(venueAccess.status, "invited"), sql`${venueAccess.invitedAt} <= now() - make_interval(days => ${INVITE_VALID_DAYS})`));
+  const [offen] = await tx.select({ n: sql<number>`count(*)::int` }).from(venueAccess).where(and(eq(venueAccess.venueId, venueId), sql`${venueAccess.status} <> 'revoked'`));
+  if ((offen?.n ?? 0) >= MAX_ACCESS_PER_VENUE) throw new DomainError(`Eine Halle kann höchstens ${MAX_ACCESS_PER_VENUE} Zugänge und Einladungen haben.`);
+  const gleiche = u ? sql`(${venueAccess.userId} = ${u.id} or lower(${venueAccess.invitedEmail}) = ${mail})` : sql`lower(${venueAccess.invitedEmail}) = ${mail}`;
+  const [dup] = await tx.select({ id: venueAccess.id }).from(venueAccess).where(and(eq(venueAccess.venueId, venueId), sql`${venueAccess.status} <> 'revoked'`, gleiche)).limit(1);
+  if (dup) throw new DomainError("Diese Person hat schon Zugang oder ist schon eingeladen.");
+  const [row] = await tx.insert(venueAccess).values({ venueId, invitedEmail: mail, status: "invited", invitedAt: new Date(), assignedBy: actorId }).returning({ id: venueAccess.id });
+  return { accessId: row.id };
+}
+
+/** Admin 1 gibt eine Google-E-Mail für eine Halle frei (keine Mail-Zustellung, Entscheid P1). Die Einladung kommt zu den bestehenden Zugängen hinzu (Vertrag 011 v4). Der Zugang wird erst beim nächsten verifizierten Google-Login aktiv (P10). */
+export async function inviteVenueManager(actorId: string, venueId: string, email: string, reason: string): Promise<{ accessId: string }> {
   const why = cleanReason(reason);
   return db.transaction(async (tx) => {
     await assertOwner(tx, actorId);
     const [v] = await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for("update");
     if (!v) throw new DomainError("Halle nicht gefunden.");
-    const [u] = await tx.select({ role: users.role, bannedAt: users.bannedAt }).from(users).where(eq(users.email, mail));
-    if (isPlatformAdmin(u)) throw new DomainError("Ein Admin-Konto kann keine Halle betreiben.");
-    if (u?.bannedAt) throw new DomainError("Dieses Konto ist gesperrt.");
-    const now = new Date();
-    const replaced = await revokeOpen(tx, venueId, now);
-    const [row] = await tx.insert(venueAccess).values({ venueId, invitedEmail: mail, status: "invited", invitedAt: now, assignedBy: actorId }).returning({ id: venueAccess.id });
-    await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId: row.id, replacedAccessId: replaced?.id ?? null, reason: why } }, tx);
-    return { accessId: row.id };
+    const { accessId } = await addInvite(tx, actorId, venueId, email);
+    await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId, reason: why } }, tx);
+    return { accessId };
+  });
+}
+
+const NO_ACCESS = "Dafür fehlt dir der Zugang zu dieser Halle.";
+
+/**
+ * Einladen durch die Halle selbst (Vertrag 011 v4, AC-17/18, Entscheid F1): jede Person mit aktivem Zugang lädt einen Mitarbeiter per Google-E-Mail ein. Die Prüfung steht in der Transaktion
+ * (Halle gesperrt, dann Zugang des Aufrufers aus der Datenbank); fremde und unbekannte Halle geben dieselbe Meldung. Rate-Limit je Person (aus dem Eingriffsprotokoll, unter einer Sperre je Person),
+ * Eingriffsprotokoll nur mit IDs, nie mit der Adresse.
+ */
+export async function inviteColleague(actorId: string, venueId: string, email: string): Promise<{ accessId: string }> {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"venue-invite:" + actorId}))`);
+    await lockVenues(tx, [venueId]);
+    if (!(await hasVenueAccess(venueId, actorId, tx))) throw new DomainError(NO_ACCESS);
+    const [r] = await tx.select({ n: sql<number>`count(*)::int` }).from(auditLog).where(and(eq(auditLog.actorId, actorId), eq(auditLog.action, "venue.access.invite"), sql`${auditLog.at} > now() - interval '1 hour'`));
+    if ((r?.n ?? 0) >= MAX_INVITES_PER_HOUR) throw new DomainError("Du hast gerade viele Einladungen verschickt. Bitte versuche es später noch einmal.");
+    const { accessId } = await addInvite(tx, actorId, venueId, email);
+    await audit(actorId, "venue.access.invite", "venue", venueId, { after: { accessId, by: "hall" } }, tx);
+    return { accessId };
+  });
+}
+
+/**
+ * Entfernen eines Mitarbeiters oder einer offenen Einladung durch die Halle (Entscheid F1/F3): wirkt sofort, die übrigen Zugänge und offene Anfragen bleiben unberührt.
+ * Die letzte Person mit aktivem Zugang kann sich nicht selbst entfernen (sonst stünde die Halle ohne Zugang da; Admin 1 kann es über die Admin-Seite).
+ */
+export async function removeColleague(actorId: string, venueId: string, accessId: string): Promise<void> {
+  await db.transaction(async (tx) => {
+    await lockVenues(tx, [venueId]);
+    if (!(await hasVenueAccess(venueId, actorId, tx))) throw new DomainError(NO_ACCESS);
+    const [row] = await tx.select({ id: venueAccess.id, userId: venueAccess.userId, status: venueAccess.status }).from(venueAccess).where(and(eq(venueAccess.id, accessId), eq(venueAccess.venueId, venueId)));
+    if (!row || row.status === "revoked") throw new DomainError("Dieser Zugang ist schon entfernt.");
+    if (row.userId === actorId) {
+      if ((await venueAccessHolderIds(venueId, tx)).length <= 1) throw new DomainError("Du bist die letzte Person mit Zugang zu dieser Halle. Bitte wende dich an Soccaz, bevor du dich entfernst.");
+    }
+    const done = await revokeOne(tx, venueId, accessId, new Date());
+    if (done) await audit(actorId, "venue.access.revoke", "venue", venueId, { before: { accessId }, after: { reason: row.userId === actorId ? "Selbst entfernt" : "Durch Mitarbeiter entfernt" } }, tx);
+  });
+}
+
+export type ColleagueRow = { id: string; kind: "active" | "invited"; name: string | null; invitedEmail: string | null; isMe: boolean };
+
+/** Die Zugänge der eigenen Halle für die Seite „Mitarbeiter“ (nur mit eigenem aktiven Zugang; sonst leer). Die Adresse einer offenen Einladung sehen nur Personen dieser Halle. */
+export async function listColleagues(userId: string, venueId: string): Promise<ColleagueRow[]> {
+  if (!(await hasVenueAccess(venueId, userId))) return [];
+  const rows = await db
+    .select({ id: venueAccess.id, status: venueAccess.status, userId: venueAccess.userId, name: users.name, invitedEmail: venueAccess.invitedEmail })
+    .from(venueAccess)
+    .leftJoin(users, eq(users.id, venueAccess.userId))
+    .where(and(eq(venueAccess.venueId, venueId), sql`${venueAccess.status} <> 'revoked'`))
+    .orderBy(asc(venueAccess.invitedAt), asc(venueAccess.id));
+  return rows.map((r) => ({ id: r.id, kind: r.status === "invited" ? "invited" : "active", name: r.name, invitedEmail: r.status === "invited" ? r.invitedEmail : null, isMe: r.userId === userId }));
+}
+
+/** Admin 1 entzieht EINEN Zugang oder eine Einladung (Admin-Seite, mehrere Zugänge je Halle). */
+export async function revokeVenueAccessEntry(actorId: string, venueId: string, accessId: string, reason: string): Promise<boolean> {
+  const why = cleanReason(reason);
+  return db.transaction(async (tx) => {
+    await assertOwner(tx, actorId);
+    const [v] = await tx.select({ id: venues.id }).from(venues).where(eq(venues.id, venueId)).for("update");
+    if (!v) throw new DomainError("Halle nicht gefunden.");
+    const done = await revokeOne(tx, venueId, accessId, new Date());
+    if (done) await audit(actorId, "venue.access.revoke", "venue", venueId, { before: { accessId }, after: { reason: why } }, tx);
+    return Boolean(done);
   });
 }
 
@@ -115,8 +224,8 @@ export async function revokeAccessOfUser(tx: Tx, userId: string, now: Date = new
     .where(and(mine, sql`${venueAccess.status} <> 'revoked'`))
     .returning({ venueId: venueAccess.venueId, id: venueAccess.id });
   for (const r of rows.sort((x, y) => x.venueId.localeCompare(y.venueId))) {
-    await tx.update(venues).set({ managerUserId: null }).where(and(eq(venues.id, r.venueId), eq(venues.managerUserId, userId)));
-    await releasePendingRequests(tx, r.venueId, now);
+    await fixManager(tx, r.venueId);
+    if (!(await venueHasActiveAccess(r.venueId, tx))) await releasePendingRequests(tx, r.venueId, now); // Kollegen mit Zugang beantworten die Anfragen weiter
     await audit(userId, "venue.access.revoke", "venue", r.venueId, { before: { accessId: r.id }, after: { reason: "Konto gelöscht" } }, tx);
   }
 }
@@ -151,16 +260,17 @@ export async function redeemVenueInvites(input: { userId: string; email: string;
   });
 }
 
-export type VenueAccessRow = { venueId: string; status: "invited" | "active" | "revoked"; invitedAt: Date; assignedAt: Date | null; hasAccount: boolean; invitedEmail: string | null };
+export type VenueAccessRow = { id: string; name: string | null; venueId: string; status: "invited" | "active" | "revoked"; invitedAt: Date; assignedAt: Date | null; hasAccount: boolean; invitedEmail: string | null };
 
 /** Übersicht der Zugänge für den Admin. Die E-Mail-Adresse liefert die Abfrage nur an Admin 1 (Entscheid P7), nie an Admin 2 oder Betreiber. */
 export async function listVenueAccess(viewer: { isOwner: boolean }): Promise<VenueAccessRow[]> {
   const rows = await db
-    .select({ venueId: venueAccess.venueId, status: venueAccess.status, invitedAt: venueAccess.invitedAt, assignedAt: venueAccess.assignedAt, userId: venueAccess.userId, invitedEmail: venueAccess.invitedEmail })
+    .select({ id: venueAccess.id, name: users.name, venueId: venueAccess.venueId, status: venueAccess.status, invitedAt: venueAccess.invitedAt, assignedAt: venueAccess.assignedAt, userId: venueAccess.userId, invitedEmail: venueAccess.invitedEmail })
     .from(venueAccess)
+    .leftJoin(users, eq(users.id, venueAccess.userId))
     .where(sql`${venueAccess.status} <> 'revoked'`)
     .orderBy(asc(venueAccess.venueId));
-  return rows.map((r) => ({ venueId: r.venueId, status: r.status, invitedAt: r.invitedAt, assignedAt: r.assignedAt, hasAccount: r.userId !== null, invitedEmail: viewer.isOwner ? r.invitedEmail : null }));
+  return rows.map((r) => ({ id: r.id, name: r.name, venueId: r.venueId, status: r.status, invitedAt: r.invitedAt, assignedAt: r.assignedAt, hasAccount: r.userId !== null, invitedEmail: viewer.isOwner ? r.invitedEmail : null }));
 }
 
 /** Aufbewahrung der Adresse einer abgelaufenen Einladung (Entscheid t9 R1): 30 Tage nach Ablauf (Einladung gilt 14 Tage), also 44 Tage nach dem Einladen. */
