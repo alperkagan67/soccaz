@@ -11,7 +11,7 @@ import { bookingStaffIds } from "./booking";
 import { notifyUsers } from "./notifications";
 import { DomainError } from "./teams";
 
-// Notschalter Kartenzahlung (t2q/t2s): `card_payments_enabled` AUS = Zahlungen PAUSIERT (Entscheid D): nicht kostenlos; Beitritt moeglich, "Bereit" gesperrt (Support-Hinweis; der neutrale Text kommt mit 1c-ii-b), Turniere "Zahlungen sind gerade pausiert"; faellige Abbuchungen warten, Turniere frieren ein (Alarm nach 6 Stunden), bestehende bezahlte Plaetze bleiben. NUR Admin 1 darf schalten (die Funktion prueft das selbst).
+// Notschalter Kartenzahlung (t2q/t2s): `card_payments_enabled` AUS = Zahlungen PAUSIERT (Entscheid D): nicht kostenlos; Beitritt moeglich, "Bereit" und letzte Bestaetigung gesperrt ("Bezahlung ist gerade nicht moeglich"), Turniere "Zahlungen sind gerade pausiert"; faellige Abbuchungen warten, Turniere frieren ein (Alarm nach 6 Stunden), Plaetze mit Altgeld bleiben stehen. NUR Admin 1 darf schalten (die Funktion prueft das selbst).
 // Protokoll: audit_log (card_switch.on/off) mit before/after, Grund im Klartext UND als SHA-256 (Commitment), ohne Personendaten; die Einstellung selbst traegt updated_at/updated_by ("seit wann").
 export const CARD_SWITCH_KEY = "card_payments_enabled";
 

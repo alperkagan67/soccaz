@@ -16,8 +16,10 @@ import { myChargeFailures } from "@/server/my-games";
 import { myChallenges } from "@/server/requests";
 import { requireUser } from "@/server/session";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
+import { zahlungenAus } from "@/server/zahlungen-aus";
 import { TurnierDashboard } from "./TurnierDashboard";
 import { listMyTeams } from "@/server/teams";
+import { profilMeta } from "@/lib/profil-meta";
 
 export const metadata: Metadata = { title: "Meine Spiele" };
 
@@ -27,6 +29,7 @@ export default async function DashboardPage() {
   const user = await requireUser("/app");
   if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
   const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
+  const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage auf /app (auch nicht zu alten Abbuchungen)
   const now = new Date();
   const stand = dashboardStand({ games: current.games, open: current.open, teamCount: myTeams.length, incoming: challenges.incoming.map((c) => ({ id: c.id, fromTeam: c.fromTeam, toTeam: c.toTeam, startsAt: c.startsAt, href: c.href, deadline: c.href ? c.startsAt : null })), now }, formatDateTime); // Frist: bei Lobby-Herausforderungen ist startsAt die Antwortfrist der wartenden Lobby (requests.ts: deadline ?? Anstoß), bei Spielsuchen der angefragte Anstoß und damit keine Antwortfrist
   const groups = groupByKind(games, now);
@@ -36,7 +39,7 @@ export default async function DashboardPage() {
     <PageShell width="narrow">
       <PageHeader
         title={`Hey ${firstName}`}
-        meta={`${user.position} · ${user.city}`}
+        meta={profilMeta(user.position, user.city)}
         stand={
           <>
             <p className="font-semibold">{stand.line}</p>
@@ -52,7 +55,7 @@ export default async function DashboardPage() {
         action={stand.action}
       />
 
-      {failures.length > 0 && (
+      {!aus && failures.length > 0 && (
         <div data-testid="charge-failed-self">
           <StateMessage
             kind="error"
@@ -148,7 +151,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <GameModes signedIn quiet />
+      <GameModes signedIn quiet aus={aus} />
 
       <nav aria-label="Schnellzugriff" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <Link href={`/spieler/${user.id}`} className="card flex min-h-11 items-center justify-center text-center hover:border-accent">Mein Profil</Link>

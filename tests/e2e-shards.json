@@ -7,6 +7,7 @@
       "spieler-profil-gast.spec.ts",
       "community2.spec.ts",
       "kommentar-namen.spec.ts",
+      "halle-ablehnen.spec.ts",
       "halle-uebersicht.spec.ts",
       "halle-onboarding.spec.ts",
       "kontrast-390.spec.ts",
@@ -72,8 +73,10 @@
       "zahlungen-aus-b1.spec.ts"
     ],
     "5": [
+      "anmelden-handy.spec.ts",
       "admin-beweis.spec.ts",
       "halle-formular.spec.ts",
+      "halle-kalender.spec.ts",
       "karte-freigabe.spec.ts",
       "karte-privatsphaere.spec.ts",
       "matchmaking.spec.ts",
@@ -86,6 +89,8 @@
       "uebersicht.spec.ts",
       "ui-form.spec.ts",
       "karte-fehler-nach-bestaetigung.spec.ts",
+      "karte-warteliste.spec.ts",
+      "karte-uebernahme-freigabe.spec.ts",
       "ui-seiten.spec.ts",
       "wertung-bewegung.spec.ts",
       "hydration-vorher.spec.ts",

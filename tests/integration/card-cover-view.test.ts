@@ -5,7 +5,7 @@ import { matchParticipants, matches, notifications, paymentProfiles, stripeEvent
 import { runCharges } from "@/server/payments/charge-run";
 import { releaseCover, takeOverShare } from "@/server/payments/cover";
 import { releaseOwnCover, takeOverAndNotify } from "@/server/payments/cover-flow";
-import { notifyCoverReleased, notifyCoverTaken } from "@/server/payments/cover-notify";
+import { notifyCoverTaken } from "@/server/payments/cover-notify";
 import { getCoverView } from "@/server/payments/cover-view";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
@@ -141,17 +141,19 @@ describe("Benachrichtigungen (cover-notify): nur A, B und Captain", () => {
 
   it("Zurücknehmen: A und Captain, nicht B (eigene Aktion) und kein Dritter", async () => {
     const g = await game();
-    await notifyCoverReleased(g.match.id, g.b.id, g.a.id);
+    await takeOverShare(g.b.id, g.match.id, g.a.id, true);
+    await releaseOwnCover(g.b.id, g.match.id);
     expect((await mails(g.a)).map((n) => n.title)).toEqual(["Dein Anteil wird nicht mehr übernommen"]);
-    expect((await mails(g.adminA)).map((n) => n.title)).toEqual(["Übernahme zurückgenommen"]);
+    expect((await mails(g.adminA)).map((n) => n.title)).toEqual(["Bestätigung aufgehoben"]); // das Spiel dieser Suite ist bestätigt: die Bestätigung des Teams wird aufgehoben
+    for (const n of [...(await mails(g.a)), ...(await mails(g.adminA))]) expect(n.body).not.toContain(g.b.name); // keine Namen
     expect(await mails(g.b)).toEqual([]);
     expect(await mails(g.c)).toEqual([]);
   });
 
   it("kein Text nennt einen Fehlschlag oder Grund (AC-20) und alle verweisen auf die Lobby", async () => {
     const g = await game();
-    await notifyCoverTaken(g.match.id, g.b.id, g.a.id, null);
-    await notifyCoverReleased(g.match.id, g.b.id, g.a.id);
+    await takeOverAndNotify(g.b.id, g.match.id, g.a.id, true);
+    await releaseOwnCover(g.b.id, g.match.id);
     const all = (await Promise.all([g.a, g.b, g.adminA].map(mails))).flat();
     expect(all.length).toBeGreaterThan(0);
     for (const n of all) expect(`${n.title} ${n.body}`).not.toMatch(/fehlgeschlagen|abgelehnt|declined|insufficient/i);
@@ -162,7 +164,6 @@ describe("Benachrichtigungen (cover-notify): nur A, B und Captain", () => {
   it("gesperrte Nutzer bekommen keine Nachricht, ein Fehler beim Benachrichtigen wirft nie", async () => {
     const g = await game();
     await expect(notifyCoverTaken("00000000-0000-0000-0000-000000000000", g.b.id, g.a.id, 800)).resolves.toBeUndefined();
-    await expect(notifyCoverReleased("kein-uuid", g.b.id, g.a.id)).resolves.toBeUndefined();
   });
 });
 
@@ -178,7 +179,7 @@ describe("Eintragen/Zurücknehmen mit Benachrichtigung (cover-flow)", () => {
     const target = await releaseOwnCover(g.b.id, g.match.id);
     expect(target).toBe(g.a.id);
     expect((await mails(g.a)).map((n) => n.title)).toEqual(["Dein Anteil wird nicht mehr übernommen"]);
-    expect((await mails(g.adminA)).map((n) => n.title)).toEqual(["Übernahme zurückgenommen"]);
+    expect((await mails(g.adminA)).map((n) => n.title)).toEqual(["Bestätigung aufgehoben"]); // das Spiel dieser Suite ist bestätigt: die Bestätigung des Teams wird aufgehoben
     await nobody(g, [g.b, g.c, g.away, g.adminB]);
   });
 

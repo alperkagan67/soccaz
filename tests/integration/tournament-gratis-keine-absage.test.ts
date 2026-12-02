@@ -90,7 +90,7 @@ async function durchlauf(t: { id: string }, status: "registration" | "running", 
 
 describe("Gratis-Turnier mit Hallentext, Zahlungen AUS: kein Hintergrundjob sagt es ab", () => {
   it("die Jobliste ist die geprüfte (kommt ein Job dazu, läuft er hier mit; diese Zahl bewusst anpassen)", () => {
-    expect(Object.keys(JOBS)).toHaveLength(22);
+    expect(Object.keys(JOBS)).toHaveLength(21); // 012 M6b: der Abrechnungs-Job vom Guthaben (settle-matches) ist entfallen
   });
 
   it("angelegt ohne Partnerhalle, kostenlos", async () => {
