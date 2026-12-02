@@ -125,8 +125,25 @@ test("fail-open: kaputte oder leere Eingabe, fehlender Befehl, anderes Werkzeug-
   assert.equal(hook("RAW:[]").code, 0);
 });
 
-test("die Meldung enthaelt den Befehl nicht (er kann Zugangsdaten enthalten)", () => {
-  const r = hook({ command: "TOKEN=geheim123 sleep 100".replace("TOKEN=geheim123 ", "echo geheim123; ") });
-  assert.equal(r.code, 2);
-  assert.doesNotMatch(r.stderr, /geheim123/);
+test("Umleitungen und Kommentare hinter dem sleep zaehlen nicht zur Dauer", () => {
+  erlaubt("sleep 5 >/dev/null");
+  erlaubt("sleep 5 > /dev/null 2>&1");
+  erlaubt("sleep 5 2>&1");
+  erlaubt("sleep 5 # kurz");
+  erlaubt("sleep 5 < /dev/null");
+  erlaubt("sleep 29 2>/dev/null");
+  blockiert("sleep 60 >/dev/null");
+  blockiert("sleep 60 # kurz");
+  blockiert("sleep 60 2>&1");
+  blockiert("sleep 31 > log.txt");
+  blockiert("sleep 60 &>/dev/null");
+  erlaubt("sleep 5 &>/dev/null");
+});
+
+test("die Meldung enthaelt den Befehl nicht (er kann Zugangsdaten enthalten), auch nicht bei nicht pruefbarer Dauer", () => {
+  for (const command of ["echo geheim123; sleep 100", "TOKEN=geheim123; sleep $geheim123", "sleep $geheim123", 'sleep "$geheim123"']) {
+    const r = hook({ command });
+    assert.equal(r.code, 2, command);
+    assert.doesNotMatch(r.stderr, /geheim123/, `Befehlstext in der Meldung: ${command}`);
+  }
 });

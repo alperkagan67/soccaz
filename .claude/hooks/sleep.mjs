@@ -55,11 +55,13 @@ function pruefe(command) {
   // sleep an Befehlsstelle, Start-Sleep ueberall (auch in powershell -Command "..."); die Argumente reichen bis zum naechsten ; & | ) oder Zeilenende
   const re = new RegExp(`(?:${BEFEHLSSTELLE}sleep|(?<![\\w-])start-sleep)(?![\\w./-])([^;&|)\\n]*)([;&|)\\n]?)(.?)`, "gi");
   for (const m of text.matchAll(re)) {
-    const args = m[1] ?? "";
-    if (m[2] === "&" && m[3] !== "&") continue; // "sleep 60 &": im Hintergrund der Shell
+    // Kommentar (" # ...") und Umleitungen (">/dev/null", "2>&1", "< datei") gehoeren nicht zur Dauer
+    const args = (m[1] ?? "").replace(/(^|\s)#.*$/s, "").replace(/(^|\s)\d*[<>].*$/s, "").replace(/[<>].*$/s, "");
+    const umleitung = /[<>]\s*$/.test(m[1] ?? "") || m[3] === ">"; // "2>&1" und "&>datei" sind keine Hintergrundmarke
+    if (m[2] === "&" && m[3] !== "&" && !umleitung) continue; // "sleep 60 &": im Hintergrund der Shell
     if (args.trim() === "") continue;
     const s = sekunden(args);
-    if (s === null) return `sleep mit nicht pruefbarer Dauer (Variable oder Ausdruck): "${m[0].trim().slice(0, 60)}". ${HINWEIS}`;
+    if (s === null) return `sleep mit nicht pruefbarer Dauer (Variable oder Ausdruck). ${HINWEIS}`;
     if (s > GRENZE) return `sleep ueber ${GRENZE} s im Vordergrund (${Number.isFinite(s) ? `${s} s` : "endlos"}). ${HINWEIS}`;
   }
   // Windows: timeout /t N
