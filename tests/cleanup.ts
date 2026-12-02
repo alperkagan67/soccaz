@@ -1,15 +1,13 @@
 import type { Pool } from "pg";
 import { dbUrlAllowed } from "./integration/db-guard";
 
-/**
- * Entfernt alle Testdaten: Nutzer mit @test.local samt Teams, Spielen, Buchungen, Zahlungen und Belegen.
- * Das Buchungsjournal ist unveränderlich; das Aufräumen nutzt die Wartungsfreigabe des Triggers, nur in dieser Transaktion.
- */
 /** Muster für Konten, die allein aufgeräumt werden: Anfang der E-Mail (nur Kleinbuchstaben, Ziffern, Bindestrich; kein Platzhalter) plus immer @test.local. */
 const KONTO_PRAEFIX = /^[a-z0-9][a-z0-9-]{2,40}$/;
 
 /**
- * Entfernt alle Testdaten (Standard) oder, mit `nurKontenMitPraefix`, nur die Daten der @test.local-Konten, deren E-Mail so beginnt (z. B. "erstattung-", für den Seed).
+ * Entfernt alle Testdaten: Nutzer mit @test.local samt Teams, Spielen, Buchungen, Zahlungen und Belegen.
+ * Das Buchungsjournal ist unveränderlich; das Aufräumen nutzt die Wartungsfreigabe des Triggers, nur in dieser Transaktion.
+ * Standard: alles; oder, mit `nurKontenMitPraefix`, nur die Daten der @test.local-Konten, deren E-Mail so beginnt (z. B. "erstattung-", für den Seed).
  * Das Muster trifft nie etwas anderes als @test.local-Konten; ein ungültiges Muster (leer, mit Platzhalter, zu kurz) wirft.
  * Im Muster-Modus laufen nur Anweisungen, die an diese Konten und ihre Teams/Spiele/Turniere gebunden sind: die GLOBALEN Anweisungen (Hallen und Sponsoren anderer Testläufe, Hallenzugänge,
  * Streitfälle dp_test%, Zurücksetzen der Schalter, Neunummerierung der Beweiskette) entfallen (engVariante). Der Aufrufer setzt die Schalter selbst.
