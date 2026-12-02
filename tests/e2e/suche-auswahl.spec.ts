@@ -35,7 +35,7 @@ test("Einladung als Gast: nächste Schritte sichtbar, ein Anmelden-Knopf", async
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/einladung/${token}`, { timeout: 90_000 });
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Einladung FC ${run}`, { timeout: 60_000 });
-  await expect(page.getByRole("link", { name: "Anmelden und beitreten" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anmelden und beitreten" })).toBeVisible();
   await expect(page.getByTestId("invite-steps")).toContainText("einrichten");
   await expect(page.locator("main .btn-primary")).toHaveCount(1);
 });
