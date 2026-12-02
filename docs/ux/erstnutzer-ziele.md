@@ -30,7 +30,8 @@ Status: **Entwurf, ohne Termine.** Liste der Ziele in Nutzersprache für die nä
 |---|---|---|---|---|---|---|---|
 | C1 | Ich möchte in meiner Lobby bezahlen und bereit sein. | Captain, danach Mitspieler | `/lobby/<id>` | V, Z an; einmal K aus (Pause), einmal K an | `seed-lobby-pause.mts` (mit `fix/lobby-pause-hinweis`), K an: `seed-stripe-test.mjs` | 4 | Pause (Captain): bestanden; K an und Mitspieler: offen |
 | C2 | Ich möchte einen Termin für mein Spiel vorschlagen. | Captain | `/lobby/<id>` | V | `seed-zeitwahl.mts` (Zweig von w3, nicht auf `main`) | 5 | laut PR-Text bestanden (frische Agenten) |
-| C3 | Ich möchte mein Spiel absagen und weiß, was dann passiert. | Captain, Z an | `/lobby/<id>` | V | Seed mit bezahlten Plätzen (`seed-admin-erstattung.mts` als Vorlage) | 4 | offen |
+| C3 | Ich möchte mein Spiel absagen und weiß, was dann passiert. (Absage **vor** der Abbuchung) | Captain, Z an, K an | `/lobby/<id>` | V | `seed-lobby-absage.mts` (mit `feat/seeds-erstnutzer`): Karten „bereit“, nichts abgebucht; Server mit `PAYMENTS_FAKE=1` | 4 | offen; Erwartung: der Captain kann absagen, nichts wird abgebucht |
+| C3b | Ich habe schon bezahlt und möchte das Spiel absagen. (Absage **nach** der Abbuchung) | Captain, Z an, K an | `/lobby/<id>` | V | `seed-admin-erstattung.mts` als Vorlage (bezahlte Anteile) | 4 | offen; Erwartung: der Captain versteht, dass er nicht selbst absagen kann, nur Admin 1, und wen er fragen muss |
 | C4 | Ich möchte dem Spiel meines Teams per Link beitreten. | Spieler mit Link | Einladungslink | V | Seed mit Spiel und Link | 3 | offen |
 
 ## Gruppe D: Turnier-Seiten
