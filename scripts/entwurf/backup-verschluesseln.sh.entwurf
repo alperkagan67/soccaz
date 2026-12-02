@@ -3,14 +3,18 @@
 # Keine Schluessel, keine Passwoerter, keine Hostnamen in dieser Datei: nur Platzhalter in spitzen Klammern.
 # Voraussetzung (noch nicht erfuellt, eigene Freigabe): das Programm "age" ist in der Umgebung vorhanden, Version und Pruefsumme vom Betreiber geprueft.
 #
-# Aufruf (Entwurf): DRY_RUN=1 sh backup-verschluesseln.sh   # Standard: nur anzeigen
-#                   DRY_RUN=0 sh backup-verschluesseln.sh   # erst nach Freigabe
-set -eu
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail):
+#   DRY_RUN=1 bash backup-verschluesseln.sh   # Standard: nur anzeigen
+#   DRY_RUN=0 bash backup-verschluesseln.sh   # erst nach Freigabe
+set -euo pipefail
 
 BACKUP_DIR="${BACKUP_DIR:-/backups}"
 DRY_RUN="${DRY_RUN:-1}"
 # Oeffentlicher Empfaenger-Schluessel (beginnt mit age1). Wird vom Betreiber gesetzt, steht nie im Repository.
 EMPFAENGER="${EMPFAENGER:-<EMPFAENGER_SCHLUESSEL>}"
+
+# Werkzeug vorab pruefen (auch im Trockenlauf): ohne age gibt es nichts zu verschluesseln
+command -v age >/dev/null 2>&1 || { echo "[verschluesseln] Abbruch: das Programm age ist nicht vorhanden" >&2; exit 2; }
 
 case "$EMPFAENGER" in
   "<EMPFAENGER_SCHLUESSEL>"|"") echo "[verschluesseln] Abbruch: kein Empfaenger-Schluessel gesetzt" >&2; exit 2 ;;
@@ -20,6 +24,9 @@ for datei in "$BACKUP_DIR"/socaz-*.sql.gz; do
   [ -f "$datei" ] || continue
   ziel="$datei.age"
   if [ -e "$ziel" ]; then continue; fi          # schon verschluesselt: nichts ueberschreiben
+  # Quelle pruefen (wie das Offsite-Skript im Runbook 12.3): age erzeugt auch aus einer leeren oder kaputten Datei eine nicht leere Datei
+  [ -s "$datei" ] || { echo "[verschluesseln] Abbruch: Quelle ist leer: $datei" >&2; exit 1; }
+  gzip -t "$datei" || { echo "[verschluesseln] Abbruch: Quelle ist beschaedigt: $datei" >&2; exit 1; }
   if [ "$DRY_RUN" != "0" ]; then
     echo "[verschluesseln] Trockenlauf: wuerde $datei nach $ziel verschluesseln"
     continue
