@@ -99,6 +99,15 @@ describe("Meine Spiele im Look: Test-IDs, Zweige, gleichwertige Wege, nichts wir
     expect(lesen("src/components/look/look.css")).toContain(".lk-stand:not(.lk-stand-haupt)::after { display: none; }");
     expect(spiele + turnier + bausteine).not.toMatch(/\bfixed\b|position:\s*fixed|data-page-action/);
   });
+  it("Look-Fußzeile wie auf der Startseite (bisherige Fußzeile wird dann ausgeblendet); Fehler des Einladungsfeldes rückt in den sichtbaren Bereich", () => {
+    expect(spiele).toContain("<LookFuss />");
+    expect(turnier).toContain("<LookFuss />");
+    const feld = lesen("src/app/app/EinladungslinkFeld.tsx");
+    expect(feld).toContain('scrollIntoView({ block: "nearest" })');
+    const css = lesen("src/components/look/look.css");
+    expect(css).toContain(".lk-spielart::after { opacity: 0; }"); // Eselsohr der Auswahlkarten nur bei Hover und Fokus
+    expect(css).toContain(".lk-wegkarte-form button { scroll-margin-bottom: 7rem; }");
+  });
   it("Zustände mit Wort und Symbol (nie nur Farbe), Meldungen mit Rolle (Fehler alert, leer status)", () => {
     expect(bausteine).toContain('const SYMBOL: Record<LookStatusTon, string> = { ok: "✓", warn: "▲", danger: "✕", info: "i", neutral: "•" };');
     expect(bausteine).toContain('role={art === "error" ? "alert" : "status"}');

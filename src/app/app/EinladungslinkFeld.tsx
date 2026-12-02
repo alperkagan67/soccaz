@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { useHydrated } from "@/components/useHydrated";
 import { einladungsPfad } from "@/lib/einladungslink";
@@ -28,7 +28,12 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
   const hydriert = useHydrated(); // Klick vor der Hydration wäre ein nativer Versand mit dem Feld in der Adresse (Backlog 224): der Knopf ist bis dahin gesperrt
   const [wert, setWert] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
+  const knopf = useRef<HTMLButtonElement>(null);
   const leer = wert.trim().length === 0;
+  // Am Handy liegt der Fehler sonst unter dem Bildschirmrand: Fehler und Knopf rücken (nur wenn nötig) in den sichtbaren Bereich
+  useEffect(() => {
+    if (fehler) knopf.current?.scrollIntoView({ block: "nearest" });
+  }, [fehler]);
 
   function senden(e: FormEvent) {
     e.preventDefault();
@@ -69,7 +74,7 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
           {fehler}
         </p>
       )}
-      <button type="submit" className={knopfClassName} disabled={leer || !hydriert} data-testid="einladungslink-weiter">
+      <button ref={knopf} type="submit" className={knopfClassName} disabled={leer || !hydriert} data-testid="einladungslink-weiter">
         Zur Einladung
       </button>
     </form>

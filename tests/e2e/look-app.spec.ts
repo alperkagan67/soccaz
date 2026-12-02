@@ -73,7 +73,9 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     await feld.fill("https://fremd.example/einladung/" + TOKEN);
     await expect(weiter).toBeEnabled({ timeout: 15_000 });
     await weiter.click();
-    await expect(page.getByTestId("einladungslink-fehler")).toBeVisible();
+    await expect(page.getByTestId("einladungslink-fehler")).toBeInViewport({ timeout: 10_000 }); // am Handy nicht unter dem Bildschirmrand
+    await expect(weiter).toBeInViewport();
+    await expect(page.locator(".lk-fuss").first(), "Look-Fußzeile statt der bisherigen").toBeVisible({ timeout: 30_000 });
     await expect(page).toHaveURL(/\/app$/);
     await bild(page, "app-neuling", breite);
 
@@ -103,7 +105,7 @@ for (const [teamBreite, teamHoehe] of [[390, 844], [1440, 900]] as const) test(`
   expect(await zuKlein(page), "Bedienflächen unter 44 x 44 px").toEqual([]);
   // das Ende der Seite liegt nach dem Scrollen nicht hinter der festen unteren Navigation
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-  const verdeckt = await page.locator("main a, main button").last().evaluate((el) => {
+  const verdeckt = await page.locator(".lk-fuss-sprache button").last().evaluate((el) => {
     const r = el.getBoundingClientRect();
     const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return !(oben && (oben === el || el.contains(oben)));

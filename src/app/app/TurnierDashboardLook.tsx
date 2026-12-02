@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { Suspense } from "react";
+import { LookFuss } from "@/components/look/LookFuss";
 import { LookKachel, LookKopf, LookStatus, LookZeile, type LookStatusTon } from "@/components/look/LookBausteine";
 import { TeamColorDot } from "@/components/TeamColor";
 import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
@@ -59,6 +61,7 @@ export async function TurnierDashboardLook({ user }: { user: { id: string; name:
             <div className="lk-karte lk-wegkarte" data-testid="weg-team-gruenden">
               <h3 className="lk-titel">Team gründen</h3>
               <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein.</p>
+              <p className="lk-text">Danach meldest du das Team zu einem Turnier an.</p>
               <div className="lk-reihe lk-wegkarte-unten">
                 <Link href="/app/teams/neu" className="lk-btn lk-btn-leise">Team gründen</Link>
               </div>
@@ -89,6 +92,9 @@ export async function TurnierDashboardLook({ user }: { user: { id: string; name:
         <LookKachel href="/app/einstellungen">Einstellungen</LookKachel>
         <LookKachel href="/hilfe">Hilfe</LookKachel>
       </nav>
+      <Suspense fallback={null}>
+        <LookFuss />
+      </Suspense>
     </div>
   );
 }

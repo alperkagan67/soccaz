@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { Challenges } from "@/components/Challenges";
+import { LookFuss } from "@/components/look/LookFuss";
 import { LookKachel, LookKopf, LookMeldung, LookStatus, LookZeile, type LookStatusTon } from "@/components/look/LookBausteine";
 import { LookSpielarten } from "@/components/look/LookSpielarten";
 import { TeamColorDot } from "@/components/TeamColor";
@@ -92,6 +94,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
             <div className="lk-karte lk-wegkarte" data-testid="weg-team-gruenden">
               <h3 className="lk-titel">Team gründen</h3>
               <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein.</p>
+              <p className="lk-text">Danach legst du Spiele an oder meldest das Team zu Turnieren an.</p>
               <div className="lk-reihe lk-wegkarte-unten">
                 <Link href="/app/teams/neu" className="lk-btn lk-btn-haupt">Team gründen</Link>
               </div>
@@ -189,6 +192,9 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
         <LookKachel href="/app/einstellungen">Einstellungen</LookKachel>
         <LookKachel href="/hilfe">Hilfe</LookKachel>
       </nav>
+      <Suspense fallback={null}>
+        <LookFuss />
+      </Suspense>
     </div>
   );
 }

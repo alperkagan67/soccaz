@@ -452,3 +452,12 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header
 .lk-wegkarte .lk-fehler { font-weight: 400; }
 .lk-leer.lk-leer-meldung { padding: 1.25rem; }
 .lk-leer.lk-leer-meldung::before, .lk-leer.lk-leer-meldung::after { display: none; }
+
+/* Paket 3, Kleinfunde: Abstand Titel/Zeile, Eselsohr der Auswahlkarten nur bei Hover und Fokus, Schnellzugriff leichter, Fehler und Knopf nicht hinter der unteren Navigation */
+.lk-kopf .space-y-1 > .lk-text { margin-top: 0.5rem; }
+.lk-spielart::after { opacity: 0; }
+.lk-spielart:focus-within::after { opacity: 1; }
+@media (hover: hover) { .lk-spielart:hover::after { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { .lk-spielart::after { transition: opacity 140ms ease; } }
+.lk-kacheln .lk-kachel { min-height: 3rem; background: transparent; box-shadow: none; border-color: var(--line); }
+.lk-wegkarte-form button { scroll-margin-bottom: 7rem; }
