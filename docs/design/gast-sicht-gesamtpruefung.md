@@ -108,6 +108,7 @@ Die Lobby und die Teamseite gaben für Gäste die **Nutzerkennung als React-Schl
 | `/app/privatspiel/neu` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/suche/neu` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/teams/neu` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
+| `/app/look-vorschau` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet; Vorschau des Looks, nur Admin bei eingeschaltetem Schalter, sonst 404 | gast-sicht-gesamt.spec.ts, gast-sicht-routen.test.ts |
 | `/app/turniere/neu` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/turniere/neu/fertig/[id]` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet; Abschlussseite des Assistenten, nur für den Veranstalter des Turniers | gast-sicht-gesamt.spec.ts, gast-sicht-routen.test.ts |
 | `/halle` | Hallenbetreiber-Bereich: requireUser | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |

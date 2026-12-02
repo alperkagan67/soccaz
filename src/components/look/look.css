@@ -1,0 +1,65 @@
+/* Look im Standard-Gerüst (Paket 1 Fundament). Nur dunkel: die Variablen am body nehmen die dunklen Werte von :root in globals.css an (auch bei heller Systemeinstellung).
+   Alles hier steht unter .look, .lk-… oder dem Marker (body:has([data-look]…), Rückfall body[data-look-an]). globals.css, layout.tsx, Header, BottomNav und Footer bleiben unverändert:
+   ihre Klassen (bg-bg, text-muted, btn, card …) lesen die Variablen, also färben sie sich selbst um. Test: tests/unit/look-fundament.test.ts. */
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"])),
+body[data-look-an] {
+  --bg: #0f1914;
+  --panel: #1b2a23;
+  --panel-2: #24362d;
+  --line: #3a5043;
+  --control-line: #6f8a7c;
+  --ink: #eef4f0;
+  --muted: #a3b5ab;
+  --rim: #cfe0d6;
+  --accent: #ff6a1f;
+  --accent-ink: #1d0a00;
+  --accent-fg: #ff6e24;
+  --accent-text: #ff8f57;
+  --accent-soft: rgba(255, 106, 31, 0.14);
+  --ok: #4ade80;
+  --ok-ink: #0b1118;
+  --ok-soft: rgba(74, 222, 128, 0.1);
+  --warn: #facc15;
+  --warn-ink: #0b1118;
+  --warn-soft: rgba(250, 204, 21, 0.1);
+  --danger: #ff8a8a;
+  --danger-ink: #0b1118;
+  --danger-soft: rgba(255, 138, 138, 0.1);
+  --info: #6cb2ff;
+  --info-ink: #0b1118;
+  --info-soft: rgba(108, 178, 255, 0.1);
+  --focus: #9ecbff;
+  color-scheme: dark;
+}
+
+/* Hintergrund mit Tiefe: Flutlichtkegel von oben, Mähstreifen, Rasenverlauf. Eine feste Ebene hinter dem Inhalt, nie animiert, ohne Maske (leicht am Handy). */
+.look { position: relative; }
+.look::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(75% 42% at 50% -6%, rgba(255, 244, 214, 0.2), transparent 68%),
+    radial-gradient(40% 30% at 8% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    radial-gradient(40% 30% at 92% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0 5.5rem, rgba(0, 0, 0, 0.05) 5.5rem 11rem),
+    linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+}
+@media (min-width: 900px) {
+  .look::before {
+    background:
+      radial-gradient(75% 46% at 50% -6%, rgba(255, 244, 214, 0.26), transparent 68%),
+      radial-gradient(40% 32% at 8% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      radial-gradient(40% 32% at 92% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0 5.5rem, rgba(0, 0, 0, 0.07) 5.5rem 11rem),
+      linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+  }
+}
+
+/* Schrift: Zahlen und Überschriften in Barlow Condensed (selbst gehostet), Text bleibt in der App-Schrift */
+.look .lk-anzeige { font-family: var(--font-anzeige), var(--font-heading); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Fokus: deutlich, 3 px, auch auf dem Rasenverlauf */
+.look :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }

@@ -105,6 +105,7 @@ export const ROUTEN: Record<string, Eintrag> = {
   "/app/privatspiel/neu": a(APP),
   "/app/suche/neu": a(APP),
   "/app/teams/neu": a(APP),
+  "/app/look-vorschau": a(APP),
   "/app/turniere/neu": a(APP),
   "/app/turniere/neu/fertig/[id]": a(APP),
   "/halle": a("Hallenbetreiber-Bereich: requireUser"),
