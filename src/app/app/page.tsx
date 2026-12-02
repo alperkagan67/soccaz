@@ -18,6 +18,10 @@ import { requireUser } from "@/server/session";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { TurnierDashboard } from "./TurnierDashboard";
+import { LookSeite } from "@/components/look/LookSeite";
+import { lookAn } from "@/server/look-schalter";
+import { MeineSpieleLook } from "./MeineSpieleLook";
+import { TurnierDashboardLook } from "./TurnierDashboardLook";
 import { listMyTeams } from "@/server/teams";
 import { profilMeta } from "@/lib/profil-meta";
 
@@ -27,6 +31,8 @@ export const metadata: Metadata = { title: "Meine Spiele" };
 // Meine Spiele nach Spielart gruppiert (Zeile mit Zustandswort), Meine Teams. Kein Kontostand (AC-14). Alle Test-IDs bleiben (AC-5).
 export default async function DashboardPage() {
   const user = await requireUser("/app");
+  // Neuer Look (Schalter look_start_enabled, Standard AUS, derselbe wie auf der Startseite): ohne ihn bleibt alles darunter wie bisher
+  if (await lookAn()) return <LookSeite>{gesperrtFuerNutzer(user) ? <TurnierDashboardLook user={user} /> : <MeineSpieleLook user={user} />}</LookSeite>;
   if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
   const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
   const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage auf /app (auch nicht zu alten Abbuchungen)

@@ -407,3 +407,12 @@ Gilt nur für Seiten in der Look-Hülle (`src/components/look/Look.tsx`); Standa
 - **Karten:** Verlauf, Lichtrand oben, weicher Schatten (`lk-karte`); Spielarten als drei Karten mit ruhigen Wegen, vier Schritte als nummerierte Karten (Zahl in Barlow auf Orange), Zähler als drei Karten, Meine Turniere (bis zu zwei laufende oder kommende) als oberste Karte vor dem Kopf, orange umrandet, mit Zustandswort; unter den Knöpfen im Kopf eine ruhige Zeile für Teams, die es schon gibt (Einladungslink).
 - **Bewegung** nur bei `prefers-reduced-motion: no-preference` und nur als Übergang von `transform` und Farben; Hover nur mit Zeiger.
 - Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite (Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS).
+
+### Meine Spiele (/app) im Look (Paket 3, hinter dem Schalter `look_start_enabled`)
+
+Einzelheiten und Belege: `docs/design/look-app.md`.
+
+- **Eine Hauptaktion je Zustand:** Neuling „Team gründen“ (orange) neben dem gleichwertigen Weg „Ich habe einen Einladungslink“; sonst die Aktion in der Stand-Karte „Dein Stand“. Das Eselsohr gehört nur der Stand-Karte mit Hauptaktion und den Spielarten-Karten (dort nur bei Hover und Fokus).
+- **Keine Wiederholungen:** kein Banner neben den Wegen, keine leeren Abschnitte, kein zweites „Spiel suchen“.
+- **Leerzustand:** große Null in Barlow (`lk-leer-zahl`) statt Symbol, ein Satz, höchstens eine Handlung. Fehler: Symbol, Wort und Rahmen, `role="alert"`.
+- **Fußzeile** in Gruppen (`LookFuss`), die bisherige wird nur dann ausgeblendet.

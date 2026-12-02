@@ -40,7 +40,8 @@
       "turnier-druck.spec.ts",
       "turnier-assistent.spec.ts",
       "look-fundament.spec.ts",
-      "look-start.spec.ts"
+      "look-start.spec.ts",
+      "look-app.spec.ts"
     ],
     "3": [
       "admin-hallen-anfragen.spec.ts",
