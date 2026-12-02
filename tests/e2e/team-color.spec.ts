@@ -36,6 +36,7 @@ test("Teamfarbe: Admin wählt aus genau 12 Farben, Nicht-Admin sieht die Auswahl
   const slug = new URL(a.url()).pathname;
   const m = await (await browser.newContext()).newPage();
   await devLogin(m, `farbe-member-${run}@test.local`, "Spieler farbe-member");
+  await m.waitForURL((u) => u.pathname === "/app"); // Anmeldung fertig, bevor die Teamseite aufgerufen wird (sonst bricht goto die Anmeldung ab und der Test sähe die Seite als Gast)
   await m.goto(slug);
   await expect(m.getByTestId("team-color-dot").first()).toHaveAttribute("data-color", "skyblue");
   await expect(m.getByTestId("team-color-picker")).toHaveCount(0);
