@@ -102,7 +102,7 @@ export function SchedulingPanel({
               </>
             )}
           </div>
-          {stadt && durationMin ? <ZeitHinweis startsAtId="opt-start" stadt={stadt} dauerMin={durationMin} /> : null}
+          {stadt && durationMin ? <ZeitHinweis startsAtId="opt-start" stadt={stadt} dauerMin={durationMin} danach="Vorschlag machen" erklaerung={`Die Frist bis ${deadlineText} gilt für eure Einigung, nicht für den Spieltermin: das Spiel kann später stattfinden.`} /> : null}
         </ActionForm>
       )}
     </section>

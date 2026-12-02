@@ -22,7 +22,7 @@ export const LEITER_EMAIL = "teamleiter@test.local";
 export const GEGNER_EMAIL = "gegner@test.local";
 export const HALLE_NAME = "Testhalle Zeitwahl";
 export const TEAM_NAME = "Zeitwahl-Team";
-export const GEGNER_TEAM_NAME = "Gegner-Zeitwahl-Team";
+export const GEGNER_TEAM_NAME = "Gegner-Team";
 
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 try {
@@ -58,7 +58,7 @@ try {
       const { rows } = await c.query("select id from teams where slug = $1", [slug]);
       let id = rows[0]?.id as string | undefined;
       if (!id) id = (await c.query("insert into teams (name, slug, city, created_by) values ($1, $2, $3, $4) returning id", [name, slug, stadt, admin])).rows[0].id;
-      else await c.query("update teams set city = $2 where id = $1", [id, stadt]);
+      else await c.query("update teams set city = $2, name = $3 where id = $1", [id, stadt, name]);
       await c.query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin') on conflict do nothing", [id, admin]);
       return id as string;
     };

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { toBerlinInputValue } from "@/lib/time";
 
 // Lese-Aktion für den Hinweis bei der Zeitwahl (Vertrag 011 AC-12, Option A): nur für angemeldete Konten, begrenzt, streng geprüft, ohne Personendaten. Die Hallenabfrage selbst ist Attrappe.
 const stand = vi.hoisted(() => ({ user: null as null | { id: string; bannedAt: Date | null }, art: "frei" as string, naechste: null as Date | null, aufrufe: [] as unknown[][], gesperrt: false }));
@@ -9,6 +10,7 @@ vi.mock("@/server/turnier-only", () => ({
 }));
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => stand.user }));
 vi.mock("@/server/venue-availability", () => ({
+  MAX_KANDIDATEN: 200,
   zeitInStadt: async (...a: unknown[]) => {
     stand.aufrufe.push(a);
     return { art: stand.art, naechste: stand.naechste };
@@ -16,7 +18,7 @@ vi.mock("@/server/venue-availability", () => ({
 }));
 
 const { zeitHinweisAction } = await import("@/server/zeitwahl-actions");
-const ZEIT = "2030-01-10T18:00";
+const ZEIT = toBerlinInputValue(new Date(Date.now() + 10 * 86_400_000)); // in zehn Tagen
 let konto = 0;
 const neuesKonto = () => (stand.user = { id: `u${++konto}`, bannedAt: null });
 
@@ -43,6 +45,25 @@ describe("zeitHinweisAction", () => {
       expect(await zeitHinweisAction(stadt, zeit, dauer), `${stadt} ${zeit} ${dauer}`).toHaveProperty("fehler");
     }
     expect(stand.aufrufe).toHaveLength(0);
+  });
+
+  it("Zeit in der Vergangenheit oder mehr als ein Jahr voraus: Fehler, keine Abfrage", async () => {
+    neuesKonto();
+    expect(await zeitHinweisAction("Essen", toBerlinInputValue(new Date(Date.now() - 2 * 86_400_000)), 60)).toEqual({ fehler: "Diese Zeit liegt in der Vergangenheit." });
+    expect(await zeitHinweisAction("Essen", toBerlinInputValue(new Date(Date.now() + 400 * 86_400_000)), 60)).toEqual({ fehler: "Bitte wähle eine Zeit innerhalb des nächsten Jahres." });
+    expect(await zeitHinweisAction("Essen", toBerlinInputValue(new Date(Date.now() + 360 * 86_400_000)), 60)).not.toHaveProperty("fehler");
+    expect(stand.aufrufe).toHaveLength(1);
+  });
+
+  it("Auswahlfeld der Lobby: die erlaubten Werte gehen als Kandidaten durch (Ungültiges fällt weg, höchstens 200); ohne Angabe gibt es keine Kandidaten", async () => {
+    neuesKonto();
+    await zeitHinweisAction("Essen", ZEIT, 60);
+    expect((stand.aufrufe[0][3] as { kandidaten?: Date[] }).kandidaten).toBeUndefined();
+    await zeitHinweisAction("Essen", ZEIT, 60, ["2030-01-10T18:15", "kein Datum", "2030-01-10T18:30", 5 as unknown as string]);
+    const kand = (stand.aufrufe[1][3] as { kandidaten: Date[] }).kandidaten;
+    expect(kand.map((d) => d.toISOString())).toEqual(["2030-01-10T17:15:00.000Z", "2030-01-10T17:30:00.000Z"]);
+    await zeitHinweisAction("Essen", ZEIT, 60, Array.from({ length: 500 }, () => "2030-01-10T18:00"));
+    expect((stand.aufrufe[2][3] as { kandidaten: Date[] }).kandidaten).toHaveLength(200);
   });
 
   it("keine Halle frei: Text mit Stadt und nächster freier Zeit, die Zeit als Eingabewert für das Feld", async () => {

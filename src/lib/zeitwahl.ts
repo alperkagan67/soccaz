@@ -11,5 +11,8 @@ export function keineHalleMeldung(city: string, naechste: Date | null, wann?: Da
 /** Hinweis bei einer Zeit, zu der nur Hallen ohne eingetragene Öffnungszeiten in der Stadt liegen: wählbar, aber nicht zugesichert. */
 export const AUF_ANFRAGE_HINWEIS = "Für diese Zeit fragen wir die Hallen an. Ob eine Halle frei ist, bestätigt sie später.";
 
+/** Nach dem Eintragen der vorgeschlagenen Zeit: gespeichert ist noch nichts, der nächste Schritt wird genannt. */
+export const zeitUebernommen = (zeit: string, danach: string): string => `Zeit eingetragen: ${zeit}. Noch nicht gespeichert: Jetzt „${danach}“ wählen.`;
+
 /** Ein Wert für das Feld datetime-local (Berliner Zeit) aus einem Zeitpunkt: für den Knopf "Diese Zeit nehmen". */
 export { toBerlinInputValue as alsEingabewert } from "./time";

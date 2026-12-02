@@ -11,7 +11,7 @@ import type { Tx } from "./tx";
 export type { FreeSlot, SlotReason } from "@/lib/venue-slots";
 /** aufAnfrage: keine Öffnungszeiten eingetragen, dann gibt es KEINE wählbaren Zeiten (sichtbar eigene Auswahl "Zeiten auf Anfrage"). */
 export type VenueAvailability = { venueId: string; name: string; city: string; courts: number; aufAnfrage: boolean; slots: FreeSlot[] };
-export type AvailabilityQuery = { city?: string; venueIds?: string[]; from: Date; to: Date; durationMin: number; stepMin?: 30 | 60; courtsNeeded?: number };
+export type AvailabilityQuery = { city?: string; venueIds?: string[]; from: Date; to: Date; durationMin: number; stepMin?: 30 | 60; courtsNeeded?: number; /** Eigene Buchung ausnehmen (z. B. das Spiel, dessen Termin gerade gewählt wird). */ ohne?: Ausnahme };
 
 /** Ein Turnier spielt auf zwei Plätzen (Spielplan); eine Halle mit nur einem Platz ist dann ganz belegt. */
 export const TURNIER_PLAETZE = 2;
@@ -111,7 +111,7 @@ export async function venueAvailability(q: AvailabilityQuery, exec: Reader = db)
   if (!Number.isInteger(q.durationMin) || q.durationMin < 15 || q.durationMin > 1440) throw new RangeError("Dauer: 15 bis 1440 Minuten");
   const q2 = { ...q, stepMin: q.stepMin === 30 ? 30 : 60, courtsNeeded: gueltigePlaetze(q.courtsNeeded) }; // Laufzeitwerte: nur 30 oder 60
   const liste = await hallen(q, exec);
-  const staende = await zustaende(liste, q.from, new Date(q.to.getTime() + q.durationMin * 60_000), exec); // der letzte Beginn reicht über `to` hinaus
+  const staende = await zustaende(liste, q.from, new Date(q.to.getTime() + q.durationMin * 60_000), exec, q.ohne); // der letzte Beginn reicht über `to` hinaus
   return liste.map((h) => {
     const s = staende.get(h.id)!;
     return { venueId: h.id, name: h.name, city: h.city, courts: s.courts, aufAnfrage: !s.hours.length, slots: freeSlots(s, q2) };
@@ -145,7 +145,9 @@ export const NAECHSTE_TAGE = 14;
  * Zeitwahl der Spieler (Vertrag 011 AC-12, Option A): Ist die Zeit in dieser STADT wählbar? Es zählen nur freigeschaltete, aktive Hallen mit genau diesem Stadtnamen (nicht die nahen Hallen anderer Städte aus dem Veto-Pool).
  * Bei "keine-halle-frei" steht die nächste freie Zeit der folgenden 14 Tage dabei (frühestens `ab`), sonst null. Nur lesend, ohne Personendaten.
  */
-export async function zeitInStadt(city: string, startsAt: Date, durationMin: number, opts: { ab?: Date; exec?: Reader; ohne?: Ausnahme } = {}): Promise<ZeitInStadt> {
+export const MAX_KANDIDATEN = 200;
+
+export async function zeitInStadt(city: string, startsAt: Date, durationMin: number, opts: { ab?: Date; exec?: Reader; ohne?: Ausnahme; kandidaten?: Date[] } = {}): Promise<ZeitInStadt> {
   const exec = opts.exec ?? db;
   if (typeof city !== "string" || !city.trim() || !(startsAt instanceof Date) || Number.isNaN(startsAt.getTime()) || !Number.isInteger(durationMin) || durationMin < 15 || durationMin > 1440) return { art: "keine-hallen", naechste: null }; // ungültige Eingaben fängt der Aufrufer ab
   const liste = await hallen({ city }, exec);
@@ -155,7 +157,18 @@ export async function zeitInStadt(city: string, startsAt: Date, durationMin: num
   if (erg.some((r) => r.free)) return { art: "frei", naechste: null };
   if (erg.some((r) => !r.free && r.reason === "auf-anfrage")) return { art: "auf-anfrage", naechste: null };
   const von = opts.ab && opts.ab > startsAt ? opts.ab : startsAt;
-  const hallenSlots = await venueAvailability({ venueIds: ids, from: von, to: new Date(von.getTime() + NAECHSTE_TAGE * 86_400_000), durationMin, stepMin: 30 }, exec);
+  if (opts.kandidaten) {
+    // Nur diese Zeiten sind überhaupt wählbar (z. B. die Uhrzeiten im vereinbarten Zeitfenster der Lobby): die nächste freie davon, sonst keine
+    const kand = opts.kandidaten.filter((k) => k instanceof Date && !Number.isNaN(k.getTime()) && k.getTime() > startsAt.getTime() && k >= von).sort((a, b) => a.getTime() - b.getTime()).slice(0, MAX_KANDIDATEN);
+    if (!kand.length) return { art: "keine-halle-frei", naechste: null };
+    const staende = await zustaende(liste, kand[0], new Date(kand[kand.length - 1].getTime() + durationMin * 60_000), exec, opts.ohne);
+    for (const k of kand) {
+      const span = { startsAt: k, endsAt: new Date(k.getTime() + durationMin * 60_000) };
+      if ([...staende.values()].some((s) => freeAt(s, span, 1).free)) return { art: "keine-halle-frei", naechste: k };
+    }
+    return { art: "keine-halle-frei", naechste: null };
+  }
+  const hallenSlots = await venueAvailability({ venueIds: ids, from: von, to: new Date(von.getTime() + NAECHSTE_TAGE * 86_400_000), durationMin, stepMin: 30, ohne: opts.ohne }, exec);
   const zeiten = hallenSlots.flatMap((h) => h.slots.map((s) => s.startsAt.getTime())).filter((t) => t > startsAt.getTime());
   return { art: "keine-halle-frei", naechste: zeiten.length ? new Date(Math.min(...zeiten)) : null };
 }

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { parseBerlinLocal } from "../../src/lib/time";
 import { CITIES } from "../../src/lib/validation";
 import { closeContexts, createTeam, newUser, run } from "./helpers";
 import { clickReady } from "./flows";
@@ -67,7 +68,7 @@ test("Spielsuche: Samstag-Abend ist nicht wählbar, der Hinweis nennt die nächs
   await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toContainText(`in ${stadt} keine Halle frei`, { timeout: 30_000 });
   await expect(hinweis(page)).toHaveAttribute("role", "status");
   const nehmen = page.getByTestId("zeit-nehmen");
-  await expect(nehmen).toContainText("Diese Zeit nehmen");
+  await expect(nehmen).toContainText("Diese Zeit eintragen");
   expect((await nehmen.boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   // Ohne den Hinweis zu nutzen lehnt auch der Server ab (mit derselben Meldung am Feld)
@@ -77,7 +78,9 @@ test("Spielsuche: Samstag-Abend ist nicht wählbar, der Hinweis nennt die nächs
   // Ein Klick: die vorgeschlagene Zeit steht im Feld, der Hinweis verschwindet, die Suche geht durch
   await clickReady(nehmen);
   await expect(page.getByLabel(/Anstoß/)).not.toHaveValue(samstag());
+  await expect(page.getByLabel(/Anstoß/)).toBeFocused(); // der Knopf verschwindet: der Fokus bleibt im Feld
   await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId("zeit-uebernommen")).toContainText("Noch nicht gespeichert: Jetzt „Spielsuche erstellen“ wählen"); // gespeichert ist noch nichts
   await clickReady(page.getByRole("button", { name: "Spielsuche erstellen" }));
   await expect(page).toHaveURL(/\/suche\/[0-9a-f-]{36}$/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -107,9 +110,74 @@ test("Lobby: ein Terminvorschlag zu einer Zeit ohne freie Halle zeigt den Hinwei
   await clickReady(page.getByRole("button", { name: "Vorschlag machen" }));
   await expect(page.getByText(`in ${stadt} keine Halle frei`).first()).toBeVisible();
 
+  await expect(page.getByTestId("zeit-hinweis")).toContainText("gilt für eure Einigung, nicht für den Spieltermin"); // Frist der Terminwahl erklärt
   await clickReady(page.getByTestId("zeit-nehmen"));
   await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.getByTestId("zeit-uebernommen")).toContainText("Jetzt „Vorschlag machen“ wählen");
   await clickReady(page.getByRole("button", { name: "Vorschlag machen" }));
   await expect(page.getByText("Vorschlag gemacht.")).toBeVisible();
   expect(await query("select 1 from match_options where match_id = $1", [spiel.id])).toHaveLength(1);
+});
+
+test("Lobby mit vereinbartem Zeitfenster: die nächste freie Zeit stammt aus der Auswahl (nie ein leeres Feld), der Vorschlag geht durch", async ({ browser }) => {
+  const stadt = await teststadt();
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(page, "zw3");
+  const boss = await userIdByEmail(`zw3-${run}@test.local`);
+  const [gegner] = await query<{ id: string }>("insert into users (email, name, city, onboarded_at) values ($1, $2, $3, now()) returning id", [`zw3g-${run}@test.local`, "Gegner Zeitwahl", stadt]);
+  const [heim] = await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, $3, $4) returning id", [`E2E Zeitwahl Fenster Heim ${run}`, `e2e-zwf-heim-${run}`, stadt, boss]);
+  const [gast] = await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, $3, $4) returning id", [`E2E Zeitwahl Fenster Gast ${run}`, `e2e-zwf-gast-${run}`, stadt, gegner.id]);
+  teamIds.push(heim.id);
+  await query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin'), ($3, $4, 'admin')", [heim.id, boss, gast.id, gegner.id]);
+  // Zeitfenster: Samstag 17 bis 21 Uhr und Montag danach 16 bis 22 Uhr (Berliner Zeit)
+  const tagStr = (add: number, hh: string) => {
+    for (let i = 5; i < 20; i++) {
+      const d = new Date(Date.now() + i * 86_400_000);
+      const w = new Intl.DateTimeFormat("en-US", { timeZone: "Europe/Berlin", weekday: "short" }).format(d);
+      if ((add === 0 && w === "Sat") || (add === 1 && w === "Mon" && i > 8)) return `${new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(d)}T${hh}`;
+    }
+    throw new Error("kein Tag");
+  };
+  const berlinZuUtc = (lokal: string) => parseBerlinLocal(lokal)!.toISOString();
+  const fenster = JSON.stringify([
+    { from: berlinZuUtc(tagStr(0, "17:00")), to: berlinZuUtc(tagStr(0, "21:00")) },
+    { from: berlinZuUtc(tagStr(1, "16:00")), to: berlinZuUtc(tagStr(1, "22:00")) },
+  ]);
+  const [spiel] = await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, visibility, scheduling_open, scheduling_deadline, time_windows) values ($1, $2, now() + interval '14 days', 60, 'public', true, now() + interval '48 hours', $3::jsonb) returning id", [heim.id, gast.id, fenster]);
+  await query("insert into match_participants (match_id, user_id, team_id) values ($1, $2, $3), ($1, $4, $5)", [spiel.id, boss, heim.id, gegner.id, gast.id]);
+
+  await page.goto(`/lobby/${spiel.id}`);
+  await page.waitForLoadState("networkidle");
+  const auswahl = page.locator("#opt-start");
+  await expect(auswahl).toBeVisible();
+  await auswahl.selectOption({ index: 1 }); // die erste Uhrzeit im Samstags-Fenster: die Halle ist samstags geschlossen
+  await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toContainText(`in ${stadt} keine Halle frei`, { timeout: 30_000 });
+  await clickReady(page.getByTestId("zeit-nehmen"));
+  await expect(page.getByTestId("zeit-uebernommen")).toBeVisible({ timeout: 30_000 });
+  // das Auswahlfeld zeigt eine echte Uhrzeit aus der Liste (nicht leer) und hat den Fokus
+  expect(await auswahl.inputValue()).not.toBe("");
+  await expect(auswahl).toBeFocused();
+  await clickReady(page.getByRole("button", { name: "Vorschlag machen" }));
+  await expect(page.getByText("Vorschlag gemacht.")).toBeVisible();
+  expect(await query("select 1 from match_options where match_id = $1", [spiel.id])).toHaveLength(1);
+});
+
+test("Herausfordern über die Spielsuche-Maske: derselbe Hinweis, danach steht Jetzt Herausfordern wählen; die Herausforderung wird angelegt", async ({ browser }) => {
+  const stadt = await teststadt();
+  const page = await (await browser.newContext({ viewport: { width: 1280, height: 900 } })).newPage();
+  await newUser(page, "zw4");
+  await createTeam(page, `Zeitwahl Herausforderer ${run}`);
+  const boss = await userIdByEmail(`zw4-${run}@test.local`);
+  const [gegner] = await query<{ id: string }>("insert into users (email, name, city, onboarded_at) values ($1, $2, $3, now()) returning id", [`zw4g-${run}@test.local`, "Gegner Herausforderung", stadt]);
+  const [gast] = await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, $3, $4) returning id", [`E2E Zeitwahl Ziel ${run}`, `e2e-zw-ziel-${run}`, stadt, gegner.id]);
+  await query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin')", [gast.id, gegner.id]);
+  void boss;
+  await page.goto(`/app/suche/neu?gegner=e2e-zw-ziel-${run}`);
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel(/Anstoß/).fill(samstag());
+  await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toContainText(`in ${stadt} keine Halle frei`, { timeout: 30_000 });
+  await clickReady(page.getByTestId("zeit-nehmen"));
+  await expect(page.getByTestId("zeit-uebernommen")).toContainText("Jetzt „Herausfordern“ wählen");
+  await clickReady(page.getByRole("button", { name: "Herausfordern" }));
+  await expect(page).toHaveURL(/\/suche\/[0-9a-f-]{36}$/);
 });

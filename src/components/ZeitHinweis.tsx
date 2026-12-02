@@ -1,9 +1,10 @@
 "use client";
 
-// Hinweis unter dem Feld "Anstoß" (Vertrag 011 AC-12, Option A): ist zu der gewählten Zeit in der Stadt eine Halle frei? Wenn nicht, steht die nächste freie Zeit mit einem Knopf zum Übernehmen da (keine Sackgasse).
+// Hinweis unter dem Feld "Anstoß" (Vertrag 011 AC-12, Option A): ist zu der gewählten Zeit in der Stadt eine Halle frei? Wenn nicht, steht die nächste freie Zeit mit einem Knopf zum Eintragen da (keine Sackgasse).
 // Das Feld bleibt ein normales Formularfeld: der Hinweis liest die Werte der Felder über ihre Ids und schreibt die vorgeschlagene Zeit zurück. Der Server prüft beim Speichern selbst.
 import { useEffect, useRef, useState } from "react";
 import { formatDateTime, parseBerlinLocal } from "@/lib/time";
+import { zeitUebernommen } from "@/lib/zeitwahl";
 import { zeitHinweisAction, type ZeitHinweisAntwort } from "@/server/zeitwahl-actions";
 
 type Props = {
@@ -15,12 +16,17 @@ type Props = {
   /** Dauer fest oder aus einem Feld (Id). */
   dauerMin?: number;
   dauerId?: string;
+  /** Beschriftung des Knopfes, der das Formular abschickt: nach dem Eintragen steht dort "Jetzt „…“ wählen", damit klar ist, dass noch nichts gespeichert ist. */
+  danach: string;
+  /** Zusatzerklärung unter der Meldung "keine Halle frei" (zum Beispiel zur Frist der Terminwahl). */
+  erklaerung?: string;
 };
 
 const wert = (id: string | undefined) => (id ? (document.getElementById(id) as HTMLInputElement | HTMLSelectElement | null)?.value ?? "" : "");
 
-export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId }: Props) {
+export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId, danach, erklaerung }: Props) {
   const [antwort, setAntwort] = useState<ZeitHinweisAntwort | null>(null);
+  const [genommen, setGenommen] = useState<string | null>(null); // Wert, der gerade über den Knopf eingetragen wurde
   const zaehler = useRef(0);
 
   useEffect(() => {
@@ -34,7 +40,9 @@ export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId }: P
         return;
       }
       const nr = ++zaehler.current;
-      zeitHinweisAction(ort, zeit, dauer)
+      const feld = document.getElementById(startsAtId);
+      const erlaubt = feld instanceof HTMLSelectElement ? [...feld.options].map((o) => o.value).filter(Boolean) : undefined; // Auswahlfeld: nur diese Zeiten sind wählbar
+      zeitHinweisAction(ort, zeit, dauer, erlaubt)
         .then((a) => {
           if (nr === zaehler.current) setAntwort(a);
         })
@@ -56,29 +64,40 @@ export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId }: P
     };
   }, [startsAtId, stadt, stadtId, dauerMin, dauerId]);
 
-  const nehmen = (zeit: string) => {
-    const feld = document.getElementById(startsAtId) as HTMLInputElement | null;
+  const eintragen = (zeit: string) => {
+    const feld = document.getElementById(startsAtId) as HTMLInputElement | HTMLSelectElement | null;
     if (!feld) return;
     const setter = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(feld), "value")?.set;
     setter?.call(feld, zeit); // wie eine Eingabe: das Formular und die Prüfung sehen den neuen Wert
+    setGenommen(zeit);
+    setAntwort(null); // der alte Hinweis gilt nicht mehr
     feld.dispatchEvent(new Event("input", { bubbles: true }));
     feld.dispatchEvent(new Event("change", { bubbles: true }));
+    feld.focus(); // der Knopf verschwindet: der Fokus geht in das Feld (nicht ins Leere)
   };
 
-  // Der Bereich steht immer im Dokument (role=status): Änderungen werden angesagt, ohne den Fokus zu verschieben
+  // Der Bereich steht immer im Dokument (role=status: die Hilfstechnik liest Änderungen genau einmal vor; kein zusätzliches aria-live)
   const ok = antwort && "art" in antwort ? antwort : null;
   const naechste = ok?.naechste ? parseBerlinLocal(ok.naechste) : null;
+  const uebernommen = genommen !== null && ok?.art !== "keine-halle-frei" && typeof document !== "undefined" && wert(startsAtId) === genommen ? parseBerlinLocal(genommen) : null;
   return (
-    <div role="status" aria-live="polite" data-testid="zeit-hinweis" className="space-y-2 text-sm">
-      {ok?.text && (
+    <div role="status" data-testid="zeit-hinweis" className="space-y-2 text-sm">
+      {uebernommen && (
+        <p className="font-semibold" data-testid="zeit-uebernommen">
+          <span aria-hidden>✓ </span>
+          {zeitUebernommen(`${formatDateTime(uebernommen)} Uhr`, danach)}
+        </p>
+      )}
+      {!uebernommen && ok?.text && (
         <p className={ok.art === "keine-halle-frei" ? "font-semibold" : "text-muted"} data-testid={`zeit-hinweis-${ok.art}`}>
           <span aria-hidden>{ok.art === "keine-halle-frei" ? "■ " : "ℹ "}</span>
           {ok.text}
         </p>
       )}
-      {ok?.art === "keine-halle-frei" && ok.naechste && naechste && (
-        <button type="button" className="btn btn-ghost" data-testid="zeit-nehmen" onClick={() => nehmen(ok.naechste!)}>
-          Diese Zeit nehmen: {formatDateTime(naechste)} Uhr
+      {!uebernommen && ok?.art === "keine-halle-frei" && erklaerung && <p className="text-muted">{erklaerung}</p>}
+      {!uebernommen && ok?.art === "keine-halle-frei" && ok.naechste && naechste && (
+        <button type="button" className="btn btn-ghost" data-testid="zeit-nehmen" onClick={() => eintragen(ok.naechste!)}>
+          Diese Zeit eintragen: {formatDateTime(naechste)} Uhr
         </button>
       )}
     </div>

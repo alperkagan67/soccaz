@@ -57,7 +57,7 @@ export function RequestForm({ teams, min, target, aus = false }: { teams: TeamOp
           <FieldError message={fe.city} />
         </div>
       </div>
-      <ZeitHinweis startsAtId="startsAt" stadtId="city" dauerId="durationMin" />
+      <ZeitHinweis startsAtId="startsAt" stadtId="city" dauerId="durationMin" danach={target ? "Herausfordern" : "Spielsuche erstellen"} />
 
       <div>
         <label className="label" htmlFor="strength">Gesuchte Spielstärke des Gegners</label>
