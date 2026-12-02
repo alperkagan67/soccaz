@@ -72,6 +72,13 @@ describe("Weitere Wortentscheide der Oberfläche", () => {
     expect(panel).toContain('"Hallenwahl"');
   });
 
+  it("Hallenwahl ist weiblich: „die“, „der“, „eine“ (nie „das Hallenwahl“, auch nicht vor einem Auszeichnungs-Tag)", () => {
+    const quellen = ["src/app", "src/components", "src/lib", "src/server"].flatMap(dateien);
+    const falsch = /\b(das|ein|dem|des|dieses|diesem|jedes|kein|einem)\s+(<[^>]*>\s*)*Hallenwahl/i;
+    const treffer = quellen.filter((rel) => falsch.test(ohneKommentare(readFileSync(path.join(root, rel), "utf8"))));
+    expect(treffer).toEqual([]);
+  });
+
   it("Lobby-Kopf: Kurzsatz einmal, einklappbar („Was ist das?“)", () => {
     const quelle = lesen("src/app/lobby/[id]/page.tsx");
     expect(quelle).toContain('data-testid="lobby-erklaerung"');
