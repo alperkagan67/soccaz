@@ -12,11 +12,11 @@ const PFAD = "/halle/mitarbeiter";
 export async function inviteColleagueAction(venueId: string, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireUser(PFAD);
   const email = String(formData.get("email") ?? "");
-  if (!email.trim()) return { error: "Bitte trage die Google-E-Mail-Adresse ein.", fieldErrors: { email: "Bitte trage die E-Mail-Adresse ein." } };
+  if (!email.trim()) return { error: "Bitte trage die E-Mail-Adresse ein." };
   try {
     await inviteColleague(user.id, venueId, email);
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message, fieldErrors: { email: error.message } };
+    if (error instanceof DomainError) return { error: error.message };
     throw error;
   }
   revalidatePath(PFAD);

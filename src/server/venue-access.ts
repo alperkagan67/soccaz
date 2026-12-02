@@ -175,7 +175,7 @@ export async function removeColleague(actorId: string, venueId: string, accessId
     const [row] = await tx.select({ id: venueAccess.id, userId: venueAccess.userId, status: venueAccess.status }).from(venueAccess).where(and(eq(venueAccess.id, accessId), eq(venueAccess.venueId, venueId)));
     if (!row || row.status === "revoked") throw new DomainError("Dieser Zugang ist schon entfernt.");
     if (row.userId === actorId) {
-      if ((await venueAccessHolderIds(venueId, tx)).length <= 1) throw new DomainError("Du bist die letzte Person mit Zugang zu dieser Halle. Bitte wende dich an Soccaz, bevor du dich entfernst.");
+      if ((await venueAccessHolderIds(venueId, tx)).length <= 1) throw new DomainError("Du bist die letzte Person mit Zugang zu dieser Halle. Bitte wende dich an Socaz, bevor du dich entfernst.");
     }
     const done = await revokeOne(tx, venueId, accessId, new Date());
     if (done) await audit(actorId, "venue.access.revoke", "venue", venueId, { before: { accessId }, after: { reason: row.userId === actorId ? "Selbst entfernt" : "Durch Mitarbeiter entfernt" } }, tx);

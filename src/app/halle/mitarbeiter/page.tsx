@@ -32,7 +32,9 @@ export default async function MitarbeiterPage() {
         <div key={halle.id} className="card space-y-4" data-testid={`mitarbeiter-${halle.id}`}>
           {hallen.length > 1 && <h2 className="text-lg font-semibold">{halle.name}</h2>}
           <ul className="space-y-2" aria-label={`Zugänge ${halle.name}`}>
-            {zeilen.map((z) => (
+            {zeilen.map((z) => {
+              const letzte = z.isMe && zeilen.filter((x) => x.kind === "active").length <= 1; // die einzige aktive Person: kein Entfernen anbieten (der Server weist es ohnehin ab)
+              return (
               <li key={z.id} className="flex flex-wrap items-center justify-between gap-2" data-testid={z.kind === "invited" ? "mitarbeiter-eingeladen" : "mitarbeiter-aktiv"}>
                 <span>
                   {z.kind === "invited" ? (
@@ -45,9 +47,19 @@ export default async function MitarbeiterPage() {
                     </>
                   )}
                 </span>
-                <EntfernenKnopf action={removeColleagueAction.bind(null, halle.id, z.id)} label={z.kind === "invited" ? "Die Einladung" : z.isMe ? "Dich" : (z.name ?? "Den Mitarbeiter")} />
+                {letzte ? (
+                  <span className="basis-full text-sm text-muted" data-testid="mitarbeiter-letzte">
+                    Du bist die einzige Person mit Zugang. Möchtest du dich entfernen, wende dich an Socaz:{" "}
+                    <Link href="/kontakt" className="underline">
+                      Kontakt
+                    </Link>
+                  </span>
+                ) : (
+                  <EntfernenKnopf action={removeColleagueAction.bind(null, halle.id, z.id)} label={z.kind === "invited" ? "Die Einladung" : z.isMe ? "Dich" : (z.name ?? "Den Mitarbeiter")} />
+                )}
               </li>
-            ))}
+              );
+            })}
           </ul>
           {zeilen.length < MAX_ACCESS_PER_VENUE ? (
             <EinladenForm action={inviteColleagueAction.bind(null, halle.id)} uid={halle.id} />

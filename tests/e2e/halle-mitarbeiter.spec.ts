@@ -43,16 +43,18 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
 
     // Schritt 3: E-Mail eintragen; Schritt 4: Einladen
     const mail = `kollege-${name}-${run}@test.local`;
-    await page.getByLabel(/Google-E-Mail-Adresse des Mitarbeiters/).fill(mail);
+    await page.getByLabel("E-Mail-Adresse (Google)").fill(mail);
     await clickReady(page.getByRole("button", { name: "Einladen" }));
     await expect(page.getByTestId("mitarbeiter-eingeladen")).toContainText(mail);
     await expect(page.getByRole("status")).toContainText("Eingeladen");
     await ohneUeberlauf(page);
 
     // dieselbe Adresse noch einmal: Fehler am Feld, keine Sackgasse
-    await page.getByLabel(/Google-E-Mail-Adresse des Mitarbeiters/).fill(mail);
+    await page.getByLabel("E-Mail-Adresse (Google)").fill(mail);
     await clickReady(page.getByRole("button", { name: "Einladen" }));
-    await expect(page.locator("p.error").first()).toContainText("Diese Adresse kann nicht eingeladen werden");
+    await expect(page.locator("p.error")).toHaveCount(1); // die Meldung steht genau einmal
+    await expect(page.locator("p.error")).toContainText("Diese Adresse kann nicht eingeladen werden");
+    await expect(page.getByText("Bitte prüfe die markierten Felder")).toHaveCount(0);
 
     // Kollege mit eigenem Konto bekommt (per Datenbank, statt Google) einen EIGENEN Zugang und sieht dieselbe Halle
     const kollegePage = await (await browser.newContext({ viewport })).newPage();
@@ -73,10 +75,11 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     await kollegePage.goto("/halle");
     await expect(kollegePage.getByRole("heading", { name: "Meine Halle" })).toHaveCount(0); // 404: kein Zugang mehr
 
-    // Die letzte Person kann sich nicht selbst entfernen (klare Meldung)
-    await clickReady(page.getByTestId("mitarbeiter-aktiv").getByRole("button", { name: "Entfernen" }));
-    await expect(page.locator("p.error, [role=alert]").first()).toContainText("letzte Person");
-    await expect(page.getByTestId("mitarbeiter-aktiv")).toHaveCount(1);
+    // Die einzige Person kann sich nicht selbst entfernen: kein Knopf, stattdessen Erklärung mit Link zum Kontakt
+    await expect(page.getByTestId("mitarbeiter-aktiv").getByRole("button", { name: "Entfernen" })).toHaveCount(0);
+    await expect(page.getByTestId("mitarbeiter-letzte")).toContainText("einzige Person");
+    await expect(page.getByTestId("mitarbeiter-letzte").getByRole("link", { name: "Kontakt" })).toHaveAttribute("href", "/kontakt");
+    await ohneUeberlauf(page);
   });
 }
 
