@@ -107,6 +107,16 @@ describe("UserMenuContent (M2-4a)", () => {
     expect(c).toContain("Spiele X");
   });
 
+  it("Halle anmelden: nur mit showVenueSignup und ohne eigene Halle, führt zu /halle/anfragen", () => {
+    const mit = { ...labels, venueSignup: "Halle anmelden" };
+    const html = (o: Partial<UserMenuProps>) => content({ ...o, labels: mit });
+    expect(html({})).not.toContain("/halle/anfragen");
+    expect(html({ showVenueSignup: true })).toContain('href="/halle/anfragen"');
+    expect(html({ showVenueSignup: true })).toContain(">Halle anmelden<");
+    expect(html({ showVenueSignup: true, showVenue: true })).not.toContain("/halle/anfragen");
+    expect(content({ showVenueSignup: true })).not.toContain("/halle/anfragen"); // ohne Beschriftung kein Eintrag
+  });
+
   it("Meine Halle nur für Hallenbetreiber, Admin nur mit showAdmin (Text bleibt Admin)", () => {
     expect(content()).not.toContain('href="/halle"');
     expect(content()).not.toContain('href="/admin"');

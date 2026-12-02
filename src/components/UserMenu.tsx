@@ -8,7 +8,7 @@ import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { buttonClasses } from "./ui/button-styles";
 
-export type MenuLabels = { games: string; profile: string; venue: string; settings: string; notifications: string; admin: string; signOut: string; help: string; account: string; unread: string };
+export type MenuLabels = { games: string; profile: string; venue: string; venueSignup?: string; settings: string; notifications: string; admin: string; signOut: string; help: string; account: string; unread: string };
 
 const ITEM = "ui-focus flex min-h-[var(--tap)] w-full items-center rounded-md px-3 text-left text-sm text-ink no-underline hover:bg-panel2";
 const SEPARATOR = "my-1 border-t border-line";
@@ -21,12 +21,14 @@ export type UserMenuProps = {
   showAdmin: boolean;
   /** Hallenbetreiber (mindestens eine Halle zugewiesen): Eintrag "Meine Halle" */
   showVenue: boolean;
+  /** Angemeldet, aber ohne Hallenzugang (und nicht im Turnier-Betrieb): Eintrag "Halle anmelden" führt zur Anmeldung der Halle. */
+  showVenueSignup?: boolean;
   labels: MenuLabels;
   signOutAction: () => Promise<void>;
 };
 
 /** Der Inhalt des Menüs (eigene Komponente, damit er ohne Browser als statisches Markup geprüft werden kann). */
-export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, labels, signOutAction, onNavigate }: Omit<UserMenuProps, "avatarUrl"> & { onNavigate?: () => void }) {
+export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, showVenueSignup = false, labels, signOutAction, onNavigate }: Omit<UserMenuProps, "avatarUrl"> & { onNavigate?: () => void }) {
   const titleId = useId();
   return (
     <div data-testid="user-menu" className="space-y-1">
@@ -53,7 +55,12 @@ export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, la
           </Link>
         )}
         <div role="separator" className={SEPARATOR} />
-        {/* Gruppe 2: Benachrichtigungen, Konto (Einstellungen mit Karte ändern), Hilfe */}
+        {/* Gruppe 2: Halle anmelden (nur ohne eigene Halle), Benachrichtigungen, Konto (Einstellungen mit Karte ändern), Hilfe */}
+        {showVenueSignup && !showVenue && labels.venueSignup && (
+          <Link role="menuitem" href="/halle/anfragen" className={ITEM} onClick={onNavigate}>
+            {labels.venueSignup}
+          </Link>
+        )}
         <Link role="menuitem" href="/app/benachrichtigungen" className={`${ITEM} justify-between`} onClick={onNavigate}>
           <span>{labels.notifications}</span>
           {unread > 0 && (

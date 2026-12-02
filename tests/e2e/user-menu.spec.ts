@@ -21,7 +21,7 @@ const button = (page: Page) => page.getByTestId("user-menu-button");
 const menu = (page: Page) => page.getByTestId("user-menu");
 const activeName = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? "");
 // Reihenfolge im Menü (Textentscheid t9): Meine Spiele, Mein Profil, [Meine Halle], [Admin] | Benachrichtigungen, Konto, Hilfe | Abmelden
-const ITEMS = ["Meine Spiele", "Mein Profil", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"];
+const ITEMS = ["Meine Spiele", "Mein Profil", "Halle anmelden", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"];
 
 test.describe("Konto-Menü: Tastatur und Fokus", () => {
   test("Enter öffnet, Fokus liegt auf dem ersten Eintrag, aria-expanded und Popover im Top-Layer", async ({ page }) => {
@@ -338,6 +338,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
     await button(page).click();
     await expect(menu(page)).toBeVisible();
     await expect(menu(page).getByRole("menuitem", { name: "Meine Halle" })).toHaveCount(0); // Spieler: nicht da
+    await expect(menu(page).getByRole("menuitem", { name: "Halle anmelden" })).toHaveCount(1); // Spieler ohne Halle: Weg zur Anmeldung
     await page.keyboard.press("Escape");
     const [u] = await query<{ id: string }>("select id from users where email = $1", [`um19-${run}@test.local`]);
     // eigene Halle mit diesem Nutzer als Betreiber (wird danach gelöscht, kein Eingriff in vorhandene Hallen)
@@ -351,6 +352,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
       await expect(menu(page)).toBeVisible();
       const names = (await menu(page).getByRole("menuitem").allTextContents()).map((n) => n.replace(/\s+/g, " ").trim());
       expect(names.slice(0, 3)).toEqual(["Meine Spiele", "Mein Profil", "Meine Halle"]);
+      expect(names).not.toContain("Halle anmelden"); // mit Halle ersetzt Meine Halle den Eintrag
       await menu(page).getByRole("menuitem", { name: "Meine Halle" }).click();
       await expect(page).toHaveURL(/\/halle$/);
     } finally {
