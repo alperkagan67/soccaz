@@ -1,6 +1,6 @@
 # Umbau im neuen Look, Teil 2: Turnier-Seiten, Profil und Einstellungen, Halle
 
-Status: **Entwurf zur Einordnung, ohne Termine.** Gleiche Form wie Teil 1 (`docs/ux/umbau-start-lobby-suche.md`, dort stehen auch die Regeln für alle Gruppen, die hier nicht wiederholt werden): Befund, Reihenfolge, Erstnutzer-Kriterium, Dateien, grober Aufwand in Task-Tagen eines Writers. Offene Entscheidungen an den Orchestrator stehen in `docs/ux/produktfragen-umbau.md`.
+Status: **Entwurf zur Einordnung, ohne Termine.** Gleiche Form wie Teil 1 (`docs/ux/umbau-start-lobby-suche.md`, dort stehen auch die Regeln für alle Gruppen, die hier nicht wiederholt werden): Befund, Reihenfolge, Erstnutzer-Kriterium, Dateien, grober Aufwand in Task-Tagen eines Writers. Die vier Produktfragen an den Orchestrator sind entschieden (`docs/ux/produktfragen-umbau.md`).
 
 Bezug und Grenzen:
 - Stand des Codes: `origin/main` (6babd3c6). Der Befund stützt sich auf `docs/ux/struktur.md` (Browser bei 390 px, Zahlungen aus; der Teil Veranstalter dort **nicht im Browser geprüft**), den Backlog und die Erstnutzer-Tests (Hallen-Kalender #484, Anmelden am Handy #486, Lobby-Pause). Die Seiten habe ich für dieses Dokument **nicht neu im Browser angesehen**.
@@ -8,6 +8,14 @@ Bezug und Grenzen:
 - Der Umbau ändert Darstellung und Reihenfolge, keine Server-Logik. Das Anlegen eines Turniers (`/app/turniere/neu`) ist die Musterseite von w1 und **nicht** Teil dieses Plans.
 
 ## 1. Gruppe D: Turnier-Seiten (Liste, Detail, Teilnehmer-Sicht)
+
+### Erster Punkt dieses Plans: Turnier anlegen (Weg zum Assistenten)
+Backlog 365 und 366 (Erstnutzer-Test Turnier-Assistent), vor allen anderen Punkten dieses Dokuments:
+- **Knopf „Turnier anlegen“ sichtbar im Menü „Turniere“** für freigeschaltete Veranstalter (heute steht dort nur „Nur freigeschaltete Veranstalter … Admin anrufen“ ohne Knopf, der Link „Turnier veranstalten“ erst ganz unten auf `/app`). Der Hinweistext darf freigeschalteten Nutzern nicht widersprechen; Nicht-Freigeschaltete sehen weiter den Hinweis mit Weg zur Kontaktseite.
+- **Das Pflicht-Willkommen darf den Weg nicht blockieren:** überspringbar oder danach zurück zum ursprünglichen Ziel (`next` bleibt erhalten), das Geburtsdatum-Feld nennt sein Format. Das Pflicht-Willkommen (fünf Schritte) ist ein Server- und Ablaufthema (Backlog 302, 366); der Plan legt nur das Ziel fest, nicht die Umsetzung.
+- **Erstnutzer-Kriterium (Vorschlag, zu bestätigen):** „Turnier anlegen in höchstens **3 Aktionen** bis zum Start des Assistenten“ für einen freigeschalteten, schon eingerichteten Veranstalter (Menü „Turniere“ → „Turnier anlegen“ → erster Schritt sichtbar), und in höchstens **12 Aktionen** für einen frischen Veranstalter von der Startseite (Anmelden, Willkommen mit seinen Schritten, zurück zum Ziel, Assistent). Eine Aktion ist ein Tippen oder eine abgeschlossene Eingabe; Seiten-Ladezeiten und Scrollen zählen nicht, Suchen auf der Seite (zum Beispiel nach einem Link ganz unten) zählt als Fehlschlag des Kriteriums.
+- **Dateien:** `src/app/turniere/page.tsx`, `src/app/app/page.tsx` (Link „Turnier veranstalten“), `src/app/willkommen/*` (nur falls der Weg dort geändert wird, Dateiliste vorab), Tests der Turnierliste und des Willkommens.
+- **Aufwand:** 1 bis 2 Task-Tage für den Knopf und die Texte; das Willkommen zusätzlich 1 bis 2 Task-Tage nach der Entscheidung zu Backlog 302.
 
 | Punkt | Inhalt |
 |---|---|
@@ -51,4 +59,4 @@ Bezug und Grenzen:
 ## 5. Offen und nicht enthalten
 - Keine Termine, keine Zuordnung zu Personen.
 - Nicht geprüft: aktueller Ist-Stand jeder Seite im Browser; die vollständigen E2E-Spec-Listen; ob einzelne Befunde aus struktur.md durch spätere PRs (#431 und andere) inzwischen behoben sind.
-- Produktfragen: siehe `docs/ux/produktfragen-umbau.md`.
+- Produktfragen: entschieden, siehe `docs/ux/produktfragen-umbau.md`.
