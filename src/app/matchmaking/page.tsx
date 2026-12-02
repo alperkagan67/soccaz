@@ -10,7 +10,7 @@ import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
 import { QueueForm } from "./QueueForm";
 
-export const metadata: Metadata = { title: "Lobby aufmachen" };
+export const metadata: Metadata = { title: "Spiel anbieten" };
 
 export default async function MatchmakingPage({ searchParams }: PageProps<"/matchmaking">) {
   const sp = await searchParams;
@@ -26,9 +26,9 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
   return (
     <div className="space-y-5">
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">Lobby aufmachen</h1>
+        <h1 className="text-3xl font-bold">Spiel anbieten</h1>
         <p className="text-muted">
-          Du bist Captain und willst mit deinem Team spielen? Sag uns Tag und Zeitfenster, dann steht eure Lobby für alle sichtbar auf der Seite „Offene Lobbys“. Ein anderes Team tritt an, danach geht es Schritt für Schritt weiter.
+          Du bist Captain und willst mit deinem Team spielen? Sag uns Tag und Zeitfenster, dann steht euer Spiel für alle sichtbar auf der Seite „Offene Spiele“. Ein anderes Team tritt an, danach geht es Schritt für Schritt weiter.
         </p>
       </header>
 
@@ -47,8 +47,8 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
 
       <section className="space-y-3" aria-labelledby="open-h" id="offen">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 id="open-h" className="text-xl font-bold">Offene Suchen ({searches.length})</h2>
-          <form className="flex min-w-0 max-w-full gap-2" role="search" aria-label="Offene Suchen filtern">
+          <h2 id="open-h" className="text-xl font-bold">Offene Spiele ({searches.length})</h2>
+          <form className="flex min-w-0 max-w-full gap-2" role="search" aria-label="Offene Spiele filtern">
             <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
               <option value="">Alle Städte</option>
               {CITIES.map((c) => (
@@ -92,7 +92,7 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
       ))}
 
       {!user ? (
-        <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">Anmelden und Lobby aufmachen</Link>
+        <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">Anmelden und Spiel anbieten</Link>
       ) : adminTeams.length === 0 ? (
         <p className="card text-sm text-muted">Nur Captains können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
       ) : free.length > 0 ? (

@@ -16,7 +16,7 @@ export default async function AdminHome() {
   const stats = [
     ["Nutzer", o.users],
     ["Teams", o.teams],
-    ["Offene Suchen", o.openRequests],
+    ["Offene Spielgesuche", o.openRequests],
     ["Kommende Spiele", o.upcoming],
     ["Laufende Spiele", o.live],
     ["Unzugestellte Meldungen", o.undelivered],

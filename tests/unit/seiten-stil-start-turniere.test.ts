@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // 013 M3 PR 2, AC-30 auf Start und Turnierliste (Quelltext, wie player-row.test.ts):
 // (b) höchstens eine Hauptaktion (btn-primary) und nur die Leuchtfarbe, (c) keine Karte in der Karte, (e) höchstens vier Schriftgrößen je Ansicht.
-// Gezählt werden die Dateien dieses Umbaus. Bekannte Grenze: geteilte ältere Komponenten auf der Startseite (MyGames, BoardSection mit den offenen Lobbys, LiveIndicator) bringen eigene Größen mit; ihre Vereinheitlichung gehört zu PR 4 und zum DESIGN-F-Umbau.
+// Gezählt werden die Dateien dieses Umbaus. Bekannte Grenze: geteilte ältere Komponenten auf der Startseite (MyGames, BoardSection mit den offenen Spielen, LiveIndicator) bringen eigene Größen mit; ihre Vereinheitlichung gehört zu PR 4 und zum DESIGN-F-Umbau.
 const root = join(__dirname, "..", "..");
 const src = (f: string) => readFileSync(join(root, f), "utf8");
 
@@ -59,7 +59,7 @@ describe("AC-5: Test-IDs und Wortlaut der Start-Bindungen bleiben", () => {
   it("game-modes, mode-team, mode-private, mode-tournament, how-it-works, platform-stats und die Linktexte", () => {
     const gm = src("src/components/GameModes.tsx");
     for (const id of ["game-modes", "mode-team", "mode-private", "mode-tournament"]) expect(gm).toContain(`data-testid="${id}"`);
-    for (const t of ["Lobby aufmachen", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(gm).toContain(t);
+    for (const t of ["Spiel anbieten", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(gm).toContain(t);
     const how = src("src/components/HowItWorks.tsx");
     expect(how).toContain('data-testid="how-it-works"');
     expect(how).toContain('data-testid="platform-stats"');

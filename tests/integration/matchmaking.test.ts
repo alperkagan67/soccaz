@@ -271,7 +271,7 @@ describe("Termin und Ort gemeinsam wählen", () => {
   });
 });
 
-describe("Offene Suchen und direktes Annehmen", () => {
+describe("Offene Spiele und direktes Annehmen", () => {
   it("die Liste zeigt alles Wichtige, nach Stadt und Dauer filterbar", async () => {
     const t = await twoTeams();
     await joinQueue(t.a.id, { teamId: t.ta.id, city: "Essen", durationMin: 90, windows: evening(), note: "Wir spielen locker", wantStrengthMin: 2, wantStrengthMax: 4 });

@@ -29,7 +29,7 @@ export default async function manifest(): Promise<MetadataRoute.Manifest> {
           { name: "Mein Bereich", url: "/app" },
         ]
       : [
-          { name: "Lobby aufmachen", url: "/matchmaking" },
+          { name: "Spiel anbieten", url: "/matchmaking" },
           { name: "Livescore", url: "/spiele" },
           { name: "Meine Spiele", url: "/app" },
         ],

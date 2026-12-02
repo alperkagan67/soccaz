@@ -171,11 +171,11 @@ describe("Stilregel /app (AC-30): höchstens eine Hauptaktion, kein Guthaben, Te
     expect((page.match(/<PageHeader\b/g) ?? []).length).toBe(1);
     expect(page).toMatch(/action=\{stand\.action\}/);
   });
-  it("kein Guthaben, keine Schnellzugriff-Kachel „Lobby aufmachen“ mehr (die Spielarten stehen in GameModes)", () => {
+  it("kein Guthaben, keine Schnellzugriff-Kachel „Spiel anbieten“ mehr (die Spielarten stehen in GameModes)", () => {
     expect(page).not.toMatch(/Guthaben|Aufladen/);
     const nav = /<nav aria-label="Schnellzugriff"[\s\S]*?<\/nav>/.exec(page)?.[0] ?? "";
     expect(nav).not.toBe("");
-    expect(nav).not.toContain("Lobby aufmachen");
+    expect(nav).not.toContain("Spiel anbieten");
   });
   it("Dringlichkeit in der Seite: zweite Zeile stand-second mit ruhigem Knopf, Anker für die Liste der Herausforderungen", () => {
     const page = readFileSync(join(process.cwd(), "src/app/app/page.tsx"), "utf8");

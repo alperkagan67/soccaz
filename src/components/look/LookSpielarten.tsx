@@ -63,7 +63,7 @@ export function LookSpielarten({ signedIn, aus, nurTurnier = false, t }: { signe
         {!nurTurnier && (
           <>
             <Spielart testId="mode-team" bild={<IconTeam />} zeichen="2" marke="2 Teams" titel="Teamspiel" text="Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.">
-              <Link href="/matchmaking" className="lk-btn lk-btn-leise lk-btn-klein">Lobby aufmachen</Link>
+              <Link href="/matchmaking" className="lk-btn lk-btn-leise lk-btn-klein">Spiel anbieten</Link>
             </Spielart>
             <Spielart testId="mode-private" bild={<IconPrivat />} zeichen="VS" marke="Freunde" titel="Privatspiel" text="Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Du teilst die Spieler in zwei Teams ein.">
               <Link href={signedIn ? "/app/privatspiel/neu" : "/anmelden?next=/app/privatspiel/neu"} className="lk-btn lk-btn-leise lk-btn-klein">Privatspiel anlegen</Link>
