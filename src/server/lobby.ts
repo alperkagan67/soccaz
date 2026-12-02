@@ -14,6 +14,7 @@ import { teamName, userName } from "./names";
 import { einspringerGrenzenOk, meldeTeamVollstaendig, teamZeileSperrenOhneWarten } from "./team-pflicht";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { istAltPrivatspiel } from "./privategame";
 import { DomainError, MAX_TEAM_MEMBERS } from "./teams";
 import type { Tx } from "./tx";
 import { createBookingJob, withdrawBookingJob } from "./booking";
@@ -340,7 +341,7 @@ export async function finalConfirm(userId: string, matchId: string) {
     if (!(await teamComplete(tx, matchId, admin.teamId))) {
       throw new DomainError(card ? `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit und bezahlt.`);
     }
-    const both = match.kind === "private" && (await isAdminOf(tx, userId, match.homeTeamId)) && (await isAdminOf(tx, userId, match.awayTeamId));
+    const both = (await istAltPrivatspiel(tx, match)) && (await isAdminOf(tx, userId, match.homeTeamId)) && (await isAdminOf(tx, userId, match.awayTeamId)); // nur Altspiele: neue Spiele bestätigt jeder Captain für sein Team
     if (both) {
       if (!(await teamComplete(tx, matchId, match.homeTeamId)) || !(await teamComplete(tx, matchId, match.awayTeamId))) throw new DomainError(`Es müssen in beiden Teams mindestens ${mindest} Spieler da sein und alle bereit und bezahlt.`);
       await tx.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date() }).where(eq(matches.id, matchId));

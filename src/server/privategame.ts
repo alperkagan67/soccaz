@@ -217,7 +217,15 @@ export async function getGameInvitePreview(token: string) {
   if (row.expiresAt.getTime() < Date.now()) return { status: "expired" as const };
   if (row.status === "cancelled") return { status: "cancelled" as const };
   const [{ players }] = await db.select({ players: count() }).from(matchParticipants).where(eq(matchParticipants.matchId, row.matchId));
-  return { status: "valid" as const, game: row, players };
+  // Neues Spiel (Team-Pflicht): das Heim-Team ist ein echtes Team und der Gegner ein Platzhalter; der Link geht an den Captain des Gegners. Altspiel: Einzelspieler per Link.
+  const [teamsDesSpiels] = await db
+    .select({ heim: teams.name, heimKind: teams.kind, heimSlug: teams.slug })
+    .from(matches)
+    .innerJoin(teams, eq(teams.id, matches.homeTeamId))
+    .where(eq(matches.id, row.matchId));
+  const [gast] = await db.select({ kind: teams.kind }).from(matches).innerJoin(teams, eq(teams.id, matches.awayTeamId)).where(eq(matches.id, row.matchId));
+  const art = teamsDesSpiels?.heimKind === "team" ? (gast?.kind === "private" ? ("gegnerOffen" as const) : ("gegnerDa" as const)) : ("alt" as const);
+  return { status: "valid" as const, game: row, players, art, heimTeam: art === "alt" ? null : (teamsDesSpiels?.heim ?? null) };
 }
 
 /** Wer den Link hat, tritt dem Spiel bei (zunächst ohne Team; der Veranstalter teilt ein oder lässt zufällig einteilen). Mehrfach ist harmlos. */
@@ -231,6 +239,8 @@ export async function joinPrivateGame(userId: string, token: string): Promise<{ 
     if (inv.expiresAt.getTime() < Date.now()) throw new DomainError("Dieser Einladungslink ist abgelaufen. Bitte frag den Veranstalter nach einem neuen.");
     const [match] = await tx.select().from(matches).where(eq(matches.id, inv.matchId)).for("update");
     if (!match || match.kind !== "private") throw new DomainError("Dieses Spiel gibt es nicht mehr.");
+    // Team-Pflicht: nur ALTSPIELE (Heim-Team ist ein Wegwerf-Team) nehmen Einzelspieler per Link auf; ein neues Spiel läuft zwischen zwei echten Teams (acceptPrivateInvite)
+    if (!(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurTeams"));
     // Der Link wurde vielleicht zurückgezogen, während wir auf die Sperre gewartet haben: nach der Sperre noch einmal prüfen
     const [stillValid] = await tx.select({ token: gameInvites.token }).from(gameInvites).where(eq(gameInvites.token, token));
     if (!stillValid) throw new DomainError("Dieser Einladungslink ist ungültig.");
@@ -253,3 +263,58 @@ export async function joinPrivateGame(userId: string, token: string): Promise<{ 
 // ---------------------------------------------------------------------------------------------
 // Mietprüfung (AC-9)
 // ---------------------------------------------------------------------------------------------
+
+/** Altspiel = angelegt vor der Team-Pflicht: das Heim-Team ist ein Wegwerf-Team (kind "private"). Nur Altspiele nehmen Einzelspieler per Link auf, teilen Spieler auf Rot und Blau ein
+ *  und lassen EINEN Veranstalter für beide Seiten bestätigen. Neue Spiele haben ein echtes Heim-Team. */
+export async function istAltPrivatspiel(exec: Pick<typeof db, "select">, match: { kind: string; homeTeamId: string }): Promise<boolean> {
+  if (match.kind !== "private") return false;
+  const [heim] = await exec.select({ kind: teams.kind }).from(teams).where(eq(teams.id, match.homeTeamId));
+  return heim?.kind === "private";
+}
+
+/**
+ * Der Captain des Gegners nimmt ein Privatspiel mit seinem vollständigen Team an (Team-Pflicht, Entscheid t2q): Der Einladungslink geht an Captains, nicht an Einzelspieler.
+ * Prüft Link (ungültig, abgelaufen, benutzt, aufgelöst: EINE Meldung, kein Orakel), Captain-Rolle, anderes Team als das Heim-Team und Vollständigkeit nach Spielformat
+ * (mindestJeTeam); setzt dann awayTeamId auf das echte Team (UPDATE), löscht das Platzhalter-Team und verbraucht alle Links des Spiels. Das Spiel ist zuerst gesperrt, die
+ * Teamzeile nur ohne Warten (Spiel vor Team, siehe teamZeileSperrenOhneWarten). Geld, Miete und Hallen-Anfrage bleiben unberührt (sie hängen am Spiel, nicht am Gegner).
+ */
+export async function acceptPrivateInvite(userId: string, token: string, teamId: string): Promise<{ matchId: string }> {
+  if (turnierOnlyOn()) await (await import("./turnier-only")).assertBereichOffen();
+  const ungueltig = () => new DomainError(translate(DEFAULT_LOCALE, "team.privat.linkUngueltig"));
+  if (!isUuid(teamId)) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.teamWaehlen"));
+  const { teamZeileSperrenOhneWarten, teamMitgliederZahl } = await import("./team-pflicht");
+  return db.transaction(async (tx) => {
+    const [inv] = await tx.select().from(gameInvites).where(eq(gameInvites.token, token));
+    if (!inv || inv.expiresAt.getTime() < Date.now()) throw ungueltig();
+    const [match] = await tx.select().from(matches).where(eq(matches.id, inv.matchId)).for("update");
+    if (!match || match.kind !== "private" || match.status !== "lobby" || match.startsAt.getTime() <= Date.now()) throw ungueltig();
+    // der Link kann zurückgezogen oder schon benutzt worden sein, während wir auf die Spielsperre gewartet haben
+    const [nochDa] = await tx.select({ token: gameInvites.token }).from(gameInvites).where(eq(gameInvites.token, token));
+    if (!nochDa) throw ungueltig();
+    const [heim] = await tx.select({ kind: teams.kind, archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, match.homeTeamId));
+    const [gast] = await tx.select({ id: teams.id, kind: teams.kind }).from(teams).where(eq(teams.id, match.awayTeamId));
+    if (!heim || heim.kind !== "team" || heim.archivedAt || !gast || gast.kind !== "private") throw ungueltig(); // Altspiel, aufgelöstes Heim-Team oder schon ein Gegner
+    if (teamId === match.homeTeamId) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.dasselbeTeam"));
+    const [captain] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
+    if (!captain) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurCaptainAnnehmen"));
+    const team = await teamZeileSperrenOhneWarten(tx, teamId);
+    if (!team || team === "besetzt") throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.teamWaehlen"));
+    const [tk] = await tx.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId));
+    if (tk?.kind !== "team") throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.teamWaehlen"));
+    const mindest = mindestJeTeam(match);
+    const ist = await teamMitgliederZahl(teamId, tx);
+    if (ist < mindest) throw new DomainError(teamZuKleinMeldung(ist, mindest));
+
+    await tx.update(matches).set({ awayTeamId: teamId }).where(eq(matches.id, match.id));
+    await tx.delete(gameInvites).where(eq(gameInvites.matchId, match.id)); // der Link ist verbraucht, es gibt nie zwei Gegner
+    await tx.delete(teams).where(eq(teams.id, gast.id)); // der Platzhalter hat seine Aufgabe erfüllt
+    await audit(userId, "private.accept", "match", match.id, { after: { teamId } }, tx);
+    await notifyUsers(
+      (await tx.select({ id: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, match.homeTeamId), eq(teamMembers.role, "admin")))).map((r) => r.id),
+      { type: "match.found", title: translate(DEFAULT_LOCALE, "team.privat.angenommen.title"), body: translate(DEFAULT_LOCALE, "team.privat.angenommen.body", { team: team.name, nummer: match.number }), url: `/lobby/${match.id}` },
+      tx,
+      userId,
+    );
+    return { matchId: match.id };
+  });
+}
