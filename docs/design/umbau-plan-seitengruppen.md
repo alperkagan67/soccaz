@@ -15,10 +15,10 @@ Grundlage: `DESIGN.md` (Richtung F „Spielerkarte“ mit den Regeln „Schritt 
 | Nr | Gruppe | Routen (`src/app/…`) | Rolle | Zustand und bekannte Funde | Aufwand (Tage) |
 |---|---|---|---|---|---|
 | G0 | Grundlage | `globals.css`, `src/components/ui/*` (`Button`, `PageShell`, `PageHeader`, `StateMessage`, `StatusBadge`, `ConfirmDialog`, `Form`, `DateTimeField`, `Assistent`), Navigation | alle | Bausteine vorhanden; Tokens der Richtung F sind laut `DESIGN.md` Entwurf; Assistent kann noch keine bedingten Schritte, Vorbelegung zwischen Schritten, „Ändern“ aus der Zusammenfassung | 4–6 |
-| G1 | Einstieg und Anmeldung | `page.tsx` (Start), `anmelden`, `willkommen`, `einladung`, `unter-16`, `offline`, `not-found`, `error` | Gast, Neuling | Erstnutzer-Test „Ich möchte mich anmelden“ ist bestanden (#486); offen u. a. Backlog 302 bis 304 | 3–4 |
+| G1 | Einstieg und Anmeldung | `page.tsx` (Start), `anmelden`, `willkommen`, `einladung`, `unter-16`, `offline`, Dateien `not-found.tsx` und `error.tsx` (keine Routen-Ordner) | Gast, Neuling | Erstnutzer-Test „Ich möchte mich anmelden“ ist bestanden (#486); offen u. a. Backlog 302 bis 304 | 3–4 |
 | G2 | Meine Spiele und Spiel suchen | `app` (Übersicht), `app/suche`, `app/privatspiel`, `suche`, `matchmaking`, `spiele`, `spiel` | Spieler, Captain | Hauptweg der Spieler; Begriffe „Lobby aufmachen“, „Offene Suchen“, „Spiel suchen“ irreführend (Backlog-Vermerk) | 5–6 |
 | G3 | Lobby | `lobby/[id]`, `lobby/offen` | Spieler, Captain | Zahlungsnahe Abläufe (Bereit, Freigabe, Zurücknehmen): nur mit `security-reviewer`; Texte und Zustände ändern, Logik nicht | 4–5 |
-| G4 | Team, Profil, Mitspieler, Ranglisten | `app/teams`, `teams`, `spieler`, `mitspieler`, `rangliste`, `app/einstellungen`, `app/benachrichtigungen`, `app/guthaben` | Spieler | Karten (`PlayerCard`, `TeamCard`), Listen als einfache Zeilen; Sichtbarkeitsmatrix für Gäste beachten | 5–7 |
+| G4 | Team, Profil, Mitspieler, Ranglisten | `app/teams`, `teams`, `spieler`, `mitspieler`, `rangliste`, `app/einstellungen`, `app/benachrichtigungen` | Spieler | Karten (`PlayerCard`, `TeamCard`), Listen als einfache Zeilen; Sichtbarkeitsmatrix für Gäste beachten. `app/guthaben` gehört nicht zum Umbau: `src/app/app/guthaben/page.tsx` ist nur noch eine Weiterleitung auf `/app` (012 M6a); Entfernen der Datei ist ein eigener kleiner Backlog-Punkt | 5–7 |
 | G5 | Turniere (Spieler, Captain, Veranstalter) | `turniere`, `turniere/[id]`, `app/turniere` | Spieler, Captain, Veranstalter | Veranstalter-Teil laut `struktur.md` nicht im Browser geprüft; „Turnier anlegen“ als Assistent (siehe dort); Wiederfinden nach der Anmeldung | 5–6 |
 | G6 | Hallen (öffentlich und Betreiber) | `hallen`, `halle`, `halle/anfragen`, `halle/kalender` | Gast, Hallenbetreiber | Du-Anrede in `/halle` im Gange; Kalender (#484); Hallenbetreiber finden den Weg nur über Fußzeile, Hallenliste, Hilfe und Kontakt (Backlog 305, 311) | 3–4 |
 | G7 | Hilfe, Rechtliches, Fußzeile, Overlay | `hilfe`, `kontakt`, `agb`, `datenschutz`, `impressum`, `hausordnung`, `overlay`, Fußzeile | alle | Texte öffentlich, kein Konto nötig; Kontaktseite zeigt noch den Variablennamen (Backlog 304); Rechtstexte werden nicht inhaltlich geändert, nur Layout | 2–3 |
@@ -26,7 +26,7 @@ Grundlage: `DESIGN.md` (Richtung F „Spielerkarte“ mit den Regeln „Schritt 
 | G9 | Zurückgestellt | `ligen`, `profitag`, Stadt-Challenge auf `rangliste`, `dev` | – | Ausgeblendet, nicht gelöscht (Backlog 59); kein Umbau | 0 |
 | G10 | Abnahme | alle Gruppen | alle | Impeccable polish und audit über alles; Gesamtstrecke je Rolle bei 390 und 1280 px | 3–4 |
 
-Summe grob **39 bis 52 Tage** (ohne G9). Die Summe liegt über der 013-Schätzung von 36 bis 48, weil G0 und Gruppe G1 getrennt gezählt sind.
+Summe grob **39 bis 52 Tage** (ohne G9). Die Summe weicht von der 013-Schätzung (36 bis 48) ab, weil G0 und G1 neu geschnitten sind; nicht neu gemessen.
 
 ## 3. Reihenfolge
 1. **G0 Grundlage** zuerst und allein (gemeinsame Dateien). Danach ist jede andere Gruppe möglich.
@@ -37,6 +37,7 @@ Summe grob **39 bis 52 Tage** (ohne G9). Die Summe liegt über der 013-Schätzun
 6. **G10 Abnahme** am Ende; zwischendurch läuft die Look-Abnahme je Gruppe wie in `docs/design/umbauplan-013.md` (Gate M2b).
 
 ## 4. Abhängigkeiten und Risiken
+- **Musterseite noch nicht auf `main`:** `feat/turnier-assistent-look` ist nicht gemergt; G4 bis G8 warten darauf.
 - **Look-Abnahme vor der Breite:** Erst wenn der Nutzer den Look an Start und Lobby abgenommen hat (Gate M2b), geht der Umbau in die Breite (G4 bis G8).
 - **Geldpfade:** G3 und der Bezahlteil von G5 fassen Zahlungs-Oberflächen an; jeder PR dort mit `security-reviewer` und zwei grünen CI-Läufen.
 - **Migrationen:** Der Umbau ist laut Plan reine Oberfläche; kommt eine Migration dazu, läuft sie in der Warteschlange und nie parallel.
