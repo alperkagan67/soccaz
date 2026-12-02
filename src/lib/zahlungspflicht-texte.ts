@@ -16,8 +16,8 @@ export const mitZahlungspflicht = (aktion: string, variante: ZahlungspflichtVari
 import { ZAHLUNGEN_AUS_HINWEIS } from "./zahlungen-aus";
 
 export const ZP = {
-  /** Gratis-Turnier (Zahlungen AUS, Entscheid t2q 2026-11-24): Hinweis im Formular und auf der Turnierseite. Keine Zahlung über Soccaz; eine Teilnahmegebühr (falls es sie gibt) regelt der Veranstalter außerhalb. ENTWURF. */
-  tournamentFreeNote: `Das Turnier ist auf Soccaz kostenlos. ${ZAHLUNGEN_AUS_HINWEIS}`, // EINE Quelle für den Hinweissatz: src/lib/zahlungen-aus.ts
+  /** Gratis-Turnier (Zahlungen AUS, Entscheid t2q 2026-11-24): Hinweis im Formular und auf der Turnierseite. Keine Zahlung über Socaz; eine Teilnahmegebühr (falls es sie gibt) regelt der Veranstalter außerhalb. ENTWURF. */
+  tournamentFreeNote: `Das Turnier ist auf Socaz kostenlos. ${ZAHLUNGEN_AUS_HINWEIS}`, // EINE Quelle für den Hinweissatz: src/lib/zahlungen-aus.ts
   /** Ablauf eines kostenlosen Turniers (Turnierseite, Anmeldung und Vorbereitung). */
   tournamentFreeSteps: [
     "Teams melden sich über den Einladungslink an: Der Captain wählt sein Team.",
