@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { devLogin, onboard, run, closeContexts } from "./helpers";
-import { clickWhenReady } from "./flows";
+import { clickReady, clickWhenReady } from "./flows";
 import { query } from "./helpers-db";
 import { seedFreeTournament, seedOrganizer, seedTeam } from "./turnier-tag-helpers";
 
@@ -83,14 +83,26 @@ test("Teamlink eines angemeldeten Teams: nach dem Beitritt direkt in den Turnier
   await expect(p.getByTestId("kader-angebot")).toHaveCount(0); // schon im Kader
 });
 
-test("unter 16: Konto wird gelöscht", async ({ page }) => {
+test("unter 16: Weiter bleibt im Schritt Alter mit klarem Text, das Konto besteht (die Löschung am Server deckt die Integration player-onboarding-action)", async ({ page }) => {
   const year = new Date().getFullYear() - 12;
   await devLogin(page, `kid-${run}@test.local`, "Kind");
-  await onboard(page, `${year}-06-01`);
-  await expect(page).toHaveURL(/\/unter-16/);
-  // Anmeldung danach: Konto existiert nicht mehr, Onboarding beginnt von vorn
-  await devLogin(page, `kid-${run}@test.local`, "Kind");
-  await expect(page).toHaveURL(/\/willkommen/);
+  await page.waitForURL(/\/willkommen/, { timeout: 90_000 });
+  const form = page.getByTestId("assistent");
+  const weiter = page.getByTestId("assistent-weiter");
+  await expect(weiter).toBeEnabled({ timeout: 60_000 });
+  await form.getByLabel(/^Stadt/).selectOption("Gelsenkirchen");
+  await clickReady(weiter);
+  await form.getByLabel(/^Position/).selectOption("Angriff");
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "3");
+  await form.getByLabel("Geburtsdatum").fill(`${year}-06-01`);
+  await expect(page.getByTestId("unter-16-hinweis")).toBeVisible(); // Hinweis schon VOR dem Weiter
+  await clickReady(weiter);
+  // der Stopp im Schritt Alter: kein Sprung weiter, klarer Text, kein Löschen
+  await expect(form).toHaveAttribute("data-schritt", "3");
+  await expect(page.getByTestId("error-birthDate")).toContainText("Socaz ist ab 16");
+  expect(page.url()).not.toContain("unter-16");
+  expect((await query("select 1 from users where email = $1", [`kid-${run}@test.local`])).length).toBe(1);
 });
 
 test("ohne Login keine geschützten Seiten", async ({ page }) => {
