@@ -169,6 +169,14 @@
   --radius-card: var(--radius);
 }
 
+/* Handy (unter sm): Die feste untere Navigation (BottomNav, ca. 57 px, der Mittelknopf ragt 16 px darüber) darf nie ein Ziel verdecken, zu dem der Browser scrollt
+   (Fokus per Tab oder Enter, Anker, scrollIntoView, Klick-Werkzeuge). scroll-padding gilt für alle Seiten, auch für die ohne Footer-Abstand. Test: tests/e2e/anmelden-handy.spec.ts */
+@media (max-width: 639.98px) {
+  html {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 body {
   background: var(--bg);
   color: var(--ink);
