@@ -80,6 +80,14 @@ describe("Paket 5a: Anpassungen für die dunkle Haut (look.css)", () => {
     expect(zeilen.length).toBeGreaterThan(5);
     for (const z of zeilen) expect(z.startsWith(".look") || z.startsWith("@layer utilities { .look"), z).toBe(true);
   });
+  it("Nachtrag: Melden-Knopf 44 px, Kaderzeile bricht um statt zu kürzen", () => {
+    for (const t of ["button.text-xs.underline { min-height: 2.75rem;", '[data-testid="player-row-name"] { white-space: normal;', '[data-testid="member"] > div:first-child { flex-wrap: wrap;']) expect(teil, t).toContain(t);
+  });
+  it("Live-Punkt auf der Spielseite: nur bei laufendem Spiel „Live“, sonst „Verbunden“ (Bestandsfehler: stand auch bei beendeten Spielen)", () => {
+    const s = lesen("src/app/spiele/[id]/page.tsx");
+    expect(s).toContain('verbundenText={phase === "live" ? undefined : "● Verbunden"}');
+    expect(s).not.toContain('phase === "upcoming" || phase === "cancelled" ? "● Verbunden"');
+  });
   it("Chips, Captain-Pille, Tippflächen, Suchfeld und Titel der Team-Karte sind abgedeckt", () => {
     for (const t of ['[data-tier="kreide"]', '[data-testid="form"] > span', 'span.text-sm.text-muted:not([data-testid])', "@layer utilities { .look .btn { min-height: 2.75rem !important;", 'form[role="search"] .field', '[data-testid="team-card-name"]']) expect(teil, t).toContain(t);
   });

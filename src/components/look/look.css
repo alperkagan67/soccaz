@@ -496,3 +496,7 @@ body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-pr
 .look form[role="search"] .field { flex: 1 1 100% !important; min-width: 0; }
 /* Titel der Team-Karte darf umbrechen statt abgeschnitten zu werden */
 .look [data-testid="team-card-name"] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Nachtrag 5a-1 (Erstnutzer): kleine Textknöpfe (Melden) mit 44 px Tippfläche; Namen in der Kaderzeile umbrechen statt zu kürzen, die Zeile darf umbrechen */
+.look button.text-xs.underline { min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.5rem; }
+.look [data-testid="player-row-name"] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.look [data-testid="member"] > div:first-child { flex-wrap: wrap; row-gap: 0.5rem; }

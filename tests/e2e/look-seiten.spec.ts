@@ -164,6 +164,8 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     };
     await page.goto(spiel!.path);
     await pruefen("spiel-gespielt");
+    // beendetes Spiel: der Verbindungspunkt sagt nicht „Live“
+    await expect(page.getByTitle("Live verbunden"), "bei beendetem Spiel steht Verbunden, nicht Live").toHaveText("● Verbunden", { timeout: 30_000 });
     // von der Spielseite zur Teamseite (Ergebnisse, Form, Kader, Statistik des Seeds)
     const team = await page.locator("a[href^='/teams/']").first().getAttribute("href");
     expect(team, "das Team ist auf der Spielseite verlinkt").toBeTruthy();
@@ -192,6 +194,11 @@ test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Komme
   if ((await kreide.count()) > 0) {
     const farbe = await kreide.first().evaluate((el) => getComputedStyle(el).backgroundColor);
     expect(helligkeit(farbe) ?? 999, "Kreide-Chip in der dunklen Haut (nicht hellgrau)").toBeLessThan(DUNKEL + 120);
+  }
+  const namen = await page.getByTestId("player-row-name").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent ?? "").trim()));
+  expect(namen, "Namen in der Kaderzeile werden nicht gekürzt").toEqual([]);
+  for (const melden of await page.getByRole("button", { name: "Melden", exact: true }).all()) {
+    expect((await melden.boundingBox())?.height ?? 0, "Melden: Tippfläche mindestens 44 px").toBeGreaterThanOrEqual(43.5);
   }
   const form = page.getByTestId("form");
   if ((await form.count()) > 0) expect((await form.first().locator("span").first().boundingBox())?.width ?? 0, "Form-Chips groß genug").toBeGreaterThanOrEqual(27);
