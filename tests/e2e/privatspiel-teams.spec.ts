@@ -107,10 +107,16 @@ test("Ohne Team, zweiter Weg: Einladungslink eines Teams einfügen führt ins Te
   await x.goto("/app/privatspiel/neu");
   const feld = x.getByTestId("einladungslink-einfuegen");
   await feld.getByLabel("Einladungslink eines Teams einfügen").fill("das ist kein link");
-  await clickReady(feld.getByRole("button", { name: "Link prüfen und Team beitreten" }));
+  await clickReady(feld.getByRole("button", { name: "Link prüfen" }));
   await expect(feld.getByRole("alert")).toBeVisible();
   await feld.getByLabel("Einladungslink eines Teams einfügen").fill(`${new URL(x.url()).origin}/einladung/${token}`);
-  await clickReady(feld.getByRole("button", { name: "Link prüfen und Team beitreten" }));
-  await expect(x).toHaveURL((u) => u.pathname === `/teams/${t.slug}` && u.search === "?beigetreten=1", { timeout: 60_000 });
+  await clickReady(feld.getByRole("button", { name: "Link prüfen" }));
+  // erst Bestätigung mit Teamname, kein sofortiger Beitritt
+  await expect(x.getByTestId("einladungslink-team")).toContainText(teamName);
+  expect((await query("select 1 from team_members where team_id = $1 and user_id = (select id from users where email = $2)", [t.id, `ptF-${run}@test.local`])).length).toBe(0);
+  await clickReady(x.getByRole("button", { name: "Beitreten", exact: true }));
+  await expect(x).toHaveURL((u) => u.pathname === `/teams/${t.slug}` && u.searchParams.get("beigetreten") === "1" && u.searchParams.get("zurueck") === "privatspiel", { timeout: 60_000 });
   await expect(x.getByTestId("team-beigetreten")).toBeVisible();
+  await expect(x.getByTestId("team-spiele-captain")).toContainText("legt der Captain an");
+  await expect(x.getByTestId("team-rueckweg")).toHaveAttribute("href", "/app/privatspiel/neu");
 });

@@ -44,7 +44,7 @@ export default async function GameInvitePage({ params }: PageProps<"/spiel/[toke
           <div className="card space-y-2 text-left" data-testid="gegner-kein-team">
             <p className="text-sm">Ein Spiel nimmt der Captain eines Teams an. Du hast noch kein Team, bei dem du Captain bist. Zwei Wege:</p>
             <Link href={`/app/teams/neu?next=${encodeURIComponent(`/spiel/${token}`)}`} className="btn btn-primary w-full">Eigenes Team gründen (du wirst Captain)</Link>
-            <EinladungslinkFeld />
+            <EinladungslinkFeld zurueck={`spiel.${token}`} />
           </div>
         ) : (
           <GegnerAnnehmen token={token} teams={meine.map((t) => ({ id: t.id, name: t.name }))} hinweis={`Dein Team braucht mindestens ${mindest} Mitglieder. Danach können sich eure Spieler in der Lobby eintragen.`} />

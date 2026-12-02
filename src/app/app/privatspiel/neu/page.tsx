@@ -27,7 +27,7 @@ export default async function NewPrivateGamePage() {
         <div className="card space-y-3" data-testid="privatspiel-kein-team">
           <p className="text-sm">Ein Privatspiel legt der Captain eines Teams an. Du hast noch kein Team, bei dem du Captain bist. Zwei Wege:</p>
           <Link href="/app/teams/neu?next=%2Fapp%2Fprivatspiel%2Fneu" className="btn btn-primary w-full">Eigenes Team gründen (du wirst Captain)</Link>
-          <EinladungslinkFeld />
+          <EinladungslinkFeld zurueck="privatspiel" />
           <p className="text-sm text-muted">Spielst du schon in einem Team, legt dessen Captain das Spiel an; du trägst dich danach in der Lobby ein.</p>
         </div>
       ) : (
