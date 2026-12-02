@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ABSICHT_LAUFZEIT_S, absichtGueltig, absichtWert, tokenAusText } from "@/lib/einladung-absicht";
+import { ABSICHT_LAUFZEIT_S, ABSICHT_PFAD, absichtGueltig, absichtWert, tokenAusText } from "@/lib/einladung-absicht";
 
 // Absichts-Cookie für den Einladungslink: Parser, Signatur, Ablauf, Manipulation. Reine Funktionen, Zeit und Schlüssel von außen.
 const TOKEN = "AbCdEfGhIjKlMnOpQrStUv"; // 22 Zeichen base64url wie createInvite
@@ -29,6 +29,9 @@ describe("tokenAusText", () => {
 });
 
 describe("Absichts-Cookie", () => {
+  it("Pfad \"/\": die Server-Aktion des Willkommens (POST /willkommen) rendert die Weiterleitung auf die Einladung und braucht das Cookie dort (Befund Erstnutzer 4c)", () => {
+    expect(ABSICHT_PFAD).toBe("/");
+  });
   it("passender Wert ist für genau diesen Token gültig", () => {
     const wert = absichtWert(TOKEN, JETZT, KEY)!;
     expect(wert.split(".")).toHaveLength(3);

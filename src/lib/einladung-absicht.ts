@@ -6,8 +6,12 @@ import { createHmac, timingSafeEqual } from "node:crypto";
 
 export const ABSICHT_COOKIE = "socaz_einladung";
 export const ABSICHT_LAUFZEIT_S = 30 * 60;
-/** Das Cookie wird nur an diese Pfade gesendet (die Einladungsseite und ihre Server-Aktionen), nicht an die ganze Anwendung. */
-export const ABSICHT_PFAD = "/einladung";
+/**
+ * Pfad des Cookies: "/". Ein enger Pfad ("/einladung") reicht nicht: Das Willkommen schließt mit einer Server-Aktion ab (POST /willkommen) und leitet dann auf die Einladung weiter;
+ * Next rendert das Weiterleitungsziel INNERHALB dieser POST-Anfrage, und die sendet das Cookie wegen des Pfades nicht mit, die Einladungsseite sähe keine Absicht (Befund w1, Erstnutzer 4c).
+ * Das Risiko des größeren Umfangs ist klein: das Cookie ist httpOnly, signiert, an EINEN Token gebunden, 30 Minuten gültig und wird einmal verbraucht.
+ */
+export const ABSICHT_PFAD = "/";
 /** Einladungs-Token: 16 Zufallsbytes als base64url (`createInvite`, src/server/teams.ts). */
 export const TOKEN_MUSTER = /^[A-Za-z0-9_-]{22}$/;
 const MAX_TEXT = 600;

@@ -36,7 +36,7 @@ test("Anmelden und beitreten: nach Anmeldung und Willkommen von selbst im Team, 
   await expect(page).toHaveURL(/\/anmelden\?next=/, { timeout: 30_000 });
   const cookie = (await ctx.cookies()).find((c) => c.name === "socaz_einladung");
   expect(cookie, "Absichts-Cookie gesetzt").toBeTruthy();
-  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/einladung" });
+  expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Lax", path: "/" });
   await neuAnmelden(page, `ab1-${run}@test.local`, "Spieler Auto");
   await onboard(page, "1995-05-05");
   await expect(page).toHaveURL(new RegExp(`/teams/${team.slug}\\?beigetreten=1`), { timeout: 60_000 });

@@ -71,7 +71,7 @@ describe("anmeldenMitEinladungAction (Knopf Anmelden und beitreten)", () => {
     const { token } = await einladung();
     await expect(anmeldenMitEinladungAction(token)).rejects.toThrow(`NEXT_REDIRECT:/anmelden?next=${encodeURIComponent(`/einladung/${token}`)}`);
     expect(jar.werte.get(ABSICHT_COOKIE)?.startsWith(`${token}.`)).toBe(true);
-    expect(jar.letzte).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/einladung", maxAge: 1800 });
+    expect(jar.letzte).toMatchObject({ httpOnly: true, sameSite: "lax", path: "/", maxAge: 1800 });
     expect(await einladungAbsichtVorhanden(token)).toBe(true);
   });
   it("kein Token-Format: Weiterleitung auf die Startseite, kein Cookie; ohne Schlüssel (fail closed) kein Cookie, aber der Weg zur Anmeldung bleibt", async () => {
