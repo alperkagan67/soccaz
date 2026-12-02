@@ -202,6 +202,16 @@ export default async function TeamPage({ params }: PageProps<"/teams/[slug]">) {
             <Link href={`/anmelden?next=${encodeURIComponent(`/teams/${team.slug}`)}`} className="text-accent-fg underline">Anmelden</Link>
           </p>
         )}
+        {roster.offeneMitglieder.length > 0 && (
+          // Gäste: nur Mitglieder, die ihr Profil für Gäste sichtbar gemacht haben (Name und Link, keine Position, keine Wertung; Entscheid t2q)
+          <ul className="card space-y-2" data-testid="roster-offen">
+            {roster.offeneMitglieder.map((m) => (
+              <li key={m.userId}>
+                <Link href={`/spieler/${m.userId}`} className="font-semibold hover:text-accent-fg">{m.name}</Link>
+              </li>
+            ))}
+          </ul>
+        )}
         {members.length > 0 && (
           // EIN Rahmen um die Liste, die Zeilen haben keinen eigenen (AC-30 c: keine Karte in der Karte)
           <ul className="card divide-y divide-line" data-testid="roster">

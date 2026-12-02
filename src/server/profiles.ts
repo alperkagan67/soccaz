@@ -7,6 +7,7 @@ import { playerStats, ratingHistory, teamStats, userBadges, userReliability } fr
 import { reliabilityPercent } from "@/lib/badges";
 import { ELO_MIN_GAMES_FOR_RANKING, ELO_START } from "@/lib/elo";
 import type { Role } from "@/lib/roles";
+import { gastSichtbarWhere, istGastSichtbar } from "./profil-sicht";
 
 /** Elo-Verlauf einer Person oder eines Teams: Startwert plus Wert nach jedem der letzten Spiele (älteste zuerst). */
 export async function eloSeries(kind: "user" | "team", subjectId: string, limit = 20): Promise<number[]> {
@@ -55,6 +56,8 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
   await connection();
   if (!/^[0-9a-f-]{36}$/i.test(userId)) return null;
   const [user] = await db.select().from(users).where(eq(users.id, userId));
+  // Gäste (nicht angemeldet): nur Profile, die die Person für Gäste sichtbar gemacht hat; sonst dieselbe Antwort wie bei einem unbekannten Profil (null, kein Orakel); die Seite leitet Gäste dann zur Anmeldung
+  if (!viewer && !istGastSichtbar(user)) return null;
   if (!user || user.bannedAt || !user.onboardedAt) return null;
   const isSelf = viewer?.id === user.id;
   const isAdmin = viewer?.role === "admin";
@@ -116,13 +119,15 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
   const played = stats?.matches ?? 0;
   return {
     hidden: false as const,
-    bio: user.bio,
+    gast: !viewer,
+    bio: viewer ? user.bio : null,
     form,
     eloHistory: await eloSeries("user", userId),
     winRate: played ? Math.round(((stats?.wins ?? 0) / played) * 100) : null,
     goalsPerGame: played ? Math.round(((stats?.goals ?? 0) / played) * 10) / 10 : null,
-    gamer: { nickname: user.nickname, accentColor: user.accentColor, shirtNumber: user.shirtNumber, favoriteClub: user.favoriteClub, strongFoot: user.strongFoot },
-    user: { id: user.id, name: user.name, city: user.city, position: user.position, avatarUrl: user.avatarUrl, isVerifiedPro: user.isVerifiedPro, createdAt: user.createdAt, profilePublic: user.profilePublic },
+    // Gäste bekommen nur: Name, Bild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse (so steht es in der Wahl im Willkommen); Steckbrief, Spitzname, Trikotnummer, Verein, Fuß und Position bleiben Mitgliedern vorbehalten
+    gamer: !viewer ? { nickname: null, accentColor: user.accentColor, shirtNumber: null, favoriteClub: null, strongFoot: null } : { nickname: user.nickname, accentColor: user.accentColor, shirtNumber: user.shirtNumber, favoriteClub: user.favoriteClub, strongFoot: user.strongFoot },
+    user: { id: user.id, name: user.name, city: user.city, position: viewer ? user.position : null, avatarUrl: user.avatarUrl, isVerifiedPro: user.isVerifiedPro, createdAt: user.createdAt, profilePublic: user.profilePublic, profileGuestVisible: user.profileGuestVisible, profileGuestDecidedAt: user.profileGuestDecidedAt },
     stats: stats ?? { matches: 0, wins: 0, draws: 0, losses: 0, goals: 0, yellowCards: 0, redCards: 0, mvps: 0, elo: 1000, cleanStreak: 0, winStreak: 0 },
     badges,
     teams: myTeams,
@@ -205,7 +210,7 @@ export async function listPlayers(filter: { q?: string; city?: string; page?: nu
   await connection();
   const page = Math.max(1, filter.page ?? 1);
   const list = await db
-    .select({ id: users.id, name: users.name, city: users.city, position: users.position, isVerifiedPro: users.isVerifiedPro, matches: playerStats.matches, goals: playerStats.goals, elo: playerStats.elo })
+    .select({ id: users.id, name: users.name, city: users.city, position: users.position, isVerifiedPro: users.isVerifiedPro, matches: playerStats.matches, goals: playerStats.goals, elo: playerStats.elo, gastSichtbar: users.profileGuestVisible })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
     .where(and(eq(users.profilePublic, true), isNull(users.bannedAt), sql`${users.onboardedAt} is not null`, filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
@@ -237,7 +242,14 @@ export async function getTeamRosterView(teamId: string, viewerId: string | null)
   if (!viewerId) {
     // Gäste: nur zählen, die Namen werden gar nicht erst gelesen
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(teamMembers).where(eq(teamMembers.teamId, teamId));
-    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number }[] };
+    // Mitglieder, die ihr Profil für Gäste sichtbar gemacht haben: nur Name und Kennung (für den Link), keine Position, keine Elo (Entscheid t2q)
+    const offen = await db
+      .select({ userId: users.id, name: users.name })
+      .from(teamMembers)
+      .innerJoin(users, eq(users.id, teamMembers.userId))
+      .where(and(eq(teamMembers.teamId, teamId), gastSichtbarWhere()))
+      .orderBy(teamMembers.role, teamMembers.joinedAt);
+    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number }[], offeneMitglieder: offen };
   }
   const list = await db
     .select({ userId: users.id, name: users.name, position: users.position, role: teamMembers.role, isVerifiedPro: users.isVerifiedPro, elo: sql<number>`coalesce(${playerStats.elo}, ${ELO_START})`.mapWith(Number) })
@@ -246,7 +258,7 @@ export async function getTeamRosterView(teamId: string, viewerId: string | null)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
     .where(eq(teamMembers.teamId, teamId))
     .orderBy(teamMembers.role, teamMembers.joinedAt);
-  return { count: list.length, members: list };
+  return { count: list.length, members: list, offeneMitglieder: [] as { userId: string; name: string }[] };
 }
 
 /**
@@ -362,7 +374,7 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
     .limit(30);
 
   const playerBase = db
-    .select({ id: users.id, name: users.name, city: users.city, isVerifiedPro: users.isVerifiedPro, elo: playerStats.elo, matches: playerStats.matches, goals: playerStats.goals })
+    .select({ id: users.id, name: users.name, city: users.city, isVerifiedPro: users.isVerifiedPro, elo: playerStats.elo, matches: playerStats.matches, goals: playerStats.goals, gastSichtbar: users.profileGuestVisible })
     .from(playerStats)
     .innerJoin(users, eq(users.id, playerStats.userId));
   const visible = and(eq(users.profilePublic, true), isNull(users.bannedAt), city ? eq(users.city, city) : undefined);

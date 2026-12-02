@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
 import { useFormAction } from "@/components/useFormAction";
 import { ACCENTS, FEET, type AccentKey } from "@/lib/profile-options";
@@ -10,8 +11,10 @@ const POSITIONS = ["Torwart", "Abwehr", "Mittelfeld", "Angriff", "Flexibel"];
 
 export type GamerProfile = { nickname: string | null; accentColor: string | null; shirtNumber: number | null; favoriteClub: string | null; strongFoot: string | null };
 
-export function ProfileForm({ name, city, position, profilePublic, bio, gamer }: { name: string; city: string | null; position: string | null; profilePublic: boolean; bio: string | null; gamer: GamerProfile }) {
+export function ProfileForm({ name, city, position, profilePublic, gastSichtbar, gastEntschieden, bio, gamer }: { name: string; city: string | null; position: string | null; profilePublic: boolean; gastSichtbar: boolean; gastEntschieden: boolean; bio: string | null; gamer: GamerProfile }) {
   const { state, pending, onSubmit, formAction } = useFormAction(updateProfileAction);
+  // Wahl "für Gäste sichtbar": bei Bestandskonten ohne Wahl nichts vorausgewählt; das Häkchen "mindestens 18" erscheint nur beim Einschalten (nicht gespeichert)
+  const [gast, setGast] = useState(gastEntschieden || gastSichtbar ? (gastSichtbar ? "ja" : "nein") : "");
   return (
     <form action={formAction} onSubmit={onSubmit} className="card space-y-3">
       <div>
@@ -85,6 +88,28 @@ export function ProfileForm({ name, city, position, profilePublic, bio, gamer }:
           <span className="block text-xs text-muted">Andere sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum und deine E-Mail sieht niemand.</span>
         </span>
       </label>
+      <fieldset className="space-y-2" id="gast-profil" data-testid="gast-profil">
+        <legend className="label">Auch für Gäste sichtbar?</legend>
+        <p className="text-xs text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse. Du kannst das jederzeit ändern. Das geht nur, wenn dein Profil auch für Mitglieder sichtbar ist.</p>
+        {!gastEntschieden && !gastSichtbar && <p className="text-sm font-medium" data-testid="gast-profil-frage">Möchtest du dein Profil auch für Gäste sichtbar machen?</p>}
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="radio" name="gastProfil" value="ja" checked={gast === "ja"} onChange={() => setGast("ja")} />
+          Ja, auch ohne Anmeldung sichtbar
+        </label>
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          <input type="radio" name="gastProfil" value="nein" checked={gast === "nein"} onChange={() => setGast("nein")} />
+          Nein, nur für angemeldete Mitglieder
+        </label>
+        {gast === "ja" && !gastSichtbar && (
+          <label className="flex items-start gap-2 text-sm" data-testid="gast-profil-18">
+            <input type="checkbox" name="ueber18" className="mt-1" />
+            <span>
+              Ich bin mindestens 18 Jahre alt.
+              <span className="block text-xs text-muted">Das Häkchen wird nicht gespeichert. Es ist nötig, damit dein Profil für Gäste sichtbar werden kann.</span>
+            </span>
+          </label>
+        )}
+      </fieldset>
       <SubmitButton pending={pending}>Profil speichern</SubmitButton>
       {state?.error && <FieldError message={state.error} />}
       {state?.ok && <p className="text-sm text-accent-fg" role="status">Gespeichert.</p>}

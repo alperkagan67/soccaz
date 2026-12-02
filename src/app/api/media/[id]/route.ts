@@ -1,18 +1,19 @@
-import { getMedia, removeMedia } from "@/server/media";
+import { getMedia, getMediaFuerGast, removeMedia } from "@/server/media";
 import { getCurrentUser } from "@/server/session";
 import { DomainError } from "@/server/teams";
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/media/[id]">) {
   const { id } = await ctx.params;
   const token = new URL(_request.url).searchParams.get("t"); // Einladungslink eines privaten Turniers (nur für Spielfotos)
-  // Bilder nur für Angemeldete (Entscheid t2q 2026-11-24, Backlog 243): ohne Anmeldung dieselbe Antwort wie bei einem unbekannten Bild (kein Existenz-Orakel)
+  // Bilder nur für Angemeldete (Entscheid t2q 2026-11-24, Backlog 243): ohne Anmeldung dieselbe Antwort wie bei einem unbekannten Bild (kein Existenz-Orakel). Ausnahme (Variante B): das Profilbild einer Person, die ihr Profil für Gäste sichtbar gemacht hat.
   const user = await getCurrentUser();
-  const row = user ? await getMedia(id, { id: user.id, role: user.role }, token) : null;
+  const row = user ? await getMedia(id, { id: user.id, role: user.role }, token) : await getMediaFuerGast(id);
   if (!row) return new Response("Nicht gefunden", { status: 404, headers: { "Cache-Control": "no-store" } });
   return new Response(new Uint8Array(row.data), {
     headers: {
       "Content-Type": row.mime,
-      "Cache-Control": "private, max-age=31536000, immutable", // nur im Browser des Angemeldeten, nie in gemeinsamen Caches (CDN); jedes Bild hat eine eigene ID, Änderungen bekommen eine neue
+      // nur im Browser, nie in gemeinsamen Caches (CDN); jedes Bild hat eine eigene ID, Änderungen bekommen eine neue. Für Gäste kurz (die Person kann die Gäste-Sichtbarkeit jederzeit ausschalten)
+      "Cache-Control": user ? "private, max-age=31536000, immutable" : "private, max-age=300",
       Vary: "Cookie",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "default-src 'none'; sandbox",

@@ -9,6 +9,7 @@ import { comments, media, venueReviews } from "@/db/schema-content";
 import { mvpVotes, playerStats, userBadges, userReliability } from "@/db/schema-community";
 import { CITIES } from "@/lib/validation";
 import { ACCENTS, FEET } from "@/lib/profile-options";
+import { entscheideGastProfil, gastWahlAus } from "@/lib/profil-gast";
 import { audit } from "./audit";
 import { walletBalance } from "./ledger";
 import { DomainError } from "./teams";
@@ -29,7 +30,7 @@ const cleanLine = (v: string | undefined, max: number, label: string) => {
   return t || null;
 };
 
-export type ProfileInput = { name: string; city: string; position: string; profilePublic: boolean; bio?: string; nickname?: string; accentColor?: string; shirtNumber?: string | number | null; favoriteClub?: string; strongFoot?: string };
+export type ProfileInput = { name: string; city: string; position: string; profilePublic: boolean; /** Wahl "Profil für Gäste sichtbar": "ja", "nein" oder leer (keine Änderung, bei Bestandskonten weiter ohne Wahl). */ gastProfil?: string; /** Selbstauskunft "ich bin mindestens 18" (Kästchen, wird NICHT gespeichert); Pflicht beim Einschalten der Gäste-Sichtbarkeit. */ ueber18?: boolean; bio?: string; nickname?: string; accentColor?: string; shirtNumber?: string | number | null; favoriteClub?: string; strongFoot?: string };
 
 export async function updateProfile(userId: string, input: ProfileInput) {
   const bio = cleanBio(input.bio);
@@ -43,8 +44,34 @@ export async function updateProfile(userId: string, input: ProfileInput) {
   if (name.length < 2 || name.length > 60) throw new DomainError("Der Name braucht 2 bis 60 Zeichen.");
   if (!(CITIES as readonly string[]).includes(input.city)) throw new DomainError("Bitte wähle eine Stadt.");
   if (!POSITIONS.includes(input.position)) throw new DomainError("Bitte wähle eine Position.");
-  await db.update(users).set({ name, city: input.city, position: input.position, profilePublic: input.profilePublic, bio, nickname, accentColor, shirtNumber: rawNumber, favoriteClub, strongFoot }).where(eq(users.id, userId));
-  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic } });
+  // Profil für Gäste (Entscheid t2q, Variante B): eigene Wahl, nur zusammen mit "für Mitglieder sichtbar"; Einschalten nur mit der Selbstauskunft "mindestens 18" (nicht gespeichert, kein Alter in der Datenbank)
+  const [vorher] = await db.select({ gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt }).from(users).where(eq(users.id, userId));
+  const e = entscheideGastProfil({ vorherGast: vorher?.gast ?? false, vorherEntschieden: Boolean(vorher?.entschieden), wahl: gastWahlAus(input.gastProfil), profilePublic: input.profilePublic, ueber18: input.ueber18 === true });
+  if ("fehler" in e) throw new DomainError(e.fehler);
+  const gastSichtbar = e.gast;
+  const entschieden = e.entschieden ?? undefined; // erste ausdrückliche Wahl: der Hinweis "Profil für Gäste sichtbar machen?" verschwindet
+  await db
+    .update(users)
+    .set({ name, city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar, ...(entschieden ? { profileGuestDecidedAt: entschieden } : {}), bio, nickname, accentColor, shirtNumber: rawNumber, favoriteClub, strongFoot })
+    .where(eq(users.id, userId));
+  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar } });
+}
+
+/**
+ * Nur die Wahl "Profil für Gäste sichtbar" ändern (Hinweis auf dem eigenen Profil, ohne die übrigen Profilfelder). Dieselben Regeln wie in den Einstellungen (entscheideGastProfil):
+ * Einschalten nur mit der Selbstauskunft "mindestens 18" (nicht gespeichert) und nur bei Mitglieder-Sichtbarkeit; die erste Wahl setzt den Zeitpunkt.
+ */
+export async function setzeGastProfil(userId: string, wahlText: string, ueber18: boolean) {
+  await db.transaction(async (tx) => {
+    const [u] = await tx.select({ pub: users.profilePublic, gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt }).from(users).where(eq(users.id, userId)).for("update");
+    if (!u) throw new DomainError("Dieses Konto gibt es nicht mehr.");
+    const wahl = gastWahlAus(wahlText);
+    if (wahl === null) throw new DomainError("Bitte wähle Ja oder Nein.");
+    const e = entscheideGastProfil({ vorherGast: u.gast, vorherEntschieden: Boolean(u.entschieden), wahl, profilePublic: u.pub, ueber18 });
+    if ("fehler" in e) throw new DomainError(e.fehler);
+    await tx.update(users).set({ profileGuestVisible: e.gast, ...(e.entschieden ? { profileGuestDecidedAt: e.entschieden } : {}) }).where(eq(users.id, userId));
+    await audit(userId, "profile.update", "user", userId, { after: { profileGuestVisible: e.gast } }, tx);
+  });
 }
 
 /** Alle Daten, die zu dieser Person gespeichert sind (Auskunft und Datenübertragbarkeit nach DSGVO). */
@@ -105,7 +132,7 @@ export async function exportCardData(userId: string) {
 
 export async function exportMyData(userId: string) {
   const [user] = await db
-    .select({ id: users.id, email: users.email, name: users.name, bio: users.bio, city: users.city, position: users.position, profilePublic: users.profilePublic, locale: users.locale, createdAt: users.createdAt, onboardedAt: users.onboardedAt, termsAcceptedAt: users.termsAcceptedAt, appleId: users.appleId })
+    .select({ id: users.id, email: users.email, name: users.name, bio: users.bio, city: users.city, position: users.position, profilePublic: users.profilePublic, profileGuestVisible: users.profileGuestVisible, profileGuestDecidedAt: users.profileGuestDecidedAt, locale: users.locale, createdAt: users.createdAt, onboardedAt: users.onboardedAt, termsAcceptedAt: users.termsAcceptedAt, appleId: users.appleId })
     .from(users)
     .where(eq(users.id, userId));
   const [memberships, participations, myComments, stats, badges, reliability, ledger, myPayments, myReceipts, myNotifications, votes, myReviews] = await Promise.all([
@@ -294,6 +321,7 @@ export async function deleteAccount(userId: string) {
         position: null,
         isVerifiedPro: false,
         profilePublic: false,
+        profileGuestVisible: false,
         bannedAt: new Date(),
       })
       .where(eq(users.id, userId));

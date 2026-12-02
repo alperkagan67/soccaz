@@ -1,0 +1,67 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+import { personRef } from "@/lib/lobby-namen";
+
+// Profil für Gäste sichtbar (Variante B): Anzeige-Regeln ohne Datenbank. Datenbank-Fälle: tests/integration/profil-gaeste.test.ts.
+vi.mock("@/server/account-actions", () => ({ updateProfileAction: async () => ({}), deleteAccountAction: async () => ({}) }));
+const { ProfileForm } = await import("@/app/app/einstellungen/ProfileForm");
+
+describe("personRef: Name für Gäste nur bei gast-sichtbarer Person", () => {
+  it("Gast: Initialen ohne Link; mit Flag Name und Link; Mitglied immer Name; Lobby/Spiel (ohne Flag) unverändert", () => {
+    expect(personRef("guest" as never, "u1", "Alex Müller", 0)).toEqual({ key: "p0", label: "AM", href: null });
+    expect(personRef("guest" as never, "u1", "Alex Müller", 0, false).href).toBeNull();
+    expect(personRef("guest" as never, "u1", "Alex Müller", 0, true)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
+    expect(personRef("member", "u1", "Alex Müller", 0)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
+  });
+});
+
+const form = (props: Partial<Parameters<typeof ProfileForm>[0]> = {}) =>
+  renderToStaticMarkup(createElement(ProfileForm, { name: "A B", city: "Essen", position: "Angriff", profilePublic: true, gastSichtbar: false, gastEntschieden: false, bio: null, gamer: { nickname: null, accentColor: null, shirtNumber: null, favoriteClub: null, strongFoot: null }, ...props }));
+
+describe("Einstellungen: Wahl 'auch für Gäste sichtbar'", () => {
+  it("Bestandskonto ohne Wahl: Frage sichtbar, nichts vorausgewählt, noch kein 18+-Häkchen", () => {
+    const m = form();
+    expect(m).toContain('data-testid="gast-profil-frage"');
+    expect(m).toContain("Möchtest du dein Profil auch für Gäste sichtbar machen?");
+    expect(m).not.toMatch(/name="gastProfil" checked="" value="ja"/);
+    expect(m).not.toMatch(/name="gastProfil" checked="" value="nein"/);
+    expect(m).not.toContain('name="ueber18"');
+    expect(m).toContain("Gäste sind Besucher ohne Anmeldung");
+  });
+  it("mit Wahl: die gespeicherte Wahl ist vorausgewählt, keine Frage mehr", () => {
+    expect(form({ gastEntschieden: true, gastSichtbar: false })).toMatch(/checked="" value="nein"/);
+    const an = form({ gastEntschieden: true, gastSichtbar: true });
+    expect(an).toMatch(/checked="" value="ja"/);
+    expect(an).not.toContain("gast-profil-frage");
+    expect(an).not.toContain('name="ueber18"'); // schon eingeschaltet: keine erneute Auskunft nötig
+  });
+  it("das Kästchen 'Öffentliches Profil' bleibt (Bestand), die Wahl für Gäste ist eine zweite, getrennte", () => {
+    expect(form()).toContain('name="profilePublic"');
+    expect(form()).toContain('name="gastProfil"');
+  });
+});
+
+describe("Profilseite: Gast-Pfad (Quelltext)", () => {
+  const src = readFileSync("src/app/spieler/[id]/page.tsx", "utf8");
+  it("Gäste: Umleitung nur ohne gast-sichtbares Profil; Kommentare und kommende Spiele nur für Angemeldete; Ort der Spiele für Gäste leer", () => {
+    expect(src).toContain("if (!viewer && !p) redirect(");
+    expect(src).toContain("{!gast && <Comments ");
+    expect(src).toMatch(/gast \? \{ \.\.\.vollstaendig, upcoming: \[\], past: vollstaendig\.past\.map\(\(m\) => \(\{ \.\.\.m, venue: null \}\)\) \}/);
+    expect(src).toMatch(/\{!gast && \(\s*<section className="space-y-2" aria-label="Kommende Spiele">/);
+  });
+  it("Head: Suchmaschinen nur mit dem Schalter UND gast-sichtbarem Profil, sonst noindex", () => {
+    expect(src).toContain("profilIndexierungAn()");
+    expect(src).toMatch(/indexierbar \? \{ index: true, follow: true \} : nein/);
+    expect(src).toContain("p.user.profileGuestVisible && p.user.profilePublic");
+  });
+});
+
+describe("Medien-Route: Gäste", () => {
+  const route = readFileSync("src/app/api/media/[id]/route.ts", "utf8");
+  it("ohne Anmeldung nur getMediaFuerGast (Profilbild gast-sichtbarer Person), Cache kurz", () => {
+    expect(route).toContain("await getMediaFuerGast(id)");
+    expect(route).toContain('user ? "private, max-age=31536000, immutable" : "private, max-age=300"');
+  });
+});
