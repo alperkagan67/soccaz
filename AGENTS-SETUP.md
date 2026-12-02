@@ -188,6 +188,7 @@ Den Intake startet der Nutzer in der Orchestrator-Session mit `/grill-me`. Der S
 
 - Deny-Regeln in `.claude/settings.json` und der PreToolUse-Hook `.claude/hooks/guard.mjs` blockieren u. a. Force-Push, Push auf `main`, `git reset --hard`, `git clean -f` und rekursives Löschen.
 - Amend + Force-Push, auch `--force-with-lease`, ist für Claude gesperrt und braucht eine bewusste Handlung des Nutzers im eigenen Terminal. Darum Korrekturen als zusätzlicher Commit statt Amend.
+- Warten: nie mit `sleep` über 30 s im Vordergrund (Hook `.claude/hooks/sleep.mjs`, Tests `node --test .claude/hooks/sleep.test.mjs`). Auf CI und Hintergrundläufe im Hintergrund warten (`run_in_background`) oder im nächsten Herzschlag prüfen; Warteschleifen mit kurzen sleeps (höchstens 30 s je sleep) bleiben erlaubt, die Obergrenze setzt der Aufrufer.
 - Der Guard ist nur eine Schicht. Die eigentliche Absicherung trägt die Branch Protection auf `main` (PR-Pflicht, CI-Pflicht, kein Force-Push): Anleitung in docs/loop/BRANCH-PROTECTION.md; der Nutzer klickt sie selbst.
 
 ## 4. Anhang: Gelernt heute

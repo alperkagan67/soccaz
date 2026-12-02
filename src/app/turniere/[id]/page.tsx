@@ -227,7 +227,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             tournamentId={t.id}
             stages={data.stages}
             manage={manage}
-            info={<BoardInfo blocks={data.schedule?.blocks ?? null} slotMinutes={data.schedule?.slotMinutes ?? 0} gapMinutes={data.schedule?.gapMinutes ?? 0} winner={data.winner} />}
+            spielQuery={tokenQuery}
+            info={<BoardInfo blocks={data.schedule?.blocks ?? null} slotMinutes={data.schedule?.slotMinutes ?? 0} gapMinutes={data.schedule?.gapMinutes ?? 0} winner={data.winner} spielQuery={tokenQuery} />}
           />
           {data.schedule && (
             <div className="card space-y-2 text-sm" data-testid="schedule">

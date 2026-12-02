@@ -36,7 +36,7 @@ type Stage = { stage: string; matches: Match[] };
  * Turnier-Bracket als Baum: Links die erste Runde, rechts das Finale. Die Größe passt sich der Teamzahl an (Freilose stehen
  * schon in der zweiten Runde). Jeder Kasten führt zum Spiel, wo die Captains das Ergebnis melden und bestätigen.
  */
-export function BracketView({ tournamentId, stages, manage, info }: { tournamentId: string; stages: Stage[]; manage: boolean; info?: ReactNode }) {
+export function BracketView({ tournamentId, stages, manage, info, spielQuery = "" }: { tournamentId: string; stages: Stage[]; manage: boolean; info?: ReactNode; spielQuery?: string }) {
   const rounds = stages
     .filter((s) => s.stage.startsWith("ko:"))
     .map((s) => ({ ...s, n: Number(s.stage.slice(3)) }))
@@ -93,7 +93,7 @@ export function BracketView({ tournamentId, stages, manage, info }: { tournament
                   )}
                   {m.matchId && !done && (
                     <p className="border-t border-line px-3 py-1 text-center text-xs">
-                      <Link href={`/spiele/${m.matchId}`} className="text-accent-fg underline">Zum Spiel</Link>
+                      <Link href={`/spiele/${m.matchId}${spielQuery}`} className="text-accent-fg underline">Zum Spiel</Link>
                     </p>
                   )}
                   {manage && m.eigenspiel && m.teamA && m.teamB && (m.pendingShootout || !done) && (
