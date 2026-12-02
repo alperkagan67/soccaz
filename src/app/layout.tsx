@@ -7,6 +7,7 @@ import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
 import { InstallHintMitStand } from "@/components/InstallHintMitStand";
+import { LadenStil } from "@/components/LadenStil";
 import { StagingBanner } from "@/components/StagingBanner";
 import { PwaRegister } from "@/components/PwaRegister";
 import { HtmlLang } from "@/components/HtmlLang";
@@ -60,12 +61,15 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="de" className={`${outfit.variable} ${jakarta.variable}`}>
       <body className="min-h-dvh">
         <Suspense fallback={null}>
+          <LadenStil />
+        </Suspense>
+        <Suspense fallback={null}>
           <StagingBanner />
         </Suspense>
         <Suspense fallback={<div className="h-14" />}>
           <Header />
         </Suspense>
-        <Suspense fallback={<p className="mx-auto max-w-3xl p-6 text-muted">Lädt…</p>}>
+        <Suspense fallback={<p data-laedt className="mx-auto max-w-3xl p-6 text-muted">Lädt…</p>}>
           <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-6 pt-4 sm:px-6">
             <Suspense fallback={null}>
               <InstallHintMitStand />
