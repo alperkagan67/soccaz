@@ -36,7 +36,7 @@ async function bild(page: Page, name: string, breite: number) {
   await page.setViewportSize({ width: breite, height: 900 }); // erst die Breite setzen, dann die Höhe des Inhalts bei dieser Breite messen
   await page.waitForTimeout(300);
   const hoehe = await page.evaluate(() => document.documentElement.scrollHeight);
-  await page.setViewportSize({ width: breite, height: Math.min(Math.max(hoehe, 800), 4000) });
+  await page.setViewportSize({ width: breite, height: Math.min(Math.max(hoehe, 800), 7000) });
   await page.waitForTimeout(300);
   await page.screenshot({ path: `${BILDER}/${name}-${breite}.png` });
 }
@@ -84,12 +84,15 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     // Handy: die letzte Zeile der Fußzeile liegt nach dem Scrollen ganz unten NICHT hinter der festen unteren Navigation
     if (breite < 640) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      const verdeckt = await page.locator(".lk-fuss-link").last().evaluate((el) => {
-        const r = el.getBoundingClientRect();
-        const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-        return !(oben && (oben === el || el.contains(oben)));
-      });
-      expect(verdeckt, "letzter Fußzeilenlink nicht von der unteren Navigation verdeckt").toBe(false);
+      // der letzte Eintrag der Seite ist die Sprachwahl, davor der letzte Link: beide müssen frei erreichbar sein
+      for (const ziel of [".lk-fuss-sprache button", ".lk-fuss-link"]) {
+        const verdeckt = await page.locator(ziel).last().evaluate((el) => {
+          const r = el.getBoundingClientRect();
+          const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !(oben && (oben === el || el.contains(oben)));
+        });
+        expect(verdeckt, ziel + ": nicht von der unteren Navigation verdeckt").toBe(false);
+      }
       await page.evaluate(() => window.scrollTo(0, 0));
     }
     // Tastatur: Tab erreicht die Hauptaktion, der Fokusring ist sichtbar (3 px)
