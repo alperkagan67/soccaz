@@ -72,17 +72,20 @@ test("Ohne Look-Hülle bleibt eine Seite bei heller Systemeinstellung hell (nur 
   expect(await hintergrund(page, "body"), "body bleibt hell").not.toBe(DUNKEL_BG);
 });
 
-test("Vorschau: Spieler ohne Adminrecht bekommt 404, auch bei eingeschaltetem Schalter; bei ausgeschaltetem Schalter auch der Admin", async ({ browser }) => {
+test("Vorschau: Spieler ohne Adminrecht bekommt „Seite nicht gefunden“, auch bei eingeschaltetem Schalter; bei ausgeschaltetem Schalter auch der Admin", async ({ browser }) => {
   const spieler = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await konto(spieler, "lkspieler", false);
-  const antwort = await spieler.goto("/app/look-vorschau");
-  expect(antwort?.status(), "Spieler: nicht gefunden").toBe(404);
+  // notFound() nach dem ersten Stück der Seite liefert die Seite „nicht gefunden“ (der Status steht dann schon als 200): geprüft wird, was der Nutzer sieht
+  await spieler.goto("/app/look-vorschau");
+  await expect(spieler.getByRole("heading", { name: "Seite nicht gefunden" }), "Spieler: nicht gefunden").toBeVisible({ timeout: 60_000 });
+  await expect(spieler.getByTestId("look-bausteine")).toHaveCount(0);
   const admin = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   await konto(admin, "lkadmaus", true);
   await setPlatformSetting("look_start_enabled", false);
   try {
-    const aus = await admin.goto("/app/look-vorschau");
-    expect(aus?.status(), "Schalter AUS: auch der Admin bekommt 404").toBe(404);
+    await admin.goto("/app/look-vorschau");
+    await expect(admin.getByRole("heading", { name: "Seite nicht gefunden" }), "Schalter AUS: auch der Admin bekommt Seite nicht gefunden").toBeVisible({ timeout: 60_000 });
+    await expect(admin.getByTestId("look-bausteine")).toHaveCount(0);
   } finally {
     await setPlatformSetting("look_start_enabled", true);
   }

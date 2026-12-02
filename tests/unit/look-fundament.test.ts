@@ -60,6 +60,18 @@ describe("Look-Fundament: Kontrast der Haut (AC-27)", () => {
   });
 });
 
+describe("Look-Fundament: Druck", () => {
+  const druckGlobal = variablen(globals.slice(globals.indexOf("@media print"), globals.indexOf("}", globals.indexOf("color-scheme: light", globals.indexOf("@media print")))));
+  const druckLook = variablen(css.slice(css.indexOf("@media print"), css.indexOf("}", css.indexOf("color-scheme: light", css.indexOf("@media print")))));
+  it("beim Drucken gelten dieselben weißen Werte wie in globals.css (die Haut überstimmt sie nicht)", () => {
+    expect(Object.keys(druckLook).length).toBeGreaterThan(5);
+    for (const n of Object.keys(druckLook)) expect(druckLook[n], n).toBe(druckGlobal[n]);
+  });
+  it("der feste Verlauf der Hülle entfällt im Druck", () => {
+    expect(css).toMatch(/@media print[\s\S]*\.look::before\s*\{\s*display:\s*none;/);
+  });
+});
+
 describe("Look-Fundament: nur der Look-Bereich ist betroffen", () => {
   const flach = nurRegeln.replace(/@media[^{]*\{/g, "").replace(/\{[^{}]*\}/g, "{}");
   const selektoren = flach.split("{}").map((s) => s.replace(/[{}]/g, "").trim()).filter(Boolean).flatMap((s) => s.split(",").map((x) => x.trim()));

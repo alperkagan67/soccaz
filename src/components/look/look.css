@@ -63,3 +63,22 @@ body[data-look-an] {
 
 /* Fokus: deutlich, 3 px, auch auf dem Rasenverlauf */
 .look :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Druck: die Haut darf die weißen Druckwerte aus globals.css (@media print, nur auf :root) nicht überstimmen; der feste Verlauf entfällt */
+@media print {
+  body:has([data-look]:not([data-look-ende]):not([style*="display: none"])),
+  body[data-look-an] {
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #ffffff;
+    --line: #000000;
+    --control-line: #000000;
+    --ink: #000000;
+    --muted: #1f1f1f;
+    --rim: #000000;
+    --accent-fg: #000000;
+    --accent-text: #000000;
+    color-scheme: light;
+  }
+  .look::before { display: none; }
+}
