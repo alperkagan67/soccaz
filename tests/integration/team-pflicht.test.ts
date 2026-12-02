@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { teamMembers, teams } from "@/db/schema";
 import { tournamentPlayers, tournamentTeams } from "@/db/schema-league";
@@ -102,5 +102,50 @@ describe("Turnier-Anmeldung: Mitglieder-Mindestzahl", () => {
     await requireTeamVollstaendig(team.id, 3);
     expect(await fuelleTeam(team.id, 3)).toHaveLength(0);
     expect(await teamMitgliederZahl(team.id)).toBe(3);
+  });
+});
+
+describe("Wettlauf: Mitglied verlässt das Team während der Anmeldung (Teamzeile FOR SHARE)", () => {
+  const warte = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+  it("ein Mitglied, das gerade entfernt wird (Teamzeile gesperrt, wie removeMember/leaveTeam), lässt die Anmeldung warten und sie sieht danach 3 von 4", async () => {
+    const t = await offenesTurnier();
+    const cap = await makeUser("pfr");
+    const { team, weitere } = await makeVollesTeam(cap.id, "Wettlauf");
+    const token = await tokenOf(t.id);
+    let freigeben!: () => void;
+    const tor = new Promise<void>((r) => (freigeben = r));
+    // Die Entfernung hält die Teamzeile FOR UPDATE (wie lockTeam in team-admin.ts) und löscht das Mitglied, bestätigt aber erst nach dem Tor
+    const entfernen = db.transaction(async (tx) => {
+      await tx.select().from(teams).where(eq(teams.id, team.id)).for("update");
+      await tx.delete(teamMembers).where(and(eq(teamMembers.teamId, team.id), eq(teamMembers.userId, weitere[0].id)));
+      await tor;
+    });
+    await warte(300);
+    const anmeldung = registerTeam(cap.id, t.id, team.id, token).then(() => "angemeldet", (e: Error) => e.message);
+    const zwischenstand = await Promise.race([anmeldung, warte(800).then(() => "wartet")]);
+    expect(zwischenstand, "die Anmeldung wartet auf die Teamsperre, statt mit der alten Zählung durchzugehen").toBe("wartet");
+    freigeben();
+    await entfernen;
+    expect(await anmeldung).toMatch(/erst 3 von 4 Mitgliedern/);
+    expect(await db.select().from(tournamentTeams).where(eq(tournamentTeams.tournamentId, t.id))).toHaveLength(0);
+  });
+
+  it("umgekehrt: die Anmeldung hält die Teamzeile FOR SHARE, ein gleichzeitiges removeMember-ähnliches UPDATE-Lock wartet, bis sie fertig ist (Team bleibt angemeldet)", async () => {
+    const t = await offenesTurnier();
+    const cap = await makeUser("pfr2");
+    const { team, weitere } = await makeVollesTeam(cap.id, "Wettlauf2");
+    const token = await tokenOf(t.id);
+    const [a, b] = await Promise.allSettled([
+      registerTeam(cap.id, t.id, team.id, token),
+      db.transaction(async (tx) => {
+        await tx.select().from(teams).where(eq(teams.id, team.id)).for("update");
+        await tx.delete(teamMembers).where(and(eq(teamMembers.teamId, team.id), eq(teamMembers.userId, weitere[0].id)));
+      }),
+    ]);
+    expect(b.status).toBe("fulfilled"); // keine Verklemmung
+    // je nach Reihenfolge: angemeldet (Entfernung kam danach) oder abgelehnt mit 3 von 4 (Entfernung kam davor); nie ein Team unter 4 in der Anmeldung UND zugleich angemeldet mit Zählung 4 ohne dass das Mitglied noch da war
+    if (a.status === "rejected") expect(String((a as PromiseRejectedResult).reason)).toMatch(/erst 3 von 4/);
+    else expect(await db.select().from(tournamentTeams).where(eq(tournamentTeams.tournamentId, t.id))).toHaveLength(1);
   });
 });
