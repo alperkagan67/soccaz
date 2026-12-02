@@ -168,7 +168,7 @@ const HISTORY_PAGE = 10;
  * `fuerGast`: Gäste (Profil für Gäste sichtbar) bekommen nur gespielte öffentliche Spiele mit Ergebnis und Stand, OHNE Ort, ohne Tore, Karten und Spieler des Spiels (Entscheid t2q: Gäste sehen Name, Bild, Stadt,
  * Spielstärke, Abzeichen, Teams und Ergebnisse) und keine kommenden Spiele. Die Kürzung passiert HIER im Server (die Werte werden gar nicht erst gelesen), nicht erst in der Oberfläche.
  */
-export async function playerSchedule(userId: string, seesPrivate: boolean, page = 1, fuerGast = false) {
+export async function playerSchedule(userId: string, seesPrivate: boolean, page: number, fuerGast: boolean) { // beide Pflicht: kein Standardwert, damit ein vergessenes `fuerGast` nicht stillschweigend alles zeigt (fail closed beim Schreiben des Aufrufs)
   await connection();
   const privacy = seesPrivate ? sql`true` : sql`m.visibility = 'public'`;
   const base = (statusFilter: ReturnType<typeof sql>, order: ReturnType<typeof sql>, limit: number, offset: number) =>

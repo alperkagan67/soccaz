@@ -58,7 +58,7 @@ async function ablauf(name: string) {
   await db.update(matches).set({ startsAt: new Date(Date.now() + 20 * 60_000) }).where(inArray(matches.id, ids));
   await sendMatchReminders(new Date());
   // Spielerprofil: anstehende Spiele tragen die Spielart (davon hängt der Link ab)
-  const anstehend = (await playerSchedule(leute[1], true)).upcoming;
+  const anstehend = (await playerSchedule(leute[1], true, 1, false)).upcoming;
   expect(anstehend.map((a) => a.kind)).toEqual(["tournament"]);
   // Absage eines einzelnen Turnierspiels (der gemeinsame Absageweg aller Spiele), danach Ergebnis im anderen Halbfinale
   await db.transaction(async (tx) => {
