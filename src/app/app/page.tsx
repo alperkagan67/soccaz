@@ -77,6 +77,7 @@ export default async function DashboardPage() {
       {myTeams.length === 0 && games.length === 0 && (
         <section className="card space-y-3" aria-label="So startest du" data-testid="first-steps">
           <h2 className="font-semibold">So startest du</h2>
+          <p className="text-sm text-muted">Spiele und Turniere gibt es mit einem Team.</p>
           <ol className="space-y-2 text-sm text-muted">
             <li><strong className="text-ink">1. Team gründen</strong> oder den Einladungslink deines Teams öffnen.</li>
             <li><strong className="text-ink">2. Mitspieler einladen</strong> (Link per WhatsApp).</li>

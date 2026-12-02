@@ -11,7 +11,7 @@ Zweck: Jedes sichtbare Wort hat eine Bedeutung, und jede Bedeutung hat ein Wort 
 
 ## 2. Pflichtbegriffe
 
-**Marke (Nutzerentscheid 4a):** Das Produkt heißt sichtbar **Socaz** (ein „c“), nie „Soccaz“. Technische Namen bleiben (Repo und Ordner SoccaV2, Datenbanken `soccaz_*`, Rollen, Schlüssel, Domains). Der Wächter `tests/unit/marke-socaz.test.ts` prüft `src` ohne Kommentare; Ausnahme bis zum Rechts-Entwurf (eigener PR, NEEDS-USER): Mandatstext, Hallen-AGB-Entwurf und die Konstanten in `src/lib/zahlungen-aus.ts`.
+**Marke (Nutzerentscheid 4a):** Das Produkt heißt sichtbar **Socaz** (ein „c“), nie „Soccaz“. Technische Namen bleiben (Repo und Ordner SoccaV2, Datenbanken `soccaz_*`, Rollen, Schlüssel, Domains). Der Wächter `tests/unit/marke-socaz.test.ts` prüft `src` ohne Kommentare; Ausnahme bis zur Antwort der Kanzlei (Versionierung und Beweis): der Mandatstext der Karte in `src/server/payments/card-setup.ts`, der je Einwilligung in der Datenbank steht.
 
 ### 2.1 Die drei „bestätigt“-Stufen (Umbauplan 5.7, Code geprüft)
 

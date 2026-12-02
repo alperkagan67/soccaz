@@ -107,7 +107,7 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
-test("Weg des Neulings bei 390 px: Start -> Anmelden -> Willkommen -> /app in 11 gemessenen Klicks (Position und Stadt als Bedienelemente mitgezählt), jeder Bildschirm dunkel, kein helles Aufblitzen", async ({ browser }) => {
+test("Weg des Neulings bei 390 px: Start -> Anmelden -> Willkommen -> /app in höchstens 12 gemessenen Klicks (Position und Stadt als Bedienelemente mitgezählt), jeder Bildschirm dunkel, kein helles Aufblitzen", async ({ browser }) => {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
   await hintergrundMessen(context);
   const page = await context.newPage();
@@ -125,13 +125,13 @@ test("Weg des Neulings bei 390 px: Start -> Anmelden -> Willkommen -> /app in 11
   await expect(page.locator("body > header"), "Fokus-Layout ohne Kopf").toBeHidden();
   await bild(page, "willkommen", 390);
   await axeMelden(page, test.info(), "look-neuling-willkommen-390");
-  await onboard(page, "1995-05-05"); // vier Mal Weiter, Häkchen (Datenschutz und Hausordnung) und „Los geht's“; Auswählen und Tippen zählen nicht
+  await onboard(page, "1995-05-05"); // drei Mal Weiter (Du, Alter, Dein Start), Häkchen (Datenschutz und Hausordnung) und „Los geht's“; Auswählen und Tippen zählen nicht
   await expect(page).toHaveURL(/\/app$/, { timeout: 60_000 });
   await expect(page.getByTestId("first-steps")).toBeVisible({ timeout: 60_000 });
-  // gemessen, nicht gerechnet: Jetzt starten, Anmelden, Stadt (Feld öffnen, Eintrag wählen) 2, Position 1, 4 x Weiter, Häkchen, Los geht's = 11 echte Klicks (die Zählung von 8 in Paket 4 ließ die Klicks in den nativen Auswahlfeldern aus; mit Auswahl waren es 12)
+  // gemessen, nicht gerechnet: Jetzt starten, Anmelden, Stadt (Feld öffnen, Eintrag wählen) 2, Position 1, 4 x Weiter, Häkchen, Los geht's = 12 echte Klicks (Paket 4c: Position, Profil für Gäste und Weg zählen je einen Klick im Schritt „Dein Start“, Zusammenfassung entfällt; das Ziel „unter 18“ gilt für den Weg mit Einladung) (die Zählung von 8 in Paket 4 ließ die Klicks in den nativen Auswahlfeldern aus; mit Auswahl waren es 12)
   const klicks = await klickzahl(page);
   expect(klicks, "die Zählung funktioniert (mindestens die Knöpfe des Weges)").toBeGreaterThanOrEqual(6);
-  expect(klicks, "echte Klicks von Start bis /app").toBeLessThanOrEqual(11);
+  expect(klicks, "echte Klicks von Start bis /app").toBeLessThanOrEqual(12);
 
   // Stilbruch: kein einziger Eintrag im Verlauf des Hintergrunds ist hell (Start, Anmelden, Willkommen, /app)
   const eintraege = await verlauf(page);
@@ -156,7 +156,7 @@ async function einladungAnlegen(teamName: string, gueltig: boolean, schluessel =
   return token;
 }
 
-test("Einladung bei 390 px als Neuling: Link -> Anmelden und beitreten -> Willkommen -> zurück zur Einladung -> Team beitreten in höchstens 12 gemessenen Klicks, dunkel", async ({ browser }) => {
+test("Einladung bei 390 px als Neuling: Link -> Anmelden und beitreten -> Willkommen -> zurück zur Einladung -> automatischer Beitritt in höchstens 11 gemessenen Klicks, dunkel", async ({ browser }) => {
   const captain = await (await browser.newContext({ colorScheme: "light" })).newPage();
   await newUser(captain, "lkcap");
   const teamName = `Lk Neu ${run}`;
@@ -174,20 +174,19 @@ test("Einladung bei 390 px als Neuling: Link -> Anmelden und beitreten -> Willko
   expect(await page.locator("main .lk-btn-haupt").count(), "genau eine Hauptaktion").toBe(1);
   await bild(page, "einladung-gast", 390);
   await axeMelden(page, test.info(), "look-neuling-einladung-390");
-  await clickReady(page.getByRole("link", { name: "Anmelden und beitreten" }));
+  await clickReady(page.getByRole("button", { name: "Anmelden und beitreten" }));
   await expect(page).toHaveURL(/\/anmelden\?next=/);
   await page.getByLabel("E-Mail").fill(`lkneu2-${run}@test.local`);
   await page.getByLabel("Name").fill("Spieler lkneu2");
   await clickReady(page.getByRole("button", { name: "Als Dev-Nutzer anmelden" }));
   await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
   await onboard(page, "1995-05-05");
-  await expect(page).toHaveURL(new RegExp(`/einladung/${token}$`), { timeout: 60_000 });
-  await expect(page.getByRole("button", { name: "Team beitreten" })).toBeVisible({ timeout: 30_000 });
-  await bild(page, "einladung-angemeldet", 390);
-  await clickReady(page.getByRole("button", { name: "Team beitreten" }));
-  await expect(page).toHaveURL(/\/teams\/[a-z0-9-]+$/, { timeout: 60_000 });
-  // Anmelden und beitreten, Anmelden, Stadt 2, Position 1, 4 x Weiter, Häkchen, Los geht's, Team beitreten = 12 (gemessen)
-  expect(await klickzahl(page), "echte Klicks von der Einladung bis ins Team").toBeLessThanOrEqual(12);
+  // der Beitritt geschieht von selbst (Auto-Beitritt, kein Klick auf „Team beitreten“)
+  await expect(page).toHaveURL(/\/teams\/[a-z0-9-]+/, { timeout: 60_000 });
+  await expect(page.getByTestId("team-beigetreten")).toBeVisible({ timeout: 30_000 });
+  await bild(page, "einladung-beigetreten", 390);
+  // Anmelden und beitreten, Anmelden, Stadt 2, 3 x Weiter, Position 1, Profil für Gäste 1, Häkchen, Los geht's = 11 (gemessen; ohne Weg-Wahl, weil das Ziel eine Einladung ist)
+  expect(await klickzahl(page), "echte Klicks von der Einladung bis ins Team").toBeLessThanOrEqual(11);
   const hell = (await verlauf(page)).filter((e) => !e.startsWith("/teams/") && (helligkeit(e.split("|")[1] ?? "") ?? 999) >= DUNKEL);
   // wie oben: der helle „Lädt…“-Fallback der layout.tsx ist bekannt (Backlog) und wird festgehalten statt gewertet; Einladung und Anmeldeseite selbst bleiben dunkel
   test.info().annotations.push({ type: "flackern-einladung", description: `hell: ${hell.join(" ; ") || "keine"}` });
@@ -273,10 +272,12 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await expect(stadt).toHaveValue("Gelsenkirchen");
   await clickReady(weiter);
   await expect(form).toHaveAttribute("data-schritt", "2");
+  await form.getByLabel("Geburtsdatum").fill("1995-05-05");
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "3");
 
-  // Position: fünf Knöpfe, nichts vorausgewählt, Pflicht
-  const knoepfe = form.getByRole("radio");
-  await expect(knoepfe).toHaveCount(5);
+  // Position (Schritt „Dein Start“): fünf Knöpfe, nichts vorausgewählt, Pflicht
+  await expect(form.locator("label.ak-pos", { has: page.getByRole("radio", { name: /^(Tor|Abwehr|Mittelfeld|Sturm|Flexibel)$/ }) })).toHaveCount(5);
   for (const name of ["Tor", "Abwehr", "Mittelfeld", "Sturm", "Flexibel"]) await expect(form.getByRole("radio", { name, exact: true }), name).not.toBeChecked();
   await clickReady(weiter);
   await expect(page.getByTestId("error-position")).toBeVisible();
@@ -297,7 +298,52 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await expect(form.getByRole("radio", { name: "Abwehr", exact: true })).toBeChecked();
 });
 
-test("Willkommen bei 1440 px: zentriert, Kopf und Formular auf einer Achse, Aktionsleiste ohne Rechteck, Zusammenfassung zeigt Sturm; Belege Schritt 1 bis 5", async ({ browser }) => {
+test("Willkommen im Look: echte Tastenanschläge filtern die Städte, Pfeil runter und Enter wählen den Treffer; nach Fehlern in „Dein Start“ steht der Fokus auf dem ersten fehlerhaften Feld; Gruppen mit Abstand und ohne Überlappung", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(page, `lk4cfix-${run}@test.local`, "Spieler lk4cfix");
+  await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
+  const form = page.getByTestId("assistent");
+  const weiter = page.getByTestId("assistent-weiter");
+  await expect(form).toBeVisible({ timeout: 30_000 });
+  const stadt = form.getByRole("combobox", { name: /Stadt/ });
+  // echte Tastenanschläge (kein fill): die Liste filtert, die erste Auswahl ist der Treffer, nie eine blinde erste Stadt
+  await stadt.focus();
+  await stadt.pressSequentially("Bott", { delay: 40 });
+  await expect(form.getByRole("option")).toHaveCount(1);
+  await expect(form.getByRole("option").first()).toHaveText("Bottrop");
+  await stadt.press("ArrowDown");
+  await stadt.press("Enter");
+  await expect(stadt).toHaveValue("Bottrop");
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "2");
+  await form.getByLabel("Geburtsdatum").fill("1995-05-05");
+  await clickReady(weiter);
+  await expect(form).toHaveAttribute("data-schritt", "3");
+  // ohne Wahl: Fehler, der Fokus geht auf das erste fehlerhafte Feld (die Position), nicht auf Weiter
+  await clickReady(weiter);
+  await expect(page.getByTestId("error-position")).toBeVisible();
+  await expect(form.getByRole("radio", { name: "Tor", exact: true })).toBeFocused();
+  // Position gewählt, Gäste-Wahl fehlt: der Fokus geht auf die Gäste-Wahl
+  await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
+  await clickReady(weiter);
+  await expect(page.getByTestId("error-gastProfil")).toBeVisible();
+  await expect(form.getByRole("radio", { name: /^Ja/ })).toBeFocused();
+  // Layout: die Gäste-Knöpfe sind ganze Zeilen mit Innenabstand, das Häkchen überdeckt keinen Text, zwischen den Gruppen liegt Luft
+  const ja = form.locator("label.ak-pos", { has: page.getByRole("radio", { name: /^Ja/ }) });
+  await clickReady(form.getByRole("radio", { name: /^Ja/ }));
+  const box = await ja.boundingBox();
+  expect(box?.width ?? 0, "ganze Zeile").toBeGreaterThan(300);
+  const pad = await ja.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
+  expect(pad, "Text stößt nicht an den Rand").toBeGreaterThanOrEqual(12);
+  const textLinks = await ja.locator("span").boundingBox();
+  const haken = await ja.evaluate((el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el).paddingLeft) + el.querySelector("span")!.getBoundingClientRect().left * 0);
+  expect((textLinks?.x ?? 0) + 1, "der Text beginnt rechts vom Häkchen").toBeGreaterThan(haken);
+  const gruppen = await form.locator("fieldset.ak-pos-gruppe").evaluateAll((els) => els.map((e) => ({ oben: e.getBoundingClientRect().top, unten: e.getBoundingClientRect().bottom })));
+  for (let i = 1; i < gruppen.length; i++) expect(gruppen[i].oben - gruppen[i - 1].unten, "Abstand zwischen den Gruppen").toBeGreaterThanOrEqual(16);
+  await bild(page, "willkommen-start-layout", 390);
+});
+
+test("Willkommen bei 1440 px: zentriert, Kopf und Formular auf einer Achse, Aktionsleiste ohne Rechteck, Kurzzeile zeigt Sturm; Belege Schritt 1 bis 4", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" })).newPage();
   await devLogin(page, `lk4b1440-${run}@test.local`, "Spieler lk4b");
   await expect(page).toHaveURL(/\/willkommen/, { timeout: 60_000 });
@@ -326,22 +372,21 @@ test("Willkommen bei 1440 px: zentriert, Kopf und Formular auf einer Achse, Akti
   await clickReady(page.getByRole("option", { name: "Essen", exact: true }));
   await clickReady(weiter);
   await expect(form).toHaveAttribute("data-schritt", "2");
-  await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
+  await form.getByLabel("Geburtsdatum").fill("1995-05-05");
   await bild(page, "willkommen-schritt2", 1440);
   await clickReady(weiter);
   await expect(form).toHaveAttribute("data-schritt", "3");
-  await form.getByLabel("Geburtsdatum").fill("1995-05-05");
+  await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
+  await clickReady(form.getByRole("radio", { name: /^Nein/ }));
+  await clickReady(form.getByRole("radio", { name: /Erst mal umschauen/ }));
   await bild(page, "willkommen-schritt3", 1440);
   await clickReady(weiter);
   await expect(form).toHaveAttribute("data-schritt", "4");
-  await expect(page.getByTestId("summary-position"), "die Zusammenfassung nennt die Position wie die Auswahl").toContainText("Sturm");
-  await expect(page.getByTestId("summary-position")).not.toContainText("Angriff");
+  await expect(page.getByTestId("onboarding-kurz-text"), "die Kurzzeile nennt die Position wie die Auswahl").toContainText("Sturm");
+  await expect(page.getByTestId("onboarding-kurz-text")).not.toContainText("Angriff");
   await bild(page, "willkommen-schritt4", 1440);
-  await clickReady(weiter);
-  await expect(form).toHaveAttribute("data-schritt", "5");
-  await bild(page, "willkommen-schritt5", 1440);
   const abgeschnitten = await page.locator(".ak-punkt-text").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent ?? "").trim()));
-  expect(abgeschnitten, "keine Stepper-Beschriftung ist abgeschnitten (Schritt 5, 1440 px)").toEqual([]);
+  expect(abgeschnitten, "keine Stepper-Beschriftung ist abgeschnitten (Schritt 4, 1440 px)").toEqual([]);
 });
 
 test("Teamkontext auf der Anmeldeseite: gültiger Einladungslink zeigt Teamname und Stadt, unbekannt und abgelaufen sind identisch leer, Header-Knopf neutral", async ({ browser }) => {

@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { signOut } from "@/auth";
 import { isOldEnough } from "@/lib/age";
+import { entscheideGastProfil } from "@/lib/profil-gast";
 import { ActionState, requestSchema, teamSchema, zodToState } from "@/lib/validation";
 import { parsePlayerOnboarding, playerWerteAusFormData } from "@/lib/player-onboarding";
 import { parseBerlinLocal } from "@/lib/time";
@@ -45,6 +46,9 @@ export async function completeOnboardingAction(_prev: ActionState, formData: For
   }
 
   const now = new Date();
+  // Neukonten sind für Mitglieder sichtbar (Standard); die Gäste-Wahl läuft durch dieselben Regeln wie in den Einstellungen. Die Selbstauskunft 18+ ist hier erfüllt: gastSichtbar ist nur ab 18 wahr.
+  const gastWahl = entscheideGastProfil({ vorherGast: false, vorherEntschieden: false, wahl: parsed.input.gastSichtbar ? "ja" : "nein", profilePublic: true, ueber18: parsed.input.gastSichtbar, jetzt: now });
+  if ("fehler" in gastWahl) throw new Error(gastWahl.fehler); // kann nicht eintreten (profilePublic ist wahr, ueber18 folgt der Wahl)
   const updated = await db
     .update(users)
     .set({
@@ -54,6 +58,9 @@ export async function completeOnboardingAction(_prev: ActionState, formData: For
       ageConfirmedAt: now,
       termsAcceptedAt: now,
       onboardedAt: now,
+      // Profil für Gäste: nur bei ausdrücklicher Wahl ab 18 an (parsePlayerOnboarding entscheidet), sonst aus; die Regeln stehen an EINER Stelle (entscheideGastProfil: nie für Gäste ohne "für Mitglieder sichtbar"); die Wahl-Zeit steht immer (auch unter 18, dort ohne Wahl): kein Hinweis "Profil für Gäste sichtbar machen?" bei Neukonten
+      profileGuestVisible: gastWahl.gast,
+      profileGuestDecidedAt: now,
     })
     .where(and(eq(users.id, user.id), isNull(users.onboardedAt))) // nur einmal: bei zwei gleichzeitigen Absendungen gewinnt genau eine, die zweite ueberschreibt nichts
     .returning({ id: users.id });
