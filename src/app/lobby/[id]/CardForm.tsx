@@ -139,6 +139,7 @@ export function CardForm({ matchId, mandateText, fake, stored, change = false, o
           <input id="card-mandate-stored" type="checkbox" className="mt-0.5 size-6 shrink-0" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           <span data-testid="card-mandate">{mandateText}</span>
         </label>
+        <p className="text-sm text-muted" data-testid="card-min-hint">{ZP.cardMinHint}</p>
         <button className={`btn ${quiet ? "btn-ghost" : "btn-primary"} w-full`} disabled={busy || !accepted} onClick={useStored} data-testid="card-use-stored">{busy ? "Bitte warten…" : ZP.cardUseStored}</button>
         <button type="button" className="btn btn-ghost w-full" onClick={switchToNewCard}>{ZP.cardOther}</button>
         {error && <p className="error" role="alert" data-testid="card-error">{error}</p>}
@@ -158,6 +159,7 @@ export function CardForm({ matchId, mandateText, fake, stored, change = false, o
             <input id="card-mandate" type="checkbox" className="mt-0.5 size-6 shrink-0" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
             <span data-testid="card-mandate">{mandateText}</span>
           </label>
+          <p className="text-sm text-muted" data-testid="card-min-hint">{ZP.cardMinHint}</p>
           <button className={`btn ${quiet ? "btn-ghost" : "btn-primary"} w-full`} disabled={busy || !accepted} onClick={start} data-testid={fake ? "card-fake" : "card-start"}>
             {busy ? "Bitte warten…" : fake ? (change ? "Testkarte ändern" : "Testkarte hinterlegen") : change ? ZP.cardChange : ZP.cardSave}
           </button>
