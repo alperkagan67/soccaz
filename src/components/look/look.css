@@ -100,7 +100,7 @@ body[data-look-an] {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 100%);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.22);
 }
-.lk-btn-klein { min-height: 2.75rem; padding: 0 1rem; font-size: 0.9375rem; border-radius: 12px; }
+.lk-btn-klein { min-height: 2.75rem; padding: 0.5rem 1rem; line-height: 1.2; text-align: center; font-size: 0.9375rem; border-radius: 12px; }
 .lk-btn[aria-disabled="true"] { cursor: not-allowed; color: var(--muted); border: 1.5px dashed var(--control-line); background: var(--panel-2); box-shadow: none; }
 
 /* Karten mit Tiefe: feiner Verlauf, Lichtrand oben, weicher Schatten */
@@ -111,8 +111,8 @@ body[data-look-an] {
   color: var(--ink); text-decoration: none;
 }
 .lk-karte-link { cursor: pointer; }
-.lk-titel { margin: 0; font-size: 1.125rem; font-weight: 800; }
-.lk-text { margin: 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; text-wrap: pretty; }
+.lk-titel { font-size: 1.125rem; font-weight: 800; }
+.lk-text { color: var(--muted); font-size: 0.9375rem; line-height: 1.5; text-wrap: pretty; }
 .lk-reihe { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .lk-raster { display: grid; gap: 0.75rem; }
 @media (min-width: 640px) { .lk-raster-3 { grid-template-columns: repeat(3, 1fr); } .lk-raster-2 { grid-template-columns: repeat(2, 1fr); } }
@@ -139,10 +139,10 @@ body[data-look-an] {
   display: grid; flex: none; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
   font-family: var(--font-anzeige), var(--font-heading); font-size: 1.5rem; font-weight: 800; line-height: 1;
 }
-.lk-zahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; margin: 0; padding: 0; list-style: none; text-align: center; }
+.lk-zahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding: 0; list-style: none; text-align: center; }
 .lk-zahlen .lk-karte { padding: 0.75rem; }
 .lk-zahlen-wert { display: block; font-family: var(--font-anzeige), var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #ffc4a0; }
-.lk-abschnitt { margin: 0; font-size: 1.125rem; font-weight: 800; }
+.lk-abschnitt { font-size: 1.125rem; font-weight: 800; }
 .lk-abschnitt-kopf { display: grid; gap: 0.25rem; }
 
 /* Zeilenkarten (Meine Turniere) mit Zustandswort */
@@ -162,6 +162,6 @@ body[data-look-an] {
   .lk-karte-link:hover { transform: translateY(-2px); border-color: var(--rim); }
 }
 @media (hover: hover) { .lk-karte-link:hover { border-color: var(--rim); } }
-.lk-liste { margin: 0; padding: 0; list-style: none; }
+.lk-liste { padding: 0; list-style: none; }
 .lk-block { display: block; }
 .lk-link { color: var(--accent-text); text-decoration: underline; }
