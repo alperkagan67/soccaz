@@ -63,7 +63,6 @@ try {
       maxPlayers: PLAETZE,
       rentCents: MIETE_CENT,
     });
-    await pool.query("delete from team_members where team_id = $1 and role <> 'admin'", [match.homeTeamId]);
     await pool.query("update teams set kind = 'private', name = 'Team Rot', slug = $2 where id = $1", [match.homeTeamId, `seed-rot-${match.id.slice(0, 8)}`]);
     await pool.query("update teams set name = 'Team Blau' where id = $1", [match.awayTeamId]);
     await pool.query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin') on conflict do nothing", [match.awayTeamId, veranstalter.id]);

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, futureLocal, newUser, run } from "./helpers";
+import { clickReady } from "./flows";
 import { query } from "./helpers-db";
 import { vollesTeamAnlegen } from "./helpers-team";
 
@@ -106,10 +107,10 @@ test("Ohne Team, zweiter Weg: Einladungslink eines Teams einfügen führt ins Te
   await x.goto("/app/privatspiel/neu");
   const feld = x.getByTestId("einladungslink-einfuegen");
   await feld.getByLabel("Einladungslink eines Teams einfügen").fill("das ist kein link");
-  await feld.getByRole("button", { name: "Link prüfen und Team beitreten" }).click();
+  await clickReady(feld.getByRole("button", { name: "Link prüfen und Team beitreten" }));
   await expect(feld.getByRole("alert")).toBeVisible();
   await feld.getByLabel("Einladungslink eines Teams einfügen").fill(`${new URL(x.url()).origin}/einladung/${token}`);
-  await feld.getByRole("button", { name: "Link prüfen und Team beitreten" }).click();
+  await clickReady(feld.getByRole("button", { name: "Link prüfen und Team beitreten" }));
   await expect(x).toHaveURL((u) => u.pathname === `/teams/${t.slug}` && u.search === "?beigetreten=1", { timeout: 60_000 });
   await expect(x.getByTestId("team-beigetreten")).toBeVisible();
 });
