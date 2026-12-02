@@ -60,6 +60,16 @@ const NEUTRAL = /keine Freigabe möglich/;
 const createCalls = () => provider.calls.filter((c) => c.method === "createPaymentIntent");
 
 describe("Herausgabe des clientSecret", () => {
+  it("Zahlungen AUS, aber die Abbuchung ist gebunden (offene Freigabe): das Secret kommt weiter (Backlog 257: bestehende Abbuchungen laufen weiter)", async () => {
+    const g = await game();
+    await setSetting(null, "payments_enabled", false);
+    try {
+      expect((await getAuthorizationSecret(g.u.id, g.match.id)).clientSecret).toBe(`${g.piId}_secret_fake`);
+    } finally {
+      await setSetting(null, "payments_enabled", true);
+    }
+  });
+
   it("der Betroffene bekommt das Secret seines laufenden Versuchs; es wird nichts gebucht und nie ein PaymentIntent angelegt; das Audit enthaelt kein Secret", async () => {
     const g = await game();
     const before = (await db.select().from(ledgerEntries)).length;

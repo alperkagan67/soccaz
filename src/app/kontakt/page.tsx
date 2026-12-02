@@ -19,7 +19,7 @@ export default async function ContactPage() {
             <a href={`mailto:${op.email}`} className="text-accent-fg underline">{op.email}</a>
           </p>
         ) : (
-          <p className="text-ink">Die Kontaktadresse wird noch eingetragen (Einstellung OPERATOR_EMAIL).</p>
+          <p className="text-ink">Die Kontaktadresse wird noch eingetragen.</p>
         )}
       </section>
       <section className="card space-y-1 text-sm text-muted">

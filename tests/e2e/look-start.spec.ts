@@ -23,6 +23,11 @@ test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
 
+/** Alle Bedienflächen der Startseite im Look (Knöpfe, Textlinks, Textlinks in Karten, Fußzeilenlinks) mit gemessener Größe unter 44 x 44 px: leer heißt in Ordnung. */
+const zuKlein = (page: Page) =>
+  page
+    .locator("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-karte-link, footer a")
+    .evaluateAll((els) => els.map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 30), r: e.getBoundingClientRect() })).filter((x) => x.r.height < 43.5 || x.r.width < 43.5).map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`));
 const hintergrund = (page: Page) => page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
 async function bild(page: Page, name: string, breite: number) {
   if (!BILDER) return;
@@ -62,8 +67,7 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     }
     await expect(page.locator(".lk-hero img")).toHaveCount(0);
     // Tippflächen mindestens 44 px
-    const klein = await page.locator("main .lk-btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 43.5 || r.width < 43.5).length);
-    expect(klein, "Knöpfe unter 44 px").toBe(0);
+    expect(await zuKlein(page), "Knöpfe, Textlinks und Fußzeilenlinks unter 44 x 44 px (Gast)").toEqual([]);
     // Tastatur: Tab erreicht die Hauptaktion, der Fokusring ist sichtbar (3 px)
     let ring = "";
     for (let i = 0; i < 14 && !ring; i++) {
@@ -109,6 +113,7 @@ test("Angemeldet: Hauptaktion führt zu Meine Spiele; Ziel 2: das eigene Turnier
   expect(oben.vorKopf, "Meine Turniere vor dem Kopf").toBe(true);
   expect(oben.unterkante, "ganz sichtbar über der Tab-Leiste").toBeLessThan(oben.leiste);
   await expect(page.locator(".lk-btn-haupt")).toHaveCount(1);
+  expect(await zuKlein(page), "Knöpfe, Textlinks, Kartenlinks und Fußzeilenlinks unter 44 x 44 px (angemeldet, 390)").toEqual([]);
   await axeMelden(page, testInfo, "Look-Start angemeldet 390");
   await bild(page, "start-angemeldet", 390);
   await bild(page, "start-angemeldet", 1440);
