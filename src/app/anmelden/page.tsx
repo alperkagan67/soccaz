@@ -5,6 +5,7 @@ import { KontoHinweis } from "@/components/KontoHinweis";
 import { LookSeite } from "@/components/look/LookSeite";
 import { appleLoginEnabled } from "@/lib/apple-login";
 import { safeInternalPath } from "@/lib/safe-path";
+import { einladungKontext } from "@/server/einladung-kontext";
 import { getT } from "@/server/locale";
 import { lookAn } from "@/server/look-schalter";
 import { getCurrentUser, isCurrentSessionBanned } from "@/server/session";
@@ -35,9 +36,10 @@ export default async function SignInPage({ searchParams }: PageProps<"/anmelden"
       "use server";
       await signIn("dev", { email: String(formData.get("email") ?? ""), name: String(formData.get("name") ?? ""), redirectTo: next });
     };
+    const einladung = await einladungKontext(next); // nur bei ?next=/einladung/<Token>: Teamname und Stadt eines gültigen Links
     return (
       <LookSeite>
-        <AnmeldenLook gesperrt={banned} fehler={fehler} hatGoogle={hasGoogle} hatApple={hasApple} istDev={isDev} googleAktion={anmelden.bind(null, "google")} appleAktion={anmelden.bind(null, "apple")} devAktion={devAnmelden} />
+        <AnmeldenLook einladung={einladung} gesperrt={banned} fehler={fehler} hatGoogle={hasGoogle} hatApple={hasApple} istDev={isDev} googleAktion={anmelden.bind(null, "google")} appleAktion={anmelden.bind(null, "apple")} devAktion={devAnmelden} />
       </LookSeite>
     );
   }
