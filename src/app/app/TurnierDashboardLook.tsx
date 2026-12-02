@@ -76,7 +76,7 @@ export async function TurnierDashboardLook({ user }: { user: { id: string; name:
                   href={`/teams/${t.slug}`}
                   titel={<><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</>}
                   meta={t.city}
-                  status={<span className="lk-pille">{t.role === "player" ? "Spieler" : "Team-Admin"}</span>}
+                  status={<span className="lk-pille">{t.role === "player" ? "Spieler" : "Captain"}</span>}
                 />
               </li>
             ))}

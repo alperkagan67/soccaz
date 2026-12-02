@@ -140,7 +140,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
           <Link href="/app/teams/neu" className="lk-btn lk-btn-leise lk-btn-klein">Team gründen</Link>
         </div>
         {myTeams.length === 0 ? (
-          <p className="lk-karte lk-text">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir ein Team-Admin schickt.</p>
+          <p className="lk-karte lk-text">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>
         ) : (
           <ul className="lk-liste space-y-2">
             {myTeams.map((t) => (
@@ -149,7 +149,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
                   href={`/teams/${t.slug}`}
                   titel={<><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</>}
                   meta={t.city}
-                  status={<span className="lk-pille">{t.role === "player" ? "Spieler" : "Team-Admin"}</span>}
+                  status={<span className="lk-pille">{t.role === "player" ? "Spieler" : "Captain"}</span>}
                 />
               </li>
             ))}

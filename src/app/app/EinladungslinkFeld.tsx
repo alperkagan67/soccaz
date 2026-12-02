@@ -63,7 +63,7 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
         aria-describedby={`${id}-hilfe${fehler ? ` ${id}-fehler` : ""}`}
         data-testid="einladungslink-eingabe"
       />
-      <p id={`${id}-hilfe`} className={hinweisClassName}>Den Link schickt dir der Team-Admin, zum Beispiel per WhatsApp.</p>
+      <p id={`${id}-hilfe`} className={hinweisClassName}>Den Link schickt dir dein Captain, zum Beispiel per WhatsApp.</p>
       {fehler && (
         <p id={`${id}-fehler`} role="alert" className={fehlerClassName} data-testid="einladungslink-fehler">
           {fehler}
