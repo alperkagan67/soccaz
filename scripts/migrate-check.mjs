@@ -176,7 +176,7 @@ try {
   const acc = (await existing.query("select v.name, a.status, a.user_id from venue_access a join venues v on v.id = a.venue_id order by v.name")).rows;
   check(acc.length === 1 && acc[0].name === 'H-ok' && acc[0].status === 'active' && acc[0].user_id === okId, "Datenübernahme venue_access: nur die Halle mit gültigem Betreiber wird aktiv (Admin, anonymisiert, verwaist, ohne Betreiber werden übersprungen)");
   check((await existing.query("select count(*)::int as n from venues where manager_user_id is not null")).rows[0].n === 4, "venues.manager_user_id bleibt unverändert (Rückfall bis 011 M4)");
-  check((await existing.query("select 1 from pg_indexes where indexname = 'venue_access_one_open_per_venue'")).rowCount === 1, "venue_access: höchstens ein offener Zugang je Halle (partieller Unique)");
+  check((await existing.query("select 1 from pg_indexes where indexname in ('venue_access_one_open_per_venue_user', 'venue_access_one_invite_per_venue_email')")).rowCount === 2 && (await existing.query("select 1 from pg_indexes where indexname = 'venue_access_one_open_per_venue'")).rowCount === 0, "venue_access (0064): je Halle ein offener Zugang je Konto und eine offene Einladung je Adresse (zwei partielle Unique), der alte Index je Halle ist weg");
   const old = await existing.query("select role, is_owner from users where email = 'alt@migcheck.test'");
   check(old.rows[0]?.role === "admin" && old.rows[0]?.is_owner === false, "bestehende Zeile bleibt unverändert, is_owner = false");
   if (/teilrollen/.test(journal.entries.length ? JSON.parse(readFileSync("./drizzle/meta/_journal.json", "utf8")).entries.at(-1).tag : "")) {

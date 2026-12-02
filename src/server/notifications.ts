@@ -82,7 +82,7 @@ export async function notifyUsers(userIds: string[], input: NotificationInput, e
 /** Konten mit aktivem Hallenzugang (eine Quelle: venue-access-rules); nur abgefragt, wenn überhaupt ein Link nach /halle im Turnier-Betrieb zu entscheiden ist. */
 async function mitHallenzugang(urls: (string | null)[], exec: Parameters<typeof accessHolders>[0]): Promise<Set<string>> {
   if (!turnierOnlyOn() || !urls.some(istHallenSeite)) return new Set();
-  return new Set((await accessHolders(exec)).values());
+  return new Set([...(await accessHolders(exec)).values()].flat());
 }
 
 export async function listNotifications(userId: string, limit = 50) {
