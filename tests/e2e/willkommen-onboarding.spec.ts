@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { clickReady } from "./flows";
 import { closeContexts, closeTestDb, devLogin, run } from "./helpers";
 import { query } from "./helpers-db";
 
@@ -204,4 +205,71 @@ test("Backlog 224: vor der Hydration ist der Ablauf gesperrt, ein Klick oder Ent
   expect(page.url()).toBe(urlBefore); // kein GET mit Query
   expect(page.url()).not.toContain("?name=");
   expect(page.url()).not.toContain("birthDate");
+});
+
+// Backlog 347: Geburtsdatum in drei Feldern (Tag, Monat, Jahr). Der Test-Helfer onboard() füllt weiter per getByLabel("Geburtsdatum").fill(ISO): das trifft genau das Tag-Feld, das verteilt.
+test("Geburtsdatum in drei Feldern: ein Locator trifft genau ein Feld, Tippen von 05051995 und Einfügen verteilen, Fehlerfokus, Unter-16-Hinweis vor dem Absenden, axe", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { page } = await freshUser(browser, "wk7", VIEWPORTS.handy);
+  await expect(weiter(page)).toBeEnabled({ timeout: 60_000 });
+  await form(page).getByLabel(/^Stadt/).selectOption("Essen");
+  await clickReady(weiter(page));
+  await form(page).getByLabel(/^Position/).selectOption("Flexibel");
+  await clickReady(weiter(page));
+  await schritt(page, 3);
+
+  // genau ein Feld trägt "Geburtsdatum" im Namen (Text und Regex), der Rest heißt Tag, Monat, Jahr
+  await expect(form(page).getByLabel("Geburtsdatum")).toHaveCount(1);
+  const tag = form(page).getByLabel("Geburtsdatum, Tag");
+  const monat = form(page).getByLabel("Monat", { exact: true });
+  const jahr = form(page).getByLabel("Jahr", { exact: true });
+  await expect(monat).toHaveCount(1);
+  await expect(jahr).toHaveCount(1);
+  await expect(page.getByText("Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990.")).toBeVisible();
+
+  // Leer weiter: Klartext am Feld, Fokus auf das erste fehlerhafte Feld
+  await clickReady(weiter(page));
+  await expect(page.getByTestId("error-birthDate")).toContainText("Bitte gib dein Geburtsdatum an.");
+  await expect(tag).toBeFocused();
+
+  // Teil falsch: Monat 13, der Fokus geht auf den Monat
+  await tag.fill("05");
+  await monat.fill("13");
+  await jahr.fill("1995");
+  await clickReady(weiter(page));
+  await expect(page.getByTestId("error-birthDate")).toContainText("Monat liegt zwischen 1 und 12");
+  await expect(monat).toBeFocused();
+
+  // Ganzes Datum per Tastatur in das Tag-Feld tippen: Sprung zum nächsten Feld bei vollständiger Eingabe
+  await tag.fill("");
+  await monat.fill("");
+  await jahr.fill("");
+  await tag.focus();
+  await page.keyboard.type("05051995");
+  await expect(tag).toHaveValue("05");
+  await expect(monat).toHaveValue("05");
+  await expect(jahr).toHaveValue("1995");
+  await expect(page.getByTestId("datum-in-worten")).toHaveText("Geboren am 5. Mai 1995");
+  await expect(page.getByTestId("unter-16-hinweis")).toHaveCount(0);
+
+  // Einfügen eines ganzen Datums in das Monat-Feld verteilt ebenfalls
+  await jahr.fill("");
+  await monat.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData("text", "15.03.1990");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(tag).toHaveValue("15");
+  await expect(monat).toHaveValue("03");
+  await expect(jahr).toHaveValue("1990");
+
+  // Ein Datum, das unter 16 ergibt: Hinweis VOR dem Absenden (kein Alter, nur der Grund)
+  const jung = new Date().getUTCFullYear() - 5;
+  await tag.fill(`${jung}-06-01`);
+  await expect(page.getByTestId("unter-16-hinweis")).toContainText("Socaz ist ab 16");
+  expect(await axeViolations(page), "Schritt 3 mit Hinweis").toEqual([]);
+
+  // Fremde Zeichen werden nicht verteilt und nicht ausgewertet: nur Ziffern bleiben im Feld
+  await tag.fill("1<b>2");
+  await expect(tag).toHaveValue("12");
 });
