@@ -75,6 +75,10 @@ Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden,
 
 Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
+## Neues Aussehen ein- und ausschalten (nur Admin 1)
+
+Unter `/admin/einstellungen`, Abschnitt „Neues Aussehen“ (Einstellung `look_start_enabled`, Standard AUS), mit Rückfrage. Der Server prüft Admin 1 selbst; jede Änderung steht im Protokoll (`look.on`/`look.off`, Person, Zeit, alt/neu). Wirkung für alle Besucher ab dem nächsten Seitenaufruf; der dunkle Lade-Fallback ist je Instanz 10 Sekunden zwischengespeichert (`src/server/look-laden.ts`) und folgt entsprechend später. Rückfall: denselben Schalter auf AUS, ohne Neustart und ohne Migration.
+
 ## Sicherung und Wiederherstellung
 
 - Täglich 03:30 UTC erzeugt der Dienst `backup` eine Sicherung in `./backups` (14 Tage Aufbewahrung).
