@@ -23,7 +23,7 @@ export function LookKopf({ titel, meta, stand, aktion }: { titel: string; meta?:
         {meta ? <p className="lk-text">{meta}</p> : null}
       </div>
       {stand || aktion ? (
-        <section aria-label="Dein Stand" data-testid="page-stand" className="lk-karte lk-stand space-y-3">
+        <section aria-label="Dein Stand" data-testid="page-stand" className={aktion ? "lk-karte lk-stand lk-stand-haupt space-y-3" : "lk-karte lk-stand space-y-3"}>
           {stand}
           {aktion ? (
             <div data-testid="page-action">
@@ -52,19 +52,37 @@ export function LookZeile({ href, titel, meta, status, testId }: { href: string;
 export type LookMeldungArt = "empty" | "error";
 
 /** Leer- und Fehlerzustand als Karte: Titel, ein Satz Grund, genau eine nächste Handlung. Fehler sind `role="alert"`, leere Zustände `role="status"`. */
-export function LookMeldung({ art, titel, grund, aktion, testId }: { art: LookMeldungArt; titel: string; grund: string; aktion: { label: string; href: string }; testId?: string }) {
+export function LookMeldung({ art, titel, grund, aktion, testId }: { art: LookMeldungArt; titel: string; grund: string; aktion?: { label: string; href: string }; testId?: string }) {
+  if (art === "empty") {
+    return (
+      <section role="status" data-kind="empty" className="lk-karte lk-meldung lk-leer lk-leer-meldung" data-testid={testId}>
+        <span className="lk-leer-zahl lk-anzeige" aria-hidden>0</span>
+        <div className="lk-leer-inhalt">
+          <p className="lk-titel">{titel}</p>
+          <p className="lk-text">{grund}</p>
+          {aktion ? (
+            <div className="lk-reihe">
+              <Link href={aktion.href} className="lk-btn lk-btn-leise lk-btn-klein">{aktion.label}</Link>
+            </div>
+          ) : null}
+        </div>
+      </section>
+    );
+  }
   return (
-    <section role={art === "error" ? "alert" : "status"} data-kind={art} className={art === "error" ? "lk-karte lk-meldung lk-meldung-fehler space-y-3" : "lk-karte lk-meldung lk-leer space-y-3"} data-testid={testId}>
+    <section role={art === "error" ? "alert" : "status"} data-kind={art} className="lk-karte lk-meldung lk-meldung-fehler space-y-3" data-testid={testId}>
       <div className="lk-meldung-kopf">
-        <span aria-hidden className="lk-meldung-symbol">{art === "error" ? "✕" : "○"}</span>
+        <span aria-hidden className="lk-meldung-symbol">✕</span>
         <div className="min-w-0">
           <p className="lk-titel">{titel}</p>
           <p className="lk-text">{grund}</p>
         </div>
       </div>
-      <div className="lk-reihe">
-        <Link href={aktion.href} className="lk-btn lk-btn-leise lk-btn-klein">{aktion.label}</Link>
-      </div>
+      {aktion ? (
+        <div className="lk-reihe">
+          <Link href={aktion.href} className="lk-btn lk-btn-leise lk-btn-klein">{aktion.label}</Link>
+        </div>
+      ) : null}
     </section>
   );
 }

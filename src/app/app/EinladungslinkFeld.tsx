@@ -35,7 +35,7 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
     if (leer) return;
     const pfad = einladungsPfad(wert, [window.location.origin, appUrl]);
     if (!pfad) {
-      setFehler("Das ist kein Einladungslink dieser Seite. Füge den ganzen Link ein, so wie du ihn bekommen hast. Er sieht so aus: " + window.location.origin + "/einladung/…");
+      setFehler("Das ist kein Einladungslink dieser Seite. Füge den ganzen Link ein, so wie du ihn bekommen hast.");
       return;
     }
     setFehler(null);

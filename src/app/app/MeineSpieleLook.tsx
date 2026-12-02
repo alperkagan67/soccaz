@@ -39,7 +39,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
         titel={`Hey ${firstName}`}
         meta={profilMeta(user.position, user.city)}
         aktion={neuling ? undefined : stand.action}
-        stand={
+        stand={neuling ? undefined : (
           <>
             <p className="lk-stand-zeile">{stand.line}</p>
             {stand.detail && <p className="lk-text">{stand.detail}</p>}
@@ -50,7 +50,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
               </div>
             )}
           </>
-        }
+        )}
       />
 
       {!aus && failures.length > 0 && (
@@ -68,19 +68,20 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
       {neuling && (
         <section className="space-y-3" aria-label="So startest du" data-testid="first-steps">
           <h2 className="lk-abschnitt">So startest du</h2>
+          <p className="lk-text">Du bist noch in keinem Team. Such dir einen Weg aus.</p>
           <div className="lk-raster lk-raster-2">
-            <div className="lk-karte space-y-3" data-testid="weg-team-gruenden">
+            <div className="lk-karte lk-weg" data-testid="weg-team-gruenden">
               <h3 className="lk-titel">Team gründen</h3>
               <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein, zum Beispiel per WhatsApp.</p>
-              <div className="lk-reihe">
-                <Link href="/app/teams/neu" className="lk-btn lk-btn-leise">Team gründen</Link>
+              <div className="lk-reihe lk-weg-unten">
+                <Link href="/app/teams/neu" className="lk-btn lk-btn-haupt">Team gründen</Link>
               </div>
             </div>
-            <div className="lk-karte space-y-3" data-testid="weg-einladungslink">
+            <div className="lk-karte lk-weg" data-testid="weg-einladungslink">
               <h3 className="lk-titel">Ich habe einen Einladungslink</h3>
               <EinladungslinkFeld
                 appUrl={process.env.APP_URL ?? null}
-                className="space-y-2"
+                className="lk-weg-form"
                 labelClassName="lk-text lk-block"
                 feldClassName="lk-eingabe"
                 knopfClassName="lk-btn lk-btn-leise"
@@ -93,6 +94,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
         </section>
       )}
 
+      {!neuling && (
       <section className="space-y-4" aria-label="Meine Spiele" data-testid="my-matches">
         <h2 className="lk-abschnitt">Meine Spiele</h2>
         {current.open.length > 0 && (
@@ -108,7 +110,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
           </div>
         )}
         {groups.length === 0 && current.open.length === 0 ? (
-          <LookMeldung art="empty" titel="Noch keine Spiele" grund="Such einen Gegner oder nimm eine Spielsuche an." aktion={{ label: "Spiel suchen", href: "/suche" }} />
+          <LookMeldung art="empty" titel="Noch keine Spiele" grund="Sobald ihr ein Spiel habt, steht es hier." aktion={stand.action?.href === "/suche" ? undefined : { label: "Spiel suchen", href: "/suche" }} />
         ) : (
           groups.map((group) => (
             <div key={group.kind} className="space-y-2" data-testid={`my-matches-${group.kind}`}>
@@ -133,7 +135,9 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
           ))
         )}
       </section>
+      )}
 
+      {!neuling && (
       <section className="space-y-3">
         <div className="lk-abschnitt-zeile">
           <h2 className="lk-abschnitt">Meine Teams</h2>
@@ -156,6 +160,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
           </ul>
         )}
       </section>
+      )}
 
       <LookSpielarten signedIn aus={aus} />
 

@@ -87,11 +87,16 @@ describe("Meine Spiele im Look: Test-IDs, Zweige, gleichwertige Wege, nichts wir
     expect(spiele).toContain("aktion={neuling ? undefined : stand.action}");
     expect(turnier).toContain('data-testid="weg-einladungslink"');
     const neulingTeil = spiele.slice(spiele.indexOf('data-testid="first-steps"'), spiele.indexOf('data-testid="my-matches"'));
-    expect(neulingTeil).not.toContain("lk-btn-haupt");
+    expect(neulingTeil.match(/lk-btn-haupt/g), "im Neuling-Zustand ist „Team gründen“ die einzige Hauptaktion (orange), der Einladungslink steht gleichwertig daneben").toHaveLength(1);
+    expect(spiele).toContain("stand={neuling ? undefined : (");
+    expect(spiele).toContain("{!neuling && (");
   });
-  it("genau eine Hauptaktion der Seite, und zwar in der Stand-Karte (keine feste Leiste über der Navigation)", () => {
-    expect(spiele + turnier).not.toContain("lk-btn-haupt");
+  it("genau eine Hauptaktion je Zustand (nie eine feste Leiste über der Navigation); das Eselsohr gehört nur der Karte mit Hauptaktion", () => {
+    expect(spiele.match(/lk-btn-haupt/g)).toHaveLength(1); // nur der Neuling-Weg „Team gründen“; dann hat die Stand-Karte keine Aktion
+    expect(turnier.match(/lk-btn-haupt/g)).toHaveLength(1);
     expect(bausteine.match(/lk-btn-haupt/g)).toHaveLength(1);
+    expect(bausteine).toContain('aktion ? "lk-karte lk-stand lk-stand-haupt space-y-3"');
+    expect(lesen("src/components/look/look.css")).toContain(".lk-stand:not(.lk-stand-haupt)::after { display: none; }");
     expect(spiele + turnier + bausteine).not.toMatch(/\bfixed\b|position:\s*fixed|data-page-action/);
   });
   it("Zustände mit Wort und Symbol (nie nur Farbe), Meldungen mit Rolle (Fehler alert, leer status)", () => {

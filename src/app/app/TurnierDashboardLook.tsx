@@ -52,20 +52,20 @@ export async function TurnierDashboardLook({ user }: { user: { id: string; name:
       <section className="space-y-3">
         <div className="lk-abschnitt-zeile">
           <h2 className="lk-abschnitt">Meine Teams</h2>
-          <Link href="/app/teams/neu" className="lk-btn lk-btn-leise lk-btn-klein">Team gründen</Link>
+          {teams.length > 0 && <Link href="/app/teams/neu" className="lk-btn lk-btn-leise lk-btn-klein">Team gründen</Link>}
         </div>
         {teams.length === 0 ? (
           <div className="lk-raster lk-raster-2" data-testid="first-steps">
-            <div className="lk-karte space-y-3" data-testid="weg-team-gruenden">
+            <div className="lk-karte lk-weg" data-testid="weg-team-gruenden">
               <h3 className="lk-titel">Team gründen</h3>
               <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein, zum Beispiel per WhatsApp.</p>
-              <div className="lk-reihe">
-                <Link href="/app/teams/neu" className="lk-btn lk-btn-leise">Team gründen</Link>
+              <div className="lk-reihe lk-weg-unten">
+                <Link href="/app/teams/neu" className="lk-btn lk-btn-haupt">Team gründen</Link>
               </div>
             </div>
-            <div className="lk-karte space-y-3" data-testid="weg-einladungslink">
+            <div className="lk-karte lk-weg" data-testid="weg-einladungslink">
               <h3 className="lk-titel">Ich habe einen Einladungslink</h3>
-              <EinladungslinkFeld appUrl={process.env.APP_URL ?? null} className="space-y-2" labelClassName="lk-text lk-block" feldClassName="lk-eingabe" knopfClassName="lk-btn lk-btn-leise" hinweisClassName="lk-text" fehlerClassName="lk-fehler" />
+              <EinladungslinkFeld appUrl={process.env.APP_URL ?? null} className="lk-weg-form" labelClassName="lk-text lk-block" feldClassName="lk-eingabe" knopfClassName="lk-btn lk-btn-leise" hinweisClassName="lk-text" fehlerClassName="lk-fehler" />
             </div>
           </div>
         ) : (
