@@ -1,13 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDateTime } from "@/lib/time";
+import { canUser } from "@/lib/roles";
 import { getOverview, listDisputed, listStaleMatches } from "@/server/admin";
+import { listTournamentsWithFailedRefunds } from "@/server/payments/refund";
 import { requirePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Admin" };
 
 export default async function AdminHome() {
-  await requirePermission("dashboard");
+  const user = await requirePermission("dashboard");
+  // gescheiterte Turnier-Erstattungen sind Sache von Admin 1 (Berechtigung finance): Admin 2 sieht sie hier nicht
+  const refundTournaments = canUser(user, "finance") ? await listTournamentsWithFailedRefunds() : [];
   const [o, disputed, stale] = await Promise.all([getOverview(), listDisputed(), listStaleMatches()]);
   const stats = [
     ["Nutzer", o.users],
@@ -17,7 +21,7 @@ export default async function AdminHome() {
     ["Laufende Spiele", o.live],
     ["Unzugestellte Meldungen", o.undelivered],
   ] as const;
-  const openTasks = disputed.length + stale.length;
+  const openTasks = disputed.length + stale.length + refundTournaments.length;
 
   return (
     <div className="space-y-6">
@@ -37,6 +41,14 @@ export default async function AdminHome() {
                     {formatDateTime(d.startsAt)} Uhr · gemeldet {d.homeScore ?? "–"}:{d.awayScore ?? "–"}
                     {d.reason ? ` · „${d.reason}“` : ""}
                   </span>
+                </Link>
+              </li>
+            ))}
+            {refundTournaments.map((t) => (
+              <li key={t.id} data-testid="aufgabe-turnier-erstattung">
+                <Link href={`/admin/finanzen/turnier/${t.id}`} className="card block border-ink hover:border-accent">
+                  <span className="font-semibold">Erstattung gescheitert: {t.name}</span>
+                  <span className="block text-sm text-muted">{t.n === 1 ? "1 Erstattung" : `${t.n} Erstattungen`} an Spieler nicht durchgegangen: neu versuchen oder mit Grund abschließen.</span>
                 </Link>
               </li>
             ))}
