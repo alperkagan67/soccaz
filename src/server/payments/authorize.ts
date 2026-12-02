@@ -12,7 +12,8 @@ import { tournamentCardMode } from "../tournament-card";
 import { effectiveGraceEnd, graceText } from "@/lib/grace";
 import { type ResumeInfo, resumeUntil, windowEndAfterResume } from "../pause-resume";
 import { audit } from "../audit";
-import { cardPaymentsEnabled, tournamentPaymentsActive } from "../settings";
+import { cardPaymentsEnabled, paymentsEnabled, tournamentPaymentsActive } from "../settings";
+import { isChargeBound } from "../wallet";
 import { DomainError } from "../teams";
 import { getPaymentProvider } from "./provider";
 import { matchIdOf } from "./charge-context";
@@ -91,6 +92,8 @@ export async function getAuthorizationSecret(userId: string, matchId: string, no
   if (!(await cardPaymentsEnabled())) throw new DomainError(NOT_AVAILABLE);
   const row = await openRow(userId, matchId, now);
   if (!row || !row.paymentIntentId) throw new DomainError(NOT_AVAILABLE);
+  // Zahlungen AUS: nur für ein abrechnungsgebundenes Spiel (die offene Abbuchung ist selbst die Bindung); sonst keine Freigabe (Backlog 257)
+  if (!(await paymentsEnabled()) && !(await isChargeBound(db, matchId))) throw new DomainError(NOT_AVAILABLE);
 
   await countAttempt(userId, matchId, row.currentAttempt, now);
 

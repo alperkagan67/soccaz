@@ -135,9 +135,7 @@ describe("Einträge sind vollständig", () => {
         }
       });
       expect(quellen.length, `${route}: Datei nicht gefunden`).toBeGreaterThan(0);
-      // Entfernte Seite (AC-14, /app/guthaben): leitet alle ohne jede Datenabfrage um (kein Servermodul), braucht keinen Zugangsschutz
-      const nurUmleitung = quellen.length === 1 && /redirect\("\/app"\)/.test(quellen[0]) && !/@\/server\//.test(quellen[0]);
-      expect(nurUmleitung || quellen.some((q) => SCHUTZ.test(q)), `${route}: weder Seite noch Layout prüfen die Anmeldung`).toBe(true);
+      expect(quellen.some((q) => SCHUTZ.test(q)), `${route}: weder Seite noch Layout prüfen die Anmeldung`).toBe(true);
       geprueft++;
     }
     expect(geprueft).toBeGreaterThanOrEqual(30);
