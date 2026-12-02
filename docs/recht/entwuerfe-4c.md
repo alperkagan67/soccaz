@@ -1,6 +1,6 @@
 # Entwürfe zu Anwaltspaket 4c: Textänderungen (NEEDS-USER)
 
-Status: **NEEDS-USER, Entwurf, Wortlaut nicht freigegeben; rechtlich nicht geprüft.** Die Rechtstexte (AGB, Datenschutz, Hausordnung) ändert nur der Nutzer; jede Änderung braucht vorher die Antwort der Kanzlei auf die zugehörige Frage (`docs/loop/KANZLEI-FRAGEN.md`, K5 bis K8). Der Hilfe-Text (Abschnitt 5) ist kein Rechtstext und ein normaler Text-Entwurf für w4. Grundlage: `docs/ux/anwaltspaket-4c-ist-verhalten.md` (Stand `origin/main` baa995ca).
+Status: **NEEDS-USER, Entwurf, Wortlaut nicht freigegeben; rechtlich nicht geprüft.** Die Rechtstexte (AGB, Datenschutz, Hausordnung) ändert nur der Nutzer; jede Änderung braucht vorher die Antwort der Kanzlei auf die zugehörige Frage (`docs/loop/KANZLEI-FRAGEN.md`, K5 bis K8 und K11 bis K16). Der Hilfe-Text (Abschnitte 4, 4b und 5) ist kein Rechtstext und ein normaler Text-Entwurf für w4. Grundlage: `docs/ux/anwaltspaket-4c-ist-verhalten.md` (Stand `origin/main` baa995ca).
 
 Schreibweise: Marke „Socaz“ (Entscheid des Nutzers); in den Entwürfen ist sie schon so gesetzt. **Markiert** ist jede Änderung des Wortlauts mit „alt“ und „neu“. Nichts hier sagt, etwas sei rechtlich zulässig; wo eine Entscheidung offen ist, steht die Frage.
 
@@ -11,9 +11,12 @@ Datei: `src/app/agb/page.tsx` Zeilen 39 bis 48 (zwei Fassungen: Zahlungen AUS un
 
 **Fassung Zahlungen AN (Zeile 47)**
 - alt: „Bis 24 Stunden vor Anstoß kann man sich kostenlos abmelden; es wird dann nichts berechnet. Sagt ein Team das Spiel ab oder kommt die Mindestzahl an Spielern nicht zusammen, wird ein bereits gezahlter Betrag vollständig erstattet. Gesetzliche Rechte bleiben unberührt.“
-- neu (Entwurf): „Bis 48 Stunden vor Anstoß kannst du dich kostenlos abmelden; es wird dann nichts berechnet. Danach ist die Teilnehmerliste gesperrt. Sagt ein Team das Spiel ab oder kommen zur Frist nicht genug zahlende Spieler zusammen, findet das Spiel nicht statt und ein bereits gezahlter Betrag wird erstattet. Gesetzliche Rechte bleiben unberührt.“
-- Änderungen: „24“ → „48 Stunden“ (Code: `src/lib/deadlines.ts:32`, `:76-78`); Satz „Danach ist die Teilnehmerliste gesperrt“ neu; „Mindestzahl an Spielern“ → „nicht genug zahlende Spieler zur Frist“; „vollständig erstattet“ → „erstattet“ (nur bis K6 beantwortet ist; danach der von der Kanzlei gewählte Wortlaut).
-- Offen (Frage): K5 (Frist und Folge für Spiele mit und ohne Zahlungen), K6 (Erstattung in allen Absagefällen).
+- neu (Entwurf, Korrektur #556): „Bis 48 Stunden vor Anstoß kannst du dich kostenlos abmelden; es wird dann nichts berechnet. Danach ist die Teilnehmerliste gesperrt; das gilt auch für Privatspiele. Sagt ein Team das Spiel ab oder kommen zur Frist nicht genug zahlende Spieler zusammen, findet das Spiel nicht statt und ein bereits gezahlter Betrag wird vollständig erstattet. Gesetzliche Rechte bleiben unberührt.“
+- Änderungen: „24“ → „48 Stunden“; Satz „Danach ist die Teilnehmerliste gesperrt; das gilt auch für Privatspiele“ neu; „Mindestzahl an Spielern“ → „nicht genug zahlende Spieler zur Frist“. **„vollständig erstattet“ bleibt unverändert** (Entscheid des Orchestrators; keine Abschwächung).
+- Beleg 48 Stunden (Ist-Verhalten, belegt): Frist-Modell `FIX_DEADLINE_HOURS = 48` (`src/lib/deadlines.ts:32`); Austritt gesperrt ab 48 Stunden vor Anstoß, bei kürzerem Vorlauf von Anfang an (`leaveClosedByTime`, `deadlines.ts:76-78`); `leaveClosed` sperrt außerdem nach der Abrechnung und bei Abbuchungszeilen (`src/server/wallet.ts:150-154`). **Privatspiele:** Die Sperre von 48 Stunden gilt für sie immer, auch ohne Zahlungen (`PRIVATE_LIST_LOCK_HOURS = 48`, `privateListLocked`, `wallet.ts:17-21`; im Frist-Modell `deadlineRulesActive`: Privatspiele immer, Teamspiele nur bei eingeschalteten Zahlungen). Austritt: `leaveLobby` (`src/server/lobby.ts:409-413`) wirft bei gesperrter Liste `LIST_LOCKED`.
+- Beleg „vollständig erstattet“ (Ist-Verhalten, belegt): Zu jeder erfolgreichen Abbuchung entsteht genau eine Erstattungszeile über den vollen Betrag der Abbuchung (`amountCents: charge.amountCents`, `src/server/payments/charge.ts:26-34`, Kommentar „einzige, volle Erstattungszeile“); gesendet wird sie vom Erstattungs-Ablauf (`src/server/payments/refund.ts:315-357`). Einzige Ausnahme im Code: Hat die Zahlung einen offenen oder verlorenen Zahlungsstreit, entfällt die Erstattung (`cancelled_dispute`, `charge.ts:32`); die Absage bleibt davon unberührt.
+- Frage K5 (Frist und Folge für Spiele mit und ohne Zahlungen) bleibt. **K6 ist durch den Entscheid „vollständig erstattet bleibt“ überholt**; übrig ist nur die enge Frage, ob der Text die Ausnahme „Zahlungsstreit“ nennen muss (K6 in `docs/loop/KANZLEI-FRAGEN.md` entsprechend angepasst).
+
 
 **Fassung Zahlungen AUS (Zeile 41, bisher als `[ENTWURF, vom Betreiber zu bestätigen]`)**
 - alt: „[ENTWURF …: Bis 24 Stunden vor Anstoß kann man sich abmelden. Sagt ein Team das Spiel ab oder kommt die Mindestzahl an Spielern nicht zusammen, findet das Spiel nicht statt.] Gesetzliche Rechte bleiben unberührt.“
@@ -30,27 +33,37 @@ Datei: `src/app/hausordnung/page.tsx` Zeile 27.
 - Variante b (nur wenn das Verhalten gebaut wird): Der alte Satz bleibt und die Funktion „Sperre wickelt offene Zahlungen und Reservierungen ab“ wird umgesetzt (eigene Aufgabe, Geldnähe: Security-Review, zwei CI-Läufe).
 - Offen (Frage): K7 (darf „Sperre“ ohne Abwicklung so stehen, und welche Aussage zu offenen Zahlungen ist zulässig). Zeile 17 („Wer Ergebnisse fälscht, wird gesperrt“) bleibt.
 
-## 3. Datenschutz „Was öffentlich sichtbar ist“ (Befund 4c-5; Frage K8)
+## 3. Datenschutz „Was öffentlich sichtbar ist“ (Befund 4c-5; Korrektur #556: Ist-Stand und Ziel getrennt; Fragen K8, K11 bis K16)
 Datei: `src/app/datenschutz/page.tsx` Zeile 51.
+
+**Ist-Stand im Code (Beleg), nicht das Ziel:** „Öffentlich“ heißt heute **für angemeldete Nutzer sichtbar**. Gäste werden auf die Anmeldung geleitet (`src/app/spieler/[id]/page.tsx:77`; Kommentar AC-17 in Zeile 15: Entscheid vom 24.11.); das Profil ist nie indexierbar (`robots: { index: false, follow: false }`, `page.tsx:19`). Privat: Andere sehen nur den Namen (`src/server/profiles.ts:61`); Plattform-Admins sehen auch private Profile (`isAdmin`, `profiles.ts:58-61`). Der Standard ist öffentlich für alle Konten (`users.profile_public` default true seit Migration 0009, `drizzle/0009_tough_eddie_brock.sql:78`).
+**Ziel (Entscheid des Orchestrators „Profil wie bei Social Media“, ersetzt den Entscheid vom 24.11.):** Jede Person wählt öffentlich (für alle sichtbar, **auch Gäste**) oder privat (andere sehen nur den Namen). Unter 18: Standard privat (Neukonten). Suchmaschinen: vorerst nicht indexieren, als Schalter (Standard noindex). Kommentare: schreiben nur Angemeldete. Der Code dafür ist noch nicht gebaut; Text B gilt erst, wenn er gebaut ist.
+
 - alt: „Dein Profil (Name, Stadt, Position, Statistik, Abzeichen, Teams, Ergebnisse) ist standardmäßig öffentlich. Du kannst es in den Einstellungen auf privat stellen. Deine Zuverlässigkeit …“
-- neu (Entwurf): „Dein Profil (Name, Stadt, Position, Statistik, Abzeichen, Teams, Ergebnisse) ist standardmäßig öffentlich. Du kannst es in den Einstellungen auf privat stellen; dann sehen andere nur deinen Namen. Deine Zuverlässigkeit …“
-- Änderung: Einschub „dann sehen andere nur deinen Namen“ (Code: `src/server/profiles.ts:61`, der Name bleibt sichtbar).
-- Offen (Frage): K8. Vor der Zusage „nur Du“ für andere Stellen (Teamseiten, Ranglisten, Spielerlisten, Export) braucht es einen Test, der das Flag dort prüft; bis dahin bleibt der Satz bei „Profil“.
+- neu A (passt zum heutigen Code, kann sofort): „Dein Profil (Name, Stadt, Position, Statistik, Abzeichen, Teams, Ergebnisse) ist standardmäßig für angemeldete Mitglieder sichtbar. Du kannst es in den Einstellungen auf privat stellen; dann sehen andere nur deinen Namen. Deine Zuverlässigkeit …“
+- neu B (Ziel, erst nach dem Code-PR „Profil für Gäste“): „Dein Profil (Profilbild, Name, Stadt, Position, Statistik, Abzeichen, Teams, Ergebnisse) ist öffentlich: Es ist für alle sichtbar, auch ohne Anmeldung. Du kannst es in den Einstellungen auf privat stellen; dann sehen andere nur deinen Namen. Für Spieler unter 18 Jahren ist das Profil von Anfang an privat. Suchmaschinen indexieren Profile vorerst nicht. Kommentare schreiben nur angemeldete Nutzer. Deine Zuverlässigkeit …“
+- Felder eines Profils (Beleg `src/app/spieler/[id]/page.tsx`): Profilbild, Name, Spitzname, Stadt, Position, „dabei seit“, Trikotnummer, Lieblingsverein, Elo und Rang in der Stadt, Beschreibung, Statistik (Spiele, Siege, Tore, Karten, Serien u. a.), Kommende Spiele, Spielverlauf, Abzeichen, Teams. **Welche davon Gäste sehen dürfen, ist offen** (Frage K11): Text B nennt nur Profilbild bis Teams; Kommende Spiele und Spielverlauf sind eine eigene Entscheidung.
 - Nicht ändern ohne Kanzlei: Absatz „Entwurf (nur dieser Absatz, noch nicht rechtlich geprüft)“ in Zeile 52.
+- Offene Fragen (Kanzlei, nicht beantwortet): K8 (Name bei privatem Profil, Admin-Einsicht) und K11 bis K16.
+- Vor Text B: Test je Stelle, die das Flag beachten muss (Teamseiten, Ranglisten, Spielerlisten, Export, Suche, Titel und Head); sonst bleibt Text A.
 
 ## 4. Hilfe „Wer sieht mein Profil?“ (kein Rechtstext)
 Datei: `src/app/hilfe/page.tsx` Zeilen 132 bis 133.
-- alt: „Standardmäßig ist es öffentlich (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen. dein Geburtsdatum und deine E-Mail sieht niemand.“
-- neu (Entwurf): „Standardmäßig ist es öffentlich (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen; dann sehen andere nur deinen Namen. dein Geburtsdatum und deine E-Mail sehen andere nicht.“
-- Änderung: „sieht niemand“ → „sehen andere nicht“ (Admin- und Export-Sichten sind nicht geprüft, 4c-5 (c)); Einschub zum privaten Profil.
+- alt: „Standardmäßig ist es öffentlich (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen. Dein Geburtsdatum und deine E-Mail sieht niemand.“
+- neu A (Ist, sofort): „Standardmäßig ist es für angemeldete Mitglieder sichtbar (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen; dann sehen andere nur deinen Namen. Dein Geburtsdatum speichern wir nicht; deine E-Mail sehen andere Nutzer nicht, die Plattform-Admins schon.“
+- neu B (Ziel, nach dem Code-PR): „Wenn du dein Profil öffentlich lässt, sieht es jeder, auch ohne Anmeldung (Profilbild, Name, Stadt, Position, Statistik, Teams). Mit einem privaten Profil sehen andere nur deinen Namen. Unter 18 ist das Profil zuerst privat. Dein Geburtsdatum speichern wir nicht; deine E-Mail sehen andere Nutzer nicht, die Plattform-Admins schon.“
+- Änderung: „sieht niemand“ → genaue Aussage (Admin-Einsicht in die E-Mail belegt in 4b); Einschub zum privaten Profil.
 
-## 4b. Einstellungen „Öffentliches Profil“ (Nachtrag zu 4c-5; kein Rechtstext, Text-Entwurf für w4; Frage K8)
+## 4b. Einstellungen „Öffentliches Profil“ (Nachtrag zu 4c-5; kein Rechtstext, Text-Entwurf für w4; Fragen K8, K11)
 Datei: `src/app/app/einstellungen/ProfileForm.tsx` Zeile 85.
 - alt: „Andere sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum und deine E-Mail sieht niemand.“
-- neu (Entwurf): „Andere sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum speichern wir nicht; deine E-Mail sehen andere Nutzer nicht, die Plattform-Admins schon.“
+- neu A (Ist): „Angemeldete Mitglieder sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum speichern wir nicht; deine E-Mail sehen andere Nutzer nicht, die Plattform-Admins schon.“
+- neu B (Ziel): „Öffentlich: Jeder sieht Profilbild, Name, Statistik, Abzeichen und Teams, auch ohne Anmeldung. Privat: Andere sehen nur deinen Namen.“ Die Beschriftung „Öffentliches Profil“ bleibt.
 - Befund: „sieht niemand“ stimmt nicht. Admins sehen die E-Mail-Adresse in der Nutzerverwaltung (`src/app/admin/nutzer/page.tsx:67`) und private Profile (`src/server/profiles.ts:61`, `isAdmin` lässt die Seite durch). **Geburtsdatum (geprüft):** Es wird nicht gespeichert, es gibt kein Feld in `users`; die Eingabe dient nur der Altersprüfung, gespeichert wird `ageConfirmedAt` (`src/server/actions.ts:37-52`, `docs/recht/datenliste.md:14`). Admins können es daher nicht sehen. Die Datenschutzerklärung nennt es trotzdem unter den Kontoangaben (`src/app/datenschutz/page.tsx:31`, „nur zur Altersprüfung, nicht öffentlich“): ob der Wortlaut so bleiben soll, steht als Zusatz in K8.
-- Gleiche Aussage an drei Stellen: Hilfe (Abschnitt 4), Einstellungen (4b) und Datenschutzerklärung (Abschnitt 3; dort steht „nie öffentlich“, das stimmt). Wortlaut in allen drei Texten gleich halten.
+- **Kommentare (geprüft):** Es gibt sie (`src/db/schema-content.ts`, Ziele „player“, „team“ und „venue“ als Hallenbewertung). Schreiben können nur angemeldete, eingerichtete und nicht gesperrte Konten (`src/server/content.ts:39-40`; Hallenbewertung nur nach mindestens einem gespielten Spiel, `content.ts:44-46`); Gäste können nicht schreiben. Lesen können Gäste heute die Kommentare auf Hallen- und Teamseiten (Autoren als Initialen ohne Link, `src/components/Comments.tsx`); auf Spielerprofilen sehen Gäste heute nichts, weil sie zur Anmeldung geleitet werden. Mit „Profil für Gäste“ ist zu entscheiden, ob Gäste Kommentare auf öffentlichen Profilen lesen (Frage K11).
+- Gleiche Aussage an drei Stellen: Hilfe (Abschnitt 4), Einstellungen (4b) und Datenschutzerklärung (Abschnitt 3; dort steht „nie öffentlich“ für Geburtsdatum und E-Mail, das stimmt). Wortlaut in allen drei Texten gleich halten, jeweils A oder B zusammen.
 - Zusatz zur Frage **K8** (an die Kanzlei, nicht beantwortet): Dürfen Plattform-Admins E-Mail-Adresse und private Profile einsehen, und was muss die Datenschutzerklärung dazu sagen (wer, zu welchem Zweck, mit Protokoll)? Der Zusatz steht in `docs/loop/KANZLEI-FRAGEN.md` Zeile K8 (Doku-PR `docs/w2-audit-554`).
+
 
 ## 5. Hilfe „Ligen, Turniere und Profi-Tag“ und gesperrte Bereiche (Befund 4c-3, 4c-4; Text-Entwurf für w4)
 Datei: `src/app/hilfe/page.tsx` Zeilen 122 bis 123 (und die Abschnitte der gesperrten Bereiche, Zeilen 41 bis 76).
@@ -65,6 +78,6 @@ Datei: `src/app/hilfe/page.tsx` Zeilen 122 bis 123 (und die Abschnitte der gespe
 - Umsetzung: Code-PR bei w4 (Text und Bedingung), kein Rechtstext. Test: Quelltext-Wächter, der jede Hilfe-Frage einem Pfad zuordnet.
 
 ## 6. Reihenfolge der Umsetzung
-1. Antworten der Kanzlei auf K5 bis K8 abwarten (Nutzer sammelt und gibt weiter).
+1. Antworten der Kanzlei auf K5, K7, K8 und K11 bis K16 abwarten (K6 ist überholt, siehe Abschnitt 1) (Nutzer sammelt und gibt weiter).
 2. Entwurf-PR für AGB, Datenschutz und Hausordnung (NEEDS-USER, markierte Wortlaut-Änderungen aus den Abschnitten 1 bis 3).
 3. Hilfe-PR für w4 (Abschnitte 4, 4b und 5) kann vorher laufen, soweit sie nur das Beschriebene an den Ist-Stand anpasst (Profil, gesperrte Bereiche); Turniere erst nach P1.
