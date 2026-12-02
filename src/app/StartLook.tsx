@@ -99,7 +99,7 @@ async function OffeneLobbys({ t }: { t: Translator }) {
 }
 
 /** Startseite im neuen Look (Schalter look_start_enabled). Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite: Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS. */
-export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; onboardedAt: Date | null } | null; t: Translator; aus: boolean; nurTurnier: boolean }) {
+export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; onboardedAt: Date | null; name?: string | null } | null; t: Translator; aus: boolean; nurTurnier: boolean }) {
   return (
     <div className="lk-breit space-y-8">
       {user?.onboardedAt && !nurTurnier && <MyGames userId={user.id} />}
@@ -108,7 +108,7 @@ export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; on
           <MeineTurniere userId={user.id} aus={aus} />
         </Suspense>
       )}
-      <LookHero signedIn={Boolean(user)} nurTurnier={nurTurnier} t={t} />
+      <LookHero signedIn={Boolean(user)} nurTurnier={nurTurnier} t={t} vorname={user?.name?.split(" ")[0]} />
       <LookSpielarten signedIn={Boolean(user)} aus={aus} nurTurnier={nurTurnier} t={t} />
       <LookTurnierbaum />
       <Suspense fallback={<Laden n={3} hoch />}>

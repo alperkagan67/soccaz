@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Wischbereich } from "./Wischbereich";
 import { ohneUmbruch } from "./text";
 
 // Turnierbaum für 8 Teams, nur aus Formen (keine Namen, keine Zahlen, kein Foto): vier Spiele, zwei Halbfinals, ein Finale, am Ende der Pokal.
@@ -50,7 +51,7 @@ export function LookTurnierbaum() {
         <p className="lk-text">{ohneUmbruch("Gespielt wird im K.-o.-System nach Spielplan: Nach jedem Ergebnis rückt der Sieger eine Runde weiter, bis der Turniersieger feststeht.")}</p>
       </div>
       <div className="lk-karte lk-turnierbaum">
-        <div className="lk-baum-scroll" role="region" aria-label="Turnierbaum, seitlich wischen" tabIndex={0}>
+        <Wischbereich className="lk-baum-scroll" label="Turnierbaum, seitlich wischen">
         <svg viewBox="0 0 640 280" role="presentation" aria-hidden focusable={false} className="lk-baum lk-baum-breit">
           {linien.map((l, i) => (
             <path key={i} d={l.d} className={l.sieger ? "lk-baum-linie lk-baum-sieger" : "lk-baum-linie"} />
@@ -67,7 +68,7 @@ export function LookTurnierbaum() {
             </g>
           </g>
         </svg>
-        </div>
+        </Wischbereich>
         <p className="lk-text lk-baum-hinweis">Wische zur Seite für den ganzen Baum.</p>
         <div className="lk-baum-text">
         <ol className="lk-weg lk-liste" aria-label="Der Weg zum Pokal">

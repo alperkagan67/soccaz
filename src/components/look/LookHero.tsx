@@ -13,13 +13,13 @@ function Spielfeld() {
 }
 
 /** Kopf der Startseite im Look: Rasen per CSS (kein Foto), Titel, EINE Hauptaktion; die anderen Wege sind ruhig. Ab 900 px zweispaltig mit dem Spielfeld rechts. */
-export function LookHero({ signedIn, nurTurnier, t }: { signedIn: boolean; nurTurnier: boolean; t: Translator }) {
+export function LookHero({ signedIn, nurTurnier, t, vorname }: { signedIn: boolean; nurTurnier: boolean; t: Translator; vorname?: string }) {
   // Angemeldet: kompakte Kopfzeile, der Knopf zuerst (kein Werbeblock, kein Einladungs-Hinweis für Neue)
   if (signedIn) {
     return (
       <section className="lk-hero lk-hero-kompakt" aria-labelledby="start-titel" data-testid="start-hero">
         <h1 id="start-titel" className="lk-hero-titel lk-anzeige">
-          {t("home.title1")} <span>{t(nurTurnier ? "home.turnier.title2" : "home.title2")}</span>
+          Hey <span>{vorname || "du"}</span>
         </h1>
         <div className="lk-reihe">
           <Link href={nurTurnier ? "/turniere" : "/app"} className="lk-btn lk-btn-haupt" data-testid="home-main-action">

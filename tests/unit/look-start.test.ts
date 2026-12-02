@@ -140,16 +140,30 @@ describe("Startseite im Look: Rest der Abnahme", () => {
     const k = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
     return 0.2126 * k[0] + 0.7152 * k[1] + 0.0722 * k[2];
   };
-  const mischen = (hex: string, anteilWeiss: number) => "#" + [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * (1 - anteilWeiss) + 255 * anteilWeiss).toString(16).padStart(2, "0")).join("");
   const kontrast = (a: string, b: string) => {
     const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
     return (x + 0.05) / (y + 0.05);
   };
-  it("gedämpfte Schrift (Hinweiszeile) auf dem hellsten Ton des Kopfes ab 4,5:1, Tinte ab 7:1", () => {
-    const hell = mischen("#1f4130", 0.05);
-    expect(kontrast("#a3b5ab", hell), "muted auf Kopf").toBeGreaterThanOrEqual(4.5);
-    expect(kontrast("#eef4f0", hell), "Tinte auf Kopf").toBeGreaterThanOrEqual(7);
-    expect(lesen("src/components/look/look.css")).toContain("#1f4130 0%");
+  it("Kontrast im Kopf mit den echten Werten (Basis #1c3a2b nach #13281d, Mähstreifen 3,5 % Weiß, Flutlicht 22 %): Fließtext ab 4,5:1, große Zeile ab 3:1", () => {
+    const rgb = (hex: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
+    const hexAus = (c: number[]) => "#" + c.map((x) => Math.round(x).toString(16).padStart(2, "0")).join("");
+    const mix = (a: [number, number, number], b: [number, number, number], anteilB: number) => a.map((x, i) => x * (1 - anteilB) + b[i] * anteilB) as [number, number, number];
+    const weiss: [number, number, number] = [255, 255, 255];
+    const css = lesen("src/components/look/look.css");
+    // die Werte stammen aus dem Stil; hier nur die Quelle prüfen
+    expect(css).toContain("#1c3a2b 0%, #13281d 60%");
+    expect(css).toContain("rgba(255, 244, 214, 0.22)");
+    expect(css).toContain("rgba(255, 255, 255, 0.035)");
+    const basis = rgb("#1c3a2b");
+    // Fließtext und Hinweiszeile liegen unterhalb des Flutlichts (das Flutlicht reicht nur bis etwa ein Drittel der Höhe): Verlauf bei 40 % der Höhe plus Mähstreifen
+    const textgrund = hexAus(mix(mix(basis, rgb("#13281d"), 40 / 60), weiss, 0.035));
+    expect(kontrast("#a3b5ab", textgrund), "gedämpfte Schrift auf dem Textgrund").toBeGreaterThanOrEqual(4.5);
+    expect(kontrast("#eef4f0", textgrund), "Tinte auf dem Textgrund").toBeGreaterThanOrEqual(7);
+    // die große Zeile steht im Flutlicht: Basis mit 22 % Flutlicht und Mähstreifen (große Schrift: 3:1)
+    const flutlicht = hexAus(mix(mix(basis, rgb("#fff4d6"), 0.22), weiss, 0.035));
+    expect(kontrast("#eef4f0", flutlicht), "Tinte der Zeile im Flutlicht").toBeGreaterThanOrEqual(3);
+    expect(css).toContain(".lk-hero-titel span { color: #ffa070; }");
+    expect(kontrast("#ffa070", flutlicht), "Orange-Text der Zeile im Flutlicht").toBeGreaterThanOrEqual(3);
   });
   it("Sammelkarten mit Wasserzeichen (2, VS, 8), Kopf mit Textlink statt drittem Knopf (angemeldet), Zeitleiste mit Großziffern", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
@@ -196,7 +210,8 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
     expect(baum).toContain("lk-weg");
     expect(baum).toContain("8 Teams, 3 Runden, 7 Spiele.");
     expect(baum).not.toContain("lk-btn");
-    expect(baum).toContain('role="region" aria-label="Turnierbaum, seitlich wischen" tabIndex={0}'); // am Handy ein wischbarer Ausschnitt, per Tastatur erreichbar
+    expect(baum).toContain('<Wischbereich className="lk-baum-scroll" label="Turnierbaum, seitlich wischen">'); // am Handy ein wischbarer Ausschnitt, per Tastatur erreichbar
+    expect(lesen("src/components/look/Wischbereich.tsx")).toContain("tabIndex: 0"); // nur bei echtem Überlauf ein Tab-Stopp
     expect(css).toMatch(/@media \(max-width: 639px\) \{ \.lk-baum-breit \{ min-width: 34rem;/);
   });
   it("Spielarten: Marke mit Wort neben dem Symbol, Turnier breiter, Privatspiel versetzt; kein erfundener Zahlenwert (nur die Teamzahlen des Assistenten 4 bis 16)", () => {
@@ -293,6 +308,7 @@ describe("Startseite im Look: Politur v8", () => {
   it("Schritte mit gleicher Titelhöhe am Desktop; Fußzeile ausgeglichen (Entdecken zweispaltig, vier Gruppen nebeneinander)", () => {
     expect(css).toMatch(/\.lk-etappe \.lk-titel \{ min-height: 3\.5rem;/);
     expect(css).toContain(".lk-fuss-gruppe:first-child .lk-liste { columns: 2;");
-    expect(css).toContain(".lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr 1fr; }");
+    expect(css).toContain(".lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr; }");
+    expect(css).toMatch(/@media \(max-width: 639px\) \{ \.lk-fuss \{ padding-bottom: calc\(6rem \+ env\(safe-area-inset-bottom\)\); \} \}/); // nie hinter der unteren Navigation
   });
 });

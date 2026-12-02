@@ -404,6 +404,14 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header
 .lk-fuss-gruppe:first-child .lk-liste { columns: 2; column-gap: 1.5rem; }
 .lk-fuss-gruppe:first-child li { break-inside: avoid; }
 @media (min-width: 640px) {
-  .lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr 1fr; }
+  .lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr; }
   .lk-fuss-gruppe:first-child { grid-column: auto; }
 }
+
+/* Politur v8, Abnahme: die letzte Zeile der Fußzeile liegt am Handy nie hinter der festen unteren Navigation; die Sprache steht in einer eigenen, ruhigen Zeile */
+@media (max-width: 639px) { .lk-fuss { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+.lk-fuss-gruppe:last-child { grid-column: 1 / -1; display: flex; align-items: center; gap: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.lk-fuss-gruppe:last-child .lk-fuss-titel { margin: 0; }
+
+/* Zweite Zeile des Kopfes in hellerem Orange: im Flutlicht mindestens 3:1 (große Schrift), im Test gemessen */
+.lk-hero-titel span { color: #ffa070; }

@@ -81,6 +81,17 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     await expect(page.getByRole("link", { name: "Impressum" })).toHaveCount(1);
     // Tippflächen mindestens 44 px
     expect(await zuKlein(page), "Knöpfe, Textlinks und Fußzeilenlinks unter 44 x 44 px (Gast)").toEqual([]);
+    // Handy: die letzte Zeile der Fußzeile liegt nach dem Scrollen ganz unten NICHT hinter der festen unteren Navigation
+    if (breite < 640) {
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      const verdeckt = await page.locator(".lk-fuss-link").last().evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !(oben && (oben === el || el.contains(oben)));
+      });
+      expect(verdeckt, "letzter Fußzeilenlink nicht von der unteren Navigation verdeckt").toBe(false);
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
     // Tastatur: Tab erreicht die Hauptaktion, der Fokusring ist sichtbar (3 px)
     let ring = "";
     for (let i = 0; i < 14 && !ring; i++) {
@@ -112,6 +123,7 @@ test("Angemeldet: Hauptaktion führt zu Meine Spiele; Ziel 2: das eigene Turnier
   await page.goto("/");
   await expect(page.getByTestId("start-hero")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("home-main-action")).toContainText("Weiter zu Meine Spiele");
+  await expect(page.getByRole("heading", { level: 1 }), "angemeldet: Aussage zum Nutzer statt Slogan").toContainText("Hey");
   await expect(page.getByTestId("home-main-action")).toHaveAttribute("href", "/app");
   await expect(page.getByTestId("home-my-tournaments")).toBeVisible();
   await expect(page.getByTestId("home-my-tournament").first()).toContainText("Hallencup Bottrop");
