@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { callEvidenceLateAttempt } from "@/db/ops";
 import { isOpsUnreachable } from "@/lib/ops-errors";
-import { matches, teamMembers } from "@/db/schema";
+import { matchParticipants, matches, paymentCharges, teamMembers } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { matchHallRequests, matchOptions, matchVetoHalls } from "@/db/schema-matchmaking";
 import { EVIDENCE_CLOCK } from "@/lib/evidence-clock";
@@ -81,10 +81,17 @@ export async function settleHallCheck(tx: Tx, match: MatchRow, now: Date): Promi
     // Zu diesem Termin ist keine Halle frei: Die Teams wählen einen neuen Termin
     await tx.delete(matchOptions).where(eq(matchOptions.matchId, match.id)); // Stimmen verfallen mit
     await tx.delete(matchHallRequests).where(eq(matchHallRequests.matchId, match.id));
+    // Vertrag 011 AC-15 (Entscheid des Orchestrators 2026-12-02): "Bereit" beider Teams und die Bestätigungen der Captains gelten nicht mehr, die Teams machen sich nach der neuen Wahl wieder bereit.
+    // Gibt es schon Abbuchungszeilen, bleibt alles stehen (sie sind die Grundlage der laufenden Abbuchung, wie in revalidateFinal).
+    const gebucht = await tx.select({ id: paymentCharges.id }).from(paymentCharges).where(eq(paymentCharges.matchId, match.id)).limit(1);
+    if (gebucht.length === 0) {
+      await tx.update(matchParticipants).set({ readyAt: null }).where(eq(matchParticipants.matchId, match.id));
+      await tx.update(matches).set({ homeFinalAt: null, awayFinalAt: null }).where(eq(matches.id, match.id));
+    }
     await tx.update(matches).set({ vetoStatus: "none", vetoTurnDeadline: null, schedulingOpen: true, schedulingDeadline: new Date(now.getTime() + 48 * 3_600_000) }).where(eq(matches.id, match.id));
     await notifyUsers(
       [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-      { type: "match.found", title: "Keine Halle frei", body: "Zu diesem Termin ist keine Halle frei. Wählt bitte einen neuen Termin.", url: `/lobby/${match.id}` },
+      { type: "match.found", title: "Keine Halle frei", body: "Zu diesem Termin ist keine Halle frei. Wählt bitte einen neuen Termin. Danach macht ihr euch wieder bereit: euer „Bereit“ wurde zurückgesetzt.", url: `/lobby/${match.id}` },
       tx,
     );
     return;

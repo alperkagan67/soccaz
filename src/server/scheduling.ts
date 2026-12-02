@@ -145,6 +145,8 @@ export type SchedulingView = {
   windows: { from: string; to: string }[];
   deadline: Date | null;
   minStart: string;
+  /** Die Terminwahl ist offen, weil eine Hallenanfrage abgelehnt wurde oder ohne Antwort ablief (Beweisprotokoll): die Seite erklärt es und nennt den nächsten Schritt (Vertrag 011 AC-15). */
+  nachHallenabsage: boolean;
   options: { id: string; startsAt: Date; venueId: string | null; venueText: string | null; proposedByTeam: string | null; votedTeamIds: string[] }[];
   venues: { id: string; name: string; city: string }[];
 };
@@ -158,6 +160,7 @@ export async function getScheduling(match: { id: string; schedulingOpen: boolean
     open: true,
     windows: match.timeWindows ?? [],
     deadline: match.schedulingDeadline,
+    nachHallenabsage: Boolean(((await db.execute(sql`select 1 from booking_evidence where subject = 'match' and match_id = ${match.id} and kind in ('declined', 'expired') limit 1`)) as unknown as { rows?: unknown[] }).rows?.length),
     minStart: toBerlinInputValue(new Date(Math.ceil((Date.now() + 25 * 3_600_000) / 900_000) * 900_000)), // auf die Viertelstunde, passend zum Raster des Feldes
     options: options.map((o) => ({ id: o.id, startsAt: o.startsAt, venueId: o.venueId, venueText: o.venueText, proposedByTeam: o.proposedByTeam, votedTeamIds: votes.filter((v) => v.optionId === o.id).map((v) => v.teamId) })),
     venues: city ? [...list.filter((v) => v.city === city), ...list.filter((v) => v.city !== city)] : list,
