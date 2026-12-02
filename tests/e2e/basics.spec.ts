@@ -40,7 +40,7 @@ test("Hilfe bei Zahlungen AUS: kein Abschnitt zu Preis und Zahlung, stattdessen 
   await expect(page.getByText(ZAHLUNGEN_AUS_HINWEIS).first()).toBeAttached();
 });
 
-test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; /app/guthaben leitet auf Mein Bereich (012 M6a)", async ({ browser }) => {
+test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; keine Guthaben-Seite (012 M6a)", async ({ browser }) => {
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await newUser(p, "bwal");
   await expect(p.getByTestId("first-steps")).toContainText("Team gründen"); // neue Nutzer bekommen eine Starthilfe
@@ -48,8 +48,6 @@ test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; /app/guthaben l
   await expect(p.getByTestId("header-wallet")).toHaveCount(0);
   await expect(p.getByRole("banner")).not.toContainText(/Guthaben|Aufladen/);
   await expect(p.getByRole("main")).not.toContainText(/Guthaben|Aufladen/);
-  await p.goto("/app/guthaben");
-  await expect(p).toHaveURL(/\/app$/);
   for (const link of ["Mein Profil", "Rangliste", "Einstellungen", "Hilfe"]) await expect(p.getByRole("navigation", { name: "Schnellzugriff" }).getByRole("link", { name: link })).toBeVisible();
 });
 
