@@ -117,7 +117,7 @@ describe("Startseite im Look: Überarbeitung nach der Abnahme", () => {
     expect(ohneUmbruch("Mehrere Teams, K.-o.-System, ein Sieger.")).toBe("Mehrere Teams, K.-\u2060o.-\u2060System, ein Sieger.");
     expect(ohneUmbruch("ohne Treffer")).toBe("ohne Treffer");
   });
-  it("Ladezustand im Look (Karten, Suspense) und Leerzustand der offenen Spielen als Karte mit Knopf", () => {
+  it("Ladezustand im Look (Karten, Suspense) und Leerzustand der offenen Spiele als Karte mit Knopf", () => {
     const s = lesen("src/app/StartLook.tsx");
     expect(s).toContain("<Suspense fallback={<Laden");
     expect(s).toContain('data-testid="home-no-requests"');

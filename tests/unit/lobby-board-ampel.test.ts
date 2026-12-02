@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { zahlungsWorte } from "@/lib/zahlungen-aus";
 import type { BoardEntry, BoardMatch } from "@/server/board";
 
-// Abnahme #429: Angemeldete sehen auf / und /suche die Spieler-Ampel der offenen Spielen. Bei Zahlungen AUS darf auch title und Screenreader-Text nicht "bezahlt" sagen.
+// Abnahme #429: Angemeldete sehen auf / und /suche die Spieler-Ampel der offenen Spiele. Bei Zahlungen AUS darf auch title und Screenreader-Text nicht "bezahlt" sagen.
 vi.mock("@/components/AcceptSearch", () => ({ AcceptSearch: () => null }));
 vi.mock("@/components/ChallengeNow", () => ({ ChallengeNow: () => null }));
 import { LobbyBoard } from "@/components/LobbyBoard";

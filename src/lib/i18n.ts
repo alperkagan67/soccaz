@@ -205,7 +205,7 @@ const en: Record<MessageKey, string> = {
   "home.continue": "Continue to My games",
   "home.toTournaments": "To the tournaments",
   "home.createTeam": "Create a team",
-  "home.viewRequests": "Browse open lobbies",
+  "home.viewRequests": "Browse open games",
   "home.matchmaking": "Offer a game",
   "home.livescore": "Live scores",
   "home.openRequests": "Open games",
