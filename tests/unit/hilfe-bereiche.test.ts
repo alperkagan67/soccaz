@@ -28,6 +28,8 @@ describe("Hilfe: jede Frage gehört zu einem Bereich", () => {
       "Wer legt Termin und Ort fest?": "/lobby",
       "Was ist die Lobby?": "/lobby",
       "Was ist, wenn bei uns jemand fehlt?": "/mitspieler",
+      "Ich springe für ein Team ein. Was passiert?": "/lobby",
+      "Wie funktioniert ein Privatspiel?": "/lobby",
       "Ich betreibe eine Halle. Wie melde ich sie an?": "/halle/anfragen",
       "Was sind Ligen, der Profi-Tag und die Stadt-Challenge?": "/ligen",
     };

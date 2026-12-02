@@ -65,7 +65,13 @@ export default async function HelpPage() {
           <p>Die Seite zu eurem Spiel. Dort trägt sich jeder Spieler ein und klickt „Bereit“. Fünf Spieler pro Team plus ein Ersatz. Sind in beiden Teams genug Spieler bereit, ist das Spiel angesetzt und die Halle wird gebucht. {aus ? "Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab." : "Der Preis steht fest, sobald beide Captains bestätigt haben. Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab und es wird nichts berechnet."}</p>
         </Q>
         <Q q="Was ist, wenn bei uns jemand fehlt?" bereich="/mitspieler">
-          <p>Ist die Lobby öffentlich, können sich fremde Spieler als Ersatz eintragen. Ein Captain weist sie dem Team zu. Auf der Seite „Mitspieler gesucht“ tragen sich Spieler für einen Tag ein, die Lust auf ein Spiel haben.</p>
+          <p>Ist die Lobby öffentlich, können sich fremde Spieler als Einspringer eintragen. Sie werden Mitglied des Teams, in dem noch ein Platz frei ist. Geht das nicht (zum Beispiel weil das Spiel schon feststeht), kommen sie auf die Warteliste und ein Captain weist sie dem Team zu. Auf der Seite „Mitspieler gesucht“ tragen sich Spieler für einen Tag ein, die Lust auf ein Spiel haben.</p>
+        </Q>
+        <Q q="Ich springe für ein Team ein. Was passiert?" bereich="/lobby">
+          <p>Du wirst Mitglied des Teams und siehst, was Mitglieder sehen. Die anderen Mitglieder sehen dich auch. Der Captain kann dich später wieder aus dem Team nehmen, du kannst auch selbst gehen. Ein Team hat höchstens 20 Mitglieder, und du kannst nicht beliebig oft einspringen.</p>
+        </Q>
+        <Q q="Wie funktioniert ein Privatspiel?" bereich="/lobby">
+          <p>Ein Privatspiel läuft zwischen zwei Teams und ist nicht öffentlich. Der Captain legt es für sein vollständiges Team an (mindestens 4 Mitglieder, bei kleineren Formaten weniger) und schickt den Einladungslink an den Captain des anderen Teams. Der nimmt das Spiel mit seinem Team an. Danach tragen sich die Spieler beider Teams in der Lobby ein.</p>
         </Q>
         <Q q="Wie wird das Ergebnis eingetragen?" bereich="offen">
           <p>Ein Captain erfasst Tore und Karten direkt am Spielfeldrand auf dem Handy. Der Captain des Gegners bestätigt das Ergebnis. Widerspricht er, entscheidet die Plattform. Kommt keine Antwort, gilt das Ergebnis nach 48 Stunden.</p>
