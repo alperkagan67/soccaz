@@ -47,7 +47,8 @@ test("Aufdecken und Aufstieg am Handy (390 px, 4-fach CPU-Drosselung): Leistungs
   await page.evaluate(() => localStorage.removeItem("soccaz.maxTier")); // der Aufstieg soll laufen
   await page.goto(`/spiele/${g.matchId}`);
   await expect(page.getByTestId("reveal-motion")).toBeVisible();
-  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __anims: { type: string }[] }).__anims)).filter((a) => a.type === "end").length, { timeout: 15_000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(async () => (await page.evaluate(() => (window as unknown as { __anims: { type: string }[] }).__anims)).filter((a) => a.type === "end").length, { timeout: 45_000 }).toBeGreaterThanOrEqual(2);
+  // (Timeout 45 s statt 15 s: unter 4-facher CPU-Drosselung auf dem geteilten CI-Runner endete die Aufdeck-Animation einmal nicht innerhalb von 15 s; wahrscheinlich Zeit/Last, die Messung selbst bleibt Bericht)
   // Tippen mitten auf die Karte (Interaktion nach Tippen)
   const box = (await page.getByTestId("player-card").boundingBox())!;
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);

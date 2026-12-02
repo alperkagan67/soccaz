@@ -4,6 +4,7 @@ import { invites, matchRequests, matchResults, matches, notifications, reminders
 import { abortDeadline, dueReminders, dueWithGrace, fixDeadline, hasLongLead, lobbyDeadline, REMINDER_TEXT } from "@/lib/deadlines";
 import { users } from "@/db/schema";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
+import { matchHallRequests } from "@/db/schema-matchmaking";
 import { payments, settings } from "@/db/schema-finance";
 import { getAlerts } from "./finance";
 import { cancelMatchTx } from "./lobby";
@@ -14,6 +15,7 @@ import { cardPaymentsEnabled, paymentsEnabled } from "./settings";
 import { teamName } from "./names";
 import { closeTournamentsAtDeadline, notifyFreeTournamentReminders, notifyRegistrationDeadlines } from "./tournaments";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
+import type { Tx } from "./tx";
 
 /** Erinnert Teilnehmer 24 Stunden, 2 Stunden und 30 Minuten vor dem Anstoß. Pro Spiel und Art genau einmal. */
 export async function sendMatchReminders(now: Date = new Date()): Promise<number> {
@@ -90,7 +92,7 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
   const candidates = await db
     .select()
     .from(matches)
-    .where(and(inArray(matches.kind, ["private", "team"]), eq(matches.legacyShareModel, false), inArray(matches.status, ["lobby", "confirmed"]), sql`${matches.settledAt} is null`, eq(matches.schedulingOpen, false), inArray(matches.vetoStatus, ["none", "done"]), sql`${matches.startsAt} > ${now}`));
+    .where(and(inArray(matches.kind, ["private", "team"]), eq(matches.legacyShareModel, false), inArray(matches.status, ["lobby", "confirmed"]), sql`${matches.settledAt} is null`, eq(matches.schedulingOpen, false), inArray(matches.vetoStatus, ["none", "done", "halls"]), sql`${matches.startsAt} > ${now}`)); // "halls" (Hallenanfrage läuft) nur für die Absage ohne Zusage (hallenOhneZusage, 011 AC-10); sonst gibt es dort keine Aktion des Jobs
   let cancelled = 0;
   const preResume = await resumeUntil(); // nur für die Kandidatenauswahl: die Entscheidung liest unter der Spielsperre frisch (Admin kann während des Laufs einschalten)
   for (const c of candidates) {
@@ -108,7 +110,16 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
         // Karenz nach der Pause: UNTER der Spielsperre frisch gelesen (Wiedereinschalten während des Laufs: sonst Absage ohne Karenz)
         const floored = resumeFloor(due, m.startsAt, await resumeUntil(tx));
         if (floored.due.getTime() > now.getTime()) return;
-        if (!payAndReadyPossible(m)) return; // Zahlen und Bereit sind noch gesperrt (Termin oder Hallen-Veto): keine Absage
+        if (!payAndReadyPossible(m)) {
+          // Zahlen und Bereit sind noch gesperrt (Termin oder Hallen-Veto): keine Absage. EINE Ausnahme (Vertrag 011 AC-10, Entscheid des Orchestrators 2026-12-02):
+          // läuft die Hallenanfrage noch (nur Hallen mit Zugang, keine hat zugesagt, keine ohne Zugang im Rennen), fällt das Spiel zur Frist aus. Nur zusätzlich: jeder andere Fall bleibt wie bisher.
+          if (!(await hallenOhneZusage(tx, m))) return;
+          if (await hasChargeRows(tx, m.id)) return; // Abbuchung angelaufen: der Job storniert nie (wie unten)
+          await cancelMatchTx(tx, m, null, hasLongLead(m.startsAt, await leadStart(tx, m)) ? "Zur Frist 48 Stunden vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht." : "Bis 1 Stunde vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.");
+          await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
+          cancelled += 1;
+          return;
+        }
         // Kartenspiel (012 M2b-2): Gibt es schon Abbuchungszeilen, storniert der Job NIE (Teil-Erfolg, Nachzahlfenster und Erstattung auf die Karte = M3).
         // Ist das Spiel abbuchungsbereit (beide Captains bereit, Anteil fixiert, alle mit Karte, Miete gedeckt), bucht der Karten-Job (card-charges) ab; auch dann keine Absage.
         // Nicht bereit zur Frist: Absage wie bisher (es wurde nichts abgebucht, also gibt es nichts zu erstatten).
@@ -129,6 +140,16 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
     }
   }
   return cancelled;
+}
+
+/**
+ * Hallenanfrage läuft (Veto "halls"), es gibt offene Anfragen, aber keine Halle hat zugesagt und keine Halle ohne Zugang ("unmanaged") ist im Rennen: Die Halle mit Zugang hat bis zur Frist nicht zugesagt (Vertrag 011 AC-10).
+ * Ohne Anfragezeilen (Hallenwahl ohne Anfrage) oder mit einer Zusage bzw. einer Halle ohne Zugang bleibt es bei der bisherigen Regel (keine Absage, solange das Veto läuft).
+ */
+async function hallenOhneZusage(tx: Pick<Tx, "select">, m: Pick<typeof matches.$inferSelect, "id" | "vetoStatus" | "schedulingOpen">): Promise<boolean> {
+  if (m.vetoStatus !== "halls" || m.schedulingOpen) return false;
+  const rows = await tx.select({ status: matchHallRequests.status }).from(matchHallRequests).where(eq(matchHallRequests.matchId, m.id));
+  return rows.some((r) => r.status === "pending") && !rows.some((r) => r.status === "confirmed" || r.status === "unmanaged");
 }
 
 /** Kostenlos und endgültig: beide Captains bereit und kein Anteil abzubuchen. */

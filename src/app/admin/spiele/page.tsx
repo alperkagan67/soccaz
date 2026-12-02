@@ -56,7 +56,7 @@ export default async function AdminMatches({ searchParams }: PageProps<"/admin/s
               <span className="flex gap-2 text-sm">
                 <Link href={`/lobby/${m.id}`} className="btn btn-ghost !min-h-9">Lobby</Link>
                 <Link href={`/spiele/${m.id}`} className="btn btn-ghost !min-h-9">Spiel</Link>
-                {finanzen && m.status !== "cancelled" && m.status !== "played" && <Link href={`/admin/finanzen/spiel/${m.id}`} className="btn btn-ghost !min-h-9" data-testid="finanzen-link">Finanzen und Absage mit Erstattung</Link>}
+                {finanzen && m.status !== "played" && <Link href={`/admin/finanzen/spiel/${m.id}`} className="btn btn-ghost !min-h-9" data-testid="finanzen-link">{m.status === "cancelled" ? "Finanzen und Erstattungen" : "Finanzen und Absage mit Erstattung"}</Link>}
               </span>
             </li>
           ))}

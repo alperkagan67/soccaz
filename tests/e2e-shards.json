@@ -14,6 +14,7 @@
       "lobby-captain.spec.ts",
       "lobby-gast-kosten.spec.ts",
       "privatspiel.spec.ts",
+      "privatspiel-halle.spec.ts",
       "team-kader-zeilen.spec.ts",
       "turnier-freigabe.spec.ts",
       "ui-confirm.spec.ts",
@@ -36,7 +37,10 @@
       "konto-hinweis.spec.ts",
       "turnier-tag.spec.ts",
       "zahlungen-aus-gesamt.spec.ts",
-      "turnier-druck.spec.ts"
+      "turnier-druck.spec.ts",
+      "turnier-assistent.spec.ts",
+      "look-fundament.spec.ts",
+      "look-start.spec.ts"
     ],
     "3": [
       "admin-hallen-anfragen.spec.ts",
@@ -92,6 +96,7 @@
       "karte-warteliste.spec.ts",
       "admin-turnier-erstattung.spec.ts",
       "admin-absage-erstattung.spec.ts",
+      "karte-zahlungen-aus.spec.ts",
       "karte-uebernahme-freigabe.spec.ts",
       "ui-seiten.spec.ts",
       "wertung-bewegung.spec.ts",

@@ -94,7 +94,7 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
       {!user ? (
         <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">Anmelden und Lobby aufmachen</Link>
       ) : adminTeams.length === 0 ? (
-        <p className="card text-sm text-muted">Nur Team-Admins können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
+        <p className="card text-sm text-muted">Nur Captains können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
       ) : free.length > 0 ? (
         <QueueForm teams={free.map((t) => ({ id: t.id, name: t.name, city: t.city }))} minDay={minDay} />
       ) : null}

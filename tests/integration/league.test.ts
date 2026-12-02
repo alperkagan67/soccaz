@@ -48,7 +48,7 @@ describe("Ligen", () => {
     await joinLeague(a.id, league.id, ta.id);
     await joinLeague(b.id, league.id, tb.id);
     await expect(joinLeague(a.id, league.id, ta.id)).rejects.toThrow(/schon dabei/);
-    await expect(joinLeague(b.id, league.id, ta.id)).rejects.toThrow(/Team-Admins/);
+    await expect(joinLeague(b.id, league.id, ta.id)).rejects.toThrow(/Captains/);
 
     await game(ta.id, tb.id, 3, 1);
     await game(tb.id, ta.id, 2, 2);
@@ -150,7 +150,7 @@ describe("Profi-Tag", () => {
     const users = await Promise.all([makeUser("p1"), makeUser("p2"), makeUser("p3")]);
     const ts = [await makeTeam(users[0].id, "Bew 1"), await makeTeam(users[1].id, "Bew 2"), await makeTeam(users[2].id, "Bew 3")];
     await expect(applyToProEvent(proAdmin.id, event.id, pro.id)).rejects.toThrow(/Profi-Team/);
-    await expect(applyToProEvent(users[1].id, event.id, ts[0].id)).rejects.toThrow(/Team-Admins/);
+    await expect(applyToProEvent(users[1].id, event.id, ts[0].id)).rejects.toThrow(/Captains/);
     for (const [i, t] of ts.entries()) await applyToProEvent(users[i].id, event.id, t.id);
     await expect(applyToProEvent(users[0].id, event.id, ts[0].id)).rejects.toThrow(/schon beworben/);
 
