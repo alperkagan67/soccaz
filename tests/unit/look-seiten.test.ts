@@ -70,6 +70,30 @@ describe("Segment-Layouts", () => {
   });
 });
 
+describe("Paket 5a-2: Turniere und die übrigen Bereiche", () => {
+  const REST = ["rangliste", "ligen", "lobby", "suche", "mitspieler", "matchmaking", "profitag"];
+  it("die Layouts der übrigen Bereiche tragen die Hülle AUSSEN und die Sperre (BereichGate) unverändert innen", () => {
+    for (const b of REST) {
+      const l = lesen(`src/app/${b}/layout.tsx`);
+      expect(l, b).toContain("<BereichGate>{children}</BereichGate>"); // Zeile des Wächters turnier-only-wachter bleibt wörtlich
+      expect(l.indexOf("<LookHuelle>"), b).toBeGreaterThan(-1);
+      expect(l.indexOf("<LookHuelle>"), `${b}: Hülle außen`).toBeLessThan(l.indexOf("<BereichGate>"));
+      expect(l.indexOf("</BereichGate>"), `${b}: Hülle schließt außen`).toBeLessThan(l.indexOf("</LookHuelle>"));
+    }
+  });
+  it("Turnierliste und Turnierseite: die Rückgaben stehen in der Hülle (auch die neutrale Seite bei ungültigem Link), die Druckseite nicht", () => {
+    const liste = lesen("src/app/turniere/page.tsx");
+    expect(liste).toContain("<LookHuelle>");
+    expect(liste).toContain("</LookHuelle>");
+    const seite = lesen("src/app/turniere/[id]/page.tsx");
+    expect(seite).toContain("if (!data) return <LookHuelle><EinladungUngueltig /></LookHuelle>;");
+    expect(seite.match(/<LookHuelle>/g)).toHaveLength(2);
+    expect(seite.match(/<\/LookHuelle>/g)).toHaveLength(2);
+    expect(seite).toContain("redirect(`/willkommen?next="); // die Weiterleitung bleibt vor der Hülle
+    expect(lesen("src/app/turniere/[id]/druck/page.tsx")).not.toContain("LookHuelle");
+  });
+});
+
 describe("Paket 5a: Anpassungen für die dunkle Haut (look.css)", () => {
   const css = lesen("src/components/look/look.css");
   const teil = css.slice(css.indexOf("Paket 5a: Hülle"));

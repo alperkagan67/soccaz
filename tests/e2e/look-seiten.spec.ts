@@ -23,6 +23,7 @@ let matchId = "";
 let nameA = "";
 let slugA = "";
 let captainA = "";
+let turnierId = "";
 let welt: World | undefined; // reiche Daten (gespielte Spiele, Form, Kader) aus der Kontrast-Welt des Projekts
 
 test.beforeAll(async ({ browser }) => {
@@ -38,6 +39,15 @@ test.beforeAll(async ({ browser }) => {
   // zwei Kommentare des Gegners am Heimteam: der angemeldete Spieler sieht daran den Knopf „Melden“ (Tippfläche wird gemessen)
   const heim = (await query<{ id: string }>("select id from teams where name like $1 order by created_at desc limit 1", ["Kontrast Heim lksei %"]))[0]?.id;
   const gegner = await userIdByEmail(`kzglksei-${run}@test.local`);
+  // ein öffentliches Turnier mit Anmeldung (Veranstalter ist der Spieler der Kontrast-Welt)
+  const veranstalter = await userIdByEmail(welt.players.spieler.email);
+  turnierId = (
+    await query<{ id: string }>(
+      `insert into tournaments (organizer_id, name, city, starts_on, format, max_teams, total_cents, hourly_cents, duration_min, final_share_cents, status, registration_deadline, starts_at, is_private, price_round, venue_access_required_snapshot, commission_percent_snapshot)
+       values ($1, $2, 'Essen', (now() + interval '9 days')::date, 'knockout', 8, 16000, 8000, 120, 1000, 'registration', now() + interval '5 days', now() + interval '9 days', false, 1, false, 10.00) returning id`,
+      [veranstalter, `Look-Cup ${run}`],
+    )
+  )[0].id;
   if (heim) for (const text of ["Faires Spiel, gern wieder.", "Pünktlich und freundlich."]) await query("insert into comments (target_type, target_id, author_id, body) values ('team', $1, $2, $3)", [heim, gegner, text]);
   await lobby.a.context().close();
   await lobby.b.context().close();
@@ -104,6 +114,13 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       ["/spiele", "Spieleliste", "spieleliste"],
       [`/spiele/${matchId}`, "Spielseite", "spielseite"],
       ["/spieler", "Spielerliste", "spielerliste"],
+      ["/turniere", "Turnierliste", "turnierliste"],
+      [`/turniere/${turnierId}`, "Turnierseite", "turnierseite"],
+      ["/rangliste", "Rangliste", "rangliste"],
+      ["/ligen", "Ligen", "ligen"],
+      ["/suche", "Spielsuche", "suche"],
+      ["/mitspieler", "Mitspieler gesucht", "mitspieler"],
+      ["/profitag", "Profitag", "profitag"],
     ];
     const gemessen: Evaluated[] = [];
     for (const [pfad, was, name] of seiten) {
@@ -122,6 +139,27 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     kontrastAuswerten(gemessen, `Gast ${breite} px`);
   });
 }
+
+test("Veranstalter-Sicht der Turnierseite (390 px): im Look, Kontrast und axe; die Druckseite bleibt hell", async ({ browser }) => {
+  const spieler = welt?.players.spieler;
+  expect(spieler, "Daten vorhanden").toBeTruthy();
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(page, spieler!.email, spieler!.name);
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+  await page.goto(`/turniere/${turnierId}`);
+  await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("header a[href='/anmelden']"), "angemeldet").toHaveCount(0);
+  await imLook(page, "Turnierseite (Veranstalter)");
+  await bild(page, "turnierseite-veranstalter", 390);
+  await axeMelden(page, test.info(), "look-seiten-turnierseite-veranstalter-390");
+  const gemessen: Evaluated[] = [];
+  await kontrastMessen(page, "turnierseite-veranstalter", 390, gemessen);
+  kontrastAuswerten(gemessen, "Veranstalter Turnierseite 390 px");
+  // Druckseite: bleibt wie bisher (keine Look-Hülle)
+  await page.goto(`/turniere/${turnierId}/druck`);
+  await expect(page.locator("main")).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("[data-look]"), "die Druckseite steht nicht in der Look-Hülle").toHaveCount(0);
+});
 
 test("Angemeldeter Captain (390 px): Teamseite mit Einladungsfeld und Einstellungen und das eigene Profil im Look, axe", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
@@ -231,7 +269,7 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
   await setPlatformSetting("look_start_enabled", false);
   try {
     const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
-    for (const pfad of [`/teams/${slugA}`, "/spieler", "/teams"]) {
+    for (const pfad of [`/teams/${slugA}`, "/spieler", "/teams", "/turniere", `/turniere/${turnierId}`, "/rangliste"]) {
       await page.goto(pfad);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
       await expect(page.locator("[data-look], [data-testid='look-fuss']"), `${pfad}: kein Look`).toHaveCount(0);
