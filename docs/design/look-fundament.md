@@ -37,3 +37,9 @@ Eine Hülle (`Look`), die eine Seite im Standard-Gerüst (Kopf, untere Navigatio
 - Der Hintergrund liegt auf einer festen Ebene (`position: fixed`); Leistung am Handy wird mit der ersten Seitengruppe am Produktionsbau gemessen.
 - Browser ohne `:has()` (vor 2023) nutzen den Rückfall am `body`; die Hülle ist dort nur so lange wirksam, wie die Seite steht.
 - Barlow liegt noch im Ordner der Musterseite (`src/app/app/turniere/neu/`); ein späteres Verschieben in `src/components/look/` ist reine Aufräumarbeit.
+
+## Dunkler Lade-Fallback (Folge-PR)
+
+Solange eine Seite per Streaming nachkommt, steht in `layout.tsx` der helle Fallback „Lädt…“; zwischen Look-Seiten blitzte der Grund bei heller Systemeinstellung kurz hell auf (gemessen im Weg Start → Anmelden → Willkommen → `/app`). Bei Schalter AN rendert `LadenStil` (eigene Suspense-Grenze im Layout) ein Stil-Element, das nur den Fallback (`data-laedt`) dunkel färbt (`src/server/look-laden.ts`: fehlersicher, 10 s Cache). Bei AUS wird nichts gerendert; die Look-Seite setzt ihre Haut weiter über ihren eigenen Marker. Beleg: `tests/unit/look-laden.test.ts`. Nebenwirkung: vor noch hellen Seiten ist der Fallback bei AN kurz dunkel (fällt mit den weiteren Paketen weg).
+
+**Bekannte Lücke (Backlog „Look-Marker-Lücke“):** Dieser Fallback schließt den ersten Frame eines Hartstarts. Beim Wechsel zwischen Look-Seiten (z. B. Redirect `/app` → `/willkommen`) bleiben im Dev-Lauf kurze helle Bildaufbauten: die alte Look-Seite ist schon beendet und versteckt, die neue noch nicht gerendert, der body-Marker fehlt in der Lücke. Gemessen im e2e (`look-neuling.spec.ts`, Anmerkung `flackern-weg-start-app`). Verworfen: blockierendes Lesen des Schalters im Layout, 400-ms-Nachlauf des Markers (beide ändern die Messfolge nicht). Optionen: (B) Marker bleibt, bis ein Nicht-Look-Abschnitt ihn beendet; (C) Messung im Produktionsbau wiederholen, vor dem Bau von B.
