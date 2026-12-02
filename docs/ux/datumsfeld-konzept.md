@@ -1,6 +1,6 @@
 # Konzept: Datums- und Zeitfelder (Backlog 347)
 
-Status: **Entwurf, nur Konzept, kein Code, ohne Termine.** Quelle: Erstnutzer-Test Willkommen und Turnier-Assistent (Backlog 347: "Natives Datum-Uhrzeit-Feld: Das Kalender-Popup verdeckt Text, Tippen schlägt fehl"; der Tester tippte das Geburtsdatum als `05051995`). Bezug: Umbauplan 013, K15 (`DateTimeField`).
+Status: **Entwurf, nur Konzept, kein Code, ohne Termine; die Produktentscheide in Abschnitt 6 sind getroffen (entschieden, Orchestrator).** Quelle: Erstnutzer-Test Willkommen und Turnier-Assistent (Backlog 347: "Natives Datum-Uhrzeit-Feld: Das Kalender-Popup verdeckt Text, Tippen schlägt fehl"; der Tester tippte das Geburtsdatum als `05051995`). Bezug: Umbauplan 013, K15 (`DateTimeField`).
 
 Grenze: Der Stand stammt aus einer Lesung des Codes von `origin/main` (13ec7ce2). Ich habe das Verhalten der nativen Felder auf iOS Safari und Android Chrome nicht selbst geprüft; die Aussagen dazu sind Erfahrungswerte und müssen im Erstnutzer-Test bestätigt werden.
 
@@ -35,7 +35,7 @@ Gezählt über `type="date"`, `"datetime-local"`, `"time"` und `"month"` in `src
 **A. Geburtsdatum: drei Zifferfelder statt nativem Datum** (Tag, Monat, Jahr in einem `fieldset` mit `legend` "Geburtsdatum").
 - Felder `<input inputmode="numeric" autocomplete="bday-day|bday-month|bday-year" maxlength=2|2|4>`; automatischer Sprung zum nächsten Feld bei vollständiger Eingabe (Tastatur bleibt der Weg, Tab funktioniert immer).
 - Der Client setzt daraus den ISO-String `JJJJ-MM-TT` zusammen und gibt ihn an die bestehende Prüfung (`validatePlayerStep("alter", w)`); **Server und Validierung bleiben unverändert**.
-- Darunter eine Bestätigungszeile in Worten, sobald das Datum gültig ist ("5. Mai 1995, du bist 30 Jahre alt"): fängt vertauschte Felder und falsche Jahre ab, ohne das Konto zu riskieren.
+- Darunter eine Bestätigungszeile in Worten, sobald das Datum gültig ist ("5. Mai 1995"; **entschieden: kein Alter**, siehe Abschnitt 6) und, wenn die Angabe unter 16 Jahre führt, der Unter-16-Hinweis mit den Folgen **vor dem Absenden**: fängt vertauschte Felder und falsche Jahre ab, ohne das Konto zu riskieren.
 - Wer `05051995` in ein einzelnes Feld tippt oder einfügt, wird geführt: Einfügen in das Tagfeld teilt auf die drei Felder (Komfort, optional).
 - Alternative, einfacher: **ein** Textfeld `TT.MM.JJJJ` mit Maske. Weniger Aufwand, aber Screenreader und Autofill sind schwächer; nicht empfohlen.
 
@@ -56,10 +56,13 @@ Gezählt über `type="date"`, `"datetime-local"`, `"time"` und `"month"` in `src
 - Umstellung der Masken in dieser Reihenfolge nach Sichtbarkeit für Neulinge: Turnier-Assistent, Privatspiel, Spielsuche anlegen, Halle-Onboarding und Hallenkalender, Matchmaking, Mitspieler, danach Admin-Masken,
 - E2E-Specs bleiben (native Felder, ISO-Werte), nur Locator-Anpassungen falls Labels sich ändern; `ui-form.spec.ts` und `ui-regeln.spec.ts` decken Breite, Höhe und Kontrast der Showcase ab.
 
-## 6. Offene Entscheidungen (Produkt)
-1. Soll das Geburtsdatum die Bestätigungszeile mit dem berechneten Alter zeigen (Vorschlag: ja, wegen der Löschfolge unter 16)?
-2. Drei Zifferfelder (Vorschlag) oder ein Feld mit Maske?
-3. Termin-Felder: nur vereinheitlichen (Vorschlag) oder ersetzen? Ersetzen wäre deutlich mehr Aufwand und verschlechtert auf dem Handy die Auswahl.
+## 6. Entscheide (Produkt, entschieden)
+1. **Bestätigungszeile zum Geburtsdatum:** Sie zeigt **nur das Datum in Worten** (zum Beispiel „5. Mai 1995“), **kein Alter**. (Der Vorschlag, das Alter zu zeigen, ist damit verworfen.)
+2. **Eingabe des Geburtsdatums:** **drei Felder** (Tag, Monat, Jahr), kein Feld mit Maske.
+3. **Termin-Felder:** **vereinheitlichen und nativ lassen**, nicht ersetzen.
+4. **Unter 16:** Der **Hinweis steht vor dem Absenden** (nicht erst nach der Eingabe oder auf der Folgeseite), mit den Folgen (siehe Seite „Unter 16“).
+
+Umsetzung: Backlog 347, in Arbeit bei w4 (Zweig `feat/geburtsdatum-felder`).
 
 ## 7. Risiken
 - Zwischen nativem Feld und drei Textfeldern ändert sich die Autofill- und Screenreader-Erfahrung: im Erstnutzer-Test mit Tastatur und Handy prüfen.
