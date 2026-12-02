@@ -249,7 +249,7 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await axeMelden(page, test.info(), "look-neuling-willkommen-stadt-390");
   await bild(page, "willkommen-stadt-gewaehlt", 390); // der Zustand direkt NACH der Wahl: das Feld zeigt die Stadt
   // ungefilterte Liste: der gewählte Eintrag ist der aktive
-  await stadt.click();
+  await clickReady(stadt);
   await expect(form.locator('[role="option"][data-aktiv]'), "in der ungefilterten Liste ist die gewählte Stadt aktiv").toHaveText("Köln");
   await bild(page, "willkommen-stadt-liste-aktiv", 390);
   // Treffer-Filter und aktiver Eintrag (Beleg): Tippen ERSETZT die gewählte Stadt (kein Anhängen), die Liste zeigt nur Treffer, Pfeil runter markiert einen Eintrag
