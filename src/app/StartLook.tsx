@@ -11,6 +11,9 @@ import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 const STATUS = { registration: "Anmeldung offen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 
 /** Meine Turniere: bis zu zwei laufende oder kommende Turniere der angemeldeten Person (nur Anzeige, gleiche Lesefunktion wie in „Meine Spiele“ im Turnier-Betrieb). */
+/** „2026-12-11“ als „Fr., 11.12.“ (deutsch, nie die Rohform). */
+const tagKurz = (iso: string): string => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
+
 async function MeineTurniere({ userId, aus }: { userId: string; aus: boolean }) {
   const alle = await myTournamentsAsPlayerOrOrganizer(userId);
   const offen = alle.filter((x) => x.status !== "finished" && x.status !== "cancelled").slice(0, 2);
@@ -25,7 +28,7 @@ async function MeineTurniere({ userId, aus }: { userId: string; aus: boolean }) 
             <Link href={`/turniere/${x.id}`} className="lk-karte lk-karte-link lk-zeile" data-testid="home-my-tournament">
               <span className="min-w-0 flex-1 basis-48">
                 <span className="lk-zeile-name">{x.name}</span>
-                <span className="lk-zeile-meta">{x.startsOn}{x.organizer ? " · Du veranstaltest" : ""}</span>
+                <span className="lk-zeile-meta">{tagKurz(x.startsOn)}{x.organizer ? " · Du veranstaltest" : ""}</span>
               </span>
               <span className="lk-pille">{status[x.status]}</span>
             </Link>
