@@ -12,6 +12,7 @@ import { formatEuro } from "@/lib/money";
 import { audit } from "./audit";
 import { ensureRefundRow } from "./payments/charge";
 import { UNKNOWN_OUTCOME } from "./payments/charge-run";
+import { OPEN_DISPUTE_STATUSES, RANK as DISPUTE_RANK } from "./payments/dispute-parse";
 import { REFUND_WRITTEN_OFF, sendPendingRefunds } from "./payments/refund";
 import { creditWallet, totalWalletLiability, trialBalance } from "./ledger";
 import { notifyUsers } from "./notifications";
@@ -31,6 +32,9 @@ export const CANCEL_ALARM_MS = 60 * 60_000;
  * Absagen, die seit mehr als CANCEL_ALARM_MS angefordert und nicht abgeschlossen sind, und Abbuchungen mit unbekanntem Ausgang / nach dem Anstoß.
  * Enthält nur IDs und Codes, keine Personendaten.
  */
+/** Streitstatus, die als abgeschlossen gelten (alle bekannten ausser den offenen); alles andere, auch ein unbekannter Status, gilt als offen (wie isDisputeOpen). */
+const GESCHLOSSENE_STREITSTATUS = Object.keys(DISPUTE_RANK).filter((s) => !(OPEN_DISPUTE_STATUSES as readonly string[]).includes(s));
+
 export async function getRefundAlerts(now: Date = new Date()) {
   const failedRefunds = await db.select({ id: paymentRefunds.id, matchId: paymentRefunds.matchId, code: paymentRefunds.failureCode, amountCents: paymentRefunds.amountCents }).from(paymentRefunds).where(and(eq(paymentRefunds.status, "failed"), sql`${paymentRefunds.failureCode} is distinct from ${REFUND_WRITTEN_OFF}`)); // abgeschrieben (Backlog 192) = aufgelöst, kein Alarm mehr
   const unknownRefunds = await db.select({ id: paymentRefunds.id, matchId: paymentRefunds.matchId }).from(paymentRefunds).where(and(eq(paymentRefunds.status, "pending"), eq(paymentRefunds.failureCode, "unknown_outcome")));
@@ -40,7 +44,7 @@ export async function getRefundAlerts(now: Date = new Date()) {
       select r.id as id, r.match_id as "matchId" from payment_refunds r
       where r.status = 'pending' and r.failure_code is distinct from ${UNKNOWN_OUTCOME}
         and not (r.tournament_id is not null and r.refund_id is null) -- Turnier-Zeile ohne Stripe-id (nie gesendet): deckt tournamentRefundsOpen, keine Doppelmeldung
-        and not exists (select 1 from payment_disputes d where d.charge_id = r.charge_id) -- die Abbuchung hat einen Zahlungsstreit: deckt der Streit-Bereich
+        and not exists (select 1 from payment_disputes d where d.charge_id = r.charge_id and d.status not in (${sql.join(GESCHLOSSENE_STREITSTATUS.map((x) => sql`${x}`), sql`, `)})) -- die Abbuchung hat einen OFFENEN Zahlungsstreit (unbekannter Status gilt wie dort als offen): deckt der Streit-Bereich; bei gewonnenem, verlorenem oder geschlossenem Streit zaehlt eine haengende Erstattung weiter
         and coalesce(r.attempt_started_at, (select max(a.at) from audit_log a where a.entity = 'match' and a.entity_id = r.match_id::text and a.action = 'refund.retry' and a.after ->> 'refundRowId' = r.id::text), r.created_at) < ${new Date(now.getTime() - 24 * 3_600_000)}`)
   ).rows as { id: string; matchId: string | null }[];
   // alter Versuch A nachtraeglich erfolgreich bzw. zweiter Erfolg (A und B): Stripe auf Doppelerstattung pruefen (letzte 30 Tage, nur Spiel-IDs)

@@ -94,7 +94,7 @@ describe("(3) ignorierter Erfolg wird zum Alarm", () => {
 });
 
 describe("(4) refund-stuck ohne Doppelmeldung", () => {
-  it("normale Spiel-Zeile seit ueber 24 h pending: Alarm; Zeile mit Zahlungsstreit an der Abbuchung: kein Stuck-Eintrag", async () => {
+  it("normale Spiel-Zeile seit ueber 24 h pending: Alarm; Zeile mit OFFENEM Zahlungsstreit an der Abbuchung: kein Stuck-Eintrag", async () => {
     const a = await pendingSetup("rs1");
     const b = await pendingSetup("rs2");
     await db.update(paymentRefunds).set({ createdAt: OLD }).where(eq(paymentRefunds.id, a.row.id));
@@ -104,6 +104,14 @@ describe("(4) refund-stuck ohne Doppelmeldung", () => {
     expect(ids).toContain(a.row.id);
     expect(ids).not.toContain(b.row.id);
     expect(await alarmCodes()).toContain("card:refund-stuck");
+  });
+
+  it.each([["needs_response", false], ["under_review", false], ["warning_under_review", false], ["ratlos_unbekannt", false], ["won", true], ["lost", true], ["warning_closed", true], ["prevented", true]] as const)("Streitstatus %s: nur ein OFFENER Streit nimmt die haengende Erstattung aus dem Stuck-Alarm (zaehlt: %s)", async (status, zaehlt) => {
+    const x = await pendingSetup("rs_" + status.slice(0, 4));
+    await db.update(paymentRefunds).set({ createdAt: OLD }).where(eq(paymentRefunds.id, x.row.id));
+    await db.insert(paymentDisputes).values({ disputeId: nid("dp_ra"), chargeId: x.charge.id, matchId: x.m.match.id, payerUserId: x.u.id, amountCents: 800, currency: "eur", status });
+    const ids = (await getRefundAlerts()).refundsStuck.map((r) => r.id);
+    expect(ids.includes(x.row.id)).toBe(zaehlt);
   });
 
   it("Turnier-Zeile pending seit ueber 24 h: ohne Stripe-id kein Stuck-Eintrag (tournamentRefundsOpen deckt sie), mit Stripe-id schon", async () => {
