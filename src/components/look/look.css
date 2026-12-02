@@ -236,7 +236,7 @@ body[data-look-an] {
 .lk-marke { padding: 0.25rem 0.625rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
 .lk-spielart .lk-text { text-wrap: balance; }
 @media (min-width: 640px) {
-  .lk-raster-3 { grid-template-columns: 1fr 1fr 1.35fr; }
+  .lk-raster-3 { grid-template-columns: 1fr 1.1fr 1.3fr; }
 }
 /* gemeinsamer Boden: alle drei Karten gleich hoch, die Wege stehen unten bündig */
 .lk-spielart { display: flex; flex-direction: column; gap: 0.75rem; }
@@ -280,13 +280,13 @@ body[data-look-an] {
 @media (min-width: 900px) {
   .lk-turnierbaum { display: grid; grid-template-columns: minmax(0, 15rem) minmax(0, 1fr); align-items: center; gap: 2rem; padding: 1.75rem; }
   .lk-baum-text { order: 0; }
-  .lk-baum-breit { order: 0; margin-bottom: 0; }
+  .lk-baum-breit { order: 1; margin-bottom: 0; }
   .lk-baum-zeile { display: grid; gap: 0.25rem; }
 }
 
 /* Zeitleiste: eine durchgehende Linie von der ersten bis zur letzten Ziffer, am Rand ein Ausschnitt vom Mittelkreis */
-.lk-zeitleiste { position: relative; isolation: isolate; }
-.lk-zeitleiste::before { content: ""; position: absolute; left: 2.375rem; top: 3rem; bottom: 3rem; width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), rgba(255, 106, 31, 0.25)); z-index: -1; }
+.lk-zeitleiste { position: relative; isolation: isolate; overflow: clip; }
+.lk-zeitleiste::before { content: ""; position: absolute; left: 1.25rem; top: 2.5rem; bottom: 2.5rem; width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), rgba(255, 106, 31, 0.25)); z-index: -1; }
 .lk-zeitleiste::after { content: ""; position: absolute; right: -5rem; top: 50%; width: 14rem; aspect-ratio: 1; transform: translateY(-50%); border: 3px solid rgba(207, 224, 214, 0.1); border-radius: 50%; z-index: -1; pointer-events: none; }
 .lk-etappe::before { display: none; }
 

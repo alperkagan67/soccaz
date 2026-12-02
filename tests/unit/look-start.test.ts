@@ -199,7 +199,7 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
     for (const m of ['marke="2 Teams"', 'marke="Freunde"', 'marke="4 bis 16 Teams"', "lk-spielart-breit"]) expect(sp, m).toContain(m);
     expect(sp).not.toContain("lk-spielart-versetzt"); // kein Versatz ohne Grund: gemeinsamer Boden
-    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1fr 1\.35fr; \}/);
+    expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1\.1fr 1\.3fr; \}/);
     expect(css).toMatch(/\.lk-spielart \.lk-reihe \{ margin-top: auto;/); // Wege unten bündig, Karten gleich hoch
     expect(css).toMatch(/\.lk-wasserzeichen \{[^}]*rgba\(255, 255, 255, 0\.06\)/); // nicht aufdringlich hinter dem Fließtext
   });
