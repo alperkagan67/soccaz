@@ -245,8 +245,14 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await stadt.press("Enter");
   await expect(stadt).toHaveValue("Köln");
   await expect(form.getByText("Tippe, um zu suchen"), "nach der Wahl entfällt der Hinweis").toHaveCount(0);
+  await expect(form).toHaveAttribute("data-schritt", "1");
+  await axeMelden(page, test.info(), "look-neuling-willkommen-stadt-390");
+  await bild(page, "willkommen-stadt-gewaehlt", 390); // der Zustand direkt NACH der Wahl: das Feld zeigt die Stadt
+  // ungefilterte Liste: der gewählte Eintrag ist der aktive
+  await clickReady(stadt);
+  await expect(form.locator('[role="option"][data-aktiv]'), "in der ungefilterten Liste ist die gewählte Stadt aktiv").toHaveText("Köln");
+  await bild(page, "willkommen-stadt-liste-aktiv", 390);
   // Treffer-Filter und aktiver Eintrag (Beleg): Tippen ERSETZT die gewählte Stadt (kein Anhängen), die Liste zeigt nur Treffer, Pfeil runter markiert einen Eintrag
-  await stadt.click();
   await page.keyboard.type("Es");
   await expect(stadt).toHaveValue("Es");
   const gefiltert = form.getByRole("option");
@@ -256,9 +262,6 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await expect(form.locator('[role="option"][data-aktiv]'), "genau ein aktiver Eintrag").toHaveCount(1);
   await bild(page, "willkommen-stadt-filter-aktiv", 390);
   await stadt.press("Escape");
-  await expect(form).toHaveAttribute("data-schritt", "1");
-  await axeMelden(page, test.info(), "look-neuling-willkommen-stadt-390");
-  await bild(page, "willkommen-stadt-gewaehlt", 390);
   // Die Eingabe wird nie als Text gespeichert, der nicht in der Liste steht: ein neuer Anfang, dann die Liste per Klick
   await stadt.fill("");
   await clickReady(stadt);
@@ -301,12 +304,21 @@ test("Willkommen bei 1440 px: zentriert, Kopf und Formular auf einer Achse, Akti
   const form = page.getByTestId("assistent");
   const weiter = page.getByTestId("assistent-weiter");
   await expect(form).toBeVisible({ timeout: 30_000 });
-  // Achse: der Fortschritt (Kopf) und das erste Feld beginnen an derselben Linie, der Inhalt steht in der Mitte
-  const fortschritt = await page.locator(".ak-fortschritt").boundingBox();
-  const feld = await form.getByLabel("Anzeigename").boundingBox();
-  expect(Math.abs((fortschritt?.x ?? 0) - (feld?.x ?? 999)), "Kopf und Formular auf einer Achse (±2 px)").toBeLessThanOrEqual(2);
-  const mitte = (feld?.x ?? 0) + (feld?.width ?? 0) / 2;
-  expect(Math.abs(mitte - 720), "Formular mittig bei 1440 px").toBeLessThanOrEqual(12);
+  // Achse: der Fortschritt (Kopf) und das erste Feld beginnen an derselben Linie, der Inhalt steht in der Mitte.
+  // Die Messung wartet, bis das Layout ruht: Schriften geladen (document.fonts.ready) UND alle Animationen fertig (die Bühne des Assistenten blendet beim Erscheinen 380 ms lang mit einer Verschiebung ein; vorher
+  // liegt das Feld um einige Pixel versetzt, das war die Ursache der Flake in der CI). Danach zwei Bildaufbauten abwarten und mit Wiederholung messen; die Toleranz bleibt ±2 px (Rundung von Teilpixeln).
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined)));
+    await new Promise<void>((fertig) => requestAnimationFrame(() => requestAnimationFrame(() => fertig())));
+  });
+  const achse = async () => {
+    const fortschritt = await page.locator(".ak-fortschritt").boundingBox();
+    const feld = await form.getByLabel("Anzeigename").boundingBox();
+    return { abstand: Math.abs((fortschritt?.x ?? 0) - (feld?.x ?? 999)), mitte: (feld?.x ?? 0) + (feld?.width ?? 0) / 2 };
+  };
+  await expect.poll(async () => (await achse()).abstand, { message: "Kopf und Formular auf einer Achse (±2 px)", timeout: 10_000 }).toBeLessThanOrEqual(2);
+  await expect.poll(async () => Math.abs((await achse()).mitte - 720), { message: "Formular mittig bei 1440 px", timeout: 10_000 }).toBeLessThanOrEqual(12);
   const leiste = await page.locator(".ak-aktionen").evaluate((el) => getComputedStyle(el).backgroundImage);
   expect(leiste, "die Aktionsleiste hat keinen Verlauf mit Rechteck-Ende").toBe("none");
   await bild(page, "willkommen-schritt1", 1440);
@@ -328,6 +340,8 @@ test("Willkommen bei 1440 px: zentriert, Kopf und Formular auf einer Achse, Akti
   await clickReady(weiter);
   await expect(form).toHaveAttribute("data-schritt", "5");
   await bild(page, "willkommen-schritt5", 1440);
+  const abgeschnitten = await page.locator(".ak-punkt-text").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => (e.textContent ?? "").trim()));
+  expect(abgeschnitten, "keine Stepper-Beschriftung ist abgeschnitten (Schritt 5, 1440 px)").toEqual([]);
 });
 
 test("Teamkontext auf der Anmeldeseite: gültiger Einladungslink zeigt Teamname und Stadt, unbekannt und abgelaufen sind identisch leer, Header-Knopf neutral", async ({ browser }) => {

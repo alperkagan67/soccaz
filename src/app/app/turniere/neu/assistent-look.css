@@ -557,3 +557,15 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 .ak-pos:has(> input:checked)::before { display: block; }
 .ak-pos-gruppe > p.error { margin-top: 1rem; }
 @media (min-width: 900px) { .ak-willkommen .ak-kopf .ak-weit { max-width: 43rem; } }
+
+/* Willkommen, Politur: Stepper-Beschriftungen kleben nicht, Balkenbreite bleibt in allen Schritten gleich, am Desktop keine große Leere vor der Aktionsleiste */
+.ak-willkommen .ak-fortschritt { grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; }
+.ak-willkommen .ak-punkt-text { min-width: 0; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 900px) {
+  .ak-willkommen .ak-raum-form { min-height: 0; }
+  .ak-willkommen .ak-raum-form > .ak-aktionen { margin-top: 1.5rem; position: static; }
+}
+
+/* Willkommen: das Häkchen im Stepper entfällt (die gefüllten Balken zeigen „erledigt“, der Text sagt es Screenreadern); so schneidet auch „Zusammenfassung“ nicht ab */
+.ak-willkommen .ak-punkt[data-status="erledigt"] .ak-punkt-haken { display: none; }
+.ak-willkommen .ak-punkt-text { overflow: visible; text-overflow: clip; }

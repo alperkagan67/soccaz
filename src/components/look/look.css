@@ -482,3 +482,21 @@ body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [ari
 body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-primary[href="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 
 .lk-schmal .lk-seitentitel + .lk-wappenzeile { margin-top: 1.25rem; }
+
+/* ---------- Paket 5a: Hülle um bestehende Seiten (Team, Spiel, Spieler): nur Anpassungen für die dunkle Haut, die Seiten selbst bleiben unverändert ---------- */
+/* Wertungsstufe „Kreide“ hat eine helle Eigenfarbe (inline): in der Haut dunkel mit Mindestkontrast */
+.look [data-testid="player-card-tier"][data-tier="kreide"] { background-color: var(--panel-2) !important; color: var(--ink) !important; border-color: var(--control-line); }
+/* Form-Chips (S, U, N): klar lesbar statt Orange-Tönung auf Orange */
+.look [data-testid="form"] > span { width: 1.75rem; height: 1.75rem; border: 1.5px solid var(--control-line); background: var(--panel-2); color: var(--ink); font-size: 0.8125rem; }
+.look [data-testid="form"] > span[title="Sieg"] { border-color: var(--accent); color: var(--accent-text); }
+/* „Captain“ im Kader als Pille statt schwacher Zeile */
+.look [data-testid="member"] span.text-sm.text-muted:not([data-testid]) { padding: 0.125rem 0.625rem; border: 1.5px solid var(--control-line); border-radius: 999px; background: var(--panel-2); color: var(--ink); font-weight: 700; }
+/* Tippflächen mindestens 44 px (Team verlassen, Logo hochladen, Knöpfe der Seiten) und das Suchfeld über die ganze Zeile */
+@layer utilities { .look .btn { min-height: 2.75rem !important; min-width: 2.75rem; } } /* in der Ebene der Hilfsklassen: dort steht auch die wichtige Klasse !min-h-9, unterhalb davon gewänne sie */
+.look form[role="search"] .field { flex: 1 1 100% !important; min-width: 0; }
+/* Titel der Team-Karte darf umbrechen statt abgeschnitten zu werden */
+.look [data-testid="team-card-name"] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Nachtrag 5a-1 (Erstnutzer): kleine Textknöpfe (Melden) mit 44 px Tippfläche; Namen in der Kaderzeile umbrechen statt zu kürzen, die Zeile darf umbrechen */
+.look button.text-xs.underline { min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.5rem; }
+.look [data-testid="player-row-name"] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.look [data-testid="member"] > div:first-child { flex-wrap: wrap; row-gap: 0.5rem; }

@@ -73,7 +73,8 @@ describe("Look-Fundament: Druck", () => {
 });
 
 describe("Look-Fundament: nur der Look-Bereich ist betroffen", () => {
-  const flach = nurRegeln.replace(/@media[^{]*\{/g, "").replace(/\{[^{}]*\}/g, "{}");
+  // @media und @layer (die Ebene der Hilfsklassen, damit die Tippflächen-Regel eine wichtige Klasse wie !min-h-9 überstimmt) sind nur Hüllen um Regeln; geprüft werden die Selektoren darin
+  const flach = nurRegeln.replace(/@(media|layer)[^{]*\{/g, "").replace(/\{[^{}]*\}/g, "{}");
   const selektoren = flach.split("{}").map((s) => s.replace(/[{}]/g, "").trim()).filter(Boolean).flatMap((s) => s.split(",").map((x) => x.trim()));
   it("jeder Selektor steht unter .look, .lk-… oder dem Marker (body:has([data-look]…), body[data-look-an])", () => {
     const fremd = selektoren.filter((s) => !/^(\.look|\.lk-|body:has\(\[data-look\]|body\[data-look-an\])/.test(s));
