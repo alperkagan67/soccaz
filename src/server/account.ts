@@ -167,7 +167,32 @@ export async function exportMyData(userId: string) {
  * Löscht das Konto, indem alle persönlichen Angaben entfernt werden. Spiele, Ergebnisse und Buchungen bleiben ohne Personenbezug erhalten
  * (Belege und Buchungen müssen wir aufbewahren). Nicht möglich bei Guthaben, offenen Spielen oder wenn man das einzige Team-Admin eines Teams mit Mitspielern ist.
  */
+const KONTO_WIEDERHOLEN = "Dein Konto wird gerade in einem Team oder Spiel geändert. Bitte versuche es in einem Moment noch einmal.";
+const pgCode = (e: unknown): string | undefined => {
+  let x = e as { code?: unknown; cause?: unknown } | undefined;
+  for (let i = 0; i < 4 && x; i++) {
+    if (typeof x.code === "string") return x.code;
+    x = x.cause as typeof x;
+  }
+  return undefined;
+};
+
+/**
+ * Konto löschen. Postgres bricht bei einem Sperrkonflikt eine Transaktion ab (Verklemmung 40P01, Team-Zeile besetzt 55P03 durch NOWAIT): das Konto bleibt dann unverändert, und der Mensch bekommt eine freundliche Meldung
+ * statt eines rohen Datenbankfehlers. Bekannte, sehr enge Ausnahme (kein Datenschaden): ein gleichzeitiges Einfügen mit Spiel- und Team-Bezug (z. B. mutateLobby) hält das Spiel und braucht den Fremdschlüssel auf die
+ * Team-Zeile, die dieser Pfad schon sperrt: Reihenfolge Spiel -> Team gegen Team -> Spiel; die Löschung lässt sich wiederholen.
+ */
 export async function deleteAccount(userId: string) {
+  try {
+    await loescheKonto(userId);
+  } catch (e) {
+    const code = pgCode(e);
+    if (code === "40P01" || code === "55P03") throw new DomainError(KONTO_WIEDERHOLEN);
+    throw e;
+  }
+}
+
+async function loescheKonto(userId: string) {
   await db.transaction(async (tx) => {
     // Zuerst derselbe Advisory-Lock wie bei createCardSetup (Review M4b-1, Fund 3): Kartenanlage und Loeschung serialisieren, sonst legt ein paralleler Setup nach der Loeschung einen neuen Stripe-Kunden
     // mit der alten E-Mail an. Nie warten (wie dort): ist gerade eine Karteneinrichtung dran, bitte gleich noch einmal versuchen.
@@ -201,6 +226,20 @@ export async function deleteAccount(userId: string) {
     if (lockedTournaments.some((t) => mineInOpenTournament.has(t.id) && ["registration", "payment", "running"].includes(t.status))) {
       throw new DomainError("Du bist noch in einem Turnier eingetragen. Bitte melde dich zuerst ab oder warte, bis es beendet ist.");
     }
+    // Backlog 405: die Team-Zeilen der Mitgliedschaften sperren (nach id sortiert), BEVOR die Nutzerzeile gesperrt wird (Reihenfolge Halle -> Turnier -> TEAM -> Spiel -> Zeile -> Nutzer): mergeTeams sperrt Team -> Spiele und
+    // kopiert Mitglieder ins Zielteam; ohne diese Sperre löschte dieser Pfad nur die schon sichtbaren Zeilen, und ein gleichzeitig kopiertes Mitglied blieb als gelöschtes Konto im Zielteam stehen. Die Teamsperre kommt
+    // VOR der Nutzerzeile: leaveTeam/removeMember halten Team und brauchen danach die Nutzerzeile (Benachrichtigung = Fremdschlüssel), die umgekehrte Reihenfolge wäre ein Zyklus. Gelesen wird erst ohne, dann unter der Sperre
+    // (neues Team: nachsperren, solange noch keine Nutzersperre gehalten wird).
+    const gesperrteTeams = new Set<string>();
+    for (let durchgang = 0; durchgang < 5; durchgang++) {
+      const ids = [...new Set((await tx.select({ teamId: teamMembers.teamId }).from(teamMembers).where(eq(teamMembers.userId, userId))).map((m) => m.teamId))].filter((id) => !gesperrteTeams.has(id)).sort();
+      if (ids.length === 0) break;
+      // NOWAIT: hier ist die Turniersperre schon gehalten, unter ihr wird nie blockierend gewartet (Absage/Finalizer: Turnier -> Spiel; mergeTeams hält ein Team und wartet auf ein Spiel: Dreierzyklus möglich). Ist ein Team
+      // gerade besetzt, bricht die Löschung ab (55P03 -> freundliche Meldung, Konto unverändert). NO KEY UPDATE statt UPDATE: es hält mergeTeams/leaveTeam/removeMember (FOR UPDATE) fern, blockiert aber den Fremdschlüssel-Einfügen
+      // (KEY SHARE) von joinLobby u. a. NICHT; sonst Verklemmung Team -> Spiel (diese Löschung, Spiel danach) gegen Spiel -> Team (joinLobby), belegt in konto-loeschen-halle-antwort-gleichzeitig.test.ts.
+      await tx.select({ id: teams.id }).from(teams).where(inArray(teams.id, ids)).orderBy(teams.id).for("no key update", { noWait: true });
+      for (const id of ids) gesperrteTeams.add(id);
+    }
     // Spiele, die zu einem Turnier gehoeren (auch abgeschlossener/abgesagter Turniere), OHNE Warten sperren (Turnier -> Spiel, nie warten unter der Turniersperre); Teamspiele danach wie bisher blockierend
     const tournamentGameIds = allMatchIds.length === 0 ? [] : (await tx.select({ id: tournamentMatches.matchId }).from(tournamentMatches).where(inArray(tournamentMatches.matchId, allMatchIds))).map((r) => r.id).filter((id): id is string => id !== null);
     await lockGamesNoWait(tx, tournamentGameIds);
@@ -216,7 +255,7 @@ export async function deleteAccount(userId: string) {
             .orderBy(matches.id)
       // NO KEY UPDATE statt UPDATE: hält Phase A, claimNext und mutateLobby (FOR UPDATE/FOR SHARE) fern, verträgt sich aber mit Fremdschlüssel-Einfügern (Key-Share auf das Spiel,
       // z. B. manualRefund: Nutzer zuerst, dann Ledger-Eintrag mit match_id). So gibt es keinen Zyklus Nutzer -> Spiel gegen Spiel -> Nutzer.
-      // Bekannter, sehr enger Rest-Zyklus: mergeTeams sperrt Team -> Spiele, dieser Pfad Spiel -> Team (archiviert unten das Team des einzigen Admins). Folge wäre der Abbruch einer
+      // (Backlog 405: die Team-Zeilen sind oben schon gesperrt, der frühere Rest-Zyklus mergeTeams Team -> Spiele gegen Spiel -> Team entfällt) Folge eines Sperrkonflikts wäre der Abbruch einer
       // der beiden Transaktionen (Deadlock-Erkennung), nichts wird beschädigt; siehe docs/BETRIEB.md.
             .for("no key update", { of: matches });
     // Backlog 291: Spiele mit einer offenen Hallenanfrage an eine Halle dieses Kontos (revokeAccessOfUser gibt sie unten frei) ebenfalls VOR der Nutzerzeile sperren (die Hallen sind oben schon gesperrt: Halle -> Spiel -> Nutzer):
@@ -281,6 +320,8 @@ export async function deleteAccount(userId: string) {
     await tx.execute(sql`update tournaments set venue_confirmed_by = null where venue_confirmed_by = ${userId}`);
 
     const mine = await tx.select({ teamId: teamMembers.teamId, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.userId, userId));
+    // unter den Teamsperren neu gelesen (Backlog 405): ein Team, das erst jetzt dazugekommen ist, ist nicht gesperrt und darf hier nicht mehr nachgesperrt werden (Nutzerzeile gehalten: Zyklusgefahr); bitte wiederholen
+    if (mine.some((m) => !gesperrteTeams.has(m.teamId))) throw new DomainError(KONTO_WIEDERHOLEN);
     for (const m of mine.filter((x) => x.role === "admin")) {
       const others = await tx.select({ userId: teamMembers.userId, role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.teamId), sql`${teamMembers.userId} <> ${userId}`));
       if (others.length > 0 && !others.some((o) => o.role === "admin")) throw new DomainError("Du bist der einzige Admin eines Teams mit Mitgliedern. Bitte mache zuerst jemanden zum Admin.");

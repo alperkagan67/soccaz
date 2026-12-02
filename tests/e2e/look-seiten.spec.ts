@@ -39,6 +39,8 @@ test.beforeAll(async ({ browser }) => {
   // zwei Kommentare des Gegners am Heimteam: der angemeldete Spieler sieht daran den Knopf „Melden“ (Tippfläche wird gemessen)
   const heim = (await query<{ id: string }>("select id from teams where name like $1 order by created_at desc limit 1", ["Kontrast Heim lksei %"]))[0]?.id;
   const gegner = await userIdByEmail(`kzglksei-${run}@test.local`);
+  // die Zahlen einer Mannschaft kommen aus team_stats (die Kontrast-Welt legt sie nicht an): sechs Spiele, damit Statistik-Karten und Elo erscheinen
+  if (heim) await query("insert into team_stats (team_id, matches, wins, draws, losses, goals_for, goals_against, elo) values ($1, 6, 4, 1, 1, 12, 7, 1040) on conflict (team_id) do update set matches = 6, wins = 4, draws = 1, losses = 1, goals_for = 12, goals_against = 7, elo = 1040", [heim]);
   // ein öffentliches Turnier mit Anmeldung (Veranstalter ist der Spieler der Kontrast-Welt)
   const veranstalter = await userIdByEmail(welt.players.spieler.email);
   turnierId = (
@@ -182,10 +184,26 @@ test("Angemeldeter Captain (390 px): Teamseite mit Einladungsfeld und Einstellun
     const kasten = await ziel.first().boundingBox();
     expect(kasten?.height ?? 0, `${name}: Tippfläche mindestens 44 px hoch`).toBeGreaterThanOrEqual(43.5);
   }
-  const titel = await page.getByTestId("team-card-name").evaluate((el) => ({ abgeschnitten: el.scrollWidth > el.clientWidth + 1 }));
-  expect(titel.abgeschnitten, "Titel der Team-Karte nicht abgeschnitten").toBe(false);
+  const titel = await page.getByRole("heading", { level: 1 }).first().evaluate((el) => ({ abgeschnitten: el.scrollWidth > el.clientWidth + 1 }));
+  expect(titel.abgeschnitten, "Teamname im Kopf nicht abgeschnitten (und nicht doppelt als Namenskarte)").toBe(false);
+  await expect(page.getByTestId("team-card-name"), "keine zweite Namenskarte in der Teamfarbe").toHaveCount(0);
   await axeMelden(page, test.info(), "look-seiten-teamseite-captain-390");
   const gemessen: Evaluated[] = [];
+  // 5b-1b: Statistik-Karten, Kaderzeilen mit 44-px-Tippfläche und Anzeige-Positionen, Torjäger nur wenn vorhanden
+  // ohne Spiele und Ergebnisse keine Zahlen-Karten (die leere Ergebnisliste sagt es EINMAL), sonst vier Karten mit einer betonten Zahl
+  if ((await page.getByTestId("lk-zahlen-statistik").count()) === 0) {
+    await expect(page.getByTestId("lk-zahlen-kennzahlen"), "ohne Zahlen keine leeren Karten").toHaveCount(0);
+  } else {
+    expect(await page.locator("[data-testid='lk-zahlen-statistik'] .lk-teamzahl").count()).toBe(4);
+    expect(await page.locator("[data-testid='lk-zahlen-statistik'] .lk-teamzahl-betont").count()).toBe(1);
+  }
+  await expect(page.getByTestId("roster")).toBeVisible();
+  const zeilen = await page.locator("[data-testid='member'] .lk-kaderlink").evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height));
+  expect(zeilen.length, "Kaderzeilen im Look").toBeGreaterThan(0);
+  for (const h of zeilen) expect(h, "Kaderzeile mindestens 44 px").toBeGreaterThanOrEqual(43.5);
+  const positionen = await page.locator("[data-testid='player-row-position']").allTextContents();
+  for (const t of positionen) expect(t, "Anzeige Tor/Sturm statt Torwart/Angriff").not.toMatch(/Torwart|Angriff/);
+  await expect(page.getByText("Captain", { exact: true }).first(), "Captain-Pille in der Kaderzeile").toBeVisible();
   await kontrastMessen(page, "teamseite-captain", 390, gemessen);
   const id = await userIdByEmail(captainA);
   await page.goto(`/spieler/${id}`);
@@ -222,6 +240,39 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     kontrastAuswerten(gemessen, `Reiche Daten ${breite} px`);
   });
 }
+
+test("Teamseite im Look (5b-1a): Kopf mit Rolle und genau einer Hauptaktion, Teamfarbe als Randakzent, Beitritts-Banner nur mit Parameter, Gast ohne Namen", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  // Gast
+  const gast = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await gast.goto(`/teams/${slugA}`);
+  await expect(gast.getByTestId("team-kopf")).toBeVisible({ timeout: 60_000 });
+  await imLook(gast, "Teamseite Gast");
+  await expect(gast.getByTestId("team-rolle")).toHaveText("Gast");
+  expect(await gast.locator("[data-testid='team-kopf'] .lk-btn-haupt").count(), "Gast: genau eine Hauptaktion").toBe(1);
+  await expect(gast.getByTestId("team-beigetreten"), "ohne Parameter kein Banner").toHaveCount(0);
+  await expect(gast.getByTestId("roster-guest")).toBeVisible(); // keine neuen Daten für Gäste
+  await kontrastMessen(gast, "teamseite-gast", 390, gemessen);
+  await bild(gast, "teamseite-gast-5b1a", 390);
+  // Captain (auch Mitglied): Spiel anbieten als Hauptaktion, Einladen als Textlink, Banner mit Parameter
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(page, captainA, "Spieler lkseia");
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+  await page.goto(`/teams/${slugA}?beigetreten=1`);
+  await expect(page.getByTestId("team-kopf")).toBeVisible({ timeout: 60_000 });
+  await imLook(page, "Teamseite Captain");
+  await expect(page.getByTestId("team-rolle")).toHaveText("Du bist Captain");
+  await expect(page.locator("[data-testid='page-action'] a")).toHaveText("Spiel anbieten");
+  expect(await page.locator("[data-testid='team-kopf'] .lk-btn-haupt").count(), "Captain: genau eine Hauptaktion").toBe(1);
+  await expect(page.getByRole("link", { name: "Mitspieler einladen" }).first()).toBeVisible();
+  await expect(page.getByTestId("team-beigetreten")).toContainText("Du bist jetzt im Team");
+  const rand = await page.locator("[data-testid='team-kopf'] .lk-teamrand").evaluate((e) => getComputedStyle(e).borderLeftWidth);
+  expect(rand, "Teamfarbe als Randakzent").toBe("6px");
+  await kontrastMessen(page, "teamseite-captain", 390, gemessen);
+  await axeMelden(page, test.info(), "look-seiten-teamseite-captain-5b1a");
+  await bild(page, "teamseite-captain-5b1a", 390);
+  kontrastAuswerten(gemessen, "Teamseite Kopf");
+});
 
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
