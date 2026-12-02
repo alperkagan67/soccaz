@@ -55,17 +55,28 @@ describe("zeitHinweisAction", () => {
     expect(stand.aufrufe).toHaveLength(1);
   });
 
-  it("Auswahlfeld der Lobby: die erlaubten Werte gehen als Kandidaten durch (Ungültiges fällt weg, höchstens 200); ohne Angabe gibt es keine Kandidaten", async () => {
+  it("Auswahlfeld der Lobby: ohne Angabe keine Kandidaten; erlaubte Werte gehen als Kandidaten durch, Ungültiges fällt weg, höchstens 200 gelesen", async () => {
     neuesKonto();
     await zeitHinweisAction("Essen", ZEIT, 60);
     expect((stand.aufrufe[0][3] as { kandidaten?: Date[] }).kandidaten).toBeUndefined();
-    await zeitHinweisAction("Essen", ZEIT, 60, ["2030-01-10T18:15", "kein Datum", "2030-01-10T18:30", 5 as unknown as string]);
+    const lokal = (tage: number, stunden = 0) => toBerlinInputValue(new Date(Date.now() + tage * 86_400_000 + stunden * 3_600_000));
+    await zeitHinweisAction("Essen", ZEIT, 60, [lokal(10, 2), "kein Datum", lokal(10, 1), 5 as unknown as string]);
     const kand = (stand.aufrufe[1][3] as { kandidaten: Date[] }).kandidaten;
-    expect(kand.map((d) => d.toISOString())).toEqual(["2030-01-10T17:15:00.000Z", "2030-01-10T17:30:00.000Z"]);
-    await zeitHinweisAction("Essen", ZEIT, 60, Array.from({ length: 500 }, () => "2030-01-10T18:00"));
+    expect(kand).toHaveLength(2);
+    expect(kand[0].getTime()).toBeLessThan(kand[1].getTime()); // aufsteigend
+    await zeitHinweisAction("Essen", ZEIT, 60, Array.from({ length: 500 }, () => lokal(10)));
     expect((stand.aufrufe[2][3] as { kandidaten: Date[] }).kandidaten).toHaveLength(200);
   });
 
+  it("Kandidaten des Clients sind begrenzt: nichts in der Vergangenheit, nichts jenseits eines Jahres (Jahr 9999), nichts später als 30 Tage nach dem ersten", async () => {
+    neuesKonto();
+    const lokal = (tage: number) => toBerlinInputValue(new Date(Date.now() + tage * 86_400_000));
+    await zeitHinweisAction("Essen", ZEIT, 60, [lokal(-3), lokal(5), lokal(34), lokal(36), lokal(300), lokal(400), "9999-12-31T23:59"]);
+    const kand = (stand.aufrufe[0][3] as { kandidaten: Date[] }).kandidaten.map((d) => Math.round((d.getTime() - Date.now()) / 86_400_000));
+    expect(kand).toEqual([5, 34]); // Vergangenheit, +36 (mehr als 30 Tage nach dem ersten), +300, +400 und Jahr 9999 fallen weg
+    await zeitHinweisAction("Essen", ZEIT, 60, ["9999-12-31T23:59", lokal(-1)]);
+    expect((stand.aufrufe[1][3] as { kandidaten: Date[] }).kandidaten).toEqual([]); // nur Ungültiges: leere Liste, keine Suche ins Unendliche
+  });
   it("keine Halle frei: Text mit Stadt und nächster freier Zeit, die Zeit als Eingabewert für das Feld", async () => {
     neuesKonto();
     stand.art = "keine-halle-frei";

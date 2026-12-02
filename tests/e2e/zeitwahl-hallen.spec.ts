@@ -108,8 +108,9 @@ test("Lobby: ein Terminvorschlag zu einer Zeit ohne freie Halle zeigt den Hinwei
   await page.locator("#opt-start").fill(samstag());
   await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toContainText(`in ${stadt} keine Halle frei`, { timeout: 30_000 });
   await clickReady(page.getByRole("button", { name: "Vorschlag machen" }));
-  await expect(page.getByText(`in ${stadt} keine Halle frei`).first()).toBeVisible();
-
+  await expect(page.getByRole("alert").filter({ hasText: `in ${stadt} keine Halle frei` })).toBeVisible();
+  await expect(page.getByText(`in ${stadt} keine Halle frei`)).toHaveCount(1); // der Hinweis wiederholt die Fehlermeldung nicht (der Knopf bleibt)
+  await expect(page.getByTestId("zeit-nehmen")).toBeVisible();
   await expect(page.getByTestId("zeit-hinweis")).toContainText("gilt für eure Einigung, nicht für den Spieltermin"); // Frist der Terminwahl erklärt
   await clickReady(page.getByTestId("zeit-nehmen"));
   await expect(page.getByTestId("zeit-hinweis-keine-halle-frei")).toHaveCount(0, { timeout: 30_000 });
@@ -117,6 +118,8 @@ test("Lobby: ein Terminvorschlag zu einer Zeit ohne freie Halle zeigt den Hinwei
   await clickReady(page.getByRole("button", { name: "Vorschlag machen" }));
   await expect(page.getByText("Vorschlag gemacht.")).toBeVisible();
   expect(await query("select 1 from match_options where match_id = $1", [spiel.id])).toHaveLength(1);
+  // nach dem Speichern ist die Rückmeldung "Zeit eingetragen" weg (das Formular wurde geleert)
+  await expect(page.getByTestId("zeit-uebernommen")).toHaveCount(0);
 });
 
 test("Lobby mit vereinbartem Zeitfenster: die nächste freie Zeit stammt aus der Auswahl (nie ein leeres Feld), der Vorschlag geht durch", async ({ browser }) => {

@@ -27,7 +27,9 @@ const wert = (id: string | undefined) => (id ? (document.getElementById(id) as H
 export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId, danach, erklaerung }: Props) {
   const [antwort, setAntwort] = useState<ZeitHinweisAntwort | null>(null);
   const [genommen, setGenommen] = useState<string | null>(null); // Wert, der gerade über den Knopf eingetragen wurde
+  const [doppelt, setDoppelt] = useState(false); // die Fehlerbox des Formulars nennt denselben Text schon: nicht zweimal anzeigen
   const zaehler = useRef(0);
+  const textRef = useRef<string | null>(null);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -64,6 +66,34 @@ export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId, dan
     };
   }, [startsAtId, stadt, stadtId, dauerMin, dauerId]);
 
+  const ok = antwort && "art" in antwort ? antwort : null;
+  const hinweisText = ok?.text ?? null;
+  useEffect(() => {
+    textRef.current = hinweisText; // die Beobachtung der Fehlerbox liest den aktuellen Text (vor dem Effekt unten)
+  }, [hinweisText]);
+
+  // Nach dem Speichern leert das Formular seine Felder (reset): die Rückmeldung "Zeit eingetragen" und der Hinweis gelten dann nicht mehr. Fehlerbox mit demselben Text: Hinweistext ausblenden (der Knopf bleibt).
+  useEffect(() => {
+    const form = (document.getElementById(startsAtId) as HTMLInputElement | HTMLSelectElement | null)?.form;
+    if (!form) return;
+    const zuruecksetzen = () => {
+      setGenommen(null);
+      setAntwort(null);
+    };
+    const pruefeDoppelt = () => {
+      const t = textRef.current;
+      setDoppelt(Boolean(t) && [...form.querySelectorAll('[role="alert"]')].some((a) => a.textContent?.includes(t!)));
+    };
+    form.addEventListener("reset", zuruecksetzen);
+    const beobachter = new MutationObserver(pruefeDoppelt);
+    beobachter.observe(form, { childList: true, subtree: true, characterData: true });
+    pruefeDoppelt();
+    return () => {
+      form.removeEventListener("reset", zuruecksetzen);
+      beobachter.disconnect();
+    };
+  }, [startsAtId, antwort, hinweisText]);
+
   const eintragen = (zeit: string) => {
     const feld = document.getElementById(startsAtId) as HTMLInputElement | HTMLSelectElement | null;
     if (!feld) return;
@@ -77,7 +107,6 @@ export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId, dan
   };
 
   // Der Bereich steht immer im Dokument (role=status: die Hilfstechnik liest Änderungen genau einmal vor; kein zusätzliches aria-live)
-  const ok = antwort && "art" in antwort ? antwort : null;
   const naechste = ok?.naechste ? parseBerlinLocal(ok.naechste) : null;
   const uebernommen = genommen !== null && ok?.art !== "keine-halle-frei" && typeof document !== "undefined" && wert(startsAtId) === genommen ? parseBerlinLocal(genommen) : null;
   return (
@@ -88,7 +117,7 @@ export function ZeitHinweis({ startsAtId, stadt, stadtId, dauerMin, dauerId, dan
           {zeitUebernommen(`${formatDateTime(uebernommen)} Uhr`, danach)}
         </p>
       )}
-      {!uebernommen && ok?.text && (
+      {!uebernommen && !doppelt && ok?.text && (
         <p className={ok.art === "keine-halle-frei" ? "font-semibold" : "text-muted"} data-testid={`zeit-hinweis-${ok.art}`}>
           <span aria-hidden>{ok.art === "keine-halle-frei" ? "■ " : "ℹ "}</span>
           {ok.text}
