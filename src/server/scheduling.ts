@@ -160,7 +160,7 @@ export async function getScheduling(match: { id: string; schedulingOpen: boolean
     open: true,
     windows: match.timeWindows ?? [],
     deadline: match.schedulingDeadline,
-    nachHallenabsage: Boolean(((await db.execute(sql`select 1 from booking_evidence where subject = 'match' and match_id = ${match.id} and kind in ('declined', 'expired') limit 1`)) as unknown as { rows?: unknown[] }).rows?.length),
+    nachHallenabsage: Boolean(((await db.execute(sql`select 1 from booking_evidence e where e.subject = 'match' and e.match_id = ${match.id} and e.kind in ('declined', 'expired') and e.round = (select max(round) from booking_evidence where subject = 'match' and match_id = ${match.id}) and not exists (select 1 from booking_evidence a where a.subject = 'match' and a.match_id = ${match.id} and a.round = e.round and a.kind = 'accepted') limit 1`)) as unknown as { rows?: unknown[] }).rows?.length),
     minStart: toBerlinInputValue(new Date(Math.ceil((Date.now() + 25 * 3_600_000) / 900_000) * 900_000)), // auf die Viertelstunde, passend zum Raster des Feldes
     options: options.map((o) => ({ id: o.id, startsAt: o.startsAt, venueId: o.venueId, venueText: o.venueText, proposedByTeam: o.proposedByTeam, votedTeamIds: votes.filter((v) => v.optionId === o.id).map((v) => v.teamId) })),
     venues: city ? [...list.filter((v) => v.city === city), ...list.filter((v) => v.city !== city)] : list,

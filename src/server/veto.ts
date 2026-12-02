@@ -3,7 +3,7 @@ import { and, asc, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { callEvidenceLateAttempt } from "@/db/ops";
 import { isOpsUnreachable } from "@/lib/ops-errors";
-import { matchParticipants, matches, paymentCharges, teamMembers } from "@/db/schema";
+import { matchParticipants, matches, teamMembers } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { matchHallRequests, matchOptions, matchVetoHalls } from "@/db/schema-matchmaking";
 import { EVIDENCE_CLOCK } from "@/lib/evidence-clock";
@@ -13,6 +13,7 @@ import { buildPool, VETO_TURN_MS, type PoolVenue } from "@/lib/veto";
 import { audit } from "./audit";
 import { currentRoundOf, currentRoundsOf } from "./evidence";
 import { teamName } from "./names";
+import { hasChargeRows, legacyMoney } from "./wallet";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { reportOpsFailure } from "./ops-report";
 import { priceFor } from "./pricing";
@@ -82,9 +83,9 @@ export async function settleHallCheck(tx: Tx, match: MatchRow, now: Date): Promi
     await tx.delete(matchOptions).where(eq(matchOptions.matchId, match.id)); // Stimmen verfallen mit
     await tx.delete(matchHallRequests).where(eq(matchHallRequests.matchId, match.id));
     // Vertrag 011 AC-15 (Entscheid des Orchestrators 2026-12-02): "Bereit" beider Teams und die Bestätigungen der Captains gelten nicht mehr, die Teams machen sich nach der neuen Wahl wieder bereit.
-    // Gibt es schon Abbuchungszeilen, bleibt alles stehen (sie sind die Grundlage der laufenden Abbuchung, wie in revalidateFinal).
-    const gebucht = await tx.select({ id: paymentCharges.id }).from(paymentCharges).where(eq(paymentCharges.matchId, match.id)).limit(1);
-    if (gebucht.length === 0) {
+    // Es bleibt alles stehen, wenn das Geld schon gebunden ist: Abbuchungszeilen, Altgeld (paid_cents > 0) oder ein fixierter privater Anteil (wie revalidateFinal; fixShare kann nicht neu fixieren).
+    const gebunden = (await hasChargeRows(tx, match.id)) || (await legacyMoney(tx, match.id)).rows > 0 || match.finalShareCents !== null;
+    if (!gebunden) {
       await tx.update(matchParticipants).set({ readyAt: null }).where(eq(matchParticipants.matchId, match.id));
       await tx.update(matches).set({ homeFinalAt: null, awayFinalAt: null }).where(eq(matches.id, match.id));
     }

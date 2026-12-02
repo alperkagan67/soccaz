@@ -639,6 +639,36 @@ describe("Vertrag 011 AC-15: Hallenanfrage abgelaufen, die Teams wählen neu (Be
     }
   });
 
+  it("mit Altgeld (paid_cents > 0) oder fixiertem privatem Anteil bleibt Bereit stehen", async () => {
+    for (const art of ["altgeld", "fixiert"] as const) {
+      const d = await h5Duel();
+      try {
+        await setzeBereit(d.id);
+        if (art === "altgeld") await db.update(matchParticipants).set({ paidCents: 500 }).where(eq(matchParticipants.matchId, d.id));
+        else await db.update(matches).set({ finalShareCents: 800 }).where(eq(matches.id, d.id));
+        await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d.id));
+        await advanceVetos(new Date());
+        const st = await bereitStand(d.id);
+        expect(st.bereit, art).toBe(st.teilnehmer);
+        expect(st.homeFinal, art).not.toBeNull();
+      } finally {
+        await d.restore();
+      }
+    }
+  });
+
+  it("Marker gilt nur für die aktuelle Runde: eine Zusage in der Runde (neben einer Absage) setzt ihn nicht", async () => {
+    const d = await h5Duel();
+    try {
+      await answerHall(d.manager.id, d.id, d.rows[0].id, true);
+      await answerHall(d.manager.id, d.id, d.rows[1].id, false, H5_REASON);
+      const [m] = await db.select().from(matches).where(eq(matches.id, d.id));
+      expect((await getScheduling(m))?.nachHallenabsage ?? false).toBe(false);
+    } finally {
+      await d.restore();
+    }
+  });
+
   it("mit Abbuchungszeilen bleibt Bereit stehen (Grundlage der laufenden Abbuchung); der Hinweis-Marker steht nur nach einer Absage der Halle", async () => {
     const d = await h5Duel();
     try {
