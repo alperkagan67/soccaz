@@ -461,3 +461,8 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header
 @media (prefers-reduced-motion: no-preference) { .lk-spielart::after { transition: opacity 140ms ease; } }
 .lk-kacheln .lk-kachel { min-height: 3rem; background: transparent; box-shadow: none; border-color: var(--line); }
 .lk-wegkarte-form button { scroll-margin-bottom: 7rem; }
+
+/* ---------- Weg des Neulings (Paket 4): Anmelden, Einladung ---------- */
+.lk-schmal { max-width: 28rem; margin-inline: auto; padding-top: 1rem; }
+.lk-voll { width: 100%; }
+.lk-weg-formular { display: grid; gap: 0.75rem; }

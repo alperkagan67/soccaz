@@ -1,8 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LookSeite } from "@/components/look/LookSeite";
+import { lookAn } from "@/server/look-schalter";
 import { getCurrentUser } from "@/server/session";
 import { getInvitePreview } from "@/server/teams";
+import { EinladungLook } from "./EinladungLook";
 import { JoinForm } from "./JoinForm";
 
 export const metadata: Metadata = { title: "Einladung", robots: { index: false } };
@@ -12,6 +15,9 @@ export default async function InvitePage({ params }: PageProps<"/einladung/[toke
   const [preview, user] = await Promise.all([getInvitePreview(token), getCurrentUser()]);
   // Frisch angemeldet, aber noch nicht eingerichtet: erst Onboarding, danach zurück zur Einladung.
   if (user && !user.onboardedAt) redirect(`/willkommen?next=${encodeURIComponent(`/einladung/${token}`)}`);
+
+  // Neuer Look (Schalter look_start_enabled, Standard AUS): derselbe Ablauf, nur die Darstellung
+  if (await lookAn()) return <LookSeite><EinladungLook vorschau={preview} token={token} angemeldet={Boolean(user)} /></LookSeite>;
 
   if (preview.status === "invalid") {
     return <Notice title="Link ungültig" text="Diesen Einladungslink gibt es nicht. Bitte frag den Captain nach einem neuen." />;

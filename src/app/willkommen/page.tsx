@@ -3,6 +3,8 @@ import { APPLE_NAME_PLATZHALTER } from "@/lib/apple-login";
 import { redirect } from "next/navigation";
 import { safeInternalPath } from "@/lib/safe-path";
 import { completeOnboardingAction } from "@/server/actions";
+import { anzeige } from "@/app/app/turniere/neu/anzeige-font";
+import { lookAn } from "@/server/look-schalter";
 import { requireLoggedIn } from "@/server/session";
 import { PlayerOnboarding } from "./PlayerOnboarding";
 
@@ -13,6 +15,9 @@ export default async function WelcomePage({ searchParams }: PageProps<"/willkomm
   const params = await searchParams;
   const next = safeInternalPath(params.next);
   if (user.onboardedAt) redirect(next);
+
+  // Neuer Look (Schalter look_start_enabled, Standard AUS): der Assistent im Fokus-Layout (dunkel, ohne Kopf und Navigation), gleiche Schritte und Aktion
+  if (await lookAn()) return <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} look klasse={anzeige.variable} />;
 
   return (
     <section className="mx-auto mt-6 max-w-md space-y-4">

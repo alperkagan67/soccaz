@@ -38,8 +38,18 @@ describe("Anmeldeseite und Texte", () => {
   it("Apple-Knopf nur bei appleLoginEnabled; ohne Schalter kein Wort Apple in der Seite", () => {
     expect(seite).toContain("const hasApple = appleLoginEnabled(process.env);");
     expect(seite).toMatch(/\{hasApple && \(\s*<form/);
-    const ohneApple = seite.replace(/\{hasApple && \([\s\S]*?\n      \)\}\n/, "").replace(/\{fehler === "apple_[a-z_]+" && \([\s\S]*?\n      \)\}\n/g, "");
+    // Der Zweig für den neuen Look (hinter look_start_enabled) reicht dieselbe Entscheidung nur durch; er wird eigens geprüft (nächster Test)
+    const ohneLook = seite.replace(/\n  \/\/ Neuer Look[\s\S]*?\n  \}\n\n  return \(/, "\n  return (");
+    expect(ohneLook.length).toBeLessThan(seite.length);
+    const ohneApple = ohneLook.replace(/\{hasApple && \([\s\S]*?\n      \)\}\n/, "").replace(/\{fehler === "apple_[a-z_]+" && \([\s\S]*?\n      \)\}\n/g, "");
     expect(ohneApple.match(/apple/gi)?.length ?? 0, "verbleibende Treffer außerhalb der geschützten Blöcke: nur Bezeichner").toBeLessThanOrEqual(6);
+  });
+  it("Look-Variante: Apple nur über dieselbe Entscheidung (hasApple), die Aktion bleibt in page.tsx, die Oberfläche zeigt den Knopf nur mit hatApple", () => {
+    expect(seite).toContain("hatApple={hasApple}");
+    expect(seite).toContain('anmelden.bind(null, "apple")');
+    const look = src("src/app/anmelden/AnmeldenLook.tsx");
+    expect(look).toMatch(/\{hatApple && \(\s*<form action=\{appleAktion\}>/);
+    expect(look).not.toMatch(/signIn|"use server"/); // keine Auth-Logik in der Oberfläche
   });
   it("i18n-Hinweistexte stimmen mit den Konstanten überein (Abweisung ohne E-Mail-Adresse)", () => {
     const i18n = src("src/lib/i18n.ts");
