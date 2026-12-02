@@ -2,6 +2,7 @@
 
 import { useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { useHydrated } from "@/components/useHydrated";
 import { einladungsPfad } from "@/lib/einladungslink";
 
 export type EinladungslinkFeldProps = {
@@ -24,6 +25,7 @@ export type EinladungslinkFeldProps = {
 export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassName = "field", knopfClassName = "btn btn-ghost", hinweisClassName = "text-sm text-muted", fehlerClassName = "text-sm font-semibold text-danger", labelClassName = "label" }: EinladungslinkFeldProps) {
   const id = useId();
   const router = useRouter();
+  const hydriert = useHydrated(); // Klick vor der Hydration wäre ein nativer Versand mit dem Feld in der Adresse (Backlog 224): der Knopf ist bis dahin gesperrt
   const [wert, setWert] = useState("");
   const [fehler, setFehler] = useState<string | null>(null);
   const leer = wert.trim().length === 0;
@@ -41,7 +43,7 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
   }
 
   return (
-    <form onSubmit={senden} className={className} noValidate data-testid="einladungslink-feld">
+    <form method="post" onSubmit={senden} className={className} noValidate data-testid="einladungslink-feld">
       <label htmlFor={`${id}-link`} className={labelClassName}>Einladungslink einfügen</label>
       <input
         id={`${id}-link`}
@@ -67,7 +69,7 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
           {fehler}
         </p>
       )}
-      <button type="submit" className={knopfClassName} disabled={leer} data-testid="einladungslink-weiter">
+      <button type="submit" className={knopfClassName} disabled={leer || !hydriert} data-testid="einladungslink-weiter">
         Zur Einladung
       </button>
     </form>

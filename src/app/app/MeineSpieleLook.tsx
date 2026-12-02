@@ -149,7 +149,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
                   href={`/teams/${t.slug}`}
                   titel={<><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</>}
                   meta={t.city}
-                  status={<span className="lk-pille">{t.role === "admin" ? "Team-Admin" : "Spieler"}</span>}
+                  status={<span className="lk-pille">{t.role === "player" ? "Spieler" : "Team-Admin"}</span>}
                 />
               </li>
             ))}
