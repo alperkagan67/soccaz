@@ -55,7 +55,8 @@ describe("Auswahlschritt Spiel suchen (ohne neue URL, AC-5)", () => {
   it("die Überschrift enthält weiter 'Offene Lobbys' (basics.spec bindet sie), das Formular behält seine Felder-IDs", () => {
     const s = src(SUCHE);
     expect(s).toContain("Offene Lobbys anderer Teams");
-    for (const id of ["city", "date", "durationMin", "art", "minStrength", "maxStrength"]) expect(s).toContain(`id="${id}"`);
+    for (const id of ["city", "durationMin", "art", "minStrength", "maxStrength"]) expect(s).toContain(`id="${id}"`);
+    expect(s).toContain('<DateField name="date" label="Datum"'); // Datumsfilter über den Baustein (Name date unverändert, Prüfung per filterSchema)
   });
   it("Wortlaut: kein 'steht' für den Spielzustand in der Art-Auswahl (Begriffe aus PR 1)", () => {
     expect(src(SUCHE)).not.toContain("Spiel steht");

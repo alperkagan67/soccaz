@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
+import { DateTimeField } from "@/components/ui/DateTimeField";
 import { anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
 import { planFits, planMinutesForTeams } from "@/lib/tournament";
 import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis } from "@/lib/turnier-grenzen";
@@ -82,27 +83,20 @@ export function TournamentForm({ min, defaultCity, standardHourly, commission, p
         <input id="venueText" name="venueText" className="field" maxLength={120} placeholder="Halle und Adresse" />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <DateTimeField
+          name="startsAt"
+          label="Termin (Beginn)"
+          min={min}
+          required
+          onChange={(e) => {
+            // Gratis-Turnier: Anmeldeschluss vorschlagen (4 Tage vorher), nur solange das Feld leer ist
+            if (!free || !deadlineRef.current || deadlineRef.current.value) return;
+            const v = anmeldeschlussVorschlag(e.target.value, min);
+            if (v) deadlineRef.current.value = v;
+          }}
+        />
         <div>
-          <label className="label" htmlFor="startsAt">Termin (Beginn)</label>
-          <input
-            id="startsAt"
-            name="startsAt"
-            type="datetime-local"
-            min={min}
-            step={900}
-            className="field"
-            required
-            onChange={(e) => {
-              // Gratis-Turnier: Anmeldeschluss vorschlagen (4 Tage vorher), nur solange das Feld leer ist
-              if (!free || !deadlineRef.current || deadlineRef.current.value) return;
-              const v = anmeldeschlussVorschlag(e.target.value, min);
-              if (v) deadlineRef.current.value = v;
-            }}
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="registrationDeadline">Anmeldeschluss</label>
-          <input id="registrationDeadline" name="registrationDeadline" type="datetime-local" min={min} step={900} className="field" required ref={deadlineRef} />
+          <DateTimeField name="registrationDeadline" label="Anmeldeschluss" min={min} required inputRef={deadlineRef} />
           {free && <p className="text-xs text-muted" data-testid="deadline-hint">Vorschlag: 4 Tage vor Beginn. Mit dem Anmeldeschluss schließt die Anmeldung; danach startest du mit den bereiten Teams oder sagst ab.</p>}
         </div>
       </div>
