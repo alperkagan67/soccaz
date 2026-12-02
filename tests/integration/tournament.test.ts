@@ -125,7 +125,7 @@ describe("Beitritt: ein Captain pro Team, Spieler über die Teamlogik", () => {
     const cap = await makeUser("cap");
     const team = await makeTeam(cap.id, "Regel");
     const outsider = await makeUser("out");
-    await expect(registerTeam(outsider.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/Team-Admins/);
+    await expect(registerTeam(outsider.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/Captains/);
     await registerTeam(cap.id, t.id, team.id, await tokenOf(t.id));
     await expect(registerTeam(cap.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/schon angemeldet/);
     const second = await makeTeam(cap.id, "Zweites");

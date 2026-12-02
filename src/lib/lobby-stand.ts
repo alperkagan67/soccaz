@@ -13,7 +13,9 @@ export type LobbyStandInput = {
   planning: boolean; // Termin- oder Hallenwahl läuft: nur Captains handeln
   /** Phase der Planung: termin = Uhrzeit wird gewählt, hallen = Hallen werden angefragt, veto = Captains bannen. */
   planningPhase?: "termin" | "hallen" | "veto" | null;
-  isCaptain?: boolean; // Team-Admin eines der beiden Teams (darf in der Planung handeln)
+  /** Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto; die Halle muss zusagen, der Veranstalter wählt nach einer Absage Halle oder Termin neu. */
+  privat?: boolean;
+  isCaptain?: boolean; // Captain eines der beiden Teams (darf in der Planung handeln)
   myTurn?: boolean; // im Veto: das eigene Team ist am Zug
   optionCount?: number; // Termin: Zahl der Vorschläge
   myVoted?: boolean; // Termin: das eigene Team hat schon für einen Vorschlag gestimmt
@@ -55,6 +57,10 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
       ? { zeile: "Dein Team ist herausgefordert. Nächster Schritt: die Herausforderung annehmen.", aktion: "annehmen" }
       : { zeile: "Die Herausforderung wartet auf die Annahme durch das andere Team.", aktion: null };
   }
+  if (s.planning && s.privat) {
+    if (s.planningPhase === "hallen") return { zeile: "Die Halle muss noch zusagen.", aktion: null };
+    return { zeile: s.isCaptain ? "Die Halle hat nicht zugesagt: Wähle im Feld unten Halle oder Termin neu." : "Die Halle hat nicht zugesagt. Der Veranstalter wählt Halle oder Termin neu.", aktion: null };
+  }
   if (s.planning) {
     // Impeccable Lauf 2, P1-4: der Captain sieht den Schritt, nicht nur "wartet". Termin: Vorschlag machen ist die Hauptaktion (Zustimmen bleibt ruhig). Veto: Bannen ist je Halle ein ruhiger Knopf, keine orange Hauptaktion.
     // Termin (Lauf 3, P2-1): Zustimmen zu einem Vorschlag ist die Standardaktion; die Stimme ist unverbindlich (kein Geld, keine Zusage, kein Bereit) und bis zur Einigung änderbar; erst wenn beide Teams dieselbe Uhrzeit wählen, steht der Termin und die Hallenanfrage beginnt.
@@ -63,8 +69,8 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
       if (s.myVoted) return { zeile: "Du hast gewählt. Wir warten auf das andere Team, bis dahin kannst du deine Wahl ändern.", aktion: null };
       return { zeile: "Nächster Schritt: einem Terminvorschlag zustimmen oder selbst einen machen. Wählt das andere Team dieselbe Uhrzeit, steht der Termin.", aktion: "abstimmen" };
     }
-    if (s.isCaptain && s.planningPhase === "veto") return { zeile: s.myTurn ? "Nächster Schritt: eine Halle bannen." : "Das andere Team ist beim Bannen dran.", aktion: null };
-    if (s.isCaptain && s.planningPhase === "hallen") return { zeile: "Die Hallen werden angefragt. Danach bannt ihr abwechselnd Hallen.", aktion: null };
+    if (s.isCaptain && s.planningPhase === "veto") return { zeile: s.myTurn ? "Nächster Schritt: eine Halle streichen." : "Das andere Team ist beim Streichen dran.", aktion: null };
+    if (s.isCaptain && s.planningPhase === "hallen") return { zeile: "Die Hallen werden angefragt. Danach streicht ihr abwechselnd Hallen.", aktion: null };
     return { zeile: s.participant ? "Die Captains wählen Uhrzeit und Halle. Bereit machen kannst du danach." : "Die Captains wählen Uhrzeit und Halle.", aktion: null };
   }
   // Captain mit komplett bereitem Team bestätigt, auch ohne selbst in der Lobby zu stehen (complete verlangt, dass alle Eingeteilten bereit sind)
@@ -78,7 +84,7 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     if (s.canJoinAsSubstitute) return { zeile: "Du bist noch nicht dabei. Nächster Schritt: als Ersatzspieler anbieten.", aktion: "ersatz" };
     return { zeile: "Du schaust zu.", aktion: null };
   }
-  if (!s.hasTeam) return { zeile: "Du bist in der Lobby und wartest auf die Zuweisung durch einen Team-Admin.", aktion: null };
+  if (!s.hasTeam) return { zeile: "Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.", aktion: null };
   if (s.chargeFailure === "abgelaufen") return { zeile: "Deine Abbuchung ist fehlgeschlagen und das Zeitfenster ist abgelaufen.", aktion: null };
   if (s.chargeFailure === "freigabe") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Zahlung freigeben.", aktion: "freigeben" };
   if (s.chargeFailure === "karte") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Karte ändern.", aktion: "karte" };

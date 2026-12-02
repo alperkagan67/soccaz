@@ -37,12 +37,12 @@ test("Matchmaking: Warteschlange, Gegner mit Kader sehen, erst Termin gemeinsam 
     await page.waitForLoadState("networkidle");
     // AC-1: Zeitfenster-Beschriftung, keine alten Begriffe
     await expect(page.getByTestId("windows-hint")).toContainText("Zeitfenster");
-    await expect(page.getByLabel("Zeitfenster 1", { exact: true })).toBeVisible();
+    await expect(page.getByLabel(/^Zeitfenster 1/)).toBeVisible();
     await expect(page.getByText("Tag des Spiels")).toHaveCount(0);
     await expect(page.getByText("Alternativer Tag")).toHaveCount(0);
-    await page.getByLabel("Zeitfenster 1", { exact: true }).fill(day);
-    await page.getByLabel("Von", { exact: true }).first().fill("18:00");
-    await page.getByLabel("Bis", { exact: true }).first().fill("21:00");
+    await page.getByLabel(/^Zeitfenster 1/).fill(day);
+    await page.getByLabel(/^Von/).first().fill("18:00");
+    await page.getByLabel(/^Bis/).first().fill("21:00");
     await page.getByRole("button", { name: "Lobby aufmachen", exact: true }).click();
   };
 
@@ -123,14 +123,14 @@ test("Matchmaking: Warteschlange, Gegner mit Kader sehen, erst Termin gemeinsam 
   await mine.getByRole("button", { name: "Dafür stimmen" }).click();
   await expect.poll(async () => (await query<{ scheduling_open: boolean }>("select scheduling_open from matches where id = $1", [matchId]))[0]?.scheduling_open).toBe(false);
 
-  // Jetzt das Hallen-Veto (Hallen ohne Betreiber-Konto bleiben im Rennen); nur wer dran ist, sieht Bannen-Knöpfe
+  // Jetzt die Hallenwahl (Hallen ohne Betreiber-Konto bleiben im Rennen); nur wer dran ist, sieht die Knöpfe „Halle streichen“
   await b.reload();
   await expect(b.getByTestId("scheduling")).toHaveCount(0);
   await expect(b.getByTestId("veto")).toBeVisible();
   await expect(b.getByTestId("steps")).toHaveAttribute("data-step", "2");
   expect(await b.getByTestId("hall").count()).toBeGreaterThanOrEqual(2);
-  await expect(b.getByTestId("lobby-stand-text")).toContainText(/Halle bannen|beim Bannen dran|Hallen werden angefragt/); // Veto-Phase: Schritt in Dein Stand
-  await expect(b.locator("main .btn-primary:visible")).toHaveCount(0); // Bannen ist je Halle ruhig
+  await expect(b.getByTestId("lobby-stand-text")).toContainText(/Halle streichen|beim Streichen dran|Hallen werden angefragt/); // Veto-Phase: Schritt in Dein Stand
+  await expect(b.locator("main .btn-primary:visible")).toHaveCount(0); // Streichen ist je Halle ruhig
   await expect(b.locator("main .card .card:visible")).toHaveCount(0);
   await expect(b.locator("main .card div.rounded-lg.border:visible")).toHaveCount(0);
   await expect(b.getByRole("button", { name: "Bereit machen" })).toBeDisabled(); // noch nicht aktiv
@@ -141,7 +141,7 @@ test("Matchmaking: Warteschlange, Gegner mit Kader sehen, erst Termin gemeinsam 
     for (const page of [a, b]) {
       await page.goto(lobbyUrl);
       await page.waitForLoadState("networkidle");
-      const ban = page.getByRole("button", { name: "Bannen" }).first();
+      const ban = page.getByRole("button", { name: "Halle streichen" }).first();
       if (await ban.isVisible().catch(() => false)) {
         const before = (await query("select 1 from match_veto_halls where match_id = $1 and banned_by_team is not null", [matchId])).length;
         await ban.click();
@@ -226,9 +226,9 @@ test("Offene Suchen: alle Details sehen und eine Suche direkt annehmen", async (
   await a.getByLabel("Gesuchte Stärke des Gegners von").selectOption("2");
   await a.getByLabel("bis", { exact: true }).first().selectOption("4");
   await a.getByLabel("Hinweis für andere Teams (optional)").fill(`Mixed-Team, locker ${run}`);
-  await a.getByLabel("Zeitfenster 1", { exact: true }).fill(futureLocal(3).slice(0, 10));
-  await a.getByLabel("Von", { exact: true }).first().fill("18:00");
-  await a.getByLabel("Bis", { exact: true }).first().fill("21:00");
+  await a.getByLabel(/^Zeitfenster 1/).fill(futureLocal(3).slice(0, 10));
+  await a.getByLabel(/^Von/).first().fill("18:00");
+  await a.getByLabel(/^Bis/).first().fill("21:00");
   await a.getByRole("button", { name: "Lobby aufmachen", exact: true }).click();
   await expect(a).toHaveURL(/\/lobby\/offen\//, { timeout: 30_000 });
   // AC-5: Teammitglied sieht den Spielernamen, Fremde und nicht eingeloggte Nutzer nur die Anzahl

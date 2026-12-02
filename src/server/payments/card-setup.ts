@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { matchParticipants, matches, paymentProfiles, paymentSetupIntents, users } from "@/db/schema";
 import { DomainError } from "../teams";
 import { cardPaymentsEnabled } from "../settings";
+import { assertCardRegistrationAllowed, KARTE_NICHT_VERFUEGBAR } from "./card-gate";
 import { getPaymentProvider } from "./provider";
 
 /** Der Text, dem der Spieler beim Hinterlegen der Karte zustimmt (Mandat). Wird mit dem Zeitpunkt je SetupIntent gespeichert. */
@@ -30,8 +31,10 @@ export const SETUP_LIMIT_PER_HOUR = 10;
  */
 export async function createCardSetup(userId: string, input: { matchId?: string; mandateAccepted: boolean }): Promise<{ setupIntentId: string; clientSecret: string }> {
   if (input.mandateAccepted !== true) throw new DomainError("Bitte stimme der Kartenzahlung zu.");
-  // Serverseitig, nicht nur in der Oberfläche: bei ausgeschaltetem Kartenmodell wird weder ein Stripe-Kunde noch ein SetupIntent angelegt (mit und ohne Spiel)
-  if (!(await cardPaymentsEnabled())) throw new DomainError("Die Kartenzahlung ist gerade nicht verfügbar.");
+  // Serverseitig, nicht nur in der Oberfläche: bei ausgeschaltetem Kartenmodell (Notabschaltung) wird weder ein Stripe-Kunde noch ein SetupIntent angelegt (mit und ohne Spiel)
+  if (!(await cardPaymentsEnabled())) throw new DomainError(KARTE_NICHT_VERFUEGBAR);
+  // Ohne Spiel zusätzlich: nur bei eingeschalteten Zahlungen (Backlog 257); mit Spiel prüft die Sperre unten (Zahlungen AN oder abrechnungsgebunden)
+  if (input.matchId === undefined) await assertCardRegistrationAllowed();
 
   const [user] = await db.select({ id: users.id, email: users.email, bannedAt: users.bannedAt }).from(users).where(eq(users.id, userId));
   if (!user || user.bannedAt) throw new DomainError("Nutzer nicht gefunden.");
@@ -45,6 +48,7 @@ export async function createCardSetup(userId: string, input: { matchId?: string;
       .where(and(eq(matchParticipants.matchId, input.matchId), eq(matchParticipants.userId, userId)));
     if (!seat) throw new DomainError("Du bist in diesem Spiel nicht angemeldet.");
     if (!["lobby", "confirmed"].includes(seat.status)) throw new DomainError("Dieses Spiel ist nicht mehr offen.");
+    await assertCardRegistrationAllowed(input.matchId); // mit Spiel: Zahlungen AN oder abrechnungsgebunden
   }
 
   const provider = await getPaymentProvider();

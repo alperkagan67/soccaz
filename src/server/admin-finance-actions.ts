@@ -7,12 +7,13 @@ import { recordExpense, updateBookingJob, type BookingPatch, type BookingStatus 
 import { setVenueCommission } from "./commission";
 import { parseVatMode } from "@/lib/invoice";
 import { manualRefund } from "./finance";
-import { retryFailedRefund, writeOffFailedRefund } from "./payments/refund";
+import { adminCancelMatch, retryFailedRefund, writeOffFailedRefund } from "./payments/refund";
 import { requirePermission } from "./session";
 import { setSetting } from "./settings";
 import { DomainError } from "./teams";
 import { addPriceRule, createVenue, listVenues, setVenueManager, setVenueVerified, updateVenue } from "./venues";
 import { setCardSwitch } from "./payment-switch";
+import { assertSpielOffen } from "./turnier-only";
 import { revokeVenueAccess } from "./venue-access";
 import { approveVenue, rejectVenue } from "./venue-approval";
 
@@ -70,9 +71,32 @@ export async function manualRefundAction(matchId: string, userId: string, _prev:
   return result;
 }
 
+/**
+ * Absage eines Spiels mit Abbuchungen durch Admin 1 (012 AC-21): Pflichtgrund, danach Erstattung auf alle Karten (adminCancelMatch prüft Admin 1 und Grund noch einmal).
+ * Der Grund geht an die Beteiligten (Anzeige in der Lobby) und ins Protokoll. Für den ConfirmDialog: (matchId, Grund) => Ergebnis.
+ */
+export async function cancelWithRefundAction(matchId: string, reason: string): Promise<ActionState> {
+  await assertSpielOffen(matchId); // TURNIER_ONLY: gesperrter Bereich, wie adminCancelMatchAction (Turnier-Spiele bleiben bedienbar)
+  const result = await guarded("finance", `/admin/finanzen/spiel/${matchId}`, (actor) => adminCancelMatch(actor, matchId, typeof reason === "string" ? reason : "").then(() => undefined));
+  if (result?.ok) revalidatePath("/admin/finanzen");
+  return result;
+}
+
 /** Backlog 192: fehlgeschlagene Ausnahme-Erstattung neu versuchen (nur Admin 1: Berechtigung "finance" und noch einmal in der Funktion). */
 export async function retryRefundAction(matchId: string, refundRowId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
   return refreshOnError(await guarded("finance", `/admin/finanzen/spiel/${matchId}`, (actor) => retryFailedRefund(actor, refundRowId)), `/admin/finanzen/spiel/${matchId}`);
+}
+
+/** Turnier: fehlgeschlagene Erstattung neu versuchen (nur Admin 1; neuer Idempotenzschlüssel, nie bei Zahlungsstreit; ein zweiter Klick trifft die bedingte Aktualisierung und scheitert). */
+export async function retryTournamentRefundAction(tournamentId: string, refundRowId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
+  return refreshOnError(await guarded("finance", `/admin/finanzen/turnier/${tournamentId}`, (actor) => retryFailedRefund(actor, refundRowId, { tournamentId })), `/admin/finanzen/turnier/${tournamentId}`);
+}
+
+/** Turnier: fehlgeschlagene Erstattung mit Pflichtgrund abschließen (nur Buchungsmarkierung, es wird kein Geld bewegt); für den ConfirmDialog: (Turnier, Zeile, Grund) => Ergebnis. */
+export async function writeOffTournamentRefundAction(tournamentId: string, refundRowId: string, reason: string): Promise<ActionState> {
+  const result = refreshOnError(await guarded("finance", `/admin/finanzen/turnier/${tournamentId}`, (actor) => writeOffFailedRefund(actor, refundRowId, typeof reason === "string" ? reason : "", { tournamentId })), `/admin/finanzen/turnier/${tournamentId}`);
+  if (result?.ok) revalidatePath("/admin/finanzen");
+  return result;
 }
 
 /** Backlog 192: fehlgeschlagene Erstattung bewusst abschreiben (nur Buchungsmarkierung, Pflicht-Grund). */

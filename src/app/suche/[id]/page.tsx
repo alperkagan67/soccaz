@@ -97,12 +97,12 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
           Anmelden und annehmen
         </Link>
       ) : challenge && acceptTeams.length === 0 ? (
-        <p className="card text-muted">Diese Herausforderung gilt {challenge.name}. Nur deren Team-Admins können sie annehmen.</p>
+        <p className="card text-muted">Diese Herausforderung gilt {challenge.name}. Nur deren Captains können sie annehmen.</p>
       ) : acceptTeams.length > 0 ? (
         <AcceptForm requestId={request.id} teams={acceptTeams.map((t) => ({ id: t.id, name: t.name }))} />
       ) : (
         <div className="card space-y-2">
-          <p className="text-muted">Nur Team-Admins können eine Spielsuche annehmen. Du brauchst ein eigenes Team.</p>
+          <p className="text-muted">Nur Captains können eine Spielsuche annehmen. Du brauchst ein eigenes Team.</p>
           <Link href="/app/teams/neu" className="btn btn-ghost w-full">Team gründen</Link>
         </div>
       )}

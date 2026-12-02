@@ -34,8 +34,11 @@ describe("AC-30 b: eine Hauptaktion je Ansicht", () => {
     // GameModes hat btn-primary nur im Nicht-quiet-Zweig (PR 4); die Startseite setzt quiet
     expect(src("src/app/page.tsx")).toMatch(/<GameModes signedIn=\{Boolean\(user\)\} quiet aus=\{aus\} nurTurnier=\{nurTurnier\} t=\{t\} \/>/);
   });
-  it("Turnierliste: keine Hauptaktion in den Zeilen (Team anmelden ist ruhig)", () => {
-    expect(count(TURNIERE, /\bbtn-primary\b/g)).toBe(0);
+  it("Turnierliste: keine Hauptaktion in den Zeilen (Team anmelden ist ruhig); die EINE Hauptaktion ist Turnier anlegen, oben und nur für Veranstalter", () => {
+    const code = src("src/app/turniere/page.tsx");
+    expect(count(TURNIERE, /\bbtn-primary\b/g)).toBe(1);
+    expect(code.indexOf("btn-primary")).toBeLessThan(code.indexOf("<form")); // vor dem Filter, nicht in den Zeilen
+    expect(code).toMatch(/mayHost && \(\s*<Link href="\/app\/turniere\/neu" className="btn btn-primary/);
   });
   it("nur die Leuchtfarbe als Akzent (text-accent-fg), keine Statusfarbe als Fläche", () => {
     for (const f of [...START, ...TURNIERE]) expect(src(f), f).not.toMatch(/\b(bg|border)-(ok|warn|danger|info)\b/);

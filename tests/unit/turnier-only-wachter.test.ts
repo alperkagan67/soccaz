@@ -61,6 +61,13 @@ describe("actions.ts: Spiel-Aktionen gesperrt, Onboarding/Team/Benachrichtigunge
   });
 });
 
+describe("admin-finance-actions: Absage eines Spiels gesperrt wie adminCancelMatchAction", () => {
+  it("cancelWithRefundAction beginnt mit assertSpielOffen(matchId)", () => {
+    const e = exporte(src("src/server/admin-finance-actions.ts")).find((x) => x.name === "cancelWithRefundAction");
+    expect(e?.erste).toMatch(/^await assertSpielOffen\(matchId\);/);
+  });
+});
+
 describe("Live-Kanäle und Sitemap", () => {
   it("Routen weisen bei gesperrtem Bereich ab (403), Spiel-Kanäle je Spiel", () => {
     expect(src("src/app/api/lobby/[id]/events/route.ts")).toMatch(/if \(await bereichGesperrt\(\)\) return gesperrteAntwort\(\);/);
@@ -110,6 +117,7 @@ const OFFEN: Record<string, string> = {
   "src/server/locale-actions.ts": "Sprachumschalter",
   "src/server/team-admin-actions.ts": "Teams (bleiben offen: Turnier-Anmeldung braucht sie)",
   "src/server/tournament-actions.ts": "Turniere (das Angebot der Betriebsart)",
+  "src/server/turnier-assistent-actions.ts": "Turniere: Abschluss des Assistenten, ruft createTournamentAction",
   "src/server/tournament-confirm-actions.ts": "Turnier-Zusage der Halle (Turnier-Weg), Berechtigung im Dienst",
   "src/server/venue-calendar-actions.ts": "Öffnungs- und Sperrzeiten der Halle (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
 };

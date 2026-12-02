@@ -6,7 +6,7 @@ import { UserMenu } from "./UserMenu";
 import { unreadCount } from "@/server/notifications";
 import { getT } from "@/server/locale";
 import { getCurrentUser } from "@/server/session";
-import { gesperrtFuerNutzer } from "@/lib/turnier-only";
+import { gesperrtFuerNutzer, pfadGesperrt } from "@/lib/turnier-only";
 import { isVenueManager as checkVenueManager } from "@/server/venues";
 
 export async function Header() {
@@ -72,8 +72,9 @@ export async function Header() {
                 avatarUrl={user.avatarUrl ?? null}
                 unread={unread}
                 showAdmin={canUser(user, "dashboard")}
+                showVenueSignup={!isVenueManager && !(nurTurnier && pfadGesperrt("/halle/anfragen"))} // ohne Halle: Weg zur Anmeldung; im Turnier-Betrieb ist /halle/anfragen gesperrt
                 showVenue={isVenueManager} // auch im Turnier-Betrieb: /halle ist für Konten mit Hallenzugang offen (halleGesperrt)
-                labels={{ games: t("menu.games"), profile: t("menu.profile"), venue: t("menu.venue"), settings: t("menu.settings"), notifications: t("nav.notifications"), admin: t("nav.admin"), signOut: t("nav.signOut"), help: t("footer.help"), account: t("menu.account"), unread: t("menu.unread") }}
+                labels={{ games: t("menu.games"), profile: t("menu.profile"), venue: t("menu.venue"), venueSignup: t("menu.venueSignup"), settings: t("menu.settings"), notifications: t("nav.notifications"), admin: t("nav.admin"), signOut: t("nav.signOut"), help: t("footer.help"), account: t("menu.account"), unread: t("menu.unread") }}
                 signOutAction={async () => {
                   "use server";
                   await signOut({ redirectTo: "/" });

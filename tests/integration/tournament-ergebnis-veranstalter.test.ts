@@ -227,9 +227,9 @@ describe("Rechte: Schiedsrichter nur im EIGENEN Turnierspiel (R-T435/R-T436, Ber
     const first = (await rows(t.id)).filter((r) => r.matchId && r.stage === "ko:4")[0];
     const { recordEvent } = await import("@/server/results");
     const { forfeitTournamentMatch } = await import("@/server/tournaments");
-    await expect(submitResult(fremd.org.id, first.matchId!, 1, 0)).rejects.toThrow(/Nur Team-Admins/);
-    await expect(recordEvent(fremd.org.id, first.matchId!, { type: "goal", teamId: first.teamA! })).rejects.toThrow(/Nur Team-Admins/);
-    await expect(endMatch(fremd.org.id, first.matchId!)).rejects.toThrow(/Nur Team-Admins/);
+    await expect(submitResult(fremd.org.id, first.matchId!, 1, 0)).rejects.toThrow(/Nur Captains/);
+    await expect(recordEvent(fremd.org.id, first.matchId!, { type: "goal", teamId: first.teamA! })).rejects.toThrow(/Nur Captains/);
+    await expect(endMatch(fremd.org.id, first.matchId!)).rejects.toThrow(/Nur Captains/);
     await expect(forfeitTournamentMatch(fremd.org.id, t.id, first.id, first.teamA!)).rejects.toThrow(/Nur der Veranstalter/);
     expect((await gameOf(first.matchId!)).status).toBe("confirmed");
     expect(await db.select().from(matchResults).where(eq(matchResults.matchId, first.matchId!))).toHaveLength(0);
@@ -284,9 +284,9 @@ describe("Entzug von is_organizer mitten im Turnier", () => {
     const { recordEvent } = await import("@/server/results");
     const { forfeitTournamentMatch } = await import("@/server/tournaments");
     const first = (await rows(t.id)).filter((r) => r.matchId && r.stage === "ko:4")[0];
-    await expect(submitResult(fremd.id, first.matchId!, 1, 0)).rejects.toThrow(/Nur Team-Admins/);
-    await expect(recordEvent(fremd.id, first.matchId!, { type: "goal", teamId: first.teamA! })).rejects.toThrow(/Nur Team-Admins/);
-    await expect(endMatch(fremd.id, first.matchId!)).rejects.toThrow(/Nur Team-Admins/);
+    await expect(submitResult(fremd.id, first.matchId!, 1, 0)).rejects.toThrow(/Nur Captains/);
+    await expect(recordEvent(fremd.id, first.matchId!, { type: "goal", teamId: first.teamA! })).rejects.toThrow(/Nur Captains/);
+    await expect(endMatch(fremd.id, first.matchId!)).rejects.toThrow(/Nur Captains/);
     await expect(forfeitTournamentMatch(fremd.id, t.id, first.id, first.teamA!)).rejects.toThrow(/Nur der Veranstalter/);
     expect((await gameOf(first.matchId!)).status).toBe("confirmed");
   });

@@ -12,7 +12,7 @@ import { UNKNOWN_OUTCOME } from "./charge-run";
 import { OPEN_DISPUTE_STATUSES } from "./dispute";
 import { getPaymentProvider, PaymentIdempotencyError } from "./provider";
 import type { ApplyRefundResult, RefundReport } from "./refund";
-import { noteReportedFailed, REFUND_ATTEMPT_MAX_AGE_MS, REFUND_LEASE_MS, reverseLateFailure, supersededSuccess } from "./refund";
+import { isPreviousAttemptOf, noteReportedFailed, REFUND_ATTEMPT_MAX_AGE_MS, REFUND_LEASE_MS, REFUND_WRITTEN_OFF, reverseLateFailure, supersededSuccess } from "./refund";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const cleanCode = (c: string | null) => (typeof c === "string" && /^[a-z0-9_.-]{1,64}$/i.test(c) ? c : c ? "unknown" : null);
@@ -124,7 +124,7 @@ async function sendRefund(c: Claimed): Promise<void> {
  */
 export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<ApplyRefundResult> {
   const ignore = async (reason: string): Promise<ApplyRefundResult> => {
-    await audit(null, "refund.ignored", "refund", r.refundId ?? "none", { after: { reason } }, tx);
+    await audit(null, "refund.ignored", "refund", r.refundId ?? "none", { after: { reason, outcome: r.outcome } }, tx); // outcome: ein ignoriertes succeeded wird als Alarm sichtbar (Backlog 250 Nachlauf 3)
     return { status: "ignored", reason };
   };
   const find = async (lock: boolean) => {
@@ -149,7 +149,9 @@ export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<Ap
   await tx.select({ id: tournaments.id }).from(tournaments).where(eq(tournaments.id, probe.tournamentId)).for("update"); // Turnier zuerst
   const row = await find(true);
   if (!row || row.tournamentId === null) return ignore("unknown_refund");
-  if (r.refundId && row.refundId !== null && row.refundId !== r.refundId) return ignore("other_refund");
+  // Neuversuch (wie im Spielzweig, refund.ts): Ereignisse der ALTEN Erstattung A ändern nie Status oder refund_id der Zeile; succeeded(A) wird gebucht (das Geld ist raus) und gemeldet.
+  const stale = Boolean(r.refundId) && !r.direct && r.refundId !== row.refundId && (await isPreviousAttemptOf(tx, "tournament", row.tournamentId, row.id, r.refundId as string));
+  if (r.refundId && row.refundId !== null && row.refundId !== r.refundId && !stale && !(row.status === "succeeded" && r.outcome === "succeeded")) return ignore("other_refund");
   if (r.metadata.matchId) return ignore("metadata_mismatch"); // genau eines von beiden
   if ((r.metadata.tournamentId ?? null) !== null && r.metadata.tournamentId !== row.tournamentId) return ignore("metadata_mismatch");
   if (r.metadata.userId !== null && r.metadata.userId !== row.userId) return ignore("metadata_mismatch");
@@ -166,8 +168,14 @@ export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<Ap
   if (await supersededSuccess(tx, r)) return { status: "already" };
   if (row.status === "succeeded") {
     if (r.outcome === "failed" && !r.direct && r.refundId && r.refundId === row.refundId) return reverseLateFailure(tx, row, r.refundId, r.failureCode);
+    // zweiter Erfolg mit ANDERER Stripe-id (alter Versuch A UND Neuversuch B): nie ein zweites Mal buchen; Hinweis an Admin 1 (mögliche Doppelerstattung), je zweiter id einmal
+    if (r.outcome === "succeeded" && r.refundId && row.refundId !== null && row.refundId !== r.refundId) {
+      const [seen] = (await tx.execute(sql`select 1 from audit_log where entity = 'tournament' and entity_id = ${tid} and action = 'refund.duplicate_success' and after ->> 'refundRowId' = ${row.id} and after ->> 'secondRefundId' = ${r.refundId} limit 1`)).rows;
+      if (!seen) await audit(null, "refund.duplicate_success", "tournament", tid, { after: { refundRowId: row.id, firstRefundId: row.refundId, secondRefundId: r.refundId } }, tx);
+    }
     return { status: "already" };
   }
+  if (stale && r.outcome !== "succeeded") return { status: "already" }; // pending/failed der alten Erstattung: ignoriert
   if (r.outcome === "succeeded") {
     if (!r.refundId) return ignore("missing_refund_id");
     // dorthin zurueck, wo die Abbuchung gelandet ist (Konto aus dem Hauptbuch; Standard venue_payable)
@@ -175,6 +183,7 @@ export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<Ap
     await post(tx, { debit: { account: (orig?.account as "venue_payable" | "revenue" | undefined) ?? "venue_payable" }, credit: { account: "clearing" }, amountCents: row.amountCents, kind: "refund", tournamentId: tid, idempotencyKey: `refund:${r.refundId}`, reason: "Erstattung Abbuchung auf die Karte (Turnier)" });
     await tx.update(paymentRefunds).set({ status: "succeeded", refundId: r.refundId, failureCode: null, updatedAt: new Date() }).where(eq(paymentRefunds.id, row.id));
     await audit(null, "refund.succeeded", "tournament", tid, { after: { userId: row.userId, amountCents: row.amountCents } }, tx);
+    if (stale) await audit(null, "refund.late_success_old_attempt", "tournament", tid, { after: { refundRowId: row.id, oldRefundId: r.refundId, newRefundId: row.refundId } }, tx); // A nachträglich erfolgreich, Neuversuch B lief
     return { status: "applied" };
   }
   if (r.outcome === "pending") {
@@ -182,7 +191,7 @@ export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<Ap
     return { status: "applied" };
   }
   // failed: manuell zu klaeren (Admin-Alarm). Die Zeile wird nie automatisch erneut gesendet.
-  if (row.status === "failed" && row.failureCode === cleanCode(r.failureCode)) return { status: "already" };
+  if (row.status === "failed" && (row.failureCode === cleanCode(r.failureCode) || row.failureCode === REFUND_WRITTEN_OFF)) return { status: "already" }; // ein verspätetes failed hebt ein bewusstes Abschließen nicht auf
   await tx
     .update(paymentRefunds)
     .set({ status: "failed", refundId: row.refundId ?? (r.refundId || null), failureCode: cleanCode(r.failureCode) ?? "refund_failed", updatedAt: new Date() })

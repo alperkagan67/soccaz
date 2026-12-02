@@ -11,7 +11,7 @@ import { pfadGesperrt } from "@/lib/turnier-only";
 // Mitteilungen führen bei TURNIER_ONLY nie in einen gesperrten Bereich; Turnierspiele zeigen auf /spiele/<id>; ohne eingerichteten Push kein Push-Versprechen.
 vi.mock("@/db", () => ({ db: {} }));
 const ID = "0f6c2c1e-1111-2222-3333-444455556666";
-const GESPERRT = [`/lobby/${ID}`, `/lobby/${ID}/uebersicht`, `/lobby/offen/${ID}`, "/halle", "/rangliste", `/suche/${ID}`, `/ligen/${ID}`, "/profitag", `/profitag/${ID}`, "/app/guthaben", "/spiele", "/matchmaking?x=1", "/hallen#a"];
+const GESPERRT = [`/lobby/${ID}`, `/lobby/${ID}/uebersicht`, `/lobby/offen/${ID}`, "/halle", "/rangliste", `/suche/${ID}`, `/ligen/${ID}`, "/profitag", `/profitag/${ID}`, "/spiele", "/matchmaking?x=1", "/hallen#a"];
 const OFFEN = [`/spiele/${ID}`, `/turniere/${ID}`, `/turniere/${ID}?t=abc`, "/app", "/app/benachrichtigungen", "/teams", "/teams/x", `/spieler/${ID}`, "/hausordnung", "/admin/finanzen"];
 
 const alt = { t: process.env.TURNIER_ONLY };

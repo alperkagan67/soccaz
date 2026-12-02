@@ -52,13 +52,13 @@ export async function joinLeague(userId: string, leagueId: string, teamId: strin
   const l = await activeLeague(leagueId);
   if (!l.openJoin) throw new DomainError("Diese Liga nimmt nur auf Einladung auf.");
   const [m] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
-  if (m?.role !== "admin") throw new DomainError("Nur Team-Admins können ihr Team anmelden.");
+  if (m?.role !== "admin") throw new DomainError("Nur Captains können ihr Team anmelden.");
   if (!(await addTeamToLeague(userId, leagueId, teamId))) throw new DomainError("Euer Team ist schon dabei.");
 }
 
 export async function leaveLeague(userId: string, leagueId: string, teamId: string) {
   const [m] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
-  if (m?.role !== "admin") throw new DomainError("Nur Team-Admins können das Team abmelden.");
+  if (m?.role !== "admin") throw new DomainError("Nur Captains können das Team abmelden.");
   await removeTeamFromLeague(userId, leagueId, teamId);
 }
 

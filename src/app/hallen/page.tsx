@@ -12,6 +12,11 @@ export default async function VenuesPage({ searchParams }: PageProps<"/hallen">)
   return (
     <div className="space-y-5">
       <h1 className="text-3xl font-bold">Hallen</h1>
+      <section className="card space-y-2" data-testid="halle-anfragen-link">
+        <h2 className="font-semibold">Du betreibst eine Halle?</h2>
+        <p className="text-sm text-muted">Melde deine Halle bei Socaz an. In wenigen Schritten trägst du Angaben, Öffnungszeiten und Preise ein; wir prüfen sie und schalten die Halle frei.</p>
+        <Link href="/halle/anfragen" className="btn btn-primary">Halle anmelden</Link>
+      </section>
       <form className="flex gap-2">
         <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto flex-1">
           <option value="">Alle Städte</option>
@@ -42,9 +47,6 @@ export default async function VenuesPage({ searchParams }: PageProps<"/hallen">)
           ))}
         </ul>
       )}
-      <p className="text-sm" data-testid="halle-anfragen-link">
-        Du betreibst eine Halle? <Link href="/halle/anfragen" className="underline">Halle anfragen</Link>
-      </p>
       <p className="text-sm text-muted">
         Die Liste startet mit Hallendaten von OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL). Ob eine Halle frei und buchbar ist und was sie kostet, ist nicht geprüft. Fehlt eine Halle? <a href="/kontakt" className="text-accent-fg underline">Schreib uns</a>.
       </p>

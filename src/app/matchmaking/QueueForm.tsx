@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
+import { DateField } from "@/components/ui/DateField";
+import { TimeField } from "@/components/ui/TimeField";
 import { STRENGTH_LABELS } from "@/lib/labels";
 import { MAX_WINDOWS } from "@/lib/matchmaking";
 import { CITIES } from "@/lib/validation";
@@ -67,18 +69,10 @@ export function QueueForm({ teams, minDay }: { teams: { id: string; name: string
       </div>
       {Array.from({ length: MAX_WINDOWS }, (_, k) => k + 1).filter((i) => i <= windows).map((i) => (
         <div key={i} className="grid grid-cols-3 gap-2">
-          <div>
-            <label className="label" htmlFor={`q-day${i}`}>{i === 1 ? "Zeitfenster 1" : `Zeitfenster ${i} (optional)`}</label>
-            <input id={`q-day${i}`} name={`day${i}`} type="date" min={minDay} className="field" required={i === 1} />
-          </div>
-          <div>
-            <label className="label" htmlFor={`q-from${i}`}>Von</label>
-            <input id={`q-from${i}`} name={`from${i}`} type="time" step={900} className="field" required={i === 1} />
-          </div>
-          <div>
-            <label className="label" htmlFor={`q-to${i}`}>Bis</label>
-            <input id={`q-to${i}`} name={`to${i}`} type="time" step={900} className="field" required={i === 1} />
-          </div>
+          {/* drei Felder nebeneinander (390 px): der Hinweis zum Zeitfenster steht schon oben (windows-hint), darum hier ohne Hinweiszeile je Feld */}
+          <DateField name={`day${i}`} label={i === 1 ? "Zeitfenster 1" : `Zeitfenster ${i} (optional)`} min={minDay} required={i === 1} ohneHinweis />
+          <TimeField name={`from${i}`} label="Von" required={i === 1} ohneHinweis />
+          <TimeField name={`to${i}`} label="Bis" required={i === 1} ohneHinweis />
         </div>
       ))}
       {windows < MAX_WINDOWS && (

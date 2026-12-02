@@ -24,6 +24,7 @@ const full: Werte = {
   price90: "55,00",
   terms: "on",
 };
+const alleOffen: Werte = { ...full, ...Object.fromEntries([1, 2, 3, 4, 5, 6, 7].flatMap((n) => [[`open-${n}`, "on"], [`von-${n}`, "16:00"], [`bis-${n}`, "22:00"]])) };
 const steps = buildHalleSteps(10);
 const props = (werte: Werte, fehler: Record<string, string> = {}): SchrittProps => ({
   werte,
@@ -45,7 +46,7 @@ describe("Schritte folgen der gemeinsamen Quelle", () => {
 
   it("jedes deklarierte Feld erscheint im Markup seines Schrittes mit genau diesem Namen (Formular und Server benutzen dieselben Namen)", () => {
     steps.forEach((s, i) => {
-      const out = markup(i);
+      const out = markup(i, s.id === "zeiten" ? alleOffen : full); // Von und Bis erscheinen erst mit Haken
       for (const f of s.felder.filter((x) => x !== "zeiten")) expect(out, `${s.id}.${f}`).toMatch(new RegExp(`name="${f}"`)); // "zeiten" ist nur der Schlüssel des Fehlers "kein Tag"
     });
   });
@@ -53,12 +54,31 @@ describe("Schritte folgen der gemeinsamen Quelle", () => {
 
 describe("Schritt Öffnungszeiten (Pflicht)", () => {
   it("sieben Tage mit Haken, Von und Bis; der Fehler \"kein Tag\" steht als Hinweis mit Wort und Symbol", () => {
-    const out = markup(2, {}, { zeiten: "Bitte trage mindestens einen Öffnungstag ein." });
+    const out = markup(2, alleOffen, { zeiten: "Bitte trage mindestens einen Öffnungstag ein." });
     for (let n = 1; n <= 7; n++) for (const f of [`open-${n}`, `von-${n}`, `bis-${n}`]) expect(out, f).toMatch(new RegExp(`name="${f}"`));
     expect(out).toContain('data-testid="error-zeiten"');
+    // ein Tag ohne Haken zeigt keine Zeiten (Erstnutzer-Test: Samstag und Sonntag standen ohne Haken mit Zeiten da)
+    const ein = markup(2, full);
+    expect(ein).toMatch(/name="von-1"/);
+    for (const n of [2, 3, 4, 5, 6, 7]) expect(ein, `Tag ${n}`).not.toMatch(new RegExp(`name="(von|bis)-${n}"`));
+    expect(ein).toMatch(/name="open-7"/); // der Haken selbst bleibt
     expect(out).toContain("Montag geöffnet");
     expect(out).toContain('type="time"');
     expect(out.match(/<fieldset[^>]*>\s*<legend class="sr-only">/g)).toHaveLength(7); // je Wochentag eine Gruppe mit Legende (Von und Bis werden nicht siebenmal gleich vorgelesen)
+  });
+});
+
+describe("Komfort-Taste im Schritt Öffnungszeiten", () => {
+  it("die Taste steht nur bei geöffnetem Montag mit gültigen Zeiten, mit Hinweis, dass Dienstag bis Freitag ersetzt werden; es gibt einen Status-Bereich für die Rückmeldung", () => {
+    const mit = markup(2, full);
+    expect(mit).toContain('data-testid="werktage-taste"');
+    expect(mit).toContain("Montagszeiten auf Dienstag bis Freitag übernehmen");
+    expect(mit).toContain("Ersetzt die Zeiten von Dienstag bis Freitag");
+    expect(mit).toMatch(/<button[^>]*type="button"[^>]*data-testid="werktage-taste"|<button[^>]*data-testid="werktage-taste"[^>]*type="button"/);
+    expect(mit).toMatch(/role="status"[^>]*data-testid="werktage-meldung"|data-testid="werktage-meldung"[^>]*role="status"/);
+    for (const ohne of [{ ...full, "open-1": "" }, { ...full, "von-1": "" }, { ...full, "bis-1": "16:00" }]) {
+      expect(markup(2, ohne)).not.toContain('data-testid="werktage-taste"');
+    }
   });
 });
 
