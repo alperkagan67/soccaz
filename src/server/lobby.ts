@@ -6,7 +6,7 @@ import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, paymentCharges, teamMembers, teams, users } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
-import { MIN_READY_PER_TEAM, hasFreeSlot, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
+import { MIN_READY_PER_TEAM, hasFreeSlot, mindestJeTeam, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
 import type { Role } from "@/lib/roles";
 import { audit } from "./audit";
 import { reverseCommission } from "./commission";
@@ -242,7 +242,7 @@ async function evaluateConfirmation(tx: Tx, match: MatchRow, actorId: string) {
       .where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.teamId, teamId), isNotNull(matchParticipants.readyAt)));
     return n;
   };
-  const next = isConfirmable(await ready(match.homeTeamId), await ready(match.awayTeamId)) ? "confirmed" : "lobby";
+  const next = isConfirmable(await ready(match.homeTeamId), await ready(match.awayTeamId), mindestJeTeam(match)) ? "confirmed" : "lobby";
   if (next !== current.status) {
     await tx.update(matches).set({ status: next }).where(eq(matches.id, match.id));
     await audit(actorId, "match.status", "match", match.id, { before: { status: current.status }, after: { status: next } }, tx);
@@ -292,14 +292,15 @@ export async function teamComplete(tx: Tx, matchId: string, teamId: string): Pro
     .select({ userId: matchParticipants.userId, ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
     .from(matchParticipants)
     .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.teamId, teamId)));
-  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, kind: matches.kind, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
+  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
+  const mindest = m ? mindestJeTeam(m) : MIN_READY_PER_TEAM; // nur die Mindestzahl hängt vom Spielformat ab, die Zahlungs- und Bereitprüfung bleibt
   const free = m?.priceCents === 0; // kostenlos (0 €): keine Zahlungspflicht
   if (m && (await cardModeActive(tx, m))) {
     const covered = await validCovers(tx, matchId); // gültig übernommene Plätze zählen als gedeckt (Backlog 103)
-    return rows.length >= MIN_READY_PER_TEAM && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card) || covered.has(r.userId)));
+    return rows.length >= mindest && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card) || covered.has(r.userId)));
   }
   const pay = (await paymentsEnabled(tx)) && !free;
-  return rows.length >= MIN_READY_PER_TEAM && rows.every((r) => r.ready !== null && (!pay || r.paid > 0));
+  return rows.length >= mindest && rows.every((r) => r.ready !== null && (!pay || r.paid > 0));
 }
 
 /** Karte ist da: hinterlegt oder schon in der Abbuchung (charge_pending) bzw. abgebucht (charged). Nach dem Anlegen der Abbuchungszeilen steht kein Platz mehr auf card_ready. */
@@ -321,6 +322,7 @@ export async function revalidateFinal(tx: Tx, matchId: string) {
 export async function finalConfirm(userId: string, matchId: string) {
   let bothConfirmed = false;
   await mutateLobby(userId, matchId, async (tx, match) => {
+    const mindest = mindestJeTeam(match);
     if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") throw new DomainError("Erst müssen Uhrzeit und Halle feststehen.");
     await assertNotLegacyMoney(tx, match); // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
     const [admin] = await tx
@@ -334,11 +336,11 @@ export async function finalConfirm(userId: string, matchId: string) {
     // Zahlungen AN ohne Kartenfluss (Notschalter) und ein Preis: Bezahlen ist gerade nicht möglich, also auch keine Zusage (Backlog 209)
     if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
     if (!(await teamComplete(tx, matchId, admin.teamId))) {
-      throw new DomainError(card ? `Es müssen mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle in deinem Team bereit und bezahlt.`);
+      throw new DomainError(card ? `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit und bezahlt.`);
     }
     const both = match.kind === "private" && (await isAdminOf(tx, userId, match.homeTeamId)) && (await isAdminOf(tx, userId, match.awayTeamId));
     if (both) {
-      if (!(await teamComplete(tx, matchId, match.homeTeamId)) || !(await teamComplete(tx, matchId, match.awayTeamId))) throw new DomainError(`Es müssen in beiden Teams mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle bereit und bezahlt.`);
+      if (!(await teamComplete(tx, matchId, match.homeTeamId)) || !(await teamComplete(tx, matchId, match.awayTeamId))) throw new DomainError(`Es müssen in beiden Teams mindestens ${mindest} Spieler da sein und alle bereit und bezahlt.`);
       await tx.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date() }).where(eq(matches.id, matchId));
     } else {
       const home = admin.teamId === match.homeTeamId;
