@@ -17,6 +17,7 @@
       "privatspiel.spec.ts",
       "privatspiel-halle.spec.ts",
       "privatspiel-teams.spec.ts",
+      "suche-assistent.spec.ts",
       "team-kader-zeilen.spec.ts",
       "turnier-freigabe.spec.ts",
       "ui-confirm.spec.ts",

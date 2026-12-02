@@ -1,0 +1,100 @@
+import { expect, test, type Page } from "@playwright/test";
+import { clickReady } from "./flows";
+import { closeContexts, createTeam, futureLocal, newUser, run } from "./helpers";
+import { setPlatformSetting } from "./helpers-db";
+
+// „Spiel suchen“ als Assistent (docs/ux/umbau-suche-assistent.md, Schalter suche_assistent_enabled): Erstnutzer-Kriterium B1 (Captain mit einem Team, höchstens 10 Aktionen
+// vom Start des Assistenten bis zur Bestätigung), beide Wege (fester Termin, flexibel), Fehler am Schritt, Teamschritt nur bei mehreren Teams, Schalter AUS = altes Formular.
+test.setTimeout(240_000);
+test.describe.configure({ mode: "serial" });
+test.beforeAll(async () => {
+  await setPlatformSetting("suche_assistent_enabled", true);
+});
+test.afterAll(async () => {
+  await setPlatformSetting("suche_assistent_enabled", false);
+});
+test.afterEach(async ({ browser }) => {
+  await closeContexts(browser);
+});
+
+const weiter = (page: Page) => clickReady(page.getByTestId("assistent-weiter"));
+
+async function captain(browser: import("@playwright/test").Browser, key: string, teams = 1) {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(page, key);
+  for (let i = 1; i <= teams; i++) await createTeam(page, `Suche ${key} ${i} ${run}`.slice(0, 40));
+  await page.goto("/app/suche/neu");
+  await expect(page.getByTestId("assistent")).toBeVisible({ timeout: 60_000 });
+  return page;
+}
+
+test("B1 fester Termin: Captain mit einem Team kommt mit höchstens 10 Aktionen ans Ziel, der Teamschritt entfällt", async ({ browser }) => {
+  const page = await captain(browser, "saf");
+  await expect(page.getByTestId("assistent-punkt-team")).toHaveCount(0); // ein Team: keine Frage danach
+  let aktionen = 0;
+  await page.getByTestId("auswahl-art").getByText("Fester Termin").click(); aktionen++;
+  await weiter(page); aktionen++;
+  await page.getByLabel("Anstoß (deutsche Zeit)").fill(futureLocal(5, "19:00")); aktionen++;
+  await weiter(page); aktionen++;
+  await weiter(page); aktionen++; // Wo und gegen wen: alles vorbelegt (Stadt und Stärke des Teams)
+  await weiter(page); aktionen++; // Wer darf es sehen: Standard öffentlich
+  await expect(page.getByTestId("suche-zusammenfassung")).toContainText("Fester Termin");
+  await clickReady(page.getByTestId("assistent-abschluss")); aktionen++;
+  await expect(page).toHaveURL(/\/suche\/[0-9a-f-]{36}$/, { timeout: 40_000 });
+  expect(aktionen).toBeLessThanOrEqual(10);
+});
+
+test("flexibel: Zeitfenster, Zusammenfassung mit Ändern, danach die offene Lobby", async ({ browser }) => {
+  const page = await captain(browser, "sal");
+  await page.getByTestId("auswahl-art").getByText("Flexibel").click();
+  await weiter(page);
+  await page.getByLabel("Zeitfenster 1: Tag").fill(futureLocal(6).slice(0, 10));
+  await page.getByLabel("Von", { exact: true }).fill("18:00");
+  await page.getByLabel("Bis", { exact: true }).fill("20:00");
+  await weiter(page);
+  await weiter(page);
+  await weiter(page);
+  const z = page.getByTestId("suche-zusammenfassung");
+  await expect(z).toContainText("Zeitfenster 1");
+  await expect(z).toContainText("18:00 bis 20:00");
+  // Ändern springt zum Schritt zurück
+  await z.getByRole("button", { name: "Ändern" }).nth(2).click();
+  await expect(page.getByTestId("assistent")).toHaveAttribute("data-schritt", "2");
+  await weiter(page);
+  await weiter(page);
+  await weiter(page);
+  await clickReady(page.getByTestId("assistent-abschluss"));
+  await expect(page).toHaveURL(/\/lobby\/offen\/[0-9a-f-]{36}$/, { timeout: 40_000 });
+});
+
+test("ohne Eingabe bleibt der Schritt stehen und nennt den Fehler am Feld", async ({ browser }) => {
+  const page = await captain(browser, "sae");
+  await weiter(page); // ohne Wahl
+  await expect(page.getByRole("alert").first()).toContainText("Bitte wähle");
+  await expect(page.getByTestId("assistent")).toHaveAttribute("data-schritt", "1");
+  await page.getByTestId("auswahl-art").getByText("Fester Termin").click();
+  await weiter(page);
+  await weiter(page); // ohne Anstoß
+  await expect(page.getByRole("alert").first()).toContainText("Anstoß");
+  await expect(page.getByTestId("assistent")).toHaveAttribute("data-schritt", "2");
+});
+
+test("mit zwei Captain-Teams steht der Teamschritt vorn", async ({ browser }) => {
+  const page = await captain(browser, "sat", 2);
+  await expect(page.getByTestId("assistent-punkt-team")).toBeVisible();
+  await expect(page.getByLabel("Dein Team (du bist Captain)")).toBeVisible();
+});
+
+test("Schalter AUS: das bisherige Formular erscheint, kein Assistent", async ({ browser }) => {
+  await setPlatformSetting("suche_assistent_enabled", false);
+  try {
+    const page = await (await browser.newContext()).newPage();
+    await newUser(page, "saa");
+    await createTeam(page, `Suche saa ${run}`.slice(0, 40));
+    await page.goto("/app/suche/neu");
+    await expect(page.getByRole("heading", { name: "Spiel mit festem Termin suchen" })).toBeVisible();
+    await expect(page.getByTestId("assistent")).toHaveCount(0);
+  } finally {
+    await setPlatformSetting("suche_assistent_enabled", true);
+  }
+});
