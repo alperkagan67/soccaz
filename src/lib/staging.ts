@@ -4,7 +4,9 @@ export const isStaging = (env: string | undefined = process.env.APP_ENV): boolea
 export const STAGING_BANNER_TEXT = "STAGING, Testmodus: nur Testkarten, keine echten Zahlungen";
 
 /** Regeln der robots.txt: Produktion wie bisher, Staging schließt alles aus (zusätzlich zu X-Robots-Tag im Caddyfile.staging). */
-export function robotsRules(staging: boolean): { userAgent: string; allow?: string; disallow: string | string[] }[] {
+export function robotsRules(staging: boolean, profilIndexierung = false): { userAgent: string; allow?: string; disallow: string | string[] }[] {
   if (staging) return [{ userAgent: "*", disallow: "/" }];
-  return [{ userAgent: "*", allow: "/", disallow: ["/app", "/admin", "/api", "/lobby", "/dev", "/einladung", "/spieler/"] }];
+  // /spieler/ (Profile) bleibt gesperrt, solange die Indexierung gast-sichtbarer Profile nicht eingeschaltet ist (Einstellung profile_index_enabled, Standard AUS)
+  const gesperrt = ["/app", "/admin", "/api", "/lobby", "/dev", "/einladung", ...(profilIndexierung ? [] : ["/spieler/"])];
+  return [{ userAgent: "*", allow: "/", disallow: gesperrt }];
 }

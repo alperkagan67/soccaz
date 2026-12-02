@@ -7,6 +7,7 @@ import { STAGING_BANNER_TEXT } from "@/lib/staging";
 
 // Echtes Verhalten (nicht Quelltext-Pins): Banner und robots.txt je nach APP_ENV. next/server.connection wird nur gemockt (läuft außerhalb einer Anfrage nicht).
 vi.mock("next/server", () => ({ connection: async () => undefined }));
+vi.mock("@/server/profil-sicht", () => ({ profilIndexierungAn: async () => false })); // Profil-Indexierung AUS (Standard): robots.txt wie bisher
 afterEach(() => vi.unstubAllEnvs());
 
 const markup = async () => {

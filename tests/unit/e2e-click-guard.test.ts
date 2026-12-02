@@ -84,7 +84,7 @@ const AUSNAHMEN: Record<string, { n: number; grund: string }> = {
   "turniere-liste.spec.ts": { n: 1, grund: "Link Team anmelden" },
   "ui-confirm.spec.ts": { n: 3, grund: "Auslöser des Bestätigungsdialogs (Client-Knopf: Kandidat für clickReady)" },
   "user-menu.spec.ts": { n: 14, grund: "natives Popover (popovertarget): React ist dort nicht aktiv, darf nicht auf Hydration warten; Menüeinträge" },
-  "willkommen-onboarding.spec.ts": { n: 3, grund: "Assistenten-Knöpfe Weiter/Abschluss (Client-Knöpfe: Kandidaten für clickReady)" },
+  "willkommen-onboarding.spec.ts": { n: 2, grund: "Assistenten-Knöpfe Weiter/Abschluss (Client-Knöpfe: Kandidaten für clickReady)" },
 };
 
 const all = specs.flatMap((f) => riskyClicks(f, readFileSync(join(dir, f), "utf8")));

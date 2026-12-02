@@ -49,19 +49,16 @@ test.describe("Anmelden am Handy (390 px)", () => {
     await expect(weiter).toBeEnabled({ timeout: 60_000 });
     await form.getByLabel("Stadt").selectOption("Gelsenkirchen");
     await clickReady(weiter);
-    await expect(form).toHaveAttribute("data-schritt", "2");
-    await form.getByLabel("Position").selectOption("Angriff");
-    await clickReady(weiter);
-    await expect(form).toHaveAttribute("data-schritt", "3");
+    await expect(form).toHaveAttribute("data-schritt", "2"); // Alter (Paket 4c: vor „Dein Start“)
     await form.getByLabel("Geburtsdatum").fill("1995-05-05");
     await page.reload();
     await expect(weiter).toBeEnabled({ timeout: 60_000 });
-    await expect(form).toHaveAttribute("data-schritt", "3"); // kein Rücksprung auf Schritt 1
+    await expect(form).toHaveAttribute("data-schritt", "2"); // kein Rücksprung auf Schritt 1
     await expect(form.getByLabel("Geburtsdatum")).toHaveValue("");
     await expect(form).toContainText("Lädst du die Seite neu, gibst du es noch einmal ein");
     await clickReady(weiter); // ohne Datum: Fehler am Feld statt stillem Weiterspringen
-    await expect(form).toHaveAttribute("data-schritt", "3");
+    await expect(form).toHaveAttribute("data-schritt", "2");
     await clickReady(form.getByRole("button", { name: /Zurück/ }));
-    await expect(form.getByLabel("Position")).toHaveValue("Angriff"); // Position blieb erhalten
+    await expect(form.getByLabel("Stadt")).toHaveValue("Gelsenkirchen"); // die Stadt blieb erhalten
   });
 });

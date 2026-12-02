@@ -14,6 +14,7 @@ import { db } from "../src/db";
 import { matchParticipants, matches, paymentCharges, paymentDisputes, paymentRefunds, users } from "../src/db/schema";
 import { ledgerEntries } from "../src/db/schema-finance";
 import { createPrivateGame } from "../src/server/privategame";
+import { vollesSeedTeam } from "./lib/seed-team";
 import { setSetting } from "../src/server/settings";
 import pg from "pg";
 import { cleanupTestData } from "../tests/cleanup";
@@ -62,6 +63,7 @@ try {
 
   // --- Spiel mit zwei bezahlten Anteilen (Privatspiel, 20 € Miete, zwei Plätze mit abgebuchtem Anteil) ---
   const { match } = await createPrivateGame(spielerId, {
+    teamId: await vollesSeedTeam(spielerId, "erstattung-", "Seed Rot"),
     city: "Essen",
     venueText: "Testhalle Erstattung",
     startsAt: new Date(Date.now() + 72 * 3_600_000),

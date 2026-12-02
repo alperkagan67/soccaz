@@ -569,3 +569,11 @@ body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
 /* Willkommen: das Häkchen im Stepper entfällt (die gefüllten Balken zeigen „erledigt“, der Text sagt es Screenreadern); so schneidet auch „Zusammenfassung“ nicht ab */
 .ak-willkommen .ak-punkt[data-status="erledigt"] .ak-punkt-haken { display: none; }
 .ak-willkommen .ak-punkt-text { overflow: visible; text-overflow: clip; }
+
+/* Willkommen 4c (Erstnutzer-Befund): Wahlgruppen mit längeren Beschriftungen (Profil für Gäste, Einstiegsweiche) ganze Zeile, Text links, Platz für das Häkchen, Abstand zur Überschrift */
+.ak-pos-gruppe > legend { margin-bottom: 0.75rem; }
+.ak-pos-gruppe > p:not(.error) { margin: 0 0 0.875rem; }
+.ak-pos-raster.ak-pos-breit { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.ak-pos-breit > .ak-pos, .ak-pos-breit > .ak-pos:nth-child(n + 4) { grid-column: 1 / -1; justify-content: flex-start; min-height: 3.5rem; padding: 0.75rem 1rem; text-align: left; line-height: 1.35; }
+.ak-pos-breit > .ak-pos::before { display: block; flex: none; opacity: 0; }
+.ak-pos-breit > .ak-pos:has(> input:checked)::before { opacity: 1; }

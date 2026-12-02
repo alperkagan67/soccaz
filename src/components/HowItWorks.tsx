@@ -15,7 +15,7 @@ export async function HowItWorks({ nurTurnier = false }: { nurTurnier?: boolean 
   const aus = await zahlungenAus(); // Zahlungen AUS (Go-live): keine Preis- und Zahlungsaussage, nur der Hinweissatz
   const price = nurTurnier ? null : await priceFor(db, null, 60);
   // TURNIER_ONLY ohne Zähler: Teams, Spieler und Spiele der ganzen Plattform sagen nichts über die Turniere aus
-  const counts = nurTurnier ? null : ((await db.execute(sql`select (select count(*)::int from teams where archived_at is null) as teams, (select count(*)::int from users where onboarded_at is not null and banned_at is null) as players, (select count(*)::int from matches where status = 'played') as games`)).rows as { teams: number; players: number; games: number }[])[0];
+  const counts = nurTurnier ? null : ((await db.execute(sql`select (select count(*)::int from teams where archived_at is null and kind = 'team') as teams, (select count(*)::int from users where onboarded_at is not null and banned_at is null) as players, (select count(*)::int from matches where status = 'played') as games`)).rows as { teams: number; players: number; games: number }[])[0];
   return (
     <section className="space-y-4" aria-labelledby="how-h" data-testid="how-it-works">
       <div className="space-y-1">

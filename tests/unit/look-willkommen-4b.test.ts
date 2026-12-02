@@ -84,12 +84,14 @@ describe("Teamkontext auf der Anmeldeseite (Server)", () => {
 });
 
 describe("Willkommen im Look: Quelltext", () => {
-  it("nur mit look: PlayerOnboarding hat zwei Schrittlisten (bisherige unverändert), die Look-Liste nutzt Combobox und Knopfgruppe", () => {
+  it("nur mit look: PlayerOnboarding hat je Oberfläche und je „mit/ohne Einladung“ eine Schrittliste (Auswahlfelder bleiben), die Look-Listen nutzen Combobox und Knopfgruppe", () => {
     const s = lesen("src/app/willkommen/PlayerOnboarding.tsx");
-    expect(s).toContain("buildPlayerSteps(look = false)");
+    expect(s).toContain("buildPlayerSteps(look = false, hatEinladung = false)");
     expect(s).toContain("const STEPS = buildPlayerSteps();");
+    expect(s).toContain("const STEPS_EINLADUNG = buildPlayerSteps(false, true);");
     expect(s).toContain("const STEPS_LOOK = buildPlayerSteps(true);");
-    expect(s).toContain("schritte={look ? STEPS_LOOK : STEPS}");
+    expect(s).toContain("const STEPS_LOOK_EINLADUNG = buildPlayerSteps(true, true);");
+    expect(s).toContain("const schritte = look ? (hatEinladung ? STEPS_LOOK_EINLADUNG : STEPS_LOOK) : hatEinladung ? STEPS_EINLADUNG : STEPS;");
     expect(s).toContain("<StadtCombobox p={p} staedte={CITIES} />");
     expect(s).toContain("<PositionGruppe p={p} />");
     expect(s).toContain('<select className={FIELD_CONTROL} {...p.feld("city")}>'); // bisheriger Pfad bleibt
@@ -145,12 +147,12 @@ describe("Willkommen im Look: Quelltext", () => {
 });
 
 describe("Willkommen 4b, Prüfer-Nachlauf", () => {
-  it("Anzeige durchgehend Tor/Sturm (eine Quelle), gespeichert bleibt Torwart/Angriff; die Zusammenfassung nutzt die Beschriftung nur im Look", () => {
+  it("Anzeige durchgehend Tor/Sturm (eine Quelle), gespeichert bleibt Torwart/Angriff; die Kurzzeile nutzt die Beschriftung nur im Look", () => {
     const g = lesen("src/app/willkommen/PositionGruppe.tsx");
     expect(g).toContain("export const positionBeschriftung");
     const o = lesen("src/app/willkommen/PlayerOnboarding.tsx");
-    expect(o).toContain('w.position ? (look ? positionBeschriftung(w.position) : w.position) : "—"');
-    expect(o).toContain("<Summary p={p} look={look} />");
+    expect(o).toContain('w.position ? (look ? positionBeschriftung(w.position) : w.position) : ""');
+    expect(o).toContain("<Kurzzeile p={p} look={look} />");
     expect(g).toContain('p.setze("position", wert)'); // der Wert, nicht die Beschriftung, wird gespeichert
   });
   it("Combobox: Tippen ersetzt die gewählte Stadt (Text beim Fokus markiert), ohne Treffer kein leerer Streifen, Hinweis nach der Wahl weg", () => {

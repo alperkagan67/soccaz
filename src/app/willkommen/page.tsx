@@ -5,6 +5,7 @@ import { safeInternalPath } from "@/lib/safe-path";
 import { completeOnboardingAction } from "@/server/actions";
 import { anzeige } from "@/app/app/turniere/neu/anzeige-font";
 import { lookAn } from "@/server/look-schalter";
+import { einladungKontext } from "@/server/einladung-kontext";
 import { requireLoggedIn } from "@/server/session";
 import { PlayerOnboarding } from "./PlayerOnboarding";
 
@@ -15,15 +16,18 @@ export default async function WelcomePage({ searchParams }: PageProps<"/willkomm
   const params = await searchParams;
   const next = safeInternalPath(params.next);
   if (user.onboardedAt) redirect(next);
+  // Führt das Ziel schon auf eine Einladung (Link oder Absicht), entfällt im Schritt „Dein Start“ die Einstiegsweiche (die Rolle ist bekannt)
+  const hatEinladung = /^\/einladung\/[A-Za-z0-9_-]{22}\/?$/.test(next);
+  const einladungTeam = (hatEinladung ? (await einladungKontext(next))?.teamName : null) ?? ""; // nur Teamname eines gültigen Links (wie die Anmeldeseite), nie ein Fehler
 
   // Neuer Look (Schalter look_start_enabled, Standard AUS): der Assistent im Fokus-Layout (dunkel, ohne Kopf und Navigation), gleiche Schritte und Aktion
-  if (await lookAn()) return <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} look klasse={`${anzeige.variable} ak-willkommen`} />;
+  if (await lookAn()) return <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} hatEinladung={hatEinladung} einladungTeam={einladungTeam} look klasse={`${anzeige.variable} ak-willkommen`} />;
 
   return (
     <section className="mx-auto mt-6 max-w-md space-y-4">
       <h1 className="text-2xl font-bold">Willkommen bei Socaz</h1>
       <p className="text-muted">Noch ein paar Angaben, dann kannst du loslegen.</p>
-      <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} />
+      <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} hatEinladung={hatEinladung} einladungTeam={einladungTeam} />
     </section>
   );
 }

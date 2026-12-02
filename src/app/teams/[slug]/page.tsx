@@ -83,10 +83,21 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
   const canChallenge = !isMyTeam && myTeams.length > 0;
   const kaderAngebote = user ? await kaderBeitrittAngebote(user.id, team.id) : []; // nach dem Teambeitritt: direkter Weg in den Turnier-Kader (alle Bedingungen im Server)
 
+  // Rückweg nach dem Beitritt über das Einfüge-Feld (Privatspiel anlegen oder Spiel annehmen): nur feste Ziele, nie ein frei gewähltes
+  const zurueck = typeof sp.zurueck === "string" ? sp.zurueck : "";
+  const rueckweg = zurueck === "privatspiel" ? { href: "/app/privatspiel/neu", label: "Zurück zum Privatspiel" } : /^spiel\.[A-Za-z0-9_-]{22}$/.test(zurueck) ? { href: `/spiel/${zurueck.slice(6)}`, label: "Zurück zum Spiel" } : null;
   return (
     <div className="space-y-6">
       {sp.beigetreten === "1" && isMember && (
-        <p role="status" className="card text-sm" data-testid="team-beigetreten">{translate(DEFAULT_LOCALE, "team.einladung.beigetreten", { team: team.name })}</p>
+        <div role="status" className="card space-y-2 text-sm" data-testid="team-beigetreten">
+          <p>{translate(DEFAULT_LOCALE, "team.einladung.beigetreten", { team: team.name })}</p>
+          {rueckweg && (
+            <>
+              <p data-testid="team-spiele-captain">{translate(DEFAULT_LOCALE, "team.einladung.spieleCaptain")}</p>
+              <Link href={rueckweg.href} className="btn btn-ghost" data-testid="team-rueckweg">{rueckweg.label}</Link>
+            </>
+          )}
+        </div>
       )}
       <header className="space-y-1">
         {user && team.logoUrl && <Image src={team.logoUrl} alt={`Logo von ${team.name}`} width={72} height={72} unoptimized className="mb-2 size-[72px] rounded-xl object-cover" />}
@@ -206,6 +217,16 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
             {roster.count} Spieler im Kader. Die Namen sehen angemeldete Nutzer.{" "}
             <Link href={`/anmelden?next=${encodeURIComponent(`/teams/${team.slug}`)}`} className="text-accent-fg underline">Anmelden</Link>
           </p>
+        )}
+        {roster.offeneMitglieder.length > 0 && (
+          // Gäste: nur Mitglieder, die ihr Profil für Gäste sichtbar gemacht haben (Name und Link, keine Position, keine Wertung; Entscheid t2q)
+          <ul className="card space-y-2" data-testid="roster-offen">
+            {roster.offeneMitglieder.map((m) => (
+              <li key={m.userId}>
+                <Link href={`/spieler/${m.userId}`} className="font-semibold hover:text-accent-fg">{m.name}</Link>
+              </li>
+            ))}
+          </ul>
         )}
         {members.length > 0 && (
           // EIN Rahmen um die Liste, die Zeilen haben keinen eigenen (AC-30 c: keine Karte in der Karte)

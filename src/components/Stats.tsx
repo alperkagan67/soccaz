@@ -15,7 +15,8 @@ const OUTCOME_LETTER = { W: "S", D: "U", L: "N" } as const;
 export function OutcomeChip({ outcome }: { outcome: "W" | "D" | "L" }) {
   return (
     <span className={`rounded px-1.5 py-0.5 text-xs font-semibold ${OUTCOME_STYLE[outcome]}`} title={OUTCOME_TEXT[outcome]}>
-      {OUTCOME_LETTER[outcome]}
+      <span aria-hidden>{OUTCOME_LETTER[outcome]}</span>
+      <span className="sr-only">{OUTCOME_TEXT[outcome]}</span>
     </span>
   );
 }

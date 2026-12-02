@@ -133,7 +133,7 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
         ) : (
           <ol className="space-y-2">
             {data.scorers.map((p, i) => {
-              const person = personRef(sicht, p.id, p.name, i);
+              const person = personRef(sicht, p.id, p.name, i, p.gastSichtbar);
               return (
               <li key={person.key} className="card flex items-center justify-between">
                 <span>
@@ -159,7 +159,7 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
         ) : (
           <ol className="space-y-2">
             {data.playerElo.map((p, i) => {
-              const person = personRef(sicht, p.id, p.name, i);
+              const person = personRef(sicht, p.id, p.name, i, p.gastSichtbar);
               return (
               <li key={person.key} className="card flex items-center justify-between">
                 <span>

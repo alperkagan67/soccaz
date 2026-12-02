@@ -34,7 +34,7 @@ export async function getOverview() {
   const one = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
   const [usersN, teamsN, openRequests, upcoming, live, disputed, undelivered] = await Promise.all([
     one(db.select({ n: count() }).from(users)),
-    one(db.select({ n: count() }).from(teams).where(isNull(teams.archivedAt))),
+    one(db.select({ n: count() }).from(teams).where(and(isNull(teams.archivedAt), eq(teams.kind, "team")))), // nie Spiel-Teams oder Platzhalter von Privatspielen
     one(db.select({ n: count() }).from(matchRequests).where(and(eq(matchRequests.status, "open"), sql`${matchRequests.startsAt} > ${now}`))),
     one(db.select({ n: count() }).from(matches).where(and(inArray(matches.status, ["lobby", "confirmed"]), sql`${matches.startsAt} > ${now}`))),
     one(db.select({ n: count() }).from(matches).where(and(inArray(matches.status, ["lobby", "confirmed"]), sql`${matches.startsAt} <= ${now}`))),
@@ -212,7 +212,7 @@ export async function listAdminTeams(filter: { q?: string; page?: number }) {
       members: sql<number>`(select count(*)::int from team_members where team_id = ${teams.id})`,
     })
     .from(teams)
-    .where(filter.q ? or(ilike(teams.name, likeTerm(filter.q)), ilike(teams.city, likeTerm(filter.q))) : undefined)
+    .where(and(eq(teams.kind, "team"), filter.q ? or(ilike(teams.name, likeTerm(filter.q)), ilike(teams.city, likeTerm(filter.q))) : undefined)) // nie Spiel-Teams oder Platzhalter von Privatspielen
     .orderBy(teams.name)
     .limit(PAGE_SIZE + 1)
     .offset((page - 1) * PAGE_SIZE);

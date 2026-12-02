@@ -4,18 +4,21 @@ import { describe, expect, it } from "vitest";
 import {
   BIRTH_DATE_INVALID,
   BIRTH_DATE_MISSING,
+  GAST_PROFIL_FEHLER,
+  GAST_PROFIL_FELD,
   PLAYER_ONBOARDING_STEPS,
   birthDateError,
   parsePlayerOnboarding,
   playerWerteAusFormData,
+  validateGastProfil,
   validatePlayerAll,
   validatePlayerStep,
 } from "@/lib/player-onboarding";
-import { isOldEnough } from "@/lib/age";
+import { ADULT_AGE, isOldEnough, istVolljaehrig } from "@/lib/age";
 
 // 013 v3 AC-26, Spieler-Onboarding: die EINE Prüfung für Oberfläche und Server. Feste Uhr (TODAY) macht die Datumsgrenzen reproduzierbar.
 const TODAY = new Date("2026-11-23T12:00:00Z");
-const ok = { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", terms: "on", next: "/app" };
+const ok = { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "ja", terms: "on", next: "/app" };
 
 describe("birthDateError (Fehleingabe soll kein Konto löschen)", () => {
   it.each([
@@ -69,9 +72,11 @@ describe("Prüfung je Schritt und gesamt", () => {
     expect(validatePlayerStep("spieler", { ...ok, name: "x".repeat(40) }, TODAY)).toEqual({});
   });
 
-  it("Schritt 'position': nur die fünf Positionen", () => {
-    for (const p of ["Torwart", "Abwehr", "Mittelfeld", "Angriff", "Flexibel"]) expect(validatePlayerStep("position", { ...ok, position: p }, TODAY)).toEqual({});
-    expect(Object.keys(validatePlayerStep("position", { ...ok, position: "Libero" }, TODAY))).toEqual(["position"]);
+  it("Schritt 'start': Position nur aus den fünf, Profil für Gäste nur ab 18 Pflicht (unter 18 nie ein Fehler)", () => {
+    for (const p of ["Torwart", "Abwehr", "Mittelfeld", "Angriff", "Flexibel"]) expect(validatePlayerStep("start", { ...ok, position: p }, TODAY)).toEqual({});
+    expect(Object.keys(validatePlayerStep("start", { ...ok, position: "Libero" }, TODAY))).toEqual(["position"]);
+    expect(Object.keys(validatePlayerStep("start", { ...ok, gastProfil: "" }, TODAY))).toEqual(["gastProfil"]); // ok hat Geburtsdatum 1995: volljährig, keine Wahl
+    expect(validatePlayerStep("start", { ...ok, birthDate: "2010-01-01", gastProfil: "" }, TODAY)).toEqual({}); // unter 18: keine Wahl, kein Fehler
   });
 
   it("Schritt 'alter': nur das Geburtsdatum, mit den strengen Grenzen", () => {
@@ -79,10 +84,10 @@ describe("Prüfung je Schritt und gesamt", () => {
     expect(validatePlayerStep("alter", { ...ok, birthDate: "2099-01-01" }, TODAY).birthDate).toBe(BIRTH_DATE_INVALID);
   });
 
-  it("Schritt 'abschluss': ohne Zustimmung Feldfehler (der bestehende Text), Zusammenfassung prüft nichts", () => {
+  it("Schritt 'abschluss': ohne Zustimmung Feldfehler (der bestehende Text); die Zusammenfassung gibt es nicht mehr", () => {
     expect(validatePlayerStep("abschluss", { ...ok, terms: "" }, TODAY).terms).toBe("Bitte akzeptiere Datenschutz und Hausordnung.");
     expect(validatePlayerStep("abschluss", { ...ok, terms: "ja" }, TODAY).terms).toBeTruthy(); // nur "on" gilt
-    expect(validatePlayerStep("zusammenfassung", { name: "", city: "", position: "", birthDate: "", terms: "" }, TODAY)).toEqual({});
+    expect(PLAYER_ONBOARDING_STEPS.map((s) => s.id)).not.toContain("zusammenfassung");
   });
 
   it("alle Fehler zusammen: je Feld einer, auch bei komplett leerer Eingabe (ohne zu werfen)", () => {
@@ -94,7 +99,7 @@ describe("Prüfung je Schritt und gesamt", () => {
 describe("parsePlayerOnboarding", () => {
   it("liefert das geprüfte Objekt: Name getrimmt, next nur intern", () => {
     const r = parsePlayerOnboarding({ ...ok, name: "  Alex  ", next: "/lobby/abc?x=1" }, TODAY);
-    expect(r).toEqual({ ok: true, input: { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", next: "/lobby/abc?x=1" } });
+    expect(r).toEqual({ ok: true, input: { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", next: "/lobby/abc?x=1", gastSichtbar: true } });
   });
 
   it("next: fremde und unsaubere Ziele fallen auf /app", () => {
@@ -113,10 +118,10 @@ describe("parsePlayerOnboarding", () => {
 describe("Schritte und FormData", () => {
   it("Feldnamen: genau die des bisherigen Formulars, je Feld einmal; nichtSpeichern = Geburtsdatum, Zustimmung, next", () => {
     const names = PLAYER_ONBOARDING_STEPS.flatMap((s) => [...s.felder]);
-    expect([...names].sort()).toEqual(["birthDate", "city", "name", "next", "position", "terms"]);
+    expect([...names].sort()).toEqual(["birthDate", "city", "gastProfil", "name", "next", "position", "terms"]); // gastProfil gehört in den Schritt „Dein Start“ (Paket 4c)
     expect(new Set(names).size).toBe(names.length);
-    expect(PLAYER_ONBOARDING_STEPS.flatMap((s) => [...(s.nichtSpeichern ?? [])]).sort()).toEqual(["birthDate", "next", "terms"]);
-    expect(PLAYER_ONBOARDING_STEPS.map((s) => s.id)).toEqual(["spieler", "position", "alter", "zusammenfassung", "abschluss"]);
+    expect(PLAYER_ONBOARDING_STEPS.flatMap((s) => [...(s.nichtSpeichern ?? [])]).sort()).toEqual(["birthDate", "einladungToken", "next", "nextBasis", "terms"]); // Oberfläche-Hilfswerte (Weg nach dem Willkommen) und Zustimmung nie im Entwurf
+    expect(PLAYER_ONBOARDING_STEPS.map((s) => s.id)).toEqual(["spieler", "alter", "start", "abschluss"]); // Alter VOR dem Spiel (unter 18 entfällt die Profilfrage)
   });
 
   it("playerWerteAusFormData nimmt nur bekannte Felder als Text; Dateien und fehlende Felder werden leer, fremde fallen weg", () => {
@@ -126,7 +131,7 @@ describe("Schritte und FormData", () => {
     fd.set("isOwner", "true");
     fd.set("position", new Blob(["x"]), "x.txt");
     const w = playerWerteAusFormData(fd);
-    expect(w).toEqual({ name: "Alex", city: "Essen", position: "", birthDate: "", terms: "", next: "" });
+    expect(w).toEqual({ name: "Alex", city: "Essen", position: "", birthDate: "", gastProfil: "", terms: "", next: "" });
   });
 });
 
@@ -142,5 +147,44 @@ describe("Server-Aktion (Quelltext): keine eigene Feldprüfung", () => {
     expect(body.split("isNull(users.onboardedAt)").length - 1).toBe(2);
     expect(body).toContain("db.delete(users).where(and(eq(users.id, user.id), isNull(users.onboardedAt)))");
     expect(body).toContain(".where(and(eq(users.id, user.id), isNull(users.onboardedAt))) // nur einmal");
+  });
+});
+
+// Profil für Gäste sichtbar (Variante B): Wahl im Willkommen nur ab 18, ausdrücklich, nichts vorausgewählt; darunter keine Wahl; das Alter wird nie gespeichert.
+describe("istVolljaehrig (reine Funktion, dieselbe in Oberfläche und Server)", () => {
+  it("genau 18 am Geburtstag ja, einen Tag davor nein; ungültig, leer, Zukunft: nein (fail closed)", () => {
+    expect(ADULT_AGE).toBe(18);
+    expect(istVolljaehrig("2008-11-23", TODAY)).toBe(true);
+    expect(istVolljaehrig("2008-11-24", TODAY)).toBe(false);
+    for (const v of ["", "   ", undefined, null, "05.05.1995", "2026-12-01", "2001-02-29", "2099-01-01"]) expect(istVolljaehrig(v, TODAY), String(v)).toBe(false);
+  });
+});
+
+describe("Gäste-Wahl (validateGastProfil, GAST_PROFIL_FELD)", () => {
+  it("ab 18 Pflichtwahl: ohne Wahl und mit fremdem Wert Fehler nur an gastProfil; ja und nein sind in Ordnung", () => {
+    for (const v of ["", "vielleicht", "JA", "on"]) expect(validateGastProfil({ ...ok, gastProfil: v }, TODAY), v).toEqual({ gastProfil: GAST_PROFIL_FEHLER });
+    for (const v of ["ja", "nein"]) expect(validateGastProfil({ ...ok, gastProfil: v }, TODAY), v).toEqual({});
+    expect(Object.keys(validatePlayerAll({ ...ok, gastProfil: "" }, TODAY))).toEqual(["gastProfil"]);
+  });
+  it("unter 18 (aber mindestens 16): keine Wahl nötig, kein Fehler, ein gesendetes 'ja' wird ignoriert (Gäste-Sichtbarkeit bleibt aus)", () => {
+    const jung = { ...ok, birthDate: "2009-05-05" }; // 17
+    expect(istVolljaehrig(jung.birthDate, TODAY)).toBe(false);
+    for (const v of ["", "nein", "ja"]) {
+      expect(validatePlayerAll({ ...jung, gastProfil: v }, TODAY), v).toEqual({});
+      const r = parsePlayerOnboarding({ ...jung, gastProfil: v }, TODAY);
+      expect(r.ok && r.input.gastSichtbar, v).toBe(false);
+    }
+  });
+  it("ab 18: nur ausdrückliches 'ja' macht das Profil für Gäste sichtbar; 'nein' nicht; ein Fehler im Geburtsdatum meldet nur das Datum", () => {
+    const ja = parsePlayerOnboarding({ ...ok, gastProfil: "ja" }, TODAY);
+    const nein = parsePlayerOnboarding({ ...ok, gastProfil: "nein" }, TODAY);
+    expect(ja.ok && ja.input.gastSichtbar).toBe(true);
+    expect(nein.ok && nein.input.gastSichtbar).toBe(false);
+    expect(Object.keys(validatePlayerAll({ ...ok, birthDate: "2099-01-01", gastProfil: "" }, TODAY))).toEqual(["birthDate"]);
+  });
+  it("das Eingabeobjekt trägt nur die Wahl (gastSichtbar), kein Alter", () => {
+    const r = parsePlayerOnboarding(ok, TODAY);
+    expect(r.ok && Object.keys(r.input).sort()).toEqual(["birthDate", "city", "gastSichtbar", "name", "next", "position"]);
+    expect(GAST_PROFIL_FELD).toBe("gastProfil");
   });
 });

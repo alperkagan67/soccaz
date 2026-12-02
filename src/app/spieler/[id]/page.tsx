@@ -10,16 +10,19 @@ import { accentCss } from "@/lib/profile-options";
 import { formatDate, formatDateTime } from "@/lib/time";
 import { getPlayerProfile, playerSchedule, type ScheduleRow } from "@/server/profiles";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
+import { profilIndexierungAn } from "@/server/profil-sicht";
+import { GastProfilHinweis } from "./GastProfilHinweis";
 import { getCurrentUser } from "@/server/session";
 
-// AC-17 (Entscheid t2q 2026-11-24): Das Profil ist für Gäste nicht öffentlich (Weiterleitung zur Anmeldung) und nie indexierbar; der Name steht nur im Titel, wenn der Betrachter angemeldet ist (nie im Head für Gäste oder Suchmaschinen).
+// Entscheid t2q (Variante B, ersetzt AC-17 vom 2026-11-24 für gast-sichtbare Profile): Gäste sehen NUR Profile, die die Person für Gäste sichtbar gemacht hat; alle anderen leiten zur Anmeldung (kein Name im HTML, kein Orakel). Suchmaschinen: standardmäßig nie (noindex); `index` nur mit dem Schalter profile_index_enabled UND gast-sichtbarem Profil. Der Name steht im Titel für Angemeldete und für gast-sichtbare Profile; (alt: nie im Head für Gäste oder Suchmaschinen).
 export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): Promise<Metadata> {
   const { id } = await params;
   const viewer = await getCurrentUser();
-  const robots = { index: false, follow: false };
-  if (!viewer) return { title: "Spielerprofil", robots };
-  const p = await getPlayerProfile(id, { id: viewer.id, role: viewer.role });
-  return { title: p && !p.hidden ? p.user.name : "Spielerprofil", robots };
+  const nein = { index: false, follow: false };
+  const p = await getPlayerProfile(id, viewer ? { id: viewer.id, role: viewer.role } : null); // Gast: null, wenn nicht gast-sichtbar (kein Name im Head)
+  if (!p || p.hidden) return { title: "Spielerprofil", robots: nein };
+  const indexierbar = p.user.profileGuestVisible && p.user.profilePublic && (await profilIndexierungAn());
+  return { title: p.user.name, robots: indexierbar ? { index: true, follow: true } : nein };
 }
 
 function Chip({ children }: { children: React.ReactNode }) {
@@ -74,8 +77,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
   const sp = await searchParams;
   const page = Math.max(1, Number(typeof sp.seite === "string" ? sp.seite : 1) || 1);
   const viewer = await getCurrentUser();
-  if (!viewer) redirect(`/anmelden?next=${encodeURIComponent(`/spieler/${id}`)}`); // Gäste: Anmeldung mit Rücksprung, kein Name im ausgelieferten HTML
-  const p = await getPlayerProfile(id, { id: viewer.id, role: viewer.role });
+  const p = await getPlayerProfile(id, viewer ? { id: viewer.id, role: viewer.role } : null);
+  // Gäste: nur gast-sichtbare Profile; sonst (auch bei unbekannter Kennung) Anmeldung mit Rücksprung, kein Name im ausgelieferten HTML
+  if (!viewer && !p) redirect(`/anmelden?next=${encodeURIComponent(`/spieler/${id}`)}`);
   if (!p) notFound();
   if (p.hidden) {
     return (
@@ -87,7 +91,9 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
   }
   const { user, stats, gamer } = p;
   const accent = accentCss(gamer.accentColor);
-  const schedule = await playerSchedule(user.id, p.isSelf || viewer?.role === "admin", page);
+  const gast = !viewer;
+  // Gäste: nur gespielte öffentliche Spiele mit Ergebnis, ohne Ort, Tore, Karten und Spieler des Spiels, keine kommenden Spiele (Entscheid t2q F5); die Kürzung macht der Server (playerSchedule, 4. Argument)
+  const schedule = await playerSchedule(user.id, p.isSelf || viewer?.role === "admin", page, gast);
 
   return (
     <div className="space-y-6">
@@ -115,7 +121,8 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
               </p>
             )}
             <p className="text-sm text-muted">
-              {[user.city, user.position].filter(Boolean).join(" · ") || "Keine Angaben"} · dabei seit {formatDate(user.createdAt)}
+              {[user.city, user.position].filter(Boolean).join(" · ") || "Keine Angaben"}
+              {!gast && user.createdAt && ` · dabei seit ${formatDate(user.createdAt)}`}
             </p>
           </div>
         </div>
@@ -138,6 +145,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
         )}
         <FormChips form={p.form} />
         {p.isSelf && !user.profilePublic && <p className="text-sm text-accent-fg">Dein Profil ist privat – nur du siehst diese Seite.</p>}
+        {p.isSelf && user.profilePublic && <GastProfilHinweis entschieden={Boolean(user.profileGuestDecidedAt)} />}
         {p.isSelf && (
           <Link href="/app/einstellungen" className="btn btn-ghost !min-h-9 !px-3 text-sm">
             Profil bearbeiten
@@ -146,19 +154,28 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
       </header>
 
       <section aria-label="Statistik" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Spiele" value={stats.matches} />
-        <StatTile label="Siege" value={stats.wins} hint={`${stats.draws} Remis · ${stats.losses} Niederlagen`} />
-        <StatTile label="Tore" value={stats.goals} />
-        <StatTile label="Spieler des Spiels" value={stats.mvps} />
+        {/* Gäste sehen nur die Spielstärke (Elo), nicht die übrigen Zahlen: so steht es in der Wahl (Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams, Ergebnisse) */}
+        {!gast && (
+          <>
+            <StatTile label="Spiele" value={stats.matches} />
+            <StatTile label="Siege" value={stats.wins} hint={`${stats.draws} Remis · ${stats.losses} Niederlagen`} />
+            <StatTile label="Tore" value={stats.goals} />
+            <StatTile label="Spieler des Spiels" value={stats.mvps} />
+          </>
+        )}
         <StatTile label="Spielstärke (Elo)" value={stats.matches > 0 ? stats.elo : "–"} hint={p.cityRank ? `Platz ${p.cityRank}${user.city ? ` in ${user.city}` : ""}` : "Rang ab 5 Spielen"} />
-        <StatTile label="Gelbe Karten" value={stats.yellowCards} />
-        <StatTile label="Rote Karten" value={stats.redCards} />
-        <StatTile label="Siegesserie" value={stats.winStreak} />
-        <StatTile label="Siegquote" value={p.winRate === null ? "–" : `${p.winRate} %`} />
-        <StatTile label="Tore pro Spiel" value={p.goalsPerGame ?? "–"} />
+        {!gast && (
+          <>
+            <StatTile label="Gelbe Karten" value={stats.yellowCards} />
+            <StatTile label="Rote Karten" value={stats.redCards} />
+            <StatTile label="Siegesserie" value={stats.winStreak} />
+            <StatTile label="Siegquote" value={p.winRate === null ? "–" : `${p.winRate} %`} />
+            <StatTile label="Tore pro Spiel" value={p.goalsPerGame ?? "–"} />
+          </>
+        )}
       </section>
 
-      <Sparkline values={p.eloHistory} label="Elo-Verlauf" />
+      {!gast && <Sparkline values={p.eloHistory} label="Elo-Verlauf" />}
 
       {p.reliability !== undefined && (
         <section className="card text-sm" data-testid="reliability">
@@ -168,6 +185,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
         </section>
       )}
 
+      {!gast && (
       <section className="space-y-2" aria-label="Kommende Spiele">
         <h2 className="text-lg font-semibold">Kommende Spiele ({schedule.upcoming.length})</h2>
         {schedule.upcoming.length === 0 ? (
@@ -180,6 +198,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
           </ul>
         )}
       </section>
+      )}
 
       <section className="space-y-2" aria-label="Spielverlauf">
         <h2 className="text-lg font-semibold">Spielverlauf</h2>
@@ -249,7 +268,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
         )}
       </section>
 
-      <Comments targetType="player" targetId={user.id} path={`/spieler/${user.id}`} title="Kommentare" canWrite={!p.isSelf} />
+      {!gast && <Comments targetType="player" targetId={user.id} path={`/spieler/${user.id}`} title="Kommentare" canWrite={!p.isSelf} />}
     </div>
   );
 }

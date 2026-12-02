@@ -6,7 +6,7 @@ import { ledgerEntries, venueAccess, venues } from "@/db/schema-finance";
 import { gameInvites, matchHallRequests, matchVetoHalls } from "@/db/schema-matchmaking";
 import { assertMinLead, assertMinLeadHalle } from "@/server/min-lead";
 import { AENDERN_GELD, AENDERN_VERBOTEN, aenderePrivatspiel } from "@/server/privategame-aendern";
-import { createPrivateGame } from "@/server/privategame";
+import { altesPrivatspiel as createPrivateGame } from "./helpers-privat-alt";
 import { advanceVetos } from "@/server/veto";
 import { cleanup, grantVenueAccess, makeUser, answerHall } from "./helpers";
 
