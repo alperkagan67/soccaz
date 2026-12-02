@@ -62,10 +62,11 @@ const text = (w: Werte, k: string) => (w[k] ?? "").trim();
 const checked = (w: Werte, k: string) => ["on", "true", "1", "ja"].includes(text(w, k).toLowerCase());
 const lengthError = (label: string, min: number, max: number) => `${label}: bitte ${min} bis ${max} Zeichen angeben.`;
 
-function euroField(w: Werte, k: string, label: string, out: Record<string, string>): number | null {
+/** `beispiel`: ein passender Beispielbetrag je Feld (60 Minuten: 40,00; 90 Minuten: 55,00), damit der Hinweis nicht für beide Felder dasselbe Beispiel nennt (Backlog 385). */
+function euroField(w: Werte, k: string, label: string, beispiel: string, out: Record<string, string>): number | null {
   const cents = parseEuro(text(w, k));
   if (cents === null || cents < LIMITS.priceCents.min || cents > LIMITS.priceCents.max) {
-    out[k] = `${label}: bitte einen Betrag zwischen 1,00 und 1.000,00 Euro angeben (Beispiel 40,00).`;
+    out[k] = `${label}: bitte einen Betrag zwischen 1,00 und 1.000,00 Euro angeben (Beispiel ${beispiel}).`;
     return null;
   }
   return cents;
@@ -100,8 +101,8 @@ export function validateStep(step: OnboardingStepId, w: Werte): Fehler {
     else if (r.zeiten.length === 0) e.zeiten = "Bitte trage mindestens einen Öffnungstag ein. Ohne Öffnungszeiten können Spieler die Halle nicht zu festen Zeiten wählen.";
   }
   if (step === "preise") {
-    euroField(w, "price60", "Hallenmiete je Termin (60 Minuten)", e);
-    euroField(w, "price90", "Hallenmiete je Termin (90 Minuten)", e);
+    euroField(w, "price60", "Hallenmiete je Termin (60 Minuten)", "40,00", e);
+    euroField(w, "price90", "Hallenmiete je Termin (90 Minuten)", "55,00", e);
   }
   if (step === "abschluss" && !checked(w, "terms")) e.terms = "Bitte bestätige die Bedingungen, um die Anfrage zu senden.";
   return e;

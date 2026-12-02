@@ -14,10 +14,10 @@ export default async function InvitePage({ params }: PageProps<"/einladung/[toke
   if (user && !user.onboardedAt) redirect(`/willkommen?next=${encodeURIComponent(`/einladung/${token}`)}`);
 
   if (preview.status === "invalid") {
-    return <Notice title="Link ungültig" text="Diesen Einladungslink gibt es nicht. Bitte frag den Team-Admin nach einem neuen." />;
+    return <Notice title="Link ungültig" text="Diesen Einladungslink gibt es nicht. Bitte frag den Captain nach einem neuen." />;
   }
   if (preview.status === "expired") {
-    return <Notice title="Link abgelaufen" text={`Die Einladung für ${preview.team.teamName} ist abgelaufen. Bitte den Team-Admin um einen neuen Link.`} />;
+    return <Notice title="Link abgelaufen" text={`Die Einladung für ${preview.team.teamName} ist abgelaufen. Bitte den Captain um einen neuen Link.`} />;
   }
 
   const { team, members } = preview;

@@ -18,7 +18,7 @@ async function memberRole(tx: Tx | typeof db, teamId: string, userId: string) {
 }
 
 async function requireAdmin(tx: Tx, teamId: string, userId: string) {
-  if ((await memberRole(tx, teamId, userId)) !== "admin") throw new DomainError("Nur Team-Admins können das.");
+  if ((await memberRole(tx, teamId, userId)) !== "admin") throw new DomainError("Nur Captains können das.");
 }
 
 async function lockTeam(tx: Tx, teamId: string) {
@@ -92,7 +92,7 @@ export async function setMemberRole(userId: string, teamId: string, targetId: st
     await tx.update(teamMembers).set({ role }).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, targetId)));
     await audit(userId, "team.role", "team", teamId, { before: { userId: targetId, role: current }, after: { userId: targetId, role } }, tx);
     if (targetId !== userId) {
-      await notifyUsers([targetId], { type: "team.joined", title: role === "admin" ? "Du bist jetzt Team-Admin" : "Du bist kein Team-Admin mehr", body: `${await userName(tx, userId)} hat deine Rolle im Team geändert.`, url: `/teams` }, tx, userId);
+      await notifyUsers([targetId], { type: "team.joined", title: role === "admin" ? "Du bist jetzt Captain" : "Du bist kein Captain mehr", body: `${await userName(tx, userId)} hat deine Rolle im Team geändert.`, url: `/teams` }, tx, userId);
     }
   });
 }
@@ -108,7 +108,7 @@ export async function removeMember(userId: string, teamId: string, targetId: str
     if (await inUpcomingLobby(tx, teamId, targetId)) throw new DomainError("Der Spieler steht in einer kommenden Lobby. Entferne ihn dort zuerst.");
     await tx.delete(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, targetId)));
     await audit(userId, "team.remove_member", "team", teamId, { before: { userId: targetId } }, tx);
-    await notifyUsers([targetId], { type: "system", title: "Aus dem Team entfernt", body: "Ein Team-Admin hat dich aus dem Team entfernt.", url: "/app" }, tx, userId);
+    await notifyUsers([targetId], { type: "system", title: "Aus dem Team entfernt", body: "Ein Captain hat dich aus dem Team entfernt.", url: "/app" }, tx, userId);
   });
 }
 

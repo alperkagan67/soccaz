@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { clickReady } from "./flows";
 import { closeContexts, closeTestDb, devLogin, run } from "./helpers";
 import { query } from "./helpers-db";
 
@@ -160,23 +161,25 @@ test("Rücksprungziel: ?next= wird nach dem Einrichten benutzt, ein fremdes Ziel
   await other.page.waitForURL(/\/app/, { timeout: 90_000 });
 });
 
-test("Unter 16: das Konto wird gelöscht, Weiterleitung nach /unter-16, das Geburtsdatum bleibt nirgends stehen", async ({ browser }) => {
+test("Unter 16: Weiter bleibt im Schritt Alter mit klarem Text (kein Konto wird gelöscht, nichts gespeichert); die Ablehnung am Server deckt die Integration player-onboarding-action", async ({ browser }) => {
   const { page, email } = await freshUser(browser, "wk5");
-  const DRAFT = await draftKey(email); // vor dem Löschen des Kontos bestimmen
+  const DRAFT = await draftKey(email);
   await expect(weiter(page)).toBeEnabled({ timeout: 60_000 });
   await form(page).getByLabel(/^Stadt/).selectOption("Essen");
-  await weiter(page).click();
+  await clickReady(weiter(page));
   await form(page).getByLabel(/^Position/).selectOption("Flexibel");
-  await weiter(page).click();
+  await clickReady(weiter(page));
+  await schritt(page, 3);
   const year = new Date().getUTCFullYear() - 10;
   await form(page).getByLabel(/^Geburtsdatum/).fill(`${year}-06-01`);
-  await weiter(page).click();
-  await weiter(page).click();
-  await form(page).getByRole("checkbox").check();
-  await page.getByTestId("assistent-abschluss").click();
-  await page.waitForURL(/\/unter-16/, { timeout: 90_000 });
-  expect(await userRow(email)).toBeUndefined();
-  expect(await page.evaluate((k) => window.sessionStorage.getItem(k), DRAFT)).toBeNull();
+  await expect(page.getByTestId("unter-16-hinweis")).toBeVisible(); // Hinweis VOR dem Weiter
+  await clickReady(weiter(page));
+  await schritt(page, 3); // geblockt: kein Sprung in die nächsten Schritte
+  await expect(page.getByTestId("error-birthDate")).toContainText("Socaz ist ab 16");
+  await expect(form(page).getByLabel("Jahr", { exact: true })).toBeFocused();
+  expect(await userRow(email)).toBeDefined(); // das Konto besteht weiter
+  expect(await page.evaluate((k) => window.sessionStorage.getItem(k), DRAFT) ?? "").not.toContain(String(year));
+  expect(page.url()).not.toContain("unter-16");
 });
 
 test("Gast: /willkommen leitet zur Anmeldung weiter", async ({ browser }) => {
@@ -204,4 +207,88 @@ test("Backlog 224: vor der Hydration ist der Ablauf gesperrt, ein Klick oder Ent
   expect(page.url()).toBe(urlBefore); // kein GET mit Query
   expect(page.url()).not.toContain("?name=");
   expect(page.url()).not.toContain("birthDate");
+});
+
+// Backlog 347: Geburtsdatum in drei Feldern (Tag, Monat, Jahr). Der Test-Helfer onboard() füllt weiter per getByLabel("Geburtsdatum").fill(ISO): das trifft genau das Tag-Feld, das verteilt.
+test("Geburtsdatum in drei Feldern: ein Locator trifft genau ein Feld, Tippen von 05051995 und Einfügen verteilen, Fehlerfokus, Unter-16-Hinweis vor dem Absenden, axe", async ({ browser }) => {
+  test.setTimeout(240_000);
+  const { page } = await freshUser(browser, "wk7", VIEWPORTS.handy);
+  await expect(weiter(page)).toBeEnabled({ timeout: 60_000 });
+  await form(page).getByLabel(/^Stadt/).selectOption("Essen");
+  await clickReady(weiter(page));
+  await form(page).getByLabel(/^Position/).selectOption("Flexibel");
+  await clickReady(weiter(page));
+  await schritt(page, 3);
+
+  // genau ein Feld trägt "Geburtsdatum" im Namen (Text und Regex), der Rest heißt Tag, Monat, Jahr
+  await expect(form(page).getByLabel("Geburtsdatum")).toHaveCount(1);
+  const tag = form(page).getByLabel("Geburtsdatum, Tag");
+  const monat = form(page).getByLabel("Monat", { exact: true });
+  const jahr = form(page).getByLabel("Jahr", { exact: true });
+  await expect(monat).toHaveCount(1);
+  await expect(jahr).toHaveCount(1);
+  await expect(page.getByText("Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990.")).toBeVisible();
+
+  // Leer weiter: Klartext am Feld, Fokus auf das erste fehlerhafte Feld
+  await clickReady(weiter(page));
+  await expect(page.getByTestId("error-birthDate")).toContainText("Bitte gib dein Geburtsdatum an.");
+  await expect(tag).toBeFocused();
+
+  // Teil falsch: Monat 13, der Fokus geht auf den Monat
+  await tag.fill("05");
+  await monat.fill("13");
+  await jahr.fill("1995");
+  await clickReady(weiter(page));
+  await expect(page.getByTestId("error-birthDate")).toContainText("Monat liegt zwischen 1 und 12");
+  await expect(monat).toBeFocused();
+
+  // Ganzes Datum per Tastatur in das Tag-Feld tippen: Sprung zum nächsten Feld bei vollständiger Eingabe
+  await tag.fill("");
+  await monat.fill("");
+  await jahr.fill("");
+  await tag.focus();
+  await page.keyboard.type("05051995");
+  await expect(tag).toHaveValue("05");
+  await expect(monat).toHaveValue("05");
+  await expect(jahr).toHaveValue("1995");
+  await expect(page.getByTestId("datum-in-worten")).toHaveText("Geboren am 5. Mai 1995");
+  await expect(page.getByTestId("unter-16-hinweis")).toHaveCount(0);
+
+  // Einfügen eines ganzen Datums in das Monat-Feld verteilt ebenfalls
+  await jahr.fill("");
+  await monat.evaluate((el) => {
+    const dt = new DataTransfer();
+    dt.setData("text", "15.03.1990");
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+  });
+  await expect(tag).toHaveValue("15");
+  await expect(monat).toHaveValue("03");
+  await expect(jahr).toHaveValue("1990");
+
+  // Ein Datum, das unter 16 ergibt: Hinweis VOR dem Absenden (kein Alter, nur der Grund)
+  const jung = new Date().getUTCFullYear() - 5;
+  await tag.fill(`${jung}-06-01`);
+  await expect(page.getByTestId("unter-16-hinweis")).toContainText("Socaz ist ab 16");
+  expect(await axeViolations(page), "Schritt 3 mit Hinweis").toEqual([]);
+
+  // Handy (390 px): der Hinweis liegt im sichtbaren Bereich und wird nicht von der festen unteren Navigation verdeckt
+  const hinweis = page.getByTestId("unter-16-hinweis");
+  await expect(hinweis).toBeInViewport({ ratio: 1 });
+  const nichtVerdeckt = await hinweis.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const oben = document.elementFromPoint(r.left + r.width / 2, r.bottom - 2);
+    return oben === el || el.contains(oben);
+  });
+  expect(nichtVerdeckt).toBe(true);
+  // Attribute für Zifferntastatur und Autofill sind im echten DOM gesetzt
+  expect(await tag.getAttribute("inputmode")).toBe("numeric");
+  expect([await tag.getAttribute("autocomplete"), await monat.getAttribute("autocomplete"), await jahr.getAttribute("autocomplete")]).toEqual(["bday-day", "bday-month", "bday-year"]);
+  // Fehler: das fehlerhafte Feld hat einen kräftigen Rand (2 px), und die Fehlermeldung liegt ebenfalls nicht unter der Navigation
+  await clickReady(weiter(page));
+  const fehlerText = page.getByTestId("error-birthDate");
+  await expect(fehlerText).toBeInViewport({ ratio: 1 });
+  expect(await jahr.evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("2px");
+  // Fremde Zeichen werden nicht verteilt und nicht ausgewertet: nur Ziffern bleiben im Feld
+  await tag.fill("1<b>2");
+  await expect(tag).toHaveValue("12");
 });

@@ -258,3 +258,46 @@ Nicht Rechtstext, aber mit denselben Wörtern (Hilfe, Abschnitt „Geld und Guth
 - „Letzte Bestätigung der Captains“ heißt jetzt „Preis bestätigen und Zahlung zusagen“, der Knopf „Ja, mein Team ist komplett: Preis bestätigen und zahlungspflichtig zusagen“ mit dem Satz „Danach wird dein Anteil abgebucht.“ (vorsichtige Fassung bis zur Rechtsprüfung, Button-Lösung § 312j BGB).
 - Lobby-Hinweis: „Das Spiel ist angesetzt und die Halle wird gebucht, sobald in beiden Teams mindestens 4 bereit sind.“; Meine Spiele: „Spiel ist angesetzt, Halle wird gebucht“ (vorsichtiger als „Findet statt“, solange die Hallenzusage noch scheitern kann; „steht fest“ nur für den Preis).
 - Benachrichtigung `match.confirmed` (Typ-ID unverändert): „Spiel ist angesetzt, Halle wird gebucht“ mit dem Hinweis, dass wir rechtzeitig vor dem Anstoß automatisch absagen und nichts berechnet wird (keine Stundenzahl: im Code gilt `FIX_DEADLINE_HOURS = 48`, bei kurzem Vorlauf 1 Stunde); Hilfe-Text angepasst. „bestätigt“ bleibt nur für „Ergebnis bestätigt“ und den Captain-Knopf „Preis bestätigen“.
+
+## 7. Kurzsätze für den Erstkontakt (Vorschläge, ENTWURF)
+
+Anlass: Die Erstnutzer-Tests (Backlog 359, 380) und eine Notiz von w4 melden, dass die Begriffe **Lobby, Captain, Team-Admin, Bannen** (und „Pool“) am Erstkontakt unerklärt sind. Dieser Abschnitt schlägt je Begriff einen **Kurzsatz** und **Textvorschläge je Stelle** vor. Es wird nichts im Code geändert; Wortwahl-Entscheide (Wort „Bannen“ ersetzen, „Team-Admin“ überall zu „Captain“) trifft der Orchestrator. Stand der Fundstellen: `origin/main` (13ec7ce2).
+
+Regeln für die Sätze: ein Satz, Nutzersprache, keine Fachwörter im Erklärsatz, Du-Anrede, höchstens etwa 20 Wörter; erklärt wird **einmal am Ort der ersten Begegnung**, nicht auf jeder Seite.
+
+### 7.1 Lobby
+**Kurzsatz:** „Die Lobby ist die Seite eures Spiels: Hier klärt ihr Uhrzeit und Halle und meldet euch bereit.“
+| Stelle | Heute | Vorschlag |
+|---|---|---|
+| Startseite, Schritte (`how.s2.text`, `src/lib/i18n.ts:90`) | „Mach mit deinem Team eine Lobby auf. Ein anderes Team tritt an, die Captains einigen sich auf die Uhrzeit.“ | „Suche mit deinem Team ein Spiel. Sagt ein Gegner zu, entsteht eure Lobby: die Seite für Uhrzeit, Halle und Bereitmelden.“ (nach dem Entscheid „Spiel suchen“, Backlog 344) |
+| Meine Spiele `/app` (Karte eines Spiels) | Name der Gegner, Status | Unter der ersten Karte einmal: „Tippe auf das Spiel, um zur Lobby zu kommen: dort klärt ihr Uhrzeit und Halle.“ |
+| Lobby-Kopf (`src/app/lobby/[id]/page.tsx:238`) | „Spiel #n · Lobby“ | „Spiel #n · Eure Lobby“ und darunter, einklappbar („Was ist das?“): der Kurzsatz |
+
+### 7.2 Captain und Team-Admin
+**Kurzsatz Captain:** „Der Captain verwaltet das Team: Er wählt Uhrzeit und Halle und bestätigt für alle.“
+**Entscheid-Vorschlag:** In der Oberfläche steht überall „Captain“; „Team-Admin“ bleibt intern (Abschnitt 2.2 und Entscheid 5). Heute weicht die Oberfläche davon ab:
+| Stelle | Heute | Vorschlag |
+|---|---|---|
+| `/app`, Teamliste (`src/app/app/page.tsx:146`) | Rolle „Team-Admin“ / „Spieler“ | „Captain“ / „Spieler“ |
+| `/app` ohne Team (`src/app/app/page.tsx:136`, `TurnierDashboard.tsx:63`) | „… einen Einladungslink, den dir ein Team-Admin schickt.“ | „… den dir dein Captain schickt.“ (der Captain ist, wer das Team gegründet hat) |
+| `TurnierDashboard.tsx:73` | Rolle „Team-Admin“ | „Captain“ |
+| Spiel suchen (`src/app/app/suche/neu/page.tsx:25`) | „… ein Team, bei dem du Team-Admin bist.“ | „… ein Team, bei dem du Captain bist.“ |
+| Einladung ungültig (`src/app/einladung/[token]/page.tsx:17`) | „Bitte frag den Team-Admin nach einem neuen.“ | „Bitte frag den Captain deines Teams nach einem neuen.“ |
+| Erste Nennung in der Lobby (Captain-Leiste, `LobbyCaptainBar.tsx`) | „Captain“ ohne Erklärung | einmal Kurzsatz unter der Überschrift, danach nur „Captain“ |
+Ausnahme: Plattform-Verwaltung (`admin/ligen`) und Rechtstexte bleiben, wie in 5a vermerkt.
+
+### 7.3 Bannen
+**Kurzsatz:** „Bannen heißt: eine Halle aus der Auswahl streichen. Abwechselnd streicht jedes Team eine, die letzte wird gespielt.“
+| Stelle | Heute | Vorschlag |
+|---|---|---|
+| Überschrift (`VetoPanel.tsx:34`) | „Hallen-Veto“ | „Hallenwahl“ (das Wort „Veto“ erklärt sich ohne Counter-Strike nicht) |
+| Einleitung (`VetoPanel.tsx:39`) | „… Abwechselnd bannt jedes Team Hallen, die es nicht spielen will. Die letzte Halle wird gespielt. Noch {n} Hallen im Rennen.“ | Der Kurzsatz, dann „Noch {n} Hallen im Rennen.“ |
+| Knopf und Rückfrage (`VetoPanel.tsx:73`) | „Bannen“ / „{Halle} bannen?“ | **Wortvorschlag:** „Halle streichen“ / „{Halle} streichen?“; Alternative: „Bannen“ behalten und den Kurzsatz direkt über der Liste zeigen |
+| Anzeige einer gestrichenen Halle (`VetoPanel.tsx:72`) | „Bann 1 · {Team}“ | „Gestrichen (1.) von {Team}“ |
+| Mitteilungen (`src/server/veto.ts`) | „Bannt Hallen, die ihr nicht spielen wollt.“ | im Zug von Backlog 342 auf Du; Wortwahl an den Entscheid zum Knopf anpassen |
+
+### 7.4 Pool (nur Hinweis)
+„In den Pool“ (`LobbyClient.tsx:265`, Captain-Aktion) meint: den Spieler wieder aus dem Team nehmen, er bleibt aber in der Lobby. **Kurzsatz:** „Im Wartebereich stehen Spieler, die in der Lobby sind, aber noch keinem Team zugeteilt wurden.“ **Vorschlag:** Knopf „In den Wartebereich“ (derselbe Begriff wie die Überschrift der Liste, falls diese so heißt; vor dem Ändern prüfen).
+
+### 7.5 Wo die Sätze hinkommen (Reihenfolge)
+Die Textänderungen gehören zum Paket T3 (Lobby: Zustände und Texte) und T4 (Startseite, Meine Spiele) in `docs/ux/umbau-reihenfolge.md`; die Wortentscheide („Halle streichen“, „Team-Admin“ nicht mehr sichtbar) vorher beim Orchestrator. Ein Unit-Test über den sichtbaren Text kann „Team-Admin“ in `src/app` und `src/components` künftig als Fehler melden (Ausnahme: Admin-Bereich).

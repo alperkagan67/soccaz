@@ -3,7 +3,8 @@ import Image from "next/image";
 import Link from "next/link";
 import { ImageUpload } from "@/components/ImageUpload";
 import { getPrefs } from "@/server/notifications";
-import { cardPaymentsEnabled } from "@/server/settings";
+import { cardPaymentsEnabled, paymentsEnabled } from "@/server/settings";
+import { KARTE_ZAHLUNGEN_AUS } from "@/server/payments/card-gate";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { getStoredCardDisplay } from "@/server/payments/card-status";
 import { fakeCardAllowed } from "@/server/payments/mode";
@@ -25,6 +26,8 @@ export default async function SettingsPage() {
   const cardOn = await cardPaymentsEnabled();
   const storedCard = cardOn ? await getStoredCardDisplay(user.id) : null;
   const openAuthorizations = cardOn ? await listOpenAuthorizations(user.id) : []; // nur Spiel und Fensterende, nie ein Secret
+  // Backlog 257: eine NEUE Karte gibt es nur bei Zahlungen AN. Bei Zahlungen AUS kein Knopf (er endete in einer Sperrmeldung), stattdessen ein erklärender Satz; Karte und offene Freigaben bleiben sichtbar.
+  const mayChange = cardOn && (await paymentsEnabled());
 
   return (
     <div className="space-y-6">
@@ -56,8 +59,14 @@ export default async function SettingsPage() {
           <p className="text-sm text-muted" data-testid="account-card-current">
             {storedCard ? <>Gespeicherte Karte: <strong>{storedCard.brand ? `${storedCard.brand} ` : ""}•••• {storedCard.last4}</strong></> : "Keine Karte gespeichert."}
           </p>
-          <p className="text-sm text-muted">Mit „Karte ändern“ ersetzt du die gespeicherte Karte. Die alte wird gelöscht. Es wird nichts abgebucht.</p>
-          <CardChange mandateText={MANDATE_TEXT} fake={fakeCardAllowed()} />
+          {mayChange ? (
+            <>
+              <p className="text-sm text-muted">Mit „Karte ändern“ ersetzt du die gespeicherte Karte. Die alte wird gelöscht. Es wird nichts abgebucht.</p>
+              <CardChange mandateText={MANDATE_TEXT} fake={fakeCardAllowed()} />
+            </>
+          ) : (
+            <p className="text-sm" data-testid="account-card-pausiert">{KARTE_ZAHLUNGEN_AUS}</p>
+          )}
           {openAuthorizations.length > 0 && (
             <div className="space-y-1" data-testid="open-authorizations">
               <h3 className="text-sm font-semibold">Offene Freigaben</h3>

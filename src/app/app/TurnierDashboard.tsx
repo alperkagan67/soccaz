@@ -60,7 +60,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
           <LinkButton href="/app/teams/neu" size="sm">Team gründen</LinkButton>
         </div>
         {teams.length === 0 ? (
-          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir ein Team-Admin schickt.</p>
+          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>
         ) : (
           <ul className="space-y-2">
             {teams.map((t) => (
@@ -70,7 +70,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
                     <span className="font-semibold"><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</span>
                     <span className="block text-sm text-muted">{t.city}</span>
                   </span>
-                  <span className="text-sm text-muted">{t.role === "player" ? "Spieler" : "Team-Admin"}</span>
+                  <span className="text-sm text-muted">{t.role === "player" ? "Spieler" : "Captain"}</span>
                 </Link>
               </li>
             ))}

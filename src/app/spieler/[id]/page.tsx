@@ -164,7 +164,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
         <section className="card text-sm" data-testid="reliability">
           <span className="font-semibold">Zuverlässigkeit: </span>
           {p.reliability === null ? "noch zu wenige Spiele" : `${p.reliability} %`}
-          <span className="block text-xs text-muted">Nur für dich, Team-Admins und die Plattform sichtbar.</span>
+          <span className="block text-xs text-muted">Nur für dich, Captains und die Plattform sichtbar.</span>
         </section>
       )}
 
@@ -241,7 +241,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
               <li key={t.id}>
                 <Link href={`/teams/${t.slug}`} className="card flex items-center justify-between hover:border-accent/50">
                   <span className="font-semibold">{t.name}</span>
-                  {t.role === "admin" && <span className="text-xs text-muted">Team-Admin</span>}
+                  {t.role === "admin" && <span className="text-xs text-muted">Captain</span>}
                 </Link>
               </li>
             ))}
