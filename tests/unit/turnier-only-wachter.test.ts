@@ -117,6 +117,7 @@ const OFFEN: Record<string, string> = {
   "src/server/locale-actions.ts": "Sprachumschalter",
   "src/server/team-admin-actions.ts": "Teams (bleiben offen: Turnier-Anmeldung braucht sie)",
   "src/server/tournament-actions.ts": "Turniere (das Angebot der Betriebsart)",
+  "src/server/turnier-assistent-actions.ts": "Turniere: Abschluss des Assistenten, ruft createTournamentAction",
   "src/server/tournament-confirm-actions.ts": "Turnier-Zusage der Halle (Turnier-Weg), Berechtigung im Dienst",
   "src/server/venue-calendar-actions.ts": "Öffnungs- und Sperrzeiten der Halle (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
 };
