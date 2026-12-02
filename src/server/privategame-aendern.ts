@@ -2,7 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
-import { gameInvites, matchHallRequests } from "@/db/schema-matchmaking";
+import { gameInvites, matchHallRequests, matchVetoHalls } from "@/db/schema-matchmaking";
 import { audit } from "./audit";
 import { geldGebunden } from "./geld-gebunden";
 import { assertMinLead, assertMinLeadHalle } from "./min-lead";
@@ -49,6 +49,7 @@ export async function aenderePrivatspiel(userId: string, matchId: string, change
     if (gleich) return { changed: false };
 
     await tx.delete(matchHallRequests).where(eq(matchHallRequests.matchId, m.id));
+    await tx.delete(matchVetoHalls).where(eq(matchVetoHalls.matchId, m.id)); // sonst bliebe die zugesagte alte Halle im Spiel und finishVeto könnte sie statt der neuen wählen
     await tx.update(matchParticipants).set({ readyAt: null }).where(eq(matchParticipants.matchId, m.id));
     await tx
       .update(matches)

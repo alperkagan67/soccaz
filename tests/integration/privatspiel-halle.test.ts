@@ -3,7 +3,7 @@ import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { matchParticipants, matches, notifications, paymentCharges, teamMembers } from "@/db/schema";
 import { ledgerEntries, venueAccess, venues } from "@/db/schema-finance";
-import { gameInvites, matchHallRequests } from "@/db/schema-matchmaking";
+import { gameInvites, matchHallRequests, matchVetoHalls } from "@/db/schema-matchmaking";
 import { assertMinLead, assertMinLeadHalle } from "@/server/min-lead";
 import { AENDERN_GELD, AENDERN_VERBOTEN, aenderePrivatspiel } from "@/server/privategame-aendern";
 import { createPrivateGame } from "@/server/privategame";
@@ -184,6 +184,33 @@ describe("Vertrag 011 AC-16: Neuwahl durch den Veranstalter", () => {
     const frei = await halle(false);
     await aenderePrivatspiel(org.id, id, { venueId: frei.v.id });
     expect(await zeile(id)).toMatchObject({ venueId: frei.v.id, venueText: frei.v.name, schedulingOpen: false });
+  });
+
+  it("Zusage A, Wechsel auf B, Zusage B: B steht im Spiel (die alte Zusage verfällt); Wechsel auf Freitext leert die Auswahl", async () => {
+    const org = await makeUser("a16o");
+    const a = await halle(true);
+    const b = await halle(true);
+    const { match } = await anlegen(org.id, a.v.id, 300);
+    await answerHall(a.manager.id, match.id, a.v.id, true);
+    expect(await zeile(match.id)).toMatchObject({ vetoStatus: "done", venueId: a.v.id });
+    await aenderePrivatspiel(org.id, match.id, { venueId: b.v.id });
+    expect(await db.select().from(matchVetoHalls).where(eq(matchVetoHalls.matchId, match.id))).toHaveLength(0);
+    await answerHall(b.manager.id, match.id, b.v.id, true);
+    expect(await zeile(match.id)).toMatchObject({ vetoStatus: "done", venueId: b.v.id, venueText: b.v.name });
+    expect((await db.select().from(matchVetoHalls).where(eq(matchVetoHalls.matchId, match.id))).map((r) => r.venueId)).toEqual([b.v.id]);
+    await aenderePrivatspiel(org.id, match.id, { venueText: "Meine eigene Halle" });
+    expect(await db.select().from(matchVetoHalls).where(eq(matchVetoHalls.matchId, match.id))).toHaveLength(0);
+  });
+
+  it("gebundenes Geld: auch Platz mit charge_pending und eine Erstattungszeile sperren die Änderung (isChargeBound)", async () => {
+    const org = await makeUser("a16o");
+    const b = await halle(true);
+    const { match } = await anlegen(org.id, null, 300, "Freie Halle");
+    await db.update(matchParticipants).set({ cardStatus: "charge_pending" }).where(eq(matchParticipants.matchId, match.id));
+    await expect(aenderePrivatspiel(org.id, match.id, { venueId: b.v.id })).rejects.toThrow(AENDERN_GELD);
+    await db.update(matchParticipants).set({ cardStatus: "none" }).where(eq(matchParticipants.matchId, match.id));
+    await db.update(matches).set({ finalShareCents: 0 }).where(eq(matches.id, match.id)); // kostenlos fixiert: bewusst konservativ gebunden
+    await expect(aenderePrivatspiel(org.id, match.id, { venueId: b.v.id })).rejects.toThrow(AENDERN_GELD);
   });
 
   it("Änderung ohne Geld: Bereit und Bestätigungen werden zurückgesetzt (auch ohne vorherige Absage)", async () => {
