@@ -28,7 +28,9 @@ test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
 
-const berlinIn = (minuten: number) => new Date(Date.now() + minuten * 60_000).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16).replace(" ", "T");
+// Das Feld hat step=900 (Viertelstunden ab min): ein Wert dazwischen blockiert das Absenden im Browser (Meldung 'Please enter a valid value'). Darum auf die nächste Viertelstunde AUFRUNDEN;
+// Berlin liegt immer auf vollen Viertelstunden gegenüber UTC, die Rechnung ist von Zeitzone und Tageszeit unabhängig. 90 Minuten Vorlauf werden so 90 bis 105 Minuten (unter 2 Stunden).
+const berlinIn = (minuten: number) => new Date(Math.ceil((Date.now() + minuten * 60_000) / 900_000) * 900_000).toLocaleString("sv-SE", { timeZone: "Europe/Berlin" }).slice(0, 16).replace(" ", "T");
 
 test("Halle mit Zugang: Hinweis, unter 2 Stunden eine klare Meldung, mit genug Vorlauf entsteht das Spiel mit Anfrage an die Halle (390 Pixel)", async ({ browser }) => {
   const org = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
