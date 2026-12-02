@@ -243,7 +243,7 @@ body[data-look-an] {
 /* Kopf am Desktop: das Spielfeld ragt über die Kartenkante hinaus und steht leicht schräg, der Text bleibt links */
 @media (min-width: 900px) {
   .lk-hero { display: block; }
-  .lk-hero-spalte { position: relative; z-index: 1; max-width: 58%; }
+  .lk-hero-spalte { position: relative; z-index: 1; max-width: 54%; }
   .lk-spielfeld { display: block; position: absolute; right: -3.5rem; top: 50%; width: 21rem; max-width: none; transform: translateY(-50%) rotate(-8deg); }
 }
 .lk-textlinks { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 0.5rem; }
