@@ -23,8 +23,6 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
   const [players, entries, money, failedRefunds] = await Promise.all([playerFinance(id), matchEntries(id), matchMoneyOf([id]), listFailedRefundsOfMatch(id)]);
   const cancelState = await getCancelState(id);
   const offen = header.status === "lobby" || header.status === "confirmed";
-  const refundCount = players.filter((p) => p.cardRefundableCents > 0).length;
-  const refundCents = players.reduce((s, p) => s + Math.max(p.cardRefundableCents, 0), 0);
   const { revenueCents: revenue, costCents: cost } = money.get(id)!; // dieselbe Rechenstelle wie die Spieleliste (Kartenmodell: Einnahmen aus den Hauptbuch-Konten, nicht aus den Spieler-Beträgen)
 
   return (
@@ -90,7 +88,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
           ) : (
             <>
               <p className="text-sm text-muted">Nur Admin 1. Alle Abbuchungen dieses Spiels gehen auf die Karten zurück, die Stripe-Gebühr bleibt bei Soccaz. Ein Captain kann nach der ersten Abbuchung nicht mehr absagen.</p>
-              <CancelWithRefund count={refundCount} amountText={formatEuro(refundCents)} cancelAction={cancelWithRefundAction.bind(null, id)} />
+              <CancelWithRefund amounts={players.map((p) => p.cardRefundableCents).filter((c) => c > 0)} cancelAction={cancelWithRefundAction.bind(null, id)} />
             </>
           )}
         </section>

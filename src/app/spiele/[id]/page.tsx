@@ -22,6 +22,7 @@ import { spielGesperrt } from "@/server/turnier-only";
 import { PersonName } from "@/components/PersonName";
 import { autorLabel, personRef } from "@/lib/lobby-namen";
 import { getCurrentUser } from "@/server/session";
+import { canUser } from "@/lib/roles";
 import { getViewerSicht } from "@/server/viewer-sicht";
 import { ScoreDialog } from "@/app/lobby/[id]/uebersicht/ScoreDialog";
 import { MatchPhotos } from "./MatchPhotos";
@@ -108,6 +109,11 @@ export default async function MatchPage({ params }: PageProps<"/spiele/[id]">) {
         {user && match.kind !== "tournament" && (
           <p className="text-center text-xs">
             <Link href={`/lobby/${match.id}`} className="text-muted underline">Zur Lobby</Link>
+          </p>
+        )}
+        {canUser(user, "finance") && (match.status === "lobby" || match.status === "confirmed") && (
+          <p className="text-center text-xs">
+            <Link href={`/admin/finanzen/spiel/${match.id}`} className="text-muted underline" data-testid="finanzen-absage-link">Finanzen und Absage mit Erstattung</Link>
           </p>
         )}
       </header>

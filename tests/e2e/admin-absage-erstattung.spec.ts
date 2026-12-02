@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { setupLobby } from "./flows";
+import { clickReady, setupLobby } from "./flows";
 import { closeContexts, closeTestDb, devLogin, run } from "./helpers";
 import { query, seedCharged, seedOwner, seedUserRole, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
@@ -21,11 +21,17 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   test.setTimeout(300_000);
   await setPlatformSetting("payments_enabled", true);
   await setPlatformSetting("card_payments_enabled", true);
-  const { matchId } = await setupLobby(browser, "ab");
+  const { matchId, a: captain } = await setupLobby(browser, "ab");
   await query("update matches set price_cents = 2000, cost_cents = 2000 where id = $1", [matchId]);
   const spieler = [await userIdByEmail(`aba-${run}@test.local`), await userIdByEmail(`abb-${run}@test.local`)];
   expect(await seedCharged(matchId, spieler, 1000)).toBe(2);
   const url = `/admin/finanzen/spiel/${matchId}`;
+
+  // Captain: nach der Abbuchung kein Absage-Formular, nur der Hinweis ohne Link (Absage geht nur noch über Admin 1)
+  await captain.goto(`/lobby/${matchId}`);
+  await expect(captain.getByTestId("absage-nach-abbuchung")).toBeVisible();
+  await expect(captain.getByTestId("absage-erstatten-link")).toHaveCount(0);
+  await expect(captain.getByRole("button", { name: "Spiel absagen" })).toHaveCount(0);
 
   // Admin 2 (Rolle admin, nicht Owner): kein Zugang zum Finanzbereich dieses Spiels
   await seedOwner("abadm");
@@ -37,8 +43,20 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
 
   // Admin 1
   const adm = await (await browser.newContext()).newPage();
-  await devLogin(adm, `abadm-${run}@test.local`, "Admin abadm", url);
+  // Weg wie ein Admin ihn findet: Admin, Spiele (Zahlungsstatus je Zeile), Link Finanzen und Absage mit Erstattung
+  await devLogin(adm, `abadm-${run}@test.local`, "Admin abadm", "/admin/spiele");
+  await adm.getByLabel("Team").fill(`AB-Heim ${run}`);
+  await clickReady(adm.getByRole("button", { name: "Filtern" }));
+  const zeile = adm.locator("li", { hasText: `AB-Heim ${run}` }).first();
+  await expect(zeile.getByTestId("zahlungsstatus")).toContainText("Bezahlt: 2 Plätze, zusammen 20,00");
+  await clickReady(zeile.getByTestId("finanzen-link"));
+  await expect(adm).toHaveURL(new RegExp(`/admin/finanzen/spiel/${matchId}$`));
   await expect(adm.getByTestId("cancel-with-refund")).toBeVisible();
+  // auch in der Lobby führt für Admin 1 ein Link zur Absage mit Erstattung
+  const lobby = await adm.context().newPage();
+  await lobby.goto(`/lobby/${matchId}`);
+  await expect(lobby.getByTestId("absage-erstatten-link")).toBeVisible();
+  await lobby.close();
   // ungültige ID: Seite nicht gefunden statt Datenbankfehler (Next liefert hier Status 200 mit dem Inhalt der Fehlerseite)
   const seite = await adm.context().newPage();
   await seite.goto("/admin/finanzen/spiel/keine-gueltige-id");
@@ -48,9 +66,12 @@ test("Admin 1 sagt ein abgebuchtes Spiel ab: Grund Pflicht, Dialog nennt die Fol
   const dlg = adm.getByRole("dialog", { name: "Spiel absagen und erstatten?" });
   await expect(dlg).toBeVisible();
   await expect(dlg).toContainText("2 Zahlungen");
-  await expect(dlg).toContainText("20,00");
+  await expect(dlg).toContainText("10,00 € + 10,00 €");
+  await expect(dlg).toContainText("zusammen 20,00");
+  await expect(dlg).toContainText("automatisch");
+  await expect(dlg).toContainText("endgültig");
   // ohne Grund ist die Bestätigung gesperrt
-  const bestaetigen = dlg.getByRole("button", { name: "Spiel absagen und erstatten" });
+  const bestaetigen = dlg.getByRole("button", { name: "Spiel endgültig absagen und erstatten" });
   await expect(bestaetigen).toBeDisabled();
   await dlg.getByLabel("Grund der Absage").fill("Halle gesperrt");
   await expect(bestaetigen).toBeEnabled();

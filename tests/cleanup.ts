@@ -5,12 +5,21 @@ import { dbUrlAllowed } from "./integration/db-guard";
  * Entfernt alle Testdaten: Nutzer mit @test.local samt Teams, Spielen, Buchungen, Zahlungen und Belegen.
  * Das Buchungsjournal ist unveränderlich; das Aufräumen nutzt die Wartungsfreigabe des Triggers, nur in dieser Transaktion.
  */
-export async function cleanupTestData(pool: Pool) {
+/** Muster für Konten, die allein aufgeräumt werden: Anfang der E-Mail (nur Kleinbuchstaben, Ziffern, Bindestrich; kein Platzhalter) plus immer @test.local. */
+const KONTO_PRAEFIX = /^[a-z0-9][a-z0-9-]{2,40}$/;
+
+/**
+ * Entfernt alle Testdaten (Standard) oder, mit `nurKontenMitPraefix`, nur die Daten der @test.local-Konten, deren E-Mail so beginnt (z. B. "erstattung-", für den Seed).
+ * Das Muster trifft nie etwas anderes als @test.local-Konten; ein ungültiges Muster (leer, mit Platzhalter, zu kurz) wirft.
+ */
+export async function cleanupTestData(pool: Pool, nurKontenMitPraefix?: string) {
+  if (nurKontenMitPraefix !== undefined && !KONTO_PRAEFIX.test(nurKontenMitPraefix)) throw new Error("cleanupTestData: ungültiges Konto-Muster");
+  const muster = nurKontenMitPraefix === undefined ? "%@test.local" : `${nurKontenMitPraefix}%@test.local`;
   const client = await pool.connect();
   try {
     await client.query("begin");
     await client.query("set local socaz.ledger_maintenance = 'on'");
-    await client.query("create temp table _tu on commit drop as select id from users where email like '%@test.local'");
+    await client.query("create temp table _tu on commit drop as select id from users where email like $1", [muster]);
     await client.query("create temp table _tt on commit drop as select id from teams where created_by in (select id from _tu)");
     await client.query(
       "create temp table _tm on commit drop as select id from matches where home_team_id in (select id from _tt) or away_team_id in (select id from _tt)",

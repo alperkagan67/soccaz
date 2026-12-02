@@ -101,10 +101,10 @@ describe("Absage mit Erstattung auf die Karte", () => {
   it("nur Admin 1 darf nach der Abbuchung absagen; Captain und Nicht-Admin werden abgelehnt, nichts ändert sich", async () => {
     const g = await game();
     await paid(g);
-    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/Abbuchung begonnen/);
+    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/nur noch Admin 1/);
     await expect(adminCancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/Nur Admin 1/);
     await expect(adminCancelMatch(g.admin.id, g.match.id, "x")).rejects.toThrow(/Grund/);
-    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), null, "System"))).rejects.toThrow(/Abbuchung begonnen/);
+    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), null, "System"))).rejects.toThrow(/nur noch Admin 1/);
     expect(await statusOf(g)).toBe("confirmed");
     expect(refundCalls(g)).toHaveLength(0);
   });

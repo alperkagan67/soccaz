@@ -282,10 +282,10 @@ describe("Absage-/Listensperre bei vorhandenen Abbuchungszeilen", () => {
 
   it("manuelle Absage (Captain) und Absage durch System/Admin (actorId null) sind abgelehnt: Status bleibt, kein Wallet-Eintrag", async () => {
     const g = await withRows();
-    await expect(cancelMatch(g.adminA.id, g.match.id, "Wir sagen ab")).rejects.toThrow(/Abbuchung begonnen/);
+    await expect(cancelMatch(g.adminA.id, g.match.id, "Wir sagen ab")).rejects.toThrow(/nur noch Admin 1/);
     expect(await statusOf(g)).toBe("confirmed");
-    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), null, "System"))).rejects.toThrow(/Abbuchung begonnen/);
-    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), g.adminB.id, "Admin"))).rejects.toThrow(/Abbuchung begonnen/);
+    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), null, "System"))).rejects.toThrow(/nur noch Admin 1/);
+    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), g.adminB.id, "Admin"))).rejects.toThrow(/nur noch Admin 1/);
     expect(await statusOf(g)).toBe("confirmed");
     await noLedger(g);
     expect(await auditCount("match.cancel", g.match.id)).toBe(0);
@@ -329,7 +329,7 @@ describe("Absage-/Listensperre bei vorhandenen Abbuchungszeilen", () => {
       return original(input);
     };
     await runCharges(g.match.id);
-    expect(cancelResult).toMatch(/Abbuchung begonnen/);
+    expect(cancelResult).toMatch(/nur noch Admin 1/);
     expect(await statusOf(g)).toBe("confirmed");
     expect((await reloadMatch(g.match.id)).settledAt).not.toBeNull();
   });

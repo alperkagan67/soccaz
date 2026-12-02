@@ -10,6 +10,8 @@ import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { adminCancelMatch, getCancelState } from "@/server/payments/refund";
 import { setSetting } from "@/server/settings";
+import { listAllMatches } from "@/server/admin";
+import { cancelMatch } from "@/server/lobby";
 import { addPlayer, cleanup, makeMatch, makeUser, ownerUser, reloadMatch, SHARE_ACCOUNT } from "./helpers";
 
 // 012 AC-21, P-B: Absage eines Spiels mit Abbuchungen durch Admin 1 (Oberfläche /admin/finanzen/spiel/<id>): nur Admin 1, Pflichtgrund, Erstattung auf die Karten, Protokoll mit Grund.
@@ -48,6 +50,24 @@ async function abgebucht() {
 }
 const status = async (matchId: string) => (await reloadMatch(matchId)).status;
 const refunds = (matchId: string) => db.select().from(paymentRefunds).where(eq(paymentRefunds.matchId, matchId));
+
+describe("Admin-Spieleliste und Absage-Meldung", () => {
+  it("listAllMatches nennt je Spiel Zahl und Summe der Abbuchungen; ein Spiel ohne Abbuchung steht bei 0", async () => {
+    const g = await abgebucht();
+    const leer = await makeMatch({ hoursAhead: 72, priceCents: 4000, costCents: 4000 });
+    const { rows } = await listAllMatches({ q: g.home.name });
+    expect(rows.find((r) => r.id === g.match.id)).toMatchObject({ payers: 4, paidCents: 4000 });
+    const { rows: leere } = await listAllMatches({ q: leer.home.name });
+    expect(leere.find((r) => r.id === leer.match.id)).toMatchObject({ payers: 0, paidCents: 0 });
+  });
+
+  it("der Captain bekommt nach der Abbuchung einen klaren Satz mit dem Weg über Admin 1 (kein Verweis auf den Support)", async () => {
+    const g = await abgebucht();
+    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/nur noch Admin 1.*Finanzen/);
+    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.not.toThrow(/Support/);
+    expect(await status(g.match.id)).toBe("confirmed");
+  });
+});
 
 describe("Absage mit Abbuchungen: nur Admin 1", () => {
   it("ein schon abgesagtes oder nicht offenes Spiel meldet einen Fehler statt ok", async () => {

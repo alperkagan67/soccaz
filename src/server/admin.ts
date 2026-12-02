@@ -107,6 +107,9 @@ export async function listAllMatches(filter: { status?: string; q?: string; page
       venueText: matches.venueText,
       homeName: home.name,
       awayName: away.name,
+      // Zahlungsstatus je Spiel (nur Zahl und Summe der erfolgreichen Abbuchungen, keine Personendaten)
+      payers: sql<number>`(select count(*)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')`,
+      paidCents: sql<number>`(select coalesce(sum(c.amount_cents), 0)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')`,
     })
     .from(matches)
     .innerJoin(home, eq(home.id, matches.homeTeamId))
