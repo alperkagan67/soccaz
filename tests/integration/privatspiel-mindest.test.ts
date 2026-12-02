@@ -4,7 +4,8 @@ import { db } from "@/db";
 import { matchParticipants, paymentCharges } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
 import { finalConfirm, randomSplit, setReady } from "@/server/lobby";
-import { createPrivateGame, joinPrivateGame } from "@/server/privategame";
+import { joinPrivateGame } from "@/server/privategame";
+import { altesPrivatspiel as createPrivateGame } from "./helpers-privat-alt";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeUser, reloadMatch } from "./helpers";
 

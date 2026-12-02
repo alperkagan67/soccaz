@@ -11,6 +11,7 @@ import pg from "pg";
 import { db } from "../src/db";
 import { users } from "../src/db/schema";
 import { createPrivateGame } from "../src/server/privategame";
+import { vollesSeedTeam } from "./lib/seed-team";
 import { setSetting } from "../src/server/settings";
 import { cleanupTestData } from "../tests/cleanup";
 import { assertSeedAllowed } from "./lib/seed-guard";
@@ -40,7 +41,9 @@ try {
   const veranstalter = await konto("link-veranstalter@test.local", "Link Veranstalter");
   await setSetting(null, "payments_enabled", false);
 
+  const teamId = await vollesSeedTeam(veranstalter, "link-", "Link Team");
   const { match, token } = await createPrivateGame(veranstalter, {
+    teamId,
     city: "Essen",
     venueText: "Testhalle Link",
     startsAt: new Date(Date.now() + 72 * 3_600_000),
@@ -49,7 +52,17 @@ try {
     rentCents: 2000,
   });
 
+  // Gegner-Captain mit eigenem vollständigen Team und ein Konto ganz ohne Team (Erstnutzer: Spiel annehmen, weicher Block ohne Team)
+  const gegner = await konto("link-gegner@test.local", "Link Gegner");
+  await vollesSeedTeam(gegner, "link-g", "Link Gegner Team");
+  await konto("link-ohneteam@test.local", "Link Ohneteam");
+
+  // Zweites Spiel mit eigenem Link (zum Beispiel für den Test "Gegner-Link ohne Team", ohne das erste zu verbrauchen)
+  const zweites = await createPrivateGame(veranstalter, { teamId, city: "Essen", venueText: "Testhalle Link 2", startsAt: new Date(Date.now() + 96 * 3_600_000), durationMin: 60, maxPlayers: 10, rentCents: 2000 });
+
   console.log("Seed Spiel-Link vorbereitet (Zahlungen AUS).");
+  console.log(`  Zweiter Einladungslink: /spiel/${zweites.token} (Lobby /lobby/${zweites.match.id})`);
+  console.log("  Konten (Dev-Login, E-Mail und Name): link-veranstalter@test.local (Captain mit Team, legt an), link-gegner@test.local (Captain mit Team, nimmt an), link-ohneteam@test.local (ohne Team).");
   console.log("  Anmelden über /anmelden mit „Als Dev-Nutzer anmelden“ mit einer NEUEN E-Mail (zum Beispiel neuer-spieler@test.local), dann den Link öffnen.");
   console.log(`  Einladungslink: /spiel/${token}`);
   console.log(`  Lobby des Veranstalters: /lobby/${match.id}. Server für den Test: TURNIER_ONLY=0 (nur Testlauf).`);

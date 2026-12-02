@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { matchParticipants, matches } from "@/db/schema";
+import { matchParticipants, matches, teams } from "@/db/schema";
 import { setSetting } from "@/server/settings";
 import { assignSubstitute, joinAsSubstitute, unassignParticipant } from "@/server/lobby";
 import { cleanup, makeMatch, makeUser } from "./helpers";
@@ -49,6 +49,7 @@ describe("unassignParticipant (Privatspiel)", () => {
   it("in den Pool: vor 48 Stunden ok, danach abgelehnt", async () => {
     const m = await makeMatch({ hoursAhead: 100 });
     await db.update(matches).set({ kind: "private" }).where(eq(matches.id, m.match.id));
+    await db.update(teams).set({ kind: "private" }).where(eq(teams.id, m.home.id)); // Altspiel: das Heim-Team ist ein Wegwerf-Team (neue Privatspiele sperren das Einteilen)
     await unassignParticipant(m.adminA.id, m.match.id, m.adminB.id);
     await db.update(matches).set({ startsAt: new Date(Date.now() + 30 * 3_600_000) }).where(eq(matches.id, m.match.id));
     await expect(unassignParticipant(m.adminA.id, m.match.id, m.adminA.id)).rejects.toThrow(LOCKED);

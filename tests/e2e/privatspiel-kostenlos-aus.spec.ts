@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, futureLocal, newUser, run } from "./helpers";
+import { vollesTeamAnlegen } from "./helpers-team";
 import { query, setPlatformSetting } from "./helpers-db";
 import { PRIVATSPIEL_KOSTENLOS } from "@/lib/privatspiel-kostenlos";
 import { zahlungsWorte } from "@/lib/zahlungen-aus";
@@ -15,7 +16,9 @@ test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
 
+let teamZaehler = 0;
 async function anlegen(page: import("@playwright/test").Page, halle: string) {
+  await vollesTeamAnlegen(page, `pkt${teamZaehler++}`, run);
   await page.goto("/app/privatspiel/neu");
   await page.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
   await page.getByLabel("Halle und Adresse").fill(halle);

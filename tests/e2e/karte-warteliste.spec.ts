@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady, clickWhenReady } from "./flows";
 import { closeContexts, closeTestDb, futureLocal, newUser, run } from "./helpers";
+import { alsAltspiel, vollesTeamAnlegen } from "./helpers-team";
 import { query, seedCardReady, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
 // Vertrag 012, AC-8: Nachrücken kann nur, wer eine Karte hinterlegt hat. Ein Wartender (Platz ohne Team) muss das in der Lobby tun können,
@@ -40,6 +41,7 @@ async function karteHinterlegen(page: Page) {
 test("Wartende hinterlegen ihre Karte in der Lobby, vor und nach der Bestätigung beider Captains", async ({ browser }) => {
   test.setTimeout(600_000);
   const org = await person(browser, "wlorg");
+  await vollesTeamAnlegen(org.page, org.key, run);
   await org.page.goto("/app/privatspiel/neu");
   await org.page.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
   await org.page.getByLabel("Halle und Adresse").fill(`E2E Wartehalle ${run}, Hauptstr. 8`);
@@ -50,6 +52,8 @@ test("Wartende hinterlegen ihre Karte in der Lobby, vor und nach der Bestätigun
   await clickReady(org.page.getByRole("button", { name: "Privatspiel anlegen" }));
   await slow(org.page).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const matchId = org.page.url().split("/").pop()!;
+  await alsAltspiel(matchId); // Einzelspieler-Szenario: Altspiel (Veranstalter teilt ein)
+  await org.page.reload();
   const lobby = new RegExp(`/lobby/${matchId}$`);
   const uebersicht = new RegExp(`/lobby/${matchId}/uebersicht$`);
   const link = await org.page.getByTestId("game-invite").getByRole("textbox").inputValue();
