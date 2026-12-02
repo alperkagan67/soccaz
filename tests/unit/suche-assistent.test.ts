@@ -91,6 +91,7 @@ describe("Spiel suchen als Assistent: Abschluss leitet nur an die zwei bestehend
     joinQueueAction.mockClear();
     vi.doMock("@/server/actions", () => ({ createRequestAction }));
     vi.doMock("@/server/matchmaking-actions", () => ({ joinQueueAction }));
+    vi.doMock("@/server/turnier-only", () => ({ assertBereichOffen: vi.fn(async () => undefined) }));
   });
   const daten = (o: Record<string, string>) => {
     const f = new FormData();

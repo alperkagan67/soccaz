@@ -58,7 +58,7 @@ test("flexibel: Zeitfenster, Zusammenfassung mit Ändern, danach die offene Lobb
   await expect(z).toContainText("Zeitfenster 1");
   await expect(z).toContainText("18:00 bis 20:00");
   // Ändern springt zum Schritt zurück
-  await z.getByRole("button", { name: "Ändern" }).nth(2).click();
+  await clickReady(z.getByRole("button", { name: "Ändern" }).nth(2));
   await expect(page.getByTestId("assistent")).toHaveAttribute("data-schritt", "2");
   await weiter(page);
   await weiter(page);

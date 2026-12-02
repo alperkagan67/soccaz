@@ -21,7 +21,7 @@ function exporte(code: string): { name: string; erste: string }[] {
   return out;
 }
 
-const KOMPLETT = ["matchmaking-actions", "privategame-actions", "freeplayers-actions", "league-actions", "venue-request-actions", "venue-review-actions", "zeitwahl-actions"];
+const KOMPLETT = ["matchmaking-actions", "privategame-actions", "freeplayers-actions", "league-actions", "venue-request-actions", "venue-review-actions", "zeitwahl-actions", "suche-assistent-actions"];
 describe("Module komplett gesperrt: jede Aktion beginnt mit assertBereichOffen()", () => {
   for (const m of KOMPLETT) {
     it(`src/server/${m}.ts`, () => {

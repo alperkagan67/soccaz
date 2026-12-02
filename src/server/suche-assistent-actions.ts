@@ -8,8 +8,10 @@ import { felderFuerAktion, istArt } from "@/lib/suche-assistent";
 import type { ActionState } from "@/lib/validation";
 import { createRequestAction } from "./actions";
 import { joinQueueAction } from "./matchmaking-actions";
+import { assertBereichOffen } from "./turnier-only";
 
 export async function sucheAssistentAction(prev: ActionState, formData: FormData): Promise<ActionState> {
+  await assertBereichOffen(); // TURNIER_ONLY: gesperrter Bereich (die beiden Aktionen prüfen es ebenfalls)
   const art = formData.get("art");
   if (!istArt(art)) return { error: "Bitte wähle, ob du einen festen Termin hast oder flexibel bist.", fieldErrors: { art: "Bitte wähle einen Weg." } };
   const sauber = new FormData();
