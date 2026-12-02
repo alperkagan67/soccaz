@@ -8,6 +8,22 @@ const HERKUNFT = "https://soccaz.example";
 const ERLAUBT = [HERKUNFT, "http://localhost:3100"];
 const pfad = (e: string) => einladungsPfad(e, ERLAUBT);
 
+describe("Einladungslink: Herkunft der aktuellen Seite (Worker-App auf anderem Port als APP_URL)", () => {
+  const seite = "http://127.0.0.1:3101"; // window.location.origin; APP_URL zeigt auf 3100
+  const p = (e: string) => einladungsPfad(e, [seite, "http://localhost:3100"]);
+  it("genau die Herkunft der Seite wird angenommen, auch neben einer APP_URL mit anderem Port", () => {
+    expect(p(`${seite}/einladung/${TOKEN}`)).toBe(`/einladung/${TOKEN}`);
+    expect(p(`http://localhost:3100/einladung/${TOKEN}`)).toBe(`/einladung/${TOKEN}`);
+  });
+  it("nur exakt gleich: anderer Host (localhost statt 127.0.0.1), anderer Port, anderes Schema, fremder Host und IP werden abgelehnt", () => {
+    for (const e of [`http://localhost:3101/einladung/${TOKEN}`, `http://127.0.0.1:3102/einladung/${TOKEN}`, `https://127.0.0.1:3101/einladung/${TOKEN}`, `http://127.0.0.1/einladung/${TOKEN}`, `http://10.0.0.5:3101/einladung/${TOKEN}`, `http://evil.example/einladung/${TOKEN}`]) expect(p(e), e).toBeNull();
+  });
+  it("ein Token mit 21 oder 23 Zeichen ist keins (Seed und Fehlermeldung beachten das Muster)", () => {
+    expect(p(`${seite}/einladung/${TOKEN.slice(1)}`)).toBeNull();
+    expect(p(`${seite}/einladung/${TOKEN}x`)).toBeNull();
+  });
+});
+
 describe("Einladungslink: gültige Eingaben", () => {
   it("das Muster passt auf echt erzeugte Tokens (16 Byte, base64url)", () => {
     for (let i = 0; i < 200; i++) expect(TOKEN_MUSTER.test(randomBytes(16).toString("base64url"))).toBe(true);

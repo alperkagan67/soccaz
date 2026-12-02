@@ -88,17 +88,18 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
   });
 }
 
-test("Mit Team bei 390 px: Meine Spiele und Schnellzugriff im Look, Inhalt nicht hinter der unteren Navigation", async ({ browser }) => {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
-  await newUser(page, "lkappteam");
+for (const [teamBreite, teamHoehe] of [[390, 844], [1440, 900]] as const) test(`Mit Team bei ${teamBreite} px: Meine Spiele und Schnellzugriff im Look, kein doppeltes Spiel suchen, Inhalt nicht hinter der unteren Navigation`, async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: teamBreite, height: teamHoehe }, colorScheme: "light" })).newPage();
+  await newUser(page, `lkappteam${teamBreite}`);
   await page.goto("/app/teams/neu");
-  await page.getByLabel("Teamname").fill(`Lk App ${run}`);
+  await page.getByLabel("Teamname").fill(`Lk App ${teamBreite} ${run}`);
   await page.getByRole("button", { name: "Team gründen" }).click();
   await page.waitForURL((url) => /^\/teams\/[a-z0-9-]+$/.test(url.pathname));
   await page.goto("/app");
   await expect(page.getByTestId("my-matches")).toBeVisible({ timeout: 60_000 });
   await expect(page.getByTestId("first-steps"), "mit Team keine Neuling-Karten").toHaveCount(0);
   expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(DUNKEL_BG);
+  expect(await page.locator("main").getByRole("link", { name: "Spiel suchen" }).count(), "Spiel suchen höchstens einmal im Hauptbereich (Stand-Karte ODER Leerkarte)").toBeLessThanOrEqual(1);
   expect(await zuKlein(page), "Bedienflächen unter 44 x 44 px").toEqual([]);
   // das Ende der Seite liegt nach dem Scrollen nicht hinter der festen unteren Navigation
   await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -109,7 +110,7 @@ test("Mit Team bei 390 px: Meine Spiele und Schnellzugriff im Look, Inhalt nicht
   });
   expect(verdeckt, "letztes Bedienelement nicht von der unteren Navigation verdeckt").toBe(false);
   await page.evaluate(() => window.scrollTo(0, 0));
-  await bild(page, "app-team", 390);
+  await bild(page, "app-team", teamBreite);
 });
 
 test("Schalter AUS: das bisherige /app, kein Look", async ({ browser }) => {

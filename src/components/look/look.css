@@ -445,10 +445,10 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header
 
 /* Politur Paket 3 (Prüfer v1): Eselsohr nur an der Stand-Karte mit Hauptaktion; Wege-Karten gleich groß mit Knopf unten; Leerzustand mit großer Null, ohne abgeschnittenen Kreis */
 .lk-stand:not(.lk-stand-haupt)::after { display: none; }
-.lk-weg { display: flex; flex-direction: column; gap: 0.75rem; }
-.lk-weg-unten { margin-top: auto; }
-.lk-weg-form { display: flex; flex: 1; flex-direction: column; gap: 0.75rem; }
-.lk-weg-form button { margin-top: auto; align-self: flex-start; }
-.lk-weg .lk-fehler { font-weight: 400; }
+.lk-wegkarte { display: flex; flex-direction: column; gap: 0.75rem; }
+.lk-wegkarte-unten { margin-top: auto; }
+.lk-wegkarte-form { display: flex; flex: 1; flex-direction: column; gap: 0.75rem; }
+.lk-wegkarte-form button { margin-top: auto; align-self: flex-start; }
+.lk-wegkarte .lk-fehler { font-weight: 400; }
 .lk-leer.lk-leer-meldung { padding: 1.25rem; }
 .lk-leer.lk-leer-meldung::before, .lk-leer.lk-leer-meldung::after { display: none; }

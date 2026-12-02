@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Challenges } from "@/components/Challenges";
-import { LookKachel, LookKopf, LookMeldung, LookStatus, LookZeile } from "@/components/look/LookBausteine";
+import { LookKachel, LookKopf, LookMeldung, LookStatus, LookZeile, type LookStatusTon } from "@/components/look/LookBausteine";
 import { LookSpielarten } from "@/components/look/LookSpielarten";
 import { TeamColorDot } from "@/components/TeamColor";
 import { dashboardStand, groupByKind, matchBadge, matchHref } from "@/lib/my-games";
@@ -10,9 +10,14 @@ import { myMatches } from "@/server/lobby";
 import { myCurrent } from "@/server/mygame";
 import { myChargeFailures } from "@/server/my-games";
 import { myChallenges } from "@/server/requests";
+import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { EinladungslinkFeld } from "./EinladungslinkFeld";
+
+const TURNIER_STATUS = { registration: "Anmeldung offen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
+const TURNIER_TON: Record<keyof typeof TURNIER_STATUS, LookStatusTon> = { registration: "info", payment: "info", running: "ok", finished: "neutral", cancelled: "neutral" };
+const tagKurz = (iso: string): string => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 
 type Nutzer = { id: string; name: string; position: string | null; city: string | null };
 
@@ -22,7 +27,8 @@ type Nutzer = { id: string; name: string; position: string | null; city: string 
  * Die Hauptaktion steht in der Stand-Karte (nicht als feste Leiste über der Navigation: nichts wird verdeckt).
  */
 export async function MeineSpieleLook({ user }: { user: Nutzer }) {
-  const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
+  const [myTeams, games, challenges, current, failures, turniere] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id), myTournamentsAsPlayerOrOrganizer(user.id)]);
+  const offeneTurniere = turniere.filter((t) => t.status !== "finished" && t.status !== "cancelled").slice(0, 2); // wie auf der Startseite: bis zu zwei laufende oder kommende
   const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage (auch nicht zu alten Abbuchungen)
   const now = new Date();
   const stand = dashboardStand(
@@ -65,23 +71,36 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
 
       <Challenges incoming={challenges.incoming} outgoing={challenges.outgoing} />
 
+      {offeneTurniere.length > 0 && (
+        <section className="space-y-3" aria-label="Meine Turniere" data-testid="my-tournaments">
+          <h2 className="lk-abschnitt">Meine Turniere</h2>
+          <ul className="lk-liste space-y-2">
+            {offeneTurniere.map((t) => (
+              <li key={t.id}>
+                <LookZeile href={`/turniere/${t.id}`} testId="my-tournament" titel={t.name} meta={`${tagKurz(t.startsOn)}${t.organizer ? " · Du veranstaltest" : ""}`} status={<LookStatus ton={TURNIER_TON[t.status]} label={(aus ? { ...TURNIER_STATUS, payment: "Bereit melden" } : TURNIER_STATUS)[t.status]} />} />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       {neuling && (
         <section className="space-y-3" aria-label="So startest du" data-testid="first-steps">
           <h2 className="lk-abschnitt">So startest du</h2>
-          <p className="lk-text">Du bist noch in keinem Team. Such dir einen Weg aus.</p>
+          <p className="lk-text">Noch kein Team? Such dir einen Weg aus.</p>
           <div className="lk-raster lk-raster-2">
-            <div className="lk-karte lk-weg" data-testid="weg-team-gruenden">
+            <div className="lk-karte lk-wegkarte" data-testid="weg-team-gruenden">
               <h3 className="lk-titel">Team gründen</h3>
-              <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein, zum Beispiel per WhatsApp.</p>
-              <div className="lk-reihe lk-weg-unten">
+              <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein.</p>
+              <div className="lk-reihe lk-wegkarte-unten">
                 <Link href="/app/teams/neu" className="lk-btn lk-btn-haupt">Team gründen</Link>
               </div>
             </div>
-            <div className="lk-karte lk-weg" data-testid="weg-einladungslink">
+            <div className="lk-karte lk-wegkarte" data-testid="weg-einladungslink">
               <h3 className="lk-titel">Ich habe einen Einladungslink</h3>
               <EinladungslinkFeld
                 appUrl={process.env.APP_URL ?? null}
-                className="lk-weg-form"
+                className="lk-wegkarte-form"
                 labelClassName="lk-text lk-block"
                 feldClassName="lk-eingabe"
                 knopfClassName="lk-btn lk-btn-leise"
