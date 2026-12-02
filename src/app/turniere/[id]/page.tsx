@@ -59,7 +59,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
   const aus = await zahlungenAus(); // Modus Zahlungen AUS (Go-live): keine Zahlungstexte, nur Anzeige
   const data = await getTournament(id, user ? { id: user.id, role: user.role } : null, token);
   // Unbekannt, keine UUID, privat ohne gültigen Token: IMMER dieselbe neutrale Seite (kein Existenz-Orakel, kein Turnierinhalt, der Token wird nirgends weitergereicht)
-  if (!data) return <LookHuelle><EinladungUngueltig /></LookHuelle>;
+  if (!data) return <EinladungUngueltig />;
   const { tournament: t, teams, viewer: v, pricing } = data;
   // Token NUR weiterreichen, wenn er serverseitig als gültig bestätigt ist (data.tokenOk) und das Turnier privat ist; Veranstalter, Admin und Mitglieder kommen ohne gültigen Token hierher und reichen nichts weiter
   const tokenQuery = t.isPrivate && data.tokenOk && token ? `?t=${token}` : "";

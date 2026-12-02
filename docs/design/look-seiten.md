@@ -13,7 +13,7 @@ Die App ist dunkel-first, die Look-Haut färbt die globalen Klassen (`card`, `bt
 | Hülle (Schalter AUS = Kinder unverändert, AN = `LookSeite` + `LookFuss kompakt`) | `src/components/look/LookHuelle.tsx` |
 | Segment-Layouts Teams, Spiele, Spieler (5a-1) | `src/app/teams/layout.tsx`, `spiele/layout.tsx`, `spieler/layout.tsx` |
 | Hülle außen um die Sperre (`BereichGate` bleibt wörtlich): Rangliste, Ligen, Lobby, Suche, Mitspieler, Matchmaking, Profitag (5a-2) | `src/app/<bereich>/layout.tsx` |
-| Turnierliste und Turnierseite (je die Rückgabe in der Hülle, auch die neutrale Seite bei ungültigem Link) (5a-2) | `src/app/turniere/page.tsx`, `src/app/turniere/[id]/page.tsx` |
+| Turnierliste und Turnierseite (je die Haupt-Rückgabe in der Hülle; die neutrale Seite bei ungültigem Link bleibt vorerst hell: der Wächter turnier-token pinnt ihre Zeile wörtlich) (5a-2) | `src/app/turniere/page.tsx`, `src/app/turniere/[id]/page.tsx` |
 | Anpassungen für die dunkle Haut (alle unter `.look`): Kreide-Chip, Form-Chips, Captain-Pille, Tippflächen 44 px, Suchfeld, Titel der Team-Karte, Melden, Kaderzeile | `src/components/look/look.css` (Abschnitt „Paket 5a“) |
 
 Nicht in der Hülle: `halle/**`, `hallen/**` (eigenes Paket), die Druckseite `turniere/[id]/druck` (bleibt hell), `admin`, das Wurzel-Layout, `app/**` und `spiel/[token]` (5a-3).

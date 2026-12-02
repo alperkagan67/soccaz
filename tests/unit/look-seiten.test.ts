@@ -81,14 +81,14 @@ describe("Paket 5a-2: Turniere und die übrigen Bereiche", () => {
       expect(l.indexOf("</BereichGate>"), `${b}: Hülle schließt außen`).toBeLessThan(l.indexOf("</LookHuelle>"));
     }
   });
-  it("Turnierliste und Turnierseite: die Rückgaben stehen in der Hülle (auch die neutrale Seite bei ungültigem Link), die Druckseite nicht", () => {
+  it("Turnierliste und Turnierseite: die Haupt-Rückgaben stehen in der Hülle (die neutrale Seite bei ungültigem Link bleibt unverändert), die Druckseite nicht", () => {
     const liste = lesen("src/app/turniere/page.tsx");
     expect(liste).toContain("<LookHuelle>");
     expect(liste).toContain("</LookHuelle>");
     const seite = lesen("src/app/turniere/[id]/page.tsx");
-    expect(seite).toContain("if (!data) return <LookHuelle><EinladungUngueltig /></LookHuelle>;");
-    expect(seite.match(/<LookHuelle>/g)).toHaveLength(2);
-    expect(seite.match(/<\/LookHuelle>/g)).toHaveLength(2);
+    expect(seite).toContain("if (!data) return <EinladungUngueltig />;"); // die neutrale Seite bleibt Zeichen für Zeichen (Wächter turnier-token: kein Existenz-Orakel); sie ist noch hell (5b)
+    expect(seite.match(/<LookHuelle>/g)).toHaveLength(1);
+    expect(seite.match(/<\/LookHuelle>/g)).toHaveLength(1);
     expect(seite).toContain("redirect(`/willkommen?next="); // die Weiterleitung bleibt vor der Hülle
     expect(lesen("src/app/turniere/[id]/druck/page.tsx")).not.toContain("LookHuelle");
   });
