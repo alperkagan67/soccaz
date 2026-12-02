@@ -75,6 +75,8 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       homeId: home.id,
       homeName: home.name,
       homeSlug: home.slug,
+      homeKind: home.kind, // Privatspiel: "private" = Altspiel (Wegwerf-Team), "team" = Spiel zwischen echten Teams
+      awayKind: away.kind, // "private" bei einem neuen Spiel = Gegner noch offen (Platzhalter)
       awayId: away.id,
       awayName: away.name,
       awaySlug: away.slug,

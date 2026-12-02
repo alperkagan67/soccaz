@@ -74,6 +74,11 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
   const { match, payments, participants, counts, pendingStrangers, active, roster, strength, capacity } = view;
   const isPrivate = match.kind === "private";
+  // Privatspiele: ALT = Einzelspieler per Link, Veranstalter teilt ein (Heim-Team ist ein Wegwerf-Team). NEU = zwischen zwei echten Teams (Team-Pflicht): die Spieler treten über ihr Team bei,
+  // der Link geht an den Captain des Gegners, solange der Gegner offen ist.
+  const altPrivat = isPrivate && match.homeKind === "private";
+  const neuPrivat = isPrivate && !altPrivat;
+  const gegnerOffen = neuPrivat && match.awayKind === "private";
   const mindest = mindestJeTeam(match); // Mindestzahl bereiter Spieler je Team für dieses Spielformat
   const v = view.viewer ?? { id: "", platformAdmin: false, membershipTeamId: null, adminOf: [] as string[], participant: null, canManage: false, canJoin: false, teamFull: false, canJoinAsSubstitute: false };
   if (match.kind === "tournament") redirect(`/spiele/${match.id}`); // Turnierspiele haben keine eigene Lobby: Ergebnis auf der Spielseite, Überblick im Turnier
@@ -360,11 +365,11 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
             step: cover.canCover.includes(f.userId) ? <CoverButton matchId={match.id} targetUserId={f.userId} targetName={f.name} amounts={coverAmounts} mandateText={coverMandate} /> : null,
           }))}
         >
-          {!isPrivate && teamsView.filter((t) => v.adminOf.includes(t.id)).map((t) => <InviteBox key={t.id} teamId={t.id} teamName={t.name} quiet />)}
+          {(!isPrivate || neuPrivat) && teamsView.filter((t) => v.adminOf.includes(t.id) && !(gegnerOffen && t.id === match.awayId)).map((t) => <InviteBox key={t.id} teamId={t.id} teamName={t.name} quiet />)}
       </LobbyCaptainBarFor>
 
-      {isPrivate && inviteUrl && (
-        <ShareLink url={inviteUrl} title="Einladungslink zum Spiel" shareText={`Privatspiel #${match.number} auf Socaz: komm dazu!`} testId="game-invite" quiet hint={`${participants.length} von ${match.maxPlayers ?? 10} Plätzen belegt. Wer den Link öffnet, meldet sich an oder registriert sich und landet direkt in diesem Spiel.`} />
+      {isPrivate && inviteUrl && (!neuPrivat || gegnerOffen) && (
+        <ShareLink url={inviteUrl} title={neuPrivat ? "Link für den Captain des Gegners" : "Einladungslink zum Spiel"} shareText={neuPrivat ? `${match.homeName} lädt dich zu Privatspiel #${match.number} auf Socaz ein: nimm es mit deinem Team an.` : `Privatspiel #${match.number} auf Socaz: komm dazu!`} testId="game-invite" quiet hint={neuPrivat ? "Schick diesen Link an den Captain eines anderen Teams. Er nimmt das Spiel mit seinem vollständigen Team an, danach tragen sich eure Spieler hier in der Lobby ein." : `${participants.length} von ${match.maxPlayers ?? 10} Plätzen belegt. Wer den Link öffnet, meldet sich an oder registriert sich und landet direkt in diesem Spiel.`} />
       )}
 
       {inviteManager && match.status !== "cancelled" && (
@@ -375,7 +380,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </section>
       )}
 
-      {isPrivate && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
+      {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
       {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite} />}
 
@@ -479,7 +484,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           <section key={t.id} className="card space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-semibold">
-                {isPrivate ? t.name : <Link href={`/teams/${t.slug}`} className="hover:text-accent-fg">{t.name}</Link>}
+                {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="hover:text-accent-fg">{t.name}</Link>}
               </h2>
               <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{mindest}</span>
             </div>
@@ -496,7 +501,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
                     {cardOn ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled} showLabel /> : null}
                     {cover.canCover.includes(p.userId) && <CoverButton matchId={match.id} targetUserId={p.userId} targetName={p.name} amounts={coverAmounts} mandateText={coverMandate} />}
                     {active && p.userId !== user?.id && canAdminTeam(t.id) && (
-                      <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={[]} canUnassign={isPrivate && !p.ready && !p.paid} />
+                      <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={[]} canUnassign={altPrivat && !p.ready && !p.paid} />
                     )}
                   </span>
                 </li>
@@ -508,7 +513,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
                 </li>
               ))}
             </ul>
-            {!isPrivate && <LobbyRoster teamSlug={t.slug} members={roster[t.id].filter((m) => !participants.some((p) => p.userId === m.userId))} sicht={sicht} />}
+            {(!isPrivate || neuPrivat) && !(gegnerOffen && t.id === match.awayId) && <LobbyRoster teamSlug={t.slug} members={roster[t.id].filter((m) => !participants.some((p) => p.userId === m.userId))} sicht={sicht} />}
           </section>
         ))}
       </div>
