@@ -108,6 +108,7 @@ export const ROUTEN: Record<string, Eintrag> = {
   "/app/turniere/neu": a(APP),
   "/halle": a("Hallenbetreiber-Bereich: requireUser"),
   "/halle/anfragen": a("Hallenbetreiber-Bereich: requireUser"),
+  "/halle/kalender": a("Hallenbetreiber-Bereich: requireVenueManager"),
   "/willkommen": a("Einrichtung nach der Anmeldung: der Gast wird zur Anmeldung geleitet"),
   "/lobby/[id]/uebersicht": a("Spielübersicht nur für Beteiligte: der Gast wird umgeleitet"),
   "/api/belege/[id]": a("Beleg-PDF: getCurrentUser, 401 ohne Anmeldung"),

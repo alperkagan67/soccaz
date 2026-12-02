@@ -18,6 +18,7 @@ import { reportOpsFailure } from "./ops-report";
 import { priceFor } from "./pricing";
 import { DomainError } from "./teams";
 import { accessHolders, hasVenueAccess, venueIdsOf } from "./venue-access-rules";
+import { venuesFreeAt } from "./venue-availability";
 import type { Tx } from "./tx";
 
 type MatchRow = typeof matches.$inferSelect;
@@ -42,7 +43,12 @@ export async function startHallCheck(tx: Tx, match: MatchRow, city: string, now:
   // Hallen ohne Zugang bleiben (unmanaged); bleibt kein Kandidat, gilt der Weg „keine Halle frei, neuer Termin“.
   const replyDeadline = hallReplyDeadline(match.startsAt, now);
   const holders = replyDeadline ? holdersAll : new Map<string, string>();
-  const pool = buildPool(rows as PoolVenue[], city).filter((v) => replyDeadline || !holdersAll.has(v.id));
+  const vorPool = buildPool(rows as PoolVenue[], city).filter((v) => replyDeadline || !holdersAll.has(v.id));
+  // Hallen-Kalender (011 AC-12): geschlossene, gesperrte und zu diesem Termin belegte Hallen kommen nicht in die Auswahl; Hallen ohne Oeffnungszeiten ("Zeiten auf Anfrage") bleiben.
+  // Hallenzeilen in fester Reihenfolge sperren (wie addClosure/assertHalleFrei): eine gleichzeitig eingetragene Sperrzeit und diese Pruefung ueberholen sich nicht
+  if (vorPool.length) await tx.execute(sql`select 1 from venues where id in (${sql.join(vorPool.map((v) => sql`${v.id}::uuid`), sql`, `)}) order by id for no key update`);
+  const kalender = await venuesFreeAt(vorPool.map((v) => v.id), match.startsAt, match.durationMin, 1, tx, { spielId: match.id });
+  const pool = vorPool.filter((v) => { const r = kalender.get(v.id); return !r || r.free || r.reason === "auf-anfrage"; });
   await tx.delete(matchHallRequests).where(eq(matchHallRequests.matchId, match.id));
   if (pool.length) {
     await tx.insert(matchHallRequests).values(pool.map((v, position) => ({ matchId: match.id, venueId: v.id, position, status: holders.has(v.id) ? ("pending" as const) : ("unmanaged" as const) })));
