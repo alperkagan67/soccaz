@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -377,7 +377,7 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
     .select({ id: users.id, name: users.name, city: users.city, isVerifiedPro: users.isVerifiedPro, elo: playerStats.elo, matches: playerStats.matches, goals: playerStats.goals, gastSichtbar: users.profileGuestVisible })
     .from(playerStats)
     .innerJoin(users, eq(users.id, playerStats.userId));
-  const visible = and(eq(users.profilePublic, true), isNull(users.bannedAt), city ? eq(users.city, city) : undefined);
+  const visible = and(eq(users.profilePublic, true), isNull(users.bannedAt), isNotNull(users.onboardedAt), city ? eq(users.city, city) : undefined); // wie istGastSichtbar: nur eingerichtete Konten
   const scorers = await playerBase.where(and(visible, gte(playerStats.goals, 1))).orderBy(desc(playerStats.goals), asc(users.name)).limit(20);
   const playerElo = await playerBase.where(and(visible, gte(playerStats.matches, ELO_MIN_GAMES_FOR_RANKING))).orderBy(desc(playerStats.elo), asc(users.name)).limit(20);
 

@@ -14,7 +14,7 @@ vi.mock("@/server/profiles", () => ({
     prof.calls.push(args);
     return prof.value;
   },
-  playerSchedule: async () => ({ rows: [], hasMore: false }),
+  playerSchedule: async () => ({ upcoming: [{ matchId: "m-up", kind: "team", startsAt: new Date("2027-01-01T18:00:00Z"), status: "confirmed", teamName: "A", opponentName: "B", venue: "Halle Geheim", schedulingOpen: false, isPrivate: false }], past: [{ matchId: "m-1", kind: "team", startsAt: new Date("2026-11-01T18:00:00Z"), status: "played", teamName: "A", opponentName: "B", venue: "Halle Geheim", goalsFor: 3, goalsAgainst: 1, goals: 1, schedulingOpen: false, isPrivate: false }], hasMorePast: false, page: 1 }),
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -108,5 +108,73 @@ describe("Suchmaschinen", () => {
     const src = read("src/app/sitemap.ts");
     expect(src).toContain("profilIndexierungAn()");
     expect(src).toContain("gastSichtbarWhere()");
+  });
+});
+
+// Was Gäste bei einem gast-sichtbaren Profil sehen, ist GENAU das, was die Wahl verspricht (GAST_SICHT_TEXT): Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse (ohne Ort).
+// Alles andere ist für Gäste ausgeblendet; je ausgeblendetes Feld ein Beleg.
+describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
+  const voll = {
+    hidden: false,
+    gast: true,
+    isSelf: false,
+    bio: "Mein geheimer Steckbrief",
+    form: ["W", "L"],
+    eloHistory: [1000, 1020, 1015],
+    winRate: 66,
+    goalsPerGame: 1.5,
+    gamer: { nickname: "Blitzer", accentColor: "green", shirtNumber: 9, favoriteClub: "Verein X", strongFoot: "links" },
+    user: { id: "u1", name: NAME, city: "Essen", position: "Angriff", avatarUrl: null, isVerifiedPro: false, createdAt: new Date("2025-03-01T00:00:00Z"), profilePublic: true, profileGuestVisible: true, profileGuestDecidedAt: new Date() },
+    stats: { matches: 12, wins: 7, draws: 1, losses: 4, goals: 9, yellowCards: 2, redCards: 1, mvps: 3, elo: 1111, cleanStreak: 0, winStreak: 4 },
+    badges: [{ code: "first_match", awardedAt: new Date() }],
+    teams: [{ id: "t1", name: "Teamname", slug: "teamname", role: "player", isVerified: false }],
+    results: [],
+    cityRank: 3,
+    reliability: undefined,
+  };
+  const html = async (viewer: boolean) => {
+    sess.user = viewer ? { id: "v1", role: "player" } : null;
+    prof.value = voll;
+    const { default: PlayerPage } = await import("@/app/spieler/[id]/page");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    return renderToStaticMarkup(await PlayerPage(params("u1")));
+  };
+
+  it("Gast sieht: Name, Stadt, Spielstärke (Elo), Abzeichen, Teams, öffentliche Ergebnisse", async () => {
+    const m = await html(false);
+    expect(m).toContain(NAME);
+    expect(m).toContain("Essen");
+    expect(m).toContain("1111"); // Elo-Zahl
+    expect(m).toContain("Spielstärke (Elo)");
+    expect(m).toContain("Teamname");
+    expect(m).toContain("Spielverlauf");
+    expect(m).toContain("A 3:1 B"); // Ergebnis
+  });
+
+  it.each([
+    ["dabei seit", "dabei seit"],
+    ["Gelbe Karten", "Gelbe Karten"],
+    ["Rote Karten", "Rote Karten"],
+    ["Siegesserie", "Siegesserie"],
+    ["Spieler des Spiels (MVP)", "Spieler des Spiels"],
+    ["Elo-Verlauf", "Elo-Verlauf"],
+    ["Spiele/Siege/Tore", "Siegquote"],
+    ["Tore pro Spiel", "Tore pro Spiel"],
+    ["Ort der Spiele", "Halle Geheim"],
+    ["Kommende Spiele", "Kommende Spiele"],
+    ["Kommentare", "Kommentare"],
+  ])("Gast: %s ist ausgeblendet (Steckbrief, Spitzname, Nummer, Verein, Fuß, Position kürzt schon der Server: Integration profil-gaeste)", async (_name, text) => {
+    expect(await html(false)).not.toContain(text);
+  });
+
+  it("Angemeldet sieht dieselben Felder wie bisher (Gegenprobe: die Ausblendung gilt nur für Gäste)", async () => {
+    const m = await html(true);
+    for (const t of ["dabei seit", "Gelbe Karten", "Siegesserie", "Spieler des Spiels", "Elo-Verlauf", "Mein geheimer Steckbrief", "Blitzer", "Kommende Spiele", "Halle Geheim"]) expect(m, t).toContain(t);
+  });
+
+  it("die Wahl-Texte nennen genau diese Sicht (eine Quelle: GAST_SICHT_TEXT in allen drei Stellen)", async () => {
+    const { GAST_SICHT_TEXT } = await import("@/lib/profil-gast");
+    expect(GAST_SICHT_TEXT).toBe("Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse");
+    for (const f of ["src/app/app/einstellungen/ProfileForm.tsx", "src/app/spieler/[id]/GastProfilHinweis.tsx", "src/app/willkommen/GastProfilGruppe.tsx"]) expect(read(f), f).toContain("{GAST_SICHT_TEXT}");
   });
 });

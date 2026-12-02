@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
 import { useFormAction } from "@/components/useFormAction";
 import { ACCENTS, FEET, type AccentKey } from "@/lib/profile-options";
+import { GAST_SICHT_TEXT } from "@/lib/profil-gast";
 import { CITIES } from "@/lib/validation";
 import { deleteAccountAction, updateProfileAction } from "@/server/account-actions";
 
@@ -90,7 +91,7 @@ export function ProfileForm({ name, city, position, profilePublic, gastSichtbar,
       </label>
       <fieldset className="space-y-2" id="gast-profil" data-testid="gast-profil">
         <legend className="label">Auch für Gäste sichtbar?</legend>
-        <p className="text-xs text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse. Du kannst das jederzeit ändern. Das geht nur, wenn dein Profil auch für Mitglieder sichtbar ist.</p>
+        <p className="text-xs text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann {GAST_SICHT_TEXT}. Du kannst das jederzeit ändern. Das geht nur, wenn dein Profil auch für Mitglieder sichtbar ist.</p>
         {!gastEntschieden && !gastSichtbar && <p className="text-sm font-medium" data-testid="gast-profil-frage">Möchtest du dein Profil auch für Gäste sichtbar machen?</p>}
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="radio" name="gastProfil" value="ja" checked={gast === "ja"} onChange={() => setGast("ja")} />

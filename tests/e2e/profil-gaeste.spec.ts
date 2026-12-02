@@ -86,6 +86,6 @@ test("Einstellungen: Wahl mit Häkchen 18+ erst beim Einschalten, nichts vorausg
   await expect(page.locator("p.error")).toContainText("mindestens 18");
   await box.getByRole("checkbox", { name: /mindestens 18/ }).check();
   await clickReady(page.getByRole("button", { name: "Profil speichern" }));
-  await expect(page.getByRole("status")).toContainText("Gespeichert");
+  await expect(page.getByRole("status").filter({ hasText: "Gespeichert" })).toBeVisible();
   expect((await query<{ g: boolean }>("select profile_guest_visible as g from users where id = $1", [id]))[0].g).toBe(true);
 });

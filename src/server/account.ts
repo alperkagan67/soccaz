@@ -45,16 +45,18 @@ export async function updateProfile(userId: string, input: ProfileInput) {
   if (!(CITIES as readonly string[]).includes(input.city)) throw new DomainError("Bitte wähle eine Stadt.");
   if (!POSITIONS.includes(input.position)) throw new DomainError("Bitte wähle eine Position.");
   // Profil für Gäste (Entscheid t2q, Variante B): eigene Wahl, nur zusammen mit "für Mitglieder sichtbar"; Einschalten nur mit der Selbstauskunft "mindestens 18" (nicht gespeichert, kein Alter in der Datenbank)
-  const [vorher] = await db.select({ gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt }).from(users).where(eq(users.id, userId));
+  await db.transaction(async (tx) => {
+  const [vorher] = await tx.select({ gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt }).from(users).where(eq(users.id, userId)).for("update"); // Vorzustand unter Zeilensperre (wie setzeGastProfil)
   const e = entscheideGastProfil({ vorherGast: vorher?.gast ?? false, vorherEntschieden: Boolean(vorher?.entschieden), wahl: gastWahlAus(input.gastProfil), profilePublic: input.profilePublic, ueber18: input.ueber18 === true });
   if ("fehler" in e) throw new DomainError(e.fehler);
   const gastSichtbar = e.gast;
   const entschieden = e.entschieden ?? undefined; // erste ausdrückliche Wahl: der Hinweis "Profil für Gäste sichtbar machen?" verschwindet
-  await db
+  await tx
     .update(users)
     .set({ name, city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar, ...(entschieden ? { profileGuestDecidedAt: entschieden } : {}), bio, nickname, accentColor, shirtNumber: rawNumber, favoriteClub, strongFoot })
     .where(eq(users.id, userId));
-  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar } });
+  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar } }, tx);
+  });
 }
 
 /**

@@ -122,7 +122,8 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
               </p>
             )}
             <p className="text-sm text-muted">
-              {[user.city, user.position].filter(Boolean).join(" · ") || "Keine Angaben"} · dabei seit {formatDate(user.createdAt)}
+              {[user.city, user.position].filter(Boolean).join(" · ") || "Keine Angaben"}
+              {!gast && ` · dabei seit ${formatDate(user.createdAt)}`}
             </p>
           </div>
         </div>
@@ -154,19 +155,28 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
       </header>
 
       <section aria-label="Statistik" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatTile label="Spiele" value={stats.matches} />
-        <StatTile label="Siege" value={stats.wins} hint={`${stats.draws} Remis · ${stats.losses} Niederlagen`} />
-        <StatTile label="Tore" value={stats.goals} />
-        <StatTile label="Spieler des Spiels" value={stats.mvps} />
+        {/* Gäste sehen nur die Spielstärke (Elo), nicht die übrigen Zahlen: so steht es in der Wahl (Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams, Ergebnisse) */}
+        {!gast && (
+          <>
+            <StatTile label="Spiele" value={stats.matches} />
+            <StatTile label="Siege" value={stats.wins} hint={`${stats.draws} Remis · ${stats.losses} Niederlagen`} />
+            <StatTile label="Tore" value={stats.goals} />
+            <StatTile label="Spieler des Spiels" value={stats.mvps} />
+          </>
+        )}
         <StatTile label="Spielstärke (Elo)" value={stats.matches > 0 ? stats.elo : "–"} hint={p.cityRank ? `Platz ${p.cityRank}${user.city ? ` in ${user.city}` : ""}` : "Rang ab 5 Spielen"} />
-        <StatTile label="Gelbe Karten" value={stats.yellowCards} />
-        <StatTile label="Rote Karten" value={stats.redCards} />
-        <StatTile label="Siegesserie" value={stats.winStreak} />
-        <StatTile label="Siegquote" value={p.winRate === null ? "–" : `${p.winRate} %`} />
-        <StatTile label="Tore pro Spiel" value={p.goalsPerGame ?? "–"} />
+        {!gast && (
+          <>
+            <StatTile label="Gelbe Karten" value={stats.yellowCards} />
+            <StatTile label="Rote Karten" value={stats.redCards} />
+            <StatTile label="Siegesserie" value={stats.winStreak} />
+            <StatTile label="Siegquote" value={p.winRate === null ? "–" : `${p.winRate} %`} />
+            <StatTile label="Tore pro Spiel" value={p.goalsPerGame ?? "–"} />
+          </>
+        )}
       </section>
 
-      <Sparkline values={p.eloHistory} label="Elo-Verlauf" />
+      {!gast && <Sparkline values={p.eloHistory} label="Elo-Verlauf" />}
 
       {p.reliability !== undefined && (
         <section className="card text-sm" data-testid="reliability">

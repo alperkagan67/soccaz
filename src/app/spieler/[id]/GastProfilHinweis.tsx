@@ -4,6 +4,7 @@
 // Profil öffnen, Häkchen "mindestens 18", "Ja"; "Nein" geht in zwei). Das Häkchen wird nicht gespeichert. Die Regeln prüft der Server (setzeGastProfil).
 import { useState } from "react";
 import { useFormAction } from "@/components/useFormAction";
+import { GAST_SICHT_TEXT } from "@/lib/profil-gast";
 import { gastProfilWahlAction } from "@/server/account-actions";
 
 export function GastProfilHinweis() {
@@ -12,7 +13,7 @@ export function GastProfilHinweis() {
   return (
     <form action={formAction} onSubmit={onSubmit} className="card space-y-3 text-sm" data-testid="gast-profil-hinweis">
       <p className="font-semibold">Möchtest du dein Profil auch für Gäste sichtbar machen?</p>
-      <p className="text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse. Du kannst das jederzeit in den Einstellungen ändern.</p>
+      <p className="text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann {GAST_SICHT_TEXT}. Du kannst das jederzeit in den Einstellungen ändern.</p>
       <label className="flex min-h-11 items-start gap-2">
         <input type="checkbox" name="ueber18" className="mt-1 size-5" checked={ja18} onChange={(e) => setJa18(e.target.checked)} />
         <span>
