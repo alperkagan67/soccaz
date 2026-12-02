@@ -5,6 +5,9 @@ import { requirePermission } from "@/server/session";
 import { saveInvoiceSettingsAction, savePlatformSettingsAction, setCardSwitchAction } from "@/server/admin-finance-actions";
 import { formatDateTime } from "@/lib/time";
 import { getCardSwitch } from "@/server/payment-switch";
+import { lookAn } from "@/server/look-schalter";
+import { setLookSchalterAction } from "@/server/look-schalter-actions";
+import { LookSchalter } from "./LookSchalter";
 import { getSetting, minPaidPlayers, paymentsEnabled } from "@/server/settings";
 
 export const metadata: Metadata = { title: "Admin: Einstellungen" };
@@ -14,6 +17,7 @@ export default async function SettingsAdminPage() {
   const [enabled, minPaid, emergency, vatMode, vatNote] = await Promise.all([paymentsEnabled(), minPaidPlayers(), getSetting<string>("emergency_phone", ""), getSetting<string | number>("vat_mode", ""), getSetting<string>("vat_note", "")]);
   const provider = activeProvider();
   const cardSwitch = await getCardSwitch();
+  const look = await lookAn();
 
   return (
     <div className="space-y-4">
@@ -76,6 +80,7 @@ export default async function SettingsAdminPage() {
           </ActionForm>
         )}
       </section>
+      <LookSchalter an={look} einAction={setLookSchalterAction.bind(null, true)} ausAction={setLookSchalterAction.bind(null, false)} />
       <ActionForm action={saveInvoiceSettingsAction} submit="Rechnungseinstellungen übernehmen" keepOnSuccess>
         <h2 className="font-semibold">Rechnungen an die Hallen</h2>
         <div>
