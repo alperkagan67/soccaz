@@ -31,8 +31,20 @@ function cleanReason(reason: string): string {
   return r;
 }
 
+/**
+ * Backlog 291: Welche Hallen hat dieses Konto (aktiver Zugang) und welche Spiele haben dort eine offene Hallenanfrage? Nur lesen, ohne Sperre. Die Konto-Löschung sperrt damit Hallen und diese Spiele
+ * VOR der Nutzerzeile (Reihenfolge Halle -> Spiel -> Nutzer wie in answerHallRequest: Spiel -> Nutzer-Schlüssel-Share beim Protokolleintrag), sonst Zyklus gegen die Antwort derselben Person (40P01).
+ */
+export async function hallenAnfragenDesKontos(tx: Pick<Tx, "select">, userId: string): Promise<{ venueIds: string[]; matchIds: string[] }> {
+  const hallen = await tx.select({ venueId: venueAccess.venueId }).from(venueAccess).where(and(eq(venueAccess.userId, userId), sql`${venueAccess.status} <> 'revoked'`));
+  const venueIds = [...new Set(hallen.map((h) => h.venueId))].sort();
+  if (venueIds.length === 0) return { venueIds, matchIds: [] };
+  const offen = await tx.select({ matchId: matchHallRequests.matchId }).from(matchHallRequests).where(and(inArray(matchHallRequests.venueId, venueIds), eq(matchHallRequests.status, "pending")));
+  return { venueIds, matchIds: [...new Set(offen.map((o) => o.matchId))].sort() };
+}
+
 /** Sperrt Hallen nach id sortiert (immer als Erstes, vor venue_access und matches). */
-async function lockVenues(tx: Tx, venueIds: string[]): Promise<void> {
+export async function lockVenues(tx: Tx, venueIds: string[]): Promise<void> {
   const ids = [...new Set(venueIds)].sort();
   if (ids.length) await tx.select({ id: venues.id }).from(venues).where(inArray(venues.id, ids)).orderBy(asc(venues.id)).for("update");
 }
