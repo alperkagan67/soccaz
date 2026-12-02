@@ -576,3 +576,12 @@ body:has([data-look]:not([data-look-ende])):has([data-teamseite]) header a.btn-p
 .look [data-teamseite] [data-testid="team-settings"] > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
 .look [data-teamseite] [data-testid="team-settings"][open] > summary::after { content: "Zuklappen \25B4"; }
 body:has([data-look]:not([data-look-ende])):has(main h1.sr-only) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+/* Nachtrag 5a-3a (Design-Prüfer): native Bedienelemente im Dunkeln (Haken, Datum, Auswahl-Pfeile), Platzhalter lesbar, sichtbarer Fokus, 44-px-Tippflächen auch für aufklappbare Zeilen, „Verbinde…“ nicht abschneiden */
+@media screen {
+  .look input, .look select, .look textarea { color-scheme: dark; }
+  .look input[type="checkbox"], .look input[type="radio"] { accent-color: var(--accent); }
+}
+.look input::placeholder, .look textarea::placeholder { color: var(--muted); opacity: 1; }
+.look input:focus-visible, .look select:focus-visible, .look textarea:focus-visible, .look .field:focus, .look summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.look summary { display: flex; align-items: center; min-height: 2.75rem; }
+.look span.inline-block.w-24 { width: auto; min-width: 6rem; white-space: nowrap; }

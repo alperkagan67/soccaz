@@ -274,6 +274,56 @@ test("Teamseite im Look (5b-1a): Kopf mit Rolle und genau einer Hauptaktion, Tea
   kontrastAuswerten(gemessen, "Teamseite Kopf");
 });
 
+test("Angemeldeter Captain (390 und 1440 px): die /app-Unterseiten (Benachrichtigungen, Einstellungen, Team gründen, Turnier anlegen) im Look mit Kontrast und axe; mit Schalter AUS bleiben sie hell", async ({ browser }) => {
+  const seiten: [string, string][] = [
+    ["/app/benachrichtigungen", "benachrichtigungen"],
+    ["/app/einstellungen", "einstellungen"],
+    ["/app/teams/neu", "team-gruenden"],
+    ["/app/turniere/neu", "turnier-anlegen"],
+  ];
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    for (const [pfad, name] of seiten) {
+      await page.goto(pfad);
+      await expect(page.getByRole("heading", { level: 1 }).first(), `${name}: Überschrift`).toBeVisible({ timeout: 60_000 });
+      await imLook(page, name);
+      const klein = await page.locator("main summary, main button, main a.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
+      expect(klein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
+      const haken = await page.locator("main input[type='checkbox']").evaluateAll((els) => els.map((e) => getComputedStyle(e).accentColor));
+      for (const farbe of haken) expect(farbe, `${name}: Haken in der Akzentfarbe (nicht das native Blau)`).not.toBe("auto");
+      const feld = page.locator("main input:not([type='checkbox']):not([type='radio']):not([type='hidden']):not([type='file']), main select, main textarea").first();
+      if ((await feld.count()) > 0) {
+        await feld.focus();
+        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Tab"); // Tastaturfokus, damit :focus-visible gilt
+        expect(await feld.evaluate((e) => getComputedStyle(e).outlineWidth), `${name}: sichtbarer Fokusring`).toBe("3px");
+      }
+      await bild(page, `app-${name}`, breite);
+      await axeMelden(page, test.info(), `look-seiten-app-${name}-${breite}`);
+      await kontrastMessen(page, `app-${name}`, breite, gemessen);
+    }
+  }
+  kontrastAuswerten(gemessen, "App-Unterseiten");
+
+  await setPlatformSetting("look_start_enabled", false);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    for (const [pfad] of seiten) {
+      await page.goto(pfad);
+      await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator("[data-look], [data-testid='look-fuss']"), `${pfad}: kein Look`).toHaveCount(0);
+      expect(helligkeit(await hintergrund(page)), `${pfad}: bleibt hell`).toBeGreaterThan(DUNKEL);
+    }
+  } finally {
+    await setPlatformSetting("look_start_enabled", true);
+  }
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");
