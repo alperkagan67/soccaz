@@ -27,7 +27,7 @@ describe("Team bearbeiten", () => {
   it("nur Admins, Name eindeutig, Adresse bleibt gleich", async () => {
     const { admin, team, members } = await teamWith(1);
     const other = await makeTeam((await makeUser("x")).id, "Anderes Team");
-    await expect(updateTeam(members[0].id, team.id, { name: "Neuer Name", city: "Essen", strength: 4 })).rejects.toThrow(/Team-Admins/);
+    await expect(updateTeam(members[0].id, team.id, { name: "Neuer Name", city: "Essen", strength: 4 })).rejects.toThrow(/Captains/);
     await expect(updateTeam(admin.id, team.id, { name: "ab", city: "Essen", strength: 4 })).rejects.toThrow(/3 bis 40/);
     await expect(updateTeam(admin.id, team.id, { name: "Neuer Name", city: "Mars", strength: 4 })).rejects.toThrow(/Stadt/);
     await expect(updateTeam(admin.id, team.id, { name: "Neuer Name", city: "Essen", strength: 9 })).rejects.toThrow(/1 bis 5/);
@@ -40,7 +40,7 @@ describe("Team bearbeiten", () => {
 describe("Rollen und Mitglieder", () => {
   it("Admin ernennen, letzten Admin nicht abwählen, Mitglied entfernen", async () => {
     const { admin, team, members } = await teamWith(2);
-    await expect(setMemberRole(members[0].id, team.id, members[1].id, "admin")).rejects.toThrow(/Team-Admins/);
+    await expect(setMemberRole(members[0].id, team.id, members[1].id, "admin")).rejects.toThrow(/Captains/);
     await expect(setMemberRole(admin.id, team.id, admin.id, "player")).rejects.toThrow(/mindestens einen Admin/);
     await setMemberRole(admin.id, team.id, members[0].id, "admin");
     expect(await roleOf(team.id, members[0].id)).toBe("admin");
@@ -96,7 +96,7 @@ describe("Team verlassen und auflösen", () => {
     const m = await makeMatch({ hoursAhead: 72 });
     await expect(dissolveTeam(m.adminA.id, m.home.id)).rejects.toThrow(/kommende Spiele/);
     const { admin, team, members } = await teamWith(1);
-    await expect(dissolveTeam(members[0].id, team.id)).rejects.toThrow(/Team-Admins/);
+    await expect(dissolveTeam(members[0].id, team.id)).rejects.toThrow(/Captains/);
     const inv = await createInvite(admin.id, team.id);
     await dissolveTeam(admin.id, team.id);
     expect((await db.select().from(teams).where(eq(teams.id, team.id)))[0].archivedAt).not.toBeNull();
@@ -110,7 +110,7 @@ describe("Einladungen", () => {
   it("alle Links widerrufen, danach funktioniert kein Link mehr", async () => {
     const { admin, team, members } = await teamWith(1);
     const inv = await createInvite(admin.id, team.id);
-    await expect(revokeInvites(members[0].id, team.id)).rejects.toThrow(/Team-Admins/);
+    await expect(revokeInvites(members[0].id, team.id)).rejects.toThrow(/Captains/);
     await revokeInvites(admin.id, team.id);
     const newcomer = await makeUser("newcomer");
     await expect(joinWithInvite(newcomer.id, inv.token)).rejects.toThrow();

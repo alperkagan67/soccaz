@@ -14,7 +14,7 @@ export async function setStreamUrl(userId: string, matchId: string, url: string)
   if (m.status === "cancelled") throw new DomainError("Das Spiel ist abgesagt.");
   const [u] = await db.select({ role: users.role }).from(users).where(eq(users.id, userId));
   const [admin] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [m.home, m.away])));
-  if (u?.role !== "admin" && !admin) throw new DomainError("Nur Team-Admins dieses Spiels können den Stream eintragen.");
+  if (u?.role !== "admin" && !admin) throw new DomainError("Nur Captains dieses Spiels können den Stream eintragen.");
   await db.update(matches).set({ streamUrl: value || null }).where(eq(matches.id, matchId));
   await audit(userId, value ? "match.stream_set" : "match.stream_remove", "match", matchId, { after: { streamUrl: value || null } });
 }
