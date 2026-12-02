@@ -41,7 +41,8 @@
       "turnier-assistent.spec.ts",
       "look-fundament.spec.ts",
       "look-start.spec.ts",
-      "look-app.spec.ts"
+      "look-app.spec.ts",
+      "look-neuling.spec.ts"
     ],
     "3": [
       "admin-hallen-anfragen.spec.ts",

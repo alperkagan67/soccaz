@@ -4,6 +4,7 @@
 // `src/lib/player-onboarding.ts` und laufen am Server genauso (Aktion `completeOnboardingAction`). Diese Datei enthält nur Oberfläche und Texte. Das Geburtsdatum wird nie gespeichert
 // (weder im Browser-Entwurf noch in der Datenbank) und steht auch nicht im Klartext in der Zusammenfassung. Die Schritte stehen außerhalb der Komponente (stabile Identität).
 import type { ReactNode } from "react";
+import "@/app/app/turniere/neu/assistent-look.css";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { DateParts } from "@/components/ui/DateParts";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
@@ -135,7 +136,7 @@ export function buildPlayerSteps(): readonly AssistentSchritt[] {
 const STEPS = buildPlayerSteps();
 
 /** `userId`: Teil des Entwurfsschlüssels, damit auf einem geteilten Gerät ein zweiter Nutzer den Entwurf (Name, Stadt, Position) des ersten nie sieht oder als Anzeigename übernimmt. */
-export function PlayerOnboarding({ defaultName, next, userId, abschlussAction }: { defaultName: string; next: string; userId: string; abschlussAction: (prev: ActionState, formData: FormData) => Promise<ActionState> }) {
+export function PlayerOnboarding({ defaultName, next, userId, abschlussAction, look = false, klasse = "" }: { defaultName: string; next: string; userId: string; abschlussAction: (prev: ActionState, formData: FormData) => Promise<ActionState>; look?: boolean; klasse?: string }) {
   return (
     <Assistent
       id={`${PLAYER_ONBOARDING_ID}:${userId}`}
@@ -145,6 +146,7 @@ export function PlayerOnboarding({ defaultName, next, userId, abschlussAction }:
       abschlussLabel="Los geht's"
       abschlussAction={abschlussAction}
       erfolg={<p data-testid="onboarding-done">Willkommen bei Socaz! Du wirst weitergeleitet.</p>}
+      {...(look ? { look: true, klasse } : {})}
     />
   );
 }

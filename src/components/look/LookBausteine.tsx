@@ -52,13 +52,14 @@ export function LookZeile({ href, titel, meta, status, testId }: { href: string;
 export type LookMeldungArt = "empty" | "error";
 
 /** Leer- und Fehlerzustand als Karte: Titel, ein Satz Grund, genau eine nächste Handlung. Fehler sind `role="alert"`, leere Zustände `role="status"`. */
-export function LookMeldung({ art, titel, grund, aktion, testId }: { art: LookMeldungArt; titel: string; grund: string; aktion?: { label: string; href: string }; testId?: string }) {
+export function LookMeldung({ art, titel, grund, aktion, testId, ueberschrift = false }: { art: LookMeldungArt; titel: string; grund: string; aktion?: { label: string; href: string }; testId?: string; ueberschrift?: boolean }) {
+  const Titel = ueberschrift ? "h1" : "p"; // trägt die Meldung die ganze Seite (Einladung ungültig), ist ihr Titel die Überschrift der Seite
   if (art === "empty") {
     return (
       <section role="status" data-kind="empty" className="lk-karte lk-meldung lk-leer lk-leer-meldung" data-testid={testId}>
         <span className="lk-leer-zahl lk-anzeige" aria-hidden>0</span>
         <div className="lk-leer-inhalt">
-          <p className="lk-titel">{titel}</p>
+          <Titel className="lk-titel">{titel}</Titel>
           <p className="lk-text">{grund}</p>
           {aktion ? (
             <div className="lk-reihe">
@@ -74,7 +75,7 @@ export function LookMeldung({ art, titel, grund, aktion, testId }: { art: LookMe
       <div className="lk-meldung-kopf">
         <span aria-hidden className="lk-meldung-symbol">✕</span>
         <div className="min-w-0">
-          <p className="lk-titel">{titel}</p>
+          <Titel className="lk-titel">{titel}</Titel>
           <p className="lk-text">{grund}</p>
         </div>
       </div>

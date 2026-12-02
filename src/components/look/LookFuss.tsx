@@ -9,7 +9,7 @@ import { isVenueManager } from "@/server/venue-access-rules";
  * Fußzeile der Look-Seiten: dieselben Links und Regeln wie `Footer` (Turnier-Betrieb ohne gesperrte Bereiche, „Für Hallenbetreiber“ je nach Hallenzugang), aber in Gruppen:
  * Entdecken, Hilfe, Rechtliches, Sprache. Solange sie auf einer Look-Seite steht, blendet look.css die bisherige Fußzeile aus (nur dann); die Links bleiben also genau einmal da.
  */
-export async function LookFuss() {
+export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) {
   const { locale, t } = await getT();
   const user = await getCurrentUser();
   const nurTurnier = gesperrtFuerNutzer(user);
@@ -50,9 +50,9 @@ export async function LookFuss() {
     },
   ];
   return (
-    <div className="lk-fuss" data-look-fuss data-testid="look-fuss">
+    <div className={kompakt ? "lk-fuss lk-fuss-kompakt" : "lk-fuss"} data-look-fuss data-testid="look-fuss">
       <div className="lk-fuss-gruppen">
-        {gruppen.map((g) => {
+        {gruppen.filter((g) => !kompakt || g.titel === "Rechtliches").map((g) => {
           const links = g.links.filter(([href]) => show(href));
           if (links.length === 0) return null;
           return (
