@@ -1,0 +1,115 @@
+import { mkdirSync } from "node:fs";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { axeMelden } from "./axe-meldung";
+import { clickReady } from "./flows";
+import { closeContexts, newUser, run } from "./helpers";
+import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
+
+// Paket 2: Startseite im Look (Schalter look_start_enabled). Ziel 1 „Ich bin neu und möchte mit meinem Team mitspielen“ (Start, Anmelden bzw. Meine Spiele), Ziel 2 „Ich möchte mein Turnier wiederfinden“.
+// Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder bei 390 und 1440 ab.
+const BILDER = process.env.BILDER_ZIEL;
+const DUNKEL_BG = "rgb(15, 25, 20)"; // #0f1914
+
+test.describe.configure({ mode: "serial" });
+test.setTimeout(120_000);
+
+test.beforeAll(async () => {
+  await setPlatformSetting("look_start_enabled", true);
+});
+test.afterAll(async () => {
+  await setPlatformSetting("look_start_enabled", false);
+});
+test.afterEach(async ({ browser }) => {
+  await closeContexts(browser);
+});
+
+const hintergrund = (page: Page) => page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
+async function bild(page: Page, name: string, breite: number) {
+  if (!BILDER) return;
+  mkdirSync(BILDER, { recursive: true });
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  const hoehe = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: breite, height: Math.min(Math.max(hoehe, 800), 4000) });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${BILDER}/${name}-${breite}.png` });
+}
+
+for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
+  test(`Gast (helles System) bei ${breite} px: dunkler Look, EINE Hauptaktion, kein Foto, Ziel 1 führt zur Anmeldung, Tippflächen, Tastatur, axe`, async ({ browser }, testInfo: TestInfo) => {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    await page.goto("/");
+    await expect(page.getByTestId("start-hero")).toBeVisible({ timeout: 60_000 });
+    expect(await hintergrund(page), "dunkel trotz hellem Schema").toBe(DUNKEL_BG);
+    // Eine Hauptaktion; kein Foto (nur das Logo); Spielarten, Schritte und Zähler sind da
+    await expect(page.locator(".lk-btn-haupt")).toHaveCount(1);
+    await expect(page.getByTestId("home-main-action")).toHaveAttribute("href", "/anmelden");
+    await expect(page.getByTestId("home-main-action")).toContainText("Jetzt starten");
+    await expect(page.locator('main img[src*="reel"], main video')).toHaveCount(0);
+    for (const id of ["game-modes", "mode-team", "mode-private", "mode-tournament", "how-it-works", "platform-stats"]) await expect(page.getByTestId(id), id).toBeVisible();
+    // Tippflächen mindestens 44 px
+    const klein = await page.locator("main .lk-btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 43.5 || r.width < 43.5).length);
+    expect(klein, "Knöpfe unter 44 px").toBe(0);
+    // Tastatur: Tab erreicht die Hauptaktion, der Fokusring ist sichtbar (3 px)
+    let ring = "";
+    for (let i = 0; i < 14 && !ring; i++) {
+      await page.keyboard.press("Tab");
+      ring = await page.evaluate(() => {
+        const el = document.activeElement as HTMLElement | null;
+        return el?.getAttribute("data-testid") === "home-main-action" ? getComputedStyle(el).outlineWidth : "";
+      });
+    }
+    expect(ring, "Tab erreicht die Hauptaktion mit sichtbarem Fokus").toBe("3px");
+    await axeMelden(page, testInfo, `Look-Start Gast ${breite}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "kein seitliches Scrollen").toBe(true);
+    await bild(page, "start-gast", breite);
+    await page.setViewportSize({ width: breite, height: hoehe });
+    await clickReady(page.getByTestId("home-main-action"));
+    await expect(page).toHaveURL(/\/anmelden/, { timeout: 30_000 });
+  });
+}
+
+test("Angemeldet: Hauptaktion führt zu Meine Spiele; Ziel 2: das eigene Turnier steht schon auf der Startseite", async ({ browser }, testInfo: TestInfo) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await newUser(page, "lkstart");
+  const id = await userIdByEmail(`lkstart-${run}@test.local`);
+  const [t] = await query<{ id: string }>(
+    `insert into tournaments (organizer_id, name, city, starts_on, format, max_teams, total_cents, hourly_cents, duration_min, final_share_cents, status, registration_deadline, starts_at, is_private, price_round, venue_access_required_snapshot, commission_percent_snapshot)
+     values ($1, $2, 'Bottrop', (now() + interval '9 days')::date, 'knockout', 8, 16000, 8000, 120, 1000, 'registration', now() + interval '5 days', now() + interval '9 days', true, 1, false, 10.00) returning id`,
+    [id, "Hallencup Bottrop"],
+  );
+  await page.goto("/");
+  await expect(page.getByTestId("start-hero")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByTestId("home-main-action")).toContainText("Weiter zu Meine Spiele");
+  await expect(page.getByTestId("home-main-action")).toHaveAttribute("href", "/app");
+  await expect(page.getByTestId("home-my-tournaments")).toBeVisible();
+  await expect(page.getByTestId("home-my-tournament").first()).toContainText("Hallencup Bottrop");
+  await expect(page.getByTestId("home-my-tournament").first()).toContainText("Du veranstaltest");
+  await expect(page.locator(".lk-btn-haupt")).toHaveCount(1);
+  await axeMelden(page, testInfo, "Look-Start angemeldet 390");
+  await bild(page, "start-angemeldet", 390);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await clickReady(page.getByTestId("home-my-tournament").first());
+  await expect(page).toHaveURL(new RegExp(`/turniere/${t.id}$`), { timeout: 30_000 });
+});
+
+test("Reduzierte Bewegung: keine Übergänge auf Knöpfen und Karten", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion: "reduce" })).newPage();
+  await page.goto("/");
+  await expect(page.getByTestId("start-hero")).toBeVisible({ timeout: 60_000 });
+  const dauer = await page.locator(".lk-btn").first().evaluate((el) => getComputedStyle(el).transitionDuration);
+  expect(dauer.split(",").every((d) => d.trim() === "0s"), `Übergangsdauer ${dauer}`).toBe(true);
+});
+
+test("Schalter AUS: die bisherige Startseite, kein Look", async ({ browser }) => {
+  await setPlatformSetting("look_start_enabled", false);
+  try {
+    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+    await page.goto("/");
+    await expect(page.getByTestId("home-main-action")).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator(".lk-hero, [data-look]")).toHaveCount(0);
+    await expect(page.getByTestId("home-main-action")).toHaveClass(/btn-primary/);
+    expect(await hintergrund(page), "bleibt hell").not.toBe(DUNKEL_BG);
+  } finally {
+    await setPlatformSetting("look_start_enabled", true);
+  }
+});

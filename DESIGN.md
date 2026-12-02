@@ -400,3 +400,10 @@ Gilt nur für Seiten in der Look-Hülle (`src/components/look/Look.tsx`); Standa
 - **Hintergrund:** wie die Musterseite (Rasenverlauf, Mähstreifen, Flutlicht von oben), eine feste Ebene, keine Animation, kein Spielfeld-Bild.
 - **Schrift:** Barlow Condensed 700/800 (selbst gehostet, OFL, `next/font/local`) nur in der Hülle, für Zahlen und Überschriften (`.lk-anzeige`); Text bleibt in der App-Schrift.
 - **Kontrast gemessen** (Test): Tinte ab 7:1 auf Grund und Flächen, gedämpfte Schrift ab 4,5:1, Schrift auf Orange ab 4,5:1, Rand der Bedienelemente und Fokus ab 3:1, Status-Farben ab 4,5:1.
+
+### Startseite im Look (Paket 2, hinter dem Schalter `look_start_enabled`)
+
+- **Hero ohne Foto:** Rasen per CSS (senkrechte Mähstreifen, Flutlicht von oben, dunkler Verlauf), Logo, Titel in Barlow Condensed (zweite Zeile in `accent-text`), ein Satz, **eine** Hauptaktion (`lk-btn-haupt`: Gäste „Jetzt starten“, Angemeldete „Weiter zu Meine Spiele“, Turnier-Betrieb „Zu den Turnieren“); alle anderen Wege sind ruhig (`lk-btn-leise`). Keine Linien unter dem Text.
+- **Karten:** Verlauf, Lichtrand oben, weicher Schatten (`lk-karte`); Spielarten als drei Karten mit ruhigen Wegen, vier Schritte als nummerierte Karten (Zahl in Barlow auf Orange), Zähler als drei Karten, Meine Turniere (bis zu zwei laufende oder kommende) als Zeilenkarten mit Zustandswort.
+- **Bewegung** nur bei `prefers-reduced-motion: no-preference` und nur als Übergang von `transform` und Farben; Hover nur mit Zeiger.
+- Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite (Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS).
