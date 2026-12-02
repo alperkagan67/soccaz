@@ -14,6 +14,7 @@ import { playerSchedule } from "@/server/profiles";
 import { venueAccess, venues } from "@/db/schema-finance";
 import { notifyUsers } from "@/server/notifications";
 import { cleanup, grantVenueAccess, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // Versand abfangen: was wirklich per Mail und Push hinausginge
 const gesendet = vi.hoisted(() => ({ mail: [] as { to: string; text: string }[], push: [] as { url: string }[] }));
@@ -42,6 +43,7 @@ async function ablauf(name: string) {
   for (let n = 0; n < 4; n++) {
     const captain = await makeUser("cap");
     const tm = await makeTeam(captain.id, "Turnier");
+    await fuelleTeam(tm.id);
     await registerTeam(captain.id, t.id, tm.id, await tokenOf(t.id));
     leute.push(captain.id);
     for (let i = 1; i < 5; i++) {

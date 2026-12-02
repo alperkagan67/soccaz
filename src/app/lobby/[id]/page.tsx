@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { formatDateTime, formatTime, toBerlinInputValue } from "@/lib/time";
 import { formatEuro } from "@/lib/money";
-import { hasFreeSlot, MIN_READY_PER_TEAM } from "@/lib/lobby-rules";
+import { hasFreeSlot, mindestJeTeam } from "@/lib/lobby-rules";
 import { ShareLink } from "@/components/ShareLink";
 import { ActionButton } from "@/components/ActionButton";
 import { regenerateGameInviteAction, revokeGameInviteAction } from "@/server/privategame-actions";
@@ -74,6 +74,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
   const { match, payments, participants, counts, pendingStrangers, active, roster, strength, capacity } = view;
   const isPrivate = match.kind === "private";
+  const mindest = mindestJeTeam(match); // Mindestzahl bereiter Spieler je Team für dieses Spielformat
   const v = view.viewer ?? { id: "", platformAdmin: false, membershipTeamId: null, adminOf: [] as string[], participant: null, canManage: false, canJoin: false, teamFull: false, canJoinAsSubstitute: false };
   if (match.kind === "tournament") redirect(`/spiele/${match.id}`); // Turnierspiele haben keine eigene Lobby: Ergebnis auf der Spielseite, Überblick im Turnier
   const confirmed = match.status === "confirmed";
@@ -155,7 +156,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         : step === 2
           ? teamIds.map((id) => ({ teamId: id, teamName: teamLabel(id), done: true, text: "Uhrzeit bestätigt, wartet auf die Hallen" }))
           : step === 3 || step === 4
-            ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome }, { id: match.awayId, name: match.awayName, ready: counts.readyAway }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= MIN_READY_PER_TEAM, text: `${t.ready} von ${MIN_READY_PER_TEAM} Spielern bereit` }))
+            ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome }, { id: match.awayId, name: match.awayName, ready: counts.readyAway }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= mindest, text: `${t.ready} von ${mindest} Spielern bereit` }))
             : [];
   const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen.") : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
   const slots = scheduling ? windowSlots(scheduling.windows, match.durationMin, new Date()).map((d) => ({ value: toBerlinInputValue(d), label: `${formatTime(d)} Uhr` })) : [];
@@ -195,7 +196,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     const list = participants.filter((p) => p.teamId === t.id);
     const paid = list.filter((p) => p.paid).length;
     const ready = list.filter((p) => p.ready).length;
-    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && list.length >= MIN_READY_PER_TEAM && // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste)
+    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && list.length >= mindest && // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste)
        ready === list.length && (cardOn ? teamCardsReady[t.id] === true : !payments.enabled || paid === list.length) };
   });
   const myFinal = finalTeams.find((t) => t.id === myFinalTeamId);
@@ -222,7 +223,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
-    minReady: MIN_READY_PER_TEAM,
+    minReady: mindest,
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
   });
 
@@ -330,7 +331,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <FinalConfirm
           matchId={match.id}
           paymentsOn={payments.enabled && !cardOn}
-          minPlayers={MIN_READY_PER_TEAM}
+          minPlayers={mindest}
           payable={istZahlungspflichtig(cardOn, payments.priceCents)}
           priceOpen={preisZustand(cardOn, payments.priceCents) === "offen"}
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
@@ -397,7 +398,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {match.status === "lobby" && active && !open && (
         <p className="card text-sm text-muted">
-          Das Spiel ist angesetzt und die Halle wird gebucht, sobald in beiden Teams mindestens {MIN_READY_PER_TEAM} bereit sind.
+          Das Spiel ist angesetzt und die Halle wird gebucht, sobald in beiden Teams mindestens {mindest} bereit sind.
         </p>
       )}
 
@@ -480,7 +481,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
               <h2 className="font-semibold">
                 {isPrivate ? t.name : <Link href={`/teams/${t.slug}`} className="hover:text-accent-fg">{t.name}</Link>}
               </h2>
-              <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{MIN_READY_PER_TEAM}</span>
+              <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{mindest}</span>
             </div>
             <ul className="space-y-2 text-sm">
               {participants.filter((p) => p.teamId === t.id).map((p, i) => (
@@ -532,7 +533,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <FinalConfirm
           matchId={match.id}
           paymentsOn={payments.enabled && !cardOn}
-          minPlayers={MIN_READY_PER_TEAM}
+          minPlayers={mindest}
           payable={istZahlungspflichtig(cardOn, payments.priceCents)}
           priceOpen={preisZustand(cardOn, payments.priceCents) === "offen"}
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}

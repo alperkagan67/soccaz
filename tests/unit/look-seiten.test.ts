@@ -70,6 +70,30 @@ describe("Segment-Layouts", () => {
   });
 });
 
+describe("Paket 5a-2: Turniere und die übrigen Bereiche", () => {
+  const REST = ["rangliste", "ligen", "lobby", "suche", "mitspieler", "matchmaking", "profitag"];
+  it("die Layouts der übrigen Bereiche tragen die Hülle AUSSEN und die Sperre (BereichGate) unverändert innen", () => {
+    for (const b of REST) {
+      const l = lesen(`src/app/${b}/layout.tsx`);
+      expect(l, b).toContain("<BereichGate>{children}</BereichGate>"); // Zeile des Wächters turnier-only-wachter bleibt wörtlich
+      expect(l.indexOf("<LookHuelle>"), b).toBeGreaterThan(-1);
+      expect(l.indexOf("<LookHuelle>"), `${b}: Hülle außen`).toBeLessThan(l.indexOf("<BereichGate>"));
+      expect(l.indexOf("</BereichGate>"), `${b}: Hülle schließt außen`).toBeLessThan(l.indexOf("</LookHuelle>"));
+    }
+  });
+  it("Turnierliste und Turnierseite: die Haupt-Rückgaben stehen in der Hülle (die neutrale Seite bei ungültigem Link bleibt unverändert), die Druckseite nicht", () => {
+    const liste = lesen("src/app/turniere/page.tsx");
+    expect(liste).toContain("<LookHuelle>");
+    expect(liste).toContain("</LookHuelle>");
+    const seite = lesen("src/app/turniere/[id]/page.tsx");
+    expect(seite).toContain("if (!data) return <EinladungUngueltig />;"); // die neutrale Seite bleibt Zeichen für Zeichen (Wächter turnier-token: kein Existenz-Orakel); sie ist noch hell (5b)
+    expect(seite.match(/<LookHuelle>/g)).toHaveLength(1);
+    expect(seite.match(/<\/LookHuelle>/g)).toHaveLength(1);
+    expect(seite).toContain("redirect(`/willkommen?next="); // die Weiterleitung bleibt vor der Hülle
+    expect(lesen("src/app/turniere/[id]/druck/page.tsx")).not.toContain("LookHuelle");
+  });
+});
+
 describe("Paket 5a: Anpassungen für die dunkle Haut (look.css)", () => {
   const css = lesen("src/components/look/look.css");
   const teil = css.slice(css.indexOf("Paket 5a: Hülle"));
@@ -81,7 +105,7 @@ describe("Paket 5a: Anpassungen für die dunkle Haut (look.css)", () => {
     for (const z of zeilen) expect(z.startsWith(".look") || z.startsWith("@layer utilities { .look"), z).toBe(true);
   });
   it("Nachtrag: Melden-Knopf 44 px, Kaderzeile bricht um statt zu kürzen", () => {
-    for (const t of ["button.text-xs.underline { min-height: 2.75rem;", '[data-testid="player-row-name"] { white-space: normal;', '[data-testid="member"] > div:first-child { flex-wrap: wrap;']) expect(teil, t).toContain(t);
+    for (const t of [".look a.underline, .look button.underline { display: inline-flex;", "button.text-xs.underline { min-height: 2.75rem;", '[data-testid="player-row-name"] { white-space: normal;', '[data-testid="member"] > div:first-child { flex-wrap: wrap;']) expect(teil, t).toContain(t);
   });
   it("Live-Punkt auf der Spielseite: nur bei laufendem Spiel „Live“, sonst „Verbunden“ (Bestandsfehler: stand auch bei beendeten Spielen)", () => {
     const s = lesen("src/app/spiele/[id]/page.tsx");

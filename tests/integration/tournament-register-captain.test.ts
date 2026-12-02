@@ -5,6 +5,7 @@ import { teamMembers, teams } from "@/db/schema";
 import { tournaments } from "@/db/schema-league";
 import { createTournament, isCaptainOfAnyTeam, registerTeam, setOrganizer } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // 013 M3 PR 2: "Team anmelden" in der Turnierliste ist nur für Captains sichtbar; der SERVER entscheidet (registerTeam), nicht die Oberfläche.
 
@@ -28,6 +29,7 @@ describe("Turnier-Anmeldung nur durch Captains (Server)", () => {
     const member = await makeUser("mem");
     await db.insert(teamMembers).values({ teamId: team.id, userId: member.id, role: "player" });
     await expect(registerTeam(member.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/Captain/);
+    await fuelleTeam(team.id);
     await registerTeam(captain.id, t.id, team.id, await tokenOf(t.id));
   });
 

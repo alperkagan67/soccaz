@@ -6,6 +6,7 @@ import { venues } from "@/db/schema-finance";
 import { setSetting } from "@/server/settings";
 import { createTournament, joinAsPlayer, notifyMissingCardReminders, registerTeam, setOrganizer, setPaidReady, setRosterComplete } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // Kartenmodell UND Zahlungen EIN (Produktivzustand); "Zahlungen AUS" = Gratis ist in payments-off-free.test.ts abgedeckt.
 beforeAll(() => setSetting(null, "payments_enabled", true));
@@ -43,6 +44,7 @@ async function organizer() {
 async function squad(tid: string): Promise<Squad> {
   const captain = await makeUser("cap");
   const team = await makeTeam(captain.id, "Turnier");
+  await fuelleTeam(team.id);
   await registerTeam(captain.id, tid, team.id, await tokenOf(tid));
   const players = [captain];
   for (let i = 1; i < 4; i++) {

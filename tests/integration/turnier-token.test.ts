@@ -6,6 +6,7 @@ import { tournamentPlayers, tournamentTeams } from "@/db/schema-league";
 import { TOKEN_UNGUELTIG_TEXT } from "@/lib/turnier-token";
 import { createTournament, getTournament, joinAsPlayer, registerTeam, setOrganizer } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // PR 3 (Entscheid t2q 2026-11-27): privates Turnier + fehlender/falscher Token = NICHTS (Seite) und KEINE Anmeldung (Server). Gleiche Antwort für "gibt es nicht" und "falscher Token".
 afterAll(cleanup);
@@ -44,6 +45,7 @@ describe("Seite: getTournament", () => {
     const fremd = await makeUser("tkfremd2");
     const cap = await makeUser("tkcap");
     const team = await makeTeam(cap.id, "Token");
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, t.id, team.id, t.inviteToken);
     const mitglied = await makeUser("tkmit");
     await db.insert(teamMembers).values({ teamId: team.id, userId: mitglied.id, role: "player" });
@@ -75,6 +77,7 @@ describe("Server: registerTeam braucht bei privaten Turnieren den Token", () => 
       await expect(registerTeam(cap.id, t.id, team.id, token)).rejects.toThrow(TOKEN_UNGUELTIG_TEXT);
     }
     expect(await teamsIn(t.id)).toBe(0);
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, t.id, team.id, t.inviteToken);
     expect(await teamsIn(t.id)).toBe(1);
   });
@@ -84,6 +87,7 @@ describe("Server: registerTeam braucht bei privaten Turnieren den Token", () => 
     const t = await createTournament(o.id, { ...base, isPrivate: true, maxTeams: 4 });
     const cap = await makeUser("tkcap3");
     const team = await makeTeam(cap.id, "TokenB");
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, t.id, team.id, t.inviteToken);
     const zweite = await makeTeam(cap.id, "TokenC");
     await expect(registerTeam(cap.id, t.id, team.id, "falsch")).rejects.toThrow(TOKEN_UNGUELTIG_TEXT); // schon angemeldet, aber falscher Token
@@ -101,6 +105,7 @@ describe("Server: registerTeam braucht bei privaten Turnieren den Token", () => 
     const meldungen = new Set<string>();
     for (const tid of [t.id, "00000000-0000-4000-8000-0000000000bb", "keine-uuid", ""]) {
       try {
+        await fuelleTeam(team.id);
         await registerTeam(cap.id, tid, team.id, "falsch");
       } catch (e) {
         meldungen.add((e as Error).message);
@@ -114,11 +119,14 @@ describe("Server: registerTeam braucht bei privaten Turnieren den Token", () => 
     const priv = await createTournament(o.id, { ...base, isPrivate: true });
     const pub = await createTournament(o.id, { ...base, isPrivate: false });
     const teamO = await makeTeam(o.id, "TokenO");
+    await fuelleTeam(teamO.id);
     await registerTeam(o.id, priv.id, teamO.id); // Veranstalter mit eigenem Team
     const teamA = await makeTeam(admin.id, "TokenAd");
+    await fuelleTeam(teamA.id);
     await registerTeam(admin.id, priv.id, teamA.id); // Plattform-Admin
     const cap = await makeUser("tkcap4");
     const team = await makeTeam(cap.id, "TokenP");
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, pub.id, team.id); // öffentlich, ohne Token
     expect(await teamsIn(priv.id)).toBe(2);
     expect(await teamsIn(pub.id)).toBe(1);
@@ -129,6 +137,7 @@ describe("Server: registerTeam braucht bei privaten Turnieren den Token", () => 
     const t = await createTournament(o.id, { ...base, isPrivate: true });
     const cap = await makeUser("tkcap5");
     const team = await makeTeam(cap.id, "TokenD");
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, t.id, team.id, t.inviteToken);
     const p = await makeUser("tkpl");
     await db.insert(teamMembers).values({ teamId: team.id, userId: p.id, role: "player" });
