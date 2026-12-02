@@ -126,7 +126,9 @@ export const venueAccess = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => [
-    uniqueIndex("venue_access_one_open_per_venue").on(t.venueId).where(sql`${t.status} <> 'revoked'`),
+    // 011 v4: mehrere persönliche Zugänge je Halle; je Halle und Konto höchstens eine offene Zeile, je Halle und E-Mail höchstens eine offene Einladung
+    uniqueIndex("venue_access_one_open_per_venue_user").on(t.venueId, t.userId).where(sql`${t.status} <> 'revoked' and ${t.userId} is not null`),
+    uniqueIndex("venue_access_one_invite_per_venue_email").on(t.venueId, sql`lower(${t.invitedEmail})`).where(sql`${t.status} = 'invited'`),
     index("venue_access_user_idx").on(t.userId),
     index("venue_access_email_idx").on(sql`lower(${t.invitedEmail})`).where(sql`${t.status} = 'invited'`),
     check("venue_access_invited_chk", sql`${t.status} <> 'invited' or (${t.userId} is null and ${t.invitedEmail} is not null)`),

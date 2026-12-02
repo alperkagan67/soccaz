@@ -11,7 +11,7 @@ export const gesperrtFuerNutzer = (user: { role?: string | null } | null | undef
 export const turnierOnlyOn = (env: Record<string, string | undefined> = process.env): boolean => env.TURNIER_ONLY === "1";
 
 /** Neutraler Text der Ruheseite (Entwurf, kein Termin, kein Versprechen). */
-export const KOMMT_BALD_TEXT = "Dieser Bereich kommt bald. Im Moment gibt es auf Soccaz Turniere.";
+export const KOMMT_BALD_TEXT = "Dieser Bereich kommt bald. Im Moment gibt es auf Socaz Turniere.";
 
 // Präfixe, die samt allem darunter gesperrt sind (Segmentgrenze: "/halle" sperrt "/halle/x", nicht "/halleluja").
 const GESPERRT = ["/matchmaking", "/suche", "/hallen", "/halle", "/rangliste", "/mitspieler", "/ligen", "/overlay", "/profitag", "/lobby", "/spiel", "/app/privatspiel", "/app/suche", "/api/lobby", "/api/spiele"];
