@@ -19,6 +19,7 @@ import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { TurnierDashboard } from "./TurnierDashboard";
 import { listMyTeams } from "@/server/teams";
+import { profilMeta } from "@/lib/profil-meta";
 
 export const metadata: Metadata = { title: "Meine Spiele" };
 
@@ -38,7 +39,7 @@ export default async function DashboardPage() {
     <PageShell width="narrow">
       <PageHeader
         title={`Hey ${firstName}`}
-        meta={`${user.position} · ${user.city}`}
+        meta={profilMeta(user.position, user.city)}
         stand={
           <>
             <p className="font-semibold">{stand.line}</p>

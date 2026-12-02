@@ -112,6 +112,7 @@ Die Lobby und die Teamseite gaben für Gäste die **Nutzerkennung als React-Schl
 | `/app/turniere/neu` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/halle` | Hallenbetreiber-Bereich: requireUser | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/halle/anfragen` | Hallenbetreiber-Bereich: requireUser | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
+| `/halle/kalender` | Hallenbetreiber-Bereich: requireVenueManager | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/willkommen` | Einrichtung nach der Anmeldung: der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/lobby/[id]/uebersicht` | Spielübersicht nur für Beteiligte: der Gast wird umgeleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/api/belege/[id]` | Beleg-PDF: getCurrentUser, 401 ohne Anmeldung | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |

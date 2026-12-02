@@ -1,6 +1,7 @@
 // Hallen-Onboarding (Vertrag 013 Version 3, M2d, AC-25 und AC-31): die EINE Quelle der Schritte, Feldnamen und Prüfungen. Reine Funktionen ohne React und ohne Datenbank:
 // die Oberfläche (Assistent) und die Server-Aktion benutzen dieselben Funktionen, der Server prüft also nie nur, was der Client schon geprüft hat, und die Fehlertexte sind gleich.
 // Alle Werte kommen als Text (Formular); `parseOnboarding` macht daraus das geprüfte Eingabeobjekt für `requestVenue`.
+import { parseOeffnungszeiten } from "./halle-kalender";
 import { CITIES } from "./validation";
 import { parseEuro } from "./money";
 import type { Fehler, SchrittInfo, Werte } from "./assistent";
@@ -11,15 +12,19 @@ export const ONBOARDING_ID = "halle-onboarding";
 export const TERMS_KEY = "hallen.onboarding.terms.entwurf";
 export const TERMS_VERSION = 1;
 
-export type OnboardingStepId = "halle" | "plaetze" | "preise" | "zusammenfassung" | "abschluss";
+export type OnboardingStepId = "halle" | "plaetze" | "zeiten" | "preise" | "zusammenfassung" | "abschluss";
 
 /**
  * Schritte und ihre Felder. `nichtSpeichern`: Kontakt (personenbezogen) und Zustimmung kommen NIE in den Entwurf im Browser (sessionStorage, Klartext).
  * Die Namen der Felder sind zugleich die Namen im FormData der Server-Aktion und die Schlüssel der Feldfehler.
  */
+/** Öffnungszeiten je Wochentag (1 = Montag bis 7 = Sonntag): Haken open-N, Uhrzeiten von-N und bis-N (Vertrag 011 AC-12, Pflichtschritt). "zeiten" trägt den Fehler "kein Tag". */
+export const ZEIT_FELDER: readonly string[] = [1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`open-${n}`, `von-${n}`, `bis-${n}`]);
+
 export const ONBOARDING_STEPS: readonly (SchrittInfo & { id: OnboardingStepId })[] = [
   { id: "halle", felder: ["name", "city", "address", "contact"], nichtSpeichern: ["contact"] },
   { id: "plaetze", felder: ["courts", "surface", "hasShowers", "hasParking"] },
+  { id: "zeiten", felder: [...ZEIT_FELDER, "zeiten"] },
   { id: "preise", felder: ["price60", "price90"] },
   { id: "zusammenfassung", felder: [] },
   { id: "abschluss", felder: ["terms"], nichtSpeichern: ["terms"] },
@@ -44,6 +49,8 @@ export type VenueOnboardingInput = {
   surface: string | null;
   hasShowers: boolean;
   hasParking: boolean;
+  /** Öffnungszeiten (mindestens ein Tag), Berliner Ortszeit in Minuten ab Mitternacht. */
+  hours: { weekday: number; opensMin: number; closesMin: number }[];
   /** Hallenmiete je Termin (60 und 90 Minuten) in Cent; gilt einheitlich für alle Plätze. */
   price60Cents: number;
   price90Cents: number;
@@ -63,6 +70,9 @@ function euroField(w: Werte, k: string, label: string, out: Record<string, strin
   }
   return cents;
 }
+
+/** Die Werte des Assistenten (Text, Haken = "on") als Leser für die Prüfung des Kalenders. */
+const zeitLeser = (w: Werte) => ({ get: (n: string) => (n.startsWith("open-") ? (checked(w, n) ? "on" : null) : (w[n] ?? null)) });
 
 /** Prüfung EINES Schritts (Weiter). Gibt Fehlertexte je Feldname zurück, leer = in Ordnung. */
 export function validateStep(step: OnboardingStepId, w: Werte): Fehler {
@@ -84,6 +94,11 @@ export function validateStep(step: OnboardingStepId, w: Werte): Fehler {
     if (!Number.isInteger(n) || n < LIMITS.courts.min || n > LIMITS.courts.max) e.courts = `Anzahl der Plätze: bitte eine ganze Zahl von ${LIMITS.courts.min} bis ${LIMITS.courts.max} angeben.`;
     if (text(w, "surface").length > LIMITS.surface.max) e.surface = `Boden: höchstens ${LIMITS.surface.max} Zeichen.`;
   }
+  if (step === "zeiten") {
+    const r = parseOeffnungszeiten(zeitLeser(w));
+    if (!r.ok) Object.assign(e, r.errors);
+    else if (r.zeiten.length === 0) e.zeiten = "Bitte trage mindestens einen Öffnungstag ein. Ohne Öffnungszeiten können Spieler die Halle nicht zu festen Zeiten wählen.";
+  }
   if (step === "preise") {
     euroField(w, "price60", "Hallenmiete je Termin (60 Minuten)", e);
     euroField(w, "price90", "Hallenmiete je Termin (90 Minuten)", e);
@@ -103,6 +118,8 @@ export function validateAll(w: Werte): Fehler {
 export function parseOnboarding(w: Werte): { ok: true; input: VenueOnboardingInput } | { ok: false; errors: Fehler } {
   const errors = validateAll(w);
   if (Object.keys(errors).length > 0) return { ok: false, errors };
+  const zeiten = parseOeffnungszeiten(zeitLeser(w));
+  if (!zeiten.ok) return { ok: false, errors: zeiten.errors }; // nicht erreichbar nach validateAll, schützt den Typ
   const price60Cents = parseEuro(text(w, "price60")) as number;
   const price90Cents = parseEuro(text(w, "price90")) as number;
   const surface = text(w, "surface");
@@ -117,6 +134,7 @@ export function parseOnboarding(w: Werte): { ok: true; input: VenueOnboardingInp
       surface: surface === "" ? null : surface,
       hasShowers: checked(w, "hasShowers"),
       hasParking: checked(w, "hasParking"),
+      hours: zeiten.zeiten,
       price60Cents,
       price90Cents,
       termsKey: TERMS_KEY,

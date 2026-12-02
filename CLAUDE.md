@@ -26,6 +26,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 
 - Änderungen nur über eigenen Branch + Pull Request, nie direkt auf `main`. Merge siehe Abschnitt „Merge-Regel“.
 - Tests führt ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle) aus (Writer ≠ Reviewer). Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager. Näheres: `docs/loop/LOOP-SPEC.md`, Phase 6.
+- Erstnutzer-Test ist Pflicht für jeden neuen oder geänderten Ablauf mit Oberfläche: ein frischer Agent (vom Task Manager gestartet) spielt ihn im Browser nach; ohne bestandenen Test ist der Ablauf nicht fertig. Näheres: `docs/loop/LOOP-SPEC.md`, Phase 6.
 - Commit-Autor ist die GitHub-noreply-Adresse (`user.email` repo-lokal, auch in jedem Worktree prüfen).
 - Jeder Commit endet mit `Co-Authored-By: Claude Sonnet 5.5 <noreply@anthropic.com>`.
 - Pro Task nur die genannten Dateien ändern; nichts löschen, verschieben oder überschreiben, was nicht im Task steht.
@@ -73,6 +74,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - PR-Texte haben die Überschriften `## Anlass`, `## Änderung`, `## Risiko`, `## Beleg` (PR-Text-Check).
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (Herzschlag, `AGENTS-SETUP.md` 2.1/2.2).
 - Skill `codeguard` ist nur eine Prüf-Checkliste; `CLAUDE.md`, Verträge und Datenschutzvorgaben gehen vor; Ausnahmen in `.claude/skills/codeguard/HERKUNFT.md` vor Anwendung lesen; keine IP-/Browser-Fingerprint-Speicherung, keine Scans/Installationen daraus.
+- Skill `ui-ux-pro-max`: nur Stil-, Farb- und Typografie-Hinweise (`--domain`, kein `--stack`); `DESIGN.md`, Impeccable, Verträge und Barrierefreiheitsregeln gehen vor; Skripte nur mit Ausgabe in den Scratchpad; `SKILL.md` „REQUIRED“ (Design-System) und `--persist`/`--tokens` in die Projektwurzel NICHT befolgen; Google-Fonts-URLs in den Daten nie extern laden, nur selbst gehostete Schriften; Details: `.claude/skills/ui-ux-pro-max/HERKUNFT.md`.
 
 ## Verweise
 

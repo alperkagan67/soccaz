@@ -41,7 +41,7 @@ async function operator(tag = "vop") {
 }
 
 function form(over: Record<string, string> = {}): FormData {
-  const base: Record<string, string> = { name: name("form"), city: CITY, address: "Hallenweg 1", contact: "halle@example.test", courts: "3", surface: "Kunstrasen", hasShowers: "on", hasParking: "", price60: "40,00", price90: "55,00", terms: "on" };
+  const base: Record<string, string> = { name: name("form"), city: CITY, address: "Hallenweg 1", contact: "halle@example.test", courts: "3", surface: "Kunstrasen", hasShowers: "on", hasParking: "", "open-1": "on", "von-1": "17:00", "bis-1": "21:30", price60: "40,00", price90: "55,00", terms: "on" };
   const fd = new FormData();
   for (const [k, v] of Object.entries({ ...base, ...over })) fd.set(k, v);
   return fd;
@@ -81,6 +81,11 @@ describe("requestVenueAction: Sitzung und Eingaben", () => {
     const r = await requestVenueAction(undefined, form({ name: nm, city: "Nirgendwo", address: "x", contact: "kein-kontakt", courts: "0", price60: "0,10", price90: "abc", terms: "" }));
     expect(r?.ok).not.toBe(true);
     expect(Object.keys(r?.fieldErrors ?? {}).sort()).toEqual(["address", "city", "contact", "courts", "price60", "price90", "terms"]);
+    // Pflichtschritt Öffnungszeiten (011 AC-12): kein Öffnungstag oder ungültige Uhrzeit = Fehler am Feld, nichts angelegt
+    const ohneTag = await requestVenueAction(undefined, form({ name: nm, "open-1": "" }));
+    expect(Object.keys(ohneTag?.fieldErrors ?? {})).toEqual(["zeiten"]);
+    const falsch = await requestVenueAction(undefined, form({ name: nm, "bis-1": "16:00" }));
+    expect(Object.keys(falsch?.fieldErrors ?? {})).toEqual(["bis-1"]);
     expect(await venueByName(nm)).toBeUndefined();
     expect((await db.select().from(venueAccess).where(eq(venueAccess.userId, u.id))).length).toBe(0);
     expect((await db.select().from(auditLog).where(eq(auditLog.actorId, u.id))).length).toBe(before);
@@ -103,7 +108,7 @@ describe("requestVenueAction: gueltige Anfrage", () => {
     expect((await db.select().from(venueAccess).where(eq(venueAccess.venueId, v.id)))[0]).toMatchObject({ userId: u.id, status: "active" });
     const audits = await auditsOf(v.id);
     expect(audits).toHaveLength(1);
-    expect(audits[0].after).toMatchObject({ status: "requested", courts: 3, price60Cents: 4000, price90Cents: 5500, termsKey: "hallen.onboarding.terms.entwurf", termsVersion: 1 }); // Preise: Spur fuer Streit Betreiber/Admin um die Miete (kein Personenbezug)
+    expect(audits[0].after).toMatchObject({ status: "requested", openingDays: 1, courts: 3, price60Cents: 4000, price90Cents: 5500, termsKey: "hallen.onboarding.terms.entwurf", termsVersion: 1 }); // Preise: Spur fuer Streit Betreiber/Admin um die Miete (kein Personenbezug)
     const json = JSON.stringify(audits);
     expect(json).not.toContain("geheim.kontakt");
     expect(json).not.toContain("Geheimstrasse");
