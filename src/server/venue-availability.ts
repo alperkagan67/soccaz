@@ -137,6 +137,29 @@ export async function venuesFreeAt(venueIds: string[], startsAt: Date, durationM
   return out;
 }
 
+/** art: "frei" (mindestens eine Halle der Stadt ist frei), "auf-anfrage" (keine frei, aber Hallen ohne Öffnungszeiten: wählbar, nicht zugesichert), "keine-halle-frei" (alle Hallen der Stadt haben Zeiten und keine ist frei: NICHT wählbar), "keine-hallen" (nichts bekannt: wie bisher). */
+export type ZeitInStadt = { art: "frei" | "auf-anfrage" | "keine-halle-frei" | "keine-hallen"; naechste: Date | null };
+export const NAECHSTE_TAGE = 14;
+
+/**
+ * Zeitwahl der Spieler (Vertrag 011 AC-12, Option A): Ist die Zeit in dieser STADT wählbar? Es zählen nur freigeschaltete, aktive Hallen mit genau diesem Stadtnamen (nicht die nahen Hallen anderer Städte aus dem Veto-Pool).
+ * Bei "keine-halle-frei" steht die nächste freie Zeit der folgenden 14 Tage dabei (frühestens `ab`), sonst null. Nur lesend, ohne Personendaten.
+ */
+export async function zeitInStadt(city: string, startsAt: Date, durationMin: number, opts: { ab?: Date; exec?: Reader; ohne?: Ausnahme } = {}): Promise<ZeitInStadt> {
+  const exec = opts.exec ?? db;
+  if (typeof city !== "string" || !city.trim() || !(startsAt instanceof Date) || Number.isNaN(startsAt.getTime()) || !Number.isInteger(durationMin) || durationMin < 15 || durationMin > 1440) return { art: "keine-hallen", naechste: null }; // ungültige Eingaben fängt der Aufrufer ab
+  const liste = await hallen({ city }, exec);
+  if (!liste.length) return { art: "keine-hallen", naechste: null };
+  const ids = liste.map((h) => h.id);
+  const erg = [...(await venuesFreeAt(ids, startsAt, durationMin, 1, exec, opts.ohne)).values()];
+  if (erg.some((r) => r.free)) return { art: "frei", naechste: null };
+  if (erg.some((r) => !r.free && r.reason === "auf-anfrage")) return { art: "auf-anfrage", naechste: null };
+  const von = opts.ab && opts.ab > startsAt ? opts.ab : startsAt;
+  const hallenSlots = await venueAvailability({ venueIds: ids, from: von, to: new Date(von.getTime() + NAECHSTE_TAGE * 86_400_000), durationMin, stepMin: 30 }, exec);
+  const zeiten = hallenSlots.flatMap((h) => h.slots.map((s) => s.startsAt.getTime())).filter((t) => t > startsAt.getTime());
+  return { art: "keine-halle-frei", naechste: zeiten.length ? new Date(Math.min(...zeiten)) : null };
+}
+
 export async function venueFreeAt(venueId: string, startsAt: Date, durationMin: number, courtsNeeded = 1, exec: Reader = db, ohne: Ausnahme = {}): Promise<FreeAt> {
   return (await venuesFreeAt([venueId], startsAt, durationMin, courtsNeeded, exec, ohne)).get(venueId)!;
 }

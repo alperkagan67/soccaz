@@ -10,6 +10,8 @@ import { pendingChallengeMatches } from "./challenges";
 import { teamName } from "./names";
 import { priceFor } from "./pricing";
 import { notifyUsers, teamAdminIds } from "./notifications";
+import { keineHalleMeldung } from "@/lib/zeitwahl";
+import { zeitInStadt } from "./venue-availability";
 import { DomainError } from "./teams";
 
 export const MIN_LEAD_HOURS = 24; // Spiele müssen mindestens 24 Stunden vorher angesetzt werden
@@ -94,6 +96,12 @@ export async function createRequest(userId: string, input: RequestInput) {
       if (await hasConflict(tx, input.teamId, date)) {
         throw new DomainError(weeks > 1 ? "Dein Team hat in einer dieser Wochen schon eine Spielsuche oder ein Spiel." : "Dein Team hat um diese Zeit schon eine Spielsuche oder ein Spiel.");
       }
+    }
+
+    // Hallen-Kalender (011 AC-12, Option A): eine Zeit, zu der in der Stadt keine Halle frei ist, ist nicht wählbar; die Meldung nennt die nächste freie Zeit
+    for (const date of dates) {
+      const z = await zeitInStadt(input.city, date, input.durationMin, { ab: new Date(Date.now() + MIN_LEAD_HOURS * 3_600_000), exec: tx });
+      if (z.art === "keine-halle-frei") throw new DomainError(keineHalleMeldung(input.city, z.naechste, weeks > 1 ? date : undefined));
     }
 
     if (input.targetTeamId) {

@@ -11,6 +11,8 @@ import { teamName } from "./names";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
 import { toBerlinInputValue } from "@/lib/time";
 import { DomainError } from "./teams";
+import { keineHalleMeldung } from "@/lib/zeitwahl";
+import { zeitInStadt } from "./venue-availability";
 import { startHallCheck } from "./veto";
 import type { Tx } from "./tx";
 
@@ -58,6 +60,11 @@ export async function proposeOption(userId: string, matchId: string, input: { st
     if (!optionStillValid(input.startsAt, new Date())) throw new DomainError("Der Termin muss mindestens 24 Stunden in der Zukunft liegen.");
     assertMinLead(input.startsAt); // zentraler Mindestvorlauf (1 Stunde) als Untergrenze, falls die 24-h-Regel der Terminwahl einmal gelockert wird
     if (match.timeWindows?.length && !inWindows(input.startsAt, match.durationMin, match.timeWindows)) throw new DomainError("Die Uhrzeit muss im vereinbarten Zeitfenster liegen.");
+    // Hallen-Kalender (011 AC-12, Option A): Zeit, zu der in der Stadt des Heimteams keine Halle frei ist, ist nicht wählbar; die Meldung nennt die nächste freie Zeit
+    const [heim] = await tx.select({ city: teams.city }).from(teams).where(eq(teams.id, match.homeTeamId));
+    const stadt = heim?.city ?? "Andere (NRW)";
+    const z = await zeitInStadt(stadt, input.startsAt, match.durationMin, { ab: new Date(Date.now() + 24 * 3_600_000), exec: tx, ohne: { spielId: matchId } });
+    if (z.art === "keine-halle-frei") throw new DomainError(keineHalleMeldung(stadt, z.naechste));
     const [{ n }] = await tx.select({ n: count() }).from(matchOptions).where(and(eq(matchOptions.matchId, matchId), eq(matchOptions.proposedByTeam, teamId)));
     if (n >= MAX_OPTIONS_PER_TEAM) throw new DomainError(`Ihr könnt höchstens ${MAX_OPTIONS_PER_TEAM} Vorschläge machen.`);
     const dup = await tx
@@ -147,6 +154,8 @@ export type SchedulingView = {
   minStart: string;
   options: { id: string; startsAt: Date; venueId: string | null; venueText: string | null; proposedByTeam: string | null; votedTeamIds: string[] }[];
   venues: { id: string; name: string; city: string }[];
+  /** Stadt des Heimteams (für den Hinweis "keine Halle frei" bei der Zeitwahl); null, wenn unbekannt. */
+  stadt: string | null;
 };
 
 export async function getScheduling(match: { id: string; schedulingOpen: boolean; schedulingDeadline: Date | null; timeWindows: { from: string; to: string }[] | null }, city?: string): Promise<SchedulingView | null> {
@@ -154,8 +163,10 @@ export async function getScheduling(match: { id: string; schedulingOpen: boolean
   const options = await db.select().from(matchOptions).where(eq(matchOptions.matchId, match.id)).orderBy(asc(matchOptions.startsAt), asc(matchOptions.createdAt));
   const votes = await db.select({ teamId: matchOptionVotes.teamId, optionId: matchOptionVotes.optionId }).from(matchOptionVotes).where(eq(matchOptionVotes.matchId, match.id));
   const list = await db.select({ id: venues.id, name: venues.name, city: venues.city }).from(venues).where(and(eq(venues.active, true), eq(venues.approvalStatus, "approved"))).orderBy(asc(venues.city), asc(venues.name));
+  const [heim] = await db.select({ city: teams.city }).from(matches).innerJoin(teams, eq(teams.id, matches.homeTeamId)).where(eq(matches.id, match.id));
   return {
     open: true,
+    stadt: heim?.city ?? null,
     windows: match.timeWindows ?? [],
     deadline: match.schedulingDeadline,
     minStart: toBerlinInputValue(new Date(Math.ceil((Date.now() + 25 * 3_600_000) / 900_000) * 900_000)), // auf die Viertelstunde, passend zum Raster des Feldes

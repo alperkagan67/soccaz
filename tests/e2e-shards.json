@@ -77,6 +77,7 @@
       "admin-beweis.spec.ts",
       "halle-formular.spec.ts",
       "halle-kalender.spec.ts",
+      "zeitwahl-hallen.spec.ts",
       "karte-freigabe.spec.ts",
       "karte-privatsphaere.spec.ts",
       "matchmaking.spec.ts",

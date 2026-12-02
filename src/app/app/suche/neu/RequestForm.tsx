@@ -4,6 +4,7 @@ import { createRequestAction } from "@/server/actions";
 import { CITIES } from "@/lib/validation";
 import { STRENGTH_LABELS } from "@/lib/labels";
 import { FieldError, SubmitButton } from "@/components/FormBits";
+import { ZeitHinweis } from "@/components/ZeitHinweis";
 import { useFormAction } from "@/components/useFormAction";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 
@@ -56,6 +57,7 @@ export function RequestForm({ teams, min, target, aus = false }: { teams: TeamOp
           <FieldError message={fe.city} />
         </div>
       </div>
+      <ZeitHinweis startsAtId="startsAt" stadtId="city" dauerId="durationMin" />
 
       <div>
         <label className="label" htmlFor="strength">Gesuchte Spielstärke des Gegners</label>
