@@ -147,3 +147,18 @@ test("die Meldung enthaelt den Befehl nicht (er kann Zugangsdaten enthalten), au
     assert.doesNotMatch(r.stderr, /geheim123/, `Befehlstext in der Meldung: ${command}`);
   }
 });
+
+test("mehrere sleeps in einer Kette werden einzeln geprueft (Trennzeichen werden nicht verbraucht)", () => {
+  blockiert("sleep 5; sleep 40");
+  blockiert("sleep 5 && sleep 50");
+  blockiert("sleep 5\nsleep 50");
+  blockiert("sleep 5 || sleep 50");
+  blockiert("sleep 5 | sleep 50");
+  blockiert("sleep 1; sleep 1; sleep 100");
+  blockiert("(sleep 2); (sleep 100)");
+  blockiert("sleep 5 & sleep 100");
+  erlaubt("sleep 5; sleep 5");
+  erlaubt("sleep 5 && sleep 5 && sleep 5");
+  erlaubt("sleep 5\nsleep 5");
+  erlaubt("sleep 20 & sleep 20");
+});

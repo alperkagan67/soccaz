@@ -53,7 +53,7 @@ function sekunden(args) {
 function pruefe(command) {
   const text = command.replace(/\r/g, "");
   // sleep an Befehlsstelle, Start-Sleep ueberall (auch in powershell -Command "..."); die Argumente reichen bis zum naechsten ; & | ) oder Zeilenende
-  const re = new RegExp(`(?:${BEFEHLSSTELLE}sleep|(?<![\\w-])start-sleep)(?![\\w./-])([^;&|)\\n]*)([;&|)\\n]?)(.?)`, "gi");
+  const re = new RegExp(`(?:${BEFEHLSSTELLE}sleep|(?<![\\w-])start-sleep)(?![\\w./-])([^;&|)\\n]*)(?=([;&|)\\n]?)(.?))`, "gi"); // Trennzeichen und Folgezeichen nur VORAUSSCHAUEN: der naechste sleep in einer Kette braucht sie als Befehlsstelle
   for (const m of text.matchAll(re)) {
     // Kommentar (" # ...") und Umleitungen (">/dev/null", "2>&1", "< datei") gehoeren nicht zur Dauer
     const args = (m[1] ?? "").replace(/(^|\s)#.*$/s, "").replace(/(^|\s)\d*[<>].*$/s, "").replace(/[<>].*$/s, "");
