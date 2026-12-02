@@ -79,7 +79,7 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
   it("Linktexte der Spielarten bleiben", () => {
     for (const t of ["Lobby aufmachen", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
     expect(lesen("src/components/look/LookSpielarten.tsx"), "„Offene Lobbys ansehen“ steht schon im Kopf, nicht doppelt in der Karte").not.toContain("Offene Lobbys ansehen");
-    for (const k of ["home.start", "home.continue", "home.toTournaments", "home.createTeam", "home.viewRequests"]) expect(alles, k).toContain(k);
+    for (const k of ["home.start", "home.continue", "home.toTournaments", "home.viewRequests"]) expect(alles, k).toContain(k); // „Team gründen“ steht auf Meine Spiele und in den Schritten, im Kopf nur EIN Textlink
   });
   it("genau eine Hauptaktion (lk-btn-haupt) und sie hat die Test-ID home-main-action", () => {
     expect(alles.match(/lk-btn-haupt/g)).toHaveLength(1);
@@ -201,12 +201,20 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
     expect(sp).not.toContain("lk-spielart-versetzt"); // kein Versatz ohne Grund: gemeinsamer Boden
     expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: 1fr 1\.1fr 1\.3fr; \}/);
     expect(css).toMatch(/\.lk-spielart \.lk-reihe \{ margin-top: auto;/); // Wege unten bündig, Karten gleich hoch
-    expect(css).toMatch(/\.lk-wasserzeichen \{[^}]*rgba\(255, 255, 255, 0\.06\)/); // nicht aufdringlich hinter dem Fließtext
+    // keine Zahl und kein Bogen hinter dem Fließtext: die große Zahl steht im Kopfbereich der Karte, der Mittelkreis-Bogen der Zeitleiste ist entfallen
+    expect(css).not.toMatch(/\.lk-wasserzeichen|\.lk-zeitleiste::after/);
+    expect(sp).toContain("lk-gross");
+    expect(sp).not.toContain("lk-wasserzeichen");
+  });
+  it("Abschnittsüberschriften groß in der Anzeigeschrift mit orangem Strich; Textlinks mit sichtbarer Fläche (Pille) von mindestens 44 px", () => {
+    expect(css).toMatch(/\.lk-abschnitt \{ font-family: var\(--font-anzeige\)[^}]*font-size: clamp\(1\.875rem/);
+    expect(css).toMatch(/\.lk-abschnitt::after \{[^}]*background: var\(--accent\)/);
+    expect(css).toMatch(/\.lk-textlink \{ min-height: 2\.75rem; padding: 0 1rem; border: 1px solid/);
   });
   it("Hauptknopf plus Textlinks als EIN Muster für Gast und angemeldet; Spielfeld ragt über die Kartenkante", () => {
     const hero = lesen("src/components/look/LookHero.tsx");
     expect(hero).not.toMatch(/lk-btn-leise/);
-    expect(hero.match(/lk-textlink"/g)?.length).toBe(2);
+    expect(hero.match(/lk-textlink"/g)?.length).toBe(1); // ein Textlink (Offene Lobbys ansehen), kein zweiter
     expect(css).toMatch(/\.lk-spielfeld \{ display: block; position: absolute; right: 1\.75rem;/); // liegt ganz in der Karte, Strafraum und Tor werden nicht abgeschnitten
   });
 });

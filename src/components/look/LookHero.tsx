@@ -27,18 +27,11 @@ export function LookHero({ signedIn, nurTurnier, t }: { signedIn: boolean; nurTu
             {nurTurnier ? t("home.toTournaments") : signedIn ? t("home.continue") : t("home.start")}
           </Link>
         </div>
-        {(signedIn || !nurTurnier) && (
+        {!nurTurnier && (
           <div className="lk-textlinks">
-            {signedIn && (
-              <Link href="/app/teams/neu" className="lk-textlink">
-                {t("home.createTeam")}
-              </Link>
-            )}
-            {!nurTurnier && (
-              <Link href="/suche" className="lk-textlink">
-                {t("home.viewRequests")}
-              </Link>
-            )}
+            <Link href="/suche" className="lk-textlink">
+              {t("home.viewRequests")}
+            </Link>
           </div>
         )}
         <p className="lk-hero-hinweis" data-testid="start-einladung">Dein Team gibt es schon? Öffne den Einladungslink, den dir dein Team-Admin geschickt hat.</p>

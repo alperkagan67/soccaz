@@ -62,8 +62,8 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     }
     await expect(page.locator(".lk-hero img")).toHaveCount(0);
     // Tippflächen mindestens 44 px
-    const klein = await page.locator("main .lk-btn").evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.height < 43.5 || r.width < 43.5).length);
-    expect(klein, "Knöpfe unter 44 px").toBe(0);
+    const klein = await page.locator("main .lk-btn, main .lk-textlink, footer a").evaluateAll((els) => els.map((e) => ({ t: (e.textContent ?? "").trim().slice(0, 30), r: e.getBoundingClientRect() })).filter((x) => x.r.height < 43.5 || x.r.width < 43.5).map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`));
+    expect(klein, "Knöpfe, Textlinks und Fußzeilenlinks unter 44 x 44 px").toEqual([]);
     // Tastatur: Tab erreicht die Hauptaktion, der Fokusring ist sichtbar (3 px)
     let ring = "";
     for (let i = 0; i < 14 && !ring; i++) {

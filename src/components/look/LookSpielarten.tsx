@@ -31,9 +31,11 @@ function Spielart({ testId, bild, zeichen, marke, titel, text, children, klasse 
     <div className={`lk-karte lk-spielart ${klasse}`} data-testid={testId}>
       <div className="lk-spielart-kopf">
         <span className="lk-spielart-bild" aria-hidden>{bild}</span>
-        <span className="lk-marke">{marke}</span>
+        <span className="lk-spielart-zahl">
+          <span className="lk-gross lk-anzeige" aria-hidden>{zeichen}</span>
+          <span className="lk-marke">{marke}</span>
+        </span>
       </div>
-      <span className="lk-wasserzeichen lk-anzeige" aria-hidden>{zeichen}</span>
       <h3 className="lk-titel">{titel}</h3>
       <p className="lk-text">{ohneUmbruch(text)}</p>
       <div className="lk-reihe">{children}</div>
