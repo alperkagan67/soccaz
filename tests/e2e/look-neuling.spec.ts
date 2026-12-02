@@ -250,7 +250,8 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await page.keyboard.type("Es");
   await expect(stadt).toHaveValue("Es");
   const gefiltert = form.getByRole("option");
-  await expect(gefiltert).toHaveCount(2); // Essen (Anfang) und Gelsenkirchen (enthält es) vor Recklinghausen? nur die mit "es": siehe Bild
+  await expect(gefiltert, "nur Städte, deren Wort mit „Es“ beginnt").toHaveCount(1);
+  await expect(gefiltert.first()).toHaveText("Essen");
   await stadt.press("ArrowDown");
   await expect(form.locator('[role="option"][data-aktiv]'), "genau ein aktiver Eintrag").toHaveCount(1);
   await bild(page, "willkommen-stadt-filter-aktiv", 390);

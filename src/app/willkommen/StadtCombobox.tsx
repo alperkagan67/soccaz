@@ -27,6 +27,7 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
     setOffen(false);
     setAktiv(-1);
     setOhneTreffer(false);
+    setTimeout(() => eingabe.current?.select(), 0); // nach der Wahl ist der Text markiert: weiteres Tippen ersetzt ihn
   };
 
   const fehlerText = p.fehler.city ?? (ohneTreffer ? "Bitte wähle eine Stadt aus der Liste." : undefined);
@@ -65,7 +66,11 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
             e.currentTarget.select(); // nach einer Auswahl ersetzt neues Tippen die Stadt
           }}
           onMouseUp={(e) => {
-            if (frischFokussiert.current) e.preventDefault(); // sonst hebt der Mausklick die Markierung gleich wieder auf
+            // Steht eine gewählte Stadt im Feld (auch bei schon vorhandenem Fokus, z. B. nach Enter), markiert jeder Klick den Text: Tippen ERSETZT ihn; sonst hebt der Mausklick die Markierung auf
+            if (frischFokussiert.current || (wert && getippt === null)) {
+              e.preventDefault();
+              e.currentTarget.select();
+            }
             frischFokussiert.current = false;
           }}
           onClick={() => setOffen(true)}

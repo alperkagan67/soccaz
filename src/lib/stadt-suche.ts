@@ -11,16 +11,18 @@ function formen(text: string): [string, string] {
   return [ohneZusatz, umschrift];
 }
 
-const passt = (stadt: string, anfrage: string, wie: "anfang" | "teil" | "gleich"): boolean => {
+/** „wortanfang“: die Eingabe beginnt ein WORT der Stadt („Ruhr“ findet „Mülheim an der Ruhr“); kein Treffer mitten im Wort und keiner durch die Umschrift („es“ findet nicht „Düsseldorf“ über „duesseldorf“). */
+const passt = (stadt: string, anfrage: string, wie: "anfang" | "wortanfang" | "gleich"): boolean => {
   const [a, b] = formen(anfrage);
-  return formen(stadt).some((f) => (wie === "gleich" ? f === a || f === b : wie === "anfang" ? f.startsWith(a) || f.startsWith(b) : f.includes(a) || f.includes(b)));
+  const woerter = (f: string) => f.split(/[\s(),-]+/).filter(Boolean);
+  return formen(stadt).some((f) => (wie === "gleich" ? f === a || f === b : wie === "anfang" ? f.startsWith(a) || f.startsWith(b) : woerter(f).some((w) => w.startsWith(a) || w.startsWith(b))));
 };
 
-/** Treffer für die Eingabe: Städte, die mit der Eingabe BEGINNEN, vor denen, die sie nur enthalten; leere Eingabe = die ganze Liste in Listenreihenfolge. */
+/** Treffer für die Eingabe: Städte, die mit der Eingabe BEGINNEN, vor denen, in denen ein späteres WORT damit beginnt; leere Eingabe = die ganze Liste in Listenreihenfolge. */
 export function sucheStaedte(eingabe: string, staedte: readonly string[]): string[] {
   if (eingabe.trim() === "") return [...staedte];
   const anfang = staedte.filter((s) => passt(s, eingabe, "anfang"));
-  const teil = staedte.filter((s) => !anfang.includes(s) && passt(s, eingabe, "teil"));
+  const teil = staedte.filter((s) => !anfang.includes(s) && passt(s, eingabe, "wortanfang"));
   return [...anfang, ...teil];
 }
 

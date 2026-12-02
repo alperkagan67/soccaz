@@ -156,6 +156,7 @@ describe("Willkommen 4b, Prüfer-Nachlauf", () => {
   it("Combobox: Tippen ersetzt die gewählte Stadt (Text beim Fokus markiert), ohne Treffer kein leerer Streifen, Hinweis nach der Wahl weg", () => {
     const s = lesen("src/app/willkommen/StadtCombobox.tsx");
     expect(s).toContain("e.currentTarget.select()");
+    expect(s).toContain("(wert && getippt === null)"); // auch bei vorhandenem Fokus markiert ein Klick die gewählte Stadt
     expect(s).toContain("{offen && treffer.length > 0 && (");
     expect(s).toContain("{!wert && (");
     expect(s).toContain('[wert ? null : hilfeId, fehlerText ? fehlerId : null]');
@@ -168,5 +169,14 @@ describe("Willkommen 4b, Prüfer-Nachlauf", () => {
     expect(teil).toContain(".ak-pos:nth-child(n + 4) { grid-column: span 3; }");
     expect(teil).toContain(".ak-pos-gruppe > p.error { margin-top: 1rem; }");
     expect(teil).toContain(".ak-willkommen .ak-kopf .ak-weit { max-width: 43rem; }");
+  });
+});
+
+describe("Suche: Wortanfänge statt Teilstrings", () => {
+  it("„es“ findet Essen, nicht Düsseldorf (Umschrift) und nichts mitten im Wort; „ruhr“ findet Mülheim an der Ruhr (zweites Wort); „dü“ findet Duisburg und Düsseldorf", () => {
+    expect(sucheStaedte("Es", CITIES)).toEqual(["Essen"]);
+    expect(sucheStaedte("ruhr", CITIES)).toEqual(["Mülheim an der Ruhr"]);
+    expect(sucheStaedte("sen", CITIES)).toEqual([]);
+    expect(sucheStaedte("dü", CITIES)).toEqual(["Duisburg", "Düsseldorf"]);
   });
 });
