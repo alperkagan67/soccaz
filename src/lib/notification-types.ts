@@ -7,6 +7,7 @@ export type NotificationType =
   | "match.scheduled"
   | "player.request"
   | "team.joined"
+  | "team.complete"
   | "lobby.joined"
   | "lobby.substitute"
   | "match.confirmed"
@@ -31,8 +32,9 @@ export const NOTIFICATION_TYPES: Record<NotificationType, { label: string; email
   "match.scheduled": { label: "Termin und Ort stehen fest", email: true, optional: false },
   "request.challenge": { label: "Dein Team wurde herausgefordert", email: true, optional: true },
   "team.joined": { label: "Neues Mitglied in deinem Team", email: false, optional: true },
+  "team.complete": { label: "Dein Team ist vollständig", email: false, optional: true },
   "lobby.joined": { label: "Spieler tritt der Lobby bei", email: false, optional: true },
-  "lobby.substitute": { label: "Ersatzspieler wartet auf Zuweisung", email: false, optional: true },
+  "lobby.substitute": { label: "Einspringer tritt deinem Team bei", email: false, optional: true },
   "match.confirmed": { label: "Spiel ist angesetzt", email: true, optional: true },
   "match.cancelled": { label: "Spiel abgesagt", email: true, optional: false },
   "match.reminder": { label: "Erinnerung vor dem Anstoß", email: false, optional: true },

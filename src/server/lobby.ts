@@ -11,8 +11,10 @@ import type { Role } from "@/lib/roles";
 import { audit } from "./audit";
 import { reverseCommission } from "./commission";
 import { teamName, userName } from "./names";
+import { meldeTeamVollstaendig, teamZeileSperrenOhneWarten } from "./team-pflicht";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
-import { DomainError } from "./teams";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { DomainError, MAX_TEAM_MEMBERS } from "./teams";
 import type { Tx } from "./tx";
 import { createBookingJob, withdrawBookingJob } from "./booking";
 import { validCovers } from "./payments/cover";
@@ -180,7 +182,6 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
             !me &&
             membership === null &&
             match.visibility === "public" &&
-            pendingStrangers.length < MAX_PENDING_STRANGERS &&
             (hasFreeSlot(countFor(match.homeId)) || hasFreeSlot(countFor(match.awayId))),
         }
       : null,
@@ -457,10 +458,15 @@ export function setVenue(userId: string, matchId: string, venue: string) {
   });
 }
 
+/**
+ * Einspringer in einer öffentlichen Lobby (Team-Pflicht, Entscheid t2q): Wer in keinem der beiden Teams ist, tritt von selbst bei und wird dauerhaft normales Mitglied des Teams mit
+ * freiem Platz (zuerst das kleinere, bei Gleichstand das Heimteam); der Captain kann ihn später entfernen (removeMember, removeParticipant). Ein automatischer Beitritt je Person und Spiel.
+ * Keine Wartenden mehr (assignSubstitute bleibt für Altzeilen ohne Team). Die Teamzeile wird nur ohne Warten gesperrt (Spiel vor Team, siehe teamZeileSperrenOhneWarten).
+ */
 export function joinAsSubstitute(userId: string, matchId: string) {
   return mutateLobby(userId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
-    if (await joinClosed(tx, match, now)) throw new DomainError("Die Teilnehmerliste ist gesperrt (ab 48 Stunden vor Anstoß oder nach der Buchung): Niemand kann mehr beitreten. Ersatz regelt ihr selbst."); // wie joinLobby: auch der Direktaufruf nach der Frist
+    if (await joinClosed(tx, match, now)) throw new DomainError("Die Teilnehmerliste ist gesperrt (ab 48 Stunden vor Anstoß oder nach der Buchung): Niemand kann mehr beitreten. Ersatz regelt ihr selbst.");
     if (match.visibility !== "public") throw new DomainError("Diese Lobby ist privat.");
     const mine = await tx
       .select({ teamId: teamMembers.teamId })
@@ -469,21 +475,37 @@ export function joinAsSubstitute(userId: string, matchId: string) {
     if (mine.length > 0) throw new DomainError("Du gehörst zu einem der Teams und trittst darüber bei.");
     if (await findParticipant(tx, matchId, userId)) throw new DomainError("Du bist schon in der Lobby.");
 
-    const [{ pending }] = await tx
-      .select({ pending: count() })
-      .from(matchParticipants)
-      .where(and(eq(matchParticipants.matchId, matchId), isNull(matchParticipants.teamId)));
-    if (pending >= MAX_PENDING_STRANGERS) throw new DomainError("Es warten schon genug Ersatzspieler.");
-    const free = hasFreeSlot(await teamCount(tx, matchId, match.homeTeamId)) || hasFreeSlot(await teamCount(tx, matchId, match.awayTeamId));
-    if (!free) throw new DomainError("Beide Teams sind voll.");
+    const kapazitaet = teamCapacity(match);
+    const kandidaten = [match.homeTeamId, match.awayTeamId];
+    const belegt = new Map<string, number>();
+    for (const id of kandidaten) belegt.set(id, await teamCount(tx, matchId, id));
+    const frei = kandidaten.filter((id) => hasFreeSlot(belegt.get(id) ?? 0, kapazitaet)).sort((x, y) => (belegt.get(x) ?? 0) - (belegt.get(y) ?? 0)); // stabil: Heim vor Gast bei Gleichstand
+    if (frei.length === 0) throw new DomainError("Beide Teams sind voll.");
 
-    await tx.insert(matchParticipants).values({ matchId, userId, teamId: null, isSubstitute: true });
-    await audit(userId, "lobby.substitute.join", "match", matchId, {}, tx);
+    let gewaehlt: { id: string; name: string; slug: string } | null = null;
+    let mitglieder = 0;
+    for (const id of frei) {
+      const team = await teamZeileSperrenOhneWarten(tx, id);
+      if (!team) continue;
+      const [{ n }] = await tx.select({ n: count() }).from(teamMembers).where(eq(teamMembers.teamId, id));
+      if (n >= MAX_TEAM_MEMBERS) continue; // Team hat schon die höchste Mitgliederzahl: das andere versuchen
+      gewaehlt = team;
+      mitglieder = n;
+      break;
+    }
+    if (!gewaehlt) throw new DomainError("Beide Teams sind voll.");
+
+    await tx.insert(teamMembers).values({ teamId: gewaehlt.id, userId, role: "player" }).onConflictDoNothing();
+    await tx.insert(matchParticipants).values({ matchId, userId, teamId: gewaehlt.id, isSubstitute: true });
+    await audit(userId, "team.join", "team", gewaehlt.id, { after: { via: "substitute", matchId } }, tx);
+    await audit(userId, "lobby.substitute.join", "match", matchId, { after: { teamId: gewaehlt.id } }, tx);
     await notifyUsers(
-      [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-      { type: "lobby.substitute", title: "Ersatzspieler wartet", body: `${await userName(tx, userId)} bietet sich als Ersatzspieler an.`, url: `/lobby/${matchId}` },
+      await teamAdminIds(tx, gewaehlt.id),
+      { type: "lobby.substitute", title: translate(DEFAULT_LOCALE, "team.einspringer.title"), body: translate(DEFAULT_LOCALE, "team.einspringer.body", { name: await userName(tx, userId), team: gewaehlt.name }), url: `/teams/${gewaehlt.slug}` },
       tx,
+      userId,
     );
+    await meldeTeamVollstaendig(tx, gewaehlt, mitglieder + 1);
   });
 }
 
