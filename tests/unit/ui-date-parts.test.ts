@@ -11,8 +11,8 @@ describe("DateParts: Markup", () => {
     const m = html();
     expect(m).toMatch(/<fieldset[^>]*data-field="birthDate"/);
     expect(m).toMatch(/<legend[^>]*>[\s\S]*Geburtsdatum[\s\S]*Pflichtfeld/);
-    expect(m.match(/inputMode="numeric"/g)).toHaveLength(3);
-    for (const a of ["bday-day", "bday-month", "bday-year"]) expect(m).toContain(`autoComplete="${a}"`);
+    expect(m.match(/inputmode="numeric"/gi)).toHaveLength(3); // HTML-Attribute sind nicht groß-/kleinschreibungsabhängig (React schreibt inputMode)
+    for (const a of ["bday-day", "bday-month", "bday-year"]) expect(m.toLowerCase()).toContain(`autocomplete="${a}"`);
   });
 
   it("genau EIN Eingabefeld trägt 'Geburtsdatum' im zugänglichen Namen (aria-label am Tag-Feld); Monat und Jahr heißen nur Monat und Jahr", () => {
@@ -27,7 +27,7 @@ describe("DateParts: Markup", () => {
   it("ohne Fehler keine Fehlerzeile und kein aria-invalid; der Format-Hinweis steht am Feld", () => {
     const m = html({ hint: "Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990." });
     expect(m).not.toContain('role="alert"');
-    expect(m).not.toContain("aria-invalid");
+    expect(m).not.toContain('aria-invalid="true"');
     expect(m).toContain("Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990.");
   });
 
@@ -37,6 +37,16 @@ describe("DateParts: Markup", () => {
     expect(m).toContain("Bitte gib dein Geburtsdatum an.");
     expect(m.match(/aria-invalid="true"/g)).toHaveLength(1);
     expect(m).toMatch(/<input[^>]*aria-label="Geburtsdatum, Tag"[^>]*aria-invalid="true"|<input[^>]*aria-invalid="true"[^>]*aria-label="Geburtsdatum, Tag"/);
+  });
+
+  it("Pflichtfeld steht mit Leerzeichen und Abstand neben der Beschriftung; Felder zeigen einen Fehler als kräftigen Rand (aria-invalid) und scrollen über die untere Navigation", () => {
+    const m = html();
+    const start = m.indexOf("<legend");
+    const legende = m.slice(m.indexOf(">", start) + 1, m.indexOf("</legend>"));
+    expect(legende.split("<")[0] + [...legende.matchAll(/>([^<]+)</g)].map((x) => x[1]).join("")).toBe("Geburtsdatum Pflichtfeld");
+    expect(legende).toContain("ml-1");
+    expect(m).toContain("aria-invalid:!border-2");
+    expect(html({ error: "x" })).toContain("scroll-mb-24");
   });
 
   it("gültiges Datum aus dem Anfangswert: Datum in Worten ohne Alter, kein Unter-16-Hinweis", () => {
