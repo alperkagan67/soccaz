@@ -124,7 +124,7 @@ async function sendRefund(c: Claimed): Promise<void> {
  */
 export async function applyTournamentRefund(tx: Tx, r: RefundReport): Promise<ApplyRefundResult> {
   const ignore = async (reason: string): Promise<ApplyRefundResult> => {
-    await audit(null, "refund.ignored", "refund", r.refundId ?? "none", { after: { reason } }, tx);
+    await audit(null, "refund.ignored", "refund", r.refundId ?? "none", { after: { reason, outcome: r.outcome } }, tx); // outcome: ein ignoriertes succeeded wird als Alarm sichtbar (Backlog 250 Nachlauf 3)
     return { status: "ignored", reason };
   };
   const find = async (lock: boolean) => {
