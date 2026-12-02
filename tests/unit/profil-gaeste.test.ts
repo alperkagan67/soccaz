@@ -37,7 +37,7 @@ describe("Einstellungen: Wahl 'auch für Gäste sichtbar'", () => {
     expect(an).not.toContain("gast-profil-frage");
     expect(an).not.toContain('name="ueber18"'); // schon eingeschaltet: keine erneute Auskunft nötig
   });
-  it("das Kästchen 'Öffentliches Profil' bleibt (Bestand), die Wahl für Gäste ist eine zweite, getrennte", () => {
+  it("das Kästchen 'Für angemeldete Mitglieder sichtbar' (früher 'Öffentliches Profil') bleibt, die Wahl für Gäste ist eine zweite, getrennte", () => {
     expect(form()).toContain('name="profilePublic"');
     expect(form()).toContain('name="gastProfil"');
   });
@@ -63,5 +63,29 @@ describe("Medien-Route: Gäste", () => {
   it("ohne Anmeldung nur getMediaFuerGast (Profilbild gast-sichtbarer Person), Cache kurz", () => {
     expect(route).toContain("await getMediaFuerGast(id)");
     expect(route).toContain('user ? "private, max-age=31536000, immutable" : "private, max-age=300"');
+  });
+});
+
+describe("Ergebnis-Kürzel im Profil", () => {
+  it("S, U, N tragen das Wort (Sieg, Remis, Niederlage) für Screenreader und als Tooltip", async () => {
+    const { OutcomeChip } = await import("@/components/Stats");
+    for (const [o, wort] of [["W", "Sieg"], ["D", "Remis"], ["L", "Niederlage"]] as const) {
+      const m = renderToStaticMarkup(createElement(OutcomeChip, { outcome: o }));
+      expect(m, o).toContain(`title="${wort}"`);
+      expect(m, o).toContain(`<span class="sr-only">${wort}</span>`);
+    }
+  });
+});
+
+describe("Hinweis auf dem Profil: Bestätigung statt stillem Verschwinden", () => {
+  it("bei schon getroffener Wahl (frühere Sitzung) nichts; sonst das Formular mit Fehlermeldung über den Knöpfen (Quelltext-Reihenfolge)", async () => {
+    vi.doMock("@/server/account-actions", () => ({ gastProfilWahlAction: async () => ({}), updateProfileAction: async () => ({}), deleteAccountAction: async () => ({}) }));
+    const { GastProfilHinweis } = await import("@/app/spieler/[id]/GastProfilHinweis");
+    expect(renderToStaticMarkup(createElement(GastProfilHinweis, { entschieden: true }))).toBe("");
+    expect(renderToStaticMarkup(createElement(GastProfilHinweis, { entschieden: false }))).toContain('data-testid="gast-profil-hinweis"');
+    const src = readFileSync("src/app/spieler/[id]/GastProfilHinweis.tsx", "utf8");
+    expect(src.indexOf("state?.error")).toBeLessThan(src.indexOf('name="gastProfil" value="ja"')); // Meldung steht VOR den Knöpfen
+    expect(src).toContain("Dein Profil ist jetzt für Gäste sichtbar");
+    expect(src).toContain("Du hast Nein gewählt");
   });
 });

@@ -85,13 +85,13 @@ export function ProfileForm({ name, city, position, profilePublic, gastSichtbar,
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" name="profilePublic" defaultChecked={profilePublic} className="mt-1" />
         <span>
-          Öffentliches Profil
-          <span className="block text-xs text-muted">Andere sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum und deine E-Mail sieht niemand.</span>
+          Für angemeldete Mitglieder sichtbar
+          <span className="block text-xs text-muted">Andere angemeldete Mitglieder sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum und deine E-Mail sieht niemand. Gäste sehen dein Profil nur, wenn du es unten ausdrücklich erlaubst.</span>
         </span>
       </label>
       <fieldset className="space-y-2" id="gast-profil" data-testid="gast-profil">
         <legend className="label">Auch für Gäste sichtbar?</legend>
-        <p className="text-xs text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann {GAST_SICHT_TEXT}. Du kannst das jederzeit ändern. Das geht nur, wenn dein Profil auch für Mitglieder sichtbar ist.</p>
+        <p className="text-sm text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann {GAST_SICHT_TEXT}. Du kannst das jederzeit ändern. Das geht nur, wenn dein Profil auch für angemeldete Mitglieder sichtbar ist.</p>
         {!gastEntschieden && !gastSichtbar && <p className="text-sm font-medium" data-testid="gast-profil-frage">Möchtest du dein Profil auch für Gäste sichtbar machen?</p>}
         <label className="flex min-h-11 items-center gap-2 text-sm">
           <input type="radio" name="gastProfil" value="ja" checked={gast === "ja"} onChange={() => setGast("ja")} />

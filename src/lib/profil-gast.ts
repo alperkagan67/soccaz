@@ -4,7 +4,7 @@
 /** Was Gäste bei einem gast-sichtbaren Profil sehen (Wahl im Willkommen, in den Einstellungen und im Hinweis; die Profilseite zeigt Gästen genau das, Test: tests/unit/spieler-profil-gast.test.ts). */
 export const GAST_SICHT_TEXT = "Name, Profilbild, Stadt, Spielstärke, Abzeichen, Teams und Ergebnisse";
 
-export const GAST_FEHLER_OEFFENTLICH = "Für Gäste sichtbar geht nur, wenn dein Profil auch für Mitglieder sichtbar ist.";
+export const GAST_FEHLER_OEFFENTLICH = "Für Gäste sichtbar geht nur, wenn dein Profil auch für angemeldete Mitglieder sichtbar ist.";
 export const GAST_FEHLER_18 = "Bitte bestätige mit dem Häkchen, dass du mindestens 18 Jahre alt bist.";
 
 export type GastWahl = "ja" | "nein" | null;

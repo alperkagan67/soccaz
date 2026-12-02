@@ -33,12 +33,17 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     // ohne Häkchen: klare Meldung, nichts ändert sich
     await clickReady(hinweis.getByRole("button", { name: /Ja, auch für Gäste sichtbar/ }));
     await expect(hinweis.getByRole("alert")).toContainText("mindestens 18");
+    await expect(hinweis.getByRole("alert")).toBeInViewport(); // die Meldung steht über den Knöpfen und wird nicht von der unteren Leiste verdeckt
+    const meldungY = (await hinweis.getByRole("alert").boundingBox())?.y ?? 0;
+    const knopfY = (await hinweis.getByRole("button", { name: /Ja, auch für Gäste sichtbar/ }).boundingBox())?.y ?? 0;
+    expect(meldungY, "Fehlermeldung über den Knöpfen").toBeLessThan(knopfY);
     expect((await query<{ g: boolean }>("select profile_guest_visible as g from users where id = $1", [id]))[0].g).toBe(false);
 
     // Schritt 2: Häkchen; Schritt 3: Ja
     await hinweis.getByRole("checkbox").check();
     await clickReady(hinweis.getByRole("button", { name: /Ja, auch für Gäste sichtbar/ }));
-    await expect(page.getByTestId("gast-profil-hinweis")).toHaveCount(0); // Hinweis verschwindet nach der Wahl
+    await expect(page.getByTestId("gast-profil-hinweis")).toHaveCount(0); // die Frage verschwindet, aber nicht still:
+    await expect(page.getByTestId("gast-profil-bestaetigung")).toContainText("Dein Profil ist jetzt für Gäste sichtbar"); // Bestätigung bleibt stehen
     const [z] = await query<{ g: boolean; d: Date | null }>("select profile_guest_visible as g, profile_guest_decided_at as d from users where id = $1", [id]);
     expect(z.g).toBe(true);
     expect(z.d).not.toBeNull();

@@ -145,7 +145,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
         )}
         <FormChips form={p.form} />
         {p.isSelf && !user.profilePublic && <p className="text-sm text-accent-fg">Dein Profil ist privat – nur du siehst diese Seite.</p>}
-        {p.isSelf && user.profilePublic && !user.profileGuestDecidedAt && <GastProfilHinweis />}
+        {p.isSelf && user.profilePublic && <GastProfilHinweis entschieden={Boolean(user.profileGuestDecidedAt)} />}
         {p.isSelf && (
           <Link href="/app/einstellungen" className="btn btn-ghost !min-h-9 !px-3 text-sm">
             Profil bearbeiten
