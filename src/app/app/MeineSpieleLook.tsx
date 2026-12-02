@@ -1,0 +1,170 @@
+import Link from "next/link";
+import { Challenges } from "@/components/Challenges";
+import { LookKachel, LookKopf, LookMeldung, LookStatus, LookZeile } from "@/components/look/LookBausteine";
+import { LookSpielarten } from "@/components/look/LookSpielarten";
+import { TeamColorDot } from "@/components/TeamColor";
+import { dashboardStand, groupByKind, matchBadge, matchHref } from "@/lib/my-games";
+import { profilMeta } from "@/lib/profil-meta";
+import { formatDateTime } from "@/lib/time";
+import { myMatches } from "@/server/lobby";
+import { myCurrent } from "@/server/mygame";
+import { myChargeFailures } from "@/server/my-games";
+import { myChallenges } from "@/server/requests";
+import { listMyTeams } from "@/server/teams";
+import { zahlungenAus } from "@/server/zahlungen-aus";
+import { EinladungslinkFeld } from "./EinladungslinkFeld";
+
+type Nutzer = { id: string; name: string; position: string | null; city: string | null };
+
+/**
+ * „Meine Spiele“ (/app) im neuen Look (Schalter look_start_enabled). Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite (DashboardPage).
+ * Neuling (kein Team, kein Spiel): zwei gleichwertige Wege nebeneinander, „Team gründen“ und „Ich habe einen Einladungslink“; keiner ist die Hauptaktion.
+ * Die Hauptaktion steht in der Stand-Karte (nicht als feste Leiste über der Navigation: nichts wird verdeckt).
+ */
+export async function MeineSpieleLook({ user }: { user: Nutzer }) {
+  const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
+  const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage (auch nicht zu alten Abbuchungen)
+  const now = new Date();
+  const stand = dashboardStand(
+    { games: current.games, open: current.open, teamCount: myTeams.length, incoming: challenges.incoming.map((c) => ({ id: c.id, fromTeam: c.fromTeam, toTeam: c.toTeam, startsAt: c.startsAt, href: c.href, deadline: c.href ? c.startsAt : null })), now },
+    formatDateTime,
+  );
+  const groups = groupByKind(games, now);
+  const firstName = user.name.split(" ")[0];
+  const neuling = myTeams.length === 0 && games.length === 0;
+
+  return (
+    <div className="space-y-6">
+      <LookKopf
+        titel={`Hey ${firstName}`}
+        meta={profilMeta(user.position, user.city)}
+        aktion={neuling ? undefined : stand.action}
+        stand={
+          <>
+            <p className="lk-stand-zeile">{stand.line}</p>
+            {stand.detail && <p className="lk-text">{stand.detail}</p>}
+            {stand.second && (
+              <div className="lk-stand-zweite" data-testid="stand-second">
+                <p className="lk-text">Außerdem: {stand.second.line}</p>
+                <Link href={stand.second.action.href} className="lk-btn lk-btn-leise lk-btn-klein">{stand.second.action.label}</Link>
+              </div>
+            )}
+          </>
+        }
+      />
+
+      {!aus && failures.length > 0 && (
+        <LookMeldung
+          art="error"
+          testId="charge-failed-self"
+          titel="Abbuchung fehlgeschlagen"
+          grund={`Für dein Spiel #${failures[0].number}${failures.length > 1 ? ` und ${failures.length - 1} weitere` : ""} konnte deine Karte nicht belastet werden: ändere die Karte oder gib die Zahlung bei deiner Bank frei.`}
+          aktion={{ label: "Karte in der Lobby ändern", href: `/lobby/${failures[0].matchId}` }}
+        />
+      )}
+
+      <Challenges incoming={challenges.incoming} outgoing={challenges.outgoing} />
+
+      {neuling && (
+        <section className="space-y-3" aria-label="So startest du" data-testid="first-steps">
+          <h2 className="lk-abschnitt">So startest du</h2>
+          <div className="lk-raster lk-raster-2">
+            <div className="lk-karte space-y-3" data-testid="weg-team-gruenden">
+              <h3 className="lk-titel">Team gründen</h3>
+              <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein, zum Beispiel per WhatsApp.</p>
+              <div className="lk-reihe">
+                <Link href="/app/teams/neu" className="lk-btn lk-btn-leise">Team gründen</Link>
+              </div>
+            </div>
+            <div className="lk-karte space-y-3" data-testid="weg-einladungslink">
+              <h3 className="lk-titel">Ich habe einen Einladungslink</h3>
+              <EinladungslinkFeld
+                appUrl={process.env.APP_URL ?? null}
+                className="space-y-2"
+                labelClassName="lk-text lk-block"
+                feldClassName="lk-eingabe"
+                knopfClassName="lk-btn lk-btn-leise"
+                hinweisClassName="lk-text"
+                fehlerClassName="lk-fehler"
+              />
+            </div>
+          </div>
+          <Link href="/hilfe" className="lk-text lk-link">Wie funktioniert das?</Link>
+        </section>
+      )}
+
+      <section className="space-y-4" aria-label="Meine Spiele" data-testid="my-matches">
+        <h2 className="lk-abschnitt">Meine Spiele</h2>
+        {current.open.length > 0 && (
+          <div className="space-y-2" data-testid="my-matches-open">
+            <h3 className="lk-unterabschnitt">Offene Lobbys deiner Teams</h3>
+            <ul className="lk-liste space-y-2">
+              {current.open.map((o) => (
+                <li key={o.id}>
+                  <LookZeile href={`/lobby/offen/${o.id}`} testId="my-open-lobby" titel={`#${o.number} ${o.team}`} meta="Eure Lobby ist offen und wartet auf einen Gegner" status={<LookStatus ton="info" label="Offen" />} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {groups.length === 0 && current.open.length === 0 ? (
+          <LookMeldung art="empty" titel="Noch keine Spiele" grund="Such einen Gegner oder nimm eine Spielsuche an." aktion={{ label: "Spiel suchen", href: "/suche" }} />
+        ) : (
+          groups.map((group) => (
+            <div key={group.kind} className="space-y-2" data-testid={`my-matches-${group.kind}`}>
+              <h3 className="lk-unterabschnitt">{group.label}</h3>
+              <ul className="lk-liste space-y-2">
+                {group.rows.map((g) => {
+                  const badge = matchBadge(g, now);
+                  return (
+                    <li key={g.id}>
+                      <LookZeile
+                        href={matchHref(g, now)}
+                        testId="my-match-row"
+                        titel={<>{g.homeName} <span className="lk-gedaempft">gegen</span> {g.awayName}</>}
+                        meta={`${formatDateTime(g.startsAt)} Uhr · ${g.durationMin} Min`}
+                        status={<LookStatus ton={badge.tone} label={badge.label} />}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <div className="lk-abschnitt-zeile">
+          <h2 className="lk-abschnitt">Meine Teams</h2>
+          <Link href="/app/teams/neu" className="lk-btn lk-btn-leise lk-btn-klein">Team gründen</Link>
+        </div>
+        {myTeams.length === 0 ? (
+          <p className="lk-karte lk-text">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir ein Team-Admin schickt.</p>
+        ) : (
+          <ul className="lk-liste space-y-2">
+            {myTeams.map((t) => (
+              <li key={t.id}>
+                <LookZeile
+                  href={`/teams/${t.slug}`}
+                  titel={<><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</>}
+                  meta={t.city}
+                  status={<span className="lk-pille">{t.role === "admin" ? "Team-Admin" : "Spieler"}</span>}
+                />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <LookSpielarten signedIn aus={aus} />
+
+      <nav aria-label="Schnellzugriff" className="lk-raster lk-kacheln">
+        <LookKachel href={`/spieler/${user.id}`}>Mein Profil</LookKachel>
+        <LookKachel href="/rangliste">Rangliste</LookKachel>
+        <LookKachel href="/app/einstellungen">Einstellungen</LookKachel>
+        <LookKachel href="/hilfe">Hilfe</LookKachel>
+      </nav>
+    </div>
+  );
+}
