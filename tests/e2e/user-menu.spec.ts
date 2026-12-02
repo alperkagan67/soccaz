@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, newUser, run } from "./helpers";
 import { query, seedUserRole } from "./helpers-db";
+import AxeBuilder from "@axe-core/playwright";
 
 // M2-4a: Konto-Menü (natives Popover) in der Kopfleiste: Tastatur, Fokus, Schließen, Größen. Test-IDs und Rollen wie in basics.spec.ts (Konto-Menü).
 
@@ -22,6 +23,14 @@ const menu = (page: Page) => page.getByTestId("user-menu");
 const activeName = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? "");
 // Reihenfolge im Menü (Textentscheid t9): Meine Spiele, Mein Profil, [Meine Halle], [Admin] | Benachrichtigungen, Konto, Hilfe | Abmelden
 const ITEMS = ["Meine Spiele", "Mein Profil", "Halle anmelden", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"];
+
+test.describe("Konto-Menü: Barrierefreiheit des Knopfs", () => {
+  test("axe label-content-name-mismatch: der Name des Konto-Knopfs enthält den sichtbaren Text (Backlog 292)", async ({ page }) => {
+    await loggedIn(page, "um0");
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=user-menu-button]").withRules(["label-content-name-mismatch"]).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+});
 
 test.describe("Konto-Menü: Tastatur und Fokus", () => {
   test("Enter öffnet, Fokus liegt auf dem ersten Eintrag, aria-expanded und Popover im Top-Layer", async ({ page }) => {

@@ -10,6 +10,15 @@ const menu = (p: Partial<UserMenuProps> = {}) => renderToStaticMarkup(createElem
 const content = (p: Partial<UserMenuProps> = {}) => renderToStaticMarkup(createElement(UserMenuContent, { ...base, ...p }));
 
 describe("UserMenu (M2-4a)", () => {
+  it("Anfangsbuchstabe im Kreis steht nicht als Text, sondern als CSS-Inhalt (axe label-content-name-mismatch, Backlog 292)", () => {
+    const m = menu({ name: "Sven Spieler" });
+    expect(m).toContain('data-initial="S"');
+    expect(m).toContain("after:content-[attr(data-initial)]");
+    expect(m).not.toMatch(/aria-hidden="true"[^>]*>S</); // kein Textknoten "S" im Kreis
+    expect(m).toContain("Konto: Sven");
+    expect(m).toContain(">Sven<"); // der sichtbare Vorname bleibt, der Name "Konto: Sven" enthält ihn
+  });
+
   it("Knopf und Popover sind verknüpft (popovertarget = id) und das Popover ist nativ (popover=auto)", () => {
     const m = menu();
     const target = /popovertarget="([^"]+)"/i.exec(m)?.[1];
@@ -50,7 +59,7 @@ describe("UserMenu (M2-4a)", () => {
   });
 
   it("Anzeige: Initiale ohne Bild, Bild mit leerem alt wenn vorhanden; Vorname gekürzt", () => {
-    expect(menu()).toContain(">A</span>");
+    expect(menu()).toContain('data-initial="A"'); // Initiale als CSS-Inhalt (Backlog 292)
     expect(menu({ avatarUrl: "/a.png" })).toContain('src="/a.png"');
     expect(menu({ avatarUrl: "/a.png" })).toContain('alt=""');
     expect(menu()).toContain(">Alex</span>");

@@ -93,6 +93,7 @@ export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, sh
   );
 }
 
+// Der Anfangsbuchstabe im Kreis steht als CSS-Inhalt (data-initial), nicht als Text: axe zählt einen aria-hidden-Buchstaben als sichtbaren Text, der im Namen "Konto: Vorname" fehlt (label-content-name-mismatch, Backlog 292).
 export function UserMenu(props: UserMenuProps) {
   const { name, avatarUrl, labels } = props;
   const id = useId();
@@ -174,9 +175,7 @@ export function UserMenu(props: UserMenuProps) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={avatarUrl} alt="" width={24} height={24} className="size-6 rounded-full object-cover" />
         ) : (
-          <span className="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-accent-ink" aria-hidden>
-            {name.slice(0, 1).toUpperCase()}
-          </span>
+          <span data-initial={name.slice(0, 1).toUpperCase()} className="grid size-6 place-items-center rounded-full bg-accent text-xs font-bold text-accent-ink after:content-[attr(data-initial)]" aria-hidden />
         )}
         <span className="block max-w-[6rem] truncate">{first}</span>
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden className="shrink-0 transition-transform motion-reduce:transition-none group-aria-expanded:rotate-180">
