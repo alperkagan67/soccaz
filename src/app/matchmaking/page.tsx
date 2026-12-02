@@ -36,7 +36,7 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
         <li><strong className="text-ink">1.</strong> Tag und Zeitfenster eintragen: Eure Lobby ist offen.</li>
         <li><strong className="text-ink">2.</strong> Ein anderes Team tritt an. Beide Teams sehen Kader und Spielstärke des Gegners.</li>
         <li><strong className="text-ink">3.</strong> Die beiden Captains einigen sich auf die <strong className="text-ink">Uhrzeit</strong> (der Tag steht schon).</li>
-        <li><strong className="text-ink">4.</strong> Dann bestätigen die Hallen, ob sie frei sind, und das <strong className="text-ink">Hallen-Veto</strong> beginnt: Abwechselnd bannt jedes Team Hallen, die es nicht spielen will. Die letzte Halle wird gespielt.</li>
+        <li><strong className="text-ink">4.</strong> Dann bestätigen die Hallen, ob sie frei sind, und die <strong className="text-ink">Hallenwahl</strong> beginnt: Abwechselnd streicht jedes Team eine Halle, die es nicht spielen will. Die letzte Halle wird gespielt.</li>
       </ol>
 
       {waiting.length > 0 && (
@@ -94,7 +94,7 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
       {!user ? (
         <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">Anmelden und Lobby aufmachen</Link>
       ) : adminTeams.length === 0 ? (
-        <p className="card text-sm text-muted">Nur Team-Admins können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
+        <p className="card text-sm text-muted">Nur Captains können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
       ) : free.length > 0 ? (
         <QueueForm teams={free.map((t) => ({ id: t.id, name: t.name, city: t.city }))} minDay={minDay} />
       ) : null}

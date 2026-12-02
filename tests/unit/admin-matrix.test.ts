@@ -33,6 +33,7 @@ const PAGES: Record<string, Permission> = {
   "finanzen/ausgaben/page.tsx": "finance",
   "finanzen/rechnungen/page.tsx": "finance", // 009 M2: Monatsrechnungen, nur Admin 1
   "finanzen/spiel/[id]/page.tsx": "finance",
+  "finanzen/turnier/[id]/page.tsx": "finance",
   "hallen/page.tsx": "booking",
   "hallen/anfragen/page.tsx": "booking", // 013 v3 AC-31: Hallen-Anfragen freischalten/ablehnen, Admin 1 und Admin 2
   "ligen/page.tsx": "admin",

@@ -29,7 +29,7 @@ export async function myCurrent(userId: string): Promise<{ games: MyGame[]; open
   const home = alias(teams, "home");
   const away = alias(teams, "away");
   const rows = await db
-    .select({ id: matches.id, number: matches.number, startsAt: matches.startsAt, schedulingOpen: matches.schedulingOpen, challengeStatus: matches.challengeStatus, vetoStatus: matches.vetoStatus, status: matches.status, homeId: matches.homeTeamId, awayId: matches.awayTeamId, homeName: home.name, awayName: away.name, homeKind: home.kind, awayKind: away.kind, homeSlug: home.slug, awaySlug: away.slug, homeColor: home.color, awayColor: away.color })
+    .select({ id: matches.id, number: matches.number, startsAt: matches.startsAt, schedulingOpen: matches.schedulingOpen, challengeStatus: matches.challengeStatus, vetoStatus: matches.vetoStatus, kind: matches.kind, status: matches.status, homeId: matches.homeTeamId, awayId: matches.awayTeamId, homeName: home.name, awayName: away.name, homeKind: home.kind, awayKind: away.kind, homeSlug: home.slug, awaySlug: away.slug, homeColor: home.color, awayColor: away.color })
     .from(matches)
     .innerJoin(home, eq(home.id, matches.homeTeamId))
     .innerJoin(away, eq(away.id, matches.awayTeamId))
@@ -53,12 +53,16 @@ export async function myCurrent(userId: string): Promise<{ games: MyGame[]; open
     const phase =
       m.challengeStatus === "pending"
         ? adminOf.has(m.awayId) ? "Ihr wurdet herausgefordert: annehmen oder ablehnen" : "Wartet auf die Antwort des herausgeforderten Teams"
+        : m.kind === "private" && m.schedulingOpen
+          ? captain ? "Halle nicht frei: Halle oder Termin neu wählen" : "Die Halle hat nicht zugesagt"
+          : m.kind === "private" && m.vetoStatus === "halls"
+            ? "Die Halle muss noch zusagen"
         : m.schedulingOpen
           ? captain ? "Uhrzeit wählen: Der Captain stimmt ab" : "Die Captains wählen die Uhrzeit"
           : m.vetoStatus === "halls"
             ? "Die Hallen werden angefragt"
             : m.vetoStatus === "running"
-              ? captain ? "Hallen-Veto läuft: Der Captain bannt" : "Hallen-Veto läuft"
+              ? captain ? "Hallenwahl läuft: Der Captain streicht" : "Hallenwahl läuft"
               : m.status === "confirmed" ? "Spiel ist angesetzt, Halle wird gebucht" : aus ? "Bereit machen" : "Bereit machen und bezahlen"; // Zahlungen AUS: kein Bezahl-Text (Gesamt-Wortscan)
     return { kind: "game", id: m.id, number: m.number, home: m.homeName, away: m.awayName, homeColor: m.homeKind === "team" ? effectiveColorKey(m.homeColor, m.homeSlug) : null, awayColor: m.awayKind === "team" ? effectiveColorKey(m.awayColor, m.awaySlug) : null, startsAt: m.startsAt, timeOpen: m.schedulingOpen, phase, captain, confirmed: m.status === "confirmed" };
   });

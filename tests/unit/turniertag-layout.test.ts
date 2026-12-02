@@ -24,7 +24,7 @@ describe("M1 Bracket", () => {
 describe("M3, N1 Formular", () => {
   const f = src("src/app/app/turniere/neu/TournamentForm.tsx");
   it("Termin und Anmeldeschluss untereinander auf dem Handy, nebeneinander ab sm", () => {
-    expect(f).toMatch(/grid grid-cols-1 gap-3 sm:grid-cols-2">\s*<div>\s*<label className="label" htmlFor="startsAt">/);
+    expect(f).toMatch(/grid grid-cols-1 gap-3 sm:grid-cols-2">\s*<DateTimeField\s+name="startsAt"\s+label="Termin \(Beginn\)"/); // Baustein statt eigener Label/Input-Zeilen (Backlog 347 Phase 2)
   });
   it("Fehler ohne Feldbezug werden ins Bild geholt und tragen role=alert", () => {
     expect(f).toContain('errorRef.current?.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })'); // ohne Animation bei reduzierter Bewegung

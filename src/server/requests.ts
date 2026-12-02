@@ -81,7 +81,7 @@ export async function createRequest(userId: string, input: RequestInput) {
   }
   assertMinLead(input.startsAt); // zentrale Untergrenze (1 Stunde)
   return db.transaction(async (tx) => {
-    if (!(await isAdmin(tx, userId, input.teamId))) throw new DomainError("Nur Team-Admins können Spielsuchen erstellen.");
+    if (!(await isAdmin(tx, userId, input.teamId))) throw new DomainError("Nur Captains können Spielsuchen erstellen.");
 
     const [{ open }] = await tx
       .select({ open: count() })
@@ -220,7 +220,7 @@ export async function cancelRequest(userId: string, requestId: string) {
   await db.transaction(async (tx) => {
     const [request] = await tx.select().from(matchRequests).where(eq(matchRequests.id, requestId)).for("update");
     if (!request) throw new DomainError("Spielsuche nicht gefunden.");
-    if (!(await isAdmin(tx, userId, request.teamId))) throw new DomainError("Nur Team-Admins können die Suche zurückziehen.");
+    if (!(await isAdmin(tx, userId, request.teamId))) throw new DomainError("Nur Captains können die Suche zurückziehen.");
     if (request.status !== "open") throw new DomainError("Diese Spielsuche ist nicht mehr offen.");
     await tx.update(matchRequests).set({ status: "cancelled" }).where(eq(matchRequests.id, requestId));
     await audit(userId, "request.cancel", "match_request", requestId, { before: { status: "open" }, after: { status: "cancelled" } }, tx);
@@ -239,7 +239,7 @@ export async function acceptRequest(userId: string, requestId: string, teamId: s
     assertMinLead(request.startsAt); // zentrale Untergrenze (1 Stunde)
     if (request.teamId === teamId) throw new DomainError("Du kannst deine eigene Spielsuche nicht annehmen.");
     if (request.targetTeamId && request.targetTeamId !== teamId) throw new DomainError("Diese Herausforderung gilt einem anderen Team.");
-    if (!(await isAdmin(tx, userId, teamId))) throw new DomainError("Nur Team-Admins können Spielsuchen annehmen.");
+    if (!(await isAdmin(tx, userId, teamId))) throw new DomainError("Nur Captains können Spielsuchen annehmen.");
     if (await hasConflict(tx, teamId, request.startsAt)) {
       throw new DomainError("Dein Team hat um diese Zeit schon eine Spielsuche oder ein Spiel.");
     }

@@ -3,22 +3,23 @@ import path from "node:path";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
-import { auditLog, matches, users } from "@/db/schema";
-import { venueAccess, venues } from "@/db/schema-finance";
+import { auditLog, matchParticipants, matches, notifications, paymentCharges, teams, users } from "@/db/schema";
+import { ledgerEntries, venueAccess, venues } from "@/db/schema-finance";
 import { matchHallRequests, matchOptions } from "@/db/schema-matchmaking";
 import { deleteAccount } from "@/server/account";
 import { acceptChallenge, challengeTeam } from "@/server/challenges";
-import { proposeOption, voteOption } from "@/server/scheduling";
+import { expireScheduling, getScheduling, proposeOption, voteOption } from "@/server/scheduling";
 import { inviteVenueManager, listVenueAccess, redeemVenueInvites, revokeAccessOfUser, revokeVenueAccess } from "@/server/venue-access";
 import { hasVenueAccess, isVenueManager, venueIdsOf } from "@/server/venue-access-rules";
-import { pendingHallInquiries } from "@/server/veto";
-import { cleanup, makeTeam, makeUser, answerHall } from "./helpers";
+import { advanceVetos, pendingHallInquiries, startHallCheck } from "@/server/veto";
+import { cleanup, grantVenueAccess, makeMatch, makeTeam, makeUser, answerHall } from "./helpers";
 
 // Vertrag 011 M1 (Server): venue_access, Einlösen beim Login, hasVenueAccess, Datenübernahme. Entscheide t9: Einlösepfad für alle (P10), Admin nie Betreiber (P4),
 // 14 Tage Ablauf (P6), offene Anfragen eines entzogenen Zugangs werden „unmanaged“ (P5), nur Admin 1 sieht die E-Mail (P7), je Halle eine Zeile (P9).
 
 afterAll(async () => {
-  await db.delete(venueAccess).where(sql`${venueAccess.venueId} in (select id from venues where name like 'E2E Dash%')`);
+  await db.delete(venueAccess).where(sql`${venueAccess.venueId} in (select id from venues where name like 'E2E Dash%' or name like 'E2E H5 %')`);
+  await db.delete(venues).where(sql`${venues.name} like 'E2E H5 %'`);
   await db.delete(venues).where(sql`${venues.name} like 'E2E Dash%'`);
   await cleanup();
 });
@@ -458,5 +459,234 @@ describe("Nachbesserungen aus Security- und Code-Review", () => {
     expect(r1.status === "rejected" ? String((r1.reason as Error).message) : "ok").toBe("ok");
     expect(r2.status === "rejected" ? String((r2.reason as Error).message) : "ok").toBe("ok");
     expect(await hasVenueAccess(v.id, (await accessRows(v.id))[0].userId!)).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+// H5 (Plan H5): Belege für AC-9, AC-10 (Pfad Terminwahl-Frist; der Pfad Frist-Job steht in deadlines.test.ts, Block "Vertrag 011 AC-10") und AC-14 (Ebene startHallCheck).
+// Wie halls.test.ts: Der Pool des Vetos nimmt auch Hallen anderer Städte; andere aktive Hallen werden darum für die Dauer des Tests inaktiv gesetzt, danach wieder aktiv.
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+const H5_REASON = { reasonCode: "belegt", reason: "" } as const;
+const rowsSql = async <T = Record<string, unknown>>(q: ReturnType<typeof sql>): Promise<T[]> => {
+  const r = await db.execute(q);
+  return ((r as { rows?: T[] }).rows ?? (r as unknown as T[]));
+};
+
+/** Zwei Teams, zwei Hallen NUR mit Zugang (ein Betreiber) in einer eigenen Stadt, alle anderen Hallen für die Dauer des Tests inaktiv; Termin in 5 Tagen vereinbart, die Hallen sind angefragt. */
+async function h5Duel() {
+  const city = `H5ort-${Math.random().toString(36).slice(2, 8)}`;
+  const a = await makeUser("h5a");
+  const b = await makeUser("h5b");
+  const manager = await makeUser("h5m");
+  const ta = await makeTeam(a.id, "H5 A");
+  const tb = await makeTeam(b.id, "H5 B");
+  await db.update(teams).set({ city }).where(inArray(teams.id, [ta.id, tb.id]));
+  const rows = await db
+    .insert(venues)
+    .values([1, 2].map((i) => ({ name: `E2E H5 ${i} ${manager.id.slice(0, 6)}`, city, isPartner: true })))
+    .returning();
+  for (const v of rows) await grantVenueAccess(v.id, manager.id);
+  const others = (await db.select({ id: venues.id }).from(venues).where(and(eq(venues.active, true), sql`${venues.id} <> all(${sql.raw(`array['${rows.map((x) => x.id).join("','")}']::uuid[]`)})`))).map((v) => v.id);
+  if (others.length) await db.update(venues).set({ active: false }).where(inArray(venues.id, others));
+  const restore = async () => {
+    if (others.length) await db.update(venues).set({ active: true }).where(inArray(venues.id, others));
+  };
+  try {
+    const id = await challengeTeam(a.id, ta.id, tb.id);
+    await acceptChallenge(b.id, id);
+    await proposeOption(a.id, id, { startsAt: new Date(Date.now() + 5 * 86_400_000) });
+    const [opt] = await db.select().from(matchOptions).where(eq(matchOptions.matchId, id));
+    await voteOption(b.id, id, opt.id);
+    return { a, b, manager, id, rows, city, restore };
+  } catch (e) {
+    await restore();
+    throw e;
+  }
+}
+const keineBewegung = async (matchId: string) => {
+  expect(await db.select().from(paymentCharges).where(eq(paymentCharges.matchId, matchId))).toHaveLength(0); // Karte bleibt unbelastet
+  expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.matchId, matchId))).toHaveLength(0); // keine Geldbewegung
+};
+
+describe("Vertrag 011 AC-9: 12 Stunden ohne Antwort (Gesamtweg)", () => {
+  it("Anfrage gilt als abgelehnt, beide Captains werden benachrichtigt, der Termin wird neu gewählt, Beweisprotokoll \"nicht reagiert\", keine Geldbewegung, eine Zusage danach wird abgelehnt", async () => {
+    const d = await h5Duel();
+    try {
+      const [m1] = await db.select().from(matches).where(eq(matches.id, d.id));
+      expect(m1).toMatchObject({ vetoStatus: "halls", schedulingOpen: false });
+      const frist = m1.vetoTurnDeadline!.getTime() - Date.now();
+      expect(frist).toBeGreaterThan(11 * 3_600_000); // 12 Stunden (bei 5 Tagen Vorlauf)
+      expect(frist).toBeLessThanOrEqual(12 * 3_600_000);
+      // zwei Hallen mit Zugang, keine Antwort: die Datenbankfrist verstreicht, der Job läuft
+      await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d.id));
+      await advanceVetos(new Date());
+      // abgelehnt (ohne Antwort) und Termin wieder offen (keine Halle frei: die Teams wählen einen neuen Termin oder, bei Hallen im Pool, eine andere Halle)
+      const [m2] = await db.select().from(matches).where(eq(matches.id, d.id));
+      expect(m2).toMatchObject({ vetoStatus: "none", schedulingOpen: true });
+      expect(await db.select().from(matchHallRequests).where(eq(matchHallRequests.matchId, d.id))).toHaveLength(0);
+      // Beweisprotokoll: je Halle "nicht reagiert" (kind expired), ohne Grund und ohne Person
+      for (const v of d.rows) {
+        const ev = await rowsSql<{ kind: string; reason_code: string }>(sql`select kind, reason_code from booking_evidence where subject = 'match' and match_id = ${d.id} and venue_id = ${v.id}`);
+        expect(ev.some((e) => e.kind === "expired" && e.reason_code === ""), v.id).toBe(true);
+      }
+      expect(await rowsSql(sql`select 1 from evidence_actor a join booking_evidence e on e.id = a.evidence_id where e.match_id = ${d.id} and e.kind = 'expired'`)).toHaveLength(0);
+      // beide Captains benachrichtigt
+      for (const u of [d.a, d.b]) expect((await db.select().from(notifications).where(eq(notifications.userId, u.id))).some((n) => n.title === "Keine Halle frei"), u.email).toBe(true);
+      // eine Zusage danach wird abgelehnt (die Anfrage ist nicht mehr offen), nichts wird zugesagt
+      await expect(answerHall(d.manager.id, d.id, d.rows[0].id, true)).rejects.toThrow(/nicht mehr offen/);
+      expect((await db.select().from(matches).where(eq(matches.id, d.id)))[0].venueId).toBeNull();
+      await keineBewegung(d.id);
+    } finally {
+      await d.restore();
+    }
+  });
+});
+
+describe("Vertrag 011 AC-10, Pfad Terminwahl-Frist: keine Halle, kein Termin, Spiel fällt aus", () => {
+  it("nach dem Ablauf der Hallenanfrage öffnet sich die Terminwahl; einigen sich die Teams bis zu deren Frist nicht, wird abgesagt, nichts abgebucht", async () => {
+    const d = await h5Duel();
+    try {
+      await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d.id));
+      await advanceVetos(new Date());
+      const [offen] = await db.select().from(matches).where(eq(matches.id, d.id));
+      expect(offen).toMatchObject({ status: "lobby", schedulingOpen: true });
+      expect(offen.schedulingDeadline!.getTime()).toBeGreaterThan(Date.now());
+      expect(await expireScheduling(new Date())).toBe(0); // vor der Frist nicht
+      await db.update(matches).set({ schedulingDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d.id));
+      expect(await expireScheduling(new Date())).toBeGreaterThanOrEqual(1);
+      expect((await db.select().from(matches).where(eq(matches.id, d.id)))[0].status).toBe("cancelled");
+      expect(await expireScheduling(new Date())).toBe(0); // genau einmal
+      await keineBewegung(d.id);
+    } finally {
+      await d.restore();
+    }
+  });
+});
+
+describe("Vertrag 011 AC-14: Antwortfrist bei kurzem Vorlauf (Ebene startHallCheck; Gesamtablauf erst mit AC-16, Privatspiel an Halle)", () => {
+  it("Vorlauf unter 13 Stunden: Frist = Vorlauf minus 1 Stunde, endet spätestens 1 Stunde vor Anstoß; ab 13 Stunden gelten 12 Stunden; genau 1 Stunde oder weniger: keine Anfrage an Hallen mit Zugang", async () => {
+    const city = `H5frist-${Math.random().toString(36).slice(2, 8)}`;
+    const manager = await makeUser("h5f");
+    const [v] = await db.insert(venues).values({ name: `E2E H5 Frist ${manager.id.slice(0, 6)}`, city, isPartner: true }).returning();
+    await grantVenueAccess(v.id, manager.id);
+    for (const [stunden, erwartet] of [
+      [6, 5],
+      [2, 1],
+      [13, 12],
+      [30, 12],
+    ] as const) {
+      const g = await makeMatch({ ledgerModel: "legacy", hoursAhead: stunden });
+      const jetzt = new Date();
+      await db.transaction((tx) => startHallCheck(tx, g.match, city, jetzt));
+      const [m] = await db.select().from(matches).where(eq(matches.id, g.match.id));
+      const frist = (m.vetoTurnDeadline!.getTime() - jetzt.getTime()) / 3_600_000;
+      expect(frist, `${stunden} h Vorlauf`).toBeGreaterThan(erwartet - 0.05);
+      expect(frist, `${stunden} h Vorlauf`).toBeLessThanOrEqual(erwartet + 0.05);
+      expect(m.vetoTurnDeadline!.getTime(), `${stunden} h Vorlauf: spätestens 1 Stunde vor Anstoß`).toBeLessThanOrEqual(m.startsAt.getTime() - 3_600_000 + 1000);
+      expect((await db.select().from(matchHallRequests).where(eq(matchHallRequests.matchId, g.match.id))).find((r) => r.venueId === v.id)?.status).toBe("pending");
+    }
+    // genau 1 Stunde und weniger: kein Antwortfenster, Hallen mit Zugang bekommen keine Anfrage (P11)
+    for (const minuten of [60, 30]) {
+      const g = await makeMatch({ ledgerModel: "legacy", hoursAhead: 2 });
+      await db.update(matches).set({ startsAt: new Date(Date.now() + minuten * 60_000) }).where(eq(matches.id, g.match.id));
+      const [frisch] = await db.select().from(matches).where(eq(matches.id, g.match.id));
+      await db.transaction((tx) => startHallCheck(tx, frisch, city, new Date()));
+      expect((await db.select().from(matchHallRequests).where(eq(matchHallRequests.matchId, g.match.id))).some((r) => r.venueId === v.id), `${minuten} Minuten`).toBe(false);
+    }
+  });
+});
+
+describe("Vertrag 011 AC-15: Hallenanfrage abgelaufen, die Teams wählen neu (Bereit wird zurückgesetzt)", () => {
+  const setzeBereit = async (matchId: string) => {
+    await db.update(matchParticipants).set({ readyAt: new Date() }).where(eq(matchParticipants.matchId, matchId));
+    await db.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date() }).where(eq(matches.id, matchId));
+  };
+  const bereitStand = async (matchId: string) => {
+    const [m] = await db.select().from(matches).where(eq(matches.id, matchId));
+    const p = await db.select().from(matchParticipants).where(eq(matchParticipants.matchId, matchId));
+    return { bereit: p.filter((x) => x.readyAt !== null).length, teilnehmer: p.length, homeFinal: m.homeFinalAt, awayFinal: m.awayFinalAt };
+  };
+
+  it("Ablauf ohne Antwort: Bereit beider Teams und die Bestätigungen der Captains sind zurückgesetzt, die Teams sehen den Hinweis, die neue Wahl startet eine neue Anfrage, die Zusage der neuen Runde gilt; keine Geldbewegung", async () => {
+    const d = await h5Duel();
+    try {
+      await setzeBereit(d.id);
+      const vorher = await bereitStand(d.id);
+      expect(vorher.bereit).toBe(vorher.teilnehmer);
+      expect(vorher.teilnehmer).toBeGreaterThan(0);
+      await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d.id));
+      await advanceVetos(new Date());
+      const [m] = await db.select().from(matches).where(eq(matches.id, d.id));
+      expect(m).toMatchObject({ vetoStatus: "none", schedulingOpen: true });
+      const danach = await bereitStand(d.id);
+      expect(danach).toMatchObject({ bereit: 0, homeFinal: null, awayFinal: null }); // Bereit beider Teams zurückgesetzt
+      // klarer Hinweis: in der Mitteilung und für die Seite (Terminwahl nach Absage der Halle)
+      for (const u of [d.a, d.b]) expect((await db.select().from(notifications).where(eq(notifications.userId, u.id))).some((n) => n.title === "Keine Halle frei" && n.body.includes("Bereit")), u.email).toBe(true);
+      expect((await getScheduling(m))?.nachHallenabsage).toBe(true);
+      // neue Wahl: neuer Termin, neue Anfrage (Zusage der alten Runde ist weg)
+      await proposeOption(d.a.id, d.id, { startsAt: new Date(Date.now() + 6 * 86_400_000) });
+      const [opt] = await db.select().from(matchOptions).where(eq(matchOptions.matchId, d.id));
+      await voteOption(d.b.id, d.id, opt.id);
+      const neu = await db.select().from(matchHallRequests).where(eq(matchHallRequests.matchId, d.id));
+      expect(neu.filter((r) => d.rows.some((v) => v.id === r.venueId)).map((r) => r.status)).toEqual(["pending", "pending"]);
+      expect((await db.select().from(matches).where(eq(matches.id, d.id)))[0].vetoStatus).toBe("halls");
+      await answerHall(d.manager.id, d.id, d.rows[0].id, true);
+      await answerHall(d.manager.id, d.id, d.rows[1].id, true);
+      expect((await db.select().from(matches).where(eq(matches.id, d.id)))[0].vetoStatus).toBe("running");
+      await keineBewegung(d.id);
+    } finally {
+      await d.restore();
+    }
+  });
+
+  it("mit Altgeld (paid_cents > 0) oder fixiertem privatem Anteil bleibt Bereit stehen", async () => {
+    for (const art of ["altgeld", "fixiert"] as const) {
+      const d = await h5Duel();
+      try {
+        await setzeBereit(d.id);
+        if (art === "altgeld") await db.update(matchParticipants).set({ paidCents: 500 }).where(eq(matchParticipants.matchId, d.id));
+        else await db.update(matches).set({ finalShareCents: 800 }).where(eq(matches.id, d.id));
+        await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d.id));
+        await advanceVetos(new Date());
+        const st = await bereitStand(d.id);
+        expect(st.bereit, art).toBe(st.teilnehmer);
+        expect(st.homeFinal, art).not.toBeNull();
+      } finally {
+        await d.restore();
+      }
+    }
+  });
+
+  it("Marker gilt nur für die aktuelle Runde: eine Zusage in der Runde (neben einer Absage) setzt ihn nicht", async () => {
+    const d = await h5Duel();
+    try {
+      await answerHall(d.manager.id, d.id, d.rows[0].id, true);
+      await answerHall(d.manager.id, d.id, d.rows[1].id, false, H5_REASON);
+      const [m] = await db.select().from(matches).where(eq(matches.id, d.id));
+      expect((await getScheduling(m))?.nachHallenabsage ?? false).toBe(false);
+    } finally {
+      await d.restore();
+    }
+  });
+
+  it("mit Abbuchungszeilen bleibt Bereit stehen (Grundlage der laufenden Abbuchung); der Hinweis-Marker steht nur nach einer Absage der Halle", async () => {
+    const d = await h5Duel();
+    try {
+      await setzeBereit(d.id);
+      await db.insert(paymentCharges).values({ matchId: d.id, userId: d.a.id, amountCents: 800, idempotencyKey: `h5-ac15-${d.id}` });
+      await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d.id));
+      await advanceVetos(new Date());
+      const st = await bereitStand(d.id);
+      expect(st.bereit).toBe(st.teilnehmer);
+      expect(st.homeFinal).not.toBeNull();
+    } finally {
+      await db.delete(paymentCharges).where(eq(paymentCharges.matchId, d.id));
+      await d.restore();
+    }
+    // ein Spiel mit offener Terminwahl ohne Hallenabsage: kein Marker
+    const g = await makeMatch({ ledgerModel: "legacy", hoursAhead: 72 });
+    await db.update(matches).set({ schedulingOpen: true, schedulingDeadline: new Date(Date.now() + 3_600_000) }).where(eq(matches.id, g.match.id));
+    const [frisch] = await db.select().from(matches).where(eq(matches.id, g.match.id));
+    expect((await getScheduling(frisch))?.nachHallenabsage).toBe(false);
   });
 });

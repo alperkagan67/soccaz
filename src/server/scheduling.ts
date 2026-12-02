@@ -40,7 +40,7 @@ async function adminTeam(tx: Pick<typeof db, "select">, userId: string, match: M
     .select({ teamId: teamMembers.teamId })
     .from(teamMembers)
     .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
-  if (rows.length === 0) throw new DomainError("Nur Team-Admins der beiden Teams können Termin und Ort wählen.");
+  if (rows.length === 0) throw new DomainError("Nur Captains der beiden Teams können Termin und Ort wählen.");
   return rows[0].teamId;
 }
 
@@ -153,6 +153,8 @@ export type SchedulingView = {
   windows: { from: string; to: string }[];
   deadline: Date | null;
   minStart: string;
+  /** Die Terminwahl ist offen, weil eine Hallenanfrage abgelehnt wurde oder ohne Antwort ablief (Beweisprotokoll): die Seite erklärt es und nennt den nächsten Schritt (Vertrag 011 AC-15). */
+  nachHallenabsage: boolean;
   options: { id: string; startsAt: Date; venueId: string | null; venueText: string | null; proposedByTeam: string | null; votedTeamIds: string[] }[];
   venues: { id: string; name: string; city: string }[];
   /** Stadt des Heimteams (für den Hinweis "keine Halle frei" bei der Zeitwahl); null, wenn unbekannt. */
@@ -170,6 +172,7 @@ export async function getScheduling(match: { id: string; schedulingOpen: boolean
     stadt: heim?.city ?? null,
     windows: match.timeWindows ?? [],
     deadline: match.schedulingDeadline,
+    nachHallenabsage: Boolean(((await db.execute(sql`select 1 from booking_evidence e where e.subject = 'match' and e.match_id = ${match.id} and e.kind in ('declined', 'expired') and e.round = (select max(round) from booking_evidence where subject = 'match' and match_id = ${match.id}) and not exists (select 1 from booking_evidence a where a.subject = 'match' and a.match_id = ${match.id} and a.round = e.round and a.kind = 'accepted') limit 1`)) as unknown as { rows?: unknown[] }).rows?.length),
     minStart: toBerlinInputValue(new Date(Math.ceil((Date.now() + 25 * 3_600_000) / 900_000) * 900_000)), // auf die Viertelstunde, passend zum Raster des Feldes
     options: options.map((o) => ({ id: o.id, startsAt: o.startsAt, venueId: o.venueId, venueText: o.venueText, proposedByTeam: o.proposedByTeam, votedTeamIds: votes.filter((v) => v.optionId === o.id).map((v) => v.teamId) })),
     venues: city ? [...list.filter((v) => v.city === city), ...list.filter((v) => v.city !== city)] : list,
@@ -186,7 +189,7 @@ export async function expireScheduling(now: Date = new Date()): Promise<number> 
         const [m] = await tx.select().from(matches).where(eq(matches.id, id)).for("update");
         if (!m || !m.schedulingOpen || m.status !== "lobby") return;
         await tx.update(matches).set({ schedulingOpen: false }).where(eq(matches.id, id));
-        await cancelMatchTx(tx, m, null, m.challengeStatus === "pending" ? "Die Herausforderung wurde nicht rechtzeitig angenommen." : "Die Teams haben sich nicht rechtzeitig auf Termin und Ort geeinigt.");
+        await cancelMatchTx(tx, m, null, m.kind === "private" ? "Die Halle hat nicht zugesagt und es wurde keine neue Halle oder kein neuer Termin gewählt. Das Spiel fällt aus, es wurde nichts abgebucht." : m.challengeStatus === "pending" ? "Die Herausforderung wurde nicht rechtzeitig angenommen." : "Die Teams haben sich nicht rechtzeitig auf Termin und Ort geeinigt.");
         n += 1;
       });
     } catch (error) {

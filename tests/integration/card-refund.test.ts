@@ -13,7 +13,7 @@ import { PaymentIdempotencyError, setPaymentProviderForTests } from "@/server/pa
 import { adminCancelMatch, progressCancel, REFUND_LEASE_MS, requestMatchCancel, runRefunds, SEARCH_MIN_AGE_MS } from "@/server/payments/refund";
 import { handleStripeWebhook } from "@/server/payments/webhook";
 import { setSetting } from "@/server/settings";
-import { addPlayer, cleanup, makeMatch, makeUser, reloadMatch, SHARE_ACCOUNT } from "./helpers";
+import { addPlayer, cleanup, makeMatch, makeUser, ownerUser, reloadMatch, SHARE_ACCOUNT } from "./helpers";
 
 let provider: FakeProvider;
 beforeAll(async () => {
@@ -44,7 +44,7 @@ async function game(o: { n?: number; price?: number } = {}) {
   for (const p of all) await db.insert(paymentProfiles).values({ userId: p.id, stripeCustomerId: nid("cus_rf"), paymentMethodId: nid("pm_rf") });
   await db.update(matchParticipants).set({ cardStatus: "card_ready" }).where(eq(matchParticipants.matchId, m.match.id));
   await db.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date(), finalShareCents: Math.ceil(price / n), status: "confirmed" }).where(eq(matches.id, m.match.id));
-  const admin = await makeUser("adm", "admin");
+  const admin = await ownerUser("adm");
   return { ...m, all, n, price, admin };
 }
 type G = Awaited<ReturnType<typeof game>>;
@@ -101,10 +101,10 @@ describe("Absage mit Erstattung auf die Karte", () => {
   it("nur Admin 1 darf nach der Abbuchung absagen; Captain und Nicht-Admin werden abgelehnt, nichts ändert sich", async () => {
     const g = await game();
     await paid(g);
-    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/Abbuchung begonnen/);
-    await expect(adminCancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/Nur ein Admin/);
+    await expect(cancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/nur noch der Inhaber/);
+    await expect(adminCancelMatch(g.adminA.id, g.match.id, "Absage")).rejects.toThrow(/Nur Admin 1/);
     await expect(adminCancelMatch(g.admin.id, g.match.id, "x")).rejects.toThrow(/Grund/);
-    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), null, "System"))).rejects.toThrow(/Abbuchung begonnen/);
+    await expect(db.transaction(async (tx) => cancelMatchTx(tx, await reloadMatch(g.match.id), null, "System"))).rejects.toThrow(/nur noch der Inhaber/);
     expect(await statusOf(g)).toBe("confirmed");
     expect(refundCalls(g)).toHaveLength(0);
   });

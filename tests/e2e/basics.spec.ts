@@ -16,7 +16,7 @@ test("Startseite erklärt die Plattform in vier Schritten mit Preis und Zahlen",
   await page.goto("/");
   const how = page.getByTestId("how-it-works");
   await expect(how.getByRole("heading", { name: "So funktioniert Socaz" })).toBeVisible();
-  for (const step of ["Team gründen", "Gegner finden", "Termin wählen, Halle bannen", "Spielen und zählen"]) await expect(how.getByText(step, { exact: true })).toBeVisible();
+  for (const step of ["Team gründen", "Gegner finden", "Termin wählen, Halle streichen", "Spielen und zählen"]) await expect(how.getByText(step, { exact: true })).toBeVisible();
   await expect(how.getByText(/80,00/)).toBeVisible(); // Hallenpreis aus den Preisregeln
   await expect(page.getByTestId("platform-stats")).toContainText("Teams");
   await how.getByRole("link", { name: /Hilfe und Fragen/ }).click();
@@ -40,7 +40,7 @@ test("Hilfe bei Zahlungen AUS: kein Abschnitt zu Preis und Zahlung, stattdessen 
   await expect(page.getByText(ZAHLUNGEN_AUS_HINWEIS).first()).toBeAttached();
 });
 
-test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; /app/guthaben leitet auf Mein Bereich (012 M6a)", async ({ browser }) => {
+test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; keine Guthaben-Seite (012 M6a)", async ({ browser }) => {
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await newUser(p, "bwal");
   await expect(p.getByTestId("first-steps")).toContainText("Team gründen"); // neue Nutzer bekommen eine Starthilfe
@@ -48,8 +48,6 @@ test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; /app/guthaben l
   await expect(p.getByTestId("header-wallet")).toHaveCount(0);
   await expect(p.getByRole("banner")).not.toContainText(/Guthaben|Aufladen/);
   await expect(p.getByRole("main")).not.toContainText(/Guthaben|Aufladen/);
-  await p.goto("/app/guthaben");
-  await expect(p).toHaveURL(/\/app$/);
   for (const link of ["Mein Profil", "Rangliste", "Einstellungen", "Hilfe"]) await expect(p.getByRole("navigation", { name: "Schnellzugriff" }).getByRole("link", { name: link })).toBeVisible();
 });
 

@@ -429,7 +429,7 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
     await assertNoCharges(tx, matchId); // Abbuchung läuft: Bereit ist nicht mehr änderbar
     const me = await findParticipant(tx, matchId, userId);
     if (!me) throw new DomainError("Tritt zuerst der Lobby bei.");
-    if (!me.teamId) throw new DomainError("Erst muss ein Team-Admin dich einem Team zuweisen.");
+    if (!me.teamId) throw new DomainError("Erst muss ein Captain dich einem Team zuweisen.");
     if (ready && match.schedulingOpen) throw new DomainError("Erst müssen die Teams Termin und Ort gemeinsam wählen.");
     if (ready && (await cardModeActive(tx, match))) {
       // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
@@ -449,7 +449,7 @@ export function setVenue(userId: string, matchId: string, venue: string) {
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // die Spieler zahlen für die ursprüngliche Halle: nach der Abbuchung ändert niemand den Ort
     if (match.schedulingOpen) throw new DomainError("Termin und Ort wählen die Teams gemeinsam (Vorschläge unten).");
-    if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Team-Admins können den Ort festlegen.");
+    if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Captains können den Ort festlegen.");
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
   });
@@ -580,17 +580,20 @@ export function cancelMatch(actorId: string, matchId: string, reason: string) {
   if (text.length < 3) throw new DomainError("Bitte gib einen Grund an (mindestens 3 Zeichen).");
   if (text.length > 200) throw new DomainError("Der Grund darf höchstens 200 Zeichen lang sein.");
   return mutateLobby(actorId, matchId, async (tx, match) => {
-    if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur Team-Admins können das Spiel absagen.");
+    if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur Captains können das Spiel absagen.");
     await cancelMatchTx(tx, match, actorId, text);
   });
 }
+
+/** Nach der ersten Abbuchung sagt nur Admin 1 ab (012 AC-21): Admin-Bereich, Finanzen, dieses Spiel, "Spiel absagen und erstatten". */
+export const ABSAGE_NACH_ABBUCHUNG = "Für dieses Spiel wurde schon abgebucht. Jetzt kann nur noch der Inhaber von Soccaz (Admin 1) das Spiel absagen und das Geld an die Spieler zurückgeben (Admin-Bereich, Finanzen, dieses Spiel, „Spiel absagen und erstatten“). Captains und andere Admins können nicht mehr absagen.";
 
 /** Sagt ein Spiel ab, protokolliert es und informiert alle Beteiligten. Wird auch von der automatischen Absage genutzt. */
 export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | null, reason: string, opts: { afterRefund?: boolean } = {}) {
   // Gibt es Abbuchungszeilen, wurde (oder wird gleich) von Karten abgebucht. Eine Absage würde still stornieren, ohne das Geld per Stripe zu erstatten
   // (die Erstattung auf die Karte kommt mit M3). Deshalb für ALLE Pfade (Captain, Admin, System/Job: actorId null) abgelehnt; kein Wallet-Eintrag, Status bleibt.
   // Einzige Ausnahme: der Erstattungs-Ablauf (refund.ts) ruft mit afterRefund auf, NACHDEM jede Abbuchung erstattet ist (finalizeCancel). Absage von Hand: nur Admin 1 über adminCancelMatch.
-  if (!opts.afterRefund && (await hasChargeRows(tx, match.id))) throw new DomainError("Für dieses Spiel hat die Abbuchung begonnen: Absage und Erstattung folgen erst mit der Karten-Erstattung. Bitte kontaktiere den Support.");
+  if (!opts.afterRefund && (await hasChargeRows(tx, match.id))) throw new DomainError(ABSAGE_NACH_ABBUCHUNG);
   // Altgeld aus dem früheren Guthaben wird nicht erstattet: Die Plätze bleiben als Beleg stehen, das Protokoll nennt Anzahl und Betrag (ohne Personendaten), der Grund sagt es.
   const alt = await legacyMoney(tx, match.id); // auch bei abgerechneten Spielen: nie still übergehen
   if (alt.rows > 0) {

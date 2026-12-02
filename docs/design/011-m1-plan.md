@@ -1,6 +1,8 @@
 # 011 M1-Plan: Betreiber-Zugang je Halle, Zuordnung, Rechte
 Stand: v3 2026-11-12 (v1/v2 am selben Tag; Re-Review: 7 Punkte eingearbeitet) · Code-Stand `origin/main` 8c26498 · Verfasser: worker-2 (Plan, Doku, kein Code) · Status: Entwurf, Review durch einen anderen Worker offen
 
+> **Hinweis (2026-12-02, Vertrag 011 Version 4):** Die Annahme „ein Zugang pro Halle, geteilt mit den Mitarbeitern“ (Zweck, Rollen, Beweisprotokoll P2) ist überholt: Jeder Mitarbeiter bekommt einen eigenen, persönlichen Zugang. Was im Code schon so ist und was fehlt (zum Beispiel der Unique-Index `venue_access_one_open_per_venue`), steht in `docs/design/plan-011-zugang-persoenlich.md`. Der Text unten beschreibt den damals gebauten Stand M1.
+
 Zweck: Plan für den Meilenstein M1 des Vertrags `docs/contracts/011-hallen-dashboard.md` (Version 3): Zuordnung Betreiber ↔ Halle (genau ein Zugang je Halle, geteilt mit den Mitarbeitern; ein Zugang kann mehrere Hallen derselben Betreiberfirma haben), Rechte und Mandantentrennung, Bereich `/halle` nur für die eigenen Hallen (AC-1, AC-4, AC-7). Der Plan ändert weder Code noch Vertrag und **beantwortet keine Produkt- oder Rechtsfrage**: Sie stehen in Abschnitt 12 als FRAGE. **Arbeitsannahmen** (A1 ff.) sind keine Entscheide und gelten nur bis zur Antwort.
 
 Quellen: Vertrag 011 (Rollen, Entscheidungen 2026-11-10, Annahmen, AC-1, 4, 5, 7, Meilenstein M1, Risiken), Vertrag 009 v4, `docs/design/009-m1-plan.md` (Admin 1, `recordIntervention`), `docs/design/009-m2-plan.md` (Rechnungsabruf der Hallen), Vertrag 008/012 (Zusage der Halle, 011 M4), `docs/loop/GO-LIVE-AUDIT.md`, `docs/loop/FEHLT-NOCH.md` (Partnervertrag Hallen).

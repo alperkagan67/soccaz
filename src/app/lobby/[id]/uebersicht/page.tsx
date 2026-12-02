@@ -8,6 +8,10 @@ import { listClips } from "@/server/clips";
 import { getSetting } from "@/server/settings";
 import { requireUser } from "@/server/session";
 import { CancelForm } from "../LobbyClient";
+import { AbsageNachAbbuchung } from "../AbsageNachAbbuchung";
+import { isOwner } from "@/lib/roles";
+import { db } from "@/db";
+import { hasChargeRows } from "@/server/wallet";
 import { VenueBox } from "../VenueBox";
 import { KickoffCountdown } from "@/components/KickoffCountdown";
 import { MatchClock } from "@/components/MatchClock";
@@ -40,6 +44,7 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
     { id: match.awayId, name: match.awayName, slug: match.awaySlug },
   ];
   const venueName = match.venueName ?? match.venueText;
+  const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false;
 
   return (
     <div className="space-y-4">
@@ -151,7 +156,7 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
         {started && !cancelled && v.participant && <ClipForm matchId={match.id} />}
       </section>
 
-      {!started && !cancelled && v.canManage && <CancelForm matchId={match.id} />}
+      {!started && !cancelled && v.canManage && (abgebucht ? <AbsageNachAbbuchung matchId={match.id} istAdmin1={isOwner(user)} /> : <CancelForm matchId={match.id} />)}
     </div>
   );
 }

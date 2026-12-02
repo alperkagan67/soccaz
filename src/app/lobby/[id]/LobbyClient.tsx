@@ -125,7 +125,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
                   <p className="text-sm text-muted" data-testid="card-hint">
                     {payable ? <>Schritt 1: Karte hinterlegen. {betragszeile(card.estimateCents != null ? formatEuro(card.estimateCents) : null, card.estimateFixed)} Bis dahin wird nichts abgebucht.</> : card.priceCents === 0 ? ZP.gameFree : ZP.priceUnknown}
                   </p>
-                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet={main !== "karte"} />
+                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet={main !== "karte"} showMinHint={payable} />
                 </>
               )}
               {card?.freigabeNoetig && (
@@ -152,7 +152,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
             </>
           ) : (
             <>
-              <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Team-Admin.</p>
+              <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Captain.</p>
               {/* Warteliste (AC-8): nachrücken kann nur, wer eine Karte hinterlegt hat. ENTWURF, Rechtsprüfung wie die übrigen Bezahltexte. */}
               {payable && card?.waitlist && !card.ready && (
                 <>
@@ -182,7 +182,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
       )}
       {mode === "substitute" && (
         <>
-          <p className="text-sm text-muted">Dir fehlt ein Team? Biete dich als Ersatzspieler an, ein Team-Admin weist dich zu.</p>
+          <p className="text-sm text-muted">Dir fehlt ein Team? Biete dich als Ersatzspieler an, ein Captain weist dich zu.</p>
           <button className={`btn ${main === "ersatz" ? "btn-primary" : "btn-ghost"} w-full ${busy}`} disabled={pending} onClick={() => run(() => joinAsSubstituteAction(matchId))}>
             Als Ersatzspieler anbieten
           </button>
@@ -262,7 +262,7 @@ export function ParticipantActions({
       ))}
       {canUnassign && (
         <button className="btn btn-ghost text-sm" disabled={pending} onClick={() => run(() => unassignParticipantAction(matchId, userId))}>
-          In den Pool
+          In den Wartebereich
         </button>
       )}
       {canRemove && (

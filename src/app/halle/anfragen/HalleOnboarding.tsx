@@ -4,11 +4,11 @@
 // `src/lib/venue-onboarding.ts` und laufen am Server genauso (Aktion `requestVenueAction`). Diese Datei enthält nur Oberfläche und Texte. Die Schritte stehen außerhalb der Komponente
 // (stabile Identität: der Baustein leitet daraus die Entwurfs-Schritte ab).
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
-import { STANDARD_BIS, STANDARD_VON, WOCHENTAGE } from "@/lib/halle-kalender";
+import { montagZeiten, STANDARD_BIS, STANDARD_VON, werktageUebernommen, WERKTAGE_HINWEIS, WERKTAGE_TASTE, WOCHENTAGE } from "@/lib/halle-kalender";
 import { formatEuro, parseEuro } from "@/lib/money";
 import { CITIES } from "@/lib/validation";
 import { ONBOARDING_ID, ONBOARDING_STEPS, validateStep, type OnboardingStepId } from "@/lib/venue-onboarding";
@@ -26,6 +26,43 @@ function Check({ name, label, p, required = false, hint }: { name: string; label
     <Field name={name} label={label} required={required} hint={hint} error={p.fehler[name]}>
       <input type="checkbox" className="h-5 w-5 ui-focus" checked={p.werte[name] === "on"} onChange={(e) => p.setze(name, e.target.checked ? "on" : "")} />
     </Field>
+  );
+}
+
+/** Komfort-Taste im Schritt Öffnungszeiten: Montag auf Dienstag bis Freitag übernehmen; ersetzt vorhandene Zeiten (der Text sagt es vorher) und meldet das Ergebnis als Status. */
+function WerktageTaste({ p }: { p: SchrittProps }) {
+  const [meldung, setMeldung] = useState<string | null>(null);
+  const zeiten = montagZeiten(p.werte["open-1"] === "on", p.werte["von-1"] ?? "", p.werte["bis-1"] ?? "");
+  const uebernehmen = () => {
+    if (!zeiten) return;
+    for (const n of [2, 3, 4, 5]) {
+      p.setze(`open-${n}`, "on");
+      p.setze(`von-${n}`, zeiten.von);
+      p.setze(`bis-${n}`, zeiten.bis);
+    }
+    setMeldung(werktageUebernommen(zeiten.von, zeiten.bis, "Mit „Weiter“ geht es zum nächsten Schritt."));
+  };
+  return (
+    <div className="space-y-1" data-testid="werktage-uebernehmen">
+      {zeiten && (
+        <>
+          <button type="button" className="btn btn-ghost" aria-describedby="werktage-hinweis" onClick={uebernehmen} data-testid="werktage-taste">
+            {WERKTAGE_TASTE}
+          </button>
+          <p id="werktage-hinweis" className="text-xs text-muted">
+            {WERKTAGE_HINWEIS}
+          </p>
+        </>
+      )}
+      <div role="status" data-testid="werktage-meldung" className="text-sm font-semibold">
+        {meldung && (
+          <p>
+            <span aria-hidden>✓ </span>
+            {meldung}
+          </p>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -133,7 +170,8 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
             </p>
           )}
           {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-            <fieldset key={n} className="space-y-2 rounded-[10px] border border-line p-3" data-testid={`tag-${n}`}>
+            <Fragment key={n}>
+            <fieldset className="space-y-2 rounded-[10px] border border-line p-3" data-testid={`tag-${n}`}>
               <legend className="sr-only">{WOCHENTAGE[n - 1]}</legend>
               <label className="flex min-h-[var(--tap)] cursor-pointer items-center gap-3">
                 <input type="checkbox" className="h-5 w-5 ui-focus" name={`open-${n}`} checked={p.werte[`open-${n}`] === "on"} onChange={(e) => { p.setze(`open-${n}`, e.target.checked ? "on" : ""); if (e.target.checked) { if (!p.werte[`von-${n}`]) p.setze(`von-${n}`, STANDARD_VON); if (!p.werte[`bis-${n}`]) p.setze(`bis-${n}`, STANDARD_BIS); } }} />
@@ -150,6 +188,8 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
                 </div>
               )}
             </fieldset>
+            {n === 1 && <WerktageTaste p={p} />}
+            </Fragment>
           ))}
         </>
       ),

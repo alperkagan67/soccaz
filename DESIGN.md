@@ -210,7 +210,7 @@ Zwei Regeln, an denen jeder Ablauf gemessen wird (Nutzerentscheid; Bestandsaufna
 
 **Zustände.** Bis der Baustein im Browser aktiv ist, sind Felder und Knöpfe gesperrt. Ein Serverfehler springt zum Schritt mit dem betroffenen Feld. Eingaben bleiben beim Neuladen erhalten (nur in der Browser-Sitzung); sensible Werte werden nie gespeichert.
 
-**Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts.
+**Bewegung.** Der Schrittwechsel ist nicht animiert. Der Fokus springt auf die Überschrift des neuen Schritts. **Ausnahme (Vorschau, nicht abgenommen):** Auf der Musterseite „Turnier anlegen“ gleitet der Schrittwechsel (nur `transform` und `opacity`, bei `prefers-reduced-motion` ohne Bewegung); Look, zweite Schrift und Abweichungen stehen in `docs/design/musterseite-look.md`.
 
 **Die Ehrlichkeits-Regel für Zwischenstände.** Kann ein Schritt noch nicht, was er können soll, steht das sichtbar im Schritt, als Status `info` mit Symbol und Wort, nicht nur als Farbe und nie in der Leuchtfarbe. Beispiel Turnier anlegen, Schritt „Wann“: „Zwischenstand: Öffnungszeiten, Sperrzeiten und bestehende Buchungen der Halle werden noch nicht berücksichtigt. Kläre den Termin mit der Halle.“ Solange das gilt, darf die Seite nicht behaupten, sie zeige nur Freies.
 
@@ -335,3 +335,75 @@ Native Elemente und eigene Komponenten, kein shadcn/Radix (ADR 0002). Die Basisk
 - **Don't** Schrift unter 12 px oder Text nur durch Farbe unterscheiden.
 - **Don't** Privatspiel- oder Kaderdaten gestalterisch andeuten, die das Datenschutzmodell verbirgt.
 - **Don't** Kontrast ohne Messung ändern (Ziel 4,5:1 Text, 3:1 Linien und Symbole).
+
+## Musterseite „Turnier anlegen“: Rasengrün (Look v2, Vorschau)
+
+Gilt nur für `/app/turniere/neu` hinter dem Schalter `turnier_assistent_enabled` (Standard AUS); Quelle der Werte: `src/app/app/turniere/neu/assistent-look.css` (`.assistent-look`), geprüft von `tests/unit/assistent-look.test.ts`. `globals.css` und die laufende App bleiben unverändert. Begründung, Impeccable-Lauf und Belege: `docs/design/musterseite-look.md`. Ablösung der Variante „Flutlicht in Marineblau“ (Richtung F) auf dieser Seite: Soccaz bleibt im **dunklen Rasengrün** der ursprünglichen Seite; die Leuchtfarbe bleibt Orange.
+
+### Farbrollen (immer dunkel, unabhängig von der Systemeinstellung)
+
+| Rolle | Wert | Zweck |
+|---|---|---|
+| `bg` | `#0f1914` | Grund (Rasen im Abendlicht) |
+| `panel` | `#1b2a23` | Fläche |
+| `panel-2` | `#24362d` | Feldgrund, gesperrter Knopf |
+| `line` | `#3a5043` | Trennlinie (kein Bedienrahmen) |
+| `control-line` | `#6f8a7c` | Rand von Bedienelementen (mindestens 3:1) |
+| `ink` | `#eef4f0` | Tinte |
+| `muted` | `#a3b5ab` | gedämpfte Schrift (mindestens 4,5:1 auf allen Flächen) |
+| `rim` | `#cfe0d6` | Rahmen mit hohem Gewicht, erledigte Schritte |
+| `accent` | `#ff6a1f` | Leuchtfarbe: die eine nächste Handlung, gewählte Karte, aktueller Schritt |
+| `accent-ink` | `#1d0a00` | Schrift auf Orange |
+| `accent-text` | `#ff8f57` | Orange als Schrift auf Tönung |
+| `focus` | `#9ecbff` | Fokusring (3 px, Abstand 3 px) |
+
+Status (`ok`, `warn`, `danger`, `info`) behalten ihre Werte aus dem Bestand.
+
+### Akzent: Orange oder leuchtendes Grün (Impeccable colorize, verglichen mit den Farbdaten von `ui-ux-pro-max`)
+
+Gemessen auf den Flächen des Rasengrüns (schlechteste Fläche zählt):
+
+| | A Orange `#ff6a1f` | B Leuchtgrün `#7ddc3c` (Ton des Logos) |
+|---|---|---|
+| Kontrast gegen Flächen | 4,0:1 (Anforderung 3:1 für Flächen) | 6,6:1 |
+| Schrift auf dem Knopf | 6,7:1 (`#1d0a00`) | 10,5:1 |
+| Farbtonabstand zum Status „ok“ (`#4ade80`) | 122 Grad | 46 Grad, gleiche Helligkeit (Kontrast 1,01:1) |
+| Trennung vom Rasen-Grund (Farbton 150 Grad) | Komplementär, sofort erkennbar | Ton in Ton, Knopf geht in der Fläche auf |
+| Vertrag | Orange ist laut DESIGN.md (Orange-Regel) die einzige Akzentfarbe und kein Status | verletzt „Orange einzige Akzentfarbe“, verwechselbar mit „bezahlt“ und „bestätigt“ |
+
+**Entscheid: A, Orange.** Die Hinweise aus `ui-ux-pro-max` (`data/colors.csv`, Zeile „Fitness/Gym App“: Orange als Energie, Grün als Erfolg; Python ist hier nicht installiert, gelesen wurden die CSV-Daten direkt) bestätigen die Rollenteilung: Orange handelt, Grün meldet Erfolg. Das Logo bringt das leuchtende Grün der Marke; es steht oben als Marke, der orange Knopf unten hebt sich davon ab.
+
+### Hintergrundsystem
+
+- Grundverlauf von `#13241b` über `#0f1914` nach `#09110d`.
+- **Mähstreifen:** waagerechte Bänder (je 5,5 rem), abwechselnd 3 % heller und 5 % dunkler.
+- **Flutlichtschein von oben:** ein warmweißer Kegel in der Mitte (20 %) und zwei Streulichter an den oberen Ecken (14 %).
+- **Keine Spielfeld-Grafik:** eine Platzmarkierung (Mittelkreis, Linien) lief auf dem Desktop durch den Text und ist bewusst weggelassen; Rasen, Mähstreifen und Flutlicht tragen den Hintergrund.
+- **Flutlicht-Puls:** beim Schrittwechsel leuchtet der Kegel hinter dem Titel einmal auf (nur `opacity`, nur ohne reduzierte Bewegung).
+- Der Hintergrund liegt auf einer festen Ebene und wird nicht animiert.
+
+### Karten, Knöpfe, Eingaben
+
+- **Karten:** Verlauf von `rgba(44, 64, 54)` nach `rgba(24, 38, 31)`, Lichtrand oben (innen 1 px, 20 % Weiß), Rand `control-line`, Tiefe durch weichen Schatten; beim Antippen leicht anheben (nur mit Zeiger-Hover und Druck), die **gewählte Karte** hat Orange als Rand, warmen Ton, Leuchten außen, Haken, Glanz einmal beim Wählen. Bewegung nur mit `prefers-reduced-motion: no-preference`.
+- **Hauptknopf:** Verlauf in Orange, Lippe, Leuchten; Zustände hover, press, Fokus, gesperrt (gestrichelt). Höchstens einer je Ansicht.
+- **Eingaben** sind Kacheln (Beschriftung klein oben, Wert groß), Auswahl immer als Karten; native Datums- und Zeitfelder nur auf Wunsch.
+- **Infotext** steht ohne Kasten (Symbol und ruhiger Text); nur Warnungen sind gerahmt.
+- **Logo:** `public/brand/socca-logo.jpeg` (vorhanden, nichts erfunden), 40 px mit Radius 10 px, `alt="Socaz"`, daneben das Wort SOCAZ.
+
+### Standard-Gerüst im Look (Paket 1 Fundament, hinter dem Schalter `look_start_enabled`)
+
+Gilt nur für Seiten in der Look-Hülle (`src/components/look/Look.tsx`); Standard AUS, dann bleibt jede Seite Zeichen für Zeichen wie bisher.
+
+- **Nur dunkel.** Die Haut setzt am `body` die dunklen Werte von `:root` (`src/app/globals.css`) und `color-scheme: dark`, auch bei heller Systemeinstellung. Hell bleibt auf allen anderen Seiten wie es ist.
+- **Ohne Änderung der gemeinsamen Dateien.** `Header`, `BottomNav`, `Footer`, `UserMenu`, `globals.css` und `layout.tsx` bleiben unverändert: ihre Klassen (`bg-bg`, `text-muted`, `btn`, `card` …) lesen die Variablen, also färben sie sich über den Marker `data-look` selbst um. Der Test `tests/unit/look-fundament.test.ts` hält die Werte der Haut gleich den dunklen Werten in `globals.css` und deckt jede Farbe ab, die die helle Systemeinstellung überschreibt.
+- **Marker mit Ende-Zeichen.** Next hält die vorherige Seite versteckt im Dokument; die Hülle setzt beim Verlassen `data-look-ende`, das CSS wirkt nur ohne dieses Zeichen. Rückfall ohne `:has()`: `data-look-an` am `body`.
+- **Hintergrund:** wie die Musterseite (Rasenverlauf, Mähstreifen, Flutlicht von oben), eine feste Ebene, keine Animation, kein Spielfeld-Bild.
+- **Schrift:** Barlow Condensed 700/800 (selbst gehostet, OFL, `next/font/local`) nur in der Hülle, für Zahlen und Überschriften (`.lk-anzeige`); Text bleibt in der App-Schrift.
+- **Kontrast gemessen** (Test): Tinte ab 7:1 auf Grund und Flächen, gedämpfte Schrift ab 4,5:1, Schrift auf Orange ab 4,5:1, Rand der Bedienelemente und Fokus ab 3:1, Status-Farben ab 4,5:1.
+
+### Startseite im Look (Paket 2, hinter dem Schalter `look_start_enabled`)
+
+- **Hero ohne Foto:** Rasen per CSS (senkrechte Mähstreifen, Flutlicht von oben, dunkler Verlauf), Logo, Titel in Barlow Condensed (zweite Zeile in `accent-text`), ein Satz, **eine** Hauptaktion (`lk-btn-haupt`: Gäste „Jetzt starten“, Angemeldete „Weiter zu Meine Spiele“, Turnier-Betrieb „Zu den Turnieren“); alle anderen Wege sind ruhig (`lk-btn-leise`). Keine Linien unter dem Text.
+- **Karten:** Verlauf, Lichtrand oben, weicher Schatten (`lk-karte`); Spielarten als drei Karten mit ruhigen Wegen, vier Schritte als nummerierte Karten (Zahl in Barlow auf Orange), Zähler als drei Karten, Meine Turniere (bis zu zwei laufende oder kommende) als oberste Karte vor dem Kopf, orange umrandet, mit Zustandswort; unter den Knöpfen im Kopf eine ruhige Zeile für Teams, die es schon gibt (Einladungslink).
+- **Bewegung** nur bei `prefers-reduced-motion: no-preference` und nur als Übergang von `transform` und Farben; Hover nur mit Zeiger.
+- Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite (Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS).

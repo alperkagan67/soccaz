@@ -11,7 +11,7 @@ vi.mock("@/server/session", () => ({ getCurrentUser: async () => stand.user }));
 vi.mock("@/server/notifications", () => ({ unreadCount: async () => 0 }));
 vi.mock("@/server/locale", () => ({ getT: async () => ({ locale: "de", t: (k: string) => k }) }));
 vi.mock("@/server/venues", () => ({ isVenueManager: async () => (stand.gefragt++, stand.halle) }));
-vi.mock("@/components/UserMenu", () => ({ UserMenu: ({ showVenue }: { showVenue: boolean }) => createElement("span", { "data-meine-halle": String(showVenue) }) }));
+vi.mock("@/components/UserMenu", () => ({ UserMenu: ({ showVenue, showVenueSignup }: { showVenue: boolean; showVenueSignup?: boolean }) => createElement("span", { "data-meine-halle": String(showVenue), "data-halle-anmelden": String(Boolean(showVenueSignup)) }) }));
 
 const { Header } = await import("@/components/Header");
 const html = async () => renderToStaticMarkup((await Header()) as ReactElement);
@@ -40,5 +40,14 @@ describe.each(["1", "0"])("Meine Halle im Menü (TURNIER_ONLY=%s)", (betrieb) =>
   ])("%s", async (_name, role, halle) => {
     Object.assign(stand, { user: { id: "u1", name: "Alex", role }, halle });
     expect(await html()).toContain(`data-meine-halle="${halle}"`);
+  });
+  it.each([
+    ["Spieler ohne Halle", false],
+    ["Hallenbetreiber", true],
+  ])("Halle anmelden: %s", async (_name, halle) => {
+    Object.assign(stand, { user: { id: "u1", name: "Alex", role: "player" }, halle });
+    // Im Turnier-Betrieb ist /halle/anfragen gesperrt: kein Eintrag; sonst nur ohne Halle
+    const erwartet = !halle && betrieb === "0";
+    expect(await html()).toContain(`data-halle-anmelden="${erwartet}"`);
   });
 });

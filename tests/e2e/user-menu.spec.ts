@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, newUser, run } from "./helpers";
 import { query, seedUserRole } from "./helpers-db";
+import AxeBuilder from "@axe-core/playwright";
 
 // M2-4a: Konto-Menü (natives Popover) in der Kopfleiste: Tastatur, Fokus, Schließen, Größen. Test-IDs und Rollen wie in basics.spec.ts (Konto-Menü).
 
@@ -21,7 +22,15 @@ const button = (page: Page) => page.getByTestId("user-menu-button");
 const menu = (page: Page) => page.getByTestId("user-menu");
 const activeName = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? "");
 // Reihenfolge im Menü (Textentscheid t9): Meine Spiele, Mein Profil, [Meine Halle], [Admin] | Benachrichtigungen, Konto, Hilfe | Abmelden
-const ITEMS = ["Meine Spiele", "Mein Profil", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"];
+const ITEMS = ["Meine Spiele", "Mein Profil", "Halle anmelden", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"];
+
+test.describe("Konto-Menü: Barrierefreiheit des Knopfs", () => {
+  test("axe label-content-name-mismatch: der Name des Konto-Knopfs enthält den sichtbaren Text (Backlog 292)", async ({ page }) => {
+    await loggedIn(page, "um0");
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=user-menu-button]").withRules(["label-content-name-mismatch"]).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+});
 
 test.describe("Konto-Menü: Tastatur und Fokus", () => {
   test("Enter öffnet, Fokus liegt auf dem ersten Eintrag, aria-expanded und Popover im Top-Layer", async ({ page }) => {
@@ -55,7 +64,10 @@ test.describe("Konto-Menü: Tastatur und Fokus", () => {
     await page.keyboard.press("ArrowDown");
     expect(await activeName(page)).toContain("Mein Profil");
     await page.keyboard.press("ArrowDown");
+    expect(await activeName(page)).toContain("Halle anmelden"); // Spieler ohne Halle
+    await page.keyboard.press("ArrowDown");
     expect(await activeName(page)).toContain("Benachrichtigungen");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     expect(await activeName(page)).toContain("Mein Profil");
     await page.keyboard.press("End");
@@ -338,6 +350,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
     await button(page).click();
     await expect(menu(page)).toBeVisible();
     await expect(menu(page).getByRole("menuitem", { name: "Meine Halle" })).toHaveCount(0); // Spieler: nicht da
+    await expect(menu(page).getByRole("menuitem", { name: "Halle anmelden" })).toHaveCount(1); // Spieler ohne Halle: Weg zur Anmeldung
     await page.keyboard.press("Escape");
     const [u] = await query<{ id: string }>("select id from users where email = $1", [`um19-${run}@test.local`]);
     // eigene Halle mit diesem Nutzer als Betreiber (wird danach gelöscht, kein Eingriff in vorhandene Hallen)
@@ -351,6 +364,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
       await expect(menu(page)).toBeVisible();
       const names = (await menu(page).getByRole("menuitem").allTextContents()).map((n) => n.replace(/\s+/g, " ").trim());
       expect(names.slice(0, 3)).toEqual(["Meine Spiele", "Mein Profil", "Meine Halle"]);
+      expect(names).not.toContain("Halle anmelden"); // mit Halle ersetzt Meine Halle den Eintrag
       await menu(page).getByRole("menuitem", { name: "Meine Halle" }).click();
       await expect(page).toHaveURL(/\/halle$/);
     } finally {
