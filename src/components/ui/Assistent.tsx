@@ -436,7 +436,7 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
           return (
             <li key={s.id} aria-current={status === "aktuell" ? "step" : undefined} data-testid={`assistent-punkt-${s.id}`} className={status === "aktuell" ? "font-semibold text-ink" : "text-muted"}>
               <span aria-hidden>{status === "erledigt" ? "✓" : i + 1}</span>{" "}
-              <span className={status === "aktuell" ? undefined : "sr-only sm:not-sr-only"}>{s.titel}</span>
+              <span>{s.kurz ?? s.titel}</span>
               <span className="sr-only"> ({statusText[status]})</span>
             </li>
           );
