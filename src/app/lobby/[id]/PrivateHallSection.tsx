@@ -18,9 +18,12 @@ export function privateHallZustand(m: Pick<MatchRow, "kind" | "status" | "schedu
 
 /**
  * Feld "Halle und Termin" für den Veranstalter eines Privatspiels (Vertrag 011 AC-16, AC-19). Für alle anderen und für Teamspiele: nichts.
- * Einbindung in die Lobby-Seite: eine Zeile `<PrivateHallSection match={match} userId={user.id} />` (nach dem Merge der Lobby-Pause).
+ * Einbindung in die Lobby-Seite: eine Zeile `<PrivateHallSection matchId={match.id} userId={user?.id ?? null} />` (nach dem Merge der Lobby-Pause).
  */
-export async function PrivateHallSection({ match, userId }: { match: MatchRow; userId: string | null }) {
+export async function PrivateHallSection({ matchId, userId }: { matchId: string; userId: string | null }) {
+  if (!userId) return null;
+  const [match] = await db.select().from(matches).where(eq(matches.id, matchId));
+  if (!match) return null;
   const zustand = privateHallZustand(match);
   if (!zustand || !userId) return null;
   const [admin] = await db

@@ -46,6 +46,7 @@ import { VetoPanel } from "./VetoPanel";
 import { Steps, type StepDecision } from "./Steps";
 import { windowSlots } from "@/lib/matchmaking";
 import { SchedulingPanel } from "./SchedulingPanel";
+import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
 import { AbsageNachAbbuchung } from "./AbsageNachAbbuchung";
@@ -285,7 +286,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         />
       )}
 
-      {veto && (
+      {isPrivate && <PrivateHallSection matchId={match.id} userId={user?.id ?? null} />}
+
+      {veto && !isPrivate && (
         <VetoPanel
           matchId={match.id}
           halls={veto.halls}
@@ -297,7 +300,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         />
       )}
 
-      {scheduling && !challengePending && (
+      {scheduling && !isPrivate && !challengePending && (
         <SchedulingPanel
           matchId={match.id}
           teams={[{ id: match.homeId, name: match.homeName }, { id: match.awayId, name: match.awayName }]}
