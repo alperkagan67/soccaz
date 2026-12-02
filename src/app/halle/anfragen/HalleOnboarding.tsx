@@ -75,7 +75,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("halle"),
       titel: "Deine Halle",
-      beschreibung: "Wie heißt die Halle und wo steht sie? Diese Angaben sehen wir nach der Freischaltung auch die Spieler.",
+      beschreibung: "Wie heißt die Halle und wo steht sie? Nach der Freischaltung sehen auch die Spieler diese Angaben.",
       pruefe: (w) => validateStep("halle", w),
       render: (p) => (
         <>
@@ -122,7 +122,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
     {
       ...info("zeiten"),
       titel: "Öffnungszeiten",
-      beschreibung: "Wann ist die Halle für Spiele und Turniere geöffnet? Nur in diesen Zeiten kann sie gewählt werden. Ein Tag ohne Haken ist geschlossen. „Bis 00:00“ heißt bis Mitternacht. Sperrzeiten tragt ihr später ein.",
+      beschreibung: "Wann ist die Halle für Spiele und Turniere geöffnet? Nur in diesen Zeiten kann sie gewählt werden. Ein Tag ohne Haken ist geschlossen. „Bis 00:00“ heißt bis Mitternacht. Sperrzeiten trägst du später ein.",
       pruefe: (w) => validateStep("zeiten", w),
       render: (p) => (
         <>
@@ -139,14 +139,16 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
                 <input type="checkbox" className="h-5 w-5 ui-focus" name={`open-${n}`} checked={p.werte[`open-${n}`] === "on"} onChange={(e) => { p.setze(`open-${n}`, e.target.checked ? "on" : ""); if (e.target.checked) { if (!p.werte[`von-${n}`]) p.setze(`von-${n}`, STANDARD_VON); if (!p.werte[`bis-${n}`]) p.setze(`bis-${n}`, STANDARD_BIS); } }} />
                 <span className="text-base font-semibold">{WOCHENTAGE[n - 1]} geöffnet</span>
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <Field name={`von-${n}`} label="Von" error={p.fehler[`von-${n}`]}>
-                  <input className={FIELD_CONTROL} type="time" step={900} {...p.feld(`von-${n}`)} />
-                </Field>
-                <Field name={`bis-${n}`} label="Bis" error={p.fehler[`bis-${n}`]}>
-                  <input className={FIELD_CONTROL} type="time" step={900} {...p.feld(`bis-${n}`)} />
-                </Field>
-              </div>
+              {p.werte[`open-${n}`] === "on" && ( // Von und Bis erst mit Haken: ein geschlossener Tag zeigt keine Zeiten
+                <div className="grid grid-cols-2 gap-3">
+                  <Field name={`von-${n}`} label="Von" error={p.fehler[`von-${n}`]}>
+                    <input className={FIELD_CONTROL} type="time" step={900} {...p.feld(`von-${n}`)} />
+                  </Field>
+                  <Field name={`bis-${n}`} label="Bis" error={p.fehler[`bis-${n}`]}>
+                    <input className={FIELD_CONTROL} type="time" step={900} {...p.feld(`bis-${n}`)} />
+                  </Field>
+                </div>
+              )}
             </fieldset>
           ))}
         </>
