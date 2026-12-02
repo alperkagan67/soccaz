@@ -1,5 +1,5 @@
 import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
-import { revokeAccessOfUser } from "./venue-access";
+import { hallenAnfragenDesKontos, lockVenues, revokeAccessOfUser } from "./venue-access";
 import { db } from "@/db";
 import { matchParticipants, matches, notifications, paymentCharges, paymentDisputes, paymentErasureTasks, paymentProfiles, paymentRefunds, paymentSetupIntents, teamMembers, teams, users } from "@/db/schema";
 import { evidenceActor, ledgerEntries, payments, receipts } from "@/db/schema-finance";
@@ -145,6 +145,9 @@ export async function deleteAccount(userId: string) {
     const [adv] = (await tx.execute(sql`select pg_try_advisory_xact_lock(hashtextextended(${"card-setup:" + userId}, 0)) as ok`)).rows as { ok: boolean }[];
     if (!adv.ok) throw new DomainError("Deine Karte wird gerade eingerichtet. Bitte versuche es in einem Moment noch einmal.");
 
+    // Backlog 291: die Hallen, zu denen das Konto Zugang hat, ZUERST sperren (Reihenfolge Halle -> Zugang -> Turnier -> Spiel -> Zeile -> Nutzer, docs/BETRIEB.md); ihre offenen Hallenanfragen werden unten bei den Spielen gesperrt.
+    const hallenDesKontos = await hallenAnfragenDesKontos(tx, userId);
+    await lockVenues(tx, hallenDesKontos.venueIds);
     // Zahlungszeilen des Nutzers (als Platz UND als Zahler, 012 M4b): Reihenfolge Spiel -> Abbuchungszeile -> payment_refunds -> Nutzer (Plan 5.2, wie applyChargeInTx und der Streit-Handler).
     // Welche Spiele und Zeilen das sind, steht ohne Sperre fest; gesperrt wird in dieser Reihenfolge, gelesen wird danach unter der Sperre.
     const myChargeIds = await tx.select({ id: paymentCharges.id, matchId: paymentCharges.matchId }).from(paymentCharges).where(or(eq(paymentCharges.userId, userId), eq(paymentCharges.payerUserId, userId)));
@@ -187,6 +190,11 @@ export async function deleteAccount(userId: string) {
       // Bekannter, sehr enger Rest-Zyklus: mergeTeams sperrt Team -> Spiele, dieser Pfad Spiel -> Team (archiviert unten das Team des einzigen Admins). Folge wäre der Abbruch einer
       // der beiden Transaktionen (Deadlock-Erkennung), nichts wird beschädigt; siehe docs/BETRIEB.md.
             .for("no key update", { of: matches });
+    // Backlog 291: Spiele mit einer offenen Hallenanfrage an eine Halle dieses Kontos (revokeAccessOfUser gibt sie unten frei) ebenfalls VOR der Nutzerzeile sperren (die Hallen sind oben schon gesperrt: Halle -> Spiel -> Nutzer):
+    // answerHallRequest hält das Spiel und braucht beim Protokolleintrag einen Schlüssel-Share auf die Nutzerzeile; ohne diese Vorabsperre hielt dieser Pfad die Nutzerzeile und wartete auf das Spiel (Zyklus, 40P01).
+    // Nicht Teil von lockedGames (das sind die Spiele des Nutzers selbst).
+    const hallenSpiele = hallenDesKontos.matchIds.filter((id) => !allMatchIds.includes(id));
+    if (hallenSpiele.length > 0) await tx.select({ id: matches.id }).from(matches).where(inArray(matches.id, hallenSpiele)).orderBy(matches.id).for("no key update");
     const lockedGames = lockedAll.filter((g) => ["lobby", "confirmed"].includes(g.status)); // offene Spiele, Stand beim Sperren
     // Abbuchungszeilen (sortiert), dann Erstattungszeilen (sortiert)
     const chargeIds = myChargeIds.map((c) => c.id).sort();
