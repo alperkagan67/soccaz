@@ -2,15 +2,15 @@ import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { db } from "@/db";
-import { auditLog, teamMembers, users } from "@/db/schema";
+import { auditLog, matchEvents, matchResults, matches, teamMembers, users } from "@/db/schema";
 import { media } from "@/db/schema-content";
 import { deleteAccount, exportMyData, setzeGastProfil, updateProfile } from "@/server/account";
 import { getMedia, getMediaFuerGast } from "@/server/media";
 import { gastSichtbarWhere, profilIndexierungAn } from "@/server/profil-sicht";
-import { getPlayerProfile, getTeamRosterView, leaderboards, listPlayers } from "@/server/profiles";
+import { getPlayerProfile, getTeamRosterView, leaderboards, listPlayers, playerSchedule } from "@/server/profiles";
 import { setSetting } from "@/server/settings";
 import sitemap from "@/app/sitemap";
-import { cleanup, makeTeam, makeUser } from "./helpers";
+import { cleanup, makeMatch, makeTeam, makeUser } from "./helpers";
 
 // Profil für Gäste sichtbar (Entscheid t2q, Variante B): eigene Wahl, Standard AUS. Test an jeder Stelle: Profil, Listen, Ranglisten, Teamseite, Export, Medien, Sitemap, Einstellungen, Anonymisierung.
 afterAll(async () => {
@@ -208,5 +208,42 @@ describe("Hinweis auf dem eigenen Profil (setzeGastProfil)", () => {
     const p = await makeUser("h3");
     await db.update(users).set({ profilePublic: false }).where(eq(users.id, p.id));
     await expect(setzeGastProfil(p.id, "ja", true)).rejects.toThrow(/auch für Mitglieder/);
+  });
+});
+
+describe("Spieleliste für Gäste: der Server liefert nichts darüber hinaus", () => {
+  it("Gast: gespielte öffentliche Spiele mit Ergebnis, aber ohne Ort, Tore, Karten, Spieler des Spiels; keine kommenden Spiele. Angemeldet: alles wie bisher", async () => {
+    const m = await makeMatch({ hoursAhead: -48 });
+    const spieler = m.adminA;
+    await db.update(matches).set({ status: "played", venueText: "Halle Geheim", visibility: "public", mvpUserId: spieler.id }).where(eq(matches.id, m.match.id));
+    await db.insert(matchResults).values({ matchId: m.match.id, homeScore: 3, awayScore: 1, confirmedHome: true, confirmedAway: true } as never);
+    for (const type of ["goal", "goal", "yellow_card", "red_card"] as const) await db.insert(matchEvents).values({ matchId: m.match.id, type, teamId: m.home.id, userId: spieler.id, minute: 5 } as never);
+    // ein kommendes öffentliches Spiel derselben Person
+    const k = await makeMatch({ hoursAhead: 72 });
+    await db.update(matches).set({ status: "confirmed", visibility: "public" }).where(eq(matches.id, k.match.id));
+    await db.update(matches).set({ homeTeamId: m.home.id }).where(eq(matches.id, k.match.id)).catch(() => null);
+
+    const gast = await playerSchedule(spieler.id, false, 1, true);
+    expect(gast.upcoming).toEqual([]);
+    expect(gast.past).toHaveLength(1);
+    expect(gast.past[0]).toMatchObject({ venue: null, goals: 0, yellow: 0, red: 0, mvp: false, goalsFor: 3, goalsAgainst: 1, outcome: "W" }); // Ergebnis bleibt
+    const mitglied = await playerSchedule(spieler.id, false, 1, false);
+    expect(mitglied.past[0]).toMatchObject({ venue: "Halle Geheim", goals: 2, yellow: 1, red: 1, mvp: true });
+  });
+
+  it("Profil für Gäste: kein Elo-Verlauf, kein Beitrittsdatum, nur Elo und Spielzahl in den Zahlen, keine Torzahl je Ergebnis; Mitglieder wie bisher", async () => {
+    const u = await mitGastSichtbar("sp1");
+    const g = await getPlayerProfile(u.id, null);
+    expect(g && !g.hidden).toBe(true);
+    if (!g || g.hidden) return;
+    expect(g.eloHistory).toEqual([]);
+    expect(g.user.createdAt).toBeNull();
+    expect(g.winRate).toBeNull();
+    expect(g.goalsPerGame).toBeNull();
+    expect(g.stats).toMatchObject({ wins: 0, draws: 0, losses: 0, goals: 0, yellowCards: 0, redCards: 0, mvps: 0, winStreak: 0, cleanStreak: 0 });
+    for (const r of g.results) expect(r.goals).toBe(0);
+    const fremd = await makeUser("sp1f");
+    const m = await getPlayerProfile(u.id, { id: fremd.id, role: "player" });
+    expect(m && !m.hidden && m.user.createdAt).toBeInstanceOf(Date);
   });
 });

@@ -92,9 +92,8 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
   const { user, stats, gamer } = p;
   const accent = accentCss(gamer.accentColor);
   const gast = !viewer;
-  const vollstaendig = await playerSchedule(user.id, p.isSelf || viewer?.role === "admin", page);
-  // Gäste: nur gespielte öffentliche Spiele, ohne Ort (Entscheid t2q F5); keine kommenden Spiele
-  const schedule = gast ? { ...vollstaendig, upcoming: [], past: vollstaendig.past.map((m) => ({ ...m, venue: null })) } : vollstaendig;
+  // Gäste: nur gespielte öffentliche Spiele mit Ergebnis, ohne Ort, Tore, Karten und Spieler des Spiels, keine kommenden Spiele (Entscheid t2q F5); die Kürzung macht der Server (playerSchedule, 4. Argument)
+  const schedule = await playerSchedule(user.id, p.isSelf || viewer?.role === "admin", page, gast);
 
   return (
     <div className="space-y-6">
@@ -123,7 +122,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
             )}
             <p className="text-sm text-muted">
               {[user.city, user.position].filter(Boolean).join(" · ") || "Keine Angaben"}
-              {!gast && ` · dabei seit ${formatDate(user.createdAt)}`}
+              {!gast && user.createdAt && ` · dabei seit ${formatDate(user.createdAt)}`}
             </p>
           </div>
         </div>

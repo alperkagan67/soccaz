@@ -48,7 +48,7 @@ describe("Profilseite: Gast-Pfad (Quelltext)", () => {
   it("Gäste: Umleitung nur ohne gast-sichtbares Profil; Kommentare und kommende Spiele nur für Angemeldete; Ort der Spiele für Gäste leer", () => {
     expect(src).toContain("if (!viewer && !p) redirect(");
     expect(src).toContain("{!gast && <Comments ");
-    expect(src).toMatch(/gast \? \{ \.\.\.vollstaendig, upcoming: \[\], past: vollstaendig\.past\.map\(\(m\) => \(\{ \.\.\.m, venue: null \}\)\) \}/);
+    expect(src).toContain("playerSchedule(user.id, p.isSelf || viewer?.role === \"admin\", page, gast)"); // die Kürzung macht der Server (4. Argument), nicht die Oberfläche
     expect(src).toMatch(/\{!gast && \(\s*<section className="space-y-2" aria-label="Kommende Spiele">/);
   });
   it("Head: Suchmaschinen nur mit dem Schalter UND gast-sichtbarem Profil, sonst noindex", () => {

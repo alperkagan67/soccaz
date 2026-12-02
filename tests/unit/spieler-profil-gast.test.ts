@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // Suchmaschinen: standardmäßig nie; nur mit dem Schalter profile_index_enabled UND gast-sichtbarem Profil.
 const NAME = "Zorro Vollname";
 const sess = vi.hoisted(() => ({ user: null as null | { id: string; role: "player" | "admin" } }));
-const prof = vi.hoisted(() => ({ calls: [] as unknown[], value: null as unknown }));
+const prof = vi.hoisted(() => ({ calls: [] as unknown[], value: null as unknown, schedule: [] as boolean[] }));
 const nav = vi.hoisted(() => ({ redirected: null as null | string }));
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => sess.user }));
 vi.mock("@/server/profiles", () => ({
@@ -14,7 +14,16 @@ vi.mock("@/server/profiles", () => ({
     prof.calls.push(args);
     return prof.value;
   },
-  playerSchedule: async () => ({ upcoming: [{ matchId: "m-up", kind: "team", startsAt: new Date("2027-01-01T18:00:00Z"), status: "confirmed", teamName: "A", opponentName: "B", venue: "Halle Geheim", schedulingOpen: false, isPrivate: false }], past: [{ matchId: "m-1", kind: "team", startsAt: new Date("2026-11-01T18:00:00Z"), status: "played", teamName: "A", opponentName: "B", venue: "Halle Geheim", goalsFor: 3, goalsAgainst: 1, goals: 1, schedulingOpen: false, isPrivate: false }], hasMorePast: false, page: 1 }),
+  playerSchedule: async (_userId: string, _seesPrivate: boolean, _page: number, fuerGast = false) => {
+    prof.schedule.push(fuerGast);
+    // wie der echte Server: für Gäste ohne Ort, Tore, Karten, Spieler des Spiels und ohne kommende Spiele
+    return {
+      upcoming: fuerGast ? [] : [{ matchId: "m-up", kind: "team", startsAt: new Date("2027-01-01T18:00:00Z"), status: "confirmed", teamName: "A", opponentName: "B", venue: "Halle Geheim", schedulingOpen: false, isPrivate: false }],
+      past: [{ matchId: "m-1", kind: "team", startsAt: new Date("2026-11-01T18:00:00Z"), status: "played", teamName: "A", opponentName: "B", venue: fuerGast ? null : "Halle Geheim", goalsFor: 3, goalsAgainst: 1, outcome: "W", goals: fuerGast ? 0 : 2, yellow: fuerGast ? 0 : 1, red: fuerGast ? 0 : 1, mvp: !fuerGast, schedulingOpen: false, isPrivate: false }],
+      hasMorePast: false,
+      page: 1,
+    };
+  },
 }));
 vi.mock("next/navigation", () => ({
   notFound: () => {
@@ -37,6 +46,7 @@ const params = (id: string) => ({ params: Promise.resolve({ id }), searchParams:
 beforeEach(() => {
   sess.user = null;
   prof.calls = [];
+  prof.schedule = [];
   prof.value = { hidden: false, user: { name: NAME, profileGuestVisible: false, profilePublic: true } };
   nav.redirected = null;
   idx.an = false;
@@ -124,7 +134,7 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     winRate: 66,
     goalsPerGame: 1.5,
     gamer: { nickname: "Blitzer", accentColor: "green", shirtNumber: 9, favoriteClub: "Verein X", strongFoot: "links" },
-    user: { id: "u1", name: NAME, city: "Essen", position: "Angriff", avatarUrl: null, isVerifiedPro: false, createdAt: new Date("2025-03-01T00:00:00Z"), profilePublic: true, profileGuestVisible: true, profileGuestDecidedAt: new Date() },
+    user: { id: "u1", name: NAME, city: "Essen", position: "Angriff", avatarUrl: null, isVerifiedPro: false, createdAt: null, profilePublic: true, profileGuestVisible: true, profileGuestDecidedAt: new Date() },
     stats: { matches: 12, wins: 7, draws: 1, losses: 4, goals: 9, yellowCards: 2, redCards: 1, mvps: 3, elo: 1111, cleanStreak: 0, winStreak: 4 },
     badges: [{ code: "first_match", awardedAt: new Date() }],
     teams: [{ id: "t1", name: "Teamname", slug: "teamname", role: "player", isVerified: false }],
@@ -161,15 +171,31 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     ["Spiele/Siege/Tore", "Siegquote"],
     ["Tore pro Spiel", "Tore pro Spiel"],
     ["Ort der Spiele", "Halle Geheim"],
+    ["Tore je Spiel", " · 2 Tore"],
+    ["Gelbe Karte je Spiel", "× Gelb"],
+    ["Rote Karte je Spiel", "× Rot"],
+    ["Spieler des Spiels je Spiel", "Spieler des Spiels"],
     ["Kommende Spiele", "Kommende Spiele"],
     ["Kommentare", "Kommentare"],
   ])("Gast: %s ist ausgeblendet (Steckbrief, Spitzname, Nummer, Verein, Fuß, Position kürzt schon der Server: Integration profil-gaeste)", async (_name, text) => {
     expect(await html(false)).not.toContain(text);
   });
 
-  it("Angemeldet sieht dieselben Felder wie bisher (Gegenprobe: die Ausblendung gilt nur für Gäste)", async () => {
-    const m = await html(true);
-    for (const t of ["dabei seit", "Gelbe Karten", "Siegesserie", "Spieler des Spiels", "Elo-Verlauf", "Mein geheimer Steckbrief", "Blitzer", "Kommende Spiele", "Halle Geheim"]) expect(m, t).toContain(t);
+  it("die Kürzung der Spieleliste passiert im Server: die Seite fragt als Gast mit fuerGast = true, als Angemeldeter mit false", async () => {
+    await html(false);
+    expect(prof.schedule).toEqual([true]);
+    prof.schedule = [];
+    await html(true);
+    expect(prof.schedule).toEqual([false]);
+  });
+
+  it("Angemeldet sieht dieselben Felder wie bisher (Gegenprobe: die Ausblendung gilt nur für Gäste), auch Tore, Karten und Spieler des Spiels je Spiel", async () => {
+    sess.user = { id: "v1", role: "player" };
+    prof.value = { ...voll, gast: false, user: { ...voll.user, createdAt: new Date("2025-03-01T00:00:00Z") } };
+    const { default: PlayerPage } = await import("@/app/spieler/[id]/page");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const m = renderToStaticMarkup(await PlayerPage(params("u1")));
+    for (const t of ["dabei seit", "Gelbe Karten", "Siegesserie", "Spieler des Spiels", "Elo-Verlauf", "Mein geheimer Steckbrief", "Blitzer", "Kommende Spiele", "Halle Geheim", " · 2 Tore", "× Gelb", "× Rot"]) expect(m, t).toContain(t);
   });
 
   it("die Wahl-Texte nennen genau diese Sicht (eine Quelle: GAST_SICHT_TEXT in allen drei Stellen)", async () => {
