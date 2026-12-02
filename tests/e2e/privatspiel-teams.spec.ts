@@ -18,7 +18,7 @@ test("Captain legt an, Gegner-Captain nimmt an, die Lobby zeigt beide echten Tea
 
   // P1: Formular, Team vorgewählt, Stand sichtbar, anlegen
   await a.goto("/app/privatspiel/neu");
-  await expect(a.getByTestId("team-stand")).toContainText("Dein Team ist vollständig");
+  await expect(a.getByTestId("team-stand")).toContainText("kann das Spiel anlegen");
   await a.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
   await a.getByLabel("Halle und Adresse").fill(`E2E Teamhalle ${run}, Hauptstr. 3`);
   await a.getByRole("button", { name: "Privatspiel anlegen" }).click();
@@ -59,8 +59,9 @@ test("Ohne Team: weicher Block mit Weg zum Team, beim Anlegen und beim Annehmen 
   await newUser(x, "ptX");
   await x.goto("/app/privatspiel/neu");
   const karte = x.getByTestId("privatspiel-kein-team");
-  await expect(karte).toContainText("brauchst du ein Team");
-  await expect(karte.getByRole("link", { name: "Team gründen" })).toBeVisible();
+  await expect(karte).toContainText("Zwei Wege");
+  await expect(karte.getByRole("link", { name: /Eigenes Team gründen/ })).toBeVisible();
+  await expect(karte.getByRole("link", { name: /Einem Team beitreten/ })).toHaveAttribute("href", "/teams"); // zweiter Weg
   await expect(x.getByRole("button", { name: "Privatspiel anlegen" })).toHaveCount(0);
 
   // Gegner ohne Team öffnet einen Link
@@ -74,8 +75,9 @@ test("Ohne Team: weicher Block mit Weg zum Team, beim Anlegen und beim Annehmen 
   await expect(a).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const link = await a.getByTestId("game-invite").getByRole("textbox").inputValue();
   await x.goto(link);
-  await expect(x.getByTestId("gegner-kein-team")).toContainText("brauchst du ein Team");
-  await expect(x.getByRole("link", { name: "Team gründen" })).toHaveAttribute("href", /next=/);
+  await expect(x.getByTestId("gegner-kein-team")).toContainText("Zwei Wege");
+  await expect(x.getByRole("link", { name: /Eigenes Team gründen/ })).toHaveAttribute("href", /next=/);
+  await expect(x.getByTestId("gegner-kein-team").getByRole("link", { name: /Einem Team beitreten/ })).toBeVisible(); // zweiter Weg
 });
 
 test("Team mit zu wenigen Mitgliedern: das Formular nennt n von N statt eines Fehlers beim Absenden", async ({ browser }) => {
@@ -85,4 +87,7 @@ test("Team mit zu wenigen Mitgliedern: das Formular nennt n von N statt eines Fe
   await createTeam(a, `PT ptD ${run}`.slice(0, 40)); // nur der Captain
   await a.goto("/app/privatspiel/neu");
   await expect(a.getByTestId("team-stand")).toContainText("1 von 4 Mitgliedern");
+  await a.getByLabel("Spieler insgesamt").fill("22");
+  await expect(a.getByTestId("team-stand")).toContainText("11 je Team"); // Format erklärt: Mindestzahl je Team, Rest füllt die Lobby
+
 });

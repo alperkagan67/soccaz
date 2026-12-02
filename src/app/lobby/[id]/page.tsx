@@ -372,7 +372,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <ShareLink url={inviteUrl} title={neuPrivat ? "Link für den Captain des Gegners" : "Einladungslink zum Spiel"} shareText={neuPrivat ? `${match.homeName} lädt dich zu Privatspiel #${match.number} auf Socaz ein: nimm es mit deinem Team an.` : `Privatspiel #${match.number} auf Socaz: komm dazu!`} testId="game-invite" quiet hint={neuPrivat ? "Schick diesen Link an den Captain eines anderen Teams. Er nimmt das Spiel mit seinem vollständigen Team an, danach tragen sich eure Spieler hier in der Lobby ein." : `${participants.length} von ${match.maxPlayers ?? 10} Plätzen belegt. Wer den Link öffnet, meldet sich an oder registriert sich und landet direkt in diesem Spiel.`} />
       )}
 
-      {inviteManager && match.status !== "cancelled" && (
+      {inviteManager && match.status !== "cancelled" && (!neuPrivat || gegnerOffen) && (
         <section className="flex flex-wrap items-center gap-2" data-testid="invite-admin">
           {inviteUrl && <ActionButton action={revokeGameInviteAction.bind(null, match.id)} label="Link zurückziehen" confirm="Der bisherige Link wird sofort ungültig. Wer schon im Spiel ist, bleibt drin." className="btn btn-ghost text-sm" />}
           <ActionButton action={regenerateGameInviteAction.bind(null, match.id)} label={inviteUrl ? "Neuen Link erzeugen" : "Einladungslink erzeugen"} confirm={inviteUrl ? "Der bisherige Link wird ungültig, ein neuer Link wird erzeugt." : undefined} className="btn btn-ghost text-sm" />

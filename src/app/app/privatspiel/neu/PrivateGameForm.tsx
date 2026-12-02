@@ -37,8 +37,8 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
         {team && (
           <p className="mt-1 text-sm text-muted" data-testid="team-stand">
             {team.mitglieder >= mindest
-              ? `Dein Team ist vollständig: ${team.mitglieder} Mitglieder (für ${maxPlayers} Spieler brauchst du ${mindest}).`
-              : `Dein Team hat ${team.mitglieder} von ${mindest} Mitgliedern (für ${maxPlayers} Spieler). Teile den Einladungslink deines Teams, dann kannst du das Spiel anlegen.`}
+              ? `Dein Team hat ${team.mitglieder} Mitglieder und kann das Spiel anlegen. Für ${maxPlayers} Spieler (${maxPlayers / 2} je Team) braucht ein Team mindestens ${mindest} Mitglieder; die übrigen Plätze füllen eure Spieler danach in der Lobby auf.`
+              : `Dein Team hat ${team.mitglieder} von ${mindest} Mitgliedern. Für ${maxPlayers} Spieler (${maxPlayers / 2} je Team) braucht ein Team mindestens ${mindest}. Teile den Einladungslink deines Teams, dann kannst du das Spiel anlegen; die übrigen Plätze füllen eure Spieler später in der Lobby auf.`}
           </p>
         )}
       </div>
@@ -68,7 +68,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
       </div>
       {hier.length > 0 && (
         <div>
-          <label className="label" htmlFor="venueId">Halle aus der Liste (freiwillig)</label>
+          <label className="label" htmlFor="venueId">Halle aus der Liste</label>
           <select id="venueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
             <option value="">Keine, ich trage die Halle selbst ein</option>
             {hier.map((h) => (
@@ -95,7 +95,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
         </div>
       ) : (
         <fieldset>
-          <legend className="label">Hallenmiete (Pflicht)</legend>
+          <legend className="label">Hallenmiete (bitte wählen)</legend>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 text-sm" htmlFor="rentModeAmount">
               <input id="rentModeAmount" type="radio" name="rentMode" value="amount" checked={rentMode === "amount"} onChange={() => setRentMode("amount")} required />

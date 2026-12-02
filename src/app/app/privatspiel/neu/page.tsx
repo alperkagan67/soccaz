@@ -24,8 +24,10 @@ export default async function NewPrivateGamePage() {
       </div>
       {teams.length === 0 ? (
         <div className="card space-y-3" data-testid="privatspiel-kein-team">
-          <p className="text-sm">Für ein Privatspiel brauchst du ein Team, dessen Captain du bist. Gründe eins oder bitte deinen Captain, das Spiel anzulegen.</p>
-          <Link href="/app/teams/neu?next=%2Fapp%2Fprivatspiel%2Fneu" className="btn btn-primary w-full">Team gründen</Link>
+          <p className="text-sm">Ein Privatspiel legt der Captain eines Teams an. Du hast noch kein Team, bei dem du Captain bist. Zwei Wege:</p>
+          <Link href="/app/teams/neu?next=%2Fapp%2Fprivatspiel%2Fneu" className="btn btn-primary w-full">Eigenes Team gründen (du wirst Captain)</Link>
+          <Link href="/teams" className="btn btn-ghost w-full" data-testid="kein-team-link-weg">Einem Team beitreten (Einladungslink vom Captain)</Link>
+          <p className="text-sm text-muted">Spielst du schon in einem Team, legt dessen Captain das Spiel an; du trägst dich danach in der Lobby ein.</p>
         </div>
       ) : (
         <PrivateGameForm min={nextQuarterHourInput()} defaultCity={user.city} aus={await zahlungenAus()} hallen={hallen} teams={teams} />

@@ -40,7 +40,7 @@ test("Halle mit Zugang: Hinweis, unter 2 Stunden eine klare Meldung, mit genug V
   await org.goto("/app/privatspiel/neu");
   await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");
-  await org.getByLabel("Halle aus der Liste (freiwillig)").selectOption({ label: MIT });
+  await org.getByLabel("Halle aus der Liste").selectOption({ label: MIT });
   await expect(org.getByTestId("halle-muss-zusagen")).toContainText("mindestens 2 Stunden");
   await expect(org.getByLabel("Halle und Adresse")).toHaveCount(0); // gewählte Halle ersetzt den Freitext
   if (await org.getByLabel("Kostenlos (0 €)").count()) await org.getByLabel("Kostenlos (0 €)").check(); // bei Zahlungen AUS gibt es keine Mietwahl (check() würde sonst bis zum Testende warten)
@@ -66,7 +66,7 @@ test("Halle ohne Zugang: kein Hinweis, Freitext entfällt, das Spiel entsteht ab
   await org.goto("/app/privatspiel/neu");
   await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");
-  await org.getByLabel("Halle aus der Liste (freiwillig)").selectOption({ label: OHNE });
+  await org.getByLabel("Halle aus der Liste").selectOption({ label: OHNE });
   await expect(org.getByTestId("halle-muss-zusagen")).toHaveCount(0);
   if (await org.getByLabel("Kostenlos (0 €)").count()) await org.getByLabel("Kostenlos (0 €)").check();
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(berlinIn(90));
