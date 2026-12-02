@@ -31,6 +31,9 @@ export async function vollesTeamAnlegen(page: import("@playwright/test").Page, k
 export async function alsAltspiel(matchId: string): Promise<void> {
   const [m] = await query<{ home: string }>("select home_team_id as home from matches where id = $1", [matchId]);
   await query("delete from team_members where team_id = $1 and role <> 'admin'", [m.home]);
+  await query("update match_participants set team_id = null where match_id = $1 and team_id = $2", [matchId, m.home]); // wie früher: der Veranstalter wartet auf seine Einteilung
   await query("update teams set kind = 'private', name = 'Team Rot', slug = $2 where id = $1", [m.home, `alt-rot-${matchId.slice(0, 8)}`]);
   await query("update teams set name = 'Team Blau' where id = (select away_team_id from matches where id = $1)", [matchId]);
+  // der Veranstalter war früher Captain beider Wegwerf-Teams (bestätigt für beide)
+  await query("insert into team_members (team_id, user_id, role) select m.away_team_id, tm.user_id, 'admin' from matches m join team_members tm on tm.team_id = m.home_team_id and tm.role = 'admin' where m.id = $1 on conflict do nothing", [matchId]);
 }
