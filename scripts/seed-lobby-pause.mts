@@ -1,13 +1,13 @@
 // Bereitet die lokale Datenbank für den Erstnutzer-Test "Lobby während der Pause der Kartenzahlung" vor (nur lokal, erfundene Daten).
 //   npx tsx --env-file=.env.local scripts/seed-lobby-pause.mts
-// Schreibt: Schalter payments_enabled AN und card_payments_enabled AUS; ein Privatspiel (Fristmodell) mit Preis (20,00 €) und ZWEI Spielern, niemand hat bezahlt.
+// Schreibt: Schalter payments_enabled AN und card_payments_enabled AUS; ein Privatspiel (Fristmodell) mit Preis (20,00 €) und ZWEI Spielern in je einem Team (Zuweisung fertig, pause-spieler ist Captain von Pause Rot), niemand hat bezahlt.
 // Anmelden über /anmelden mit "Als Dev-Nutzer anmelden" und der E-Mail pause-spieler@test.local. Der Server braucht TURNIER_ONLY=0 (sonst ist die Lobby gesperrt).
 // Jeder Lauf entfernt zuerst die eigenen Seed-Konten (pause-*@test.local) mit ihren Spielen und legt ein NEUES Spiel an.
 import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "../src/db";
-import { matchParticipants, teams, users } from "../src/db/schema";
+import { matchParticipants, teamMembers, teams, users } from "../src/db/schema";
 import { createPrivateGame } from "../src/server/privategame";
 import { setSetting } from "../src/server/settings";
 import pg from "pg";
@@ -52,7 +52,10 @@ try {
   });
   await db.update(teams).set({ name: "Pause Rot" }).where(eq(teams.id, match.homeTeamId));
   await db.update(teams).set({ name: "Pause Blau" }).where(eq(teams.id, match.awayTeamId));
-  await db.insert(matchParticipants).values({ matchId: match.id, userId: zweiter, teamId: match.homeTeamId }).onConflictDoNothing();
+  // Zuweisung fertig: pause-spieler ist Captain (Team-Admin, ab dem Anlegen) von Pause Rot und hat dort seinen Platz; pause-spieler2 ist Mitglied von Pause Blau mit Platz im Spiel.
+  await db.update(matchParticipants).set({ teamId: match.homeTeamId }).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.userId, spielerId)));
+  await db.insert(teamMembers).values({ teamId: match.awayTeamId, userId: zweiter, role: "player" }).onConflictDoNothing();
+  await db.insert(matchParticipants).values({ matchId: match.id, userId: zweiter, teamId: match.awayTeamId }).onConflictDoNothing();
 
   console.log("Seed Lobby-Pause vorbereitet (Zahlungen AN, Karte AUS).");
   console.log("  Anmelden über /anmelden mit „Als Dev-Nutzer anmelden“: pause-spieler@test.local (Spiel-Ersteller) oder pause-spieler2@test.local.");
