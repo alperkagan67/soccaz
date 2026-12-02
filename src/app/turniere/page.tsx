@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LookHuelle } from "@/components/look/LookHuelle";
 import { formatEuro } from "@/lib/money";
 import { isPlatformAdmin } from "@/lib/roles";
 import { CITIES } from "@/lib/validation";
@@ -25,6 +26,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
   // Turnier anlegen: nur Anzeige. Wer die Seite wirklich nutzen darf, entscheidet /app/turniere/neu am Server (isOrganizer oder Plattform-Admin); ein Nutzer ohne abgeschlossenes Willkommen geht über /willkommen?next=/app/turniere/neu und kommt danach zum Assistenten zurück.
   const mayHost = Boolean(user && (user.isOrganizer || isPlatformAdmin(user)));
   return (
+    <LookHuelle>
     <div className="space-y-6">
       <header className="space-y-1">
         <h1 className="text-3xl font-bold">Turniere</h1>
@@ -87,5 +89,6 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
         </p>
       )}
     </div>
+    </LookHuelle>
   );
 }

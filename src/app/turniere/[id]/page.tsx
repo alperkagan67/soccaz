@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LookHuelle } from "@/components/look/LookHuelle";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { EinladungUngueltig } from "@/components/EinladungUngueltig";
@@ -91,6 +92,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
   const lightOf = (teamReady: boolean, paid: boolean): Light => (paid ? "green" : teamReady ? "orange" : "red");
 
   return (
+    <LookHuelle>
     <div className="space-y-5">
       <header className="space-y-1">
         <h1 className="text-3xl font-bold" data-testid="tournament-name">{t.name}</h1>
@@ -364,5 +366,6 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         <p className="card text-sm text-muted" data-testid="bracket-hidden">{noMoney ? "Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams vollzählig sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams." : data.cardMode ? "Das Bracket erscheint, sobald alle Teams vollzählig sind, alle Spieler eine Karte hinterlegt haben, jeder Captain „Bereit“ gedrückt hat und der Anteil zur Frist abgebucht ist." : "Das Bracket erscheint, sobald alle Teams vollzählig sind, alle Spieler bezahlt haben und jeder Captain „Bereit“ gedrückt hat."}</p>
       )}
     </div>
+    </LookHuelle>
   );
 }

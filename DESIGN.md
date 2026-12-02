@@ -424,3 +424,11 @@ Einzelheiten und Belege: `docs/design/look-neuling.md`.
 - **Anmelden und Einladung** in der Look-Hülle mit **einer** Hauptaktion je Zustand (Google, „Anmelden und beitreten“ bzw. „Team beitreten“); Sperre, Fehler und ungültige Links als Meldung mit Symbol, Wort und Rahmen.
 - **Willkommen** im Fokus-Layout des Assistenten (dunkel, ohne Kopf und Navigation); Schritte und Datumsfelder unverändert.
 - **Kriterium:** Start bis `/app` in 8 gemessenen Klicks, Einladung als Neuling in 9, jeder Bildschirm dunkel.
+
+### Team-, Turnier- und Spielseiten im Look (Paket 5a, hinter dem Schalter `look_start_enabled`)
+
+Einzelheiten und Belege: `docs/design/look-seiten.md`.
+
+- **Hülle statt Neubau:** Die bestehenden Seiten stehen unverändert in `LookHuelle` (dunkle Haut über Variablen, kompakte Look-Fußzeile); Druckseite, Halle, Admin und App-Unterseiten bleiben vorerst außen vor.
+- **Anpassungen nur unter `.look`:** Chips (Kreide, Form), Captain-Pille, Tippflächen mindestens 44 px, Suchfeld über die Zeile, Titel der Team-Karte umbricht.
+- **Kontrast pixelbasiert und hart** im e2e (Messung des Projekts, AC-27), zusätzlich axe.
