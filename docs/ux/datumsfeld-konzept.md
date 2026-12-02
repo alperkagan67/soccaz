@@ -35,7 +35,7 @@ Gezählt über `type="date"`, `"datetime-local"`, `"time"` und `"month"` in `src
 **A. Geburtsdatum: drei Zifferfelder statt nativem Datum** (Tag, Monat, Jahr in einem `fieldset` mit `legend` "Geburtsdatum").
 - Felder `<input inputmode="numeric" autocomplete="bday-day|bday-month|bday-year" maxlength=2|2|4>`; automatischer Sprung zum nächsten Feld bei vollständiger Eingabe (Tastatur bleibt der Weg, Tab funktioniert immer).
 - Der Client setzt daraus den ISO-String `JJJJ-MM-TT` zusammen und gibt ihn an die bestehende Prüfung (`validatePlayerStep("alter", w)`); **Server und Validierung bleiben unverändert**.
-- Darunter eine Bestätigungszeile in Worten, sobald das Datum gültig ist ("5. Mai 1995, du bist 30 Jahre alt"): fängt vertauschte Felder und falsche Jahre ab, ohne das Konto zu riskieren.
+- Darunter eine Bestätigungszeile in Worten, sobald das Datum gültig ist ("5. Mai 1995"; **entschieden: kein Alter**, siehe Abschnitt 6) und, wenn die Angabe unter 16 Jahre führt, der Unter-16-Hinweis mit den Folgen **vor dem Absenden**: fängt vertauschte Felder und falsche Jahre ab, ohne das Konto zu riskieren.
 - Wer `05051995` in ein einzelnes Feld tippt oder einfügt, wird geführt: Einfügen in das Tagfeld teilt auf die drei Felder (Komfort, optional).
 - Alternative, einfacher: **ein** Textfeld `TT.MM.JJJJ` mit Maske. Weniger Aufwand, aber Screenreader und Autofill sind schwächer; nicht empfohlen.
 
