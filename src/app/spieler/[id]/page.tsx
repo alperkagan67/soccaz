@@ -143,7 +143,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
             {p.bio}
           </p>
         )}
-        <FormChips form={p.form} />
+        {!gast && <FormChips form={p.form} />}
         {p.isSelf && !user.profilePublic && <p className="text-sm text-accent-fg">Dein Profil ist privat – nur du siehst diese Seite.</p>}
         {p.isSelf && user.profilePublic && <GastProfilHinweis entschieden={Boolean(user.profileGuestDecidedAt)} />}
         {p.isSelf && (

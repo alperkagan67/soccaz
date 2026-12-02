@@ -2,8 +2,8 @@ import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import sharp from "sharp";
 import { db } from "@/db";
-import { auditLog, matchEvents, matchResults, matches, teamMembers, users } from "@/db/schema"
-import { playerStats } from "@/db/schema-community";;
+import { auditLog, matchEvents, matchResults, matches, teamMembers, users } from "@/db/schema";
+import { playerStats } from "@/db/schema-community";
 import { media } from "@/db/schema-content";
 import { deleteAccount, exportMyData, setzeGastProfil, updateProfile } from "@/server/account";
 import { getMedia, getMediaFuerGast } from "@/server/media";

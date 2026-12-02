@@ -164,6 +164,8 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     ["Elo-Verlauf", "Elo-Verlauf"],
     ["Siegquote", "Siegquote"],
     ["Spielverlauf", "Spielverlauf"],
+    ["Form der letzten Spiele (S/U/N), auch wenn der Server sie lieferte", "Form der letzten Spiele"],
+    ["Form-Kennung", 'data-testid="form"'],
     ["Ergebniszeile", "A 3:1 B"],
     ["Spielzeile (Verweis)", "past-match"],
     ["Tore pro Spiel", "Tore pro Spiel"],
@@ -192,6 +194,7 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
     const { default: PlayerPage } = await import("@/app/spieler/[id]/page");
     const { renderToStaticMarkup } = await import("react-dom/server");
     const m = renderToStaticMarkup(await PlayerPage(params("u1")));
+    expect(m).toContain("Form der letzten Spiele");
     for (const t of ["dabei seit", "Gelbe Karten", "Siegesserie", "Spieler des Spiels", "Elo-Verlauf", "Mein geheimer Steckbrief", "Blitzer", "Kommende Spiele", "Halle Geheim", " · 2 Tore", "× Gelb", "× Rot"]) expect(m, t).toContain(t);
   });
 
