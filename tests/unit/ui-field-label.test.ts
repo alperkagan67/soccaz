@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { Field } from "@/components/ui/Field";
 
 // Erstnutzer-Fund: "PositionPflichtfeld" klebte am Label. Label-Text und Pflichtwort brauchen im Textinhalt ein Leerzeichen dazwischen (Screenreader, Snapshots).
-const html = (required: boolean) => renderToStaticMarkup(createElement(Field, { name: "position", label: "Position", required, children: createElement("input", { type: "text" }) as never }));
+const html = (required: boolean) => renderToStaticMarkup(createElement(Field as never, { name: "position", label: "Position", required } as never, createElement("input", { type: "text" })));
 const labelText = (m: string) => (/<label[^>]*>([\s\S]*?)<\/label>/.exec(m)?.[1] ?? "").replace(/<[^>]+>/g, "");
 
 describe("Field: Label mit Pflichtwort", () => {
