@@ -174,7 +174,7 @@ export function Zaehler({
   max: number;
   schritt: number;
   onAendere: (neu: number) => void;
-  anzeige: string;
+  anzeige: ReactNode;
   einheit?: string;
   testId?: string;
   fehler?: string;
@@ -331,7 +331,7 @@ export function DatumZaehler({ name, label, wert, ab, onAendere, fehler, testId 
       schritt={1}
       gross={{ schritt: 7, weniger: "eine Woche früher", mehr: "eine Woche später" }}
       onAendere={(n) => onAendere(new Date(tagMs(ab) + n * TAG_MS).toISOString().slice(0, 10))}
-      anzeige={tage >= 0 ? datumLang(wert) : "Noch nicht gewählt"}
+      anzeige={tage >= 0 ? datumLang(wert) : <span className="ak-leer-wert">Noch nicht gewählt</span>}
       fehler={fehler}
       testId={testId}
     />
@@ -351,7 +351,7 @@ export function UhrZaehler({ name, label, wert, schritt = 30, onAendere, fehler,
       max={24 * 60 - schritt}
       schritt={min === null ? Math.ceil(schritt / 2) : schritt}
       onAendere={(n) => onAendere(uhrText(min === null ? basis : n))}
-      anzeige={min === null ? "Noch nicht gewählt" : `${wert} Uhr`}
+      anzeige={min === null ? <span className="ak-leer-wert">Noch nicht gewählt</span> : `${wert} Uhr`}
       fehler={fehler}
       testId={testId}
     />

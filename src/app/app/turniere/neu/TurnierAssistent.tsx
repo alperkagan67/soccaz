@@ -35,7 +35,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis
 import { CITIES } from "@/lib/validation";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { turnierAusAssistentAction } from "@/server/turnier-assistent-actions";
-import { AufWunsch, DatumZaehler, datumLang, FeldSymbol, Hinweis, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, UhrZaehler, Zaehler } from "./assistent-look";
+import { AufWunsch, DatumZaehler, datumLang, FeldSymbol, Hinweis, IconInfo, Karten, Kachel, Pillen, Punkte, Schalter, Tage, tageAb, UhrZaehler, Zaehler } from "./assistent-look";
 
 
 export type TurnierAssistentProps = {
@@ -212,7 +212,10 @@ function HallenSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) 
       )}
       {versteckt.length > 0 && (
         <details className="ak-hinweis ak-hinweis-leise block" data-testid="hallen-ausgeblendet">
-          <summary className="flex min-h-11 cursor-pointer items-center">Nur für Admins: {versteckt.length} Halle(n) ausgeblendet</summary>
+          <summary className="ak-admin-kopf">
+            <IconInfo />
+            <span>Nur für Admins: {versteckt.length} {versteckt.length === 1 ? "Halle" : "Hallen"} ausgeblendet</span>
+          </summary>
           <ul className="m-0 list-none space-y-1 p-0 pb-1">
             {versteckt.map((h) => (
               <li key={`${h.name}-${h.grund}`}>
@@ -260,8 +263,8 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
         <AufWunsch offen={Boolean(p.fehler.datum) || (Boolean(p.werte.datum) && !tageKarten.includes(p.werte.datum))} knopf="Anderes Datum wählen">
           <div className="space-y-3">
             <DatumZaehler name="datum" label="Anderer Tag" wert={p.werte.datum} ab={a.min.slice(0, 10)} onAendere={(tag) => p.setze("datum", tag)} fehler={p.fehler.datum} testId="datum-zaehler" />
-            <AufWunsch offen={false} knopf="Datum mit dem Browserfeld eingeben">
-              <Kachel name="datum" label="Tag (Browserfeld)" hint={p.werte.datum ? datumLang(p.werte.datum) : undefined}>
+            <AufWunsch offen={false} knopf="Datum direkt eingeben">
+              <Kachel name="datum" label="Tag" hint={p.werte.datum ? datumLang(p.werte.datum) : undefined}>
                 <input type="date" min={a.min.slice(0, 10)} {...p.feld("datum")} />
               </Kachel>
             </AufWunsch>
@@ -271,8 +274,8 @@ function ZeitSchritt({ p, a }: { p: SchrittProps; a: TurnierAssistentProps }) {
         <AufWunsch offen={Boolean(p.fehler.uhrzeit) || (Boolean(p.werte.uhrzeit) && !SCHNELLE_UHRZEITEN.includes(p.werte.uhrzeit))} knopf="Andere Startzeit wählen">
           <div className="space-y-3">
             <UhrZaehler name="uhrzeit" label="Startzeit" wert={p.werte.uhrzeit} onAendere={(uhr) => p.setze("uhrzeit", uhr)} fehler={p.fehler.uhrzeit} testId="uhr-zaehler" />
-            <AufWunsch offen={false} knopf="Startzeit mit dem Browserfeld eingeben">
-              <Kachel name="uhrzeit" label="Startzeit (Browserfeld)">
+            <AufWunsch offen={false} knopf="Startzeit direkt eingeben">
+              <Kachel name="uhrzeit" label="Startzeit">
                 <input type="time" step={900} {...p.feld("uhrzeit")} />
               </Kachel>
             </AufWunsch>
@@ -377,7 +380,7 @@ function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssist
     <div className="ak-feld" data-field="registrationDeadline" data-fehler={fehler ? "true" : undefined}>
       <p className="ak-feld-label" style={{ marginBottom: "0.5rem" }}>
         <span>Anmeldeschluss</span>
-        <span className="ak-feld-pflicht">Pflicht</span>
+        <span className="ak-feld-pflicht">Pflichtfeld</span>
       </p>
       <div className="ak-karte-ruhig">
         <p className="m-0 min-w-0" data-testid="anmeldeschluss-wert">
@@ -392,8 +395,8 @@ function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssist
         <div className="space-y-3" data-testid="anmeldeschluss-bearbeiten">
           <DatumZaehler name="registrationDeadline" label="Anmeldeschluss: Tag" wert={tag ?? ""} ab={a.min.slice(0, 10)} onAendere={(t) => setzeTeil(t, uhr || "12:00")} fehler={fehler} />
           <UhrZaehler name="registrationDeadlineUhr" label="Anmeldeschluss: Uhrzeit" wert={uhr ?? ""} schritt={15} start="12:00" onAendere={(u) => setzeTeil(tag || a.min.slice(0, 10), u)} />
-          <AufWunsch offen={false} knopf="Mit dem Browserfeld eingeben">
-            <Kachel name="registrationDeadlineNativ" label="Anmeldeschluss (Browserfeld)">
+          <AufWunsch offen={false} knopf="Anmeldeschluss direkt eingeben">
+            <Kachel name="registrationDeadlineNativ" label="Anmeldeschluss">
               <input type="datetime-local" step={900} min={a.min} value={wert} onChange={(e) => p.setze("registrationDeadline", e.target.value)} />
             </Kachel>
           </AufWunsch>
