@@ -71,7 +71,7 @@ Jeder Mitarbeiter einer Halle bekommt einen eigenen Zugang. Zugänge werden nie 
 
 Spieler können ihr Profil auch für Besucher ohne Anmeldung („Gäste“) sichtbar machen. Du musst dafür nichts einstellen.
 
-1. Jeder Spieler wählt selbst in seinen Einstellungen: „Auch für Gäste sichtbar?“ Standard ist „nein“.
+1. Jeder Spieler wählt selbst: bei der Anmeldung im Willkommen (Schritt „Dein Start“, nur ab 18) und später jederzeit in seinen Einstellungen („Auch für Gäste sichtbar?“). Es ist nichts vorausgewählt; ohne Wahl sehen Gäste das Profil nicht.
 2. Wer „ja“ wählt, bestätigt mit einem Häkchen, dass er mindestens 18 Jahre alt ist. Das Häkchen wird nicht gespeichert.
 3. Gäste sehen dann nur: Profilbild, Name, Stadt, Position, Statistik, Abzeichen und Teams. Kommende Spiele, Spielverlauf, Hallen, Orte und Uhrzeiten sehen nur angemeldete Mitglieder. Unter 18 bleibt das Profil privat. Dieser Umfang ist entschieden; der Code wird noch angepasst (KOMMT MIT CODE-PR, Backlog 418).
 
@@ -85,7 +85,7 @@ Zum Spielen gehört ein Team. Ein Captain meldet sein Team erst an, wenn es voll
 
 1. **Turnier-Anmeldung** (schon gebaut): Ein Team kann sich erst ab 4 Mitgliedern anmelden. Sonst erscheint statt eines Fehlers eine Karte mit zwei Wegen.
 2. **Einladungslink** (schon gebaut): Wer „Anmelden und beitreten“ wählt, ist nach Anmeldung und Willkommen automatisch im Team, ohne zweiten Klick.
-3. **Einspringer** (KOMMT MIT CODE-PR): Wer für ein Team einspringt, wird automatisch dauerhaft Mitglied dieses Teams. Der Captain kann ihn wieder entfernen. Grenzen: ein Team hat höchstens 20 Mitglieder; ein Konto höchstens 3 automatische Beitritte in 24 Stunden und höchstens 5 Einspringer-Mitgliedschaften gleichzeitig; ein fixiertes, abgerechnetes oder bestätigtes Spiel läuft über die Warteliste.
+3. **Einspringer** (schon gebaut): Wer für ein Team einspringt, wird automatisch dauerhaft Mitglied dieses Teams. Der Captain kann ihn wieder entfernen. Grenzen: ein Team hat höchstens 20 Mitglieder; ein Konto höchstens 3 automatische Beitritte in 24 Stunden und höchstens 5 Einspringer-Mitgliedschaften gleichzeitig; ein fixiertes, abgerechnetes oder bestätigtes Spiel läuft über die Warteliste.
 4. **Privatspiele** (KOMMT MIT CODE-PR): Sie laufen nur zwischen zwei Teams. Der Captain legt es für sein vollständiges Team an; der Link geht an den Captain des Gegners.
 
 **Gut zu wissen:**
