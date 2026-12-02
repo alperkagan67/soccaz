@@ -105,7 +105,7 @@ describe("Paket 5a: Anpassungen für die dunkle Haut (look.css)", () => {
     for (const z of zeilen) expect(z.startsWith(".look") || z.startsWith("@layer utilities { .look"), z).toBe(true);
   });
   it("Nachtrag: Melden-Knopf 44 px, Kaderzeile bricht um statt zu kürzen", () => {
-    for (const t of ["button.text-xs.underline { min-height: 2.75rem;", '[data-testid="player-row-name"] { white-space: normal;', '[data-testid="member"] > div:first-child { flex-wrap: wrap;']) expect(teil, t).toContain(t);
+    for (const t of [".look a.underline, .look button.underline { display: inline-flex;", "button.text-xs.underline { min-height: 2.75rem;", '[data-testid="player-row-name"] { white-space: normal;', '[data-testid="member"] > div:first-child { flex-wrap: wrap;']) expect(teil, t).toContain(t);
   });
   it("Live-Punkt auf der Spielseite: nur bei laufendem Spiel „Live“, sonst „Verbunden“ (Bestandsfehler: stand auch bei beendeten Spielen)", () => {
     const s = lesen("src/app/spiele/[id]/page.tsx");

@@ -500,3 +500,12 @@ body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-pr
 .look button.text-xs.underline { min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.5rem; }
 .look [data-testid="player-row-name"] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
 .look [data-testid="member"] > div:first-child { flex-wrap: wrap; row-gap: 0.5rem; }
+/* Nachtrag 5a-2 (Design-Prüfer): Tabellen mit Luft und rechtsbündigen Zahlen, Textlinks mit 44 px Tippfläche, Teamfarbe abgedunkelt, Absagen weniger dominant */
+.look table th, .look table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
+.look table th:nth-child(n + 3), .look table td:nth-child(n + 3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.look table th { font-weight: 600; color: var(--muted); }
+.look a.underline, .look button.underline { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.look .lk-fuss-sprache button { padding-inline: 0.75rem; }
+.look [data-testid="team-card"] { background-image: linear-gradient(rgba(8, 14, 11, 0.72), rgba(8, 14, 11, 0.72)); color: var(--ink) !important; }
+.look [data-testid="team-card"] > span[aria-hidden="true"] { border-color: currentColor !important; }
+.look [data-testid="organizer-box"] .btn-ghost { font-weight: 500; } /* sekundär durch Gewicht; der Rand bleibt --control-line (Bedienelemente mindestens 3:1) */
