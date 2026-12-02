@@ -132,7 +132,7 @@ describe("Einstellungen: Wahl, Selbstauskunft 18+, Folgen", () => {
     const u = await makeUser("e1");
     expect(await gast(u.id)).toEqual({ g: false, d: null }); // Bestandskonto: aus, nie gefragt
     await expect(updateProfile(u.id, profil(u, { gastProfil: "ja" }))).rejects.toThrow(/mindestens 18/);
-    await expect(updateProfile(u.id, profil(u, { gastProfil: "ja", ueber18: true, profilePublic: false }))).rejects.toThrow(/auch für Mitglieder/);
+    await expect(updateProfile(u.id, profil(u, { gastProfil: "ja", ueber18: true, profilePublic: false }))).rejects.toThrow(/auch für angemeldete Mitglieder/);
     expect(await gast(u.id)).toEqual({ g: false, d: null }); // nichts passiert
     await updateProfile(u.id, profil(u, { gastProfil: "ja", ueber18: true }));
     const a = await gast(u.id);
@@ -207,7 +207,7 @@ describe("Hinweis auf dem eigenen Profil (setzeGastProfil)", () => {
     expect((await db.select({ d: users.profileGuestDecidedAt }).from(users).where(eq(users.id, v.id)))[0].d).toBeInstanceOf(Date);
     const p = await makeUser("h3");
     await db.update(users).set({ profilePublic: false }).where(eq(users.id, p.id));
-    await expect(setzeGastProfil(p.id, "ja", true)).rejects.toThrow(/auch für Mitglieder/);
+    await expect(setzeGastProfil(p.id, "ja", true)).rejects.toThrow(/auch für angemeldete Mitglieder/);
   });
 });
 
