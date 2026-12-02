@@ -187,8 +187,9 @@ export async function registerTeam(userId: string, tournamentId: string, teamId:
     if (t.isPrivate && !tokenGueltig(t.inviteToken, token) && !(await canManage(tx, userId, t))) throw new DomainError(TOKEN_UNGUELTIG_TEXT);
     requireOpen(t);
     if (!(await isTeamAdmin(tx, userId, teamId))) throw new DomainError("Nur Captains können ihr Team anmelden.");
-    // Teamzeile mit FOR SHARE sperren: Mitglieder entfernen/verlassen (removeMember, leaveTeam) sperren dieselbe Zeile FOR UPDATE und warten, bis diese Anmeldung fertig ist;
-    // so kann ein Mitglied nicht zwischen Zählung und Anlegen gehen. Sperrreihenfolge: Turnier (oben) vor Team; die Team-Wege nehmen keine Turniersperre.
+    // Teamzeile mit FOR SHARE sperren: removeMember und leaveTeam sperren dieselbe Zeile FOR UPDATE (lockTeam) und warten, bis diese Anmeldung fertig ist; so geht dort kein Mitglied
+    // zwischen Zählung und Anlegen. NICHT erfasst: die Kontolöschung (deleteAccount löscht team_members ohne Teamsperre; sie dort zu sperren verschärfte den bekannten Zyklus mit
+    // mergeTeams, siehe account.ts:187): Backlog-Eintrag. Sperrreihenfolge: Turnier (oben) vor Team; die Team-Wege nehmen keine Turniersperre.
     const [team] = await tx.select({ archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, teamId)).for("share");
     if (!team || team.archivedAt) throw new DomainError("Team nicht gefunden.");
     const [{ n }] = await tx.select({ n: count() }).from(tournamentTeams).where(eq(tournamentTeams.tournamentId, tournamentId));
