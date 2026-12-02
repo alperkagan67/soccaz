@@ -97,7 +97,7 @@ export function Karten({
               checked={wert === o.value}
               onChange={() => onWaehle(o.value)}
               aria-describedby={fehler ? fehlerId : undefined}
-              aria-invalid={fehler ? true : undefined}
+              data-fehler-fokus={fehler && i === 0 ? "" : undefined}
             />
             {o.children}
             <span className="ak-haken" aria-hidden>
