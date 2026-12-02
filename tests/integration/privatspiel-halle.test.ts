@@ -140,6 +140,7 @@ describe("Vertrag 011 AC-16: Antwort der Halle", () => {
     const { expireScheduling } = await import("@/server/scheduling");
     expect(await expireScheduling(new Date())).toBeGreaterThanOrEqual(1);
     expect((await zeile(match.id)).status).toBe("cancelled");
+    expect((await zeile(match.id)).cancelReason).toMatch(/Halle hat nicht zugesagt/); // eigener Text fürs Privatspiel, nicht "die Teams haben sich nicht geeinigt"
     expect(await db.select().from(paymentCharges).where(eq(paymentCharges.matchId, match.id))).toHaveLength(0);
     expect(await db.select().from(ledgerEntries).where(eq(ledgerEntries.matchId, match.id))).toHaveLength(0);
   });
@@ -154,6 +155,14 @@ describe("Vertrag 011 AC-16: Neuwahl durch den Veranstalter", () => {
     await answerHall(a.manager.id, match.id, a.v.id, false, { reasonCode: "belegt", reason: "" });
     return { org, a, b, id: match.id };
   }
+
+  it("nach der Absage ohne Angabe der Halle: abgewiesen (keine stille Freitext-Umstellung); mit Halle oder Ort geht es", async () => {
+    const { org, a, id } = await nachAbsage();
+    await expect(aenderePrivatspiel(org.id, id, { startsAt: ab(600) })).rejects.toThrow(/Halle noch einmal/);
+    expect(await zeile(id)).toMatchObject({ schedulingOpen: true, venueText: a.v.name });
+    await aenderePrivatspiel(org.id, id, { venueId: a.v.id, startsAt: ab(600) });
+    expect((await anfragen(id)).map((r) => r.venueId)).toEqual([a.v.id]);
+  });
 
   it("andere Halle in einer Aktion: neue Anfrage nur an die neue Halle, Zahlen wieder offen, Einladungslink folgt dem Termin", async () => {
     const { org, b, id } = await nachAbsage();

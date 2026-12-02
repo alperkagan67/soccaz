@@ -58,7 +58,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [] }: 
           </select>
           {gewaehlt?.mitZugang && (
             <p className="mt-1 text-sm" role="note" data-testid="halle-muss-zusagen">
-              Diese Halle muss zusagen. Plane mindestens 2 Stunden bis zum Anstoß ein; bis die Halle antwortet, könnt ihr noch nicht bezahlen.
+              Diese Halle muss zusagen. Plane mindestens 2 Stunden bis zum Anstoß ein; bis die Halle antwortet, kann dein Team noch nicht bezahlen.
             </p>
           )}
         </div>

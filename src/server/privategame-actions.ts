@@ -54,7 +54,7 @@ async function inviteAction(matchId: string, run: (userId: string) => Promise<un
 }
 
 /** Der Veranstalter ändert Halle und/oder Termin seines Privatspiels in einer Aktion (Vertrag 011 AC-16); die Rechteprüfung läuft im Server. */
-export async function aenderePrivatspielAction(matchId: string, f: FormData): Promise<ActionState> {
+export async function aenderePrivatspielAction(matchId: string, _prev: ActionState, f: FormData): Promise<ActionState> {
   await assertBereichOffen(); // TURNIER_ONLY: gesperrter Bereich
   if (!isUuid(matchId)) return { error: INVITE_FORBIDDEN };
   const user = await requireUser(`/lobby/${matchId}`);

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, futureLocal, newUser, run } from "./helpers";
+import { clickReady } from "./flows";
 import { query, seedUserRole } from "./helpers-db";
 
 // Vertrag 011 AC-16 und AC-19: Hallenwahl im Formular "Privatspiel anlegen" (freiwillig). Halle MIT Zugang: Hinweis, 2 Stunden Vorlauf, Anfrage an die Halle.
@@ -39,12 +40,12 @@ test("Halle mit Zugang: Hinweis, unter 2 Stunden eine klare Meldung, mit genug V
   await expect(org.getByLabel("Halle und Adresse")).toHaveCount(0); // gewählte Halle ersetzt den Freitext
   await org.getByLabel("Kostenlos (0 €)").check().catch(() => {}); // bei Zahlungen AUS gibt es keine Mietwahl
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(berlinIn(90));
-  await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
+  await clickReady(org.getByRole("button", { name: "Privatspiel anlegen" }));
   await expect(org.getByRole("alert")).toContainText("2 Stunden");
   await expect(org).toHaveURL(/\/app\/privatspiel\/neu/);
 
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(3, "19:00"));
-  await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
+  await clickReady(org.getByRole("button", { name: "Privatspiel anlegen" }));
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const matchId = org.url().split("/").pop()!;
   const [m] = await query<{ veto_status: string; venue_text: string }>("select veto_status, venue_text from matches where id = $1", [matchId]);
@@ -62,7 +63,7 @@ test("Halle ohne Zugang: kein Hinweis, Freitext entfällt, das Spiel entsteht ab
   await expect(org.getByTestId("halle-muss-zusagen")).toHaveCount(0);
   await org.getByLabel("Kostenlos (0 €)").check().catch(() => {});
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(berlinIn(90));
-  await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
+  await clickReady(org.getByRole("button", { name: "Privatspiel anlegen" }));
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const matchId = org.url().split("/").pop()!;
   const [m] = await query<{ veto_status: string; venue_id: string | null }>("select veto_status, venue_id from matches where id = $1", [matchId]);

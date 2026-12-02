@@ -31,6 +31,8 @@ export async function aenderePrivatspiel(userId: string, matchId: string, change
     if (m.status !== "lobby") throw new DomainError("Das Spiel kann nicht mehr geändert werden.");
     if (await geldGebunden(tx, m)) throw new DomainError(AENDERN_GELD);
 
+    // Wartet das Spiel nach einer Absage auf die Neuwahl, muss die Halle ausdrücklich genannt werden (sonst würde aus der Halle mit Zugang stillschweigend Freitext ohne Anfrage)
+    if (m.schedulingOpen && change.venueId === undefined && change.venueText === undefined) throw new DomainError("Bitte wähle die Halle noch einmal aus oder gib einen Ort an, damit die Halle gefragt werden kann.");
     const startsAt = change.startsAt ?? m.startsAt;
     let hall: { id: string; name: string } | null = null;
     if (change.venueId) {

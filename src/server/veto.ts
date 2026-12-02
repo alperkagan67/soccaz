@@ -118,7 +118,7 @@ async function privateHallAbsage(tx: Tx, match: MatchRow, now: Date): Promise<vo
   await tx.update(matches).set({ vetoStatus: "none", vetoTurnDeadline: null, schedulingOpen: true, schedulingDeadline: frist }).where(eq(matches.id, match.id));
   await notifyUsers(
     await teamAdminIds(tx, match.homeTeamId),
-    { type: "match.found", title: "Halle nicht frei", body: "Die Halle hat nicht zugesagt. Wähle in der Lobby eine andere Halle oder einen anderen Termin. Danach macht ihr euch wieder bereit: das „Bereit“ wurde zurückgesetzt.", url: `/lobby/${match.id}` },
+    { type: "match.found", title: "Halle nicht frei", body: "Die Halle hat nicht zugesagt. Wähle in der Lobby eine andere Halle oder einen anderen Termin. Danach macht sich dein Team wieder bereit: das „Bereit“ wurde zurückgesetzt.", url: `/lobby/${match.id}` },
     tx,
   );
 }
