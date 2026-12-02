@@ -68,7 +68,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
 
     // Einstieg über die Hallenliste
     await page.goto("/hallen");
-    await page.getByTestId("halle-anfragen-link").getByRole("link", { name: "Halle anfragen" }).click();
+    await page.getByTestId("halle-anfragen-link").getByRole("link", { name: "Halle anmelden" }).click();
     await expect(page).toHaveURL(/\/halle\/anfragen$/);
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("assistent-fortschritt")).toContainText("1");
@@ -254,6 +254,25 @@ test("Erneute Anfrage: Vorbelegung aus der abgelehnten Halle (ohne Kontakt), eig
   await schritt(page, 2); // der Entwurf wird an der Stelle wiederhergestellt, an der er verlassen wurde (Schritt 2)
   await zurueck(page).click();
   await expect(form(page).getByLabel(/Name der Halle/)).toHaveValue("Anderer Entwurf");
+});
+
+test("Neues Konto findet den Weg zur Hallen-Anmeldung: Footer, Hilfe und /hallen (Start auf /anmelden, kein Direktaufruf von /halle/anfragen)", async ({ browser }) => {
+  for (const [weg, key] of [["footer", "hw1"], ["hilfe", "hw2"], ["hallen", "hw3"]] as const) {
+    const page = await userPage(browser, `${key}`, VIEWPORTS.desktop); // newUser: Anmeldung über /anmelden, danach Spieler-Willkommen
+    if (weg === "footer") await page.goto("/");
+    if (weg === "hilfe") await page.goto("/hilfe");
+    if (weg === "hallen") await page.goto("/hallen");
+    await page.waitForLoadState("networkidle");
+    if (weg === "footer") await clickReady(page.getByRole("contentinfo").getByRole("link", { name: "Für Hallenbetreiber" }));
+    if (weg === "hilfe") {
+      await page.getByText("Ich betreibe eine Halle. Wie melde ich sie an?").click();
+      await clickReady(page.getByRole("link", { name: "Halle anmelden" }));
+    }
+    if (weg === "hallen") await clickReady(page.getByTestId("halle-anfragen-link").getByRole("link", { name: "Halle anmelden" }));
+    await expect(page).toHaveURL(/\/halle\/anfragen$/);
+    await expect(page.getByRole("heading", { name: "Halle anfragen", level: 1 })).toBeVisible();
+    await expect(page.getByTestId("assistent")).toBeVisible();
+  }
 });
 
 test("Gastaufruf: Weiterleitung zur Anmeldung mit Rückkehr auf /halle/anfragen", async ({ browser }) => {
