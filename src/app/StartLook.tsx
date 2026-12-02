@@ -10,10 +10,10 @@ import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 
 const STATUS = { registration: "Anmeldung offen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 
-/** Meine Turniere: bis zu zwei laufende oder kommende Turniere der angemeldeten Person (nur Anzeige, gleiche Lesefunktion wie in „Meine Spiele“ im Turnier-Betrieb). */
 /** „2026-12-11“ als „Fr., 11.12.“ (deutsch, nie die Rohform). */
 const tagKurz = (iso: string): string => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 
+/** Meine Turniere: bis zu zwei laufende oder kommende Turniere der angemeldeten Person (nur Anzeige, gleiche Lesefunktion wie in „Meine Spiele“ im Turnier-Betrieb). */
 async function MeineTurniere({ userId, aus }: { userId: string; aus: boolean }) {
   const alle = await myTournamentsAsPlayerOrOrganizer(userId);
   const offen = alle.filter((x) => x.status !== "finished" && x.status !== "cancelled").slice(0, 2);
