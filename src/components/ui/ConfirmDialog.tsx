@@ -71,7 +71,7 @@ export function ConfirmDialog({ trigger, title, body, consequence, consequenceLa
     setError(undefined);
     setTyped("");
     setAgreed(false);
-    setValue("");
+    if (succeeded.current) setValue(""); // Escape, Abbrechen oder ein Fehler lassen den getippten Grund stehen; nach einem Erfolg beginnt der nächste Dialog leer
     succeeded.current = false;
     dialog.showModal();
     // Startfokus: mit Textfeld das Feld, sonst bei `danger` Abbrechen (die sichere Wahl), mit Bestätigungswort das Eingabefeld, sonst die Bestätigung

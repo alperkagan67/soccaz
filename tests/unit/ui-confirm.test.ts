@@ -158,6 +158,13 @@ describe("ConfirmDialog mit Textfeld (field, Hallen-Anfragen)", () => {
     expect(d).not.toContain("confirm-field");
   });
 
+  it("Freitextfeld: die Eingabe wird nur nach einem Erfolg geleert, nicht beim Öffnen nach Escape/Abbrechen (Showcase, Verhalten: e2e ui-confirm)", () => {
+    const src = readFileSync(path.join(process.cwd(), "src/components/ui/ConfirmDialog.tsx"), "utf8");
+    expect(src).toContain('if (succeeded.current) setValue("")');
+    expect(src.split('setValue("")')).toHaveLength(2); // nur diese eine Stelle leert das Feld (kein unbedingtes Leeren beim Öffnen)
+    expect(src).toContain("succeeded.current = true"); // gesetzt nur nach einem Erfolg der Aktion
+  });
+
   it("danger mit Feld bleibt ein Gefahrendialog (Rahmen, Symbol, Bestätigung als danger)", () => {
     const d = dialog(html({ field, danger: true }));
     expect(d).toContain("border-2 border-danger");
