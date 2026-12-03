@@ -21,9 +21,9 @@ describe("fristText", () => {
   it("Wochentag und Minute, keine Sekunden", () => {
     expect(formatDateTime(anstoss)).toMatch(/^(Mo|Di|Mi|Do|Fr|Sa|So)\.?, \d{2}\.\d{2}\., \d{2}:\d{2}$/);
   });
-  it("die Lobby nutzt fristText an allen vier Fristanzeigen", () => {
+  it("die Lobby nutzt fristText an allen Fristanzeigen (Termin, Veto, Hallen, Lobby-Frist, Austritt)", () => {
     const s = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
-    expect(s.match(/fristText\(/g)).toHaveLength(4);
+    expect(s.match(/fristText\(/g)).toHaveLength(6);
     expect(s).not.toMatch(/formatDateTime\((match\.schedulingDeadline|veto\.deadline|match\.vetoTurnDeadline)\)/);
   });
 });

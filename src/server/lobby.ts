@@ -329,7 +329,7 @@ export async function revalidateFinal(tx: Tx, matchId: string) {
 }
 
 /** Warum die letzte Bestätigung gerade nicht geht; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 357/364). */
-export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bezahlung" | "team"; text: string };
+export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bezahlung" | "zuwenig" | "team"; text: string };
 
 /** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel. */
 export async function spielSperre(tx: Tx, match: MatchRow): Promise<BestaetigungsSperre | null> {
@@ -347,6 +347,9 @@ export async function teamSperre(tx: Tx, match: MatchRow, teamId: string): Promi
   if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) return { code: "bezahlung", text: BEZAHLUNG_NICHT_MOEGLICH };
   if (!(await teamComplete(tx, match.id, teamId))) {
     const mindest = mindestJeTeam(match);
+    const inLobby = (await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.teamId, teamId)))).length;
+    // Zu wenige Spieler ist ein eigener Grund: „nicht alle bereit“ stimmt dann nicht
+    if (inLobby < mindest) return { code: "zuwenig", text: `Erst ${inLobby} von ${mindest} Spielern in der Lobby: Es müssen mindestens ${mindest} Spieler deines Teams da sein.` };
     return { code: "team", text: card ? `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit und bezahlt.` };
   }
   return null;

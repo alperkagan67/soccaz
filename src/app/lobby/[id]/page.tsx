@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { formatDateTime, formatTime, toBerlinInputValue } from "@/lib/time";
 import { formatEuro } from "@/lib/money";
-import { hasFreeSlot, mindestJeTeam } from "@/lib/lobby-rules";
+import { bereitSoll, hasFreeSlot, mindestJeTeam } from "@/lib/lobby-rules";
+import { lobbyFrist } from "@/server/scheduled";
 import { ShareLink } from "@/components/ShareLink";
 import { ActionButton } from "@/components/ActionButton";
 import { regenerateGameInviteAction, revokeGameInviteAction } from "@/server/privategame-actions";
@@ -159,7 +160,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         : step === 2
           ? teamIds.map((id) => ({ teamId: id, teamName: teamLabel(id), done: true, text: "Uhrzeit bestätigt, wartet auf die Hallen" }))
           : step === 3 || step === 4
-            ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome }, { id: match.awayId, name: match.awayName, ready: counts.readyAway }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= mindest, text: `${t.ready} von ${mindest} Spielern bereit` }))
+            ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome, da: counts.home }, { id: match.awayId, name: match.awayName, ready: counts.readyAway, da: counts.away }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= bereitSoll(t.da, mindest), text: `${t.ready} von ${bereitSoll(t.da, mindest)} Spielern bereit` }))
             : [];
   const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen.") : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
   const slots = scheduling ? windowSlots(scheduling.windows, match.durationMin, new Date()).map((d) => ({ value: toBerlinInputValue(d), label: `${formatTime(d)} Uhr` })) : [];
@@ -194,7 +195,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const sicht = lobbySicht({ userId: user?.id ?? null, hallOperator, participant: Boolean(v.participant), teamAdmin: v.adminOf.length > 0, platformAdmin: v.platformAdmin });
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
-  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : sperre.text;
+  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : sperre.text;
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
     { id: match.awayId, name: match.awayName, final: match.awayFinalAt },
@@ -202,9 +203,10 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     const list = participants.filter((p) => p.teamId === t.id);
     const paid = list.filter((p) => p.paid).length;
     const ready = list.filter((p) => p.ready).length;
-    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && teamKomplett }; // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste); Regel wie der Server (teamComplete)
+    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: bereitSoll(list.length, mindest), complete: t.id === myFinalTeamId && teamKomplett }; // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste); Regel wie der Server (teamComplete)
   });
   const myFinal = finalTeams.find((t) => t.id === myFinalTeamId);
+  const frist = active ? await lobbyFrist(match.id) : null;
   const stand = lobbyStand({
     signedIn: Boolean(user),
     status: match.status,
@@ -253,6 +255,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     }
   }
 
+  // „Spieler einladen“ springt zum vorhandenen Einladen-Block (nur ein Anker auf der Seite, kein Link mit Token)
+  const einladenImCaptainBlock = !isPrivate || neuPrivat;
+  const einladenHref = sperre?.code === "zuwenig" && (einladenImCaptainBlock ? Boolean(myFinalTeamId && v.adminOf.includes(myFinalTeamId)) : Boolean(inviteUrl)) ? "#spieler-einladen" : null;
   return (
     <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
       {imLook ? (
@@ -312,6 +317,14 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </p>
       )}
 
+      {frist && (
+        <p className="card text-sm" data-testid="lobby-frist">
+          Frist: Bis {fristText(frist.frist, match.startsAt)} müssen alle bereit sein und beide Captains bestätigt haben, sonst fällt das Spiel aus.
+          {frist.beitrittEndet ? " Danach kann auch niemand mehr beitreten." : ""}
+          {frist.austrittBis ? ` Austreten geht nur bis ${fristText(frist.austrittBis, match.startsAt)}.` : ""}
+        </p>
+      )}
+
       {/* Handlungsbereich: die Hauptaktion steht direkt unter Dein Stand (Impeccable Lauf 2, P1-2), im Fluss, keine feste Leiste */}
 
       {challengePending && (
@@ -366,7 +379,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={stand.aktion === "final"}
-          sperre={sperrText}
+          sperre={sperrText} einladenHref={einladenHref}
           teams={finalTeams}
         />
       )}
@@ -385,17 +398,23 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       <LobbyCaptainBarFor
         role={{ active, canManage: v.canManage, adminTeams: v.adminOf.length, platformAdmin: v.platformAdmin }}
-          teams={teamsView.filter((t) => canAdminTeam(t.id)).map((t) => ({ id: t.id, name: t.name, count: t.count, ready: t.ready, cardsReady: cardOn ? teamCardsReady[t.id] === true : null }))}
+          teams={teamsView.filter((t) => canAdminTeam(t.id)).map((t) => ({ id: t.id, name: t.name, count: bereitSoll(t.count, mindest), ready: t.ready, cardsReady: cardOn ? teamCardsReady[t.id] === true : null }))}
           failures={failedForManager.map((f) => ({
             ...f,
             step: cover.canCover.includes(f.userId) ? <CoverButton matchId={match.id} targetUserId={f.userId} targetName={f.name} amounts={coverAmounts} mandateText={coverMandate} /> : null,
           }))}
         >
-          {(!isPrivate || neuPrivat) && teamsView.filter((t) => v.adminOf.includes(t.id) && !(gegnerOffen && t.id === match.awayId)).map((t) => <InviteBox key={t.id} teamId={t.id} teamName={t.name} quiet />)}
+          {einladenImCaptainBlock && (
+            <div id="spieler-einladen" className="scroll-mt-20 space-y-3 empty:hidden">
+              {teamsView.filter((t) => v.adminOf.includes(t.id) && !(gegnerOffen && t.id === match.awayId)).map((t) => <InviteBox key={t.id} teamId={t.id} teamName={t.name} quiet />)}
+            </div>
+          )}
       </LobbyCaptainBarFor>
 
       {isPrivate && inviteUrl && (!neuPrivat || gegnerOffen) && (
+        <div id={einladenImCaptainBlock ? undefined : "spieler-einladen"} className="scroll-mt-20">
         <ShareLink url={inviteUrl} title={neuPrivat ? "Link für den Captain des Gegners" : "Einladungslink zum Spiel"} shareText={neuPrivat ? `${match.homeName} lädt dich zu Privatspiel #${match.number} auf Socaz ein: nimm es mit deinem Team an.` : `Privatspiel #${match.number} auf Socaz: komm dazu!`} testId="game-invite" quiet hint={neuPrivat ? "Schick diesen Link an den Captain eines anderen Teams. Er nimmt das Spiel mit seinem vollständigen Team an, danach tragen sich eure Spieler hier in der Lobby ein." : `${participants.length} von ${match.maxPlayers ?? 10} Plätzen belegt. Wer den Link öffnet, meldet sich an oder registriert sich und landet direkt in diesem Spiel.`} />
+        </div>
       )}
 
       {inviteManager && match.status !== "cancelled" && (!neuPrivat || gegnerOffen) && (
@@ -512,7 +531,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
               <h2 className="font-semibold">
                 {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="hover:text-accent-fg">{t.name}</Link>}
               </h2>
-              <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{mindest}</span>
+              <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{bereitSoll(t.count, mindest)}</span>
             </div>
             <ul className="space-y-2 text-sm">
               {participants.filter((p) => p.teamId === t.id).map((p, i) => (
@@ -570,7 +589,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={false}
-          sperre={sperrText}
+          sperre={sperrText} einladenHref={einladenHref}
           teams={finalTeams}
         />
       )}

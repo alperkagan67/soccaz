@@ -1,3 +1,4 @@
+import { bereitSoll } from "@/lib/lobby-rules";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -45,5 +46,30 @@ describe("FinalConfirm", () => {
     expect(seite.match(/lobbyPause\(/g)).toHaveLength(1);
     expect(seite, "im Kartenmodell wird die fehlende Karte genannt wie in der Aktion").toContain('cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""');
     expect(seite).not.toContain('" und bezahlt" : ""}.`');
+  });
+});
+
+describe("Befunde Erstnutzer-Test 357", () => {
+  const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+  it("zu wenige Spieler: eigener Grund aus der Server-Sperre und „Spieler einladen“ als Anker (kein Link mit Token)", () => {
+    expect(seite).toContain('sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}`');
+    expect(seite).toContain('? "#spieler-einladen" : null;');
+    const block = readFileSync("src/app/lobby/[id]/FinalConfirm.tsx", "utf8");
+    expect(block).toContain('{einladenHref && <a href={einladenHref}');
+    expect(block).toContain(">Spieler einladen</a>");
+  });
+  it("eine Zählweise: überall „bereit von bereitSoll(in der Lobby, Mindestzahl)“", () => {
+    expect(bereitSoll(1, 5)).toBe(5);
+    expect(bereitSoll(8, 5)).toBe(8);
+    expect(seite.match(/bereitSoll\(/g)!.length).toBeGreaterThanOrEqual(5);
+    expect(seite).not.toMatch(/von \$\{mindest\} Spielern bereit|bereit \{t\.ready\}\/\{mindest\}/);
+  });
+  it("keine 12-px-Texte an den genannten Stellen; die Lobby zeigt die Frist", () => {
+    for (const [datei, text] of [["src/components/ShareLink.tsx", "{hint}</p>"], ["src/components/KickoffCountdown.tsx", "Anstoß in</p>"], ["src/components/KickoffCountdown.tsx", "{p.label}</p>"], ["src/app/lobby/[id]/uebersicht/page.tsx", "Notfall</h2>"]]) {
+      const zeile = readFileSync(datei, "utf8").split("\n").find((z) => z.includes(text))!;
+      expect(zeile, `${datei}: ${text}`).not.toContain("text-xs");
+    }
+    expect(seite).toContain('data-testid="lobby-frist"');
+    expect(seite).toContain("fristText(frist.frist, match.startsAt)");
   });
 });
