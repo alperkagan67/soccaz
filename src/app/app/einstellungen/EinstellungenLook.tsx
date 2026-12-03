@@ -65,16 +65,6 @@ export function EinstellungenUnterseite({ look, titel, testId, children }: { loo
   );
 }
 
-/** Abschnitt als Karte mit Titel; `aufklappbar` zeigt ihn zugeklappt mit Hinweis (zum Beispiel „Konto löschen“). */
-export function EinstellungenAbschnitt({ titel, testId, children, label }: { titel: string; testId?: string; children: ReactNode; label?: string }) {
-  return (
-    <section className="lk-karte lk-einst-abschnitt space-y-3" aria-label={label ?? titel} data-testid={testId}>
-      <h2 className="lk-abschnitt lk-einst-titel">{titel}</h2>
-      {children}
-    </section>
-  );
-}
-
 /** Profilbild-Zeile: Bild oder Anfangsbuchstabe, daneben die Bild-Aktion der Seite und der Link zum eigenen Profil. */
 export function ProfilKopf({ bild, aktion, profilHref }: { bild: ReactNode; aktion: ReactNode; profilHref: string }) {
   return (
