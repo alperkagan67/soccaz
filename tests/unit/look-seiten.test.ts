@@ -56,7 +56,7 @@ describe("Segment-Layouts", () => {
       expect(l, b).toContain("<LookHuelle>{children}</LookHuelle>");
       expect(l, b).toContain('from "@/components/look/LookHuelle"');
     }
-    for (const seite of ["src/app/teams/page.tsx", "src/app/spiele/page.tsx", "src/app/spiele/[id]/page.tsx", "src/app/spieler/page.tsx", "src/app/spieler/[id]/page.tsx"]) {
+    for (const seite of ["src/app/spiele/[id]/page.tsx", "src/app/spieler/[id]/page.tsx"] /* die Listen /teams, /spiele, /spieler tragen seit Paket L4c die Weiche (Pin in look-listen.test.ts) */) {
       expect(lesen(seite), seite).not.toMatch(/components\/look|data-look|look-schalter/);
     }
   });

@@ -609,6 +609,37 @@ test("Halle Kalender im Look (L6): Kopf mit Rückweg, Öffnungs- und Sperrzeiten
   }
 });
 
+test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Karten, Suche unverändert; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const listen: [string, string, string][] = [
+    ["/spieler", "Spieler", "spieler"],
+    ["/teams", "Teams", "teams"],
+    ["/spiele", "Livescore", "livescore"],
+  ];
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    for (const [pfad, titel, name] of listen) {
+      await page.goto(pfad);
+      await expect(page.getByTestId("listen-kopf")).toBeVisible({ timeout: 60_000 });
+      await imLook(page, `Liste ${name} ${breite}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText(titel);
+      if (name !== "livescore") await expect(page.getByRole("search")).toBeVisible(); // die bestehende Suche
+      const zeilen = page.locator("[data-liste] .lk-zeile");
+      expect(await zeilen.count(), `${name}: mindestens eine Zeile (Testdaten)`).toBeGreaterThan(0);
+      const niedrig = await zeilen.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 55.5).length);
+      expect(niedrig, `${name}: Zeilen mindestens 56 px (ganze Zeile tippbar)`).toBe(0);
+      const zuKlein = await page.locator("[data-liste]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
+      await kontrastMessen(page, `liste-${name}`, breite, gemessen);
+      await axeMelden(page, test.info(), `look-seiten-liste-${name}-${breite}`);
+      await bild(page, `liste-${name}-l4c`, breite);
+    }
+  }
+  kontrastAuswerten(gemessen, "Listen");
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");

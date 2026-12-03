@@ -94,6 +94,8 @@ describe("Einträge sind vollständig", () => {
       "/profitag": ["pro-events"],
       "/profitag/[id]": ["pro-events", "league-actions", "requests", "session"], // bewerbende Teams; session/requests nur für die Bewerbung der Team-Admins
       "/hallen": ["venues"],
+      "/teams": ["look-schalter"], // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (Einstellung look_start_enabled, kein Personenbezug); Paket L4c
+      "/spiele": ["look-schalter"], // wie /teams (Livescore); die Personen-Prüfungen darunter (users-Import, Personen-Felder) gelten unverändert
     };
     let gelesen = 0;
     for (const [route, e] of Object.entries(ROUTEN)) {

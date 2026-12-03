@@ -714,3 +714,13 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-testid="sperren"] > li { background: rgba(255, 255, 255, 0.03); border-color: var(--line); }
 .look [data-testid^="kalender-"] label, .look [data-testid^="kalender-"] .label { font-size: 0.9375rem; color: var(--ink); font-weight: 700; }
 .look [data-testid^="kalender-"] button[type="submit"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Paket L4c: Listen (Spieler, Teams, Livescore) im Look: Kopf, Suche als ruhige Zeile, Zeilen als Karten (ganze Zeile tippbar), Kleintexte >= 14 px, genau eine gefüllte Aktion (Suchen) */
+.look [data-liste] { max-width: 42rem; margin-inline: auto; }
+.look [data-liste] form[role="search"] .field { min-height: 2.75rem; font-size: 1rem; }
+.look [data-liste] .lk-zeile { min-height: 3.5rem; padding: 0.875rem 1rem; text-align: left; }
+.look [data-liste] .lk-zeile .text-sm, .look [data-liste] .lk-zeile .text-xs, .look [data-liste] .text-sm, .look [data-liste] .text-xs { font-size: 0.875rem; line-height: 1.45; }
+.look [data-liste] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-liste] .lk-zeile .rounded.bg-accent-soft { padding: 0.125rem 0.5rem; border: 1px solid var(--accent); background: transparent; color: var(--accent-text); font-weight: 700; }
+.look [data-liste] h2 { font-size: 1.125rem; font-weight: 800; }
+.look [data-liste] section > p.card { padding: 1rem; }
