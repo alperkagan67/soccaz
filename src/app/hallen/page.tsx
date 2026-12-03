@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { CITIES } from "@/lib/validation";
-import { listPublicVenues } from "@/server/venues";
+import { HALLEN_PRO_SEITE, hallenSeite, listPublicVenues } from "@/server/venues";
+import { Pager } from "@/components/Pager";
 import { lookAn } from "@/server/look-schalter";
 import { ListenTitel } from "@/components/look/ListenLook";
 
@@ -10,7 +11,9 @@ export const metadata: Metadata = { title: "Hallen" };
 export default async function VenuesPage({ searchParams }: PageProps<"/hallen">) {
   const sp = await searchParams;
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
-  const venues = await listPublicVenues(city);
+  const seite = hallenSeite(sp.page); // Backlog 442: seitenweise, serverseitig begrenzt
+  const zeilen = await listPublicVenues(city, seite);
+  const venues = zeilen.slice(0, HALLEN_PRO_SEITE);
   const imLook = await lookAn(); // Neuer Look (Hallenliste, Schalter look_start_enabled, Standard AUS): nur Titel und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
     <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
@@ -30,7 +33,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/hallen">)
         <button className="btn btn-primary">Anzeigen</button>
       </form>
       {venues.length === 0 ? (
-        <p className="text-muted">Noch keine Hallen eingetragen.</p>
+        <p className="text-muted">{seite > 1 ? "Auf dieser Seite gibt es keine Hallen." : "Noch keine Hallen eingetragen."}</p>
       ) : (
         <ul className="space-y-2">
           {venues.map((v) => (
@@ -50,6 +53,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/hallen">)
           ))}
         </ul>
       )}
+      <Pager path="/hallen" params={{ city }} page={seite} hasMore={zeilen.length > HALLEN_PRO_SEITE} knopfKlasse="!min-h-11" />
       <p className="text-sm text-muted">
         Die Liste startet mit Hallendaten von OpenStreetMap (© OpenStreetMap-Mitwirkende, ODbL). Ob eine Halle frei und buchbar ist und was sie kostet, ist nicht geprüft. Fehlt eine Halle? <a href="/kontakt" className="text-accent-fg underline">Schreib uns</a>.
       </p>
