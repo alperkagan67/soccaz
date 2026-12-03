@@ -724,3 +724,8 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-liste] .lk-zeile .rounded.bg-accent-soft { padding: 0.125rem 0.5rem; border: 1px solid var(--accent); background: transparent; color: var(--accent-text); font-weight: 700; }
 .look [data-liste] h2 { font-size: 1.125rem; font-weight: 800; }
 .look [data-liste] section > p.card { padding: 1rem; }
+
+/* Design-Prüfer A (Lobby): Kleintexte >= 14 px, „Spielstärke“-Zeile in 86 % Ink, Zeilenabstand */
+.look [data-lobbyseite] [data-testid="win-chance"] { font-size: 0.875rem; line-height: 1.5; color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-lobbyseite] p, .look [data-lobbyseite] li, .look [data-lobbyseite] label { line-height: 1.5; }
+.look [data-lobbyseite] [class*="text-["] { font-size: 0.875rem; }

@@ -494,6 +494,8 @@ test("Lobby im Look (L3): Kopf mit Titel, Status und Stand, genau eine Hauptakti
     await expect(gast.getByTestId("lobby-stand")).toBeVisible();
     expect(await gast.locator("[data-testid='lobby-stand'] .lk-btn-haupt").count(), "Gast: höchstens eine Hauptaktion in Dein Stand").toBeLessThanOrEqual(1);
     expect(await gast.locator("main .lk-btn-haupt:visible").count(), "genau eine Hauptaktion auf der Seite").toBeLessThanOrEqual(1);
+    const gastKlein = await gast.locator("[data-lobbyseite]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+    expect(gastKlein, "Lobby Gast: Kleintexte mindestens 14 px").toEqual([]);
     await kontrastMessen(gast, "lobby-gast", breite, gemessen);
     await bild(gast, "lobby-gast-l3", breite);
   }
@@ -506,6 +508,8 @@ test("Lobby im Look (L3): Kopf mit Titel, Status und Stand, genau eine Hauptakti
   expect(await page.locator("main .lk-btn-haupt:visible").count(), "Captain: höchstens eine Hauptaktion").toBeLessThanOrEqual(1);
   const klein = await page.locator("main summary, main button, main a.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
   expect(klein, "Lobby: Tippflächen mindestens 44 px").toEqual([]);
+  const capKlein = await page.locator("[data-lobbyseite]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+  expect(capKlein, "Lobby Captain: Kleintexte mindestens 14 px").toEqual([]);
   await kontrastMessen(page, "lobby-captain", 390, gemessen);
   await axeMelden(page, test.info(), "look-seiten-lobby-captain-l3");
   await bild(page, "lobby-captain-l3", 390);
