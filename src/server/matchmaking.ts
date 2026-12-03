@@ -181,7 +181,8 @@ export async function queueOverview(userId: string | null) {
   const waiting = await db
     .select({ city: matchmakingQueue.city, n: count() })
     .from(matchmakingQueue)
-    .where(and(eq(matchmakingQueue.status, "waiting"), sql`${matchmakingQueue.expiresAt} >= now()`))
+    .innerJoin(teams, eq(teams.id, matchmakingQueue.teamId))
+    .where(and(eq(matchmakingQueue.status, "waiting"), isNull(teams.archivedAt), sql`${matchmakingQueue.expiresAt} >= now()`))
     .groupBy(matchmakingQueue.city)
     .orderBy(asc(matchmakingQueue.city));
   const mine = userId

@@ -1,12 +1,12 @@
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { matchEvents, matchRequests, matches, teams, users } from "@/db/schema";
+import { matchEvents, matchRequests, matches, notifications, teams, users } from "@/db/schema";
 import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { deleteAccount } from "@/server/account";
 import { acceptChallenge, challengeTeam } from "@/server/challenges";
 import { createPost, listPosts, requestPlayer } from "@/server/freeplayers";
-import { acceptSearch, joinQueue, listOpenSearches } from "@/server/matchmaking";
+import { acceptSearch, joinQueue, listOpenSearches, queueOverview } from "@/server/matchmaking";
 import { getTeamProfile } from "@/server/profiles";
 import { acceptRequest, createRequest, getRequest, listOpenRequests } from "@/server/requests";
 import { addPlayer, cleanup, makeMatch, makeTeam, makeUser } from "./helpers";
@@ -55,6 +55,22 @@ describe("Mitspieler-Einträge", () => {
   });
 });
 
+describe("Anfragbar ist nur, wer in der Liste steht", () => {
+  it.each([
+    ["privat", { profilePublic: false }],
+    ["nicht eingerichtet", { onboardedAt: null }],
+  ] as const)("%s: nicht gelistet, Anfrage mit derselben neutralen Meldung, keine Mitteilung", async (_name, aenderung) => {
+    const [spieler, captain] = [await makeUser("sln"), await makeUser("slm")];
+    const team = await makeTeam(captain.id, "SL Nur Liste");
+    await createPost(spieler.id, { city: "Essen", day: tag(6, 12).toISOString().slice(0, 10) });
+    const eintrag = (await listPosts({ city: "Essen" })).find((p) => p.userId === spieler.id)!;
+    await db.update(users).set(aenderung).where(eq(users.id, spieler.id));
+    expect((await listPosts({ city: "Essen" })).some((p) => p.userId === spieler.id)).toBe(false);
+    await expect(requestPlayer(captain.id, eintrag.id, team.id)).rejects.toThrow("Dieser Eintrag ist nicht mehr offen.");
+    expect(await db.select().from(notifications).where(eq(notifications.userId, spieler.id))).toHaveLength(0);
+  });
+});
+
 describe("Torjäger der Teamseite", () => {
   it("gesperrte Konten zählen nicht mit", async () => {
     const { match, home, adminA, adminB } = await makeMatch();
@@ -82,7 +98,10 @@ describe("Offene Suchen eines archivierten Teams", () => {
   it("stehen gebliebene Einträge (Altbestand): nicht gelistet und nicht annehmbar", async () => {
     const x = await suchen("Altbestand", 9);
     const herausforderung = await challengeTeam(x.a.id, x.meins.id, x.anderes.id);
+    const wartend = async () => (await queueOverview(null)).waiting.find((w) => w.city === "Essen")?.n ?? 0;
+    const vorher = await wartend();
     await db.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, x.meins.id));
+    expect(await wartend()).toBe(vorher - 1);
     expect(await gelistet(x)).toEqual({ anfrage: false, suche: false, offen: false });
     await expect(acceptRequest(x.b.id, x.anfrage.id, x.anderes.id)).rejects.toThrow(/nicht mehr offen/);
     await expect(acceptSearch(x.b.id, x.eintrag.id, x.anderes.id)).rejects.toThrow(/nicht mehr offen/);
