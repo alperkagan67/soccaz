@@ -14,6 +14,10 @@
 // Befehle ueber Variablen oder Skriptdateien werden nicht erkannt. Beschreibt ein Text (echo, Commit-Nachricht) "sleep 60" an Befehlsstelle, wird blockiert:
 // die Zahl anders schreiben.
 
+// Zusaetzlich (zweite Pruefung unten): gh pr checks --watch, gh run watch, wait-on, tail -f/--follow, hc wait ohne --timeout bis 30 s und
+// until/while-Schleifen mit sleep (auch kurzem). "gh pr merge --auto" und "gh run view --exit-status" warten selbst nicht und bleiben erlaubt.
+// Nicht erkannt von der zweiten Pruefung: hc run (ohne --bg), hc events, Get-Content -Wait, for-Schleifen, Befehle ueber Variablen oder Skriptdateien.
+
 import { readFileSync } from "node:fs";
 
 const GRENZE = 30; // Sekunden
@@ -76,6 +80,209 @@ function pruefe(command) {
   return null;
 }
 
+// ----------------------------------------------------------------------------------------------------------------------------------------------------
+// Zweite, getrennte Pruefung: Befehle, die selbst warten oder folgen, und until/while-Schleifen mit sleep. Sie kann nur ZUSAETZLICH sperren;
+// die sleep-Pruefung oben bleibt davon unberuehrt. Nur hier zaehlen zitierte Texte, Kommentare, Heredoc-Ruempfe und Umleitungen nicht mit.
+// ----------------------------------------------------------------------------------------------------------------------------------------------------
+
+const STELLE = String.raw`(?:^|[;&|(){\n]|(?<![^\s;&|(){])!\s|\b(?:do|then|else|elif|if|while|until|exec|nohup|time|sudo|command|xargs)\s)\s*`;
+const VORSPANN = String.raw`(?:[A-Za-z_]\w*=[^\s;&|]*\s+)*(?:timeout\s+(?:-\S+\s+)*\d+[smhd]?\s+)?`; // Umgebungszuweisungen, "timeout N"
+const PFAD = String.raw`(?:(?:[A-Za-z]:)?(?:[\w.~-]*[\\/])+)?`; // /usr/bin/tail, ./node_modules/.bin/wait-on, C:\x\tail
+const GH_REPO = String.raw`(?:(?:-R|--repo)(?:\s+|=)[^\s;&|]+\s+)?`;
+// Zitierter Text hinter diesen Programmen wird ausgefuehrt, mit welchen Schaltern auch immer
+const FUEHRT_AUS = /(?:^|[\s;&|({])(?:(?:[A-Za-z]:)?(?:[\w.~-]*[\\/])*)(?:bash|sh|zsh|dash|powershell|pwsh|ssh|cmd|eval|iex|invoke-expression)(?:\.exe)?(?=\s)[^;&|\n]*$/i;
+
+const WARTEBEFEHLE = [
+  { name: "gh pr checks --watch", befehl: String.raw`gh(?:\.exe)?\s+${GH_REPO}pr\s+${GH_REPO}checks`, nur: (a) => /(^|\s)--watch(?![\w-])/.test(a) },
+  { name: "gh run watch", befehl: String.raw`gh(?:\.exe)?\s+${GH_REPO}run\s+${GH_REPO}watch` },
+  { name: "wait-on", befehl: String.raw`(?:npx\s+(?:(?:-y|--yes)\s+)?)?wait-on` },
+  { name: "tail -f", befehl: String.raw`tail(?:\.exe)?`, nur: (a) => /(^|\s)(--follow\b|-[A-Za-z0-9]*[fF])/.test(a) },
+  // hc wait wartet ohne --timeout 180 s; nur eine kurze Frist bis zur Grenze ist erlaubt
+  { name: "hc wait", befehl: String.raw`hc(?:\.exe)?\s+(?:--?[A-Za-z][\w-]*\s+)*wait`, nur: (a) => !(Number(/--timeout[=\s]+(\d+)(?!\S)/.exec(a)?.[1] ?? Infinity) <= GRENZE) && !/(^|\s)(--help|-h)(?!\S)/.test(a) },
+];
+
+/** Heredoc- und PowerShell-Here-String-Ruempfe entfernen, aber NUR wenn die Endzeile wirklich vorkommt. */
+function ohneRuempfe(text) {
+  const zeilen = text.split("\n");
+  const aus = [];
+  for (let i = 0; i < zeilen.length; i++) {
+    const z = zeilen[i];
+    aus.push(z);
+    const hier = /@(["'])\s*$/.exec(z);
+    if (hier) {
+      const ende = zeilen.findIndex((x, k) => k > i && x.startsWith(`${hier[1]}@`));
+      if (ende > 0) {
+        aus[aus.length - 1] = `${z.slice(0, hier.index)}_`;
+        aus.push(zeilen[ende].slice(2));
+        i = ende;
+        continue;
+      }
+    }
+    let ab = i;
+    for (const m of z.matchAll(/(?<!<)<<(-?)\s*(?:\\([\w.-]+)|'([^']+)'|"([^"]+)"|([A-Za-z_][\w.-]*))/g)) {
+      const davor = z.slice(0, m.index);
+      if ((davor.split('"').length - 1) % 2 || (davor.split("'").length - 1) % 2) continue; // "<<" in einem Zitat ist kein Heredoc
+      const wort = m[2] ?? m[3] ?? m[4] ?? m[5];
+      const ende = zeilen.findIndex((x, k) => k > ab && (m[1] === "-" ? x.trim() : x) === wort);
+      if (ende < 0) continue; // keine Endzeile: nichts wegwerfen
+      ab = ende;
+    }
+    i = ab;
+  }
+  return aus.join("\n");
+}
+
+/** Index der schliessenden Klammer zu "$(" (i = erstes Zeichen danach); -1 = offen. */
+function klammerEnde(t, i) {
+  let tiefe = 1;
+  for (let j = i; j < t.length; j++) {
+    const c = t[j];
+    if (c === "'" || c === '"') {
+      const k = t.indexOf(c, j + 1);
+      if (k > 0) j = k;
+    } else if (c === "(") tiefe++;
+    else if (c === ")" && --tiefe === 0) return j;
+  }
+  return -1;
+}
+
+/** Zitierte Texte werden zu Platzhaltern, Kommentare fallen weg; ausgefuehrte Teile ($(...), bash -c "...", iex '...') landen in `unter`. */
+function ohneZitate(text, unter) {
+  let aus = "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (c === "\\" && /["'\n$;&| \\]/.test(text[i + 1] ?? "")) {
+      aus += text[i + 1] === "\n" ? " " : "_"; // sonst bleibt der Rueckstrich stehen (PowerShell-Pfade)
+      i++;
+    } else if (c === "$" && text[i + 1] === "(") {
+      const ende = klammerEnde(text, i + 2);
+      if (ende < 0) {
+        aus += c;
+        continue;
+      }
+      if (text[i + 2] !== "(") unter.push(text.slice(i + 2, ende)); // $((...)) ist Rechnen
+      aus += "$x";
+      i = ende;
+    } else if (c === "'" || c === '"') {
+      let j = i + 1;
+      while (j < text.length && text[j] !== c) j += c === '"' && text[j] === "\\" ? 2 : 1;
+      if (j >= text.length) {
+        aus += " "; // ohne Gegenstueck: kein Zitat
+        continue;
+      }
+      const inhalt = text.slice(i + 1, j);
+      if (FUEHRT_AUS.test(aus)) unter.push(c === '"' ? inhalt.replace(/\\(["\\$])/g, "$1") : inhalt);
+      else if (c === '"') {
+        for (let k = inhalt.indexOf("$("); k >= 0; k = inhalt.indexOf("$(", k + 2)) {
+          const ende = klammerEnde(inhalt, k + 2);
+          if (ende > 0 && inhalt[k + 2] !== "(") unter.push(inhalt.slice(k + 2, ende)); // laeuft auch innerhalb von "..."
+        }
+      }
+      aus += /^[\w$.\-{}]*$/.test(inhalt) ? inhalt : "_";
+      i = j;
+    } else if (c === "#" && (i === 0 || /[\s;&|(]/.test(text[i - 1]))) {
+      const nl = text.indexOf("\n", i);
+      i = nl < 0 ? text.length : nl - 1;
+    } else aus += c;
+  }
+  return aus;
+}
+
+/** Umleitungen entfernen, damit "&" danach nur noch "im Hintergrund" oder "&&" bedeutet. */
+const ohneUmleitungen = (t) =>
+  t
+    .replace(/\d*>&\d+-?/g, " ")
+    .replace(/&>>?\s*[^\s;&|()]+/g, " ")
+    .replace(/\d*>>?\|?\s*[^\s;&|()<>]+/g, " ")
+    .replace(/\d*<(?![<(])\s*[^\s;&|()<>]+/g, " ");
+
+/** Gruppen, die als Ganzes in den Hintergrund gehen, ausblenden: "( ... ) &" und "{ ...; } &". */
+function ohneHintergrundGruppen(text) {
+  let t = text;
+  for (let i = 0; i < t.length; i++) {
+    const zu = t[i];
+    if ((zu !== ")" && zu !== "}") || !/^\s*&(?!&)/.test(t.slice(i + 1))) continue;
+    const auf = zu === ")" ? "(" : "{";
+    let tiefe = 0;
+    for (let j = i; j >= 0; j--) {
+      if (t[j] === zu) tiefe++;
+      else if (t[j] === auf && --tiefe === 0) {
+        t = t.slice(0, j) + " ".repeat(i - j + 1) + t.slice(i + 1);
+        break;
+      }
+    }
+  }
+  return t;
+}
+
+/** Alle zu pruefenden Texte: der Befehl selbst und, geschachtelt, seine ausgefuehrten Teile. */
+function skripte(command) {
+  const aus = [];
+  const offen = [command.replace(/\r/g, "")];
+  while (offen.length && aus.length < 50) {
+    const unter = [];
+    aus.push(ohneHintergrundGruppen(ohneUmleitungen(ohneZitate(ohneRuempfe(offen.shift()), unter))));
+    offen.push(...unter);
+  }
+  return aus;
+}
+
+/** Aufrufe eines Befehls an Befehlsstelle, die NICHT per "&" in den Hintergrund gehen; liefert die Argumente. */
+function* aufrufe(text, befehl) {
+  const re = new RegExp(`${STELLE}${VORSPANN}${PFAD}${befehl}(?![\\w./\\\\-])([^;&|)\\n]*)(?=([;&|)\\n]?)(.?))`, "g");
+  for (const m of text.matchAll(re)) {
+    if (m[2] === "&" && m[3] !== "&") continue;
+    yield m[1] ?? "";
+  }
+}
+
+/** Inhalt der geschweiften Klammer ab Index auf (mit inneren Klammern); liefert [Inhalt, Index danach]. */
+function block(text, auf) {
+  let tiefe = 0;
+  for (let j = auf; j < text.length; j++) {
+    if (text[j] === "{") tiefe++;
+    else if (text[j] === "}" && --tiefe === 0) return [text.slice(auf + 1, j), j + 1];
+  }
+  return [text.slice(auf + 1), text.length];
+}
+
+/** until/while mit einem sleep darin (Bash und PowerShell). Zaehlschleifen (for) allein bleiben erlaubt. */
+function warteschleife(text) {
+  const schlaf = new RegExp(`${STELLE}${PFAD}(?:sleep|start-sleep)(?![\\w./-])`, "i");
+  const start = /(?:^|[;&|(){\n]|(?<![^\s;&|(){])!\s|\b(?:do|then|else|time|nohup)\s)\s*(?:until|while)\b(?!\s*\()/g;
+  for (const m of text.matchAll(start)) {
+    const ab = m.index + m[0].length;
+    const marken = /(?:^|[;&|(){\n]|\b(?:do|then|else)\s)\s*(do|done)(?![\w-])/g;
+    marken.lastIndex = ab;
+    let tiefe = 0;
+    let ende = null;
+    for (let k = marken.exec(text); k; k = marken.exec(text)) {
+      if (k[1] === "do") tiefe++;
+      else if (--tiefe <= 0) {
+        ende = k.index + k[0].length;
+        break;
+      }
+    }
+    if (ende === null || /^\s*&(?!&)/.test(text.slice(ende))) continue; // "done &": Hintergrund
+    if (schlaf.test(text.slice(ab, ende))) return true;
+  }
+  // PowerShell: while (...) { ... } und do { ... } while|until, auch mit inneren Klammern
+  for (const m of text.matchAll(/(?:^|[;{}\n|])\s*(?:while\s*\([^\n{]*\)|do)\s*\{/gi)) {
+    const [inhalt, danach] = block(text, m.index + m[0].length - 1);
+    if (/do\s*\{$/i.test(m[0]) && !/^\s*(?:while|until)\b/i.test(text.slice(danach))) continue;
+    if (/(?:^|[;{}\n|])\s*(?:start-sleep|sleep)\b/i.test(inhalt)) return true;
+  }
+  return false;
+}
+
+function pruefeWarten(command) {
+  for (const text of skripte(command)) {
+    for (const w of WARTEBEFEHLE) for (const args of aufrufe(text, w.befehl)) if (!w.nur || w.nur(args)) return `${w.name} wartet im Vordergrund. ${HINWEIS}`;
+    if (warteschleife(text)) return `Warteschleife (until/while mit sleep) im Vordergrund. ${HINWEIS}`;
+  }
+  return null;
+}
+
 function main() {
   let input;
   try {
@@ -86,11 +293,14 @@ function main() {
   const command = input?.tool_input?.command;
   if (typeof command !== "string" || !command) return 0;
   if (input?.tool_input?.run_in_background === true) return 0;
-  let grund;
-  try {
-    grund = pruefe(command);
-  } catch {
-    return 0;
+  let grund = null;
+  for (const art of [pruefe, pruefeWarten]) {
+    // getrennt abgesichert: ein Fehler in der einen Pruefung schaltet die andere nicht ab
+    try {
+      grund ??= art(command);
+    } catch {
+      /* ein Warte-Hook darf nie die Arbeit sperren */
+    }
   }
   if (!grund) return 0;
   process.stderr.write(`sleep: BLOCKIERT - ${grund}\n`); // ohne den Befehl: er kann Zugangsdaten enthalten

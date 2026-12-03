@@ -6,6 +6,7 @@ import { matchParticipants, matches, teamMembers, teams, users } from "@/db/sche
 import { venues } from "@/db/schema-finance";
 import { gameInvites } from "@/db/schema-matchmaking";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { kennung } from "@/lib/kennung";
 import { DEFAULT_PRIVATE_PLAYERS, MAX_PRIVATE_PLAYERS, MIN_PRIVATE_PLAYERS, mindestJeTeam } from "@/lib/lobby-rules";
 import { parseEuro } from "@/lib/money";
 import { turnierOnlyOn } from "@/lib/turnier-only";
@@ -288,10 +289,11 @@ export async function istAltPrivatspiel(exec: Pick<typeof db, "select">, match: 
  * (mindestJeTeam); setzt dann awayTeamId auf das echte Team (UPDATE), löscht das Platzhalter-Team und verbraucht alle Links des Spiels. Das Spiel ist zuerst gesperrt, die
  * Teamzeile nur ohne Warten (Spiel vor Team, siehe teamZeileSperrenOhneWarten). Geld, Miete und Hallen-Anfrage bleiben unberührt (sie hängen am Spiel, nicht am Gegner).
  */
-export async function acceptPrivateInvite(userId: string, token: string, teamId: string): Promise<{ matchId: string }> {
+export async function acceptPrivateInvite(userId: string, token: string, eingabeTeamId: string): Promise<{ matchId: string }> {
   if (turnierOnlyOn()) await (await import("./turnier-only")).assertBereichOffen();
   const ungueltig = () => new DomainError(translate(DEFAULT_LOCALE, "team.privat.linkUngueltig"));
-  if (!isUuid(teamId)) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.teamWaehlen"));
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!teamId) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.teamWaehlen"));
   const { teamZeileSperrenOhneWarten, teamMitgliederZahl } = await import("./team-pflicht");
   return db.transaction(async (tx) => {
     const [inv] = await tx.select().from(gameInvites).where(eq(gameInvites.token, token));

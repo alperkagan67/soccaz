@@ -7,6 +7,7 @@ import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
+import { kennung } from "@/lib/kennung";
 
 export const CHALLENGE_REPLY_HOURS = 48;
 const MAX_OPEN_CHALLENGES_PER_TEAM = 5;
@@ -15,7 +16,10 @@ const MAX_OPEN_CHALLENGES_PER_TEAM = 5;
  * Ein Klick: Das eigene Team fordert ein anderes direkt heraus. Es entsteht sofort eine öffentliche Lobby (Team A gegen Team B),
  * in der beide Kader mit Ampel zu sehen sind. Das herausgeforderte Team muss annehmen; danach beginnt das Hallen-Veto.
  */
-export async function challengeTeam(userId: string, myTeamId: string, targetTeamId: string): Promise<string> {
+export async function challengeTeam(userId: string, eingabeMyTeamId: string, eingabeTargetTeamId: string): Promise<string> {
+  const myTeamId = kennung(eingabeMyTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const targetTeamId = kennung(eingabeTargetTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!myTeamId || !targetTeamId) throw new DomainError("Team nicht gefunden.");
   if (myTeamId === targetTeamId) throw new DomainError("Du kannst dein eigenes Team nicht herausfordern.");
   return db.transaction(async (tx) => {
     const [role] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, myTeamId), eq(teamMembers.userId, userId)));
@@ -75,6 +79,9 @@ export async function acceptChallenge(userId: string, matchId: string) {
     const m = await lockPending(tx, matchId);
     const [admin] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.awayTeamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
     if (!admin) throw new DomainError("Nur Captains des herausgeforderten Teams können annehmen.");
+    // Ablehnen bleibt möglich (declineChallenge), nur das Annehmen nicht
+    const beteiligt = await tx.select({ archivedAt: teams.archivedAt }).from(teams).where(inArray(teams.id, [m.homeTeamId, m.awayTeamId]));
+    if (beteiligt.some((t) => t.archivedAt)) throw new DomainError("Diese Herausforderung ist nicht mehr offen.");
     await tx.update(matches).set({ challengeStatus: "accepted", schedulingDeadline: new Date(Date.now() + 48 * 3_600_000) }).where(eq(matches.id, matchId));
     await audit(userId, "challenge.accept", "match", matchId, {}, tx);
     await notifyUsers(

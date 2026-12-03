@@ -9,6 +9,7 @@ import { audit } from "./audit";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { priceFor } from "./pricing";
 import { DomainError } from "./teams";
+import { kennung } from "@/lib/kennung";
 
 export type ProEventInput = { title: string; description?: string; proTeamId: string; city: string; startsAt: Date; slots: number; slotMinutes: 60 | 90; applyUntil: Date };
 
@@ -60,7 +61,9 @@ export async function getProEvent(id: string) {
   return { event: { ...event, applyOpen: event.status === "open" && event.applyUntil.getTime() > Date.now() }, applicants };
 }
 
-export async function applyToProEvent(userId: string, eventId: string, teamId: string) {
+export async function applyToProEvent(userId: string, eventId: string, eingabeTeamId: string) {
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!teamId) throw new DomainError("Team nicht gefunden.");
   await db.transaction(async (tx) => {
     const [event] = await tx.select().from(proEvents).where(eq(proEvents.id, eventId)).for("update");
     if (!event) throw new DomainError("Profi-Tag nicht gefunden.");

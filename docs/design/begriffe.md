@@ -50,6 +50,16 @@ Zweck: Jedes sichtbare Wort hat eine Bedeutung, und jede Bedeutung hat ein Wort 
 | **Elo** | Die Zahl der Spielstärke eines Spielers oder Teams, die sich aus Ergebnissen ergibt (`src/lib/elo.ts`). Im Text steht „Spielstärke“; die Zahl trägt die Beschriftung „Elo“ („Spielstärke (Elo 1180)“) und wird einmal erklärt. Die Selbsteinschätzung 1 bis 5 heißt „Spielniveau“ (entschieden, t9, Nr. 9), beide Wörter werden nie gemischt. | „Stärke“ allein, „Rating“, „Siegchance“ ohne Erklärung | `src/app/hilfe/page.tsx:56,99,100,101`, `src/app/lobby/[id]/page.tsx:336,369`, `src/app/spieler/[id]/page.tsx:147,155`, `src/app/teams/[slug]/page.tsx:113,136`, `src/app/teams/page.tsx:69`, `src/app/suche/[id]/page.tsx:80`, `src/components/LobbyBoard.tsx:142` | entschieden (t9, 2026-11-11) (Funde Y1-GM-12, Y2-G-08, Y1-XM-41) |
 | **Rang** | Die Platzierung in der Rangliste (nur mit mindestens 5 gespielten Spielen). „Rangliste“ ist die Seite `/rangliste`. | „Platz“ (für Ranglisten-Position), „Ranking“ | `src/app/rangliste/page.tsx:9,21,102`, `src/app/spieler/[id]/page.tsx:147` („Rang ab 5 Spielen“), `src/app/teams/[slug]/page.tsx:113`, `src/lib/i18n.ts:15` (`nav.ranking`), `src/app/app/page.tsx:64` | Entwurf |
 
+### 2.2a Spiel ausschreiben und Spiel suchen (Entscheid Orchestrator 2026-12-03, Backlog 451)
+
+| Begriff | Bedeutung (eine) | Verbotene Synonyme | Fundstellen | Status |
+|---|---|---|---|---|
+| **Spiel ausschreiben** | Der Captain legt ein Gesuch nach einem Gegner an (Assistent `/app/suche/neu`); es steht danach unter „Offene Spiele“ oder, wenn privat, nur über einen Link. | „Spiel anbieten“, „Spielsuche erstellen“, „Spiel suchen“ (für das Anlegen) | siehe `begriffe-spiel-ausschreiben.md` Abschnitt 3 (95 Zeilen) | entschieden (Orchestrator, 2026-12-03); Bau offen (451) |
+| **Spiel suchen** | Nur die Liste: ansehen und annehmen („Offene Spiele“, Mitte der unteren Leiste mit Ziel `/suche`). | „Spiel suchen“ für das Anlegen | ebenda | entschieden (Orchestrator, 2026-12-03); Bau offen (451) |
+| **Ausschreibung** | Das angelegte Gesuch (`match_requests`, `/suche/[id]`); ersetzt „Spielsuche“ als Objektwort, **Vorschlag**, offen bis zur Bestätigung (Abschnitt 4 des Papiers). | „Spielsuche“ (Objekt), „Gegnersuche“ | ebenda | Entwurf |
+
+Das Papier `docs/design/begriffe-spiel-ausschreiben.md` enthält die Fundstellen (Datei:Zeile) in Quelltext, Hilfe und Englisch, die Tests mit Wortlaut-Pins und die offenen Punkte. Die älteren Zeilen zu „Spielsuche“ und „Lobby ↔ Spiel ↔ Suche“ (Abschnitt 2.2 und 3) gelten bis zum Bau.
+
 ### 2.3 Altmodell (kein gültiger Begriff)
 
 Diese Wörter gehören dem Guthaben-Modell. Sie werden nicht als gültig geführt (Vertrag 012, Entfernen in M6a: Oberfläche und Texte, M6b: Code, Schema, Tests; Vertrag 013 AC-14: vor dem Start von M3 kein Guthaben für Spieler sichtbar).
