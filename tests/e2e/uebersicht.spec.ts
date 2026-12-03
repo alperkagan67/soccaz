@@ -114,3 +114,16 @@ test("Bezahlung pausiert (Zahlungen AN, Kartenzahlung AUS, Spiel mit Preis): „
     await setPlatformSetting("payments_enabled", false);
   }
 });
+
+test("Zu wenige Spieler in der Lobby: eigener Grund mit „Spieler einladen“, und die Lobby nennt die Frist", async ({ browser }) => {
+  const { a } = await setupLobby(browser, "uew"); // je Team nur der Captain
+  await a.reload();
+  const feld = a.getByTestId("final-confirm");
+  await expect(feld.getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled({ timeout: 60_000 });
+  await expect(feld).toContainText(/Noch nicht möglich\. Erst 1 von 4 Spielern in der Lobby/);
+  await expect(feld.getByTestId("final-team").first()).toContainText("0 von 4 bereit"); // eine Zählweise: nie „0 von 0“ oder „1 von 1“ neben der Sperre
+  await expect(a.getByTestId("lobby-frist")).toContainText("Frist: Bis ");
+  await clickReady(feld.getByTestId("final-confirm-einladen"));
+  await expect(a.locator("#spieler-einladen")).toBeInViewport();
+  expect(await a.locator("#spieler-einladen").count()).toBe(1);
+});
