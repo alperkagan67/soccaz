@@ -806,6 +806,8 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-lobbyseite] button.btn-primary, .look [data-lobbyseite] a.btn-primary { min-height: 2.75rem; }
 /* Rahmen: der Mittelknopf der unteren Navigation ist auf Seiten mit eigener Hauptaktion (oder mit „Anmelden“ im Kopf) ein Umriss, nie die zweite gefüllte Fläche */
 body:has([data-look] [data-lobbyseite] .lk-btn-haupt) nav a.bg-accent,
+body:has([data-look] [data-lobbyseite] .btn-primary) nav a.bg-accent,
+body:has([data-look] [data-lobbyseite] button.bg-accent) nav a.bg-accent,
 body:has([data-look] [data-einstellungen]) nav a.bg-accent,
 body:has([data-look] [data-spielseite] .btn-primary) nav a.bg-accent,
 body:has([data-look] [data-testid^="kalender-"]) nav a.bg-accent,

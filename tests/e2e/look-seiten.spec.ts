@@ -191,10 +191,6 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       }
       await bild(page, name, breite);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
-      if (name === "lobby-offen" || name === "lobby-uebersicht") {
-        const gefuellt = await gefuellteFlaechen(page);
-        expect(gefuellt, `${name}: höchstens eine gefüllte Primärfläche (inkl. Kopf und Navigation): ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
-      }
       await kontrastMessen(page, `${name}`, breite, gemessen);
     }
     kontrastAuswerten(gemessen, `Gast ${breite} px`);
@@ -804,6 +800,10 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
       expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
       await kontrastMessen(page, `${name}`, breite, gemessen);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      if (name !== "mitteilungen") {
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `${name} ${breite}: höchstens eine gefüllte Primärfläche (inkl. Kopf und Navigation): ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+      }
       await bild(page, `${name}-l8`, breite);
     }
   }
