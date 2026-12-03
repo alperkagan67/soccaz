@@ -2,7 +2,7 @@
 
 Stand 2026-12-03, nach Paket A bis C und L8. Ordnet die offenen Punkte; die Reihenfolge der Seiten steht in `docs/design/look-inventur.md`, die Einschalte-Bedingungen in `docs/design/look-einschalten.md`. Quellen: Rückmeldungen der Design-Prüfer-Läufe (so, wie sie der Task Manager weitergegeben hat: Gesamt 80,5; Lobby 80, Baum 81, Team gründen 81, Einstellungen 80, „knapp“), eigene Messungen in `tests/e2e/look-seiten.spec.ts` und Sichtung der Bilder. Der Rohbericht der Prüfer liegt mir nicht vor: fehlende Details bitte beim Task Manager ergänzen.
 
-## 1. Nächste Seiten: Liga und Profi-Tag (Konzept L10, Stufe 3 der Inventur)
+## 1. Nächste Seiten: Liga und Profi-Tag (Konzept L10, Stufe 3 der Inventur): ERLEDIGT mit Paket C (#633)
 - Seiten: `/ligen/[id]` (95 Zeilen: Tabelle, Beitrittsschaltfläche für Team-Admins), `/profitag` (42), `/profitag/[id]` (77, `ApplyForm.tsx`: Bewerbung eines Teams). Beide haben die Hülle (5a-2), sonst Altaufbau.
 - Muster wie L4c/L7b (kein neuer Aufbau): je EINE Weiche `lookAn()`, bedingtes Attribut am Seitenrahmen (`data-liste`), Kopf-Tausch (`ListenKopf`), Tabelle und Formular unverändert; CSS-Block, Wächter `look-liga.test.ts`, e2e-Block, Doku.
 - Dateiliste: geändert `src/app/ligen/[id]/page.tsx`, `src/app/profitag/page.tsx`, `src/app/profitag/[id]/page.tsx`, `look.css`, `look-seiten.spec.ts`; neu `tests/unit/look-liga.test.ts`, `docs/design/look-liga.md`; ggf. `gast-sicht-routen.test` (ERLAUBT `look-schalter` für statisch geführte Routen `/ligen/[id]`, `/profitag`: nur dieser Import, Personen-Prüfungen unverändert). Nicht angefasst: `ApplyForm.tsx`, `src/server/*`.
@@ -34,3 +34,14 @@ Offen:
 9. **Lint-Altlasten** (nicht Look): Warnungen `soccaz/min-font-size` (`text-[11px]` in einer Datei außerhalb der Look-Pakete) und `assignedCount` ungenutzt in `lobby/[id]/page.tsx`.
 10. **Leistungsmessung** im Meldemodus (Look-Seiten auf dem CI-Runner) auswerten, bevor eingeschaltet wird.
 11. **Assistenten** `/app/suche/neu`, `/app/privatspiel/neu` (w4-Gebiet, S1/422): Look danach in Abstimmung mit w4.
+
+## 4. Politur 4 (klein, später; Stand 2026-12-03 nach Politur 1 bis 3)
+Erledigt in Politur 1 bis 3 (#638): je Bildschirm eine gefüllte Fläche, Fußzeile, Lobby-Übersicht, Kleintexte, Schrittanzeiger Halle, Radios, Tabellenkopf. Entscheid: volle und kompakte Fußzeile bleiben bewusst zwei Varianten.
+Offen (nach Nutzen):
+1. **Spiel-Detail 390 px:** Beschriftungen und Felder bündig (Gelb/Rot sind seit Politur 3 gemessen >= 44 px).
+2. **Bild-Setup:** lesbare Demo-Namen auch in den übrigen Seeds (zum Beispiel „LKSEI-Gast“, „Look-Liga ge“, „Spieler lkgastprofil“), damit Prüfer keine Testnamen sehen.
+3. **Einstellungen:** Text der Sichtbarkeits-Haken sitzt auf der Trennlinie (Abstand); Gruppierung der 11 Haken (Markup `PrefsForm`, w3).
+4. **Konto löschen:** „Deine Teams“ in drei zerrissenen Zeilen (T7-Markup, w3).
+5. **Spiel-Detail:** Live-Stream-Karte leer (Markup `StreamForm`): Zustand erklären oder bei leer einklappen.
+6. **Lobby:** Phase „Lobby“ mit vergangenem Termin zeigt im Kopf „Wartet auf Spieler“, in „Dein Stand“ „Spiel ist vorbei“ (zwei Quellen; Backlog für w2/w4).
+7. **Seiten:** `/hallen`, `/hallen/[id]` (Look, Scope-Änderung im Wächter), `/kontakt`, `/unter-16`, `/offline` (Look klein), Hilfe-Feinschliff.

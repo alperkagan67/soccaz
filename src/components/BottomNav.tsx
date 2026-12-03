@@ -50,7 +50,7 @@ export function aktiverEintrag(pathname: string, nurTurnier = false): Label | nu
 }
 
 /** Untere Navigationsleiste für das Handy (ab sm ausgeblendet, dort gibt es die Kopfleiste). */
-export function BottomNav({ signedIn, labels, nurTurnier = false }: { signedIn: boolean; labels: NavLabels; nurTurnier?: boolean }) {
+export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/suche" }: { signedIn: boolean; labels: NavLabels; nurTurnier?: boolean; findHref?: string }) {
   const pathname = usePathname();
   const aktiv = aktiverEintrag(pathname, nurTurnier);
   const entry = (item: Item) => {
@@ -91,7 +91,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false }: { signedIn: 
         {LEFT.map(entry)}
         <li className="flex justify-center">
           <Link
-            href="/suche"
+            href={findHref}
             aria-current={searchActive ? "page" : undefined}
             className="-mt-4 flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-bg bg-accent px-2 text-center text-xs font-bold leading-tight text-accent-ink"
           >

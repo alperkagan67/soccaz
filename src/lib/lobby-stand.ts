@@ -50,7 +50,11 @@ export type LobbyStand = { zeile: string; aktion: LobbyAktion };
 
 export function lobbyStand(s: LobbyStandInput): LobbyStand {
   if (s.status === "cancelled") return { zeile: "Das Spiel findet nicht statt.", aktion: null };
-  if (!s.active) return { zeile: "Dieses Spiel ist vorbei. Das Ergebnis steht auf der Spielseite.", aktion: "spielseite" };
+  if (!s.active) {
+    // Backlog 430: ein Ergebnis gibt es nur bei played/disputed; ein Spiel mit vergangenem Termin und Status lobby/confirmed hat (noch) keins
+    if (s.status === "lobby" || s.status === "confirmed") return { zeile: "Der Termin ist vorbei. Ein Ergebnis liegt noch nicht vor.", aktion: "spielseite" };
+    return { zeile: "Dieses Spiel ist vorbei. Das Ergebnis steht auf der Spielseite.", aktion: "spielseite" };
+  }
   if (!s.signedIn) return { zeile: "Du bist nicht angemeldet. Melde dich an, um beizutreten oder dein Team herauszufordern.", aktion: "anmelden" };
   if (s.challengePending) {
     return s.challengeRole === "target"

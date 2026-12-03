@@ -11,6 +11,12 @@ export function sucheEinstieg(assistentAn: boolean, angemeldet: boolean = true):
   return { href: angemeldet ? SUCHE_ASSISTENT_PFAD : `/anmelden?next=${encodeURIComponent(SUCHE_ASSISTENT_PFAD)}`, label: "Spiel suchen" };
 }
 
+/**
+ * Ziel des Mittelknopfs „Spiel suchen“ der unteren Leiste (Erstnutzer B4, Entscheid Task Manager): Schalter AUS wie bisher die Liste `/suche`; AN der Assistent (Gäste über die Anmeldung).
+ * Die Liste bleibt als „Offene Spiele“ erreichbar (Kopfleiste, Seite `/suche`).
+ */
+export const findGameHref = (assistentAn: boolean, angemeldet: boolean): string => (assistentAn ? sucheEinstieg(true, angemeldet).href : "/suche");
+
 /** Pfad ohne Abfrage, für die Bereichssperre (TURNIER_ONLY prüft den Pfad, nicht den Anmeldeumweg). */
 export const einstiegPfad = (e: SucheEinstieg): string => (e.href.startsWith("/anmelden") ? SUCHE_ASSISTENT_PFAD : e.href);
 

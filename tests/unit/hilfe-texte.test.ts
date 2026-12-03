@@ -10,7 +10,7 @@ const alleFragen = (h: HilfeTexte): Frage[] => h.gruppen.flatMap((g) => g.fragen
 const varianten = (v: Variante): string[] => (typeof v === "string" ? [v] : [v.an, v.aus]);
 const texteVon = (f: Frage): string[] => [f.q, ...(f.absaetze ?? []).flatMap((a: Absatz) => varianten(a.text)), ...(f.liste ?? [])];
 const platzhalter = (s: string): string[] => [...s.matchAll(/\{([A-Za-z0-9]+)\}/g)].map((m) => m[1]).sort();
-const BEKANNT = new Set(["p60", "p90", "anteil12", "hinweis", "gast"]);
+const BEKANNT = new Set(["p60", "p90", "anteil12", "hinweis", "gast", "anmeldeweg"]);
 
 describe("Hilfe-Texte: Parität zwischen Deutsch und Englisch", () => {
   it("gleiche Gruppen und Fragen in gleicher Reihenfolge, gleiche Bereiche und Modi", () => {
@@ -98,5 +98,28 @@ describe("Hilfe-Texte: Sicherheit und Vollständigkeit", () => {
     const quelle = readFileSync("src/lib/hilfe-texte.ts", "utf8");
     expect(quelle).not.toMatch(/Team-Admin/);
     expect(quelle).toContain('import type { HilfeBereich } from "./hilfe-sichtbar";');
+  });
+});
+
+// Backlog 428: „Wie fange ich an?“ nennt die Anmeldewege je Schalter der Apple-Anmeldung (wie die Datenschutzerklärung), in beiden Sprachen.
+describe("Anmeldewege in 'Wie fange ich an?' (Apple-Schalter)", () => {
+  const anfang = (h: HilfeTexte) => alleFragen(h).find((f) => f.id === "anfangen")!;
+  it("beide Sprachen: erster Schritt nutzt {anmeldeweg}, kein fest eingetragener Google-Weg", () => {
+    for (const [name, h] of sprachen) {
+      expect(anfang(h).liste![0], name).toContain("{anmeldeweg}");
+      expect(anfang(h).liste![0], name).not.toMatch(/Google/);
+    }
+  });
+  it("ohne Apple nur Google, mit Apple Google und Apple (de und en)", () => {
+    expect(fuelle(anfang(HILFE_DE).liste![0], { anmeldeweg: HILFE_DE.anmeldeweg.ohneApple })).toBe("Mit Google anmelden (kein Passwort).");
+    expect(fuelle(anfang(HILFE_DE).liste![0], { anmeldeweg: HILFE_DE.anmeldeweg.mitApple })).toBe("Mit Google oder Apple anmelden (kein Passwort).");
+    expect(fuelle(anfang(HILFE_EN).liste![0], { anmeldeweg: HILFE_EN.anmeldeweg.ohneApple })).toBe("Sign in with Google (no password).");
+    expect(fuelle(anfang(HILFE_EN).liste![0], { anmeldeweg: HILFE_EN.anmeldeweg.mitApple })).toBe("Sign in with Google or Apple (no password).");
+  });
+  it("Wächter: die Seite wählt den Weg über appleLoginAktiv (dieselbe Quelle wie die Datenschutzerklärung)", () => {
+    const seite = readFileSync("src/app/hilfe/page.tsx", "utf8");
+    expect(seite).toContain('import { appleLoginAktiv } from "@/lib/legal";');
+    expect(seite).toContain("anmeldeweg: appleLoginAktiv() ? h.anmeldeweg.mitApple : h.anmeldeweg.ohneApple");
+    expect(readFileSync("src/app/datenschutz/page.tsx", "utf8")).toContain("appleLoginAktiv()");
   });
 });
