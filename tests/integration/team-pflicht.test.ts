@@ -50,7 +50,7 @@ describe("Turnier-Anmeldung: Mitglieder-Mindestzahl", () => {
       const t = await offenesTurnier();
       const cap = await makeUser("pfc");
       const { team } = await makeVollesTeam(cap.id, "Klein", mitglieder);
-      await expect(registerTeam(cap.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(new RegExp(`erst ${mitglieder} von 4 Mitgliedern.*Einladungslink`));
+      await expect(registerTeam(cap.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(new RegExp(`erst ${mitglieder} von 4 Spielern.*Einladungslink`));
       expect(await db.select().from(tournamentTeams).where(eq(tournamentTeams.tournamentId, t.id))).toHaveLength(0);
       expect(await db.select().from(tournamentPlayers).where(eq(tournamentPlayers.tournamentId, t.id))).toHaveLength(0);
     });
@@ -144,7 +144,7 @@ describe("Wettlauf: Mitglied verlässt das Team während der Anmeldung (Teamzeil
       freigeben(); // immer freigeben, sonst hängen Löschung und Anmeldung bei einem Fehlschlag
     }
     await entfernen;
-    expect(await anmeldung).toMatch(/erst 3 von 4 Mitgliedern/);
+    expect(await anmeldung).toMatch(/erst 3 von 4 Spielern/);
     expect(await db.select().from(tournamentTeams).where(eq(tournamentTeams.tournamentId, t.id))).toHaveLength(0);
   });
 
