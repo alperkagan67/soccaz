@@ -42,8 +42,8 @@ Gemeinsam: Look AN (Schalter `look_start_enabled`), Fenster **390 × 844** und *
 |---|---|---|---|---|---|---|
 | 1 | Gast, Spieler (neu) | A1, A2, A5, E2, E4, Gast-Sicht | nur Turniere | keiner | 2 (390, 1280) | 1 Slot, ca. 1 Stunde |
 | 2 | Captain | A3, A4, D2 (a bis c), D3, D4, E3 | nur Turniere | `seed-turnier-anmeldung`, `seed-turnier-ergebnis` (Zeiten stimmig, siehe Lauf B) | 2 | 1 Slot, ca. 1,5 Stunden |
-| 3 | Veranstalter | D1, D1b, D1c | nur Turniere | `seed-veranstalter` | 2 | 1 Slot, ca. 1 Stunde |
-| 4 | Captain (voll) | B2, C2, C4 (B1 gilt nach B4 Lauf 2) | voll, Zahlungen AUS | `seed-suche-offen`, `seed-lobby` | 2 | 1 Slot, ca. 1,5 Stunden |
+| 3 | Veranstalter | D1, D1b, D1c | nur Turniere | `seed-veranstalter` (eingerichtet, frisch, Spieler) | 2 | 1 Slot, ca. 1 Stunde |
+| 4 | Captain (voll) | B2, C2, C4 (B1 gilt nach B4 Lauf 2) | voll, Zahlungen AUS | `seed-suche-offen`, `seed-lobby`, `seed-spiel-link` (C4) | 2 | 1 Slot, ca. 1,5 Stunden |
 | 5 | Halle | F1, F1b, F2, F3, F4 | voll | `seed-halle-anfrage` | 3 (390, 1280, 1280 Anfrage) | 1 Slot, ca. 1,5 Stunden |
 | 6 | Admin 1 und Admin 2 | G1, G2 (Admin 1), Übersicht, Nutzer, Moderation, Protokoll (Admin 2, geringere Rechte) | voll, Zahlungen AN (Fake-Anbieter) | `seed-admin-erstattung` | 3 (Admin 1: 390, 1280; Admin 2: 1280) | 1 Slot, ca. 1,5 Stunden |
 | 7 | Zahlungen AN (Captain und Mitspieler) | C1, C3, C3b, E1 | voll, Zahlungen AN, `PAYMENTS_FAKE=1` | `seed-lobby-pause`, `seed-lobby-absage`, `seed-stripe-test` | 3 | 1 Slot, ca. 2 Stunden; nur nötig, wenn Zahlungen eingeschaltet werden sollen |
@@ -53,7 +53,7 @@ Summe: ca. **18 Läufe in 8 Reihen**, rund 10 Stunden Browserzeit bei einem Slot
 ## 3. Lückenliste (Vorrat-Vorschlag an t3j)
 | Nr | Lücke | Vorschlag | Aufwand | Abhängigkeit |
 |---|---|---|---|---|
-| 1 | Neue Seeds fehlen für C4 (Spiel mit Link), D1b (frischer Veranstalter), F1b (Anfrage vor dem Absenden) | je ein Seed unter `scripts/` mit `assertSeedAllowed` (Muster `seed-halle-anfrage.mts`) | klein je Seed | keine |
+| 1 | ~~Neue Seeds für C4, D1b, F1b~~ **nicht nötig** (geprüft 2026-12-04): C4 = `scripts/seed-spiel-link.mts` (Privatspiel mit Link `/spiel/<token>`, neuer Spieler öffnet ihn), D1b und D1c = `scripts/seed-veranstalter.mts` (`veranstalter-frisch@test.local`, `veranstalter-spieler@test.local`), F1b = jedes eingerichtete Konto ohne Halle (zum Beispiel `veranstalter-spieler@test.local`), der Zustand ist der ausgefüllte Antrag auf `/halle/anfragen`, kein Datenstand | Tabelle „Ziel → Seed“ in `erstnutzer-ziele.md` nachziehen (dort steht noch „neuer Seed nötig“ für C4, D4, F2, F3) | Doku, klein | keine |
 | 2 | Reihe 7 (Zahlungen) ohne Plan für das Einschalten | Prüfplan an die Einschalte-Checkliste hängen; Zahlungen bleiben bis dahin AUS | Doku | Entscheid Nutzer (Geld) |
 | 3 | `erstnutzer-belege.md` liegt nur auf einem Branch und endet am 2026-12-02 | Datei auf `main` bringen und mit den B1 bis B7-Läufen sowie A7/A7b fortschreiben | Doku | keine |
 | 4 | Nummernsystem: B-Läufe des Task Managers sind den Zielen A bis G nicht zugeordnet; belegt: B4 = B1, B7 = D2 und D3 (Task Manager); B1, B5, B6 bei w4 erfragt | Tabelle „B-Lauf → Ziel“ in `erstnutzer-ziele.md`, nur Belegtes | Doku, klein | Antwort w4 |
