@@ -5,6 +5,7 @@ import { zahlungsWorte } from "@/lib/zahlungen-aus";
 
 // Startseite und /app in beiden Betriebsarten: TURNIER_ONLY aus = wie bisher, an = nur Turniere. Dazu Zahlungen AUS/AN: bei AUS keine Zahlungsaussage ("Eintritt pro Spieler").
 const stand = vi.hoisted(() => ({ locale: "de" as "de" | "en", aus: true, abfragen: 0 }));
+vi.mock("@/server/suche-assistent", () => ({ sucheAssistentAn: async () => false })); // Schalter AUS: kein Datenbankzugriff im Unit-Test
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/image", () => ({ default: () => null }));
 vi.mock("@/server/locale", () => ({ getT: async () => ({ locale: stand.locale, t: translator(stand.locale) }), getLocale: async () => stand.locale }));

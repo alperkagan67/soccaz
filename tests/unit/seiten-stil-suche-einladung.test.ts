@@ -25,7 +25,7 @@ describe("AC-30 e: höchstens vier Schriftgrößen (base als Fließtext zählt m
 describe("AC-30 b: eine Hauptaktion je Ansicht", () => {
   it("/suche: genau ein btn-primary (Spiel anbieten), Filtern und die anderen Wege sind ruhig", () => {
     expect(primaries(SUCHE)).toBe(1);
-    expect(src(SUCHE)).toMatch(/btn btn-primary">Spiel anbieten</);
+    expect(src(SUCHE)).toMatch(/btn btn-primary">{einstieg.label}</); // Text aus dem Helfer: Schalter AUS "Spiel anbieten"
     expect(src(SUCHE)).toMatch(/btn btn-ghost flex-1">Filtern</);
   });
   it("Einladung: höchstens ein btn-primary je Zustand (Gast: Anmelden und beitreten; angemeldet: Team beitreten im Formular)", () => {
@@ -38,8 +38,9 @@ describe("Auswahlschritt Spiel suchen (ohne neue URL, AC-5)", () => {
     const s = src(SUCHE);
     expect(s).toContain('data-testid="search-modes"');
     for (const id of ["search-mode-team", "search-mode-private", "search-mode-tournament"]) expect(s).toContain(`data-testid="${id}"`);
-    for (const href of ['"/matchmaking"', '"/turniere"', "/app/privatspiel/neu"]) expect(s).toContain(href);
-    expect(s).toContain("Spiel anbieten");
+    for (const href of ['"/turniere"', "/app/privatspiel/neu", "einstieg.href"]) expect(s).toContain(href);
+    expect(src("src/lib/suche-einstieg.ts")).toContain('"/matchmaking"');
+    expect(s).toContain("einstieg.label");
     expect(s).toContain("Privatspiel anlegen");
     expect(s).toContain("Turniere ansehen");
   });
