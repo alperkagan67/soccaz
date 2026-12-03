@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, newUser, run } from "./helpers";
-import { query, userIdByEmail } from "./helpers-db";
+import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
 // 011 AC-5 (M3): Der Betreiber sieht in /halle Buchungen und Durchlaufgeld nur der eigenen Halle, ohne Namen; 390 und 1280 px ohne Querscrollen.
 // Turnier und Halle bleiben stehen; das globale Aufraeumen der Testdaten loescht sie (tests/cleanup.ts).
@@ -12,6 +12,7 @@ const turnier = `Uebersicht-Cup ${run}`;
 const fremdesTurnier = `Fremd-Cup ${run}`;
 
 test.afterEach(async ({ browser }) => {
+  await setPlatformSetting("payments_enabled", false); // Grundstand der E2E-Läufe
   await closeContexts(browser);
 });
 
@@ -37,7 +38,12 @@ test("Betreiber sieht eigene Buchungen mit Monatswahl, keine fremden und keine N
   const zeile = boss.getByTestId("halle-buchung").filter({ hasText: turnier });
   await expect(zeile).toContainText("Turnier · 0 Teams");
   await expect(zeile).toContainText("Hallenmiete 160,00");
-  await expect(boss.getByRole("heading", { name: "Durchlaufgeld (vorgemerkt)" })).toBeVisible();
+  // Backlog 434: Zahlungen AUS (Grundstand) und nichts vorgemerkt -> kein Abschnitt; Zahlungen AN -> Abschnitt mit Leerzustand
+  const durchlaufgeld = boss.getByRole("heading", { name: "Durchlaufgeld (vorgemerkt)" });
+  await expect(durchlaufgeld).toHaveCount(0);
+  await setPlatformSetting("payments_enabled", true);
+  await boss.reload();
+  await expect(durchlaufgeld).toBeVisible({ timeout: 60_000 });
   await expect(boss.getByTestId("kein-durchlaufgeld")).toBeVisible();
   const body = await boss.locator("body").innerText();
   expect(body).not.toContain(fremdesTurnier);
