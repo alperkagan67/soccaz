@@ -214,3 +214,96 @@ test("mehrere sleeps in einer Kette werden einzeln geprueft (Trennzeichen werden
   erlaubt("sleep 5\nsleep 5");
   erlaubt("sleep 20 & sleep 20");
 });
+
+// Funde des Pruefers (REVIEW-CHANGES): je Fall ein Test.
+const imHintergrundErlaubt = (c) => assert.equal(hook({ command: c, run_in_background: true }).code, 0, `im Hintergrund blockiert: ${c}`);
+
+test("Fund 1: if, elif und ! gelten als Befehlsstelle", () => {
+  for (const c of [
+    "if gh run watch 123; then echo ok; fi",
+    "if ! gh run watch 123 --exit-status; then echo rot; fi",
+    "! gh run watch 123",
+    "if true; then :; elif gh pr checks 12 --watch; then :; fi",
+    "x=1; ! tail -f dev.log",
+    "if sleep 100; then :; fi",
+    "while gh run watch; do break; done",
+  ]) {
+    blockiert(c);
+    imHintergrundErlaubt(c);
+  }
+});
+
+test("Fund 2: PowerShell-Schleife mit innerer geschweifter Klammer vor Start-Sleep", () => {
+  for (const c of [
+    "while ($true) { if (Test-Path ready) { break }; Start-Sleep 2 }",
+    "while (-not $fertig) {\n  Get-Job | ForEach-Object { $_.State }\n  Start-Sleep -Seconds 2\n}",
+    "do { try { Get-Item x } catch { }; Start-Sleep 2 } while ($true)",
+  ]) {
+    blockiert(c, { tool: "PowerShell" });
+    imHintergrundErlaubt(c);
+  }
+  erlaubt("while ($i -lt 3) { Write-Output @{ a = 1 }; $i++ }", { tool: "PowerShell" });
+});
+
+test("Fund 3: zitierte Texte und Heredoc-Ruempfe sind Daten, kein Warten", () => {
+  for (const c of [
+    "grep -E 'a|wait-on' package.json",
+    "grep -E \"x|tail -f\" datei",
+    "hc send t3j 'Regel: nie; gh run watch (auch nicht tail -f) und kein sleep 600'",
+    "hc send t3j \"Stand: until x; do sleep 5; done war der Fehler\"",
+    "git commit -m 'Hook: sperrt auch; gh pr checks --watch'",
+    "git commit -m \"Betreff\n\ntail -f und sleep 90 sind gesperrt\nuntil a; do sleep 1; done\"",
+    "cat > probe.sh <<'EOF'\nuntil curl x; do sleep 2; done\ntail -f log\nsleep 600\nEOF",
+    "node - <<EOF\ngh run watch\nEOF\necho fertig",
+    "cat <<-ENDE > x.md\n\tnpx wait-on x\n\tENDE",
+    "echo 'Start-Sleep 90'",
+    "printf '%s' 'sleep 100' # sleep 100",
+  ]) erlaubt(c);
+  // nach dem Heredoc und neben Zitaten wird weiter geprueft
+  blockiert("cat <<'EOF' > x\nnur Text\nEOF\ntail -f x");
+  blockiert("echo 'harmlos'; gh run watch");
+  blockiert("grep 'a\"b' datei; sleep 100");
+  blockiert("echo don\'t; sleep 100");
+});
+
+test("Fund 3b: ausgefuehrte Zitate werden geprueft ($(...), bash -c, powershell -Command)", () => {
+  blockiert("bash -c 'gh run watch 123'");
+  blockiert("/usr/bin/bash -lc \"until x; do sleep 2; done\"");
+  blockiert("sh -c 'sleep 100'");
+  blockiert('powershell -NoProfile -Command "Start-Sleep -Seconds 120"');
+  blockiert('pwsh -c "while ($true) { Start-Sleep 2 }"');
+  blockiert('echo "Stand: $(gh run watch 123)"');
+  blockiert('x="$(sleep 120; echo ok)"');
+  erlaubt("bash -c 'echo hallo'");
+});
+
+test("Fund 4: Umleitungen zaehlen nicht, '&' danach heisst Hintergrund", () => {
+  for (const c of ["gh run watch > log 2>&1 &", "tail -f dev.log >log 2>&1 &", "sleep 100 > log 2>&1 &", "npx wait-on x &>log &", "until x; do sleep 2; done > log 2>&1 &", "until x; do sleep 2; done &>log &"]) erlaubt(c);
+  for (const c of ["until x; do sleep 2; done &>log", "until x; do sleep 2; done > log 2>&1", "gh run watch &>log", "gh run watch > log 2>&1", "tail -f dev.log 2>&1 | grep x"]) blockiert(c);
+});
+
+test("Fund 5: --watch nach $(...) oder 2>&1, gh -R, hc mit Schalter davor, Pfad, bash -c, verschachtelte Schleife", () => {
+  for (const c of [
+    "gh pr checks $(gh pr view --json number -q .number) --watch",
+    "gh pr checks 12 2>&1 --watch",
+    "gh -R o/r pr checks 12 --watch",
+    "gh --repo=o/r run watch",
+    "gh pr -R o/r checks 12 --watch",
+    "hc --json wait t38",
+    "/usr/bin/tail -f dev.log",
+    "./node_modules/.bin/wait-on x",
+    "/bin/sleep 100",
+    "until a; do for i in 1 2; do echo $i; done; sleep 2; done",
+    "while true; do while read -r z; do echo $z; done < f; sleep 3; done",
+  ]) {
+    blockiert(c);
+    imHintergrundErlaubt(c);
+  }
+  for (const c of ["gh -R o/r pr checks 12", "hc --json read t38", "/usr/bin/tail -n 5 dev.log", "for i in 1 2; do while read -r z; do echo $z; done < f; sleep 2; done"]) erlaubt(c);
+});
+
+test('"<<Wort" in einem Zitat ist kein Heredoc: die naechsten Zeilen werden weiter geprueft', () => {
+  const nl = String.fromCharCode(10);
+  blockiert(`echo "siehe <<ENDE"${nl}sleep 100`);
+  blockiert(`grep '<<EOF' datei${nl}gh run watch`);
+});
