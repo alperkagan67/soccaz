@@ -17,6 +17,8 @@ import { formatDate, formatDateTime } from "@/lib/time";
 import { getTeamMemberElos, getTeamProfile, getTeamRosterView } from "@/server/profiles";
 import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { leaguesOfTeam } from "@/server/leagues";
 import { sponsorsOfTeam } from "@/server/sponsors";
 import { isTeamAdmin } from "@/server/teams";
@@ -66,6 +68,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
   const { slug } = await params;
   const sp = await searchParams;
   const user = await getCurrentUser();
+  const einstieg = sucheEinstieg(await sucheAssistentAn(), Boolean(user));
   const nurTurnier = gesperrtFuerNutzer(user); // TURNIER_ONLY: keine Links und Aktionen in gesperrte Bereiche (Herausfordern, Lobby, Spiele, Ligen)
   const myTeams = user?.onboardedAt ? await myAdminTeams(user.id) : [];
   const profile = await getTeamProfile(slug, myTeams.find((t) => t.slug !== slug)?.id ?? null, user?.id ?? null);
@@ -105,7 +108,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
     rolle === "captain"
       ? nurTurnier
         ? { label: "Mitspieler einladen", href: "#einladen" }
-        : { label: "Spiel anbieten", href: "/matchmaking" }
+        : { label: einstieg.label, href: einstieg.href }
       : rolle === "member"
         ? !nurTurnier && naechstes
           ? { label: "Nächstes Spiel ansehen", href: `/spiele/${naechstes.id}` }
@@ -165,7 +168,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
         )}
         {!nurTurnier && isMyTeam && (
           <div className="pt-2" data-testid="team-open-lobby">
-            <Link href="/matchmaking" className="btn btn-primary">Spiel anbieten</Link>
+            <Link href={einstieg.href} className="btn btn-primary">{einstieg.label}</Link>
             <p className="mt-1 text-sm text-muted">Tag und Zeitfenster festlegen, dann sehen alle Teams euer offenes Spiel und können antreten.</p>
           </div>
         )}

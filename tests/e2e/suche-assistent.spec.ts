@@ -101,3 +101,27 @@ test("Schalter AUS: das bisherige Formular erscheint, kein Assistent", async ({ 
     await setPlatformSetting("suche_assistent_enabled", true);
   }
 });
+
+test("Einstieg (Backlog 422, Schritt 1): Schalter AN führt 'Spiel suchen' in den Assistenten, AUS bleibt 'Spiel anbieten' auf /matchmaking", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(page, "sae2");
+  await createTeam(page, `Suche sae2 ${run}`.slice(0, 40));
+  await page.goto("/app");
+  const karte = page.getByTestId("mode-team");
+  await expect(karte.getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/app/suche/neu");
+  await page.goto("/suche");
+  await expect(page.getByTestId("search-mode-team").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/app/suche/neu");
+  await clickReady(page.getByTestId("search-mode-team").getByRole("link", { name: "Spiel suchen" }));
+  await expect(page.getByTestId("assistent")).toBeVisible({ timeout: 60_000 });
+  // Gast: dieselbe Karte führt über die Anmeldung
+  const gast = await (await browser.newContext()).newPage();
+  await gast.goto("/suche");
+  await expect(gast.getByTestId("search-mode-team").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", /\/anmelden\?next=%2Fapp%2Fsuche%2Fneu$/);
+  await setPlatformSetting("suche_assistent_enabled", false);
+  try {
+    await page.goto("/suche");
+    await expect(page.getByTestId("search-mode-team").getByRole("link", { name: "Spiel anbieten" })).toHaveAttribute("href", "/matchmaking");
+  } finally {
+    await setPlatformSetting("suche_assistent_enabled", true);
+  }
+});
