@@ -97,7 +97,7 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
 
 test("Ohne Look-Hülle bleibt eine Seite bei heller Systemeinstellung hell (nur die Hülle färbt um)", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
-  await page.goto("/hilfe");
+  await page.goto("/hallen"); // eine Seite ohne Look-Hülle (/hilfe trägt sie seit 5a-3b)
   await expect(page.locator("main")).toBeVisible();
   expect(await hintergrund(page, "body"), "body bleibt hell").not.toBe(DUNKEL_BG);
 });
