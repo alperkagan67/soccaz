@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { auditPasses, groupEvaluations, summarize, type Evaluated } from "../../src/lib/contrast-audit";
 import { axeMelden } from "./axe-meldung";
+import { clickReady } from "./flows";
 import { closeContexts, closeTestDb, devLogin, newUser, run } from "./helpers";
 import { seedAdmin, seedOwner, setPlatformSetting } from "./helpers-db";
 import { measurePage } from "./kontrast/messen";
@@ -146,10 +147,10 @@ test("Sperren mit Grund bleibt im Look bedienbar (Rückfrage, Pflichtfeld)", asy
   await owner.goto(`/admin/nutzer?q=ladziel-${run}`);
   const zeile = owner.getByTestId(`user-ladziel-${run}@test.local`);
   await expect(zeile).toBeVisible({ timeout: 60_000 });
-  await zeile.getByRole("button", { name: "Sperren" }).click();
+  await clickReady(zeile.getByRole("button", { name: "Sperren" }));
   await expect(owner.getByRole("dialog")).toBeVisible();
   await expect(owner.getByLabel("Grund (wird protokolliert)")).toBeVisible();
-  await owner.getByRole("button", { name: "Abbrechen" }).click();
+  await clickReady(owner.getByRole("button", { name: "Abbrechen" }));
   await expect(owner.getByRole("dialog")).toHaveCount(0);
   await expect(zeile.getByRole("button", { name: "Sperren" })).toBeVisible(); // nichts geändert
 });
