@@ -20,6 +20,7 @@ Stand: Stapel Paket B (`feat/look-paket-b-v3`) + Paket C (L6b, L7c, L7b), Datum 
 | `/app/einstellungen` | L4b | Abschnitte als Karten, Formulare unverändert |
 | `/halle`, `/halle/kalender`, `/halle/mitarbeiter`, `/halle/anfragen` | L6a, L6b | Halle-Rolle; Zusage/Anfragen unverändert |
 | `/app/look-vorschau` | Fundament | nur Admin, Bausteine-Vorschau |
+| `/spiel/[token]` | L7d | Einladung zum Privatspiel (Gast-Sicht): Gestaltung per Attribut, Inhalt unverändert, Token in keinem Attribut (Wächter `look-einladung.test`) |
 
 ## H: nur Hülle (19 Seiten)
 | Route | Hinweis | Priorität der Lücke |
@@ -28,7 +29,7 @@ Stand: Stapel Paket B (`feat/look-paket-b-v3`) + Paket C (L6b, L7c, L7b), Datum 
 | `/app/suche/neu`, `/app/privatspiel/neu` | Spielanfrage-Assistenten (R1), Assistent-Haut vorhanden bzw. zu prüfen | 2 |
 | `/app/turniere/neu`, `/app/turniere/neu/fertig/[id]` | Turnier-Assistent mit eigener Look-Haut (`assistent-look.css`) | 3 (Feinschliff) |
 | `/app/benachrichtigungen` | Mitteilungen, Einstellungen-Verwandter | 2 |
-| `/lobby/offen/[entryId]`, `/lobby/[id]/uebersicht`, `/spiel/[token]` | Lobby-Nebenseiten, Einladungslink-Spiel | 2 |
+| `/lobby/offen/[entryId]`, `/lobby/[id]/uebersicht` | Lobby-Nebenseiten | 2 |
 | `/ligen/[id]`, `/profitag`, `/profitag/[id]` | Liga-Tabelle, Profi-Tag | 3 |
 | `/hilfe`, `/datenschutz`, `/agb`, `/impressum`, `/hausordnung` | Lesetext-Haut (5a-3b); Inhalte sind Rechtstexte: nie ändern | 4 (Hilfe-Feinschliff) |
 
@@ -44,7 +45,7 @@ Stand: Stapel Paket B (`feat/look-paket-b-v3`) + Paket C (L6b, L7c, L7b), Datum 
 
 ## Reihenfolge der Lücken
 1. **L7a** Spiel suchen (`/matchmaking`, `/suche`, `/suche/[id]`): nach Entscheid 422; Erstnutzer-Kernweg.
-2. Assistenten und Mitteilungen (`/app/suche/neu`, `/app/privatspiel/neu`, `/app/benachrichtigungen`) und Lobby-Nebenseiten (`/lobby/offen/[entryId]`, `/lobby/[id]/uebersicht`, `/spiel/[token]`).
+2. Assistenten und Mitteilungen (`/app/suche/neu`, `/app/privatspiel/neu`, `/app/benachrichtigungen`) und Lobby-Nebenseiten (`/lobby/offen/[entryId]`, `/lobby/[id]/uebersicht`; `/spiel/[token]` ist seit L7d im Look).
 3. `/ligen/[id]`, `/profitag*`, Turnier-Assistent-Feinschliff.
 4. Hilfe-Feinschliff (Aufklapp-Fragen, Suche); Rechtstexte bleiben unverändert.
 5. Sonderseiten (`/kontakt`, `/offline`, `/unter-16`); Admin nur als eigener Auftrag.

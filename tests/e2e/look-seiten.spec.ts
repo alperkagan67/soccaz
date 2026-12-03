@@ -916,3 +916,37 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
     await setPlatformSetting("look_start_enabled", true);
   }
 });
+
+test("Einladung zum Privatspiel (/spiel/[token]) im Look als Gast: dunkel, eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
+  const orgId = await seedUser("lkeinl", "Veranstalter lkeinl");
+  const [heim] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ($1, $2, 'Essen', $3, 'private') returning id", [`Einladung Rot ${run}`, `lkeinl-${run}-rot`.toLowerCase(), orgId]);
+  const [spiel] = await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status, kind, visibility) values ($1, null, now() + interval '3 days', 60, 'lobby', 'private', 'private') returning id", [heim.id]);
+  const token = `lkeinl-${run}`;
+  await query("insert into game_invites (token, match_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [token, spiel.id, orgId]);
+  const gemessen: Evaluated[] = [];
+  try {
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      await page.goto(`/spiel/${token}`);
+      await expect(page.locator("[data-einladungsseite]")).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(helligkeit(await hintergrund(page)), "dunkel").toBeLessThan(DUNKEL);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "kein seitliches Scrollen").toBe(true);
+      const klein = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("p, li, a, span")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(klein, "Kleintexte >= 14 px").toEqual([]);
+      const niedrig = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("button, a.btn")].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`));
+      expect(niedrig, "Tippflächen >= 44 px").toEqual([]);
+      const gefuellt = await gefuellteFlaechen(page);
+      expect(gefuellt, `${breite}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+      expect(await page.locator("[data-einladungsseite]").evaluate((e) => Object.values(e.dataset).join("|")), "der Token steht in keinem data-Attribut").not.toContain(token);
+      await axeMelden(page, test.info(), `look-seiten-einladung-${breite}`);
+      await kontrastMessen(page, "einladung", breite, gemessen);
+      await bild(page, "einladung-gast", breite);
+    }
+    kontrastAuswerten(gemessen, "Einladung zum Privatspiel");
+  } finally {
+    await query("delete from game_invites where token = $1", [token]);
+    await query("delete from matches where id = $1", [spiel.id]);
+    await query("delete from teams where id = $1", [heim.id]);
+  }
+});
