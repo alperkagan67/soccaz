@@ -87,7 +87,7 @@ export function OpenSearches({ searches, mine, myWaitingTeamIds, loggedIn = true
             </p>
 
             {!loggedIn && (
-              <Link href={`/anmelden?next=${encodeURIComponent("/matchmaking#offen")}`} className="btn btn-primary w-full sm:w-auto">
+              <Link href={`/anmelden?next=${encodeURIComponent("/suche#offen")}`} className="btn btn-primary w-full sm:w-auto">
                 Anmelden und antreten
               </Link>
             )}
