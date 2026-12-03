@@ -1,3 +1,4 @@
+import { mkdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { axeMelden } from "../axe-meldung";
 import { closeContexts, closeTestDb, devLogin, run, seedUser } from "../helpers";
@@ -21,6 +22,14 @@ test.afterAll(async () => {
 test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
+
+// Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder (ganze Seite) ab.
+const BILDER = process.env.BILDER_ZIEL;
+async function bild(page: Page, name: string) {
+  if (!BILDER) return;
+  mkdirSync(BILDER, { recursive: true });
+  await page.screenshot({ path: `${BILDER}/${name}.png`, fullPage: true });
+}
 
 const hell = (farbe: string) => {
   const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(farbe);
@@ -49,6 +58,7 @@ test("Liga und Profi-Tag (Detailseiten) im Look als Gast: Titel, Tabelle/Bewerbu
         expect(await kleintexte(page, "[data-liste]"), `${name}: Kleintexte >= 14 px`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: kein seitliches Scrollen`).toBe(true);
         await axeMelden(page, test.info(), `erstnutzer-${name}-${breite}`);
+        await bild(page, `s11-${name}-${breite}`);
       }
     }
   } finally {
@@ -75,6 +85,7 @@ test("Szenario 7: Turnier-Captain sieht das Gratis-Turnier in der Anmeldung im L
       expect(await kleintexte(page, "[data-turnierseite]"), "Kleintexte >= 14 px").toEqual([]);
       if (breite === 390) await expectCleanPhonePage(page, "Turnierseite im Look (Gratis-Turnier)");
       await axeMelden(page, test.info(), `erstnutzer-turnier-${breite}`);
+      await bild(page, `s07-turnier-captain-${breite}`);
     }
   } finally {
     await query("delete from tournament_teams where tournament_id = $1", [turnier.id]);
@@ -92,6 +103,7 @@ test("Szenario 10: Rollback: Schalter AUS während einer Sitzung stellt die Seit
   await page.goto("/teams");
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
   expect(hell(await hintergrund(page)), "mit Look: dunkel").toBeLessThan(150);
+  await bild(page, "s10-rollback-1-mit-look");
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 15_000 }).toBe("1");
   await setPlatformSetting("look_start_enabled", false);
   try {
@@ -99,7 +111,14 @@ test("Szenario 10: Rollback: Schalter AUS während einer Sitzung stellt die Seit
       await page.goto(pfad);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
       await expect(page.locator("[data-look], [data-liste], [data-testid='look-fuss']"), `${pfad}: kein Look-Rest`).toHaveCount(0);
+      // Befund Rollback: der Look-Hinweis im Tab (html[data-look-hinweis], dunkler Grund) bleibt bis zur Gnadenfrist (4 s) stehen: auf der ersten Seite nach dem Ausschalten ist der Grund kurz dunkel, der Inhalt hell. Hier wird das festgehalten und abgewartet.
+      if (await page.evaluate(() => document.documentElement.hasAttribute("data-look-hinweis"))) {
+        await bild(page, "s10-rollback-2-befund-gnadenfrist");
+        test.info().annotations.push({ type: "befund", description: `${pfad}: nach Schalter AUS steht der Look-Hinweis (dunkler Grund) noch bis zur Gnadenfrist` });
+        await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-look-hinweis")), { timeout: 15_000 }).toBe(false);
+      }
       expect(hell(await hintergrund(page)), `${pfad}: bisheriges, helles Aussehen`).toBeGreaterThanOrEqual(150);
+      await bild(page, `s10-rollback-3-aus${pfad.split("/").join("-")}`);
     }
     // der Look-Hinweis im Tab wird auf Nicht-Look-Seiten nach der Gnadenfrist (4 s) abgebaut
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 15_000 }).toBeNull();
