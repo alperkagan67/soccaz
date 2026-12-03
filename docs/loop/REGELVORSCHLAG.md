@@ -388,6 +388,36 @@ Vorschlag: (a) Doku-Änderungen gehören in den Code-PR, zu dem sie gehören (Au
 Wer ändert: `AGENTS-SETUP.md` (Rolle Doku-Worker, Abschnitt 3a/3b) und `CLAUDE.md` (Merge-Regel, ein Halbsatz „Doku gebündelt“); Regel-PR (Nutzer mergt). `docs/loop/HERZSCHLAG.md` ist bereits ergänzt (Sammel-PR vom 2026-12-03).
 
 **Status:** offen (Entwurf, noch kein Regel-PR; kein Beschluss).
+## 33. Texte von Sicherheits-PRs vor dem Push auf Zustandsbeschreibungen prüfen
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 4); das Repo ist öffentlich.
+
+Vorschlag: Bei PRs mit Sicherheitsbezug prüft der Task Manager vor dem Push den PR-Text: „## Anlass“ bleibt neutral (Härtung mit Backlog-Nummer), „## Änderung“ beschreibt nur den Fix, so weit ihn der öffentliche Diff zeigt; keine Sätze dazu, was vorher möglich war. Dasselbe gilt für Titel und Commit-Texte.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Rolle Writer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 34. Angaben zu offenen Sicherheitsfunden nie in Commits, die gepusht werden können
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 5). Ein späteres Herausnehmen genügt nicht, weil der Verlauf des Branches mit veröffentlicht würde.
+
+Vorschlag: Bis ein Fix gemergt ist, stehen Einzelheiten und Fundstellen nur außerhalb des Repos; im Repo steht höchstens eine neutrale Zeile mit Nummer. Ist doch etwas committet, wird der Branch nie gepusht, sondern die öffentliche Fassung auf einem neuen Branch von `origin/main` aufgebaut.
+
+Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 35. Löschlisten für Branches immer unmittelbar vor dem Löschen berechnen
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 3).
+
+Vorschlag: Gelöscht wird nur nach einer frisch erzeugten Liste; ein Branch kommt nur hinein, wenn sein Inhalt in `origin/main` steht, er in keinem Worktree ausgecheckt ist und sein Spitzen-Commit nicht von heute ist.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Aufräumen); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss). Zu den übrigen Lehren des Tages ist kein neuer Kandidat nötig: Warten im Vordergrund (Hook, #653) und Ende-Beleg (Browser-Regel in `CLAUDE.md`) sind schon geregelt.
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
