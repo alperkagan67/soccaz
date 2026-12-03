@@ -76,9 +76,33 @@ export async function removeJersey(actorId: string, teamId: string, sponsorId: s
   await audit(actorId, "sponsor.remove_jersey", "team", teamId, { before: { sponsorId } });
 }
 
-/** Zählt einen Klick und liefert das Ziel. Nur für laufende Sponsoren. */
-export async function registerClick(id: string): Promise<string | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const [row] = await db.update(sponsors).set({ clicks: sql`${sponsors.clicks} + 1` }).where(and(eq(sponsors.id, id), running())).returning({ url: sponsors.url });
+/** Höchstens so viele gezählte Klicks je Sponsor und Fenster (im Speicher dieses Prozesses); darüber wird weitergeleitet, aber nicht gezählt. Keine Kennung des Besuchers. */
+export const KLICKS_JE_FENSTER = 60;
+export const KLICK_FENSTER_MS = 10 * 60_000;
+/** Feste Obergrenze der gemerkten Sponsoren; darüber fällt der älteste Eintrag weg (kein Durchsuchen aller Einträge). */
+export const KLICK_SPEICHER_MAX = 500;
+const klickZeiten = new Map<string, number[]>();
+
+/** Darf dieser Klick noch gezählt werden? Nur für Kennungen bestehender, laufender Sponsoren aufrufen. */
+function klickZaehlbar(id: string, jetzt: number): boolean {
+  const neu = (klickZeiten.get(id) ?? []).filter((t) => jetzt - t < KLICK_FENSTER_MS);
+  const zaehlbar = neu.length < KLICKS_JE_FENSTER;
+  if (zaehlbar) neu.push(jetzt);
+  klickZeiten.delete(id); // neu einfügen: die Reihenfolge der Map ist dann "zuletzt benutzt zuletzt"
+  klickZeiten.set(id, neu);
+  if (klickZeiten.size > KLICK_SPEICHER_MAX) klickZeiten.delete(klickZeiten.keys().next().value!);
+  return zaehlbar;
+}
+
+/** Zahl der gemerkten Sponsoren (für Tests). */
+export const klickSpeicherGroesse = () => klickZeiten.size;
+
+/** Zählt einen Klick (begrenzt) und liefert das Ziel. Nur für laufende Sponsoren; unbekannte Kennungen hinterlassen keinen Eintrag. */
+export async function registerClick(id: string, jetzt = Date.now()): Promise<string | null> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  const [ziel] = await db.select({ id: sponsors.id, url: sponsors.url }).from(sponsors).where(and(eq(sponsors.id, id), running()));
+  if (!ziel) return null;
+  if (!klickZaehlbar(ziel.id, jetzt)) return ziel.url; // Kennung aus der Datenbank, nicht die Schreibweise der Anfrage
+  const [row] = await db.update(sponsors).set({ clicks: sql`${sponsors.clicks} + 1` }).where(and(eq(sponsors.id, ziel.id), running())).returning({ url: sponsors.url });
   return row?.url ?? null;
 }
