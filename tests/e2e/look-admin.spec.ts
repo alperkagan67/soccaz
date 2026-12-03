@@ -177,7 +177,7 @@ test("Lesbarkeit: keine Kleintexte unter 14 px, Tippflächen ab 44 px (Nutzer, M
           const el = n.parentElement;
           if (!el || !(n.textContent ?? "").trim() || !sichtbar(el) || el.closest(".sr-only, option, script, style, pre")) continue;
           const px = parseFloat(getComputedStyle(el).fontSize);
-          if (px < 14) klein.push(`${px}px: ${(n.textContent ?? "").trim().slice(0, 40)}`);
+          if (px < 14) klein.push(`${px}px: ${(n.textContent ?? "").trim().slice(0, 40)} (${el.tagName.toLowerCase()}.${String(el.className).slice(0, 60)})`); // mit Fundstelle (Tag und Klassen), damit ein Fund aus der CI sofort zuzuordnen ist
         }
         const flach: string[] = [];
         for (const el of wurzel.querySelectorAll("a[href], button, select, summary, input:not([type=hidden]):not([type=checkbox]):not([type=radio])")) {

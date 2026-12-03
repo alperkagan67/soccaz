@@ -81,3 +81,6 @@
 @media (max-width: 1023px) {
   [data-admin-look] li.card[data-testid^="user-"] .btn-danger { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); }
 }
+
+/* Status-Marken, Pillen und Marken der Look-Bausteine (Aufgabenzeilen der Übersicht, Zähler): im Admin-Bereich mindestens 14 px. Diese Zeilen erscheinen nur bei Daten (zum Beispiel Streitfälle), nicht in jeder Datenlage. */
+[data-admin-look] .lk-status, [data-admin-look] .lk-pille, [data-admin-look] .lk-marke, [data-admin-look] .lk-zeile-meta { font-size: 0.875rem; }
