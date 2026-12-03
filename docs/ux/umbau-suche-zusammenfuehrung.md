@@ -67,6 +67,28 @@ Ein Wort, ein Weg: **„Spiel suchen“** führt immer in den Assistenten (`/app
 - **B6 „Ich will meine offene Suche zurückziehen“:** vom Start `/app` höchstens 3 Aktionen bis „Suche abbrechen“ (das war auf `/matchmaking` ein Klick).
 - Bestanden: Ziel erreicht, ohne Hilfe, ohne Sackgasse; getestet mit den Konten aus `seed-spiel-link` (Captain mit Team, Gegner, ohne Team) und einem Konto mit offener Suche (neuer Seed nötig).
 
+## 6a. Belege Erstnutzer (B4)
+
+**B4, Lauf 2 (2026-12-03, Stand `d0bf8590`, Port 3102, Worker-DB `soccaz_w4`, Schalter `suche_assistent_enabled` und `look_start_enabled` AN, Zahlungen AUS, frischer Erstnutzer-Agent): Soll in allen Läufen erfüllt.**
+
+| Lauf | Weg | Aktionen | Ziel |
+|---|---|---|---|
+| B4a Gast, 1280 px | `/` → Karte Teamspiel „Spiel suchen“ → `/anmelden?next=/app/suche/neu` → E-Mail, Name, „Als Dev-Nutzer anmelden“ → `/app/suche/neu` | 2 Klicks + 2 Dev-Felder (Dev-Artefakt; produktiv 1 Klick) | ja |
+| B4b angemeldet, 1280 px | `/app` → „Spiel suchen“ → `/app/suche/neu` | 1 | ja |
+| B4c Handy 390 px, Mittelknopf der Leiste | `/app` → „Spiel suchen“ → `/app/suche/neu` | 1 | ja |
+| B4c Handy 390 px, „Teamspiel“ | `/app` → „Teamspiel“ (`/matchmaking`) → `/app/suche/neu` (Weiterleitung, Schritt 2) | 1 | ja |
+
+Lauf 1 (Stand vor dem Teil-B-Merge): (a) und (b) bestanden, (c) Handy nicht bestanden (Mittelknopf „Spiel suchen“ führte in die Liste); behoben durch den Mittelknopf-Fix in Teil B (`findGameHref`, PR #640) und im Lauf 2 bestätigt.
+
+Befunde aus Lauf 2 (nicht Teil des Solls, als Backlog-Vorschläge an w2):
+1. 390 px, `/app`: kein sichtbarer Link „Offene Spiele“ (Kopf, Leiste, Konto-Menü, Fußzeile); nur über Logo → `/` → „Offene Spiele ansehen“.
+2. „Teamspiel“ und „Spiel suchen“ in der Leiste führen zum selben Formular (zwei Namen, ein Ziel).
+3. „Spiel suchen“ klingt nach Liste, legt aber eine Ausschreibung an; daneben „Lobby öffnen“, „ausschreiben“, „Gegnersuchen“, „Offene Spiele“; „Sei die Erste“ passt nicht zu „lade deine Jungs ein“.
+4. Eigene Privatspiele stehen auf `/app` als „gegen Gegner offen“ und auf `/suche` unter „Meine aktuellen Spiele“. Am Code geprüft: **kein Leck**, Fremde und Gäste sehen sie nicht (`privategame.ts` setzt `visibility: "private"`; `listBoard` in `src/server/board.ts` nimmt nur `visibility = 'public'`; `myCurrent` in `src/server/mygame.ts` nur eigene Spiele). Offen bleibt die Wortwahl „gegen Gegner offen“ (Platzhalter-Gegner).
+5. `/suche` leer: Spielarten, eigene Spiele und sechs Filter vor der leeren Liste; kein Knopf am Leertext; „Verbinde…“ nach 8 s noch sichtbar.
+
+Nicht geprüft: Captain ohne Team, echter Google-Login, ab Schritt 2 mit gefüllter Liste.
+
 ## 7. Reihenfolge und Entscheid
 1. Entscheid des Orchestrators: Zusammenführung ja/nein, Weiterleitung statt Löschen, Rückbau der alten Formulare erst nach einer Beobachtungszeit mit eingeschaltetem Schalter.
 2. Abstimmung mit w1 (Look-Dateien, Backlog 423).
