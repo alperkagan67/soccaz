@@ -512,3 +512,4 @@ Status: offen / in Arbeit / fertig.
 | 506 | **Die Hallenseite ist nur über die Fußzeile erreichbar** (nicht im Kopf und nicht in der unteren Leiste). Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
 | 507 | **Ein Gast, der den eigenen verbrauchten Spiellink ohne Anmeldung öffnet, liest „ungültig“ ohne Angebot zur Anmeldung.** Vorschlag: allen Gästen einen Anmelde-Hinweis zeigen (er verrät nichts). Quelle: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
 | 508 | **„Team gründen“ mit wartendem Spiel erwähnt das Spiel nicht.** Quelle: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
+| 510 | **Die Lobby zeigt in der Schrittanzeige „✓ Halle“, obwohl keine Halle gewählt ist.** Quelle: Erstnutzer-Test B4 (2026-12-04). | offen |
