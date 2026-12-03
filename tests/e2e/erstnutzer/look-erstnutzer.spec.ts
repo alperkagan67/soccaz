@@ -83,6 +83,27 @@ test("Liga und Profi-Tag (Detailseiten) im Look als Gast: Titel, Tabelle/Bewerbu
   }
 });
 
+test("Gast sieht ein gast-sichtbares Spielerprofil im Look: Karte, Zahlen, keine Spiele (K11), eine gefüllte Fläche", async ({ browser }) => {
+  const id = await seedUser("lkgastprofil", "Spieler lkgastprofil");
+  await query("update users set profile_public = true, profile_guest_visible = true, profile_guest_decided_at = now() where id = $1", [id]);
+  try {
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      await page.goto(`/spieler/${id}`);
+      await expect(page.locator("[data-spielerseite]")).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByTestId("gamer-card")).toBeVisible();
+      expect(hell(await hintergrund(page)), "dunkler Grund").toBeLessThan(150);
+      expect(await kleintexte(page, "[data-spielerseite]"), "Kleintexte >= 14 px").toEqual([]);
+      const gefuellt = await gefuellteFlaechen(page);
+      expect(gefuellt, `Gast-Profil ${breite}: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+      await axeMelden(page, test.info(), `erstnutzer-gastprofil-${breite}`);
+      await bild(page, `s12-gast-spielerprofil-${breite}`);
+    }
+  } finally {
+    await query("delete from users where id = $1", [id]);
+  }
+});
+
 test("Szenario 7: Turnier-Captain sieht das Gratis-Turnier in der Anmeldung im Look (Kopf, Formular, ohne Zahlungswort)", async ({ browser }) => {
   const org = await seedOrganizer("lkorg");
   const turnier = await seedFreeTournament(org.id, "lk7", 8);

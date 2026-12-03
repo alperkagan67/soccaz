@@ -703,6 +703,10 @@ test("Halle Übersicht, Mitarbeiter und Anfragen im Look (L6b): Kopf, Inhalte un
         const klein = await page.locator("[data-halle] a.underline, [data-halle] summary, [data-halle] button").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p:not(.flex)") && !(e.tagName === "A" && e.closest("p, span")) && e.getBoundingClientRect().height < 43.5).map((e) => `${e.tagName.toLowerCase()} "${(e.textContent ?? "").trim().slice(0, 30)}" ${Math.round(e.getBoundingClientRect().height)}px in ${(e.parentElement?.tagName ?? "").toLowerCase()}.${(e.parentElement?.className ?? "").toString().slice(0, 40)}`));
         // Textlinks mitten im Satz (in p oder span) sind nach WCAG 2.5.8 vom Mindestmaß ausgenommen (Satzlink); alle Knöpfe, Aufklapper und freistehenden Links bleiben bei 44 px. Die Fundstelle steht im Fehlertext (Tag, Text, Höhe, Elternelement).
         expect(klein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
+        {
+          const gefuellt = await gefuellteFlaechen(page);
+          expect(gefuellt, `Halle ${name} ${breite}: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+        }
         await kontrastMessen(page, `halle-${name}`, breite, gemessen);
         await axeMelden(page, test.info(), `look-seiten-halle-${name}-${breite}`);
         await bild(page, `halle-${name}-l6b`, breite);

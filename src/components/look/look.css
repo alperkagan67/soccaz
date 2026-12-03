@@ -809,6 +809,7 @@ body:has([data-look] [data-lobbyseite] .lk-btn-haupt) nav a.bg-accent,
 body:has([data-look] [data-einstellungen]) nav a.bg-accent,
 body:has([data-look] [data-spielseite] .btn-primary) nav a.bg-accent,
 body:has([data-look] [data-testid^="kalender-"]) nav a.bg-accent,
+body:has([data-look] [data-halle]) nav a.bg-accent,
 body:has([data-look] [data-liste] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
 body:has([data-look] [data-liste]):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
 /* (3) Halle Kalender und Einstellungen: die erste Aktion bleibt die eine gefüllte Hauptaktion, die übrigen Knöpfe sind Umriss */
@@ -821,7 +822,7 @@ body:has([data-look] [data-liste]):has(header a[href^="/anmelden"]) nav a.bg-acc
 /* (4) Fußzeile am Handy: Rechtliches immer EINE Zeile, nie zerlegt (engerer Abstand), überall gleich */
 .look .lk-fuss .lk-liste { display: flex; flex-wrap: nowrap; columns: auto; column-gap: 0.25rem; overflow: hidden; }
 .look .lk-fuss .lk-liste li { flex: 0 1 auto; min-width: 0; }
-.look .lk-fuss .lk-fuss-link { padding: 0 0.5rem; margin-left: 0; white-space: nowrap; }
+.look .lk-fuss .lk-fuss-link { padding: 0 0.5rem; margin-left: -0.5rem; white-space: nowrap; }
 .look .lk-fuss-gruppe:first-child .lk-liste { columns: auto; }
 @media (min-width: 640px) { .look .lk-fuss .lk-liste { column-gap: 0.75rem; } }
 /* (5) Halle Anfragen (Assistent): Schrittanzeiger mit Zustand, Abstand vor „Weiter“ */
@@ -829,9 +830,10 @@ body:has([data-look] [data-liste]):has(header a[href^="/anmelden"]) nav a.bg-acc
 .look [data-halle] [data-testid="assistent"] > ol > li { display: grid; gap: 0.25rem; padding-top: 0.5rem; border-top: 4px solid var(--line); border-radius: 2px; overflow-wrap: anywhere; color: var(--muted); }
 .look [data-halle] [data-testid="assistent"] > ol > li[aria-current="step"] { border-top-color: var(--accent); color: var(--ink); font-weight: 800; }
 .look [data-halle] [data-testid="assistent"] > ol > li:has(> span[aria-hidden]:first-child:not(:only-child)) { color: var(--ink); }
-.look [data-halle] [data-testid="assistent"] > ol > li[aria-current="step"]::before { content: "Jetzt"; font-size: 0.75rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-text); }
 .look [data-halle] [data-testid="assistent"] form > div:last-child { margin-top: 1.5rem; }
 /* (6) Reste: ■-Zeichen im Halle-Hinweis durch einen seitlichen Balken ersetzt, kleine Textlinks 44 px */
 .look [data-halle] [data-testid="inquiry-expired"] > span[aria-hidden]:first-child, .look [data-halle] [data-testid="tournament-declined-note"] > span[aria-hidden]:first-child, .look [data-testid^="kalender-"] [data-testid="auf-anfrage"] > span[aria-hidden]:first-child { display: none; }
 .look [data-halle] [data-testid="inquiry-expired"], .look [data-halle] [data-testid="tournament-declined-note"], .look [data-testid^="kalender-"] [data-testid="auf-anfrage"] { padding-left: 0.75rem; border-left: 4px solid var(--warn); }
 .look [data-liste] a.text-sm, .look [data-liste] header a, .look [data-liste] > a { display: inline-flex; min-height: 2.75rem; align-items: center; }
+.look [data-halle] span a.underline { display: inline; min-height: 0; }
+body:has([data-look] [data-spielerseite]):has(header a[href^="/anmelden"]) nav a.bg-accent, body:has([data-look] [data-spielseite]):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
