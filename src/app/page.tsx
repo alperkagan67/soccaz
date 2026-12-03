@@ -12,6 +12,8 @@ import { zahlungenAus } from "@/server/zahlungen-aus";
 import { LookSeite } from "@/components/look/LookSeite";
 import { lookAn } from "@/server/look-schalter";
 import { StartLook } from "./StartLook";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 
 function OpenRequests() {
   return <BoardSection limit={6} />;
@@ -41,7 +43,7 @@ export default async function Home() {
   const [user, { t }, aus] = await Promise.all([getCurrentUser(), getT(), zahlungenAus()]);
   const nurTurnier = gesperrtFuerNutzer(user); // TURNIER_ONLY: Hauptaktion Turniere, keine Spiel-Bereiche
   // Neuer Look (Schalter look_start_enabled, Standard AUS): ohne ihn bleibt alles darunter wie bisher
-  if (await lookAn()) return <LookSeite><StartLook user={user} t={t} aus={aus} nurTurnier={nurTurnier} /></LookSeite>;
+  if (await lookAn()) return <LookSeite><StartLook user={user} t={t} aus={aus} nurTurnier={nurTurnier} einstieg={sucheEinstieg(await sucheAssistentAn(), Boolean(user))} /></LookSeite>;
 
   return (
     <div className="space-y-8">

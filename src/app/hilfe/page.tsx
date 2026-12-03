@@ -7,6 +7,7 @@ import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { getLocale, getT } from "@/server/locale";
 import { priceFor } from "@/server/pricing";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { appleLoginAktiv } from "@/lib/legal";
 import { Auszeichnung } from "./Auszeichnung";
 import { Q } from "./Q";
 
@@ -23,7 +24,7 @@ export default async function HelpPage() {
   const aus = await zahlungenAus(); // Modus Zahlungen AUS (Go-live): kein Abschnitt zu Preis und Zahlung, nur der Hinweissatz
   const [p60, p90] = await Promise.all([priceFor(db, null, 60), priceFor(db, null, 90)]);
   const e = (c: number | undefined) => (c === undefined ? "–" : formatEuro(c));
-  const werte = { p60: e(p60?.priceCents), p90: e(p90?.priceCents), anteil12: p60 ? e(shareFor(p60.priceCents, 12)) : "–", hinweis: h.hinweis, gast: h.gastSicht };
+  const werte = { p60: e(p60?.priceCents), p90: e(p90?.priceCents), anteil12: p60 ? e(shareFor(p60.priceCents, 12)) : "–", hinweis: h.hinweis, gast: h.gastSicht, anmeldeweg: appleLoginAktiv() ? h.anmeldeweg.mitApple : h.anmeldeweg.ohneApple };
 
   return (
     <div data-lesetext className="space-y-6">

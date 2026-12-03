@@ -28,6 +28,7 @@ import { preisZustand } from "@/lib/zahlungspflicht";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
+import { lobbyPhase, phaseAktiv } from "@/lib/lobby-phase";
 import { secureRandom, shuffle } from "@/lib/tournament";
 import { teamRoster, teamStrength, type RosterMember } from "./roster";
 import { walletBalance } from "./ledger";
@@ -68,6 +69,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       kind: matches.kind,
       maxPlayers: matches.maxPlayers,
       status: matches.status,
+      dbJetzt: sql<string>`now()`, // Datenbankuhr (Backlog 430): dieselbe Uhr für Phase, Kopf und Dein Stand
       priceCents: matches.priceCents,
       finalShareCents: matches.finalShareCents,
       legacyShareModel: matches.legacyShareModel,
@@ -125,7 +127,9 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   }
   const me = viewer ? (participants.find((p) => p.userId === viewer.id) ?? null) : null;
   const platformAdmin = viewer?.role === "admin";
-  const active = (match.status === "lobby" || match.status === "confirmed") && match.startsAt.getTime() > Date.now();
+  const { dbJetzt, ...matchOhneUhr } = match; // die Datenbankuhr ist nur Rechengröße: nicht im zurückgegebenen match (geht sonst an Client-Komponenten)
+  const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));
+  const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
 
   const roster: Record<string, RosterMember[]> = {
@@ -162,7 +166,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   };
 
   return {
-    match,
+    match: matchOhneUhr,
     payments,
     roster,
     strength,
@@ -190,6 +194,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
         }
       : null,
     active,
+    phase,
   };
 }
 

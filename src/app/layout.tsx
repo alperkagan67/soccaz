@@ -16,6 +16,8 @@ import { HtmlLang } from "@/components/HtmlLang";
 import { getLocale, getT } from "@/server/locale";
 import { getCurrentUser } from "@/server/session";
 import { connection } from "next/server";
+import { findGameHref } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { seitenMeta } from "@/lib/seiten-meta";
 
 const outfit = Outfit({ subsets: ["latin"], variable: "--font-outfit" });
@@ -53,7 +55,7 @@ async function MobileNav() {
   return (
     <>
       <HtmlLang locale={locale} />
-      <BottomNav signedIn={Boolean(user)} nurTurnier={gesperrtFuerNutzer(user)} labels={{ teams: t("footer.teams"), help: t("footer.help"),  teamGame: t("nav.teamGame"), privateGame: t("nav.privateGame"), tournaments: t("nav.tournaments"), profile: t("nav.profile"), findGame: t("nav.findGame"), main: t("nav.main") }} />
+      <BottomNav signedIn={Boolean(user)} nurTurnier={gesperrtFuerNutzer(user)} findHref={findGameHref(await sucheAssistentAn(), Boolean(user))} labels={{ teams: t("footer.teams"), help: t("footer.help"),  teamGame: t("nav.teamGame"), privateGame: t("nav.privateGame"), tournaments: t("nav.tournaments"), profile: t("nav.profile"), findGame: t("nav.findGame"), main: t("nav.main") }} />
     </>
   );
 }

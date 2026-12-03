@@ -150,3 +150,34 @@ test("422 Schritt 2: /matchmaking führt bei Schalter AN in den Assistenten bzw.
     await setPlatformSetting("suche_assistent_enabled", true);
   }
 });
+
+test("Einstieg Teil B (Look AN): Startseite, Spielarten-Karte und Fußzeile sagen 'Spiel suchen' und führen in den Assistenten (Erstnutzer B4: höchstens 3 Aktionen)", async ({ browser }) => {
+  // Konto und Team zuerst (das Willkommen-Hilfsmittel kennt nur den bisherigen Ablauf), dann der Look
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(page, "sab");
+  await createTeam(page, `Suche sab ${run}`.slice(0, 40));
+  await setPlatformSetting("look_start_enabled", true);
+  try {
+    // Gast: die Karte führt über die Anmeldung mit Rückkehr in den Assistenten
+    const gast = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+    await gast.goto("/");
+    await expect(gast.getByTestId("mode-team").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", /\/anmelden\?next=%2Fapp%2Fsuche%2Fneu$/, { timeout: 60_000 });
+    await expect(gast.getByTestId("look-fuss").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", /\/anmelden\?next=%2Fapp%2Fsuche%2Fneu$/);
+    // angemeldet mit Team: von / in 2 Aktionen (Karte antippen, Assistent steht)
+    await page.goto("/");
+    await expect(page.getByTestId("mode-team").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/app/suche/neu", { timeout: 60_000 });
+    await clickReady(page.getByTestId("mode-team").getByRole("link", { name: "Spiel suchen" }));
+    await expect(page.getByTestId("assistent")).toBeVisible({ timeout: 60_000 });
+    // Handy, untere Leiste: der Mittelknopf „Spiel suchen“ führt bei AN in den Assistenten (nicht in die Liste)
+    await page.goto("/");
+    await expect(page.locator("nav.fixed").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/app/suche/neu");
+    // AUS bleibt der alte Text
+    await setPlatformSetting("suche_assistent_enabled", false);
+    await page.goto("/");
+    await expect(page.getByTestId("mode-team").getByRole("link", { name: "Spiel anbieten" })).toHaveAttribute("href", "/matchmaking");
+    await expect(page.locator("nav.fixed").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/suche");
+  } finally {
+    await setPlatformSetting("suche_assistent_enabled", true);
+    await setPlatformSetting("look_start_enabled", false);
+  }
+});

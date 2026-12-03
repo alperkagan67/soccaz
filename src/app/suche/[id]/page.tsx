@@ -12,6 +12,7 @@ import { teamRoster, teamStrength } from "@/server/roster";
 import { guestRosterView } from "@/lib/guest-roster";
 import { AcceptForm } from "./AcceptForm";
 import { CancelButton } from "./CancelButton";
+import { lookAn } from "@/server/look-schalter";
 
 export const metadata: Metadata = { title: "Spielsuche" };
 
@@ -43,8 +44,9 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
         ? "Diese Spielsuche wurde zurückgezogen."
         : "Diese Spielsuche ist abgelaufen.";
 
+  const imLook = await lookAn(); // Neuer Look (Paket L7a, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt, Formulare und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" {...(imLook ? { "data-suche": "" } : {})}>
       <header>
         <p className="text-sm text-muted">
           {challenge ? "Herausforderung" : request.visibility === "private" ? "Private Spielsuche (nur über Link)" : "Öffentliche Spielsuche"}

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Translator } from "@/lib/i18n";
+import { EINSTIEG_ALT, type SucheEinstieg } from "@/lib/suche-einstieg";
 import { ohneUmbruch } from "./text";
 
 const svg = { viewBox: "0 0 48 48", fill: "none", stroke: "currentColor", strokeWidth: 2.6, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": true, focusable: false } as const;
@@ -44,7 +45,7 @@ function Spielart({ testId, bild, zeichen, marke, titel, text, children, klasse 
 }
 
 /** Die Spielarten im Look. Die Hauptaktion der Seite steht im Kopf; hier sind alle Wege ruhig. Wortlaut und Test-IDs wie in GameModes (der Weg zu den offenen Lobbys steht schon im Kopf und wird hier nicht wiederholt). */
-export function LookSpielarten({ signedIn, aus, nurTurnier = false, t }: { signedIn: boolean; aus: boolean; nurTurnier?: boolean; t?: Translator }) {
+export function LookSpielarten({ signedIn, aus, nurTurnier = false, t, einstieg = EINSTIEG_ALT }: { signedIn: boolean; aus: boolean; nurTurnier?: boolean; t?: Translator; einstieg?: SucheEinstieg }) {
   const turnier =
     nurTurnier && t
       ? { section: t("modes.turnier.heading"), heading: t("modes.turnier.heading"), title: t("modes.turnier.title"), text: t("modes.turnier.text"), view: t("modes.turnier.view"), host: t("modes.turnier.host") }
@@ -63,7 +64,7 @@ export function LookSpielarten({ signedIn, aus, nurTurnier = false, t }: { signe
         {!nurTurnier && (
           <>
             <Spielart testId="mode-team" bild={<IconTeam />} zeichen="2" marke="2 Teams" titel="Teamspiel" text="Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.">
-              <Link href="/matchmaking" className="lk-btn lk-btn-leise lk-btn-klein">Spiel anbieten</Link>
+              <Link href={einstieg.href} className="lk-btn lk-btn-leise lk-btn-klein">{einstieg.label}</Link>
             </Spielart>
             <Spielart testId="mode-private" bild={<IconPrivat />} zeichen="VS" marke="Freunde" titel="Privatspiel" text="Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Dein Team spielt gegen ein anderes Team, die Spieler tragen sich in der Lobby ein.">
               <Link href={signedIn ? "/app/privatspiel/neu" : "/anmelden?next=/app/privatspiel/neu"} className="lk-btn lk-btn-leise lk-btn-klein">Privatspiel anlegen</Link>

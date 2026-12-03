@@ -5,7 +5,7 @@ import { LookStatus, type LookStatusTon } from "@/components/look/LookBausteine"
 // Paket L3: Kopf und „Dein Stand“ der Lobby im neuen Look (Schalter look_start_enabled, Standard AUS). Reine Darstellung: alle Texte, Zustände und Aktionen kommen aus der Seite (dieselben wie bisher),
 // hier wird nichts geladen und nichts entschieden. Die Panels darunter (Herausforderung, Termin, Veto, Karte, Bereit …) bleiben unverändert; sie sind über die Hülle dunkel und über das Look-CSS ruhiger.
 
-export const STATUS_TON_LOBBY: Record<string, LookStatusTon> = { lobby: "info", confirmed: "ok", cancelled: "danger", played: "neutral", disputed: "warn" };
+export const STATUS_TON_LOBBY: Record<string, LookStatusTon> = { offen: "info", bestaetigt: "ok", vorbei: "neutral", abgesagt: "danger", gespielt: "neutral", strittig: "warn" }; // Phasen (src/lib/lobby-phase.ts)
 
 export function LobbyKopf({
   nummer,

@@ -848,3 +848,17 @@ body:has([data-look] [data-spielerseite]):has(header a[href^="/anmelden"]) nav a
 .look [data-einstellungen] h3, .look [data-einstellungen] legend, .look [data-einstellungen] [class*="font-semibold"]:not(button):not(a) { font-size: 0.9375rem; }
 .look [data-einstellungen] input[type="radio"] { appearance: none; width: 1.375rem; height: 1.375rem; flex: none; border: 2px solid color-mix(in srgb, var(--ink) 75%, var(--panel)); border-radius: 999px; background: transparent; }
 .look [data-einstellungen] input[type="radio"]:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 45%, transparent 50%); }
+
+/* Paket L7a: Spiel suchen (/suche, /suche/[id]) im Look: Kopf wie die Listen, Auswahlblock und Filter als ruhige Karten, EINE gefüllte Aktion (Spiel suchen bzw. Anmelden), Kleintexte >= 14 px, Tippflächen 44 px */
+.look [data-suche] { max-width: 42rem; margin-inline: auto; }
+.look [data-suche] .text-sm, .look [data-suche] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-suche] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-suche] .card { border-radius: 16px; }
+.look [data-suche] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-suche] .field { min-height: 2.75rem; font-size: 1rem; }
+.look [data-suche] a.underline, .look [data-suche] h3 a { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
+.look [data-suche] .text-accent-fg { color: var(--accent-text); }
+.look [data-suche] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-suche] [data-testid="search-mode-team"] .btn-primary, .look [data-suche] > header ~ div > .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+body:has([data-look] [data-suche] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look] [data-suche]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
