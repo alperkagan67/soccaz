@@ -149,3 +149,20 @@ describe("Spiel suchen als Assistent: Schalter AUS bleibt der alte Weg (Wächter
     expect(readFileSync("src/server/suche-assistent.ts", "utf8")).toContain('getSetting<boolean>("suche_assistent_enabled", false)');
   });
 });
+
+describe("Spiel suchen als Assistent: der Schalter ist fehlersicher", () => {
+  it("schlägt die Einstellungsabfrage fehl, gilt AUS (kein Absturz der Seiten); sonst der gespeicherte Wert", async () => {
+    vi.resetModules();
+    let antwort: unknown = true;
+    let wirft = false;
+    vi.doMock("@/server/settings", () => ({ getSetting: async () => { if (wirft) throw new Error("db weg"); return antwort; } }));
+    const { sucheAssistentAn } = await import("@/server/suche-assistent");
+    expect(await sucheAssistentAn()).toBe(true);
+    antwort = false;
+    expect(await sucheAssistentAn()).toBe(false);
+    antwort = "ja"; // nur ein echtes true schaltet ein
+    expect(await sucheAssistentAn()).toBe(false);
+    wirft = true;
+    expect(await sucheAssistentAn()).toBe(false);
+  });
+});
