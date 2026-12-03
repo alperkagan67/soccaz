@@ -8,6 +8,8 @@ import { audit } from "./audit";
 import { teamName } from "./names";
 import { notifyUsers } from "./notifications";
 import { DomainError } from "./teams";
+import { istBefangen } from "./eigenspiel";
+import { tournamentMatches } from "@/db/schema-league";
 import type { Tx } from "./tx";
 
 export const MVP_WINDOW_HOURS = 24;
@@ -157,7 +159,13 @@ export async function markNoShow(actorId: string, matchId: string, userId: strin
     if (!part || !part.teamId) throw new DomainError("Dieser Spieler stand nicht auf der Liste.");
     const [actor] = await tx.select({ role: users.role }).from(users).where(eq(users.id, actorId));
     const isAdminOfTeam = await tx.execute(sql`select 1 from team_members where team_id = ${part.teamId} and user_id = ${actorId} and role = 'admin'`);
-    if (actor?.role !== "admin" && isAdminOfTeam.rows.length === 0) throw new DomainError("Nur Captains können das markieren.");
+    // Eigenspiel-Sperre wie bei den Ergebnissen: Im Turnierspiel eines eigenen Teams gelten auch für Plattform-Admins nur die Rechte ihres Teams
+    let alsAdmin = actor?.role === "admin";
+    if (alsAdmin && match.kind === "tournament") {
+      const [tm] = await tx.select({ tournamentId: tournamentMatches.tournamentId, teamA: tournamentMatches.teamA, teamB: tournamentMatches.teamB }).from(tournamentMatches).where(eq(tournamentMatches.matchId, matchId));
+      if (tm && (await istBefangen(tx, actorId, tm.tournamentId, [tm.teamA, tm.teamB]))) alsAdmin = false;
+    }
+    if (!alsAdmin && isAdminOfTeam.rows.length === 0) throw new DomainError("Nur Captains können das markieren.");
     if (actorId === userId) throw new DomainError("Du kannst dich nicht selbst als nicht erschienen markieren.");
     if (part.noShow === value) return;
 
