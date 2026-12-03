@@ -14,31 +14,33 @@ const html = (o: Record<string, unknown> = {}, vollstaendig = true) =>
 const knopf = (m: string) => /<button[^>]*>[^<]*<\/button>/.exec(m)![0];
 
 describe("FinalConfirm", () => {
-  it("vollständig und nicht pausiert: aktiver Knopf ohne Grund", () => {
-    const m = html();
-    expect(knopf(m)).not.toContain("disabled=\"\"");
-    expect(m).not.toContain("final-confirm-grund");
-    expect(knopf(m)).toContain("btn-primary");
-  });
-  it("unvollständig: gesperrt, ruhiger Stil, Grund am Knopf", () => {
-    const m = html({}, false);
-    expect(knopf(m)).toContain('disabled=""');
-    expect(knopf(m)).toContain('aria-describedby="final-confirm-grund"');
-    expect(knopf(m)).not.toContain("btn-primary");
-    expect(m).toContain("Noch nicht möglich: Es sind nicht alle in deinem Team bereit und bezahlt.");
-  });
-  it("Pause: gesperrt mit dem Pausen-Grund, nicht zusätzlich dem Team-Grund", () => {
+  it("ohne Sperre: aktiver Knopf ohne Grund, auch wenn die Teamzeile noch nicht komplett ist (der Server entscheidet)", () => {
     for (const v of [true, false]) {
-      const m = html({ pausiert: true }, v);
-      expect(knopf(m)).toContain('disabled=""');
-      expect(m).toContain("Gerade nicht möglich: Die Bezahlung ist pausiert.");
-      expect(m).not.toContain("nicht alle in deinem Team bereit");
+      const m = html({}, v);
+      expect(knopf(m)).not.toContain('disabled=""');
+      expect(m).not.toContain("final-confirm-grund");
+      expect(knopf(m)).toContain("btn-primary");
     }
   });
-  it("die Lobby berechnet die Pause einmal und gibt sie an beide Aufrufe", () => {
-    const s = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
-    expect(s.match(/lobbyPause\(/g)).toHaveLength(1);
-    expect(s.match(/pausiert=\{pausiert\}/g)).toHaveLength(2);
-    expect(s).toContain("{pausiert && (");
+  it("mit Sperre: gesperrt, ruhiger Stil, genau dieser eine Grund am Knopf", () => {
+    for (const grund of ["Noch nicht möglich: Es sind nicht alle in deinem Team bereit und bezahlt.", "Bezahlung ist gerade nicht möglich. Bitte versuche es später noch einmal."]) {
+      const m = html({ sperre: grund }, false);
+      expect(knopf(m)).toContain('disabled=""');
+      expect(knopf(m)).toContain('aria-describedby="final-confirm-grund"');
+      expect(knopf(m)).not.toContain("btn-primary");
+      expect(m).toContain(`id="final-confirm-grund" class="text-sm text-muted">${grund}<`);
+      expect(m.match(/final-confirm-grund"/g)).toHaveLength(2); // aria-describedby und die eine Zeile
+    }
+  });
+  it("Seite und Aktion nutzen dieselben Sperren; „komplett“ kommt vom Server, nicht aus nachgebauter Logik", () => {
+    const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+    const server = readFileSync("src/server/lobby.ts", "utf8");
+    for (const f of ["spielSperre", "teamSperre", "teamComplete"]) expect(seite, f).toContain(`await ${f}(lesend, `);
+    expect(server).toContain("const amSpiel = await spielSperre(tx, match);");
+    expect(server).toContain("const amTeam = await teamSperre(tx, match, admin.teamId);");
+    expect(seite).toContain("complete: t.id === myFinalTeamId && teamKomplett");
+    expect(seite).not.toContain("ready === list.length && (cardOn");
+    expect(seite.match(/sperre=\{sperrText\}/g)).toHaveLength(2);
+    expect(seite.match(/lobbyPause\(/g)).toHaveLength(1);
   });
 });

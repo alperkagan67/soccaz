@@ -6,10 +6,10 @@ import { ZP, finalConfirmHinweis } from "@/lib/zahlungspflicht-texte";
 
 export type FinalTeam = { id: string; name: string; confirmed: boolean; ready: number; paid: number; total: number; complete: boolean };
 /** Zum Schluss bestätigt jeder Captain, dass sein Team komplett bereit und bezahlt ist; bestätigen beide, öffnet sich die Spielübersicht. Die Hauptaktion steht oben, Team-Zeilen und Erklärung darunter (Impeccable Lauf 2, P1-2). */
-export function FinalConfirm({ matchId, teams, myTeamId, paymentsOn, minPlayers, payable, amountText, primary = false, priceOpen = false, pausiert = false }: { primary?: boolean; priceOpen?: boolean; pausiert?: boolean; matchId: string; teams: FinalTeam[]; myTeamId: string | null; paymentsOn: boolean; minPlayers: number; payable: boolean; amountText: string | null }) {
+export function FinalConfirm({ matchId, teams, myTeamId, paymentsOn, minPlayers, payable, amountText, primary = false, priceOpen = false, sperre = null }: { primary?: boolean; priceOpen?: boolean; /** Grund, warum die Aktion ablehnen würde (server/lobby.ts), sonst null. */ sperre?: string | null; matchId: string; teams: FinalTeam[]; myTeamId: string | null; paymentsOn: boolean; minPlayers: number; payable: boolean; amountText: string | null }) {
   const mine = teams.find((t) => t.id === myTeamId);
-  // Backlog 357/364: kann der Server die Bestätigung nicht annehmen, ist der Knopf gesperrt und nennt EINEN Grund (die Pause zuerst, sie gilt unabhängig vom Team)
-  const grund = pausiert ? "Gerade nicht möglich: Die Bezahlung ist pausiert." : mine && !mine.complete ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${paymentsOn ? " und bezahlt" : ""}.` : null;
+  // Backlog 357/364: würde der Server ablehnen, ist der Knopf gesperrt und nennt genau EINEN Grund (die Entscheidung trifft server/lobby.ts, nicht diese Komponente)
+  const grund = sperre;
   const knopfKlasse = `btn ${primary && !grund ? "btn-primary" : "btn-ghost"} w-full disabled:opacity-60`;
   return (
     <section className="card space-y-3 border-accent/60" aria-label={payable ? ZP.finalHeading : ZP.finalHeadingFree} data-testid="final-confirm">

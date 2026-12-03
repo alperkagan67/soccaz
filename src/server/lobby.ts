@@ -23,7 +23,7 @@ import { recordLateCancel } from "./stats";
 import { paymentsEnabled } from "./settings";
 import { startChargesInBackground } from "./payments/charge-trigger";
 import { chargeAmount } from "./payments/charge-run";
-import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, assertNotLegacyMoney, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
+import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
@@ -328,26 +328,44 @@ export async function revalidateFinal(tx: Tx, matchId: string) {
   if (m.awayFinalAt && !(await teamComplete(tx, matchId, m.awayTeamId))) await tx.update(matches).set({ awayFinalAt: null }).where(eq(matches.id, matchId));
 }
 
+/** Warum die letzte Bestätigung gerade nicht geht; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 357/364). */
+export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bezahlung" | "team"; text: string };
+
+/** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel. */
+export async function spielSperre(tx: Tx, match: MatchRow): Promise<BestaetigungsSperre | null> {
+  if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: "Erst müssen Uhrzeit und Halle feststehen." };
+  if (await legacyMoneyBlocked(tx, match)) return { code: "altgeld", text: LEGACY_STILLGELEGT }; // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
+  return null;
+}
+
+/** Sperren für das Team des Captains: Preis offen (Kartenmodell), Bezahlung nicht möglich, Team nicht komplett. */
+export async function teamSperre(tx: Tx, match: MatchRow, teamId: string): Promise<BestaetigungsSperre | null> {
+  const card = await cardModeActive(tx, match);
+  // Backlog 233 (R-T365d): im Kartenmodell nie bestaetigen (= zahlungspflichtig zusagen), solange der Preis unbekannt ist; der Preis, den die Seite zeigt, ist derselbe (displayPriceCents)
+  if (preisZustand(card, await displayPriceCents(tx, match)) === "offen") return { code: "preis", text: ZP.finalPriceOpen };
+  // Zahlungen AN ohne Kartenfluss (Notschalter, Altgeld) und ein Preis: Bezahlen ist gerade nicht möglich, also auch keine Zusage (Backlog 209)
+  if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) return { code: "bezahlung", text: BEZAHLUNG_NICHT_MOEGLICH };
+  if (!(await teamComplete(tx, match.id, teamId))) {
+    const mindest = mindestJeTeam(match);
+    return { code: "team", text: card ? `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit und bezahlt.` };
+  }
+  return null;
+}
+
 /** Der Captain bestätigt zum Schluss: Alle in meinem Team sind bereit und haben bezahlt. Bestätigen beide Captains, steht das Spiel endgültig. */
 export async function finalConfirm(userId: string, matchId: string) {
   let bothConfirmed = false;
   await mutateLobby(userId, matchId, async (tx, match) => {
     const mindest = mindestJeTeam(match);
-    if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") throw new DomainError("Erst müssen Uhrzeit und Halle feststehen.");
-    await assertNotLegacyMoney(tx, match); // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
+    const amSpiel = await spielSperre(tx, match);
+    if (amSpiel) throw new DomainError(amSpiel.text);
     const [admin] = await tx
       .select({ teamId: teamMembers.teamId })
       .from(teamMembers)
       .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
     if (!admin) throw new DomainError("Nur der Captain kann die Lobby zum Schluss bestätigen.");
-    const card = await cardModeActive(tx, match);
-    // Backlog 233 (R-T365d): im Kartenmodell nie bestaetigen (= zahlungspflichtig zusagen), solange der Preis unbekannt ist; der Preis, den die Seite zeigt, ist derselbe (displayPriceCents)
-    if (preisZustand(card, await displayPriceCents(tx, match)) === "offen") throw new DomainError(ZP.finalPriceOpen);
-    // Zahlungen AN ohne Kartenfluss (Notschalter) und ein Preis: Bezahlen ist gerade nicht möglich, also auch keine Zusage (Backlog 209)
-    if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
-    if (!(await teamComplete(tx, matchId, admin.teamId))) {
-      throw new DomainError(card ? `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit und bezahlt.`);
-    }
+    const amTeam = await teamSperre(tx, match, admin.teamId);
+    if (amTeam) throw new DomainError(amTeam.text);
     const both = (await istAltPrivatspiel(tx, match)) && (await isAdminOf(tx, userId, match.homeTeamId)) && (await isAdminOf(tx, userId, match.awayTeamId)); // nur Altspiele: neue Spiele bestätigt jeder Captain für sein Team
     if (both) {
       if (!(await teamComplete(tx, matchId, match.homeTeamId)) || !(await teamComplete(tx, matchId, match.awayTeamId))) throw new DomainError(`Es müssen in beiden Teams mindestens ${mindest} Spieler da sein und alle bereit und bezahlt.`);

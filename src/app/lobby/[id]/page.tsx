@@ -36,7 +36,8 @@ import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
-import { canViewLobby, getLobby } from "@/server/lobby";
+import { canViewLobby, getLobby, spielSperre, teamComplete, teamSperre } from "@/server/lobby";
+import type { Tx } from "@/server/tx";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
 import { ChallengePanel } from "./ChallengePanel";
@@ -192,6 +193,11 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const mayBeHall = Boolean(user) && !v.participant && v.adminOf.length === 0 && !v.platformAdmin;
   const hallOperator = mayBeHall && user ? await isVenueManager(user.id) : false;
   const sicht = lobbySicht({ userId: user?.id ?? null, hallOperator, participant: Boolean(v.participant), teamAdmin: v.adminOf.length > 0, platformAdmin: v.platformAdmin });
+  // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
+  const lesend = db as unknown as Tx;
+  const teamKomplett = myFinalTeamId ? await teamComplete(lesend, match.id, myFinalTeamId) : false;
+  const sperre = myFinalTeamId ? ((await spielSperre(lesend, match)) ?? (await teamSperre(lesend, match, myFinalTeamId))) : null;
+  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${payments.enabled && !cardOn && payments.priceCents !== 0 ? " und bezahlt" : ""}.` : sperre.text;
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
     { id: match.awayId, name: match.awayName, final: match.awayFinalAt },
@@ -199,8 +205,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     const list = participants.filter((p) => p.teamId === t.id);
     const paid = list.filter((p) => p.paid).length;
     const ready = list.filter((p) => p.ready).length;
-    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && list.length >= mindest && // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste)
-       ready === list.length && (cardOn ? teamCardsReady[t.id] === true : !payments.enabled || paid === list.length) };
+    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && teamKomplett }; // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste); Regel wie der Server (teamComplete)
   });
   const myFinal = finalTeams.find((t) => t.id === myFinalTeamId);
   const stand = lobbyStand({
@@ -364,7 +369,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={stand.aktion === "final"}
-          pausiert={pausiert}
+          sperre={sperrText}
           teams={finalTeams}
         />
       )}
@@ -568,7 +573,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={false}
-          pausiert={pausiert}
+          sperre={sperrText}
           teams={finalTeams}
         />
       )}

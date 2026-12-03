@@ -33,6 +33,7 @@ test("Letzte Bestätigung beider Captains öffnet die Spielübersicht mit Ort, N
   // beide Captains sind noch nicht bereit: die Bestätigung ist nicht möglich
   await expect(a.getByTestId("final-confirm")).toContainText("Captain hat noch nicht bestätigt");
   await expect(a.getByTestId("final-confirm")).toContainText("Noch nicht möglich");
+  await expect(a.getByTestId("final-confirm").getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled(); // Backlog 357: nicht anklickbar, nicht nur beschriftet
   await clickWhenReady(a, "Ich bin bereit");
   await clickWhenReady(b, "Ich bin bereit");
 
@@ -96,4 +97,20 @@ test("Letzte Bestätigung beider Captains öffnet die Spielübersicht mit Ort, N
   await expect(a.getByTestId("final-score")).toContainText("1 : 0");
   await expect(a.getByText("Beide Captains haben das Ergebnis bestätigt.")).toBeVisible();
   expect((await query<{ minute: number }>("select minute from match_events where match_id = $1", [matchId]))[0].minute).toBe(17);
+});
+
+test("Bezahlung pausiert (Zahlungen AN, Kartenzahlung AUS, Spiel mit Preis): „Spiel bestätigen“ ist gesperrt und nennt die Bezahlung", async ({ browser }) => {
+  const { a, matchId } = await setupLobby(browser, "uep");
+  await query("update matches set price_cents = 8000, cost_cents = 8000 where id = $1", [matchId]);
+  await setPlatformSetting("card_payments_enabled", false);
+  await setPlatformSetting("payments_enabled", true);
+  try {
+    await a.reload();
+    const feld = a.getByTestId("final-confirm");
+    await expect(feld.getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled({ timeout: 60_000 });
+    await expect(feld).toContainText("Bezahlung ist gerade nicht möglich");
+    await expect(feld).not.toContainText("Noch nicht möglich"); // genau ein Grund (Backlog 364)
+  } finally {
+    await setPlatformSetting("payments_enabled", false);
+  }
 });
