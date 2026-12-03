@@ -186,10 +186,12 @@ export async function deliverPending(limit = 200): Promise<number> {
 }
 
 export async function savePushSubscription(userId: string, sub: { endpoint: string; p256dh: string; auth: string; userAgent?: string | null }) {
+  // Nur diese vier Felder aus dem Objekt: es kommt vom Browser. Konto, Kennung und Zeitpunkte setzt allein der Server.
+  const felder = { p256dh: sub.p256dh, auth: sub.auth, userAgent: sub.userAgent ?? null };
   await db
     .insert(pushSubscriptions)
-    .values({ userId, ...sub })
-    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId, p256dh: sub.p256dh, auth: sub.auth, userAgent: sub.userAgent ?? null } });
+    .values({ userId, endpoint: sub.endpoint, ...felder })
+    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId, ...felder } });
 }
 
 export async function removePushSubscription(userId: string, endpoint: string) {
