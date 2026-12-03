@@ -4,12 +4,12 @@ Status: Plan, nur Doku. **Korrektur nach dem Lauf (2026-12-03):** Der Seed legt 
 
 ## Ziel in Nutzersprache (das bekommt der Test-Agent)
 
-„Ich bin Captain eines Teams und möchte mein Team bei einem Turnier anmelden.“ Der Agent bekommt nur dieses Ziel, die Startadresse (der Einladungslink; ursprünglich geplant `/turniere`) und ein Testkonto, nicht die Soll-Zahl.
+„Ich bin Captain eines Teams und möchte mein Team bei einem Turnier anmelden.“ Der Agent bekommt nur dieses Ziel, die Startadresse (der Einladungslink des Veranstalters) und ein Testkonto, nicht die Soll-Zahl.
 
 ## Soll (X, vom Task Manager gehalten)
 
-Höchstens **4 Aktionen von der Turnierliste bis „Euer Team ist angemeldet“**, ohne Hilfe und ohne Sackgasse:
-1. In der Liste das offene Turnier antippen („Anmelden“ bzw. der Eintrag).
+Höchstens **4 Aktionen vom geöffneten Einladungslink bis „Euer Team ist angemeldet“**, ohne Hilfe und ohne Sackgasse:
+1. Den Einladungslink öffnen und anmelden (Dev-Login; zählt mit).
 2. Das eigene Team wählen (entfällt bei genau einem Team, dann vorbelegt).
 3. „Team anmelden“ bestätigen.
 4. Reserve (z. B. Hinweis „Anmeldung läuft“ lesen, kein Klick nötig).
@@ -20,7 +20,7 @@ Zusatzkriterien (Begriffe T5, `docs/design/begriffe.md`): sichtbar sind „Angem
 
 | Nr. | Wer | Ablauf | Erwartung |
 |---|---|---|---|
-| B7a | Captain mit einem vollständigen Team (mind. 4 Mitglieder) | `/turniere` → Turnier → anmelden | angemeldet in ≤ 4 Aktionen; „Angemeldete Teams (1 von N)“ nennt das Team |
+| B7a | Captain mit einem vollständigen Team (mind. 4 Mitglieder) | Einladungslink → anmelden | angemeldet in ≤ 4 Aktionen; „Angemeldete Teams (1 von N)“ nennt das Team |
 | B7b | Captain mit zwei Teams | wie B7a, Teamwahl nötig | die Wahl ist verständlich (Team-Namen, keine IDs) |
 | B7c | Captain, Team mit nur 3 Mitgliedern | Anmeldung versucht | verständliche Meldung (Team-Pflicht: mind. 4), mit nächstem Schritt „Mitglieder einladen“, keine Sackgasse |
 | B7d | Mitglied (kein Captain) desselben Turniers | Turnierseite öffnen | „Für <Team> mitspielen“ statt Team-Anmeldung; sonst nur Hinweis, dass der Captain anmeldet |
@@ -33,8 +33,8 @@ Neues Skript `scripts/seed-turnier-anmeldung.mts` nach dem Muster von `seed-vera
 - `anmeldung-captain2@test.local` (Captain von zwei vollständigen Teams) → B7b.
 - `anmeldung-klein@test.local` (Captain von „Test-Team Klein“ mit 3 Mitgliedern) → B7c.
 - `anmeldung-mitglied@test.local` (Mitglied von „Test-Team Eins“, kein Captain) → B7d.
-- Zwei Turniere (beide privat, mit Einladungslink) im Status Anmeldung (Veranstalterkonto `anmeldung-veranstalter@test.local`, Anmeldeschluss in der Zukunft, 8 Plätze, Gratis-Turnier damit die Zahlung nicht stört) und ein Link-Turnier (privat, Token) für den Weg per Einladungslink.
-- Ausgabe des Skripts: Startadresse `/turniere` und das Testkonto je Szenario.
+- **Zwei** Turniere, beide privat und nur per Einladungslink erreichbar, im Status Anmeldung (Veranstalterkonto `anmeldung-veranstalter@test.local`, Anmeldeschluss in der Zukunft, 8 Plätze, Gratis-Turnier damit die Zahlung nicht stört): „Anmeldung Hallenturnier Essen“ (Link A) und „Anmeldung Link-Turnier Essen“ (Link B).
+- Ausgabe des Skripts: die zwei Einladungslinks (Link A, Link B) und das Testkonto je Szenario.
 
 ## Umgebung
 
