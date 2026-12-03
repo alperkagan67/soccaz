@@ -49,7 +49,8 @@ function pruefe(rel: string, text: string): string[] {
   for (const f of funktionen(text)) {
     for (const p of f.params.slice(1)) {
       if (!KENNUNG_PARAM.test(p)) continue;
-      const muster = new RegExp(`(?:\\b${p}\\s*[!=]==|[!=]==\\s*${p}\\b|\\.(?:includes|has|get)\\(\\s*${p}\\s*\\))`);
+      // `typeof x !== "string"` ist eine Typprüfung, kein Vergleich von Kennungen
+      const muster = new RegExp(`(?:(?<!typeof )\\b${p}\\s*[!=]==|[!=]==\\s*${p}\\b|\\.(?:includes|has|get)\\(\\s*${p}\\s*\\))`);
       if (muster.test(f.rumpf) && !AUSNAHMEN.has(`${rel}#${f.name}#${p}`)) funde.push(`${rel}#${f.name}#${p}`);
     }
   }
@@ -78,6 +79,7 @@ describe("Waechter: Eingabe-Kennungen nur ueber kennung() vergleichen", () => {
       "export async function a(userId: string, teamId: string) { if (teamId === userId) return; }",
       "export function b(userId: string, targetUserId: string, extra?: number | null) { return liste.includes(targetUserId); }",
       "export async function c(userId: string, eingabeTeamId: string) { const teamId = kennung(eingabeTeamId); return teamId === userId; }",
+      "export function d(userId: string, teamId: string) { if (typeof teamId !== 'string') return; }",
     ].join("\n");
     expect(pruefe("x.ts", beispiel)).toEqual(["x.ts#a#teamId", "x.ts#b#targetUserId"]);
   });
