@@ -31,6 +31,7 @@
       "user-menu.spec.ts",
       "a11y.spec.ts",
       "look-schalter.spec.ts",
+      "look-admin.spec.ts",
       "admin.spec.ts",
       "app-meine-spiele.spec.ts",
       "basics.spec.ts",
