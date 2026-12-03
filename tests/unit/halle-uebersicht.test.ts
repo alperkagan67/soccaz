@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HalleUebersicht, monatsName } from "@/app/halle/HalleUebersicht";
 
 // 011 AC-5 (M3): Anzeige der Buchungen und des Durchlaufgelds. Die Mandantentrennung selbst prüft tests/integration/venue-reporting.test.ts; hier: Anzeige, Leerzustände, Monatswahl, Verdrahtung der Seite.
-const stand = vi.hoisted(() => ({ aufrufe: [] as unknown[][] }));
+const stand = vi.hoisted(() => ({ aufrufe: [] as unknown[][], aus: false }));
+vi.mock("@/server/zahlungen-aus", () => ({ zahlungenAus: async () => stand.aus }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/halle", redirect: () => {}, notFound: () => {} }));
 vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Paket L6b: die Seite fragt den Look-Schalter; hier gilt die bisherige Darstellung
@@ -27,10 +28,10 @@ const buchung = (over: Partial<Props["buchungen"]["rows"][number]> = {}): Props[
   kind: "turnier", matchId: null, tournamentId: "t1", venueId: "v1", venueName: "Halle Nord", startsAt: new Date("2026-12-12T09:00:00Z"), durationMin: 180, title: "Hallencup", count: 8, countLabel: "Teams", status: "registration", hall: "offen", rentCents: 24000, ...over,
 });
 const geld = { kind: "spiel" as const, matchId: "m1", tournamentId: null, venueId: "v1", venueName: "Halle Nord", startsAt: new Date("2026-12-05T18:00:00Z"), title: "Rot gegen Blau", creditedCents: 10000, deductedCents: 1000, netCents: 9000, status: "vorgemerkt" as const };
-function html(opts: { rows?: Props["buchungen"]["rows"]; geld?: boolean; hallen?: number; monat?: string | null; monate?: string[] } = {}) {
+function html(opts: { aus?: boolean; rows?: Props["buchungen"]["rows"]; geld?: boolean; hallen?: number; monat?: string | null; monate?: string[] } = {}) {
   const venues = Array.from({ length: opts.hallen ?? 1 }, (_, i) => ({ id: `v${i + 1}`, name: i ? "Halle Süd" : "Halle Nord" }));
   const kopf = { venues, monat: opts.monat ?? null, monate: opts.monate ?? ["2026-12", "2026-10"], standard: ["2026-12", "2026-11"] };
-  return renderToStaticMarkup(createElement(HalleUebersicht, { buchungen: { ...kopf, rows: opts.rows ?? [] }, auszahlungen: { ...kopf, rows: opts.geld ? [geld] : [], totalNetCents: opts.geld ? 9000 : 0 } }));
+  return renderToStaticMarkup(createElement(HalleUebersicht, { buchungen: { ...kopf, rows: opts.rows ?? [] }, auszahlungen: { ...kopf, rows: opts.geld ? [geld] : [], totalNetCents: opts.geld ? 9000 : 0 }, aus: opts.aus }));
 }
 const text = (m: string) => m.replace(/<[^>]+>/g, " ").replace(/[\s ]+/g, " ");
 
@@ -52,6 +53,24 @@ describe("HalleUebersicht", () => {
     for (const s of ["Hallencup", "12.12.", "10:00 Uhr", "180 Minuten", "Turnier · 8 Teams", "240,00 €", "Anmeldung läuft", "Zusage offen", "Teamspiel · 10 Spieler", "Abgesagt", "Von dir zugesagt", "Von dir abgelehnt", "1 Team "]) expect(t, s).toContain(s);
     expect(t).not.toContain("1 Teams");
     expect(t).not.toContain("Halle Nord"); // bei einer Halle ohne Hallennamen je Zeile
+  });
+
+  it("Zahlungen AUS ohne vorgemerktes Geld: kein Durchlaufgeld-Abschnitt, Buchungen bleiben (Backlog 434)", () => {
+    const m = html({ aus: true, rows: [buchung()] });
+    expect(m).not.toContain("halle-durchlaufgeld");
+    expect(m).not.toContain("kein-durchlaufgeld");
+    expect(text(m)).not.toMatch(/Durchlaufgeld|Provision|Erstattung|vorgemerkt/);
+    expect(m).toContain('data-testid="halle-buchung"');
+  });
+
+  it("Zahlungen AUS mit vorgemerkten Posten (Altbestand): der Abschnitt bleibt, Geld wird nie versteckt", () => {
+    const m = html({ aus: true, geld: true });
+    expect(m).toContain('data-testid="durchlaufgeld-summe"');
+    expect(m).toContain('data-testid="halle-durchlauf"');
+  });
+
+  it("Zahlungen AN: Abschnitt auch ohne Posten", () => {
+    expect(html({ aus: false })).toContain('data-testid="kein-durchlaufgeld"');
   });
 
   it("mehrere Hallen: Hallenname je Zeile", () => {

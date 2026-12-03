@@ -122,7 +122,7 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
     events,
     mvp: mvp ?? null,
     voting: { open: votingOpen, canVote: votingOpen && iPlayed, myVote: myVoteRow?.candidateId ?? null, closesAt: match.finalizedAt ? new Date(match.finalizedAt.getTime() + MVP_WINDOW_HOURS * 3_600_000) : null },
-    noShowAdminTeams: noShowOpen ? (platformAdmin ? [match.homeId, match.awayId] : adminOf) : [],
+    noShowAdminTeams: noShowOpen ? (schiedsAdmin ? [match.homeId, match.awayId] : adminOf) : [], // befangene Plattform-Admins (Turnierspiel eines eigenen Teams) bekommen nur die Rechte ihres Teams
     live,
     result: result ?? null,
     phase,

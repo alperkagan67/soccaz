@@ -54,6 +54,8 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
 }
 
 type MyActionsProps = {
+  /** Zahlungen AUS: kein Kartenhinweis beim Beitreten */
+  aus?: boolean;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
@@ -70,7 +72,7 @@ type MyActionsProps = {
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
@@ -177,7 +179,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
           Dem Spiel beitreten
         </button>
       )}
-      {mode === "join" && (
+      {mode === "join" && !aus && (
         <p className="text-sm text-muted" data-testid="join-hint">{ZP.hintLater}</p>
       )}
       {mode === "substitute" && (

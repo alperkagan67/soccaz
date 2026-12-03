@@ -5,7 +5,7 @@ import { SubmitButton } from "@/components/FormBits";
 import { useFormAction } from "@/components/useFormAction";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 
-export function AcceptForm({ requestId, teams }: { requestId: string; teams: { id: string; name: string }[] }) {
+export function AcceptForm({ requestId, teams, aus = false }: { requestId: string; teams: { id: string; name: string }[]; /** Zahlungen AUS: kein Kartenhinweis */ aus?: boolean }) {
   const { state, pending, onSubmit, formAction } = useFormAction(acceptRequestAction.bind(null, requestId));
   return (
     <form action={formAction} onSubmit={onSubmit} className="card space-y-3">
@@ -24,7 +24,7 @@ export function AcceptForm({ requestId, teams }: { requestId: string; teams: { i
         </>
       )}
       <SubmitButton pending={pending}>Spiel annehmen</SubmitButton>
-      <p className="text-xs text-muted" data-testid="accept-hint">{ZP.hintLater}</p>
+      {!aus && <p className="text-xs text-muted" data-testid="accept-hint">{ZP.hintLater}</p>}
       {state?.error && <p className="error" role="alert">{state.error}</p>}
     </form>
   );

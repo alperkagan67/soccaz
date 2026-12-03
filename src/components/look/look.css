@@ -869,3 +869,23 @@ body:has([data-look] [data-spielerseite]):has(header a[href^="/anmelden"]) nav a
 .look [data-suche] [data-testid="search-mode-team"] .btn-primary, .look [data-suche] > header ~ div > .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 body:has([data-look] [data-suche] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
 body:has([data-look] [data-suche]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Politur 4 (klein): Spiel-Detail 390 px: Beschriftungen und Felder des Ergebnis-Formulars bündig (gleiche Beschriftungshöhe, Felder auf einer Linie); Einstellungen: langer Haken-Text mit Luft zur Trennlinie */
+.look [data-spielseite] form label.label, .look [data-spielseite] form label:not(:has(input)) { display: flex; align-items: flex-end; min-height: 3.25rem; }
+.look [data-spielseite] form .grid, .look [data-spielseite] form .flex { align-items: end; }
+.look [data-einstellungen] label:has(input[type="checkbox"]) { padding-block: 0.625rem; }
+/* Look für /spiel/[token] (Einladung zum Privatspiel): Gestaltung per Attribut, Inhalt unverändert; eine gefüllte Fläche je Bildschirm (Hauptknopf), Anmelden im Kopf und Mitte der unteren Leiste als Umriss */
+.look [data-einladungsseite] { max-width: 28rem; margin-inline: auto; }
+.look [data-einladungsseite] h1 { font-size: 1.875rem; line-height: 1.15; font-weight: 800; }
+.look [data-einladungsseite] .text-sm, .look [data-einladungsseite] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-einladungsseite] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-einladungsseite] .card { border-radius: 16px; }
+.look [data-einladungsseite] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-einladungsseite] .field { min-height: 2.75rem; font-size: 1rem; }
+@layer utilities { .look [data-einladungsseite] .btn { min-height: 2.75rem !important; } }
+.look [data-einladungsseite] .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: none; }
+body:has([data-look] [data-einladungsseite] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look] [data-einladungsseite]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+/* Zustand „angemeldet ohne Team“: nur „Eigenes Team gründen“ ist gefüllt; der Zweitweg („Link prüfen“, danach „Beitreten“) ist ein Umriss */
+.look [data-einladungsseite] [data-testid="gegner-kein-team"] form .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-einladungsseite] [data-testid="einladungslink-bestaetigen"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }

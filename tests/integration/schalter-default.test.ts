@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { auditLog } from "@/db/schema";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import globalSetup from "../e2e/global-setup";
-import { enableCardModel } from "../../scripts/lib/seed-switches";
+import { DEV_SWITCHES_MERKER, enableCardModel, enableCardModelMerken, restoreCardModel } from "../../scripts/lib/seed-switches";
 import { cleanup } from "./helpers";
 
 // Schalter-Flip: Seeds schalten Zahlungen UND Kartenmodell EIN (nur lokal), Tests starten und enden im Produktionsstandard AUS/AUS (setup.ts, cleanup.ts, e2e/global-setup.ts).
@@ -40,6 +40,39 @@ describe("Dev-Seed: enableCardModel", () => {
     await setSetting(null, "card_payments_enabled", false);
     expect(await enableCardModel(pool)).toEqual(["card_payments_enabled"]);
     expect(await both()).toEqual([true, true]);
+  });
+});
+
+describe("seed-demo --clean stellt die Schalter wieder her (Backlog 433)", () => {
+  const merkerWeg = () => pool.query("delete from settings where key = $1", [DEV_SWITCHES_MERKER]);
+  const aus = async () => {
+    await setSetting(null, "payments_enabled", false);
+    await setSetting(null, "card_payments_enabled", false);
+    await merkerWeg();
+  };
+  it("nimmt genau die selbst eingeschalteten Schalter zurueck, auch nach doppeltem Seeden, mit Audit-Zeile; danach nichts mehr gemerkt", async () => {
+    await aus();
+    await enableCardModelMerken(pool);
+    expect(await enableCardModelMerken(pool)).toEqual([]);
+    const a0 = await audits("payments_enabled");
+    expect(await restoreCardModel(pool)).toEqual(["payments_enabled", "card_payments_enabled"]);
+    expect(await both()).toEqual([false, false]);
+    expect(await audits("payments_enabled")).toBe(a0 + 1);
+    expect(await restoreCardModel(pool)).toBeNull();
+  });
+  it("ein vorher schon eingeschalteter Schalter bleibt eingeschaltet", async () => {
+    await aus();
+    await setSetting(null, "payments_enabled", true);
+    await enableCardModelMerken(pool);
+    expect(await restoreCardModel(pool)).toEqual(["card_payments_enabled"]);
+    expect(await both()).toEqual([true, false]);
+  });
+  it("ohne Merker (nie geseedet) wird nichts angefasst", async () => {
+    await aus();
+    await setSetting(null, "payments_enabled", true);
+    expect(await restoreCardModel(pool)).toBeNull();
+    expect(await both()).toEqual([true, false]);
+    await aus();
   });
 });
 

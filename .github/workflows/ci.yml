@@ -51,6 +51,22 @@ jobs:
       - run: node scripts/migrate.mjs
       - run: npm run build
 
+  # Tests der Agenten-Schutzhooks und des Worktree-Skripts (node:test, ohne Abhaengigkeiten, keine Secrets, Rechte wie oben nur contents: read).
+  # Windows, weil die Hooks dort laufen; unter Linux wuerde der Fall mit der Git-Bash-Pfadform uebersprungen.
+  hook-tests:
+    name: Hook-Tests
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: node --test .claude/hooks/*.test.mjs scripts/worktree.test.mjs
+        shell: bash
+
   # Reine Doku-PRs (alle geaenderten Dateien unter docs/ oder .md, nie .github, package.json, Lockfile oder Code-Baeume) ueberspringen die Browser-Tests.
   # Logik und Tests: scripts/ci-gate.mjs, tests/unit/ci-gate.test.ts. Bei Fehler, leerer Liste, neuem Branch oder Force-Push gilt docs_only=false.
   changes:

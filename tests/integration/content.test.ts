@@ -1,7 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { notifications, users } from "@/db/schema";
+import { notifications, users, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { comments, userWarnings } from "@/db/schema-content";
 import { playerStats } from "@/db/schema-community";
@@ -110,5 +110,30 @@ describe("Melden und Moderation", () => {
     expect(await db.select().from(userWarnings).where(eq(userWarnings.userId, author.id))).toHaveLength(1);
     const notes = await db.select().from(notifications).where(eq(notifications.userId, author.id));
     expect(notes.some((n) => n.title === "Verwarnung")).toBe(true);
+  });
+});
+
+describe("Kommentare nur, wo die Seite sichtbar ist (Backlog 450)", () => {
+  it("privates, gesperrtes oder nicht eingerichtetes Profil und aufgelöstes Team: dieselbe Antwort wie eine unbekannte Kennung", async () => {
+    const autor = await makeUser("k450a");
+    const admin = await makeUser("k450adm", "admin");
+    const ziel = await makeUser("k450z");
+    const auf = (id: string, wer = autor.id) => postComment(wer, { targetType: "player", targetId: id, body: "Hallo zusammen" });
+    await auf(ziel.id); // öffentlich: wie bisher
+    await db.update(users).set({ profilePublic: false }).where(eq(users.id, ziel.id));
+    await expect(auf(ziel.id)).rejects.toThrow("Das Ziel gibt es nicht.");
+    await auf(ziel.id, admin.id); // Plattform-Admins sehen die Seite
+    await db.update(users).set({ profilePublic: true, bannedAt: new Date() }).where(eq(users.id, ziel.id));
+    await expect(auf(ziel.id)).rejects.toThrow("Das Ziel gibt es nicht.");
+    await db.update(users).set({ bannedAt: null, onboardedAt: null }).where(eq(users.id, ziel.id));
+    await expect(auf(ziel.id)).rejects.toThrow("Das Ziel gibt es nicht.");
+
+    const team = await makeTeam(ziel.id, "K450");
+    const an = () => postComment(autor.id, { targetType: "team", targetId: team.id, body: "Starkes Team" });
+    await an();
+    await db.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, team.id));
+    await expect(an()).rejects.toThrow("Das Ziel gibt es nicht.");
+    await db.update(teams).set({ archivedAt: null, kind: "private" }).where(eq(teams.id, team.id));
+    await expect(an()).rejects.toThrow("Das Ziel gibt es nicht.");
   });
 });
