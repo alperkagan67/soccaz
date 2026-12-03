@@ -64,8 +64,8 @@ describe("Segment-Layouts", () => {
     const h = lesen("src/components/look/LookHuelle.tsx");
     expect(h).not.toMatch(/className|style=|@\/server\/(?!look-schalter)/);
   });
-  it("ausgeschlossene Bereiche sind nicht angefasst: Halle, Hallen, Druckseite, Admin, Wurzel-Layout", () => {
-    for (const f of ["src/app/halle/layout.tsx", "src/app/hallen/layout.tsx", "src/app/admin/layout.tsx", "src/app/layout.tsx"]) expect(lesen(f), f).not.toContain("LookHuelle");
+  it("ausgeschlossene Bereiche sind nicht angefasst: Halle, Hallen, Druckseite, Wurzel-Layout (Admin: eigener Look-Block, Paket L9, tests/unit/look-admin.test.ts)", () => {
+    for (const f of ["src/app/halle/layout.tsx", "src/app/hallen/layout.tsx", "src/app/layout.tsx"]) expect(lesen(f), f).not.toContain("LookHuelle");
     expect(lesen("src/app/turniere/[id]/druck/page.tsx")).not.toContain("LookHuelle");
   });
 });
