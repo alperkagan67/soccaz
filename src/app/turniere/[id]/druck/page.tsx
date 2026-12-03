@@ -50,7 +50,7 @@ export default async function TurnierDruckPage({ params, searchParams }: PagePro
 
       {!schedule ? (
         <p className="rounded border-2 border-ink p-3 text-sm" data-testid="druck-noch-kein-plan">
-          Der Spielplan steht noch nicht. Er erscheint, sobald alle Plätze belegt und alle Teams vollzählig sind oder der Veranstalter die Anmeldung schließt.
+          Der Spielplan steht noch nicht. Er erscheint, sobald alle Plätze belegt und alle Teams komplett sind oder der Veranstalter die Anmeldung schließt.
         </p>
       ) : (
         <>

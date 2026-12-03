@@ -39,29 +39,45 @@ function namen(knoten: ReactNode, aus: string[] = []): string[] {
   return aus;
 }
 
+/** Sucht in einem React-Baum nach einem data-testid (ohne zu rendern). */
+const hatTestId = (node: unknown, id: string): boolean => {
+  if (Array.isArray(node)) return node.some((n) => hatTestId(n, id));
+  if (typeof node !== "object" || node === null) return false;
+  const props = (node as { props?: Record<string, unknown> }).props;
+  if (!props) return false;
+  return props["data-testid"] === id || hatTestId(props.children, id);
+};
+const OHNE_SUCHE = { searchParams: Promise.resolve({}) } as unknown as Parameters<typeof DashboardPage>[0];
+const GESCHLOSSEN = { searchParams: Promise.resolve({ lobby: "geschlossen" }) } as unknown as Parameters<typeof DashboardPage>[0];
+
 describe("/app: Schalter look_start_enabled", () => {
   beforeEach(() => {
     zustand.an = false;
     zustand.nurTurnier = false;
   });
   it("AUS (Standard): der bisherige Baum mit Seitenkopf und Spielarten, kein Look", async () => {
-    const gefunden = namen(await DashboardPage());
+    const gefunden = namen(await DashboardPage(OHNE_SUCHE));
     expect(gefunden).toEqual(expect.arrayContaining(["PageShell", "PageHeader", "GameModes"]));
     expect(gefunden).not.toContain("MeineSpieleLook");
     expect(gefunden).not.toContain("LookSeite");
   });
+  it("nach „Lobby schließen“ (?lobby=geschlossen) steht der kurze Hinweis; ohne den festen Wert nicht (kein frei gewählter Text)", async () => {
+    expect(hatTestId(await DashboardPage(GESCHLOSSEN), "lobby-geschlossen")).toBe(true);
+    expect(hatTestId(await DashboardPage(OHNE_SUCHE), "lobby-geschlossen")).toBe(false);
+    expect(hatTestId(await DashboardPage({ searchParams: Promise.resolve({ lobby: "<b>x</b>" }) } as unknown as Parameters<typeof DashboardPage>[0]), "lobby-geschlossen")).toBe(false);
+  });
   it("AUS im Turnier-Betrieb: das bisherige TurnierDashboard", async () => {
     zustand.nurTurnier = true;
-    expect(namen(await DashboardPage())).toEqual(["TurnierDashboard"]);
+    expect(namen(await DashboardPage(OHNE_SUCHE))).toEqual(["TurnierDashboard"]);
   });
   it("AN: Meine Spiele im Look, nicht der bisherige Baum", async () => {
     zustand.an = true;
-    expect(namen(await DashboardPage())).toEqual(["LookSeite", "MeineSpieleLook"]);
+    expect(namen(await DashboardPage(OHNE_SUCHE))).toEqual(["LookSeite", "MeineSpieleLook"]);
   });
   it("AN im Turnier-Betrieb: TurnierDashboardLook", async () => {
     zustand.an = true;
     zustand.nurTurnier = true;
-    expect(namen(await DashboardPage())).toEqual(["LookSeite", "TurnierDashboardLook"]);
+    expect(namen(await DashboardPage(OHNE_SUCHE))).toEqual(["LookSeite", "TurnierDashboardLook"]);
   });
   it("die Weiche ist klein: der bisherige JSX steht unverändert in page.tsx (Quelltext-Wächter bleiben gültig)", () => {
     const s = lesen("src/app/app/page.tsx");

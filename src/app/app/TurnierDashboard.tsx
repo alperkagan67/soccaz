@@ -8,7 +8,7 @@ import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 
-const STATUS = { registration: "Anmeldung offen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
+const STATUS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 const TONE = { registration: "info", payment: "info", running: "ok", finished: "neutral", cancelled: "neutral" } as const;
 
 /**

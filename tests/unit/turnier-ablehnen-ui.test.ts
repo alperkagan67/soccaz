@@ -63,7 +63,7 @@ describe("Veranstalter: zwei Wege, nur die Kategorie", () => {
     expect(box).toMatch(/label="Turnier absagen"[^>]*btn-ghost/);
     expect(box).toContain("!min-h-11"); // 44 px
   });
-  it("kein zweiter 'Turnier absagen'/'Kader wieder öffnen' im Veranstalter-Kasten, solange der Ablehnungs-Kasten die zwei Wege zeigt", () => {
+  it("kein zweiter 'Turnier absagen'/'Spieleranmeldung wieder öffnen' im Veranstalter-Kasten, solange der Ablehnungs-Kasten die zwei Wege zeigt", () => {
     const page = src("src/app/turniere/[id]/page.tsx");
     expect(page).toContain("{inPayment && !declined && (");
     expect(page).toContain("{!(declined && inPayment) && <ActionButton action={cancelTournamentAction");

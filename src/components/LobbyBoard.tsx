@@ -118,7 +118,7 @@ function SearchCard({ s, loggedIn, mine, myWaitingTeamIds, shareBase }: { s: Boa
   const own = myWaitingTeamIds.includes(s.team.id) || (challenge && mine.some((t) => t.id === s.team.id));
   const forMe = challenge && s.target ? mine.some((t) => t.id === s.target!.id) : false;
   const candidates = mine.filter((t) => t.id !== s.team.id);
-  const target = s.sub === "queue" ? `${shareBase}/matchmaking#offen` : `${shareBase}/suche/${s.id}`;
+  const target = s.sub === "queue" ? `${shareBase}/suche#offen` : `${shareBase}/suche/${s.id}`; // Warteschlangen-Einträge stehen auf der Liste (Backlog 422)
   return (
     <li className="card space-y-3" data-testid="board-entry" data-kind="search">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -207,7 +207,7 @@ function SearchCard({ s, loggedIn, mine, myWaitingTeamIds, shareBase }: { s: Boa
         {challenge && !forMe && !own && loggedIn && candidates.length === 0 && <span className="text-xs text-muted">Um herauszufordern, brauchst du ein Team, bei dem du Admin bist.</span>}
         {challenge && !forMe && !own && <Link href={`/suche/${s.id}`} className="inline-flex min-h-11 items-center text-sm text-accent-fg underline">Details</Link>}
         {!loggedIn && !challenge && (
-          <Link href={`/anmelden?next=${encodeURIComponent(s.sub === "queue" ? "/matchmaking#offen" : `/suche/${s.id}`)}`} className="btn btn-ghost text-sm">
+          <Link href={`/anmelden?next=${encodeURIComponent(s.sub === "queue" ? "/suche#offen" : `/suche/${s.id}`)}`} className="btn btn-ghost text-sm">
             Anmelden und Team herausfordern
           </Link>
         )}

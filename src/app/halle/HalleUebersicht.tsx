@@ -13,7 +13,7 @@ const STAND: Record<string, string> = {
   played: "Gespielt",
   disputed: "Strittig",
   cancelled: "Abgesagt",
-  registration: "Anmeldung offen",
+  registration: "Anmeldung läuft",
   payment: "Anmeldung geschlossen",
   running: "Läuft",
   finished: "Beendet",
