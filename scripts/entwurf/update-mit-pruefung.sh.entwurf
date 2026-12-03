@@ -20,6 +20,13 @@ tu() { # einziger Weg fuer Befehle, die etwas aendern: im Trockenlauf nur nennen
 
 if [ "$DRY_RUN" = "0" ]; then
   case "$APP_ADRESSE" in "<ADRESSE_DER_ANWENDUNG>"|"") echo "[update] Abbruch: Adresse nicht gesetzt" >&2; exit 2 ;; esac
+  # Form der Adresse: nur verschluesselt, nie als Schalter fuer curl lesbar, keine Leerzeichen
+  schema="https"
+  case "$APP_ADRESSE" in
+    -*|*[[:space:]]*) echo "[update] Abbruch: Adresse hat eine unzulaessige Form" >&2; exit 2 ;;
+    "${schema}://"?*) ;;
+    *) echo "[update] Abbruch: Adresse muss mit ${schema} beginnen" >&2; exit 2 ;;
+  esac
   [ "$(git branch --show-current)" = "main" ] || { echo "[update] Abbruch: nicht auf main" >&2; exit 2; }
   stand="$(git status --porcelain --untracked-files=no)"
   [ -z "$stand" ] || { echo "[update] Abbruch: es gibt lokale Aenderungen an versionierten Dateien" >&2; exit 2; }

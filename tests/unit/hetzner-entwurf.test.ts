@@ -59,6 +59,24 @@ describe("update-mit-pruefung", () => {
   });
 });
 
+describe("server-vorpruefung: Ports", () => {
+  const t = skript("server-vorpruefung");
+  it("Bindungen nur auf den Rechner selbst zählen nicht; ein Fehler von ss gilt nicht als bestanden; keine Zeilen von ss in der Ausgabe", () => {
+    expect(t).toContain('liste="$(ss -ltnH)" || return 1');
+    expect(t).toContain("$4 !~ /^(127\\.|\\[::1\\]:)/");
+    expect(code(t).join("\n")).not.toMatch(/\bss\b[^\n]*\|\s*(grep|cat|tee)\b|echo[^\n]*\$\{?liste/);
+  });
+});
+
+describe("update-mit-pruefung: Form der Adresse", () => {
+  it("vor jedem Befehl: kein führender Bindestrich, keine Leerzeichen, nur verschlüsselt", () => {
+    const j = code(skript("update-mit-pruefung")).join("\n");
+    expect(j).toContain("-*|*[[:space:]]*)");
+    expect(j).toContain('"${schema}://"?*)');
+    expect(j.indexOf("unzulaessige Form")).toBeLessThan(j.indexOf("tu $COMPOSE exec"));
+  });
+});
+
 describe("Papier", () => {
   it("verweist auf das Runbook, nennt alle drei Entwürfe und keine Termine", () => {
     const d = lies("docs/design/hetzner-vorbereitung.md");
@@ -66,5 +84,6 @@ describe("Papier", () => {
     for (const n of ALLE) expect(d).toContain(`${n}.sh.entwurf`);
     expect(d).not.toMatch(/\b\d{1,2}\.\d{1,2}\.(20\d\d)?\b|https?:\/\//);
     expect(lies("docs/BETRIEB.md")).toContain("design/hetzner-vorbereitung.md");
+    expect(d).toContain("`export NAME=…` wird nicht erkannt");
   });
 });
