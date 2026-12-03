@@ -44,7 +44,7 @@ export async function privatspielTeamsFuer(userId: string): Promise<{ id: string
 }
 
 /** Name des Platzhalter-Teams, solange der Gegner-Captain noch nicht angenommen hat. */
-export const PLATZHALTER_NAME = "Gegner offen";
+export const PLATZHALTER_NAME = "Gegner noch nicht dabei"; // Erstnutzer B4 Befund 4: „Team gegen Gegner offen“ klang nach öffentlicher Suche (und „Gegner gesucht“ steht schon für die öffentliche Suche in der Liste); ältere Spiele tragen noch „Gegner offen“ und laufen aus
 
 export type PrivateGameInput = {
   /** Das echte Team des Captains, das das Spiel anlegt (Team-Pflicht: Privatspiele laufen zwischen zwei Teams). */
@@ -125,7 +125,7 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
     }
     const suffix = randomBytes(4).toString("hex");
     // Platzhalter für den Gegner: ein Spiel-Team ohne Mitglieder, ohne Statistik, nie in Listen, Suche, Ranglisten, Sitemap oder Export (kind "private"); matches.away_team_id ist NOT NULL.
-    // Es verschwindet, sobald der Gegner-Captain annimmt (acceptPrivateInvite) und ist bis dahin nur als "Gegner offen" im Spiel zu sehen.
+    // Es verschwindet, sobald der Gegner-Captain annimmt (acceptPrivateInvite) und ist bis dahin nur als "Gegner noch nicht dabei" (ältere Spiele: "Gegner offen") im Spiel zu sehen.
     const [platzhalter] = await tx
       .insert(teams)
       .values({ name: PLATZHALTER_NAME, slug: `privat-${suffix}-gegner`, city: input.city, createdBy: userId, kind: "private" as const })
