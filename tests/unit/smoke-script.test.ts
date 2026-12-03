@@ -68,7 +68,7 @@ describe("scripts/smoke.mjs --zahlungen-aus (beide Zahlungsschalter AUS)", () =>
     ...pages,
     "/turniere": { status: 200, body: html('<a href="/turniere/' + uuid + '">Cup</a> ' + SMOKE_HINWEIS) },
     "/hilfe": { status: 200, body: html("Hilfe. " + SMOKE_HINWEIS + " Tore und Karten erfassen.") },
-    ["/turniere/" + uuid]: { status: 200, body: html("Kader füllen. Bereit melden.") },
+    ["/turniere/" + uuid]: { status: 200, body: html("Anmeldung läuft. Bereit melden.") },
   };
   const mit = (pfad: string, inner: string) => fake({ ...sauber, [pfad]: { status: 200, body: html(inner) } });
   it("sauber: bestanden (Skripte und Tags zählen nicht, Hinweissatz und Fußball-Karten sind erlaubt)", async () => {

@@ -57,7 +57,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
 
       <Challenges incoming={challenges.incoming} outgoing={challenges.outgoing} />
 
-      <form className="card grid grid-cols-2 gap-3 sm:grid-cols-3" method="get" aria-label="Spiele filtern">
+      <form id="offen" className="card grid grid-cols-2 gap-3 sm:grid-cols-3" method="get" aria-label="Spiele filtern">
         <div>
           <label className="label" htmlFor="city">Stadt</label>
           <select id="city" name="city" defaultValue={filter.city ?? ""} className="field">

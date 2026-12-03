@@ -53,7 +53,7 @@ import { STATUS_TON, TurnierKopf } from "./TurnierLook";
 
 export const metadata: Metadata = { title: "Turnier", robots: { index: false } };
 
-const STATUS_BASIS = { registration: "Kader füllen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
+const STATUS_BASIS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 
 export default async function TournamentPage({ params, searchParams }: PageProps<"/turniere/[id]">) {
   const { id } = await params;
@@ -196,8 +196,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         <section className="card space-y-1 text-sm" aria-label="So wird bezahlt" data-testid="pricing-box">
           <h2 className="font-semibold">So läuft es ab</h2>
           <ol className="list-decimal space-y-0.5 pl-5 text-muted">
-            <li className={inRegistration ? "text-ink" : ""}>Alle Teams füllen ihren Kader. Der Captain meldet: „Team ist vollzählig“.</li>
-            <li className={inPayment ? "text-ink" : ""}>Sobald alle Teams vollzählig sind, wird der Preis pro Spieler automatisch berechnet: Hallenkosten geteilt durch alle Spieler.</li>
+            <li className={inRegistration ? "text-ink" : ""}>Jedes Team meldet seine Spieler an. Der Captain meldet: „Team ist komplett“.</li>
+            <li className={inPayment ? "text-ink" : ""}>Sobald alle Teams komplett sind, wird der Preis pro Spieler automatisch berechnet: Hallenkosten geteilt durch alle Spieler.</li>
             <li className={inPayment ? "text-ink" : ""}>{data.cardMode ? "Jeder Spieler hinterlegt eine Karte (oder ein Mitspieler übernimmt seinen Anteil). Die Ampel wird grün. Bezahlt wird jetzt nichts." : "Jeder Spieler bezahlt genau diesen Betrag (oder der Captain für ihn). Die Ampel wird grün."}</li>
             <li className={t.status === "running" ? "text-ink" : ""}>{data.cardMode ? "Zur Frist wird der Anteil von der Karte abgebucht. Sind alle abgebucht, erscheint das Bracket." : "Haben alle bezahlt, erscheint das Bracket."}</li>
           </ol>
@@ -209,7 +209,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             <p data-testid="final-share">Preis pro Spieler: <strong>{formatEuro(pricing.shareCents ?? 0)}</strong> ({pricing.players} Spieler).</p>
           ) : (
             <p data-testid="reservation-info" className="text-muted">
-              Der Preis steht noch nicht fest. {pricing.range && `Je nach Kadergröße landet er zwischen ${formatEuro(pricing.range.lowest)} und ${formatEuro(pricing.range.highest)} pro Spieler.`}
+              Der Preis steht noch nicht fest. {pricing.range && `Je nach Zahl der Spieler landet er zwischen ${formatEuro(pricing.range.lowest)} und ${formatEuro(pricing.range.highest)} pro Spieler.`}
             </p>
           )}
         </section>
@@ -311,17 +311,17 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           <div className="flex flex-wrap gap-2">
             <Link href={`/turniere/${t.id}/druck${tokenQuery}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !min-h-11 !px-4 text-sm" data-testid="druck-link">Spielplan drucken</Link>
             {inRegistration && free && teams.filter((x) => x.ready).length >= 4 && (teams.length < t.maxTeams || teams.some((x) => !x.ready)) && (
-              <ActionButton action={closeWithJoinedAction.bind(null, t.id)} label={`Anmeldung schließen und mit den ${teams.filter((x) => x.ready).length} bereiten Teams starten`} confirm="Die Anmeldung wird geschlossen. Teams, deren Kader nicht vollzählig ist, sind nicht dabei. Danach erscheint der Spielplan." className="btn btn-primary !min-h-11 !px-4 text-sm" />
+              <ActionButton action={closeWithJoinedAction.bind(null, t.id)} label={`Anmeldung schließen und mit den ${teams.filter((x) => x.ready).length} bereiten Teams starten`} confirm="Die Anmeldung wird geschlossen. Teams, die noch nicht komplett sind, sind nicht dabei. Danach erscheint der Spielplan." className="btn btn-primary !min-h-11 !px-4 text-sm" />
             )}
             {inRegistration && !free && data.deadlinePassed && teams.length < t.maxTeams && teams.length >= 4 && (
-              <ActionButton action={closeWithJoinedAction.bind(null, t.id)} label={`Mit den ${teams.length} angemeldeten Teams starten`} confirm="Die Teamzahl wird auf die angemeldeten Teams gesenkt. Danach wird der Preis berechnet, sobald alle Teams vollzählig sind." className="btn btn-primary !min-h-11 !px-4 text-sm" />
+              <ActionButton action={closeWithJoinedAction.bind(null, t.id)} label={`Mit den ${teams.length} angemeldeten Teams starten`} confirm="Die Teamzahl wird auf die angemeldeten Teams gesenkt. Danach wird der Preis berechnet, sobald alle Teams komplett sind." className="btn btn-primary !min-h-11 !px-4 text-sm" />
             )}
             {inPayment && !declined && (
-              <ActionButton action={reopenRostersAction.bind(null, t.id)} label="Kader wieder öffnen" confirm="Alle bereits gezahlten Anteile werden erstattet, der Preis wird später neu berechnet." className="btn btn-ghost !min-h-11 !px-4 text-sm" />
+              <ActionButton action={reopenRostersAction.bind(null, t.id)} label="Spieleranmeldung wieder öffnen" confirm="Alle bereits gezahlten Anteile werden erstattet, der Preis wird später neu berechnet." className="btn btn-ghost !min-h-11 !px-4 text-sm" />
             )}
             {!(declined && inPayment) && <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm="Turnier absagen? Alle bezahlten Anteile werden vollständig erstattet." className="btn btn-danger !min-h-11 !px-4 text-sm" />}
           </div>
-          <p className="text-xs text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Mit weniger Teams startest du über den Knopf „Anmeldung schließen“ (mindestens 4), oder du sagst das Turnier ab." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Kader wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
+          <p className="text-xs text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Mit weniger Teams startest du über den Knopf „Anmeldung schließen“ (mindestens 4), oder du sagst das Turnier ab." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Spieleranmeldung wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
         </OrganizerBox>
       )}
       </Spalte>
@@ -330,14 +330,14 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       {!imLook && dashboard}
 
       <section className="space-y-3" data-testid="tournament-lobby" id={imLook ? "teams" : undefined}>
-        <h2 className="text-lg font-semibold">Turnier-Lobby ({teams.length} von {t.maxTeams} Teams)</h2>
+        <h2 className="text-lg font-semibold">Angemeldete Teams ({teams.length} von {t.maxTeams})</h2>
         {/* Kartenmodell: Gaeste und Spieler ohne Bezug zum Turnier sehen nur die Anzahl und den Status (Entscheid t9) */}
         {data.paymentsPaused && !noMoney && <p className="text-sm text-muted" data-testid="payments-paused">Zahlungen sind gerade pausiert. Abgebucht wird erst, wenn sie wieder eingeschaltet sind.</p>}
         {data.cardMode && !(v?.isOrganizer || v?.myTeamId) && <p className="text-sm text-muted" data-testid="teams-count">Teams angemeldet: {teams.length} · {STATUS[t.status]}</p>}
         {(inRegistration || inPayment) && !(data.cardMode && !(v?.isOrganizer || v?.myTeamId)) && (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" data-testid="tournament-legend">
-            <span className="flex items-center gap-1.5"><PlayerLight light="red" paymentsOn={!noMoney} /> im Kader</span>
-            <span className="flex items-center gap-1.5"><PlayerLight light="orange" paymentsOn={!noMoney} /> Team vollzählig{noMoney ? "" : data.cardMode ? ", noch keine Karte" : ", noch nicht bezahlt"}</span>
+            <span className="flex items-center gap-1.5"><PlayerLight light="red" paymentsOn={!noMoney} /> angemeldet</span>
+            <span className="flex items-center gap-1.5"><PlayerLight light="orange" paymentsOn={!noMoney} /> Team komplett{noMoney ? "" : data.cardMode ? ", noch keine Karte" : ", noch nicht bezahlt"}</span>
             <span className="flex items-center gap-1.5"><PlayerLight light="green" paymentsOn={!noMoney} /> {noMoney ? "bereit" : data.cardMode ? "Karte hinterlegt" : "bezahlt"}</span>
           </p>
         )}
@@ -386,7 +386,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                     ))}
                   </ul>
                   {inRegistration && v?.joinableTeamIds.includes(team.teamId) && (
-                    <ActionButton action={joinAsPlayerAction.bind(null, t.id, team.teamId)} label="Dem Turnier-Kader beitreten" className="btn btn-primary w-full" />
+                    <ActionButton action={joinAsPlayerAction.bind(null, t.id, team.teamId)} label={`Für ${team.name} mitspielen`} className="btn btn-primary w-full" />
                   )}
                   {inRegistration && !noMoney && v?.joinableTeamIds.includes(team.teamId) && (
                     <p className="text-xs text-muted" data-testid="kader-hint">{ZP.hintLater}</p>
@@ -395,11 +395,11 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                   {mine && inRegistration && (
                     <div className="space-y-1">
                       {team.ready ? (
-                        <ActionButton action={setRosterCompleteAction.bind(null, t.id, false)} label="Kader wieder öffnen" className="btn btn-ghost w-full" />
+                        <ActionButton action={setRosterCompleteAction.bind(null, t.id, false)} label="Team wieder öffnen" className="btn btn-ghost w-full" />
                       ) : (
-                        <ActionButton action={setRosterCompleteAction.bind(null, t.id, true)} label="Team ist vollzählig" className="btn btn-primary w-full" />
+                        <ActionButton action={setRosterCompleteAction.bind(null, t.id, true)} label="Team ist komplett" className="btn btn-primary w-full" />
                       )}
-                      {!team.ready && <p className="text-xs text-muted">Drücke das erst, wenn alle Spieler in eurem Kader sind (4 bis 6). Danach wartet ihr auf die anderen Teams{noMoney ? "." : ", dann wird der Preis berechnet."}</p>}
+                      {!team.ready && <p className="text-xs text-muted">Drücke das erst, wenn euer Team komplett ist (mindestens 4 Spieler). Danach wartet ihr auf die anderen Teams{noMoney ? "." : ", dann wird der Preis berechnet."}</p>}
                     </div>
                   )}
                   {inRegistration && (mine || manage) && (
@@ -412,7 +412,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         )}
         {inRegistration && teams.length > 0 && (
           <p className="text-sm text-muted" data-testid="roster-progress">
-            {teams.filter((x) => x.ready).length} von {t.maxTeams} Teams haben „vollzählig“ gemeldet.{allLocked ? "" : noMoney ? " Sobald alle Plätze belegt und alle Teams vollzählig sind, geht es los." : " Sobald alle Plätze belegt und alle Teams vollzählig sind, steht der Preis fest."}
+            {teams.filter((x) => x.ready).length} von {t.maxTeams} Teams sind komplett.{allLocked ? "" : noMoney ? " Sobald alle Plätze belegt und alle Teams komplett sind, geht es los." : " Sobald alle Plätze belegt und alle Teams komplett sind, steht der Preis fest."}
           </p>
         )}
         {data.cardMode && !noMoney && v && v.myTeamId && (inRegistration || inPayment) && (
@@ -432,7 +432,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       </section>
 
       {!data.bracketVisible && (inRegistration || inPayment) && (
-        <p className="card text-sm text-muted" data-testid="bracket-hidden">{noMoney ? "Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams vollzählig sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams." : data.cardMode ? "Das Bracket erscheint, sobald alle Teams vollzählig sind, alle Spieler eine Karte hinterlegt haben, jeder Captain „Bereit“ gedrückt hat und der Anteil zur Frist abgebucht ist." : "Das Bracket erscheint, sobald alle Teams vollzählig sind, alle Spieler bezahlt haben und jeder Captain „Bereit“ gedrückt hat."}</p>
+        <p className="card text-sm text-muted" data-testid="bracket-hidden">{noMoney ? "Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams komplett sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams." : data.cardMode ? "Das Bracket erscheint, sobald alle Teams komplett sind, alle Spieler eine Karte hinterlegt haben, jeder Captain „Bereit“ gedrückt hat und der Anteil zur Frist abgebucht ist." : "Das Bracket erscheint, sobald alle Teams komplett sind, alle Spieler bezahlt haben und jeder Captain „Bereit“ gedrückt hat."}</p>
       )}
       {imLook && ablauf}
       </Spalte>

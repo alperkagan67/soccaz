@@ -67,7 +67,7 @@ test("Zahlungen AUS, Gesamt: kein Zahlungswort auf allen öffentlichen und angem
   await query("insert into game_invites (token, match_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [spielToken, priv.id, cap]);
 
   const oeffentlich = ["/", "/hilfe", "/hallen", "/ligen", "/rangliste", "/spiele", "/spieler", "/suche", "/teams", "/turniere", "/matchmaking", "/mitspieler", "/profitag", "/unter-16", "/kontakt", "/anmelden", "/offline", `/teams/ges-heim-${run}`, `/spieler/${cap}`, `/lobby/${lobby.id}`, `/lobby/${lobby.id}/uebersicht`, `/spiele/${played.id}`, `/spiel/${spielToken}`, `/turniere/${tReg}`, `/turniere/${tRun}`, `/turniere/${tEnd}`, `/turniere/${tReg}/druck`, `/turniere/${tRun}/druck`, `/turniere/${tEnd}/druck`]; // inkl. Druckseite (Papier-Fallback)
-  const angemeldet = ["/app", "/app/einstellungen", "/app/benachrichtigungen", "/app/privatspiel/neu", "/app/suche/neu", "/app/teams/neu", "/app/turniere/neu", `/lobby/${lobby.id}`, `/lobby/${lobby.id}/uebersicht`, `/lobby/${priv.id}`, `/spiele/${played.id}`, `/turniere/${tReg}`, `/turniere/${tRun}`];
+  const angemeldet = ["/app", "/app/einstellungen", "/app/einstellungen/profil", "/app/einstellungen/benachrichtigungen", "/app/einstellungen/zahlung", "/app/einstellungen/daten", "/app/einstellungen/konto-loeschen", "/app/benachrichtigungen", "/app/privatspiel/neu", "/app/suche/neu", "/app/teams/neu", "/app/turniere/neu", `/lobby/${lobby.id}`, `/lobby/${lobby.id}/uebersicht`, `/lobby/${priv.id}`, `/spiele/${played.id}`, `/turniere/${tReg}`, `/turniere/${tRun}`];
   const funde: string[] = [];
   const scan = async (page: import("@playwright/test").Page, wer: string, pfad: string) => {
     await page.goto(pfad, { waitUntil: "domcontentloaded" });

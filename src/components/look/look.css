@@ -680,6 +680,7 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look .lk-einst-abschnitt { padding: 1.25rem; }
 .look .lk-einst-profil { display: flex; align-items: center; gap: 1rem; }
 .look .lk-einst-profil-text { display: grid; gap: 0.25rem; }
+.look .lk-einst-profil .lk-textlink { background: transparent; } /* auf der Karte reicht die Pillenfuellung nicht fuer 4,5:1 */
 .look [data-einstellungen] form.card, .look [data-einstellungen] .card { padding: 0; border: 0; background: none; box-shadow: none; }
 .look [data-einstellungen] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-einstellungen] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }

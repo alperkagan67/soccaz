@@ -8,12 +8,18 @@ import { OpenSearches } from "@/components/OpenSearches";
 import { listOpenSearches, queueOverview, teamElo } from "@/server/matchmaking";
 import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
+import { redirect } from "next/navigation";
+import { matchmakingZiel } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { QueueForm } from "./QueueForm";
 
 export const metadata: Metadata = { title: "Spiel anbieten" };
 
 export default async function MatchmakingPage({ searchParams }: PageProps<"/matchmaking">) {
   const sp = await searchParams;
+  // Backlog 422 Schritt 2: Ist der Assistent AN (Schalter suche_assistent_enabled), führt diese Seite dorthin bzw. auf die Liste (vorläufig 307, nicht 308: der Schalter kann zurückgenommen werden;
+  // dauerhaft 308 erst mit dem Entfernen der Seite in Schritt 3). AUS: die Seite bleibt wie heute.
+  if (await sucheAssistentAn()) redirect(matchmakingZiel(sp, CITIES));
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
   const durationMin = sp.dauer === "60" ? 60 : sp.dauer === "90" ? 90 : undefined;
   const user = await getCurrentUser();

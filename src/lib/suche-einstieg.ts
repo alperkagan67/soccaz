@@ -13,3 +13,20 @@ export function sucheEinstieg(assistentAn: boolean, angemeldet: boolean = true):
 
 /** Pfad ohne Abfrage, für die Bereichssperre (TURNIER_ONLY prüft den Pfad, nicht den Anmeldeumweg). */
 export const einstiegPfad = (e: SucheEinstieg): string => (e.href.startsWith("/anmelden") ? SUCHE_ASSISTENT_PFAD : e.href);
+
+/**
+ * Backlog 422 Schritt 2: wohin `/matchmaking` führt, solange der Assistent AN ist. Ohne Filter in den Assistenten; mit Filter (`city`, `dauer`) auf die Liste „Offene Spiele“
+ * (`/suche`, nur Gegnersuchen), Parameter übersetzt (`dauer` heißt dort `durationMin`). Nur bekannte Werte kommen mit (Stadt aus der Liste, Dauer 60 oder 90); nie ein frei gewähltes Ziel.
+ * Der Anker `#offen` ist im Server nicht zu sehen; die Links im Produkt zeigen darum schon selbst auf `/suche#offen`.
+ */
+export function matchmakingZiel(sp: Record<string, string | string[] | undefined>, staedte: readonly string[]): string {
+  const eins = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
+  const city = eins(sp.city);
+  const dauer = eins(sp.dauer);
+  const q = new URLSearchParams();
+  if (city && staedte.includes(city)) q.set("city", city);
+  if (dauer === "60" || dauer === "90") q.set("durationMin", dauer);
+  if (q.size === 0) return SUCHE_ASSISTENT_PFAD;
+  q.set("art", "suche");
+  return `/suche?${q.toString()}`;
+}
