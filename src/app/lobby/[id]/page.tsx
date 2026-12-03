@@ -58,6 +58,7 @@ import { isOwner } from "@/lib/roles";
 import { CoverButton, CoverCoveringCard, ReleaseCover } from "./CoverShare";
 import { LobbyRoster, ParticipantName } from "./LobbyRoster";
 import { LobbyCaptainBarFor } from "./LobbyCaptainBar";
+import { fristText } from "@/lib/frist-text";
 
 export const metadata: Metadata = { title: "Lobby", robots: { index: false } };
 
@@ -317,7 +318,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           awayName={match.awayName}
           main={stand.aktion === "annehmen"}
           role={v.adminOf.includes(match.awayId) ? "target" : v.adminOf.includes(match.homeId) ? "challenger" : "viewer"}
-          deadlineText={match.schedulingDeadline ? `${formatDateTime(match.schedulingDeadline)} Uhr` : "–"}
+          deadlineText={match.schedulingDeadline ? fristText(match.schedulingDeadline, match.startsAt) : "–"}
         />
       )}
 
@@ -330,7 +331,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           teams={[{ id: match.homeId, name: match.homeName }, { id: match.awayId, name: match.awayName }]}
           turnTeamId={veto.turnTeamId}
           myTeamId={myAdminTeam}
-          deadlineText={veto.deadline ? `${formatDateTime(veto.deadline)} Uhr` : "–"}
+          deadlineText={veto.deadline ? fristText(veto.deadline, match.startsAt) : "–"}
           done={veto.status === "done"}
         />
       )}
@@ -342,7 +343,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           myTeamId={myAdminTeam}
           main={stand.aktion === "vorschlagen"}
           mainOptionId={stand.aktion === "abstimmen" ? mainTermOption(scheduling.options, myAdminTeam, myAdminTeam === match.homeId ? match.awayId : match.homeId) : null}
-          deadlineText={match.schedulingDeadline ? `${formatDateTime(match.schedulingDeadline)} Uhr` : "–"}
+          deadlineText={match.schedulingDeadline ? fristText(match.schedulingDeadline, match.startsAt) : "–"}
           minStart={scheduling.minStart}
           slots={slots}
           dayText={dayText}
@@ -408,7 +409,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
           <h2 className="font-semibold">Hallen werden angefragt</h2>
-          <p className="text-sm text-muted">Der Termin steht. Die Hallen bestätigen, ob sie zu diesem Termin frei sind. Ist eine Halle belegt, scheidet sie aus. Danach folgt das Veto{match.vetoTurnDeadline ? ` (Antwort bis ${formatDateTime(match.vetoTurnDeadline)} Uhr)` : ""}.</p>
+          <p className="text-sm text-muted">Der Termin steht. Die Hallen bestätigen, ob sie zu diesem Termin frei sind. Ist eine Halle belegt, scheidet sie aus. Danach folgt das Veto{match.vetoTurnDeadline ? ` (Antwort bis ${fristText(match.vetoTurnDeadline, match.startsAt)})` : ""}.</p>
           <ul className="grid gap-x-4 divide-y divide-line text-sm sm:grid-cols-2 sm:divide-y-0">
             {hallCheck.map((h) => (
               <li key={h.venueId} className="flex items-center justify-between gap-2 py-2" data-testid="hall-request" data-state={h.status}>
