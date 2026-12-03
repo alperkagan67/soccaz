@@ -29,6 +29,8 @@ vi.mock("next/navigation", () => ({
     throw new Error(`NEXT_REDIRECT:${ziel}`);
   },
 }));
+// die Beitritts-Aktionen (actions.ts) laden die Anmeldung mit; hier zählt nur die gemockte Sitzung
+vi.mock("@/auth", () => ({ auth: async () => null, signIn: async () => {}, signOut: async () => {} }));
 vi.mock("@/server/session", () => ({
   requireUser: async () => {
     if (!sitzung.user) throw new Error("NEXT_REDIRECT:/anmelden");
