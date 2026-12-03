@@ -43,8 +43,9 @@ describe("Befund 1: Offene Spiele am Handy auf /app", () => {
 });
 
 describe("Befund 4: Platzhalter-Gegner im Privatspiel", () => {
-  it("heißt 'Gegner gesucht' (klingt nicht nach öffentlicher Suche); der Name ist nur ein Anzeigename, kein Team der Plattform", () => {
-    expect(PLATZHALTER_NAME).toBe("Gegner gesucht");
-    expect(PLATZHALTER_NAME).not.toMatch(/offen/i);
+  it("heißt 'Gegner noch nicht dabei' (klingt weder nach öffentlicher Suche noch nach der Listenzeile 'Gegner gesucht'); nur ein Anzeigename, kein Team der Plattform", () => {
+    expect(PLATZHALTER_NAME).toBe("Gegner noch nicht dabei");
+    expect(PLATZHALTER_NAME).not.toMatch(/offen|gesucht/i);
+    expect(lies("src/components/LobbyBoard.tsx")).toContain('"Gegner gesucht"'); // die Listenzeile der öffentlichen Suche bleibt, der Platzhalter ist absichtlich anders benannt
   });
 });
