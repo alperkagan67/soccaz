@@ -575,6 +575,40 @@ test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unver�
   kontrastAuswerten(gemessen, "Einstellungen");
 });
 
+test("Halle Kalender im Look (L6): Kopf mit Rückweg, Öffnungs- und Sperrzeiten als Karten, Formulare unverändert; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const bossId = await seedUser("lkhalle", "Spieler lkhalle");
+  // Halle inaktiv anlegen (kein Hallen-Pool-Eintrag) und am Ende samt Zugang löschen, wie halle-kalender.spec.ts
+  const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, false) returning id", [`E2E Look Kalenderhalle ${run}`]);
+  await query("insert into venue_access (venue_id, user_id, status, assigned_at) values ($1, $2, 'active', now())", [v.id, bossId]);
+  try {
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      await devLogin(page, `lkhalle-${run}@test.local`, "Spieler lkhalle");
+      await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+      await page.goto("/halle/kalender");
+      await expect(page.getByTestId("kalender-kopf")).toBeVisible({ timeout: 60_000 });
+      await imLook(page, `Halle Kalender ${breite}`);
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Öffnungszeiten und Sperrzeiten");
+      await expect(page.getByTestId("kalender-rueckweg")).toHaveAttribute("href", "/halle");
+      for (const titel of ["Öffnungszeiten", "Sperrzeiten"]) await expect(page.getByRole("heading", { level: 3, name: titel })).toBeVisible();
+      await expect(page.getByTestId("auf-anfrage")).toBeVisible(); // Text unverändert
+      await expect(page.locator(`#open-${v.id}-1`)).toBeVisible(); // das bestehende Formular
+      const zuKlein = await page.locator("[data-testid='kalender-kopf'] ~ div").evaluateAll((els) => els.flatMap((m) => [...m.querySelectorAll("p, li, label, span, legend")]).filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(zuKlein, "Kleintexte mindestens 14 px").toEqual([]);
+      const klein = await page.locator("main label:has(input[type=checkbox]), main button, main a.lk-textlink").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
+      expect(klein, "Tippflächen mindestens 44 px").toEqual([]);
+      await kontrastMessen(page, `halle-kalender-${breite}`, breite, gemessen);
+      await axeMelden(page, test.info(), `look-seiten-halle-kalender-${breite}`);
+      await bild(page, "halle-kalender-l6", breite);
+    }
+    kontrastAuswerten(gemessen, "Halle Kalender");
+  } finally {
+    await query("delete from venue_access where venue_id = $1", [v.id]);
+    await query("delete from venues where id = $1", [v.id]);
+  }
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");

@@ -702,3 +702,13 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-einstellungen] [class*="text-[1"] { font-size: 0.875rem; }
 .look [data-testid="schedule"] .text-xs, .look [data-testid="schedule"] .text-sm { font-size: 0.875rem; }
 .look [data-testid="schedule"] .text-xs.text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+
+/* Paket L6 (Halle, Kalender): Abschnitte als Karten, Wochentage als ruhige Zeilen, Kleintexte >= 14 px, Tippflächen 44 px, Formular-Knöpfe als Umriss */
+.look .lk-halle-abschnitt { padding: 1.25rem; }
+.look [data-testid^="kalender-"] .text-sm, .look [data-testid^="kalender-"] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-testid^="kalender-"] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-testid^="kalender-"] fieldset { border-color: var(--line); background: rgba(255, 255, 255, 0.03); }
+.look [data-testid^="kalender-"] label:has(input[type="checkbox"]) { min-height: 2.75rem; }
+.look [data-testid^="kalender-"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-testid^="kalender-"] .btn { min-height: 2.75rem; }
+.look [data-testid="sperren"] > li { background: rgba(255, 255, 255, 0.03); border-color: var(--line); }
