@@ -112,10 +112,12 @@ export async function getPrefs(userId: string) {
 }
 
 export async function savePrefs(userId: string, prefs: { push: boolean; email: boolean; disabledTypes: string[] }) {
+  // nur benannte Felder, die Kennung des Kontos kommt immer aus dem Aufruf (nie aus dem Objekt)
+  const felder = { push: prefs.push, email: prefs.email, disabledTypes: prefs.disabledTypes };
   await db
     .insert(notificationPrefs)
-    .values({ userId, ...prefs })
-    .onConflictDoUpdate({ target: notificationPrefs.userId, set: prefs });
+    .values({ ...felder, userId })
+    .onConflictDoUpdate({ target: notificationPrefs.userId, set: felder });
 }
 
 // ---------------------------------------------------------------------------------------------
