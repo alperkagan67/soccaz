@@ -135,6 +135,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const scheduling = isPrivate ? null : await getScheduling(match);
   const veto = isPrivate ? null : await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
   const hallCheck = isPrivate ? null : await getHallCheck(match.id, match.vetoStatus); // Privatspiel: kein Hallen-Veto, das Feld Halle und Termin zeigt den Stand
+  const pausiert = lobbyPause({ paymentsOn: payments.enabled, cardSwitchOn, deadlineModel: isDeadlineModel(match), hasLegacyMoney: participants.some((p) => p.paidCents > 0), priceCents: payments.priceCents, active }); // eine Quelle: Hinweis und Bestätigung
   const planning = match.status === "lobby" && (match.vetoStatus === "halls" || match.vetoStatus === "running");
   const open = Boolean(scheduling) || planning || (isPrivate && match.schedulingOpen); // Privatspiel nach Absage der Halle: Bezahlen und Bereit bleiben ausgeblendet bis zur Neuwahl
   const challengePending = match.challengeStatus === "pending" && match.status === "lobby";
@@ -302,7 +303,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </>
       )}
 
-      {lobbyPause({ paymentsOn: payments.enabled, cardSwitchOn, deadlineModel: isDeadlineModel(match), hasLegacyMoney: participants.some((p) => p.paidCents > 0), priceCents: payments.priceCents, active }) && (
+      {pausiert && (
         <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">
           <span aria-hidden>■ </span>
           {LOBBY_PAUSE_TEXT}
@@ -363,6 +364,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={stand.aktion === "final"}
+          pausiert={pausiert}
           teams={finalTeams}
         />
       )}
@@ -566,6 +568,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={false}
+          pausiert={pausiert}
           teams={finalTeams}
         />
       )}

@@ -6,8 +6,11 @@ import { ZP, finalConfirmHinweis } from "@/lib/zahlungspflicht-texte";
 
 export type FinalTeam = { id: string; name: string; confirmed: boolean; ready: number; paid: number; total: number; complete: boolean };
 /** Zum Schluss bestätigt jeder Captain, dass sein Team komplett bereit und bezahlt ist; bestätigen beide, öffnet sich die Spielübersicht. Die Hauptaktion steht oben, Team-Zeilen und Erklärung darunter (Impeccable Lauf 2, P1-2). */
-export function FinalConfirm({ matchId, teams, myTeamId, paymentsOn, minPlayers, payable, amountText, primary = false, priceOpen = false }: { primary?: boolean; priceOpen?: boolean; matchId: string; teams: FinalTeam[]; myTeamId: string | null; paymentsOn: boolean; minPlayers: number; payable: boolean; amountText: string | null }) {
+export function FinalConfirm({ matchId, teams, myTeamId, paymentsOn, minPlayers, payable, amountText, primary = false, priceOpen = false, pausiert = false }: { primary?: boolean; priceOpen?: boolean; pausiert?: boolean; matchId: string; teams: FinalTeam[]; myTeamId: string | null; paymentsOn: boolean; minPlayers: number; payable: boolean; amountText: string | null }) {
   const mine = teams.find((t) => t.id === myTeamId);
+  // Backlog 357/364: kann der Server die Bestätigung nicht annehmen, ist der Knopf gesperrt und nennt EINEN Grund (die Pause zuerst, sie gilt unabhängig vom Team)
+  const grund = pausiert ? "Gerade nicht möglich: Die Bezahlung ist pausiert." : mine && !mine.complete ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${paymentsOn ? " und bezahlt" : ""}.` : null;
+  const knopfKlasse = `btn ${primary && !grund ? "btn-primary" : "btn-ghost"} w-full disabled:opacity-60`;
   return (
     <section className="card space-y-3 border-accent/60" aria-label={payable ? ZP.finalHeading : ZP.finalHeadingFree} data-testid="final-confirm">
       <div>
@@ -21,9 +24,13 @@ export function FinalConfirm({ matchId, teams, myTeamId, paymentsOn, minPlayers,
       )}
       {mine && !mine.confirmed && !priceOpen && (
         <div className="space-y-1">
-          <ActionButton action={finalConfirmAction.bind(null, matchId)} label={payable ? ZP.finalConfirm : ZP.finalConfirmFree} className={`btn ${primary ? "btn-primary" : "btn-ghost"} w-full disabled:opacity-60`} />
+          {grund ? (
+            <button type="button" className={knopfKlasse} disabled aria-describedby="final-confirm-grund">{payable ? ZP.finalConfirm : ZP.finalConfirmFree}</button>
+          ) : (
+            <ActionButton action={finalConfirmAction.bind(null, matchId)} label={payable ? ZP.finalConfirm : ZP.finalConfirmFree} className={knopfKlasse} />
+          )}
           {payable && <p className="text-sm text-muted" data-testid="final-confirm-pay-note">{finalConfirmHinweis(amountText)}</p>}
-          {!mine.complete && <p className="text-sm text-muted">Noch nicht möglich: Es sind nicht alle in deinem Team bereit{paymentsOn ? " und bezahlt" : ""}.</p>}
+          {grund && <p id="final-confirm-grund" className="text-sm text-muted">{grund}</p>}
         </div>
       )}
       {mine?.confirmed && <p className="text-sm text-accent-fg">Du hast bestätigt. Wir warten auf den Captain des anderen Teams.</p>}
