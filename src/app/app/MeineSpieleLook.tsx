@@ -33,6 +33,8 @@ type Nutzer = { id: string; name: string; position: string | null; city: string 
 export async function MeineSpieleLook({ user }: { user: Nutzer }) {
   const [myTeams, games, challenges, current, failures, turniere] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id), myTournamentsAsPlayerOrOrganizer(user.id)]);
   const offeneTurniere = turniere.filter((t) => t.status !== "finished" && t.status !== "cancelled").slice(0, 2); // wie auf der Startseite: bis zu zwei laufende oder kommende
+  const assistentAn = await sucheAssistentAn();
+  const einstieg = sucheEinstieg(assistentAn, true);
   const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage (auch nicht zu alten Abbuchungen)
   const now = new Date();
   const stand = dashboardStand(
@@ -186,7 +188,13 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
       </section>
       )}
 
-      <LookSpielarten signedIn aus={aus} einstieg={sucheEinstieg(await sucheAssistentAn(), true)} />
+      <LookSpielarten signedIn aus={aus} einstieg={einstieg} />
+      {/* Erstnutzer B4 Befund 1: am Handy gab es auf /app keinen Weg zur Liste der offenen Spiele; nur bei eingeschaltetem „Spiel suchen“ (sonst wie bisher) */}
+      {assistentAn && (
+        <p className="lk-textlinks">
+          <Link href="/suche" className="lk-textlink" data-testid="offene-spiele-link">Offene Spiele ansehen</Link>
+        </p>
+      )}
 
       <nav aria-label="Schnellzugriff" className="lk-raster lk-kacheln">
         <LookKachel href={`/spieler/${user.id}`}>Mein Profil</LookKachel>

@@ -8,6 +8,8 @@ const SEEDS = [
   { file: "scripts/seed-lobby-absage.mts", prefix: "absage-", konten: ["absage-captain@test.local", "absage-spieler@test.local"], schalter: ["payments_enabled", "card_payments_enabled"], cleanup: true },
   { file: "scripts/seed-turnier-ergebnis.mts", prefix: "ergebnis-", konten: ["ergebnis-veranstalter@test.local", "ergebnis-captain@test.local"], schalter: ["payments_enabled"], cleanup: true },
   { file: "scripts/seed-halle-zeiten.mts", prefix: "zeiten-", konten: ["zeiten-wirt@test.local"], schalter: [], cleanup: false },
+  { file: "scripts/seed-turnier-anmeldung.mts", prefix: "anmeldung-", konten: ["anmeldung-veranstalter@test.local", "anmeldung-captain@test.local", "anmeldung-captain2@test.local", "anmeldung-klein@test.local", "anmeldung-mitglied@test.local"], schalter: [], cleanup: true },
+  { file: "scripts/seed-halle-anmelden.mts", prefix: "halleneu-", konten: ["halleneu-wirt@test.local", "halleneu-zweit@test.local"], schalter: [], cleanup: true },
   { file: "scripts/seed-halle-anfrage.mts", prefix: "anfrage-", konten: ["anfrage-wirt@test.local", "anfrage-a@test.local", "anfrage-b@test.local"], schalter: [], cleanup: true },
 ] as const;
 

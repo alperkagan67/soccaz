@@ -139,3 +139,6 @@ export function playerWerteAusFormData(fd: FormData): Werte {
   out[GAST_PROFIL_FELD] = typeof gast === "string" ? gast : "";
   return out;
 }
+
+/** Backlog 366: Kommt jemand vom Weg „Turnier anlegen“ ins Willkommen? Dann sagt der erste Schritt, dass es danach dorthin zurückgeht. */
+export const zielTurnierAnlegen = (ziel: string | undefined): boolean => /^\/app\/turniere\/neu(?:[/?#]|$)/.test(ziel ?? "");

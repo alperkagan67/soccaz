@@ -37,7 +37,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
         {team && (
           <p className="mt-1 text-sm text-muted" data-testid="team-stand">
             {team.mitglieder >= mindest
-              ? `Dein Team hat ${team.mitglieder} Mitglieder und kann das Spiel anlegen. Für ${maxPlayers} Spieler (${maxPlayers / 2} je Team) braucht ein Team mindestens ${mindest} Mitglieder; die übrigen Plätze füllen eure Spieler danach in der Lobby auf.`
+              ? `Dein Team hat ${team.mitglieder} Spieler und kann das Spiel anlegen. Für ${maxPlayers} Spieler (${maxPlayers / 2} je Team) braucht ein Team mindestens ${mindest} Spieler; die übrigen Plätze füllen eure Spieler danach in der Lobby auf.`
               : `Dein Team hat ${team.mitglieder} von ${mindest} Spielern. Für ${maxPlayers} Spieler (${maxPlayers / 2} je Team) braucht ein Team mindestens ${mindest}. Teile den Einladungslink deines Teams, dann kannst du das Spiel anlegen; die übrigen Plätze füllen eure Spieler später in der Lobby auf.`}
           </p>
         )}
