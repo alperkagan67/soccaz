@@ -8,7 +8,7 @@ import { Fragment, useState, type ReactNode } from "react";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
-import { montagZeiten, STANDARD_BIS, STANDARD_VON, werktageUebernommen, WERKTAGE_HINWEIS, WERKTAGE_TASTE, WOCHENTAGE } from "@/lib/halle-kalender";
+import { istVorschlag, montagZeiten, STANDARD_BIS, STANDARD_VON, VORSCHLAG_HINWEIS, werktageUebernommen, WERKTAGE_HINWEIS, WERKTAGE_TASTE, WOCHENTAGE } from "@/lib/halle-kalender";
 import { formatEuro, parseEuro } from "@/lib/money";
 import { CITIES } from "@/lib/validation";
 import { ONBOARDING_ID, ONBOARDING_STEPS, validateStep, type OnboardingStepId } from "@/lib/venue-onboarding";
@@ -190,6 +190,7 @@ export function buildHalleSteps(commissionPercent: number): readonly AssistentSc
                   </Field>
                 </div>
               )}
+              {p.werte[`open-${n}`] === "on" && istVorschlag(p.werte[`von-${n}`] ?? "", p.werte[`bis-${n}`] ?? "") && <p className="text-sm text-muted" data-testid={`vorschlag-${n}`}>{VORSCHLAG_HINWEIS}</p>}
             </fieldset>
             {n === 1 && <WerktageTaste p={p} />}
             </Fragment>

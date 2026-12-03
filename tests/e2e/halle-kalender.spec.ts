@@ -41,6 +41,9 @@ test("Öffnungszeiten und Sperrzeiten pflegen, Aufforderung bei Zeiten auf Anfra
   await expect(page.locator(`#von-${v.id}-6`)).toHaveCount(0);
   await page.locator(`#open-${v.id}-6`).check();
   await expect(page.locator(`#von-${v.id}-6`)).toBeVisible();
+  await expect(page.getByTestId("vorschlag-6")).toContainText("Vorschlag"); // Vorbelegung 16:00 bis 22:00 ist als Vorschlag gekennzeichnet (Backlog 353)
+  await page.locator(`#von-${v.id}-6`).fill("15:00");
+  await expect(page.getByTestId("vorschlag-6")).toHaveCount(0); // eigene Zeiten: kein Hinweis mehr
   await page.locator(`#open-${v.id}-6`).uncheck();
   await expect(page.locator(`#von-${v.id}-6`)).toHaveCount(0);
 

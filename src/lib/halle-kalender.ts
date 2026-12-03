@@ -6,6 +6,10 @@ export const WOCHENTAGE = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Frei
 export const STANDARD_VON = "16:00";
 export const STANDARD_BIS = "22:00";
 
+/** Backlog 353: die Vorbelegung ist ein Vorschlag, kein Wissen über die Halle. Der Hinweis steht bei jedem Tag, dessen Zeiten genau der Vorbelegung entsprechen. */
+export const VORSCHLAG_HINWEIS = "Das ist ein Vorschlag (16:00 bis 22:00). Bitte stelle die Zeiten so ein, wie deine Halle wirklich geöffnet hat.";
+export const istVorschlag = (von: string, bis: string): boolean => von === STANDARD_VON && bis === STANDARD_BIS;
+
 type Zeile = { weekday: number; opensMin: number; closesMin: number };
 type Fehler = Record<string, string>;
 type Lesen = { get(name: string): FormDataEntryValue | null };
