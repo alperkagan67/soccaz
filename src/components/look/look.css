@@ -689,3 +689,16 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-einstellungen] details > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.875rem; }
 .look [data-einstellungen] details[open] > summary::after { content: "Zuklappen \25B4"; }
 .look [data-einstellungen] .field:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Design-Prüfer A+B (Paket B): Einstellungen 390 px ohne abgeschnittene Felder (Zweispalter untereinander, Felder min-width 0), Gefahrenstil für „Konto endgültig löschen“, Tippflächen 44 px, Kleintexte >= 14 px, Spielplan-Kasten des Turniers */
+@media (max-width: 639px) {
+  .look [data-einstellungen] .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+}
+.look [data-einstellungen] .field, .look [data-einstellungen] select, .look [data-einstellungen] input:not([type="checkbox"]):not([type="radio"]) { min-width: 0; max-width: 100%; font-size: 1rem; text-overflow: ellipsis; }
+.look [data-einstellungen] .grid > * { min-width: 0; }
+.look [data-einstellungen] .btn-danger { min-height: 2.75rem; background: transparent; color: var(--danger); border: 2px solid var(--danger); box-shadow: none; font-weight: 700; }
+.look [data-einstellungen] label:has(input[type="checkbox"]), .look [data-einstellungen] label:has(input[type="radio"]) { display: flex; min-height: 2.75rem; align-items: center; gap: 0.75rem; line-height: 1.5; }
+.look [data-einstellungen] p, .look [data-einstellungen] li { line-height: 1.5; }
+.look [data-einstellungen] [class*="text-[1"] { font-size: 0.875rem; }
+.look [data-testid="schedule"] .text-xs, .look [data-testid="schedule"] .text-sm { font-size: 0.875rem; }
+.look [data-testid="schedule"] .text-xs.text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
