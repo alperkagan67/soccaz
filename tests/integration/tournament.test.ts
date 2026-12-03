@@ -135,7 +135,7 @@ describe("Beitritt: ein Captain pro Team, Spieler über die Teamlogik", () => {
     const second = await makeTeam(cap.id, "Zweites");
     await expect(registerTeam(cap.id, t.id, second.id, await tokenOf(t.id))).rejects.toThrow(/schon in einem anderen Team/); // ein Captain, ein Team
 
-    await expect(joinAsPlayer(outsider.id, t.id, team.id)).rejects.toThrow(/Mitglieder des Teams/);
+    await expect(joinAsPlayer(outsider.id, t.id, team.id)).rejects.toThrow(/Spieler des Teams/);
     const p = await makeUser("pl");
     await db.insert(teamMembers).values({ teamId: team.id, userId: p.id, role: "player" });
     await joinAsPlayer(p.id, t.id, team.id);
