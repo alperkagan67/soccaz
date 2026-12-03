@@ -348,7 +348,7 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-l
 .lk-fuss { margin-top: 1rem; padding: 1.5rem 0 1rem; border-top: 1px solid var(--line); }
 .lk-fuss-gruppen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
 @media (min-width: 640px) { .lk-fuss-gruppen { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-.lk-fuss-titel { margin: 0 0 0.5rem; font-size: 0.8125rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-text); }
+.lk-fuss-titel { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-text); }
 .lk-fuss-link { display: flex; min-height: 2.75rem; min-width: 2.75rem; align-items: center; padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 10px; color: var(--ink); font-size: 0.9375rem; text-decoration: none; }
 .lk-fuss-sprache { color: var(--ink); }
 .lk-fuss-sprache button { color: var(--muted); font-size: 0.9375rem; }
