@@ -34,6 +34,7 @@ test.describe.configure({ mode: "serial" });
 test.setTimeout(240_000);
 
 let matchId = "";
+let matchIdFrisch = ""; // zweites Spiel in der Lobby-Phase mit Termin in der Zukunft (stimmige Lobby-Übersicht, kein „Spiel ist vorbei“)
 let nameA = "";
 let slugA = "";
 let captainA = "";
@@ -48,6 +49,25 @@ test.beforeAll(async ({ browser }) => {
   const teamId = await teamIdByName(nameA);
   slugA = (await query<{ slug: string }>("select slug from teams where id = $1", [teamId]))[0].slug;
   captainA = `lkseia-${run}@test.local`;
+  const frisch = await setupLobby(browser, "lkseif");
+  matchIdFrisch = frisch.matchId;
+  if (BILDER) {
+    // lesbare Demo-Namen für die Bilder (nur bei Bildläufen; schlägt eine Umbenennung fehl, bleiben die Testnamen)
+    const umbenennen = async (tabelle: "teams" | "users", spalte: "name", alt: string, neu: string) => {
+      try {
+        await query(`update ${tabelle} set ${spalte} = $2 where ${tabelle === "users" ? "email" : "name"} = $1`, [alt, neu]);
+      } catch {
+        /* Testname bleibt */
+      }
+    };
+    await umbenennen("teams", "name", nameA, "FC Rheinstahl");
+    await umbenennen("teams", "name", frisch.nameA, "SV Grün-Weiß Essen");
+    await umbenennen("teams", "name", frisch.nameB, "Blau-Gelb Gelsenkirchen");
+    await umbenennen("users", "name", `lkseia-${run}@test.local`, "Jonas Weber");
+    await umbenennen("users", "name", `lkseifa-${run}@test.local`, "Lena Schmidt");
+    await umbenennen("users", "name", `lkseifb-${run}@test.local`, "Tobias Braun");
+    nameA = "FC Rheinstahl";
+  }
   await startMatchNow(matchId, 5);
   welt = await seedWorld("lksei");
   // zwei Kommentare des Gegners am Heimteam: der angemeldete Spieler sieht daran den Knopf „Melden“ (Tippfläche wird gemessen)
@@ -745,6 +765,8 @@ test("Spiel-Detail und Spielerprofil im Look (L7b): Gestaltung per Attribut, Inh
       const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
       expect(zuKlein, `${klein(name)}: Kleintexte mindestens 14 px`).toEqual([]);
       if (name === "spiel") {
+        const niedrig = await page.locator("[data-spielseite] button").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent ?? "").trim().slice(0, 20)} ${Math.round(e.getBoundingClientRect().height)}px`));
+        expect(niedrig, "Spiel-Detail: alle Knöpfe mindestens 44 px (Gelb/Rot)").toEqual([]);
         const gefuellt = await gefuellteFlaechen(page);
         expect(gefuellt, `Spiel-Detail: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
       }
@@ -773,7 +795,7 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
     for (const [pfad, sel, name] of [
       ["/app/benachrichtigungen", "[data-liste]", "mitteilungen"],
       [`/lobby/offen/${queue.id}`, "[data-lobbyseite]", "lobby-offen"],
-      [`/lobby/${matchId}/uebersicht`, "[data-lobbyseite]", "lobby-uebersicht"],
+      [`/lobby/${matchIdFrisch}/uebersicht`, "[data-lobbyseite]", "lobby-uebersicht"],
     ] as [string, string, string][]) {
       await page.goto(pfad);
       await expect(page.locator(sel)).toBeVisible({ timeout: 60_000 });
