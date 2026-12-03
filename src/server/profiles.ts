@@ -323,7 +323,7 @@ export async function getTeamProfile(slug: string, vsTeamId?: string | null, vie
         await db.execute(sql`
           select u.id, u.name, count(*)::int as goals
           from match_events e join users u on u.id = e.user_id join matches m on m.id = e.match_id
-          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.profile_public
+          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.profile_public and u.banned_at is null
           group by u.id, u.name order by goals desc, u.name limit 3`),
       )
     : [];

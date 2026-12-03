@@ -1,4 +1,4 @@
-import { and, asc, count, eq, gte, isNull, sql } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNotNull, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { auditLog, teamMembers, teams, users } from "@/db/schema";
@@ -41,7 +41,7 @@ export async function listPosts(filter: { city?: string }) {
     .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: freePlayerPosts.city, day: freePlayerPosts.day, note: freePlayerPosts.note })
     .from(freePlayerPosts)
     .innerJoin(users, eq(users.id, freePlayerPosts.userId))
-    .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), eq(users.profilePublic, true), filter.city ? eq(freePlayerPosts.city, filter.city) : undefined))
+    .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), eq(users.profilePublic, true), isNull(users.bannedAt), isNotNull(users.onboardedAt), filter.city ? eq(freePlayerPosts.city, filter.city) : undefined))
     .orderBy(asc(freePlayerPosts.day), asc(freePlayerPosts.createdAt))
     .limit(60);
 }
@@ -51,6 +51,8 @@ export async function requestPlayer(adminId: string, postId: string, teamId: str
   if (typeof postId !== "string" || typeof teamId !== "string" || !UUID.test(postId) || !UUID.test(teamId)) throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
   const [post] = await db.select().from(freePlayerPosts).where(eq(freePlayerPosts.id, postId));
   if (!post || post.status !== "open") throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
+  const [wer] = await db.select({ bannedAt: users.bannedAt }).from(users).where(eq(users.id, post.userId));
+  if (!wer || wer.bannedAt) throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
   const [row] = await db
     .select({ id: teams.id, name: teams.name, slug: teams.slug })
     .from(teamMembers)

@@ -75,6 +75,9 @@ export async function acceptChallenge(userId: string, matchId: string) {
     const m = await lockPending(tx, matchId);
     const [admin] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.awayTeamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
     if (!admin) throw new DomainError("Nur Captains des herausgeforderten Teams können annehmen.");
+    // Ablehnen bleibt möglich (declineChallenge), nur das Annehmen nicht
+    const beteiligt = await tx.select({ archivedAt: teams.archivedAt }).from(teams).where(inArray(teams.id, [m.homeTeamId, m.awayTeamId]));
+    if (beteiligt.some((t) => t.archivedAt)) throw new DomainError("Diese Herausforderung ist nicht mehr offen.");
     await tx.update(matches).set({ challengeStatus: "accepted", schedulingDeadline: new Date(Date.now() + 48 * 3_600_000) }).where(eq(matches.id, matchId));
     await audit(userId, "challenge.accept", "match", matchId, {}, tx);
     await notifyUsers(
