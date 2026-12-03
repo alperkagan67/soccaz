@@ -19,6 +19,7 @@ import { ClipForm, DeleteClip } from "./ClipForm";
 import { ScoreDialog } from "./ScoreDialog";
 import { ConfirmPanel } from "@/app/spiele/[id]/MatchClient";
 import { getMatchPage } from "@/server/results";
+import { lookAn } from "@/server/look-schalter";
 
 export const metadata: Metadata = { title: "Spielübersicht", robots: { index: false } };
 
@@ -46,8 +47,9 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
   const venueName = match.venueName ?? match.venueText;
   const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false;
 
+  const imLook = await lookAn(); // Neuer Look (Paket L8, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
       <header className="space-y-1">
         <p className="text-sm text-muted" data-testid="game-number">Spiel #{match.number}</p>
         <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-bold sm:text-3xl" aria-label={`${match.homeName} gegen ${match.awayName}`}>

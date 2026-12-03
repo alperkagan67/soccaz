@@ -722,6 +722,29 @@ test("Spiel-Detail und Spielerprofil im Look (L7b): Gestaltung per Attribut, Inh
   kontrastAuswerten(gemessen, "Spiel-Detail und Spielerprofil");
 });
 
+test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gestaltung per Attribut; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    for (const [pfad, sel, name] of [
+      ["/app/benachrichtigungen", "[data-liste]", "mitteilungen"],
+      [`/lobby/${matchId}/uebersicht`, "[data-lobbyseite]", "lobby-uebersicht"],
+    ] as [string, string, string][]) {
+      await page.goto(pfad);
+      await expect(page.locator(sel)).toBeVisible({ timeout: 60_000 });
+      await imLook(page, `${name} ${breite}`);
+      const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
+      await kontrastMessen(page, `${name}`, breite, gemessen);
+      await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      await bild(page, `${name}-l8`, breite);
+    }
+  }
+  kontrastAuswerten(gemessen, "Mitteilungen und Lobby-Übersicht");
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");

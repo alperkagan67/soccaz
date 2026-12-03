@@ -14,6 +14,7 @@ import { initialsOf } from "@/lib/guest-roster";
 import { personRef } from "@/lib/lobby-namen";
 import { getCurrentUser } from "@/server/session";
 import { getViewerSicht } from "@/server/viewer-sicht";
+import { lookAn } from "@/server/look-schalter";
 
 export const metadata: Metadata = { title: "Offenes Spiel", robots: { index: false } };
 
@@ -31,9 +32,9 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
   const joined = lobby.members.filter((m) => m.joined);
   const empty = Math.max(lobby.slots - lobby.joinedCount, 0);
   const isMember = lobby.viewer.isMember;
-
+  const imLook = await lookAn(); // Neuer Look (Paket L8, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
       <header className="space-y-1">
         <p className="text-sm text-muted" data-testid="game-number">Spiel #{lobby.number} · Lobby</p>
         <h1 className="text-2xl font-bold sm:text-3xl" data-testid="open-lobby-title">{isMember ? lobby.team.name : `Offenes Spiel von ${lobby.team.name}`}</h1>
