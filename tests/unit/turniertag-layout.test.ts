@@ -41,9 +41,12 @@ describe("M5 Tippflächen", () => {
     expect(src("src/components/ActionButton.tsx")).not.toContain("!min-h-9");
     expect(src("src/components/Footer.tsx")).not.toMatch(/inline-flex min-h-11 items-center hover/);
     expect(src("src/components/Footer.tsx")).toContain("inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink");
-    for (const [p, t] of [["src/app/teams/[slug]/TeamManage.tsx", "Team verwalten"], ["src/app/spiele/[id]/StreamForm.tsx", "Live-Stream eintragen"], ["src/app/spiele/[id]/MatchClient.tsx", "Nicht erschienen markieren"]]) {
+    for (const [p, t] of [["src/app/teams/[slug]/TeamManage.tsx", "Team verwalten"], ["src/app/spiele/[id]/MatchClient.tsx", "Nicht erschienen markieren"]]) {
       expect(src(p), p).toContain(`<summary className="flex min-h-11 cursor-pointer items-center font-semibold">${t}</summary>`);
     }
+    // StreamForm (Backlog 431): die Aufklapper-Zeile erklärt zusätzlich den leeren Zustand (Spalte statt Zeile), bleibt aber mindestens 44 px hoch
+    expect(src("src/app/spiele/[id]/StreamForm.tsx")).toContain(`<summary className="flex min-h-11 cursor-pointer flex-col justify-center font-semibold">`);
+    expect(src("src/app/spiele/[id]/StreamForm.tsx")).toContain("<span>Live-Stream eintragen</span>");
   });
 });
 
