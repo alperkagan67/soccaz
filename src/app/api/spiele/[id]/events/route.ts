@@ -12,5 +12,5 @@ export async function GET(request: Request, ctx: RouteContext<"/api/spiele/[id]/
   const page = await getMatchPage(id, user ? { id: user.id, role: user.role } : null);
   const sicht = page && page.match.kind === "tournament" ? await turnierspielSichtbar(id, user ? { id: user.id, role: user.role } : null, new URL(request.url).searchParams.get("t")) : false;
   if (!page || !canViewMatch(page, sicht)) return new Response("Nicht gefunden", { status: 404 });
-  return createMatchStream(request, id, user?.id ?? null);
+  return createMatchStream(request, page.match.id, user?.id ?? null); // Kanal in der Schreibweise der Datenbank: eine Grenze je Spiel
 }
