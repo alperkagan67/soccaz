@@ -50,6 +50,12 @@ describe("Einstellungen: Übersicht und Unterseiten", () => {
     expect(lesen("src/app/app/benachrichtigungen/page.tsx")).toContain('href="/app/einstellungen/benachrichtigungen"');
     expect(lesen("src/server/notifications.ts")).toContain('absoluteUrl("/app/einstellungen/benachrichtigungen")');
   });
+  it("die Hilfe nennt in beiden Sprachen die Bereiche, in denen man Löschen und Datenexport heute findet", () => {
+    const t = lesen("src/lib/hilfe-texte.ts");
+    for (const satz of ["In den Einstellungen unter „Konto löschen“.", "unter „Meine Daten“ herunterladen", "In the settings under “Delete account”.", "under “My data”"]) expect(zaehle(t, satz), satz).toBe(2);
+    expect(t).not.toMatch(/„Deine Daten“|“Your data”/);
+    for (const titel of ["Konto löschen", "Meine Daten"]) expect(seite("")).toContain(`titel: "${titel}"`);
+  });
   it("die Darstellung ist rein: keine Server-, DB- oder Formular-Importe", () => {
     const look = lesen(`${DIR}/EinstellungenLook.tsx`);
     expect(look).not.toMatch(/from "@\/server\//);
