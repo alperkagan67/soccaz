@@ -1,6 +1,6 @@
 # Sicherung regelmäßig prüfen (Anleitung, Entwurf)
 
-Eine Sicherung ohne Wiederherstellungsprobe gilt nicht als Sicherung. Die Werkzeuge gibt es schon; dieses Blatt sagt nur, **wann welches** dran ist. Es wird kein neues Skript angelegt.
+Eine Sicherung ohne Wiederherstellungsprobe gilt nicht als Sicherung. Die Werkzeuge gibt es schon; dieses Blatt sagt nur, **wann welches** dran ist. Eingebunden ist nichts Neues; ein nicht ausführbarer Entwurf, der die Handschritte in einem Aufruf macht, steht unten.
 
 | Probe | Womit | Was sie belegt | Was sie nicht belegt |
 |---|---|---|---|

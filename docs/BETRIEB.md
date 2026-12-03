@@ -13,10 +13,11 @@ Für das Turnier (12.12.) gilt der **Einseiter `docs/design/go-live-runbook.md`*
 5. Prüfen: `https://deine-domain/api/health` liefert `{"status":"ok"}`.
 6. Den ersten Admin festlegen (einmalig, nach der ersten Anmeldung):
    `docker compose exec db psql -U socaz -c "update users set role='admin' where email='deine@mail.de'"`
+   Das ergibt Admin 2 (ohne Finanzen, Einstellungen, Rollenverwaltung). **Admin 1** (mit Finanzen und Einstellungen, genau ein Konto) legst du danach mit dem Abschnitt „Admin 1 festlegen“ weiter unten fest.
 
 Die Migrationen laufen automatisch bei jedem Start (`migrate`-Dienst).
 
-Entwürfe für Handschritte (Vorprüfung, Vergleich der Konfigurationsnamen, Update mit Prüfung), noch nicht eingebunden: [`design/hetzner-vorbereitung.md`](design/hetzner-vorbereitung.md).
+Entwürfe für Handschritte (Vorprüfung, Vergleich der Konfigurationsnamen, Update mit Prüfung), noch nicht eingebunden: [`design/hetzner-vorbereitung.md`](design/hetzner-vorbereitung.md). Seit #645 liegen dazu weitere Papiere unter `design/` (`anmeldung-und-email.md`, `lasttest-plan.md`, `notfallblatt.md`, `sicherungs-probe.md`, `backup-verschluesselung.md`) und Skript-Entwürfe `scripts/entwurf/*.entwurf` (Vorprüfung, vollständige Umgebung, Update mit Prüfung, Rückweg, Staging-Prüfung, Restore-Probe, Lasttest, Sicherung verschlüsseln); sie sind **nicht eingebunden, nicht installiert und nicht auf einem Server geprüft**. Ein Server ist noch nicht eingerichtet; das ist eine Entscheidung des Betreibers.
 
 ## Hallenliste
 
@@ -40,7 +41,7 @@ Impressum und Datenschutzerklärung zeigen `OPERATOR_NAME`, `OPERATOR_ADDRESS` u
 
 ## Turniere und Veranstalter
 
-Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als Turnier-Veranstalter freischalten“). Startgelder liegen bis zum Turnierende auf dem Konto `tournament`. Die Provision (Standard 10 Prozent) steht in der Tabelle `settings` unter `tournament_commission_percent`. **Turniere mit Preis laufen nur im Kartenmodell** (`card_payments_enabled` AN, Partnerhalle): es gibt kein Guthaben mehr; bei ausgeschaltetem Kartenschalter bleibt ein Turnier mit Preis in der Zahlungsphase stehen und wird in der Absagefrist abgesagt (nur Gratis-Turniere laufen weiter). Altgeld aus der früheren Guthaben-Zeit wird nicht ausgezahlt oder erstattet, sondern als `tournament.refund_skipped` / `tournament.settle_skipped` im Audit protokolliert (mit interner Spieler-ID, ohne Name/E-Mail); Admin 1 klärt es manuell.
+Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als Turnier-Veranstalter freischalten“). Startgelder liegen (nur bei eingeschalteten Zahlungen; am Start sind Turniere kostenlos) bis zum Turnierende auf dem Konto `tournament`. Die Provision (Standard 10 Prozent) steht in der Tabelle `settings` unter `tournament_commission_percent`. **Turniere mit Preis laufen nur im Kartenmodell** (`card_payments_enabled` AN, Partnerhalle): es gibt kein Guthaben mehr; bei ausgeschaltetem Kartenschalter bleibt ein Turnier mit Preis in der Zahlungsphase stehen und wird in der Absagefrist abgesagt (nur Gratis-Turniere laufen weiter). Altgeld aus der früheren Guthaben-Zeit wird nicht ausgezahlt oder erstattet, sondern als `tournament.refund_skipped` / `tournament.settle_skipped` im Audit protokolliert (mit interner Spieler-ID, ohne Name/E-Mail); Admin 1 klärt es manuell.
 
 ## Profil für Gäste sichtbar (Entscheid t2q, Variante B; Migration 0065)
 - **Zwei getrennte Einstellungen je Konto:** `profile_public` = für angemeldete Mitglieder sichtbar (wie bisher), NEU `profile_guest_visible` = auch für Gäste (ohne Anmeldung) sichtbar. Standard AUS für alle Bestandskonten; die Datenbank erlaubt „für Gäste“ nur zusammen mit „für Mitglieder“ (CHECK `users_guest_visible_needs_public`). `profile_guest_decided_at` leer = die Person wurde nie gefragt (Bestandskonto): sie bekommt den Hinweis „Profil auch für Gäste sichtbar machen?“ auf dem eigenen Profil und in den Einstellungen. Es wird kein Alter gespeichert: Einschalten nur mit dem Häkchen „Ich bin mindestens 18 Jahre alt“ (nicht gespeichert).
@@ -48,6 +49,7 @@ Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als
 - **Suchmaschinen (Schalter `profile_index_enabled`, Standard AUS):** AUS = Profilseiten `noindex`, `/spieler/` bleibt in der robots.txt gesperrt, keine Profile in der Sitemap. EIN = gast-sichtbare Profile `index`, `/spieler/` frei, Profile in der Sitemap. Setzen wie die anderen Einstellungen (Tabelle `settings`, Wert `true`/`false`); vor dem Einschalten die Antwort der Kanzlei (Fragenkatalog) abwarten.
 - **Grenzen, bewusst:** (1) Bei `TURNIER_ONLY=1` bleibt die Sitemap-Liste der Profile unverändert (nur gast-sichtbare, nur bei eingeschalteter Indexierung); die Profilseiten selbst sind davon nicht betroffen. (2) Das Profilbild für Gäste wird nur kurz privat zwischengespeichert (300 Sekunden, `Cache-Control: private`, `Vary: Cookie`); schaltet jemand die Gäste-Sichtbarkeit aus, liefert die Plattform das Bild sofort nicht mehr, ein bereits im Browser des Besuchers liegendes Bild kann bis zu 5 Minuten sichtbar bleiben.
 - **Rückfall:** `drizzle/down/0065_down.sql` (bricht ab, solange jemand für Gäste sichtbar gewählt hat).
+- **Bekannte Abweichung (Backlog 446):** Auf `/spieler/[id]` sieht ein Gast zusätzlich den Stadt-Rang („Platz N in …“) und gegebenenfalls das Profi-Kennzeichen; beides steht nicht in der Aufzählung der Gäste-Sicht (`GAST_SICHT_TEXT`). Entscheidung offen (`docs/loop/ENTSCHEIDUNGEN-OFFEN.md`, Nr. 12).
 
 ## Index auf das Protokoll (Migration 0066, Backlog 414)
 
@@ -98,6 +100,26 @@ Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (m
 
 Unter `/admin/einstellungen`, Abschnitt „Neues Aussehen“ (Einstellung `look_start_enabled`, Standard AUS), mit Rückfrage. Der Server prüft Admin 1 selbst; jede Änderung steht im Protokoll (`look.on`/`look.off`, Person, Zeit, alt/neu). Wirkung für alle Besucher ab dem nächsten Seitenaufruf; der dunkle Lade-Fallback ist je Instanz 10 Sekunden zwischengespeichert (`src/server/look-laden.ts`) und folgt entsprechend später. Rückfall: denselben Schalter auf AUS, ohne Neustart und ohne Migration.
 
+**Admin-Oberfläche im neuen Look (L9):** Bei AN tragen auch die Admin-Seiten die dunkle Hülle; die Navigation ist ab 1024 px eine Seitenleiste (`src/app/admin/layout.tsx`, `AdminNav.tsx`), Übersicht, Nutzer, Moderation und Protokoll haben eigene Zeilen im Look. Die Rechte ändern sich nicht (Menüpunkte nach Berechtigung; Admin 2 ohne Finanzen und Einstellungen). Dieser Abschnitt ist die einzige Stelle, an der der Schalter bedient wird (nur Admin 1). Der Look bleibt AUS, bis der Nutzer ihn freigibt (`design/look-einschalten.md`, `design/look-einschalten-vorschlag.md`).
+
+## Spiel suchen als Assistent ein- und ausschalten (Einstellung `suche_assistent_enabled`)
+
+Standard **AUS**: „Spiel anbieten“ führt wie bisher auf `/matchmaking`. Bei AN heißt der Einstieg „Spiel suchen“ und führt in den Assistenten `/app/suche/neu` (fünf Schritte); `/matchmaking` leitet dann weiter. **Es gibt keinen Knopf in der Admin-Oberfläche:** die Einstellung wird in der Tabelle `settings` gesetzt (Wert `true`/`false`, wie `profile_index_enabled`). Schlägt das Lesen fehl, gilt AUS. Im Betrieb „nur Turniere“ sind `/suche`, `/matchmaking` und `/app/suche` ohnehin gesperrt. Rückfall: Einstellung auf `false`, kein Neustart, keine Migration. Details: `ARCHITEKTUR.md` Abschnitt 11.5.
+
+## Team-Pflicht: Grenzen, die der Betreiber kennen sollte
+
+Turnier-Anmeldung nur mit einem Team ab 4 Mitgliedern; Privatspiele nur zwischen Teams (der Gegner bekommt ein Platzhalter-Team, der Link geht an den Captain des Gegners); Einspringer werden **dauerhaft** Mitglied (höchstens 3 automatische Beitritte je Konto in 24 Stunden, höchstens 5 gleichzeitige Einspringer-Mitgliedschaften, höchstens 20 Mitglieder je Team). Die Zahlen stehen im Code (`src/lib/lobby-rules.ts`, `src/server/teams.ts`) und sind nicht über eine Einstellung änderbar. Siehe `ARCHITEKTUR.md` Abschnitt 11.2.
+
+## Lokale Entwicklung: Speicherregeln (Stand 2026-12-03)
+
+Gilt für alle Agenten auf dem Entwicklungsrechner, nicht für den Server: lokal **kein voller Unit-Lauf**, nur die betroffenen Testdateien mit `--maxWorkers=2` (den vollen Lauf macht die CI); im ganzen Team **höchstens ein Dev-Server und ein Browser gleichzeitig**, Zuteilung durch den Task Manager; Server, Browser und Vitest sofort nach Gebrauch beenden; Port 3100 gehört dem Nutzer; Warten auf einen Server nie mit `sleep`, sondern mit `curl --retry`. Quelle: `CLAUDE.md` („Stolperfallen“) und Orchestrator, 2026-12-03 (keine Änderung an `CLAUDE.md`).
+
+**Warte-Hook** (`.claude/hooks/sleep.mjs`, nur für die Agenten, #653): blockiert Befehle, die im Vordergrund warten: Schlafbefehle über 30 Sekunden oder mit nicht prüfbarer Dauer, das Beobachten von CI-Läufen, `wait-on`, fortlaufendes Mitlesen von Dateien, Warten auf `hc` ohne kurzes Zeitlimit und Warteschleifen. Richtig: im Hintergrund starten oder den Stand später einmal abfragen. Der Hook prüft nur Text (Schutz gegen Versehen, nicht gegen Absicht) und schlägt deshalb auch an, wenn ein Befehl solche Wörter nur zitiert; die genaue Liste und die Grenzen stehen im Kopf der Datei.
+
+## Abhängigkeiten: feste Versionen
+
+`package.json`, `overrides`, setzt einzelne indirekte Pakete auf eine feste oder Mindest-Version, darunter `minimatch` unter `@typescript-eslint/typescript-estree` ab 11.0.8 (#651, Dependabot-Warnungen). `cross-spawn` steht im Lockfile auf 7.1.2 (#471). Nach jeder Änderung am Lockfile den Diff auf fremde Blöcke prüfen und mit `npm ci` bestätigen.
+
 ## Sicherung und Wiederherstellung
 
 - Täglich 03:30 UTC erzeugt der Dienst `backup` eine Sicherung in `./backups` (14 Tage Aufbewahrung).
@@ -142,6 +164,7 @@ curl -X POST -H "x-job-secret: $JOB_SECRET" https://deine-domain/api/jobs/send-r
 - **Lokal:** `npm run dev` mit Postgres (siehe README).
 - **Staging:** zweite Compose-Installation auf einem kleinen Server mit eigener Domain und Test-Zugangsdaten. Das Geld-System wird nie gegen die Produktion getestet.
 - **Produktion:** wie oben.
+- **Jede von außen erreichbare Instanz** (auch Staging und Testumgebung) mit `NODE_ENV=production` betreiben und `JOB_SECRET` setzen (Betriebshinweis aus der Rechte-Inventur, `docs/sicherheit/rechte-inventur.md`).
 
 ### Staging (Pilot): Zugangsschutz und Werteliste
 

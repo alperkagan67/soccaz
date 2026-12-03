@@ -79,7 +79,15 @@ const piCalls = () => provider.calls.filter((c) => c.method === "createPaymentIn
 const auditCount = async (action: string, matchId: string) => (await db.select().from(auditLog).where(and(eq(auditLog.action, action), eq(auditLog.entityId, matchId)))).length;
 const NOT_POSSIBLE = /nicht übernehmen/;
 
+const ROH = (id: string) => `  ${id.toUpperCase()} `; // Großschreibung und Leerzeichen
 describe("Uebernahme eintragen und zuruecknehmen", () => {
+  it("Kennung in Großschreibung und mit Leerzeichen: eigener Platz abgelehnt, fremder Platz wie klein geschrieben", async () => {
+    const g = await game();
+    await expect(takeOverShare(g.b.id, g.match.id, ROH(g.b.id), true)).rejects.toThrow(NOT_POSSIBLE);
+    await takeOverShare(g.b.id, g.match.id, ROH(g.a.id), true);
+    expect((await seatOf(g, g.a)).coveredByUserId).toBe(g.b.id);
+  });
+
   it("B (Karte, gleiches Team) uebernimmt den roten Platz von A: Eintrag mit Mandatszusatz-Schluessel und Zeitpunkt, Audit; A bleibt rot (zahlt nichts)", async () => {
     const g = await game();
     await takeOverShare(g.b.id, g.match.id, g.a.id, true);

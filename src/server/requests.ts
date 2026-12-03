@@ -13,6 +13,7 @@ import { notifyUsers, teamAdminIds } from "./notifications";
 import { keineHalleMeldung } from "@/lib/zeitwahl";
 import { zeitInStadt } from "./venue-availability";
 import { DomainError } from "./teams";
+import { kennung } from "@/lib/kennung";
 
 export const MIN_LEAD_HOURS = 24; // Spiele müssen mindestens 24 Stunden vorher angesetzt werden
 export const MAX_OPEN_REQUESTS_PER_TEAM = 5;
@@ -75,7 +76,12 @@ async function hasConflict(tx: Pick<typeof db, "select">, teamId: string, starts
   return requests + games > 0;
 }
 
-export async function createRequest(userId: string, input: RequestInput) {
+export async function createRequest(userId: string, eingabe: RequestInput) {
+  // Kennungen nur in der Schreibweise der Datenbank vergleichen (eigenes Team gegen Ziel-Team)
+  const teamId = kennung(eingabe.teamId);
+  const targetTeamId = eingabe.targetTeamId ? kennung(eingabe.targetTeamId) : null;
+  if (!teamId || (eingabe.targetTeamId && !targetTeamId)) throw new DomainError("Team nicht gefunden.");
+  const input = { ...eingabe, teamId, targetTeamId };
   if (input.startsAt.getTime() < Date.now() + MIN_LEAD_HOURS * 3_600_000) {
     throw new DomainError(`Das Spiel muss mindestens ${MIN_LEAD_HOURS} Stunden in der Zukunft liegen.`);
   }
@@ -228,7 +234,11 @@ export async function cancelRequest(userId: string, requestId: string) {
 }
 
 /** Nimmt eine Spielsuche an. Zeilensperre verhindert, dass zwei Teams gleichzeitig annehmen. */
-export async function acceptRequest(userId: string, requestId: string, teamId: string) {
+export async function acceptRequest(userId: string, eingabeRequestId: string, eingabeTeamId: string) {
+  const requestId = kennung(eingabeRequestId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!requestId) throw new DomainError("Spielsuche nicht gefunden.");
+  const teamId = kennung(eingabeTeamId); // Vergleich mit request.teamId nur in der Schreibweise der Datenbank
+  if (!teamId) throw new DomainError("Nur Captains können Spielsuchen annehmen.");
   return db.transaction(async (tx) => {
     const [request] = await tx.select().from(matchRequests).where(eq(matchRequests.id, requestId)).for("update");
     if (!request) throw new DomainError("Spielsuche nicht gefunden.");

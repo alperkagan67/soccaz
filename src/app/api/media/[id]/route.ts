@@ -1,6 +1,7 @@
 import { getMedia, getMediaFuerGast, removeMedia } from "@/server/media";
 import { getCurrentUser } from "@/server/session";
 import { DomainError } from "@/server/teams";
+import { vonEigenerSeite } from "@/server/anfrage-schutz";
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/media/[id]">) {
   const { id } = await ctx.params;
@@ -22,8 +23,7 @@ export async function GET(_request: Request, ctx: RouteContext<"/api/media/[id]"
 }
 
 export async function DELETE(request: Request, ctx: RouteContext<"/api/media/[id]">) {
-  const origin = request.headers.get("origin");
-  if (origin && new URL(origin).host !== request.headers.get("host")) return Response.json({ error: "Nicht erlaubt." }, { status: 403 });
+  if (!vonEigenerSeite(request)) return Response.json({ error: "Nicht erlaubt." }, { status: 403 });
   const user = await getCurrentUser();
   if (!user) return Response.json({ error: "Bitte melde dich an." }, { status: 401 });
   try {

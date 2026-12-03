@@ -16,6 +16,7 @@ import type { Tx } from "../tx";
 import { teamName } from "../names";
 import { notifyUsers, teamAdminIds } from "../notifications";
 import { cardModeActive, hasChargeRows, leadStart } from "../wallet";
+import { kennung } from "@/lib/kennung";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOT_POSSIBLE = "Den Anteil kannst du gerade nicht übernehmen.";
@@ -59,7 +60,9 @@ export async function coverClosed(tx: Pick<Tx, "select">, match: typeof matches.
 }
 
 /** B uebernimmt den Anteil des Platzes von A. Nur fuer den angemeldeten Nutzer selbst (payerId). Jeder Fehler ist eine DomainError ohne Fremddaten. */
-export async function takeOverShare(payerId: string, matchId: string, targetUserId: string, mandateAccepted: boolean, now: Date = new Date()): Promise<void> {
+export async function takeOverShare(payerId: string, matchId: string, eingabeTargetUserId: string, mandateAccepted: boolean, now: Date = new Date()): Promise<void> {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId) throw new DomainError(NOT_POSSIBLE);
   if (typeof matchId !== "string" || !UUID.test(matchId) || typeof targetUserId !== "string" || !UUID.test(targetUserId)) throw new DomainError(NOT_POSSIBLE);
   if (mandateAccepted !== true) throw new DomainError("Bitte bestätige zuerst den Zusatz zum Lastschrift-Mandat.");
   if (payerId === targetUserId) throw new DomainError(NOT_POSSIBLE);
