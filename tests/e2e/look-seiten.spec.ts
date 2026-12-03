@@ -918,38 +918,62 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
   }
 });
 
-test("Einladung zum Privatspiel (/spiel/[token]) im Look als Gast: dunkel, eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
+test("Einladung zum Privatspiel (/spiel/[token]) im Look: Gast (neues Spiel, Altspiel) und angemeldet ohne Team; dunkel, höchstens eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
   const orgId = await seedUser("lkeinl", "Veranstalter lkeinl");
-  const [heim] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ($1, $2, 'Essen', $3, 'team') returning id", [`Einladung Rot ${run}`, `lkeinl-${run}-rot`.toLowerCase(), orgId]);
-  const [gast] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ('Gegner offen', $1, 'Essen', $2, 'private') returning id", [`lkeinl-${run}-gast`.toLowerCase(), orgId]); // Platzhalter-Gegner: der Link geht an den Captain des Gegners
-  const [spiel] = await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status, kind, visibility) values ($1, $2, now() + interval '3 days', 60, 'lobby', 'private', 'private') returning id", [heim.id, gast.id]);
-  const token = `lkeinl-${run}`;
-  await query("insert into game_invites (token, match_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [token, spiel.id, orgId]);
+  const teams: string[] = [];
+  const spiele: string[] = [];
+  const tokens: string[] = [];
+  const neuesTeam = async (name: string, kind: "team" | "private") => {
+    const [t] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ($1, $2, 'Essen', $3, $4) returning id", [name, `lkeinl-${run}-${teams.length}`.toLowerCase(), orgId, kind]);
+    teams.push(t.id);
+    return t.id;
+  };
+  const einladung = async (heimKind: "team" | "private", schluessel: string) => {
+    const heim = await neuesTeam(`Einladung ${schluessel} ${run}`, heimKind);
+    const gast = await neuesTeam(`Gegner ${schluessel}`, "private"); // Platzhalter-Gegner: der Link geht an den Captain des Gegners (art gegnerOffen), bei heimKind private ist es ein Altspiel (art alt)
+    const [spiel] = await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status, kind, visibility) values ($1, $2, now() + interval '3 days', 60, 'lobby', 'private', 'private') returning id", [heim, gast]);
+    spiele.push(spiel.id);
+    const token = `lkeinl-${schluessel}-${run}`;
+    tokens.push(token);
+    await query("insert into game_invites (token, match_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [token, spiel.id, orgId]);
+    return token;
+  };
   const gemessen: Evaluated[] = [];
   try {
+    const neu = await einladung("team", "neu");
+    const alt = await einladung("private", "alt");
     for (const breite of [390, 1440]) {
-      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
-      await page.goto(`/spiel/${token}`);
-      await expect(page.locator("[data-einladungsseite]")).toBeVisible({ timeout: 60_000 });
-      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-      expect(helligkeit(await hintergrund(page)), "dunkel").toBeLessThan(DUNKEL);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "kein seitliches Scrollen").toBe(true);
-      const klein = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("p, li, a, span")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
-      expect(klein, "Kleintexte >= 14 px").toEqual([]);
-      const niedrig = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("button, a.btn")].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`));
-      expect(niedrig, "Tippflächen >= 44 px").toEqual([]);
-      const gefuellt = await gefuellteFlaechen(page);
-      expect(gefuellt, `${breite}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
-      expect(await page.locator("[data-einladungsseite]").evaluate((e) => Object.values(e.dataset).join("|")), "der Token steht in keinem data-Attribut").not.toContain(token);
-      await axeMelden(page, test.info(), `look-seiten-einladung-${breite}`);
-      await kontrastMessen(page, "einladung", breite, gemessen);
-      await bild(page, "einladung-gast", breite);
+      const hoehe = breite === 390 ? 844 : 900;
+      const gastPage = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+      const userPage = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+      await newUserLook(userPage, `lkeinlu${breite}`); // angemeldet, ohne Team
+      for (const [page, token, name, zustand] of [[gastPage, neu, "neu-gast", null], [gastPage, alt, "alt-gast", null], [userPage, neu, "neu-ohne-team", "gegner-kein-team"]] as const) {
+        const was = `${name} ${breite}`;
+        await page.goto(`/spiel/${token}`);
+        await expect(page.locator("[data-einladungsseite]"), was).toBeVisible({ timeout: 60_000 });
+        if (zustand) await expect(page.getByTestId(zustand), `${was}: Zustand angemeldet ohne Team`).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        expect(helligkeit(await hintergrund(page)), `${was}: dunkel`).toBeLessThan(DUNKEL);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${was}: kein seitliches Scrollen`).toBe(true);
+        const klein = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("p, li, a, span, label")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+        expect(klein, `${was}: Kleintexte >= 14 px`).toEqual([]);
+        const niedrig = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("button, a.btn, select, input")].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`));
+        expect(niedrig, `${was}: Tippflächen >= 44 px`).toEqual([]);
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `${was}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+        expect(await page.locator("[data-einladungsseite]").evaluate((e) => Object.values(e.dataset).join("|")), `${was}: der Token steht in keinem data-Attribut`).not.toContain(token);
+        await axeMelden(page, test.info(), `look-seiten-einladung-${name}-${breite}`);
+        await kontrastMessen(page, `einladung-${name}`, breite, gemessen);
+        await bild(page, `einladung-${name}`, breite);
+      }
+      // Zweitweg im Zustand „ohne Team“: „Link prüfen“ ist ein Umriss, nur „Eigenes Team gründen“ ist gefüllt
+      const zweit = await userPage.getByRole("button", { name: "Link prüfen" }).evaluate((e) => getComputedStyle(e).backgroundColor);
+      expect(zweit, `Link prüfen ${breite}: nicht gefüllt (Umriss)`).not.toBe(await userPage.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent")));
     }
     kontrastAuswerten(gemessen, "Einladung zum Privatspiel");
   } finally {
-    await query("delete from game_invites where token = $1", [token]);
-    await query("delete from matches where id = $1", [spiel.id]);
-    await query("delete from teams where id = $1", [heim.id]);
-    await query("delete from teams where id = $1", [gast.id]);
+    for (const t of tokens) await query("delete from game_invites where token = $1", [t]);
+    for (const m of spiele) await query("delete from matches where id = $1", [m]);
+    for (const t of teams) await query("delete from teams where id = $1", [t]);
   }
 });

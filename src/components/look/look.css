@@ -875,3 +875,6 @@ body:has([data-look] [data-suche]) header a[href^="/anmelden"] { background: tra
 .look [data-einladungsseite] .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: none; }
 body:has([data-look] [data-einladungsseite] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 body:has([data-look] [data-einladungsseite]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+/* Zustand „angemeldet ohne Team“: nur „Eigenes Team gründen“ ist gefüllt; der Zweitweg („Link prüfen“, danach „Beitreten“) ist ein Umriss */
+.look [data-einladungsseite] [data-testid="gegner-kein-team"] form .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-einladungsseite] [data-testid="einladungslink-bestaetigen"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
