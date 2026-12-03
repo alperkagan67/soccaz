@@ -4,7 +4,9 @@ import { formatDateTime } from "@/lib/time";
 import { canUser } from "@/lib/roles";
 import { getOverview, listDisputed, listStaleMatches } from "@/server/admin";
 import { listTournamentsWithFailedRefunds } from "@/server/payments/refund";
+import { lookAn } from "@/server/look-schalter";
 import { requirePermission } from "@/server/session";
+import { AdminUebersichtLook } from "./AdminUebersichtLook";
 
 export const metadata: Metadata = { title: "Admin" };
 
@@ -22,6 +24,9 @@ export default async function AdminHome() {
     ["Unzugestellte Meldungen", o.undelivered],
   ] as const;
   const openTasks = disputed.length + stale.length + refundTournaments.length;
+
+  // Neuer Look (L9, Schalter look_start_enabled, Standard AUS): dieselben Daten und Texte, nur anders dargestellt; bei AUS bleibt die Seite Zeichen für Zeichen die bisherige.
+  if (await lookAn()) return <AdminUebersichtLook aufgaben={{ disputed, refunds: refundTournaments, stale }} stats={stats} />;
 
   return (
     <div className="space-y-6">
