@@ -105,6 +105,11 @@ Die Lobby und die Teamseite gaben für Gäste die **Nutzerkennung als React-Schl
 | `/app` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/benachrichtigungen` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/einstellungen` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
+| `/app/einstellungen/profil` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
+| `/app/einstellungen/benachrichtigungen` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
+| `/app/einstellungen/zahlung` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
+| `/app/einstellungen/daten` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
+| `/app/einstellungen/konto-loeschen` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/guthaben` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/privatspiel/neu` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |
 | `/app/suche/neu` | Konto-Bereich (/app): requireUser, der Gast wird zur Anmeldung geleitet | gast-sicht-gesamt.spec.ts (Gast bekommt Weiterleitung oder 401/403/404/405), gast-sicht-routen.test.ts |

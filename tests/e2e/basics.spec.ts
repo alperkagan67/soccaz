@@ -124,7 +124,7 @@ test("Profile: Steckbrief, Form, Elo-Verlauf, Direktvergleich", async ({ browser
   const teamB = (await query<{ id: string }>("select id from teams where name = $1", [nameB]))[0];
 
   // Steckbrief des Spielers und des Teams
-  await a.goto("/app/einstellungen");
+  await a.goto("/app/einstellungen/profil");
   await a.waitForLoadState("networkidle");
   await a.getByLabel("Steckbrief (optional)").fill(`Spiele seit zehn Jahren ${run}`);
   await clickWhenReady(a, "Profil speichern");
@@ -214,7 +214,7 @@ test("Spielerprofil wie ein Gamer-Profil: Spitzname, Nummer, Farbe, kommende und
   const team = (await query<{ id: string }>("select id from teams where name = $1", [nameA]))[0].id;
   const rival = (await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`Gamer Rivale ${run}`, `e2e-gamer-${run}`, id]))[0].id;
 
-  await a.goto("/app/einstellungen");
+  await a.goto("/app/einstellungen/profil");
   await a.waitForLoadState("networkidle");
   await a.getByLabel("Spitzname").fill("Der Hammer");
   await a.getByLabel("Rückennummer").fill("10");
