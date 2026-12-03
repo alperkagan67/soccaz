@@ -131,7 +131,7 @@ describe("M5-1: Partnerhalle", () => {
     expect(changed.venueConfirmedAt).toBeNull();
     await setTournamentVenue(admin.id, true, t.id, v1.id); // Plattform-Admin darf
     await db.update(tournaments).set({ status: "payment" }).where(eq(tournaments.id, t.id));
-    await expect(setTournamentVenue(o.id, false, t.id, v2.id)).rejects.toThrow(/Kader offen/);
+    await expect(setTournamentVenue(o.id, false, t.id, v2.id)).rejects.toThrow(/Spieleranmeldung offen/);
   });
 
   it("eine Halle mit Turnier laesst sich nicht loeschen (Fremdschluessel ohne cascade)", async () => {

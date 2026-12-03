@@ -138,7 +138,7 @@ describe("Beitritt: ein Captain pro Team, Spieler über die Teamlogik", () => {
     const p = await makeUser("pl");
     await db.insert(teamMembers).values({ teamId: team.id, userId: p.id, role: "player" });
     await joinAsPlayer(p.id, t.id, team.id);
-    await expect(joinAsPlayer(p.id, t.id, team.id)).rejects.toThrow(/schon im Turnier-Kader/);
+    await expect(joinAsPlayer(p.id, t.id, team.id)).rejects.toThrow(/in diesem Turnier schon angemeldet/);
     await expect(joinAsPlayer(p.id, t.id, second.id)).rejects.toThrow(/nicht im Turnier/);
     for (let i = 0; i < 4; i++) {
       const x = await makeUser("pl");
@@ -147,7 +147,7 @@ describe("Beitritt: ein Captain pro Team, Spieler über die Teamlogik", () => {
     }
     const extra = await makeUser("pl");
     await db.insert(teamMembers).values({ teamId: team.id, userId: extra.id, role: "player" });
-    await expect(joinAsPlayer(extra.id, t.id, team.id)).rejects.toThrow(/Kader ist voll/);
+    await expect(joinAsPlayer(extra.id, t.id, team.id)).rejects.toThrow(/Das Team ist voll/);
     await squad(t.id, 4);
     await squad(t.id, 4);
     await squad(t.id, 4);
