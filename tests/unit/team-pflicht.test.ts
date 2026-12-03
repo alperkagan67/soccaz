@@ -13,11 +13,11 @@ describe("Team-Pflicht: Texte", () => {
   });
   it("Du-Form, Ist/Soll und der Weg 'Einladungslink teilen'", () => {
     const de = teamZuKleinMeldung(2, 4);
-    expect(de).toContain("2 von 4 Mitgliedern");
+    expect(de).toContain("2 von 4 Spielern");
     expect(de).toContain("Teile den Einladungslink deines Teams");
     expect(de).not.toMatch(/\{\w+\}/); // alle Platzhalter ersetzt
     const en = translate("en", "team.pflicht.zuKlein", { ist: 2, soll: 4 });
-    expect(en).toContain("2 of 4 members");
+    expect(en).toContain("2 of 4 players");
     expect(en).toContain("invite link");
     expect(translate("de", "team.pflicht.keinTeam")).toContain("Gründe eins oder öffne den Einladungslink");
   });
