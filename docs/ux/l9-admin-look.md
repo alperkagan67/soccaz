@@ -1,6 +1,6 @@
 # L9: Admin im neuen Look (Konzept und Dateiliste)
 
-Status: **Konzept, vor dem Bau** (Auftrag t2q/Task Manager, Pull-Prinzip). Paket L9 aus `docs/ux/umbau-reihenfolge.md`: Desktop zuerst, Handy nur Übersicht. Alles hinter dem Schalter `look_start_enabled` (Standard AUS): bei AUS bleibt `/admin` Zeichen für Zeichen die bisherige Seite. Kein Geld, keine Migration, keine neue Datenquelle.
+Status: **gebaut** (Teil 1: #627, Teil 2: #629; die folgende Beschreibung ist der Stand des Konzepts vor dem Bau). Abweichungen beim Bau: Teil 1 ließ Nutzer, Moderation und Protokoll bei der Haut; Teil 2 (Listenumbau mit Weiche, „Mehr“-Menü am Handy, Kennung ohne Kürzung) kam als eigener PR; vorher **Konzept, vor dem Bau** (Auftrag t2q/Task Manager, Pull-Prinzip). Paket L9 aus `docs/ux/umbau-reihenfolge.md`: Desktop zuerst, Handy nur Übersicht. Alles hinter dem Schalter `look_start_enabled` (Standard AUS): bei AUS bleibt `/admin` Zeichen für Zeichen die bisherige Seite. Kein Geld, keine Migration, keine neue Datenquelle.
 
 ## Ziel
 Admins arbeiten am Desktop in einer ruhigen, dunklen Oberfläche mit Seitenleiste; am Handy ist die Übersicht lesbar (Aufgaben und Kennzahlen). Funktionen, Rechte und Texte der Seiten bleiben unverändert.
