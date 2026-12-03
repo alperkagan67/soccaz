@@ -217,9 +217,9 @@ export async function joinAsPlayer(userId: string, tournamentId: string, teamId:
     const [member] = await tx.select({ userId: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
     if (!member) throw new DomainError("Nur Mitglieder des Teams können dem Turnier beitreten. Tritt zuerst über den Einladungslink des Teams bei.");
     const [existing] = await tx.select({ teamId: tournamentPlayers.teamId }).from(tournamentPlayers).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.userId, userId)));
-    if (existing) throw new DomainError(existing.teamId === teamId ? "Du bist schon im Turnier-Kader." : "Du bist schon in einem anderen Team dieses Turniers. Ein Konto spielt je Turnier nur in einem Team.");
+    if (existing) throw new DomainError(existing.teamId === teamId ? "Du bist in diesem Turnier schon angemeldet." : "Du bist schon in einem anderen Team dieses Turniers. Ein Konto spielt je Turnier nur in einem Team.");
     const [{ n }] = await tx.select({ n: count() }).from(tournamentPlayers).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.teamId, teamId)));
-    if (n >= MAX_PER_TEAM) throw new DomainError("Der Kader ist voll.");
+    if (n >= MAX_PER_TEAM) throw new DomainError("Das Team ist voll (höchstens 6 Spieler).");
     await tx.insert(tournamentPlayers).values({ tournamentId, teamId, userId });
     await unlockTeam(tx, tournamentId, teamId);
     await audit(userId, "tournament.join", "tournament", tournamentId, { after: { teamId } }, tx);
@@ -270,7 +270,7 @@ export async function leavePlayer(actorId: string, tournamentId: string, targetU
     const t = await lockTournament(tx, tournamentId);
     if (!registrationOpen(t)) throw new DomainError("Jetzt ist keine Änderung mehr möglich.");
     const [p] = await tx.select().from(tournamentPlayers).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.userId, targetUserId)));
-    if (!p) throw new DomainError("Dieser Spieler ist nicht im Kader.");
+    if (!p) throw new DomainError("Dieser Spieler ist für dieses Team nicht angemeldet.");
     const [entry] = await tx.select().from(tournamentTeams).where(and(eq(tournamentTeams.tournamentId, tournamentId), eq(tournamentTeams.teamId, p.teamId)));
     if (entry?.captainId === targetUserId) throw new DomainError("Der Captain kann nicht austreten. Das Team muss sich abmelden.");
     const allowed = actorId === targetUserId || entry?.captainId === actorId || (await canManage(tx, actorId, t));
@@ -332,11 +332,11 @@ export async function setPaidReady(userId: string, tournamentId: string) {
 export async function setRosterComplete(userId: string, tournamentId: string, complete: boolean) {
   await db.transaction(async (tx) => {
     const t = await lockTournament(tx, tournamentId);
-    if (!registrationOpen(t)) throw new DomainError("Der Preis steht schon fest, jetzt ist keine Änderung am Kader mehr möglich.");
+    if (!registrationOpen(t)) throw new DomainError("Der Preis steht schon fest, jetzt ist keine Änderung an der Spieleranmeldung mehr möglich.");
     const [entry] = await tx.select().from(tournamentTeams).where(and(eq(tournamentTeams.tournamentId, tournamentId), eq(tournamentTeams.captainId, userId)));
-    if (!entry) throw new DomainError("Nur der Captain eines angemeldeten Teams kann den Kader als vollzählig melden.");
+    if (!entry) throw new DomainError("Nur der Captain eines angemeldeten Teams kann das Team komplett melden.");
     if (complete && !(await rosterReady(tx, tournamentId, entry.teamId))) {
-      throw new DomainError(`Vollzählig geht mit ${MIN_PLAYERS_PER_TEAM} bis ${MAX_PER_TEAM} Spielern im Kader.`);
+      throw new DomainError(`Komplett geht mit ${MIN_PLAYERS_PER_TEAM} bis ${MAX_PER_TEAM} angemeldeten Spielern.`);
     }
     await tx.update(tournamentTeams).set({ readyAt: complete ? new Date() : null }).where(and(eq(tournamentTeams.tournamentId, tournamentId), eq(tournamentTeams.teamId, entry.teamId)));
     await audit(userId, complete ? "tournament.roster.complete" : "tournament.roster.open", "tournament", tournamentId, { after: { teamId: entry.teamId } }, tx);
@@ -373,34 +373,34 @@ async function maybeFixPrice(tx: Tx, t: T) {
   await notifyUsers(
     [...new Set(everyone.map((p) => p.userId))],
     istGratis({ totalCents: fresh.totalCents, finalShareCents: share }) // nur ohne Preis: ein Turnier MIT Preis (Altbestand) behaelt die Preis-Meldung; Gratis: "Bereit" entfaellt, der Spielplan steht sofort (maybeGenerateBracket gleich unten)
-      ? { type: "system", title: "Euer Spielplan steht", body: `${fresh.name}: Alle Teams sind vollzählig, der Spielplan steht. ${ZAHLUNGEN_AUS_HINWEIS}`, url: `/turniere/${t.id}` }
-      : { type: "payment", title: "Der Preis steht fest", body: share > 0 ? `${fresh.name}: Dein Anteil beträgt ${(share / 100).toFixed(2).replace(".", ",")} €. Bezahle jetzt in der Turnier-Lobby.` : `${fresh.name}: Das Turnier ist kostenlos.`, url: `/turniere/${t.id}` },
+      ? { type: "system", title: "Euer Spielplan steht", body: `${fresh.name}: Alle Teams sind komplett, der Spielplan steht. ${ZAHLUNGEN_AUS_HINWEIS}`, url: `/turniere/${t.id}` }
+      : { type: "payment", title: "Der Preis steht fest", body: share > 0 ? `${fresh.name}: Dein Anteil beträgt ${(share / 100).toFixed(2).replace(".", ",")} €. Bezahle jetzt auf der Turnierseite.` : `${fresh.name}: Das Turnier ist kostenlos.`, url: `/turniere/${t.id}` },
     tx,
   );
   await maybeGenerateBracket(tx, { ...fresh, status: "payment", finalShareCents: share, priceRound: fresh.priceRound + 1 });
 }
 
 /**
- * Der Veranstalter öffnet die Kader wieder (z. B. weil jemand nicht zahlt): Alle bereits gezahlten Anteile werden vollständig
+ * Der Veranstalter öffnet die Spieleranmeldung wieder (z. B. weil jemand nicht zahlt): Alle bereits gezahlten Anteile werden vollständig
  * erstattet (an den Zahler), der Preis wird später neu berechnet. Nur in der Zahlungsphase, vor dem Bracket.
  */
 export async function reopenRosters(userId: string, tournamentId: string) {
   await db.transaction(async (tx) => {
     const t = await lockTournament(tx, tournamentId);
-    if (!(await canManage(tx, userId, t))) throw new DomainError("Nur der Veranstalter kann die Kader wieder öffnen.");
+    if (!(await canManage(tx, userId, t))) throw new DomainError("Nur der Veranstalter kann die Spieleranmeldung wieder öffnen.");
     if (!paymentOpen(t)) throw new DomainError("Das geht nur, solange die Zahlung läuft und das Bracket noch nicht steht.");
     // Kartenmodell: Gibt es schon Abbuchungszeilen (auch nur teilweise erfolgreich, Alles-oder-nichts-Fenster), würde das Öffnen den Preis neu rechnen und die Anmeldung neu starten, die erfolgreichen
     // Abbuchungen blieben ohne Erstattung bestehen und der Spieler würde bei der nächsten Preisrunde ein zweites Mal belastet (Geld). Deshalb abgelehnt: ab der ersten Abbuchung gibt es nur die Absage (Admin 1, mit Erstattung).
-    if (await hasTournamentChargeRows(tx, tournamentId)) throw new DomainError("Die Abbuchung hat begonnen: Kader öffnen ist nicht mehr möglich. Das Turnier kann nur noch Admin 1 absagen, dabei wird erstattet.");
+    if (await hasTournamentChargeRows(tx, tournamentId)) throw new DomainError("Die Abbuchung hat begonnen: Die Spieleranmeldung wieder zu öffnen ist nicht mehr möglich. Das Turnier kann nur noch Admin 1 absagen, dabei wird erstattet.");
     const players = await tx.select().from(tournamentPlayers).where(eq(tournamentPlayers.tournamentId, tournamentId));
     for (const p of players) {
-      await refundPlayer(tx, t, p, "Rückerstattung: Kader wieder geöffnet");
+      await refundPlayer(tx, t, p, "Rückerstattung: Spieleranmeldung wieder geöffnet");
       await tx.update(tournamentPlayers).set({ paidCents: 0, paidAt: null, paidBy: null }).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.userId, p.userId)));
     }
     await tx.update(tournamentTeams).set({ readyAt: null, paidReadyAt: null }).where(eq(tournamentTeams.tournamentId, tournamentId));
     // beim Wiederoeffnen werden Zugangs- und Provisions-Snapshot verworfen; sie werden beim naechsten Fixieren neu eingefroren. Die Zusage der Halle bleibt (sie gilt fuer die Halle, nicht fuer den Preis).
     await tx.update(tournaments).set({ status: "registration", finalShareCents: null, venueAccessRequiredSnapshot: null, commissionPercentSnapshot: null }).where(eq(tournaments.id, tournamentId));
-    await notifyUsers([...new Set(players.map((p) => p.userId)), ...new Set(players.flatMap((p) => (p.paidBy ? [p.paidBy] : [])))], { type: "system", title: "Kader wieder offen", body: `${t.name}: Der Veranstalter hat die Kader wieder geöffnet. ${players.some((p) => p.paidCents > 0) ? "Für Eintritte aus der früheren Guthaben-Zeit meldet sich die Plattform bei dir." : "Es war noch nichts abgebucht."} Der Preis wird neu berechnet.`, url: `/turniere/${tournamentId}` }, tx);
+    await notifyUsers([...new Set(players.map((p) => p.userId)), ...new Set(players.flatMap((p) => (p.paidBy ? [p.paidBy] : [])))], { type: "system", title: "Spieleranmeldung wieder offen", body: `${t.name}: Der Veranstalter hat die Spieleranmeldung wieder geöffnet. ${players.some((p) => p.paidCents > 0) ? "Für Eintritte aus der früheren Guthaben-Zeit meldet sich die Plattform bei dir." : "Es war noch nichts abgebucht."} Der Preis wird neu berechnet.`, url: `/turniere/${tournamentId}` }, tx);
     await audit(userId, "tournament.reopen", "tournament", tournamentId, { after: { refundSkipped: players.filter((p) => p.paidCents > 0).length } }, tx);
   });
 }
@@ -446,7 +446,7 @@ export async function closeWithJoinedTeams(userId: string, tournamentId: string)
       // Team mit unvollzaehligem Kader: nicht dabei (ohne Namen Dritter in der Mitteilung)
       await tx.delete(tournamentPlayers).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.teamId, e.teamId)));
       await tx.delete(tournamentTeams).where(and(eq(tournamentTeams.tournamentId, tournamentId), eq(tournamentTeams.teamId, e.teamId)));
-      await notifyUsers(await teamAdminIds(tx, e.teamId), { type: "system", title: "Euer Team ist nicht dabei", body: `${t.name}: Euer Team ist nicht dabei, weil der Kader beim Schließen der Anmeldung nicht vollzählig war.`, url: `/turniere/${tournamentId}` }, tx);
+      await notifyUsers(await teamAdminIds(tx, e.teamId), { type: "system", title: "Euer Team ist nicht dabei", body: `${t.name}: Euer Team ist nicht dabei, weil das Team beim Schließen der Anmeldung nicht komplett war.`, url: `/turniere/${tournamentId}` }, tx);
       await audit(userId, "tournament.drop_unready", "tournament", tournamentId, { after: { teamId: e.teamId } }, tx);
     }
     await tx.update(tournaments).set({ maxTeams: n }).where(eq(tournaments.id, tournamentId));
@@ -871,7 +871,7 @@ export async function closeTournamentsAtDeadline(now: Date = new Date()): Promis
         if (floored.due.getTime() > now.getTime()) return;
         // Kartenmodell (M5-4): ist abgebucht oder die Abbuchung angelaufen/faellig (alle Teams bereit, Zusage da), faellt das Turnier hier NICHT aus; Fehlschlaege behandelt die Abbuchung (M5-5)
         if (await chargeUnderway(tx, t)) return;
-        await cancelTournamentTx(tx, t, null, (card) => floored.capped ? PAUSE_CANCEL_REASON_TOURNAMENT : `Zur Frist (${locked.long ? "48 Stunden" : "1 Stunde"} vor dem Start) waren nicht alle Teams vollzählig, ${card ? "mit Karte" : "bezahlt"} und bereit.`);
+        await cancelTournamentTx(tx, t, null, (card) => floored.capped ? PAUSE_CANCEL_REASON_TOURNAMENT : `Zur Frist (${locked.long ? "48 Stunden" : "1 Stunde"} vor dem Start) waren nicht alle Teams komplett, ${card ? "mit Karte" : "bezahlt"} und bereit.`);
         cancelled += 1;
       });
     } catch (error) {

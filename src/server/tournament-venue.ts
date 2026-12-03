@@ -127,13 +127,13 @@ export async function assertHalleFrei(tx: Tx, venueId: string, startsAt: Date, d
   if (!r.free && r.reason !== "auf-anfrage") throw new DomainError(KALENDER_TEXT[r.reason]);
 }
 
-/** Der Veranstalter (oder ein Plattform-Admin) waehlt die Partnerhalle, solange der Kader offen ist (der Preis steht noch nicht fest). */
+/** Der Veranstalter (oder ein Plattform-Admin) waehlt die Partnerhalle, solange die Spieleranmeldung offen ist (der Preis steht noch nicht fest). */
 export async function setTournamentVenue(userId: string, isPlatformAdmin: boolean, tournamentId: string, venueId: string): Promise<void> {
   await db.transaction(async (tx) => {
     const [t] = await tx.select().from(tournaments).where(eq(tournaments.id, tournamentId)).for("update");
     if (!t) throw new DomainError("Turnier nicht gefunden.");
     if (t.organizerId !== userId && !isPlatformAdmin) throw new DomainError("Nur der Veranstalter kann die Halle wählen.");
-    if (t.status !== "registration" || t.bracketGeneratedAt) throw new DomainError("Die Halle lässt sich nur wählen, solange der Kader offen ist.");
+    if (t.status !== "registration" || t.bracketGeneratedAt) throw new DomainError("Die Halle lässt sich nur wählen, solange die Spieleranmeldung offen ist.");
     if (!(await isPartnerVenue(tx, venueId))) throw new DomainError("Bitte wähle eine Partnerhalle.");
     if (t.startsAt) await assertHalleFrei(tx, venueId, t.startsAt, t.durationMin ?? 120, t.id);
     await tx.update(tournaments).set({ venueId, venueConfirmedAt: null, venueConfirmedBy: null, venueDeclinedAt: null }).where(eq(tournaments.id, tournamentId)); // eine neue Halle braucht eine neue Zusage; eine Ablehnung (auch derselben Halle) ist erledigt

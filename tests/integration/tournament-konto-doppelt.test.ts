@@ -64,7 +64,7 @@ describe("Ein Konto, ein Team je Turnier", () => {
     await fuelleTeam(team1.id);
     await registerTeam(cap.id, t.id, team1.id, await tokenOf(t.id));
     await expect(registerTeam(cap.id, t.id, team2.id, await tokenOf(t.id))).rejects.toThrow(/schon in einem anderen Team dieses Turniers/);
-    await expect(joinAsPlayer(cap.id, t.id, team1.id)).rejects.toThrow(/schon im Turnier-Kader/);
+    await expect(joinAsPlayer(cap.id, t.id, team1.id)).rejects.toThrow(/in diesem Turnier schon angemeldet/);
   });
 
   it("zwei KONTEN mit gleichem Namen sind zwei Spieler und dürfen in zwei Teams spielen (Demo-Fund)", async () => {
