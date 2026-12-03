@@ -56,11 +56,12 @@ describe("Einstellungen: Übersicht und Unterseiten", () => {
     expect(t).not.toMatch(/„Deine Daten“|“Your data”/);
     for (const titel of ["Konto löschen", "Meine Daten"]) expect(seite("")).toContain(`titel: "${titel}"`);
   });
-  it("der Knopf der Benachrichtigungen sagt, was er speichert (deutsch und englisch)", async () => {
+  it("der Knopf der Benachrichtigungen sagt, was er speichert, und ist deutsch wie der Rest der Seite", async () => {
     const { translate } = await import("@/lib/i18n");
     expect(translate("de", "settings.savePrefs")).toBe("Benachrichtigungen speichern");
     expect(translate("en", "settings.savePrefs")).toBe("Save notifications");
-    expect(seite("benachrichtigungen")).toContain("submitLabel={translate(await getLocale(), \"settings.savePrefs\")}");
+    expect(seite("benachrichtigungen")).toContain("submitLabel={translate(DEFAULT_LOCALE, \"settings.savePrefs\")}");
+    expect(seite("benachrichtigungen")).not.toContain("getLocale"); // keine halb englische Seite
     expect(lesen(`${DIR}/PrefsForm.tsx`)).toContain("<SubmitButton pending={pending}>{submitLabel}</SubmitButton>");
   });
   it("die Darstellung ist rein: keine Server-, DB- oder Formular-Importe", () => {
