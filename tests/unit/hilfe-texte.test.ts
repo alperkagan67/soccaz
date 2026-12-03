@@ -71,9 +71,20 @@ describe("Hilfe-Texte: Sicherheit und Vollständigkeit", () => {
 
   it("Englische Wortwahl nach Entscheid t2q: open games, venue selection, substitute players; kein „Team-Admin“", () => {
     const en = JSON.stringify(HILFE_EN);
-    for (const w of ["Open games", "venue selection", "substitute players", "captain"]) expect(en, w).toContain(w);
-    expect(en).not.toMatch(/Team-Admin|venue vote|Hallenwahl/);
+    for (const w of ["Open games", "venue selection", "substitute players", "Captain", "waiting area"]) expect(en, w).toContain(w);
+    expect(en).not.toMatch(/Team-Admin|venue vote|Hallenwahl|captains?|waiting list/); // Captain als Rollenname immer groß (wie die Oberfläche)
     expect(JSON.stringify(HILFE_DE)).not.toContain("Team-Admin");
+  });
+
+  it("die deutschen Platzhaltertexte kommen aus den einen Quellen; die englischen haben dieselbe Zahl Aufzählungspunkte und Sätze", async () => {
+    const { GAST_SICHT_TEXT } = await import("@/lib/profil-gast");
+    const { ZAHLUNGEN_AUS_HINWEIS } = await import("@/lib/zahlungen-aus");
+    expect(HILFE_DE.gastSicht).toBe(GAST_SICHT_TEXT);
+    expect(HILFE_DE.hinweis).toBe(ZAHLUNGEN_AUS_HINWEIS);
+    const posten = (x: string) => x.split(/, | und | and /).length;
+    expect(posten(HILFE_EN.gastSicht)).toBe(posten(HILFE_DE.gastSicht));
+    expect(HILFE_EN.hinweis.split(". ").length).toBe(HILFE_DE.hinweis.split(". ").length);
+    expect(HILFE_EN.hinweis).toContain("Socaz");
   });
 
   it("fuelle setzt bekannte Platzhalter ein und lässt unbekannte stehen", () => {

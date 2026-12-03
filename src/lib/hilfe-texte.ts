@@ -4,7 +4,9 @@
 // {gast} (was Gäste auf einem gast-sichtbaren Profil sehen). Absätze mit `{ an, aus }` unterscheiden den Modus "Zahlungen AUS".
 // Englische Wortwahl (Entscheid t2q): Captain, waiting area (Wartebereich), find a game (Spiel suchen), offer a game (Spiel anbieten), open games (Offene Spiele), venue selection (Hallenwahl), remove venue (Halle streichen);
 // Einspringer = "substitute player", mit Erklärung im Text.
+import { GAST_SICHT_TEXT } from "./profil-gast";
 import type { HilfeBereich } from "./hilfe-sichtbar";
+import { ZAHLUNGEN_AUS_HINWEIS } from "./zahlungen-aus";
 
 export type Variante = string | { an: string; aus: string };
 export type Absatz = { text: Variante; klein?: boolean };
@@ -18,14 +20,15 @@ export type Frage = {
   geordnet?: boolean;
 };
 export type Gruppe = { id: string; titel: string; anker?: string; /** nur in diesem Modus sichtbar (Zahlungen AN/AUS) */ nur?: "an" | "aus"; fragen: Frage[] };
-export type HilfeTexte = { titel: string; einleitung: string; gruppen: Gruppe[]; gastSicht: string };
+export type HilfeTexte = { titel: string; einleitung: string; gruppen: Gruppe[]; /** Platzhalter {gast}: was Gäste bei einem gast-sichtbaren Profil sehen */ gastSicht: string; /** Platzhalter {hinweis}: Satz zur Teilnahmegebühr bei Zahlungen AUS */ hinweis: string };
 
 const p = (text: Variante, klein = false): Absatz => ({ text, ...(klein ? { klein } : {}) });
 
 export const HILFE_DE: HilfeTexte = {
   titel: "Hilfe und Fragen",
   einleitung: "Alles in einfachen Worten. Fehlt etwas? Schreib uns über die [Kontaktseite](/kontakt).",
-  gastSicht: "Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore), Spielstärke, Abzeichen und Teams",
+  gastSicht: GAST_SICHT_TEXT, // EINE Quelle (src/lib/profil-gast.ts), dieselbe wie in den Einstellungen
+  hinweis: ZAHLUNGEN_AUS_HINWEIS, // EINE Quelle (src/lib/zahlungen-aus.ts)
   gruppen: [
     {
       id: "anfang",
@@ -81,7 +84,7 @@ export const HILFE_DE: HilfeTexte = {
             }),
           ],
         },
-        { id: "jemandFehlt", bereich: "/mitspieler", q: "Was ist, wenn bei uns jemand fehlt?", absaetze: [p("Ist die Lobby öffentlich, können sich fremde Spieler als Einspringer eintragen. Sie werden Mitglied des Teams, in dem noch ein Platz frei ist. Geht das nicht (zum Beispiel weil das Spiel schon feststeht), kommen sie auf die Warteliste und ein Captain weist sie dem Team zu. Auf der Seite „Mitspieler gesucht“ tragen sich Spieler für einen Tag ein, die Lust auf ein Spiel haben.")] },
+        { id: "jemandFehlt", bereich: "/mitspieler", q: "Was ist, wenn bei uns jemand fehlt?", absaetze: [p("Ist die Lobby öffentlich, können sich fremde Spieler als Einspringer eintragen. Sie werden Mitglied des Teams, in dem noch ein Platz frei ist. Geht das nicht (zum Beispiel weil das Spiel schon feststeht), kommen sie in den Wartebereich und ein Captain weist sie dem Team zu. Auf der Seite „Mitspieler gesucht“ tragen sich Spieler für einen Tag ein, die Lust auf ein Spiel haben.")] },
         { id: "einspringen", bereich: "/lobby", q: "Ich springe für ein Team ein. Was passiert?", absaetze: [p("Du wirst Mitglied des Teams und siehst, was Mitglieder sehen. Die anderen Mitglieder sehen dich auch. Der Captain kann dich später wieder aus dem Team nehmen, du kannst auch selbst gehen. Ein Team hat höchstens 20 Mitglieder, und du kannst nicht beliebig oft einspringen.")] },
         { id: "privatspiel", bereich: "/lobby", q: "Wie funktioniert ein Privatspiel?", absaetze: [p("Ein Privatspiel läuft zwischen zwei Teams und ist nicht öffentlich. Der Captain legt es für sein vollständiges Team an (mindestens 4 Mitglieder, bei kleineren Formaten weniger) und schickt den Einladungslink an den Captain des anderen Teams. Der nimmt das Spiel mit seinem Team an. Danach tragen sich die Spieler beider Teams in der Lobby ein.")] },
         { id: "ergebnis", bereich: "offen", q: "Wie wird das Ergebnis eingetragen?", absaetze: [p("Ein Captain erfasst Tore und Karten direkt am Spielfeldrand auf dem Handy. Der Captain des Gegners bestätigt das Ergebnis. Widerspricht er, entscheidet die Plattform. Kommt keine Antwort, gilt das Ergebnis nach 48 Stunden.")] },
@@ -133,7 +136,8 @@ export const HILFE_DE: HilfeTexte = {
 export const HILFE_EN: HilfeTexte = {
   titel: "Help and questions",
   einleitung: "Everything in plain words. Something missing? Write to us on the [contact page](/kontakt).",
-  gastSicht: "name, profile picture, city, position, statistics (games, wins, draws, losses, goals), skill level, badges and teams",
+  gastSicht: "name, profile picture, city, position, statistics (games, wins, draws, losses, goals), skill level, badges and teams", // gleiche Aufzählung wie GAST_SICHT_TEXT (Test)
+  hinweis: "The organizer settles the participation fee outside of Socaz.", // gleicher Satz wie ZAHLUNGEN_AUS_HINWEIS (Test: gleiche Zahl Teile)
   gruppen: [
     {
       id: "anfang",
@@ -150,7 +154,7 @@ export const HILFE_EN: HilfeTexte = {
           ],
         },
         { id: "anfangen", bereich: "offen", q: "How do I get started?", geordnet: true, liste: ["Sign in with Google (no password).", "Enter your city, position and date of birth. You must be at least 16.", "Start a team **or** open a team’s invitation link."] },
-        { id: "einladen", bereich: "offen", q: "How do I invite my teammates?", absaetze: [p("On your team page, as captain, you create an invitation link and send it by WhatsApp. The link is valid for 7 days. If it ended up in the wrong hands, you can revoke all links.")] },
+        { id: "einladen", bereich: "offen", q: "How do I invite my teammates?", absaetze: [p("On your team page, as Captain, you create an invitation link and send it by WhatsApp. The link is valid for 7 days. If it ended up in the wrong hands, you can revoke all links.")] },
       ],
     },
     {
@@ -162,19 +166,19 @@ export const HILFE_EN: HilfeTexte = {
           bereich: "/matchmaking",
           q: "How do I find an opponent?",
           absaetze: [
-            p("**Offer a game:** The captain gives the city, the duration, and the day and time window. The game then appears for everyone under “Open games”. Another team joins, then the captains agree on the time."),
+            p("**Offer a game:** The Captain gives the city, the duration, and the day and time window. The game then appears for everyone under “Open games”. Another team joins, then the Captains agree on the time."),
             p("**Find a game:** You create a game with a fixed date yourself. Other teams see it and accept it. Or you challenge a specific team directly."),
           ],
         },
-        { id: "werSucht", bereich: "/suche", q: "Where can I see who is looking for an opponent right now?", absaetze: [p("Under “Open games” (above) you find the list of all open games: team, city, duration, Elo and skill level, squad size, the opponent’s requested level, time windows and a note. If a search fits, you accept it with one click. You are then bound to the time windows of that search, and venue selection follows.")] },
+        { id: "werSucht", bereich: "/suche", q: "Where can I see who is looking for an opponent right now?", absaetze: [p("Under “Open games” (above) you find the list of all open games: team, city, duration, Elo and skill level, squad size, the level they want in an opponent, time windows and a note. If a search fits, you accept it with one click. You are then committed to the time windows of that search, and venue selection follows.")] },
         {
           id: "terminOrt",
           bereich: "/lobby",
           q: "Who decides the date and the venue?",
           absaetze: [
-            p("**1. Date:** First you agree on a day and time. We suggest options from your time windows, and you can add your own. If both teams vote for the same one, the date is set. If you do not agree in time, the game is cancelled."),
-            p("**2. Venue request:** Then we ask up to 7 venues (first from your city, then the nearest in NRW). Partner venues confirm whether they are free at that time. If a venue is taken, it drops out. If none is free, you choose a new date."),
-            p("**3. Venue selection:** A coin toss decides who starts. Taking turns, each team removes a venue it does not want to play at. The last venue left is played. You have 2 hours per turn; after that the system removes one at random for you."),
+            p("**1. Date:** First you agree on a day and time. We suggest options from your time windows, and you can add your own. If both teams pick the same one, the date is set. If you do not agree in time, the game is cancelled."),
+            p("**2. Venue request:** Then we contact up to 7 venues (first from your city, then the nearest in NRW). Partner venues confirm whether they are free at that time. If a venue is taken, it drops out. If none is free, you choose a new date."),
+            p("**3. Venue selection:** A coin toss decides who starts. Taking turns, each team removes a venue it does not want to play at. You play at the last venue remaining. You have 2 hours per turn; after that the system removes one at random for you."),
             p("The venue list initially comes from OpenStreetMap and is not verified: whether a venue is free and bookable and what it costs is confirmed by the booking. If a venue is missing, write to us on the contact page.", true),
           ],
         },
@@ -184,15 +188,15 @@ export const HILFE_EN: HilfeTexte = {
           q: "What is the lobby?",
           absaetze: [
             p({
-              an: "The page for your game. Every player signs up there and taps “Ready”. Five players per team plus one substitute. Once enough players are ready in both teams, the game is set and the venue is booked. The price is fixed as soon as both captains have confirmed. If that does not work out, we cancel in good time before kick-off and nothing is charged.",
-              aus: "The page for your game. Every player signs up there and taps “Ready”. Five players per team plus one substitute. Once enough players are ready in both teams, the game is set and the venue is booked. If that does not work out, we cancel automatically in good time before kick-off.",
+              an: "The page for your game. Every player signs up there and taps “Ready”. Five players per team plus one reserve. Once enough players are ready in both teams, the game is set and the venue is booked. The price is fixed as soon as both Captains have confirmed. If that does not work out, we cancel automatically in good time before kick-off and nothing is charged.",
+              aus: "The page for your game. Every player signs up there and taps “Ready”. Five players per team plus one reserve. Once enough players are ready in both teams, the game is set and the venue is booked. If that does not work out, we cancel automatically in good time before kick-off.",
             }),
           ],
         },
-        { id: "jemandFehlt", bereich: "/mitspieler", q: "What if someone is missing from our team?", absaetze: [p("If the lobby is public, other players can sign up as substitute players (players who jump in for a team). They become a member of the team that still has a free place. If that is not possible (for example because the game is already fixed), they go on the waiting list and a captain assigns them to the team. On the page “Players wanted” players register for one day if they feel like a game.")] },
-        { id: "einspringen", bereich: "/lobby", q: "I am jumping in for a team. What happens?", absaetze: [p("You become a member of the team and see what members see. The other members see you as well. The captain can remove you from the team later, and you can leave yourself. A team has at most 20 members, and you cannot jump in as often as you like.")] },
-        { id: "privatspiel", bereich: "/lobby", q: "How does a private game work?", absaetze: [p("A private game is played between two teams and is not public. The captain creates it for their complete team (at least 4 members, fewer for smaller formats) and sends the invitation link to the captain of the other team. That captain accepts the game with their team. After that, the players of both teams sign up in the lobby.")] },
-        { id: "ergebnis", bereich: "offen", q: "How is the result entered?", absaetze: [p("A captain records goals and cards right at the pitch side on their phone. The opposing captain confirms the result. If they disagree, the platform decides. If there is no answer, the result stands after 48 hours.")] },
+        { id: "jemandFehlt", bereich: "/mitspieler", q: "What if someone is missing from our team?", absaetze: [p("If the lobby is public, other players can sign up as substitute players (players who jump in for a team). They become a member of the team that still has a free place. If that is not possible (for example because the game is already fixed), they go on the waiting area and a Captain assigns them to the team. On the page “Players wanted” players who are up for a game sign up for one day.")] },
+        { id: "einspringen", bereich: "/lobby", q: "I am jumping in for a team. What happens?", absaetze: [p("You become a member of the team and see what members see. The other members see you as well. The Captain can remove you from the team later, and you can leave yourself. A team has at most 20 members, and you cannot jump in as often as you like.")] },
+        { id: "privatspiel", bereich: "/lobby", q: "How does a private game work?", absaetze: [p("A private game is played between two teams and is not public. The Captain creates it for their complete team (at least 4 members, fewer for smaller formats) and sends the invitation link to the Captain of the other team. That Captain accepts the game with their team. After that, the players of both teams sign up in the lobby.")] },
+        { id: "ergebnis", bereich: "offen", q: "How is the result entered?", absaetze: [p("A Captain records goals and cards right at the pitch side on their phone. The opposing Captain confirms the result. If they disagree, the platform decides. If there is no answer, the result stands after 48 hours.")] },
       ],
     },
     {
@@ -200,7 +204,7 @@ export const HILFE_EN: HilfeTexte = {
       anker: "geld",
       nur: "aus",
       titel: "Participation and fees",
-      fragen: [{ id: "kostetTeilnahme", bereich: "offen", q: "What does participation cost?", absaetze: [p("Signing up and all functions of Socaz are free of charge. {hinweis}")] }],
+      fragen: [{ id: "kostetTeilnahme", bereich: "offen", q: "What does participation cost?", absaetze: [p("Signing up and all features of Socaz are free of charge. {hinweis}")] }],
     },
     {
       id: "geld",
@@ -208,10 +212,10 @@ export const HILFE_EN: HilfeTexte = {
       nur: "an",
       titel: "Money and payment",
       fragen: [
-        { id: "kostet", bereich: "offen", q: "What does it cost?", absaetze: [p("Signing up and all functions are free of charge. Only the venue is paid for: **{p60}** for 60 minutes, **{p90}** for 90 minutes. The price is split among all paying players.")] },
-        { id: "anteil", bereich: "offen", q: "How much exactly do I pay?", absaetze: [p("Your share is the venue price divided by the number of paying players. You get ready; the charge only happens at the deadline. The more players join, the less each one pays. With 12 players it is {anteil12}.")] },
+        { id: "kostet", bereich: "offen", q: "What does it cost?", absaetze: [p("Signing up and all features are free of charge. Only the venue is paid for: **{p60}** for 60 minutes, **{p90}** for 90 minutes. The price is split among all paying players.")] },
+        { id: "anteil", bereich: "offen", q: "How much exactly do I pay?", absaetze: [p("Your share is the venue price divided by the number of paying players. You mark yourself as ready; you are only charged at the deadline. The more players join, the less each one pays. With 12 players it is {anteil12}.")] },
         { id: "bezahlen", bereich: "offen", q: "How do I pay?", absaetze: [p("Your share is charged at the deadline; nothing is charged before. You see how you pay in the lobby. You automatically receive a receipt as a PDF.")] },
-        { id: "rueckerstattung", bereich: "offen", q: "When do I get my money back?", liste: ["Cancel up to 24 hours before kick-off: nothing is charged.", "Game cancelled or too few players: an amount already paid is refunded, by the payment method you used."] },
+        { id: "rueckerstattung", bereich: "offen", q: "When do I get my money back?", liste: ["Withdraw from the game up to 24 hours before kick-off: nothing is charged.", "Game cancelled or too few players: anything you have already paid is refunded to the payment method you used."] },
       ],
     },
     {
@@ -219,10 +223,10 @@ export const HILFE_EN: HilfeTexte = {
       titel: "Skill level and rankings",
       fragen: [
         { id: "elo", bereich: "offen", q: "What is Elo?", absaetze: [p("A number for skill level. If you beat a stronger team, it rises a lot, against a weaker team only a little. New teams start with a value from their own estimate (1 to 5). Players have a number of their own as well.")] },
-        { id: "abzeichen", bereich: "offen", q: "What do the badges and “Player of the match” mean?", absaetze: [p("Badges are awarded for milestones such as a first goal or a hat-trick. After the game, the players vote for 24 hours on who was player of the match.")] },
-        { id: "zuverlaessigkeit", bereich: "offen", q: "What is reliability?", absaetze: [p("A private value based on attendance, no-shows and late cancellations. Only you, your captains and the platform can see it.")] },
+        { id: "abzeichen", bereich: "offen", q: "What do the badges and “Player of the game” mean?", absaetze: [p("Badges are awarded for milestones such as a first goal or a hat-trick. After the game, your teammates vote for 24 hours on who was player of the game.")] },
+        { id: "zuverlaessigkeit", bereich: "offen", q: "What is reliability?", absaetze: [p("A private value based on attendance, no-shows and late cancellations. Only you, your Captains and the platform can see it.")] },
         { id: "turniere", bereich: "/turniere", q: "How do tournaments work?", absaetze: [p({ an: "Tournaments are created by organizers. They are played as a knockout: whoever loses a game is out. The platform does the draw.", aus: "Tournaments are created by organizers. They are played as a knockout: whoever loses a game is out. The platform does the draw. {hinweis}" })] },
-        { id: "ligen", bereich: "/ligen", q: "What are leagues, the pro day and the city challenge?", absaetze: [p("**Leagues:** All games between the teams of a league count automatically towards the table. **Pro day:** A pro team plays against drawn amateur teams. **City challenge:** Which city wins more games against other cities in a month?")] },
+        { id: "ligen", bereich: "/ligen", q: "What are leagues, the pro day and the city challenge?", absaetze: [p("**Leagues:** All games between the teams of a league count automatically towards the table. **Pro day:** A pro team plays against randomly drawn amateur teams. **City challenge:** Which city wins more games against other cities each month?")] },
         { id: "privatesTurnier", bereich: "/turniere", q: "How do I get into a private tournament?", absaetze: [p("You can only reach a private tournament through the organizer’s invitation link; without a valid link you see nothing of it. You may pass on the links to individual games.")] },
       ],
     },
@@ -230,9 +234,9 @@ export const HILFE_EN: HilfeTexte = {
       id: "konto",
       titel: "Account and data",
       fragen: [
-        { id: "profil", bereich: "offen", q: "Who can see my profile?", absaetze: [p("Signed-in members see your name, city, position, statistics, badges and teams by default. In the settings you can set the profile to private; then other players only see your name. Guests, that is visitors who are not signed in, only see your profile if you expressly allow it. Then they see: {gast}. On your profile guests see no upcoming games and no results. Other players cannot see your date of birth or your email address.")] },
-        { id: "kontoLoeschen", bereich: "offen", q: "How do I delete my account?", absaetze: [p({ an: "In the settings under “Your data”. Beforehand no payment may be open and any remaining balance must be settled with support; you must not be in any upcoming game and must not manage a team alone. There you can also download all your data.", aus: "In the settings under “Your data”. For this you must not be in any upcoming game and must not manage a team alone. There you can also download all your data." })] },
-        { id: "hilfeFrage", bereich: "offen", q: "Something is not working. Whom do I ask?", absaetze: [p("Write to us on the [contact page](/kontakt).")] },
+        { id: "profil", bereich: "offen", q: "Who can see my profile?", absaetze: [p("Signed-in members see your name, city, position, statistics, badges and teams by default. In the settings you can set the profile to private; then other players only see your name. Guests, that is visitors who are not signed in, only see your profile if you explicitly allow it. Then they see: {gast}. On your profile guests see no upcoming games and no results. Other players cannot see your date of birth or your email address.")] },
+        { id: "kontoLoeschen", bereich: "offen", q: "How do I delete my account?", absaetze: [p({ an: "In the settings under “Your data”. Beforehand no payment may be open and any remaining balance must be settled with support; you must not be in any upcoming game and must not be the only admin of a team. There you can also download all your data.", aus: "In the settings under “Your data”. For this you must not be in any upcoming game and must not be the only admin of a team. There you can also download all your data." })] },
+        { id: "hilfeFrage", bereich: "offen", q: "Something is not working. Who can I ask?", absaetze: [p("Write to us on the [contact page](/kontakt).")] },
       ],
     },
   ],
