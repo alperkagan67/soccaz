@@ -750,3 +750,5 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-liste] > a.underline, .look [data-liste] > a.text-sm { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
 .look [data-liste] .text-accent-fg { color: var(--accent-text); }
 .look [data-liste] section[aria-labelledby] h2 { font-size: 1.25rem; font-weight: 800; }
+.look [data-liste] .label, .look [data-liste] label { font-size: 0.9375rem; color: var(--ink); font-weight: 700; }
+.look [data-liste] header > .lk-seitentitel { margin-bottom: 0.75rem; }
