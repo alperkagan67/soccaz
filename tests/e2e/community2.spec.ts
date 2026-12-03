@@ -87,7 +87,7 @@ test("Einstellungen: Profil, privates Profil, Profilbild, Datenexport, Konto lö
   const email = `set-${run}@test.local`;
   const id = await userId(email);
 
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/profil");
   await page.getByLabel("Name", { exact: true }).fill(`Neuer Name ${run}`);
   await page.getByLabel("Position").selectOption("Torwart");
   await page.getByLabel("Für angemeldete Mitglieder sichtbar").uncheck();
@@ -107,7 +107,7 @@ test("Einstellungen: Profil, privates Profil, Profilbild, Datenexport, Konto lö
   await expect(page.getByText(/Dein Profil ist privat/)).toBeVisible();
 
   // Profilbild
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/profil");
   await page.waitForLoadState("networkidle"); // erst wenn die Seite bedienbar ist
   await page.getByLabel("Profilbild ändern").setInputFiles({ name: "bild.png", mimeType: "image/png", buffer: PNG });
   await expect(page.getByAltText("Dein Profilbild")).toBeVisible({ timeout: 15_000 });
@@ -127,8 +127,10 @@ test("Einstellungen: Profil, privates Profil, Profilbild, Datenexport, Konto lö
   expect((await exported.json()).user.email).toBe(email);
   expect((await anon.request.get("/api/mein-konto/export")).status()).toBe(401);
 
-  // Löschen: Bestätigung nötig
-  await page.getByText("Konto löschen").click();
+  // Löschen: eigene Seite, Bestätigung nötig
+  await page.goto("/app/einstellungen");
+  await clickReady(page.getByRole("link", { name: /Konto löschen/ }));
+  await expect(page).toHaveURL(/\/app\/einstellungen\/konto-loeschen$/);
   await clickWhenReady(page, "Konto endgültig löschen");
   await expect(page.getByText("Bitte tippe LÖSCHEN zur Bestätigung.")).toBeVisible();
   await page.getByLabel(/Tippe LÖSCHEN/).fill("LÖSCHEN");
@@ -148,7 +150,9 @@ test("Einstellungen: Profil, privates Profil, Profilbild, Datenexport, Konto lö
 test("Einstellungen vor der Hydration: Profil, Konto löschen und Einstellungen senden nativ POST, nie GET mit Feldern", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await newUser(page, "fw2");
-  const html = await (await page.context().request.get("/app/einstellungen")).text();
+  // die Formulare liegen auf drei Unterseiten
+  let html = "";
+  for (const bereich of ["profil", "konto-loeschen", "benachrichtigungen"]) html += await (await page.context().request.get(`/app/einstellungen/${bereich}`)).text();
   // ALLE <form>-Tags des Server-HTML: jedes mit Eingabefeldern sendet nativ POST (nie GET mit Feldern in der Adresse); mindestens drei (Profil, Konto löschen, Einstellungen)
   const forms = [...html.matchAll(/<form[^>]*>[\s\S]*?<\/form>/g)].map((m) => m[0]);
   const mitFeldern = forms.filter((x) => /<(input|select|textarea)\b/.test(x.replace(/<input[^>]*type="hidden"[^>]*>/g, "")));

@@ -70,7 +70,6 @@ const AUSNAHMEN: Record<string, { n: number; grund: string }> = {
   "basics.spec.ts": { n: 5, grund: "Links, aufklappbare Frage (natives details) und Menü (natives Popover)" },
   "community.spec.ts": { n: 1, grund: "Test-ID accept-challenge (Link auf die Lobby)" },
   "halle-formular.spec.ts": { n: 2, grund: "natives details/summary (Halle ist belegt) und Test-ID" },
-  "community2.spec.ts": { n: 1, grund: "natives details (Konto löschen)" },
   "halle-onboarding.spec.ts": { n: 14, grund: "Assistenten-Knöpfe Weiter/Zurück/Abschluss und Wieder-einreichen (Client-Knöpfe: Hauptkandidaten für clickReady) und ein Link" },
   "karte-finanzen.spec.ts": { n: 1, grund: "Knopf Halle anlegen: die Hydration wird in der Zeile davor per expect.poll abgewartet" },
   "karte-lobby.spec.ts": { n: 1, grund: "Test-ID card-use-stored (Client-Knopf: Kandidat für clickReady)" },

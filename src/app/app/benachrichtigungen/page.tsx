@@ -17,7 +17,7 @@ export default async function NotificationsPage() {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold">Benachrichtigungen</h1>
-        <Link href="/app/einstellungen" className="text-sm text-muted underline">Einstellungen</Link>
+        <Link href="/app/einstellungen/benachrichtigungen" className="text-sm text-muted underline">Einstellungen</Link>
       </div>
       {hasUnread && <MarkReadOnView />}
       {items.length === 0 ? (

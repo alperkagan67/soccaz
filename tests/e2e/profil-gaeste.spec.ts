@@ -78,7 +78,7 @@ test("Einstellungen: Wahl mit Häkchen 18+ erst beim Einschalten, nichts vorausg
   await newUser(page, "pgset");
   const id = await userIdByEmail(`pgset-${run}@test.local`);
   await query("update users set profile_guest_decided_at = null, profile_guest_visible = false where id = $1", [id]);
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/profil");
   const box = page.getByTestId("gast-profil");
   await expect(box.getByTestId("gast-profil-frage")).toBeVisible();
   await expect(box.getByRole("radio", { name: /Ja, auch ohne Anmeldung sichtbar/ })).not.toBeChecked();

@@ -6,6 +6,7 @@
       "spielbericht-namen.spec.ts",
       "spieler-profil-gast.spec.ts",
       "profil-gaeste.spec.ts",
+      "einstellungen-unterseiten.spec.ts",
       "community2.spec.ts",
       "kommentar-namen.spec.ts",
       "halle-ablehnen.spec.ts",

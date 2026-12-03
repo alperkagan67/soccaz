@@ -554,11 +554,15 @@ test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unver�
     await expect(page.getByTestId("einstellungen-kopf")).toBeVisible({ timeout: 60_000 });
     await imLook(page, `Einstellungen ${breite}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Einstellungen");
-    for (const titel of ["Profil", "Benachrichtigungen", "Deine Daten"]) await expect(page.getByRole("heading", { level: 2, name: titel })).toBeVisible();
+    // Übersicht: je Bereich ein Link; die Formulare liegen auf den Unterseiten (T7)
+    for (const titel of ["Profil", "Benachrichtigungen", "Meine Daten", "Konto löschen"]) await expect(page.getByRole("link", { name: new RegExp(`^${titel}`) })).toBeVisible();
+    await bild(page, "einstellungen-uebersicht", breite);
+    await page.goto("/app/einstellungen/profil");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profil");
+    await imLook(page, `Einstellungen Profil ${breite}`);
     await expect(page.getByLabel("Name", { exact: true }).first()).toBeVisible(); // das bestehende Profilformular
     await expect(page.getByTestId("einstellungen-profil-link")).toHaveAttribute("href", /\/spieler\//);
-    const loeschen = page.locator("details", { hasText: "Konto löschen" }).first();
-    expect(await loeschen.evaluate((e) => (e as HTMLDetailsElement).open), "Konto löschen startet zugeklappt").toBe(false);
+    await expect(page.getByTestId("einstellungen-zurueck")).toHaveAttribute("href", "/app/einstellungen");
     const klein = await page.locator("main summary, main button, main a.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
     expect(klein, "Tippflächen mindestens 44 px").toEqual([]);
     const zuKlein = await page.locator("[data-einstellungen]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, summary, legend, h3")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
@@ -570,11 +574,10 @@ test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unver�
     await kontrastMessen(page, `einstellungen-${breite}`, breite, gemessen);
     await axeMelden(page, test.info(), `look-seiten-einstellungen-${breite}`);
     await bild(page, "einstellungen-l4b", breite);
-    if (breite === 390) {
-      await clickReady(loeschen.locator("summary"));
-      expect(await loeschen.evaluate((e) => (e as HTMLDetailsElement).open), "Konto löschen klappt auf").toBe(true);
-      await bild(page, "einstellungen-konto-aufgeklappt-l4b", breite);
-    }
+    await page.goto("/app/einstellungen/konto-loeschen");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Konto löschen");
+    await expect(page.getByLabel(/Tippe LÖSCHEN/)).toBeVisible();
+    await bild(page, "einstellungen-konto-l4b", breite);
   }
   kontrastAuswerten(gemessen, "Einstellungen");
 });
