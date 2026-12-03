@@ -108,8 +108,8 @@ describe("keine festen Farben im Admin-Bereich und andere Seiten unberührt", ()
     const dateien = ["layout.tsx", "page.tsx", "AdminNav.tsx", "AdminUebersichtLook.tsx", "nutzer/page.tsx", "nutzer/UserActions.tsx", "moderation/page.tsx", "moderation/ModerationButtons.tsx", "protokoll/page.tsx"];
     for (const d of dateien) expect(lesen(`src/app/admin/${d}`), d).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);
   });
-  it("Nutzer, Moderation und Protokoll bleiben Zeichen für Zeichen (keine Look-Bezüge, nur die Haut aus dem Layout)", () => {
-    for (const d of ["nutzer/page.tsx", "nutzer/UserActions.tsx", "moderation/page.tsx", "protokoll/page.tsx"]) expect(lesen(`src/app/admin/${d}`), d).not.toMatch(/components\/look|data-look|look-schalter|lookAn/);
+  it("UserActions und ModerationButtons bleiben unberührt (keine Look-Bezüge, Aktionen und Rechte wie bisher)", () => {
+    for (const d of ["nutzer/UserActions.tsx", "moderation/ModerationButtons.tsx"]) expect(lesen(`src/app/admin/${d}`), d).not.toMatch(/components\/look|data-look|look-schalter|lookAn/);
   });
   it("gemeinsame Look-Dateien sind nicht angefasst: kein Bezug zu admin in look.css und globals.css", () => {
     expect(lesen("src/components/look/look.css")).not.toMatch(/admin/);

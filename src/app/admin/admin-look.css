@@ -50,13 +50,8 @@
 [data-admin-look] .btn { display: inline-flex; align-items: center; justify-content: center; }
 
 /* Nutzer: Name, Aktionen und „Veranstalter freischalten“ in einer Reihe, die bei Platzmangel umbricht (kein Extrazeilen-Knopf je Person) */
-[data-admin-look] li.card[data-testid^="user-"] { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-[data-admin-look] li.card[data-testid^="user-"] > :first-child { flex: 1 1 100%; }
-[data-admin-look] li.card[data-testid^="user-"].space-y-2 > * { margin-top: 0; }
 
 /* Protokoll: kompaktere Einträge */
-[data-admin-look] li.card.text-sm { padding: 0.625rem 0.875rem; }
-[data-admin-look] li.card.text-sm > p { margin: 0; }
 
 /* 3. Überschriften der Seiten wie in der Übersicht (Anzeigeschrift, Strich darunter) */
 [data-admin-look] h1.text-2xl { font-family: var(--font-anzeige), var(--font-heading); font-size: clamp(1.875rem, 4vw, 2.5rem); line-height: 1.05; font-weight: 800; }
@@ -70,17 +65,39 @@
 [data-admin-look] select { height: 2.75rem; }
 
 /* Teil 1, letzter CSS-Durchgang (Design-Prüfer): Nutzer und Protokoll als Zeilen mit Trennlinie statt Einzelkästen, ruhigere Aktionen, gleich große Knöpfe in der Reihe, größere Mail- und Datumzeile. Nur Darstellung. */
-[data-admin-look] li.card[data-testid^="user-"], [data-admin-look] li.card.text-sm { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
-[data-admin-look] li.card[data-testid^="user-"] p.text-muted { font-size: 0.9375rem; color: color-mix(in srgb, var(--ink) 92%, var(--panel)); }
 /* alle Aktionen einer Person in einer Reihe, gleich hoch, mit gleicher Mindestbreite */
-[data-admin-look] li.card[data-testid^="user-"] > :not(:first-child) { flex: 1 1 auto; }
-[data-admin-look] li.card[data-testid^="user-"] > div .btn { flex: 1 1 auto; min-width: 9rem; }
-[data-admin-look] li.card[data-testid^="user-"] > span.inline-flex { min-width: 12rem; }
-[data-admin-look] li.card[data-testid^="user-"] > span.inline-flex > .btn { width: 100%; min-width: 12rem; }
 /* Sperren am Handy: dezenter roter Umriss statt flächigem Knopf (der Bestätigungsknopf im Dialog bleibt flächig, er liegt nicht in der Zeile) */
+
+/* L9 Teil 2: Zeilen für Nutzer, Moderation und Protokoll (Markup in AdminListenLook.tsx, nur bei eingeschaltetem Look). Trennlinien statt Einzelkästen, Aktionen hinter „Mehr“ am Handy. */
+.lk-admin-zeile { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.875rem 0; border-bottom: 1px solid var(--line); list-style: none; }
+.lk-admin-zeile-kopf { min-width: 0; }
+.lk-admin-zeile-name { display: flex; flex-wrap: wrap; align-items: center; gap: 0.375rem 0.625rem; margin: 0; font-weight: 800; color: var(--ink); overflow-wrap: anywhere; }
+.lk-admin-zeile-meta { margin: 0; font-size: 0.9375rem; color: color-mix(in srgb, var(--ink) 92%, var(--panel)); font-weight: 400; overflow-wrap: anywhere; }
+.lk-admin-text { margin: 0; font-size: 1rem; white-space: pre-line; overflow-wrap: anywhere; }
+.lk-admin-marke { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.625rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.875rem; font-weight: 700; color: var(--ink); text-decoration: none; }
+.lk-admin-marke-link { min-height: 2.75rem; }
+.lk-admin-link-text { display: inline-flex; align-items: center; min-height: 2.75rem; color: var(--accent-text); text-decoration: underline; }
+.lk-admin-aktionen { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; padding-top: 0.5rem; }
+.lk-admin-aktionen-offen { padding-top: 0; }
+.lk-admin-aktionen .btn { flex: 1 1 auto; min-width: 9rem; }
+.lk-admin-aktionen span.inline-flex { flex: 1 1 12rem; }
+.lk-admin-aktionen span.inline-flex > .btn { width: 100%; }
+.lk-admin-mehr > summary { display: inline-flex; align-items: center; min-height: 2.75rem; padding: 0 1rem; border: 1px solid var(--line); border-radius: 0.5rem; font-weight: 700; color: var(--ink); cursor: pointer; list-style: none; }
+.lk-admin-mehr > summary::-webkit-details-marker { display: none; }
+.lk-admin-mehr > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.lk-admin-diff > summary { display: inline-flex; align-items: center; min-height: 2.75rem; color: color-mix(in srgb, var(--ink) 92%, var(--panel)); cursor: pointer; }
+.lk-admin-diff pre { margin: 0; padding: 0.5rem 0.75rem; overflow-x: auto; border-radius: 0.5rem; background: var(--panel); font-size: 0.875rem; }
+/* Sperren am Handy: dezenter roter Umriss statt flächigem Knopf (der Bestätigungsknopf im Dialog liegt nicht in der Zeile und bleibt flächig) */
 @media (max-width: 1023px) {
-  [data-admin-look] li.card[data-testid^="user-"] .btn-danger { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); }
+  .lk-admin-aktionen .btn-danger { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); }
 }
+/* Desktop: die Aktionen stehen immer offen in einer Reihe, „Mehr“ entfällt */
+@media (min-width: 1024px) {
+  .lk-admin-mehr > summary { display: none; }
+  .lk-admin-aktionen { padding-top: 0; }
+}
+/* Status-Marken (Gesperrt, ausgeblendet …) der Look-Bausteine: im Admin-Bereich mindestens 14 px */
+[data-admin-look] .lk-status { font-size: 0.875rem; }
 
 /* Status-Marken, Pillen und Marken der Look-Bausteine (Aufgabenzeilen der Übersicht, Zähler): im Admin-Bereich mindestens 14 px. Diese Zeilen erscheinen nur bei Daten (zum Beispiel Streitfälle), nicht in jeder Datenlage. */
 [data-admin-look] .lk-status, [data-admin-look] .lk-pille, [data-admin-look] .lk-marke, [data-admin-look] .lk-zeile-meta { font-size: 0.875rem; }

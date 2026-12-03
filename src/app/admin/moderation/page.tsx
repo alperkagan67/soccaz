@@ -3,6 +3,8 @@ import Link from "next/link";
 import { formatDateTime } from "@/lib/time";
 import { moderationQueue } from "@/server/content";
 import { requirePermission } from "@/server/session";
+import { lookAn } from "@/server/look-schalter";
+import { ModerationZeileLook } from "../AdminListenLook";
 import { ModerationButtons } from "./ModerationButtons";
 
 export const metadata: Metadata = { title: "Moderation" };
@@ -12,6 +14,7 @@ const TARGET_HREF = (type: string, id: string) => (type === "team" ? null : type
 export default async function ModerationPage() {
   await requirePermission("moderation", "/admin/moderation");
   const { rows } = await moderationQueue();
+  const imLook = await lookAn(); // L9 Teil 2: Zeilen im Look (Schalter look_start_enabled, Standard AUS); bei AUS bleibt die Seite Zeichen für Zeichen die bisherige
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Moderation</h1>
@@ -22,6 +25,22 @@ export default async function ModerationPage() {
         <ul className="space-y-3">
           {rows.map((c) => {
             const href = TARGET_HREF(c.target_type, c.target_id);
+            if (imLook)
+              return (
+                <ModerationZeileLook
+                  key={c.id}
+                  author={c.author_name}
+                  authorHref={`/spieler/${c.author_id}`}
+                  verwarnungen={c.warnings}
+                  wann={formatDateTime(new Date(c.created_at))}
+                  ausgeblendet={c.status === "hidden"}
+                  meldungen={c.reports}
+                  text={c.body}
+                  gruende={c.reasons}
+                  zielHref={href}
+                  aktionen={<ModerationButtons commentId={c.id} />}
+                />
+              );
             return (
               <li key={c.id} className="card space-y-2" data-testid="moderation-item">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-sm">

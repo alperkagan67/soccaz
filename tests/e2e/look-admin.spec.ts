@@ -198,6 +198,36 @@ test("Lesbarkeit: keine Kleintexte unter 14 px, Tippflächen ab 44 px (Nutzer, M
   }
 });
 
+test("Teil 2: Nutzerzeilen mit „Mehr“ am Handy, Aktionen offen am Desktop; Protokoll ohne leeres „Vorher und nachher“", async ({ browser }) => {
+  const owner = await konto(browser, "ladnz", "owner");
+  const ziel = await (await browser.newContext()).newPage();
+  await newUser(ziel, "ladnzziel"); // mit Schalter AUS (die geteilten Helfer kennen nur die bisherige Oberfläche), danach ein
+  await setPlatformSetting("look_start_enabled", true);
+  const zeile = (p: Page) => p.getByTestId(`user-ladnzziel-${run}@test.local`);
+  // Handy: zugeklappt, „Mehr“ öffnet die Aktionen (Sperren bleibt mit Rückfrage und Grund bedienbar)
+  await owner.setViewportSize({ width: 390, height: 844 });
+  await owner.goto(`/admin/nutzer?q=ladnzziel-${run}`);
+  await expect(zeile(owner)).toBeVisible({ timeout: 60_000 });
+  await expect(zeile(owner).getByRole("button", { name: "Sperren" })).toBeHidden();
+  await clickReady(zeile(owner).getByText("Mehr", { exact: true }));
+  await expect(zeile(owner).getByRole("button", { name: "Sperren" })).toBeVisible();
+  await clickReady(zeile(owner).getByRole("button", { name: "Sperren" }));
+  await expect(owner.getByLabel("Grund (wird protokolliert)")).toBeVisible();
+  await clickReady(owner.getByRole("button", { name: "Abbrechen" }));
+  // Desktop: Aktionen stehen offen, „Mehr“ ist nicht da
+  await owner.setViewportSize({ width: 1440, height: 900 });
+  await owner.goto(`/admin/nutzer?q=ladnzziel-${run}`);
+  await expect(zeile(owner).getByRole("button", { name: "Sperren" })).toBeVisible({ timeout: 60_000 });
+  await expect(zeile(owner).getByText("Mehr", { exact: true })).toBeHidden();
+  // Protokoll: Einträge ohne Inhalt zeigen kein „Vorher und nachher“; die Kennung eines Schlüssels steht vollständig
+  await owner.goto("/admin/protokoll?q=look_start_enabled");
+  await expect(owner.getByRole("navigation", { name: "Admin-Bereich" })).toBeVisible({ timeout: 60_000 });
+  for (const eintrag of await owner.locator("li.lk-admin-zeile-protokoll").all()) {
+    const hatDiff = (await eintrag.locator("details.lk-admin-diff").count()) > 0;
+    if (hatDiff) expect((await eintrag.locator("pre").innerText()).replace(/s/g, ""), "Diff mit Inhalt").not.toBe('{"vorher":null,"nachher":null}');
+  }
+});
+
 // Bilder für die Abnahme (nur mit BILDER_ZIEL=<Ordner>; sonst übersprungen): Desktop Übersicht, Nutzer, Moderation, Protokoll; Handy Übersicht.
 test("Bilder für die Abnahme (nur mit BILDER_ZIEL)", async ({ browser }) => {
   const ziel = process.env.BILDER_ZIEL;
