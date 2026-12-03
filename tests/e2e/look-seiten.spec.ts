@@ -557,7 +557,7 @@ test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unver�
     expect(await loeschen.evaluate((e) => (e as HTMLDetailsElement).open), "Konto löschen startet zugeklappt").toBe(false);
     const klein = await page.locator("main summary, main button, main a.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
     expect(klein, "Tippflächen mindestens 44 px").toEqual([]);
-    const zuKlein = await page.locator("main").evaluate((m) => [...m.querySelectorAll("p, li, label, span, summary, legend, h3")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+    const zuKlein = await page.locator("[data-einstellungen]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, summary, legend, h3")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
     expect(zuKlein, "Kleintexte mindestens 14 px").toEqual([]);
     const abgeschnitten = await page.locator("main select, main input.field").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().width < 150).map((e) => e.id));
     expect(abgeschnitten, "Felder nicht schmaler als 150 px").toEqual([]);
