@@ -7,6 +7,7 @@ import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
+import { kennung } from "@/lib/kennung";
 
 export const CHALLENGE_REPLY_HOURS = 48;
 const MAX_OPEN_CHALLENGES_PER_TEAM = 5;
@@ -15,7 +16,10 @@ const MAX_OPEN_CHALLENGES_PER_TEAM = 5;
  * Ein Klick: Das eigene Team fordert ein anderes direkt heraus. Es entsteht sofort eine öffentliche Lobby (Team A gegen Team B),
  * in der beide Kader mit Ampel zu sehen sind. Das herausgeforderte Team muss annehmen; danach beginnt das Hallen-Veto.
  */
-export async function challengeTeam(userId: string, myTeamId: string, targetTeamId: string): Promise<string> {
+export async function challengeTeam(userId: string, eingabeMyTeamId: string, eingabeTargetTeamId: string): Promise<string> {
+  const myTeamId = kennung(eingabeMyTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const targetTeamId = kennung(eingabeTargetTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!myTeamId || !targetTeamId) throw new DomainError("Team nicht gefunden.");
   if (myTeamId === targetTeamId) throw new DomainError("Du kannst dein eigenes Team nicht herausfordern.");
   return db.transaction(async (tx) => {
     const [role] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, myTeamId), eq(teamMembers.userId, userId)));

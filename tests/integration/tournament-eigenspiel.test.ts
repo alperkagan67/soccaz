@@ -187,3 +187,19 @@ describe("Eigenspiel-Sperre auch bei „nicht erschienen“ (Rechte-Inventur R5)
     expect(p.noShow).toBe(true);
   });
 });
+
+const ROH = (id: string) => `  ${id.toUpperCase()} `; // Großschreibung und Leerzeichen
+describe("Kennung des Siegers aus der Eingabe", () => {
+  it("Golden Goal und Kampflos mit Großschreibung und Leerzeichen", async () => {
+    const { t, org } = await turnier();
+    const [erstes, zweites] = await halbfinale(t.id);
+    await db.update(tournaments).set({ status: "running" }).where(eq(tournaments.id, t.id));
+    await db.update(tournamentMatches).set({ scoreA: 1, scoreB: 1 }).where(eq(tournamentMatches.id, erstes.id));
+    await decideTie(org.id, t.id, erstes.id, "gg", ROH(erstes.teamA!));
+    await forfeitTournamentMatch(org.id, t.id, zweites.id, ROH(zweites.teamB!));
+    const [a, b] = await halbfinale(t.id);
+    expect(a.scoreA).toBe(2);
+    const [spiel] = await db.select().from(matchResults).where(eq(matchResults.matchId, b.matchId!));
+    expect(spiel.awayScore).toBeGreaterThan(spiel.homeScore);
+  });
+});

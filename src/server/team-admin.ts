@@ -82,7 +82,10 @@ export async function setTeamColor(userId: string, teamId: string, color: string
   });
 }
 
-export async function setMemberRole(userId: string, teamId: string, targetId: string, role: "admin" | "player") {
+export async function setMemberRole(userId: string, eingabeTeamId: string, eingabeTargetId: string, role: "admin" | "player") {
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const targetId = kennung(eingabeTargetId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!teamId || !targetId) throw new DomainError("Dieser Spieler ist nicht im Team.");
   await db.transaction(async (tx) => {
     await lockTeam(tx, teamId);
     await requireAdmin(tx, teamId, userId);
@@ -98,7 +101,9 @@ export async function setMemberRole(userId: string, teamId: string, targetId: st
   });
 }
 
-export async function removeMember(userId: string, teamId: string, eingabeId: string) {
+export async function removeMember(userId: string, eingabeTeamId: string, eingabeId: string) {
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!teamId) throw new DomainError("Dieser Spieler ist nicht im Team.");
   const targetId = kennung(eingabeId); // Vergleich mit der Sitzung nur in der Schreibweise der Datenbank
   if (!targetId) throw new DomainError("Dieser Spieler ist nicht im Team.");
   if (userId === targetId) throw new DomainError("Zum Verlassen nutze „Team verlassen“.");

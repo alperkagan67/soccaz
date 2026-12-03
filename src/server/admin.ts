@@ -235,7 +235,10 @@ export async function setTeamVerified(actorId: string, teamId: string, value: bo
 }
 
 /** Führt zwei Teams zusammen: Mitglieder, Suchen, Spiele, Einladungen und Ereignisse wandern ins Zielteam. */
-export async function mergeTeams(actorId: string, sourceId: string, targetId: string) {
+export async function mergeTeams(actorId: string, eingabeSourceId: string, eingabeTargetId: string) {
+  const sourceId = kennung(eingabeSourceId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const targetId = kennung(eingabeTargetId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!sourceId || !targetId) throw new DomainError("Team nicht gefunden.");
   if (sourceId === targetId) throw new DomainError("Quelle und Ziel müssen verschiedene Teams sein.");
   await db.transaction(async (tx) => {
     // Beide Team-Zeilen in fester Reihenfolge (nach ID) sperren, wie challengeTeam: mergeTeams(A,B) und mergeTeams(B,A) oder ein

@@ -234,7 +234,9 @@ export async function cancelRequest(userId: string, requestId: string) {
 }
 
 /** Nimmt eine Spielsuche an. Zeilensperre verhindert, dass zwei Teams gleichzeitig annehmen. */
-export async function acceptRequest(userId: string, requestId: string, eingabeTeamId: string) {
+export async function acceptRequest(userId: string, eingabeRequestId: string, eingabeTeamId: string) {
+  const requestId = kennung(eingabeRequestId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!requestId) throw new DomainError("Spielsuche nicht gefunden.");
   const teamId = kennung(eingabeTeamId); // Vergleich mit request.teamId nur in der Schreibweise der Datenbank
   if (!teamId) throw new DomainError("Nur Captains können Spielsuchen annehmen.");
   return db.transaction(async (tx) => {
