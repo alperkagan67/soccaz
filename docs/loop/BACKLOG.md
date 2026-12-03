@@ -477,6 +477,9 @@ Status: offen / in Arbeit / fertig.
 | 471 | **Privatspiel: die Fristen in der Lobby sichtbar machen.** Quelle: Entscheid Orchestrator 2026-12-03. | **in Arbeit** (w1) |
 | 472 | **E4 „Position ändern“ ist zu lang:** ab `/app` 4 Aktionen (Einstellungen, Profil, Position wählen, Speichern), das Erstnutzer-Ziel erlaubt 3. Quelle: L11-Lauf 2026-12-03 (`tests/e2e/l11-spieler.spec.ts`, als bekannt rot markiert). | offen |
 | 473 | **„Meine Spiele“ im neuen Look: drei Zusatzzeilen der Spielarten haben 13 px** (Mindestmaß im Erstnutzer-Plan: 14 px). Quelle: L11-Lauf 2026-12-03, Handy und Desktop (als bekannt rot markiert). | **gebaut, noch nicht gemergt** (w1, `fix/look-spielart-marke-473`) |
-| 474 | **Turnier anlegen und Turnierliste am Handy: zwei gefüllte Flächen** (Hauptaktion und Mittelknopf „Spiel suchen“ der unteren Leiste). Quelle: L11-Lauf 2026-12-03 (als bekannt rot markiert). | offen |
+| 474 | **Am Handy zwei gefüllte Flächen:** der Mittelknopf „Spiel suchen“ der unteren Leiste ist neben der Hauptaktion der Seite gefüllt (gemessen auf „Meine Spiele“, Turnierliste, „Turnier anlegen“, Anmeldeseite, Turnierseite). Quelle: L11-Lauf 2026-12-03 (als bekannt rot markiert). | offen |
 | 475 | **„Turnier anlegen“: Beschriftungen und Hinweise unter 14 px** (13,6 und 12 px). Quelle: L11-Lauf 2026-12-03. | offen |
 | 476 | **Kontaktseite bleibt bei eingeschaltetem neuen Look hell.** Quelle: L11-Lauf 2026-12-03, Handy und Desktop. | offen |
+| 477 | **Links im Kopf am Desktop nur 20 px hoch** (Offene Spiele, Livescore, Rangliste; Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
+| 478 | **Farbfelder in den Profil-Einstellungen nur 28 px breit** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
+| 479 | **Benachrichtigungs-Einstellungen im neuen Look ohne gefüllte Hauptaktion.** Quelle: L11-Lauf 2026-12-03; vorher prüfen, ob das gewollt ist. | offen |
