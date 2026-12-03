@@ -43,7 +43,7 @@ describe("FinalConfirm", () => {
     expect(seite).not.toContain("ready === list.length && (cardOn");
     expect(seite.match(/sperre=\{sperrText\}/g)).toHaveLength(2);
     expect(seite.match(/lobbyPause\(/g)).toHaveLength(1);
-    expect(seite, "im Kartenmodell wird die fehlende Karte genannt wie in der Aktion").toContain('cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""');
+    expect(seite, "im Kartenmodell wird die fehlende Karte genannt wie in der Aktion").toContain('cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""');
     expect(seite).not.toContain('" und bezahlt" : ""}.`');
   });
 });
