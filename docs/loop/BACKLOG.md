@@ -479,7 +479,7 @@ Status: offen / in Arbeit / fertig.
 | 473 | **„Meine Spiele“ im neuen Look: drei Zusatzzeilen der Spielarten haben 13 px** (Mindestmaß im Erstnutzer-Plan: 14 px). Quelle: L11-Lauf 2026-12-03, Handy und Desktop (als bekannt rot markiert). | **gebaut, noch nicht gemergt** (w1, `fix/look-spielart-marke-473`) |
 | 474 | **Am Handy zwei gefüllte Flächen:** der Mittelknopf „Spiel suchen“ der unteren Leiste ist neben der Hauptaktion der Seite gefüllt (gemessen auf „Meine Spiele“, Turnierliste, „Turnier anlegen“, Anmeldeseite, Turnierseite). Quelle: L11-Lauf 2026-12-03 (als bekannt rot markiert). | offen |
 | 475 | **„Turnier anlegen“: Beschriftungen und Hinweise unter 14 px** (13,6 und 12 px). Quelle: L11-Lauf 2026-12-03. | offen |
-| 476 | **Kontaktseite bleibt bei eingeschaltetem neuen Look hell.** Quelle: L11-Lauf 2026-12-03, Handy und Desktop. | offen |
+| 476 | **Kontaktseite bleibt bei eingeschaltetem neuen Look hell.** Quelle: L11-Lauf 2026-12-03, Handy und Desktop. | **erledigt** (#670 `614e5261`, 2026-12-03) |
 | 477 | **Links im Kopf am Desktop nur 20 px hoch** (Offene Spiele, Livescore, Rangliste; Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
 | 478 | **Farbfelder in den Profil-Einstellungen nur 28 px breit** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
 | 479 | **Benachrichtigungs-Einstellungen im neuen Look ohne gefüllte Hauptaktion.** Quelle: L11-Lauf 2026-12-03; vorher prüfen, ob das gewollt ist. | **Entscheid A** (2026-12-03), Umsetzung im Look-Fix (w1) |
@@ -491,7 +491,7 @@ Status: offen / in Arbeit / fertig.
 | 485 | **Härtung S3:** Entscheid getroffen. Einzelheiten nach dem Merge (öffentliches Repo). Quelle: Entscheid 2026-12-03. | in Arbeit (w3) |
 | 486 | **Härtung S5:** Entscheid getroffen, Umsetzung nach 451. Einzelheiten nach dem Merge (öffentliches Repo). Quelle: Entscheid 2026-12-03. | offen (nach 451) |
 | 487 | **Captain-Bestätigung wird beim Beitritt des Gegnerteams still zurückgesetzt:** Erklärung oder Mitteilung fehlt. Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
-| 488 | **„Privatspiel anlegen“ und „Spiel annehmen“ sind bei zu kleinem Team aktiv:** der Fehler kommt erst nach dem Klick; ein Knopf „Spieler einladen“ fehlt. Auch die Sperre „erst 1 von 2 Spielern, teile den Einladungslink“ nennt weder Link noch Weg zum Teamlink (Sackgasse; Erstnutzer-Test S3). Quelle: Erstnutzer-Test zu 357 und zu #670 (2026-12-03). | offen |
+| 488 | **„Privatspiel anlegen“ und „Spiel annehmen“ sind bei zu kleinem Team aktiv:** der Fehler kommt erst nach dem Klick; ein Knopf „Spieler einladen“ fehlt. Auch die Sperre „erst 1 von 2 Spielern, teile den Einladungslink“ nennt weder Link noch Weg zum Teamlink (Sackgasse; Erstnutzer-Test S3). Quelle: Erstnutzer-Test zu 357 und zu #670 (2026-12-03). Ebenso: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
 | 489 | **Nach der Annahme ist der Gegner-Captain nicht in der Lobby** (ein zusätzlicher Klick); „Meine Spiele“ weist ohne Team nicht auf die offene Spieleinladung hin. Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 490 | **Das Dashboard sagt „Bereit machen“, obwohl der erste Schritt „Dem Spiel beitreten“ ist.** Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 491 | **Willkommen fragt einen Captain, der über den Spiellink kommt, mehrdeutig** („eingeladen“ oder selbst Captain). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
@@ -499,7 +499,7 @@ Status: offen / in Arbeit / fertig.
 | 493 | **L11-Tests messen den ersten gezeichneten Frame nicht** (Hell-Dunkel-Sprung); dafür gibt es bisher nur die Messung gegen den Produktions-Build. Quelle: Prüfung des L11-Test-PR (2026-12-03). | offen (niedrig) |
 | 494 | **„Offene Spiele“: der Teilen-Link der Lobby-Zeilen ist 38 px breit** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
 | 495 | **Integrationstest „Tagesjob evidence-head“ prüft die ganze Datenbank:** er erwartet beim ersten Lauf Erfolg und wird in Worker-Datenbanken mit Resten anderer Läufe rot (Test-Isolation, kein Produktfehler erkennbar). Härtung: auf eigene Daten eingrenzen oder vorher den Grundzustand messen. | offen (niedrig) |
-| 496 | **Willkommen mit Spiel-Link:** „Ich wurde eingeladen“ lehnt genau diesen Spiel-Link als ungültig ab. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
+| 496 | **Willkommen mit Spiel-Link:** „Ich wurde eingeladen“ lehnt genau diesen Spiel-Link als ungültig ab. Quelle: Erstnutzer-Test S3 (2026-12-03). Ebenso: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
 | 497 | **Nach dem Teambeitritt zeigt „Zurück zum Spiel“ den alten Stand** bis zum Neuladen. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
 | 498 | **Texte rund um die Annahme:** einfache Mitglieder lesen „kein Team, bei dem du Captain bist“ ohne Hinweis, dass ihr Captain annimmt; „1 Mitglieder“; Beschriftung „Einladungslink eines Teams einfügen“ mit 13,6 px. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
 | 499 | **Härtung S1, S2, S4:** Listen und Annahme berücksichtigen den Stand von Konten und Teams einheitlich. Quelle: Entscheid 2026-12-03. | **erledigt** (#665 `21d2913c`, 2026-12-03) |
@@ -510,3 +510,6 @@ Status: offen / in Arbeit / fertig.
 | 504 | **Look AUS: Fragezeilen der Hilfe nur 24 px hoch,** der Hinweis zur englischen Fassung 12 px. Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
 | 505 | **Sprachwahl Englisch: Teile bleiben deutsch** (Inhalt für unter 16, App-Banner, „Für Hallenbetreiber“). Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
 | 506 | **Die Hallenseite ist nur über die Fußzeile erreichbar** (nicht im Kopf und nicht in der unteren Leiste). Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
+| 507 | **Ein Gast, der den eigenen verbrauchten Spiellink ohne Anmeldung öffnet, liest „ungültig“ ohne Angebot zur Anmeldung.** Vorschlag: allen Gästen einen Anmelde-Hinweis zeigen (er verrät nichts). Quelle: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
+| 508 | **„Team gründen“ mit wartendem Spiel erwähnt das Spiel nicht.** Quelle: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
+| 510 | **Die Lobby zeigt in der Schrittanzeige „✓ Halle“, obwohl keine Halle gewählt ist.** Quelle: Erstnutzer-Test B4 (2026-12-04). | offen |
