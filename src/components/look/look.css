@@ -861,3 +861,4 @@ body:has([data-look] [data-spielerseite]):has(header a[href^="/anmelden"]) nav a
 .look [data-suche] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-suche] [data-testid="search-mode-team"] .btn-primary, .look [data-suche] > header ~ div > .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 body:has([data-look] [data-suche] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look] [data-suche]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
