@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { istHallenSeite, offenesZiel } from "@/lib/benachrichtigungs-ziel";
 import { turnierOnlyOn } from "@/lib/turnier-only";
 import { accessHolders } from "./venue-access-rules";
@@ -18,6 +18,7 @@ import { emailsFor, isOptionalType, type NotificationType } from "@/lib/notifica
 import { safeInternalPath } from "@/lib/safe-path";
 import { sendEmail } from "./providers/email";
 import { sendPush } from "./providers/push";
+import { erlaubtePushAdresse } from "@/lib/push-adresse";
 
 type Exec = Pick<typeof db, "insert" | "select">;
 
@@ -185,11 +186,25 @@ export async function deliverPending(limit = 200): Promise<number> {
   return pending.length;
 }
 
-export async function savePushSubscription(userId: string, sub: { endpoint: string; p256dh: string; auth: string; userAgent?: string | null }) {
-  await db
+/**
+ * Speichert das Push-Abo eines Geräts. Eine schon bekannte Adresse (endpoint) gehört einem Gerät: sie wird dem aufrufenden Konto NUR zugeschrieben, wenn sie diesem Konto schon gehört oder
+ * die Schlüssel (p256dh und auth) zum gespeicherten Abo passen (dasselbe Gerät, anderes Konto am selben Browser). Wer nur die Adresse kennt, übernimmt kein fremdes Gerät (Backlog 448).
+ * Gibt false zurück, wenn die Übernahme abgelehnt wurde.
+ */
+export async function savePushSubscription(userId: string, sub: { endpoint: string; p256dh: string; auth: string; userAgent?: string | null }): Promise<boolean> {
+  if (!erlaubtePushAdresse(sub.endpoint)) throw new Error("Push-Adresse nicht erlaubt."); // die Aktion prüft zuerst und meldet es freundlich; hier die zweite Wand
+  // Nur diese Felder aus dem Objekt: es kommt vom Browser. Konto, Kennung und Zeitpunkte setzt allein der Server.
+  const felder = { p256dh: sub.p256dh, auth: sub.auth, userAgent: sub.userAgent ?? null };
+  const rows = await db
     .insert(pushSubscriptions)
-    .values({ userId, ...sub })
-    .onConflictDoUpdate({ target: pushSubscriptions.endpoint, set: { userId, p256dh: sub.p256dh, auth: sub.auth, userAgent: sub.userAgent ?? null } });
+    .values({ userId, endpoint: sub.endpoint, ...felder })
+    .onConflictDoUpdate({
+      target: pushSubscriptions.endpoint,
+      set: { userId, ...felder },
+      setWhere: or(eq(pushSubscriptions.userId, userId), and(eq(pushSubscriptions.p256dh, sub.p256dh), eq(pushSubscriptions.auth, sub.auth))),
+    })
+    .returning({ id: pushSubscriptions.id });
+  return rows.length > 0;
 }
 
 export async function removePushSubscription(userId: string, endpoint: string) {
