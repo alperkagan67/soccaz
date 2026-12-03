@@ -1023,7 +1023,16 @@ test("Einladung zum Privatspiel (/spiel/[token]) im Look: Gast (neues Spiel, Alt
       }
       // Zweitweg im Zustand „ohne Team“: „Link prüfen“ ist ein Umriss, nur „Eigenes Team gründen“ ist gefüllt
       const zweit = await userPage.getByRole("button", { name: "Link prüfen" }).evaluate((e) => getComputedStyle(e).backgroundColor);
-      expect(zweit, `Link prüfen ${breite}: nicht gefüllt (Umriss)`).not.toBe(await userPage.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent")));
+      const akzent = await userPage.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.background = "var(--accent)"; // aufgelöste Akzentfarbe als rgb(...), vergleichbar mit getComputedStyle
+        document.body.appendChild(probe);
+        const farbe = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return farbe;
+      });
+      expect(akzent, `${breite}: Akzentfarbe aufgelöst`).toMatch(/^rgb/);
+      expect(zweit, `Link prüfen ${breite}: nicht gefüllt (Umriss)`).not.toBe(akzent);
     }
     kontrastAuswerten(gemessen, "Einladung zum Privatspiel");
   } finally {
