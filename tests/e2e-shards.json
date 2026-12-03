@@ -85,6 +85,7 @@
       "ui-status.spec.ts",
       "wertung-aufdecken.spec.ts",
       "willkommen-onboarding.spec.ts",
+      "willkommen-turnier.spec.ts",
       "zahlungen-aus-b1.spec.ts",
       "look-seiten.spec.ts"
     ],

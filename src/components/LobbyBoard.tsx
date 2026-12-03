@@ -229,11 +229,17 @@ function SearchCard({ s, loggedIn, mine, myWaitingTeamIds, shareBase }: { s: Boa
 }
 
 /** Öffentliche Übersicht aller offenen Lobbys und Suchen mit Spielnummer, Stärke, Spielern und Ampel. */
-export function LobbyBoard({ entries, mine, myWaitingTeamIds, loggedIn, shareBase, paymentsOn }: { entries: BoardEntry[]; mine: Mine[]; myWaitingTeamIds: string[]; loggedIn: boolean; shareBase: string; paymentsOn: boolean }) {
+export function LobbyBoard({ entries, mine, myWaitingTeamIds, loggedIn, shareBase, paymentsOn, leerAktion = null }: { /** Aktion unter dem Leertext (Schalter Spiel suchen AN), sonst keine */ leerAktion?: { href: string; label: string } | null; entries: BoardEntry[]; mine: Mine[]; myWaitingTeamIds: string[]; loggedIn: boolean; shareBase: string; paymentsOn: boolean }) {
   if (entries.length === 0) {
     return (
       <p className="card text-sm text-muted" data-testid="board-empty">
         Gerade ist keine Lobby offen. Mach eine Lobby für dein Team auf, dann erscheint sie hier für alle.
+        {leerAktion && (
+          <>
+            {" "}
+            <Link href={leerAktion.href} className="btn btn-ghost mt-3 w-full sm:w-auto" data-testid="board-empty-aktion">{leerAktion.label}</Link>
+          </>
+        )}
       </p>
     );
   }

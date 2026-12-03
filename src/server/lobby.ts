@@ -658,7 +658,7 @@ export const ABSAGE_NACH_ABBUCHUNG = "Für dieses Spiel wurde schon abgebucht. J
 
 /** Sagt ein Spiel ab, protokolliert es und informiert alle Beteiligten. Wird auch von der automatischen Absage genutzt. */
 /**
- * Absage eines Privatspiels, dessen Gegner nie angenommen hat: Das Platzhalter-Team (kind "private", "Gegner offen") wird stillgelegt (archived_at). Löschen geht nicht: Das
+ * Absage eines Privatspiels, dessen Gegner nie angenommen hat: Das Platzhalter-Team (kind "private", "Gegner noch nicht dabei", bei älteren Spielen "Gegner offen") wird stillgelegt (archived_at). Löschen geht nicht: Das
  * abgesagte Spiel verweist weiter darauf (matches.away_team_id ist NOT NULL und bleibt als Beleg). Stillgelegt zählt es nirgends mit (alle Listen schließen Spiel-Teams und
  * aufgelöste Teams aus); die Zeile ist die kleine Gegenstelle des Spiels, kein Team der Plattform. Ein angenommenes Spiel (echter Gegner) und Altspiele bleiben unberührt.
  */
