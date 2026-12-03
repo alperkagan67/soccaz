@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { invites, matchParticipants, matchRequests, matches, teamMembers, teams } from "@/db/schema";
 import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { slugify } from "@/lib/slug";
+import { kennung } from "@/lib/kennung";
 import { isColorKey } from "@/lib/team-color";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
@@ -97,7 +98,9 @@ export async function setMemberRole(userId: string, teamId: string, targetId: st
   });
 }
 
-export async function removeMember(userId: string, teamId: string, targetId: string) {
+export async function removeMember(userId: string, teamId: string, eingabeId: string) {
+  const targetId = kennung(eingabeId); // Vergleich mit der Sitzung nur in der Schreibweise der Datenbank
+  if (!targetId) throw new DomainError("Dieser Spieler ist nicht im Team.");
   if (userId === targetId) throw new DomainError("Zum Verlassen nutze „Team verlassen“.");
   await db.transaction(async (tx) => {
     await lockTeam(tx, teamId);

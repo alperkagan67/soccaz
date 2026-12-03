@@ -17,6 +17,7 @@ import {
   users,
 } from "@/db/schema";
 import { ASSIGNABLE_ROLES, isOwner, type Role } from "@/lib/roles";
+import { kennung } from "@/lib/kennung";
 import { audit } from "./audit";
 import { DomainError } from "./teams";
 import { hasChargeRows } from "./wallet";
@@ -157,7 +158,9 @@ export async function listUsers(filter: { q?: string; role?: string; banned?: bo
   return { rows: rows.slice(0, PAGE_SIZE), hasMore: rows.length > PAGE_SIZE, page };
 }
 
-export async function setBanned(actorId: string, userId: string, banned: boolean, reason: string) {
+export async function setBanned(actorId: string, eingabeId: string, banned: boolean, reason: string) {
+  const userId = kennung(eingabeId); // Vergleich mit der Sitzung nur in der Schreibweise der Datenbank
+  if (!userId) throw new DomainError("Nutzer nicht gefunden.");
   // Sperren UND Aufheben verlangen eine Begründung (Vertrag 009 AC-8); der Wert kommt vom Browser, Steuerzeichen werden vor der Längenprüfung zu Leerzeichen
   const text = String(reason ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim();
   if (text.length < 3 || text.length > 200) throw new DomainError("Bitte gib einen Grund an (3 bis 200 Zeichen).");
@@ -171,7 +174,9 @@ export async function setBanned(actorId: string, userId: string, banned: boolean
   });
 }
 
-export async function setRole(actorId: string, userId: string, role: Role) {
+export async function setRole(actorId: string, eingabeId: string, role: Role) {
+  const userId = kennung(eingabeId);
+  if (!userId) throw new DomainError("Nutzer nicht gefunden.");
   await db.transaction(async (tx) => {
     // Rollen vergibt nur Admin 1 (Vertrag 009, AC-1/AC-2): auch hier im Server geprüft, nicht nur an der Seite
     if (!ASSIGNABLE_ROLES.includes(role)) throw new DomainError("Diese Rolle gibt es nicht mehr. Vergeben werden nur Spieler und Admin.");
