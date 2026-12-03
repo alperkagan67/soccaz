@@ -373,13 +373,16 @@ test("leere oder defekte Eingabe: Exit 0; zu tiefe Verschachtelung: Exit 2", () 
   blockiert("echo " + "$(".repeat(300) + "echo hi" + ")".repeat(300));
 });
 
-test("settings.json: neuer Hook fuer Bash und PowerShell, bestehende Sperren unveraendert", () => {
+test("settings.json: genau die drei PreToolUse-Hooks mit Matcher und Befehl, Skripte vorhanden, Sperren unveraendert", () => {
   const s = JSON.parse(readFileSync(new URL("../settings.json", import.meta.url), "utf8"));
   const befehl = (name) => `node "$CLAUDE_PROJECT_DIR/.claude/hooks/${name}"`;
   assert.deepEqual(s.hooks.PreToolUse, [
     { matcher: "Bash", hooks: [{ type: "command", command: befehl("guard.mjs") }] },
     { matcher: "Bash|PowerShell", hooks: [{ type: "command", command: befehl("hauptrepo.mjs") }] },
+    { matcher: "Bash|PowerShell", hooks: [{ type: "command", command: befehl("sleep.mjs") }] },
   ]);
+  // ein eingetragener Hook ohne Skript wuerde nichts sperren
+  for (const name of ["guard.mjs", "hauptrepo.mjs", "sleep.mjs"]) assert.ok(readFileSync(new URL(`./${name}`, import.meta.url), "utf8").length > 0, name);
   assert.deepEqual(s.permissions.deny, [
     "Bash(git push --force*)",
     "Bash(git push -f*)",
