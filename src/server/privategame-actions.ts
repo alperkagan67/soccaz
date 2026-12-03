@@ -8,6 +8,8 @@ import { aenderePrivatspiel } from "./privategame-aendern";
 import { INVITE_FORBIDDEN, acceptPrivateInvite, createPrivateGame, isUuid, parseRentFuerSchalter, privatspielTeamWaehlen, regenerateGameInvite, revokeGameInvite } from "./privategame";
 import { zahlungenAus } from "./zahlungen-aus";
 import { requireUser } from "./session";
+import { zuVieleEinladungsVersuche } from "./einladung-limit";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { DomainError } from "./teams";
 import { assertBereichOffen } from "./turnier-only";
 
@@ -90,6 +92,7 @@ export async function regenerateGameInviteAction(matchId: string): Promise<Actio
 export async function acceptPrivateInviteAction(token: string, _prev: ActionState, f: FormData): Promise<ActionState> {
   await assertBereichOffen(); // TURNIER_ONLY: gesperrter Bereich
   const user = await requireUser(`/spiel/${token}`);
+  if (zuVieleEinladungsVersuche(user.id)) return { error: translate(DEFAULT_LOCALE, "team.einladung.zuViele") };
   let id = "";
   try {
     id = (await acceptPrivateInvite(user.id, token, str(f, "teamId"))).matchId;
