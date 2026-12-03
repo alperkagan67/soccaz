@@ -7,6 +7,7 @@ import { commentReports, comments, userWarnings, type CommentTarget } from "@/db
 import { playerStats } from "@/db/schema-community";
 import { audit } from "./audit";
 import { notifyUsers } from "./notifications";
+import { isPlatformAdmin } from "@/lib/roles";
 import { DomainError } from "./teams";
 
 export const COMMENT_MAX = 500;
@@ -15,15 +16,24 @@ export const AUTO_HIDE_REPORTERS = 3;
 
 const stripControl = (s: string) => s.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").replace(/\r\n?/g, "\n");
 
-async function targetExists(type: CommentTarget, id: string): Promise<boolean> {
+/** Darf diese Person das Ziel sehen? Kommentare gelten der Sichtbarkeit der Profil- bzw. Teamseite (Backlog 450); sonst dieselbe Antwort wie bei einer unbekannten Kennung. */
+async function targetExists(type: CommentTarget, id: string, authorId: string): Promise<boolean> {
   if (type === "venue") {
     // Nur freigegebene Hallen (013 v3 AC-31): eine angefragte/abgelehnte Halle verhaelt sich wie eine unbekannte ID (keine Bewertung, kein Existenz-Leck)
     const [v] = await db.select({ id: venues.id }).from(venues).where(and(eq(venues.id, id), eq(venues.approvalStatus, "approved")));
     return Boolean(v);
   }
-  const table = type === "team" ? teams : users;
-  const [row] = await db.select({ id: table.id }).from(table).where(eq(table.id, id));
-  return Boolean(row);
+  if (type === "team") {
+    // wie getTeamProfile: aufgelöste Teams und Spiel-Teams von Privatspielen haben keine Seite
+    const [t] = await db.select({ archivedAt: teams.archivedAt, kind: teams.kind }).from(teams).where(eq(teams.id, id));
+    return Boolean(t && !t.archivedAt && t.kind === "team");
+  }
+  // wie getPlayerProfile: gesperrt, gelöscht (auch gesperrt) oder nicht eingerichtet = keine Seite; privat sehen nur Plattform-Admins
+  const [u] = await db.select({ bannedAt: users.bannedAt, onboardedAt: users.onboardedAt, profilePublic: users.profilePublic }).from(users).where(eq(users.id, id));
+  if (!u || u.bannedAt || !u.onboardedAt) return false;
+  if (u.profilePublic) return true;
+  const [a] = await db.select({ role: users.role }).from(users).where(eq(users.id, authorId));
+  return isPlatformAdmin(a);
 }
 
 /** Schreibt einen Kommentar (Team, Spieler) oder eine Hallenbewertung mit Sternen. Bewertungen ersetzen die eigene frühere. */
@@ -33,8 +43,10 @@ export async function postComment(userId: string, input: { targetType: CommentTa
   if (body.length > COMMENT_MAX) throw new DomainError(`Maximal ${COMMENT_MAX} Zeichen.`);
   const isVenue = input.targetType === "venue";
   if (isVenue && !(Number.isInteger(input.rating) && input.rating! >= 1 && input.rating! <= 5)) throw new DomainError("Bitte vergib 1 bis 5 Sterne.");
-  if (!/^[0-9a-f-]{36}$/i.test(input.targetId) || !(await targetExists(input.targetType, input.targetId))) throw new DomainError("Das Ziel gibt es nicht.");
-  if (input.targetType === "player" && input.targetId === userId) throw new DomainError("Du kannst dein eigenes Profil nicht kommentieren.");
+  if (!/^[0-9a-f-]{36}$/i.test(input.targetId)) throw new DomainError("Das Ziel gibt es nicht.");
+  const zielId = input.targetId.toLowerCase(); // Kennungen stehen klein geschrieben in der Datenbank und in der Sitzung: Vergleich und Eintrag nur mit dieser Schreibweise
+  if (!(await targetExists(input.targetType, zielId, userId))) throw new DomainError("Das Ziel gibt es nicht.");
+  if (input.targetType === "player" && zielId === userId.toLowerCase()) throw new DomainError("Du kannst dein eigenes Profil nicht kommentieren.");
 
   const [author] = await db.select({ onboardedAt: users.onboardedAt, bannedAt: users.bannedAt }).from(users).where(eq(users.id, userId));
   if (!author?.onboardedAt || author.bannedAt) throw new DomainError("Du kannst gerade nicht kommentieren.");
@@ -51,7 +63,7 @@ export async function postComment(userId: string, input: { targetType: CommentTa
   if (isVenue) {
     const [row] = await db
       .insert(comments)
-      .values({ targetType: "venue", targetId: input.targetId, authorId: userId, body, rating: input.rating })
+      .values({ targetType: "venue", targetId: zielId, authorId: userId, body, rating: input.rating })
       .onConflictDoUpdate({
         target: [comments.targetId, comments.authorId],
         targetWhere: sql`${comments.targetType} = 'venue'`,
@@ -60,7 +72,7 @@ export async function postComment(userId: string, input: { targetType: CommentTa
       .returning({ id: comments.id });
     return row.id;
   }
-  const [row] = await db.insert(comments).values({ targetType: input.targetType, targetId: input.targetId, authorId: userId, body }).returning({ id: comments.id });
+  const [row] = await db.insert(comments).values({ targetType: input.targetType, targetId: zielId, authorId: userId, body }).returning({ id: comments.id });
   return row.id;
 }
 
