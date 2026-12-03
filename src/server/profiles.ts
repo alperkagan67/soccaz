@@ -7,7 +7,7 @@ import { playerStats, ratingHistory, teamStats, userBadges, userReliability } fr
 import { reliabilityPercent } from "@/lib/badges";
 import { ELO_MIN_GAMES_FOR_RANKING, ELO_START } from "@/lib/elo";
 import type { Role } from "@/lib/roles";
-import { gastSichtbarWhere, istGastSichtbar } from "./profil-sicht";
+import { gastSichtbarWhere, istGastSichtbar, oeffentlichSichtbarWhere } from "./profil-sicht";
 
 /** Elo-Verlauf einer Person oder eines Teams: Startwert plus Wert nach jedem der letzten Spiele (älteste zuerst). */
 export async function eloSeries(kind: "user" | "team", subjectId: string, limit = 20): Promise<number[]> {
@@ -220,7 +220,7 @@ export async function listPlayers(filter: { q?: string; city?: string; page?: nu
     .select({ id: users.id, name: users.name, city: users.city, position: users.position, isVerifiedPro: users.isVerifiedPro, matches: playerStats.matches, goals: playerStats.goals, elo: playerStats.elo, gastSichtbar: users.profileGuestVisible })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
-    .where(and(eq(users.profilePublic, true), isNull(users.bannedAt), sql`${users.onboardedAt} is not null`, filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
+    .where(and(oeffentlichSichtbarWhere(), filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
     .orderBy(desc(sql`coalesce(${playerStats.matches}, 0)`), asc(users.name))
     .limit(31)
     .offset((page - 1) * 30);
@@ -323,7 +323,7 @@ export async function getTeamProfile(slug: string, vsTeamId?: string | null, vie
         await db.execute(sql`
           select u.id, u.name, count(*)::int as goals
           from match_events e join users u on u.id = e.user_id join matches m on m.id = e.match_id
-          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.profile_public
+          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.profile_public and u.banned_at is null
           group by u.id, u.name order by goals desc, u.name limit 3`),
       )
     : [];

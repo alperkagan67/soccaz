@@ -61,6 +61,12 @@ Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als
 - Je Konto höchstens 20 Versuche in 10 Minuten (Link einfügen, Team beitreten, Beitritt mit gemerkter Absicht, Gegner-Einladung annehmen; ein gemeinsamer Zähler, `src/server/einladung-limit.ts`). „Anmelden und beitreten“ merkt nur die Absicht und schlägt nichts nach; erst der Beitritt danach zählt. Keine Begrenzung je Adresse (es wird keine IP gespeichert); Seitenaufrufe von Gästen sind nicht begrenzt (dafür wäre der Proxy der Ort).
 - Der Zähler liegt im Speicher je Prozess: ein Neustart setzt ihn zurück, mehrere Instanzen zählen getrennt.
 
+## Push-Mitteilungen, Bild-Upload, Sponsoren-Klicks: Grenzen, die der Betreiber kennen sollte
+
+- **Push** geht nur an die Dienste von Google (FCM), Mozilla, Apple und Windows. Meldet jemand „Dieser Push-Dienst wird nicht unterstützt.“, nutzt der Browser einen anderen Dienst. „Dieses Gerät ist schon mit einem anderen Konto verbunden.“ heißt: Die Adresse gehört zu einem anderen Konto und die Schlüssel passen nicht. Abgelehnte Altadressen stehen im Zustellprotokoll mit „Push-Adresse nicht erlaubt.“.
+- **Bild-Upload und -Löschen** brauchen die Herkunftsangabe des Browsers; Aufrufe ohne sie (Skripte, Werkzeuge) werden abgewiesen. Ein vorgeschalteter Proxy muss den `Host` unverändert weitergeben, sonst scheitern Uploads.
+- **Sponsoren-Klicks:** höchstens 60 gezählte je Sponsor in 10 Minuten; bei vielen echten Klicks ist die Zahl niedriger als die Wirklichkeit. Der Zähler liegt im Speicher je Prozess (Neustart setzt ihn zurück).
+
 ## Monatsjob
 
 Am 1. jedes Monats schreibt `close-city-challenge` den Vormonat der Stadt-Challenge fest. Er ist mehrfach ausführbar und wirkt nur einmal. Alle Jobs: `src/server/jobs.ts`.
@@ -115,6 +121,8 @@ Turnier-Anmeldung nur mit einem Team ab 4 Mitgliedern; Privatspiele nur zwischen
 Gilt für alle Agenten auf dem Entwicklungsrechner, nicht für den Server: lokal **kein voller Unit-Lauf**, nur die betroffenen Testdateien mit `--maxWorkers=2` (den vollen Lauf macht die CI); im ganzen Team **höchstens ein Dev-Server und ein Browser gleichzeitig**, Zuteilung durch den Task Manager; Server, Browser und Vitest sofort nach Gebrauch beenden; Port 3100 gehört dem Nutzer; Warten auf einen Server nie mit `sleep`, sondern mit `curl --retry`. Quelle: `CLAUDE.md` („Stolperfallen“) und Orchestrator, 2026-12-03 (keine Änderung an `CLAUDE.md`).
 
 **Warte-Hook** (`.claude/hooks/sleep.mjs`, nur für die Agenten, #653): blockiert Befehle, die im Vordergrund warten: Schlafbefehle über 30 Sekunden oder mit nicht prüfbarer Dauer, das Beobachten von CI-Läufen, `wait-on`, fortlaufendes Mitlesen von Dateien, Warten auf `hc` ohne kurzes Zeitlimit und Warteschleifen. Richtig: im Hintergrund starten oder den Stand später einmal abfragen. Der Hook prüft nur Text (Schutz gegen Versehen, nicht gegen Absicht) und schlägt deshalb auch an, wenn ein Befehl solche Wörter nur zitiert; die genaue Liste und die Grenzen stehen im Kopf der Datei.
+
+**Hook-Tests in der CI** (#660): Der eigene Job `Hook-Tests` führt `node --test .claude/hooks/*.test.mjs scripts/worktree.test.mjs` auf Windows aus. Ob er in den Branch-Regeln Pflichtcheck ist, legt der Betreiber auf GitHub fest (Vorschlag aus #660; hier nicht geprüft).
 
 ## Abhängigkeiten: feste Versionen
 
