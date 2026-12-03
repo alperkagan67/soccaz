@@ -16,6 +16,8 @@ Für das Turnier (12.12.) gilt der **Einseiter `docs/design/go-live-runbook.md`*
 
 Die Migrationen laufen automatisch bei jedem Start (`migrate`-Dienst).
 
+Entwürfe für Handschritte (Vorprüfung, Vergleich der Konfigurationsnamen, Update mit Prüfung), noch nicht eingebunden: [`design/hetzner-vorbereitung.md`](design/hetzner-vorbereitung.md).
+
 ## Hallenliste
 
 Die Datei `data/nrw-hallen-osm.json` enthält Soccer- und Fußballhallen in NRW aus OpenStreetMap (ODbL, ungeprüft). Einspielen (mehrfach ausführbar, überschreibt keine geprüften Hallen):
