@@ -22,9 +22,9 @@ for (const breite of [390, 1440]) {
     await clickReady(page.getByRole("main").getByRole("link", { name: /^Benachrichtigungen/ })); // die Glocke in der Kopfzeile heißt ebenso
     await expect(page).toHaveURL(/\/app\/einstellungen\/benachrichtigungen$/);
     const haken = page.getByLabel("Neues Mitglied in deinem Team");
-    await waitHydrated(page.getByRole("button", { name: "Speichern", exact: true }));
+    await waitHydrated(page.getByRole("button", { name: "Benachrichtigungen speichern", exact: true }));
     await haken.uncheck();
-    await clickReady(page.getByRole("button", { name: "Speichern", exact: true }));
+    await clickReady(page.getByRole("button", { name: "Benachrichtigungen speichern", exact: true }));
     await expect(page.getByText("Gespeichert.").first()).toBeVisible();
     await page.reload();
     await expect(page.getByLabel("Neues Mitglied in deinem Team")).not.toBeChecked();

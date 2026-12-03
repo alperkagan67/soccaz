@@ -12,6 +12,7 @@ export const LOCALE_NAMES: Record<Locale, string> = { de: "Deutsch", en: "Englis
 export const isLocale = (value: unknown): value is Locale => typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 
 const de = {
+  "settings.savePrefs": "Benachrichtigungen speichern",
   "nav.requests": "Offene Spiele",
   "nav.live": "Livescore",
   "nav.ranking": "Rangliste",
@@ -62,6 +63,7 @@ const de = {
   "home.livescore": "Livescore",
   "home.openRequests": "Offene Spiele",
   "home.noRequests": "Noch keine offenen Spiele. Sei die Erste, die ein Spiel anbietet.",
+  "home.noRequestsSuche": "Noch keine offenen Spiele. Sei die Erste, die ein Spiel ausschreibt.",
   "home.partners": "Partner",
   // Betriebsart TURNIER_ONLY: Startseite und Meta-Texte nur zu Turnieren
   "home.turnier.title2": "Turniere spielen.",
@@ -189,6 +191,7 @@ const de = {
 export type MessageKey = keyof typeof de;
 
 const en: Record<MessageKey, string> = {
+  "settings.savePrefs": "Save notifications",
   "nav.requests": "Open games",
   "nav.live": "Live scores",
   "nav.ranking": "Rankings",
@@ -239,6 +242,7 @@ const en: Record<MessageKey, string> = {
   "home.livescore": "Live scores",
   "home.openRequests": "Open games",
   "home.noRequests": "No open games yet. Be the first to offer a game.",
+  "home.noRequestsSuche": "No open games yet. Be the first to post a game.",
   "home.partners": "Partners",
   "home.turnier.title2": "Play tournaments.",
   "home.turnier.lead": "Create your team, invite your mates with a link and play tournaments in North Rhine-Westphalia.",

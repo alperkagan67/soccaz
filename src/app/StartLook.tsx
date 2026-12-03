@@ -6,6 +6,7 @@ import { LookSchritte } from "@/components/look/LookSchritte";
 import { LookFuss } from "@/components/look/LookFuss";
 import { LookTurnierbaum } from "@/components/look/LookTurnierbaum";
 import { LookSpielarten } from "@/components/look/LookSpielarten";
+import { EINSTIEG_ALT, type SucheEinstieg } from "@/lib/suche-einstieg";
 import { MyGames } from "@/components/MyGames";
 import type { Translator } from "@/lib/i18n";
 import { listBoard } from "@/server/board";
@@ -75,7 +76,7 @@ function Laden({ n = 1, hoch = false }: { n?: number; hoch?: boolean }) {
 }
 
 /** Offene Spiele: bei leerem Brett eine echte Karte mit Knopf, sonst die bisherige Liste. */
-async function OffeneLobbys({ t }: { t: Translator }) {
+async function OffeneLobbys({ t, einstieg }: { t: Translator; einstieg: SucheEinstieg }) {
   const eintraege = await listBoard({});
   return (
     <section className="space-y-3">
@@ -85,9 +86,9 @@ async function OffeneLobbys({ t }: { t: Translator }) {
           <span className="lk-leer-zahl lk-anzeige" aria-hidden>0</span>
           <div className="lk-leer-inhalt">
             <h3 className="lk-titel">Gerade ist keine Lobby offen</h3>
-            <p className="lk-text">{t("home.noRequests")}</p>
+            <p className="lk-text">{t(einstieg.label === EINSTIEG_ALT.label ? "home.noRequests" : "home.noRequestsSuche")}</p>
             <div className="lk-reihe">
-              <Link href="/matchmaking" className="lk-btn lk-btn-leise">Spiel anbieten</Link>
+              <Link href={einstieg.href} className="lk-btn lk-btn-leise">{einstieg.label}</Link>
             </div>
           </div>
         </div>
@@ -99,7 +100,7 @@ async function OffeneLobbys({ t }: { t: Translator }) {
 }
 
 /** Startseite im neuen Look (Schalter look_start_enabled). Dieselben Daten, Zweige und Test-IDs wie die bisherige Seite: Gast, angemeldet, Turnier-Betrieb, Zahlungen AUS. */
-export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; onboardedAt: Date | null; name?: string | null } | null; t: Translator; aus: boolean; nurTurnier: boolean }) {
+export function StartLook({ user, t, aus, nurTurnier, einstieg = EINSTIEG_ALT }: { user: { id: string; onboardedAt: Date | null; name?: string | null } | null; t: Translator; aus: boolean; nurTurnier: boolean; einstieg?: SucheEinstieg }) {
   return (
     <div className="lk-breit space-y-8">
       {user?.onboardedAt && !nurTurnier && <MyGames userId={user.id} />}
@@ -109,14 +110,14 @@ export function StartLook({ user, t, aus, nurTurnier }: { user: { id: string; on
         </Suspense>
       )}
       <LookHero signedIn={Boolean(user)} nurTurnier={nurTurnier} t={t} vorname={user?.name?.split(" ")[0]} />
-      <LookSpielarten signedIn={Boolean(user)} aus={aus} nurTurnier={nurTurnier} t={t} />
+      <LookSpielarten signedIn={Boolean(user)} aus={aus} nurTurnier={nurTurnier} t={t} einstieg={einstieg} />
       <LookTurnierbaum />
       <Suspense fallback={<Laden n={3} hoch />}>
         <LookSchritte nurTurnier={nurTurnier} />
       </Suspense>
       {!nurTurnier && (
         <Suspense fallback={<Laden />}>
-          <OffeneLobbys t={t} />
+          <OffeneLobbys t={t} einstieg={einstieg} />
         </Suspense>
       )}
       <Suspense fallback={null}>

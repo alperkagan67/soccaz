@@ -14,6 +14,7 @@
       "halle-onboarding.spec.ts",
       "kontrast-390.spec.ts",
       "lobby-captain.spec.ts",
+      "lobby-phase.spec.ts",
       "lobby-gast-kosten.spec.ts",
       "privatspiel.spec.ts",
       "privatspiel-halle.spec.ts",

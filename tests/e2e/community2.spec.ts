@@ -162,7 +162,7 @@ test("Einstellungen vor der Hydration: Profil, Konto löschen und Einstellungen 
     expect(x).toContain('name="$ACTION_');
     expect(x).not.toContain("javascript:throw");
   }
-  for (const knopf of ["Profil speichern", "Konto endgültig löschen", "Speichern"]) expect(forms.filter((x) => x.includes(`>${knopf}</button>`)).length, knopf).toBeGreaterThan(0);
+  for (const knopf of ["Profil speichern", "Konto endgültig löschen", "Benachrichtigungen speichern"]) expect(forms.filter((x) => x.includes(`>${knopf}</button>`)).length, knopf).toBeGreaterThan(0);
 });
 
 test("Mitspieler gesucht und Spielserie", async ({ browser }) => {
