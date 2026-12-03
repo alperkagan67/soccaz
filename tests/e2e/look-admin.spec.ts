@@ -15,6 +15,9 @@ const DUNKEL = 150; // Summe der Kanäle (Rasengrund 15, 25, 20 liegt weit darun
 test.beforeAll(async () => {
   await setPlatformSetting("look_start_enabled", false);
 });
+test.beforeEach(async () => {
+  await setPlatformSetting("look_start_enabled", false); // jeder Test beginnt mit AUS (Konten entstehen mit der bisherigen Oberfläche) und schaltet selbst ein
+});
 test.afterAll(async () => {
   await setPlatformSetting("look_start_enabled", false);
   await closeTestDb();
@@ -65,9 +68,10 @@ test("Schalter AUS: bisherige Navigation und Übersicht, keine Look-Marker", asy
 });
 
 test("Spieler und Admin 2: Rechte unverändert, auch mit eingeschaltetem Look", async ({ browser }) => {
-  await setPlatformSetting("look_start_enabled", true);
+  // Das Konto entsteht mit Schalter AUS (die geteilten Helfer kennen nur die bisherige Oberfläche des Willkommens), danach schaltet der Test ein.
   const spieler = await (await browser.newContext()).newPage();
   await newUser(spieler, "ladsp");
+  await setPlatformSetting("look_start_enabled", true);
   await spieler.goto("/admin");
   await expect(spieler).toHaveURL(/\/app$/);
 
@@ -134,11 +138,11 @@ test("Handy 390: Übersicht lesbar, Leiste wie bisher, Aufgaben und Zahlen sicht
 });
 
 test("Sperren mit Grund bleibt im Look bedienbar (Rückfrage, Pflichtfeld)", async ({ browser }) => {
-  await setPlatformSetting("look_start_enabled", true);
   const owner = await konto(browser, "ladsp2", "owner");
   await owner.setViewportSize({ width: 1440, height: 900 });
   const ziel = await (await browser.newContext()).newPage();
-  await newUser(ziel, "ladziel");
+  await newUser(ziel, "ladziel"); // mit Schalter AUS (siehe oben), danach ein
+  await setPlatformSetting("look_start_enabled", true);
   await owner.goto(`/admin/nutzer?q=ladziel-${run}`);
   const zeile = owner.getByTestId(`user-ladziel-${run}@test.local`);
   await expect(zeile).toBeVisible({ timeout: 60_000 });
@@ -148,4 +152,22 @@ test("Sperren mit Grund bleibt im Look bedienbar (Rückfrage, Pflichtfeld)", asy
   await owner.getByRole("button", { name: "Abbrechen" }).click();
   await expect(owner.getByRole("dialog")).toHaveCount(0);
   await expect(zeile.getByRole("button", { name: "Sperren" })).toBeVisible(); // nichts geändert
+});
+
+// Bilder für die Abnahme (nur mit BILDER_ZIEL=<Ordner>; sonst übersprungen): Desktop Übersicht, Nutzer, Moderation, Protokoll; Handy Übersicht.
+test("Bilder für die Abnahme (nur mit BILDER_ZIEL)", async ({ browser }) => {
+  const ziel = process.env.BILDER_ZIEL;
+  test.skip(!ziel, "ohne BILDER_ZIEL keine Bilder");
+  const { mkdirSync } = await import("node:fs");
+  mkdirSync(ziel!, { recursive: true });
+  const owner = await konto(browser, "ladbild", "owner");
+  await setPlatformSetting("look_start_enabled", true);
+  for (const [pfad, name, breite] of [["/admin", "uebersicht", 1440], ["/admin/nutzer", "nutzer", 1440], ["/admin/moderation", "moderation", 1440], ["/admin/protokoll", "protokoll", 1440], ["/admin", "uebersicht", 390]] as const) {
+    await owner.setViewportSize({ width: breite, height: 900 });
+    await owner.goto(pfad);
+    await expect(owner.getByRole("navigation", { name: "Admin-Bereich" })).toBeVisible({ timeout: 60_000 });
+    await owner.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    await owner.waitForTimeout(400);
+    await owner.screenshot({ path: `${ziel}/l9-${name}-${breite}.png`, fullPage: true });
+  }
 });
