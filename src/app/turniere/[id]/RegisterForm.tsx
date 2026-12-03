@@ -11,8 +11,9 @@ import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
 /** aus = Zahlungen AUS und Turnier ohne Kartenfluss (zeigt den Hinweissatz); noMoney = keine Zahlungstexte (auch bei einem kostenlosen Turnier mit eingeschalteten Zahlungen). */
 export function RegisterForm({ tournamentId, teams, mindest, mitspielerWeg = true, aus = false, noMoney = aus, token = null }: { tournamentId: string; teams: { id: string; name: string; slug: string; spieler: number }[]; mindest: number; /** false in der Betriebsart nur Turniere (/mitspieler gesperrt): dann nur der Weg Einladungslink */ mitspielerWeg?: boolean; aus?: boolean; noMoney?: boolean; token?: string | null }) {
   const { state, pending, onSubmit, formAction } = useFormAction(registerTeamAction.bind(null, tournamentId));
-  const [gewaehlt, setGewaehlt] = useState(teams[0].id); // fällt auf das erste Team zurück, falls sich die Liste ändert (Props-Wechsel nach dem Neuladen)
-  const team = teams.find((t) => t.id === gewaehlt) ?? teams[0];
+  const ersteVolle = (teams.find((t) => t.spieler >= mindest) ?? teams[0]).id; // vorgewählt: das erste Team, das schon anmelden darf (sonst das erste)
+  const [gewaehlt, setGewaehlt] = useState(ersteVolle); // fällt auf das erste Team zurück, falls sich die Liste ändert (Props-Wechsel nach dem Neuladen)
+  const team = teams.find((t) => t.id === gewaehlt) ?? teams.find((t) => t.id === ersteVolle)!;
   const zuKlein = team.spieler < mindest; // Team-Pflicht: erst ab 4 Spielern; der Server prüft weiter (Rückfall: die Meldung unten)
   return (
     <form action={formAction} onSubmit={onSubmit} className="card space-y-3" data-testid="register-team">
