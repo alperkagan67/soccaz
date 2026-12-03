@@ -658,6 +658,11 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look p a.underline:not(.min-h-11), .look li a.underline:not(.min-h-11) { display: inline; min-height: 0; padding-block: 0.5rem; }
 .look [data-lesetext] mark { white-space: normal; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-block: 0.0625rem; background: rgba(255, 255, 255, 0.06); border: 1px dashed var(--control-line); color: var(--muted) !important; border-radius: 6px; padding-inline: 0.25rem; }
 .look [data-lesetext] [role="note"] { font-size: 0.875rem; line-height: 1.55; color: var(--muted) !important; }
+/* Hilfe-Feinschliff (nur Gestaltung, Wortlaut unverändert): Aufklapp-Fragen der Hilfe (Q: details.group) mit sichtbarem Pfeil rechts, Tippfläche ≥ 44 px, Trennlinie zur Antwort; der Pfeil ist sprachneutral (Deutsch und Englisch) und für Screenreader leer (Alternativtext) */
+.look [data-lesetext] details.group > summary { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 2.75rem; cursor: pointer; }
+.look [data-lesetext] details.group > summary::after { content: "\25BE"; content: "\25BE" / ""; flex: none; color: var(--muted); font-size: 1rem; }
+.look [data-lesetext] details.group[open] > summary::after { content: "\25B4"; content: "\25B4" / ""; }
+.look [data-lesetext] details.group > div { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--control-line); }
 /* Paket L3: Lobby im Look: Kopf mit Titel und VS-Plakette, Panels als ruhige Karten, genau eine gefüllte Primärfläche (die Hauptaktion in „Dein Stand“; Knöpfe der Panels als Umriss), Kleintexte lesbar */
 .look .lk-lobby-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; font-size: clamp(1.75rem, 7vw, 2.75rem); line-height: 1.05; }
 .look .lk-vs { padding: 0.125rem 0.625rem; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 1.125rem; font-weight: 800; }
