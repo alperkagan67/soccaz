@@ -36,7 +36,7 @@ function Check({ name, label, p, required = false }: { name: string; label: Reac
 /** Kurzzeile statt Zusammenfassung: Name · Stadt · Position · „Geburtsdatum eingegeben“, mit „Ändern“ zurück zum ersten Schritt. Das Geburtsdatum selbst steht nie im Klartext. */
 function Kurzzeile({ p, look }: { p: SchrittProps; look: boolean }) {
   const w = p.werte;
-  const teile = [w.name, w.city, w.position ? (look ? positionBeschriftung(w.position) : w.position) : "", w.birthDate ? "Geburtsdatum eingegeben" : ""].filter(Boolean);
+  const teile = [w.name, w.city, w.position ? positionBeschriftung(w.position) : "", w.birthDate ? "Geburtsdatum eingegeben" : ""].filter(Boolean);
   return (
     <div className="space-y-1" data-testid="onboarding-kurz">
       {w.einladungTeam ? (

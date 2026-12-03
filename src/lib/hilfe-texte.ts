@@ -137,7 +137,7 @@ export const HILFE_DE: HilfeTexte = {
 export const HILFE_EN: HilfeTexte = {
   titel: "Help and questions",
   einleitung: "Everything in plain words. Something missing? Write to us on the [contact page](/kontakt).",
-  gastSicht: "name, profile picture, city, position, statistics (games, wins, draws, losses, goals), skill level (Elo), badges and teams", // gleiche Aufzählung wie GAST_SICHT_TEXT (Test)
+  gastSicht: "name, profile picture, city, position, statistics (games, wins, draws, losses, goals, rank in the city), skill level (Elo), badges (including the pro badge) and teams", // gleiche Aufzählung wie GAST_SICHT_TEXT (Test)
   anmeldeweg: { ohneApple: "Google", mitApple: "Google or Apple" },
   hinweis: "The organizer settles the participation fee outside of Socaz.", // gleicher Satz wie ZAHLUNGEN_AUS_HINWEIS (Test: gleiche Zahl Teile)
   gruppen: [

@@ -14,6 +14,7 @@ import { AcceptForm } from "./AcceptForm";
 import { CancelButton } from "./CancelButton";
 import { lookAn } from "@/server/look-schalter";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 export const metadata: Metadata = { title: "Spielsuche" };
 
@@ -82,7 +83,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
             {roster.map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-2">
                 <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link>
-                <span className="text-xs text-muted">{[m.position, m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
+                <span className="text-xs text-muted">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
           </ul>

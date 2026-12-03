@@ -36,7 +36,7 @@ export function InviteBox({ teamId, teamName, quiet = false, kontoSatz }: { team
     : "#";
 
   return (
-    <div className={quiet ? "space-y-3 border-t border-line pt-2" : "card space-y-3"}>
+    <div id="spieler-einladen" className={quiet ? "space-y-3 border-t border-line pt-2" : "card space-y-3"}>
       <h2 className="font-semibold">Spieler einladen</h2>
       {url ? (
         <>

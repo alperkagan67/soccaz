@@ -97,14 +97,15 @@ describe("Willkommen im Look: Quelltext", () => {
     expect(s).toContain('<select className={FIELD_CONTROL} {...p.feld("city")}>'); // bisheriger Pfad bleibt
     expect(s).toContain('<select className={FIELD_CONTROL} {...p.feld("position")}>');
   });
-  it("Position: fünf Knöpfe mit den vorhandenen Werten (Tor = Torwart, Sturm = Angriff), nichts vorausgewählt, Pflicht, Radio-Gruppe", () => {
+  it("Position: fünf Knöpfe mit den vorhandenen Werten (Beschriftung aus position-anzeige.ts: Torwart, Sturm = Angriff), nichts vorausgewählt, Pflicht, Radio-Gruppe", () => {
     const s = lesen("src/app/willkommen/PositionGruppe.tsx");
     for (const [wert] of [["Torwart"], ["Abwehr"], ["Mittelfeld"], ["Angriff"], ["Flexibel"]]) {
       expect(s).toContain(`"${wert}"`);
       expect(POSITIONS as readonly string[]).toContain(wert);
     }
-    expect(s).toContain('["Torwart", "Tor"]');
-    expect(s).toContain('["Angriff", "Sturm"]');
+    expect(s).toContain('["Torwart", positionAnzeige("Torwart")]');
+    expect(s).toContain('["Angriff", positionAnzeige("Angriff")]');
+    expect(lesen("src/lib/position-anzeige.ts")).toContain('Torwart: "Torwart", Abwehr: "Abwehr", Mittelfeld: "Mittelfeld", Angriff: "Sturm", Flexibel: "Flexibel"');
     expect(s).toContain('type="radio"');
     expect(s).toContain("checked={gewaehlt === wert}");
     expect(s).toContain('const gewaehlt = p.werte.position ?? "";'); // keine Vorbelegung
@@ -147,11 +148,11 @@ describe("Willkommen im Look: Quelltext", () => {
 });
 
 describe("Willkommen 4b, Prüfer-Nachlauf", () => {
-  it("Anzeige durchgehend Tor/Sturm (eine Quelle), gespeichert bleibt Torwart/Angriff; die Kurzzeile nutzt die Beschriftung nur im Look", () => {
+  it("Anzeige durchgehend Torwart/Sturm (eine Quelle), gespeichert bleibt Torwart/Angriff; die Kurzzeile nutzt die Beschriftung in beiden Darstellungen", () => {
     const g = lesen("src/app/willkommen/PositionGruppe.tsx");
     expect(g).toContain("export const positionBeschriftung");
     const o = lesen("src/app/willkommen/PlayerOnboarding.tsx");
-    expect(o).toContain('w.position ? (look ? positionBeschriftung(w.position) : w.position) : ""');
+    expect(o).toContain('w.position ? positionBeschriftung(w.position) : ""');
     expect(o).toContain("<Kurzzeile p={p} look={look} />");
     expect(g).toContain('p.setze("position", wert)'); // der Wert, nicht die Beschriftung, wird gespeichert
   });
