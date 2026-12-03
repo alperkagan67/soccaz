@@ -228,7 +228,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     teamFull: v.teamFull,
     cardOn,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
-    cardReady: hasCard(user?.id ?? "") || cover.covered,
+    cardReady: hasCard(user?.id ?? "") || cover.covered || bereit?.karteFehlt === false, // verlangt der Server keine Karte (Preis 0), ist der nächste Schritt „bereit machen“
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
     bereitGesperrt: Boolean(bereitGrund),
     minReady: mindest,

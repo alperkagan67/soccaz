@@ -64,6 +64,7 @@ describe("Bereit-Knopf mit Sperre", () => {
     expect(server.match(/bereitSperre\(/g)?.length).toBeGreaterThanOrEqual(3); // Definition, setReady, bereitStand
     expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("await bereitStand(match.id, user.id)");
     expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("karteNoetig={bereit ? bereit.karteFehlt : true}");
+    expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("cardReady: hasCard(user?.id ?? \"\") || cover.covered || bereit?.karteFehlt === false,"); // Dein Stand verlangt keine Karte, wo der Server keine verlangt
     expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("sperre={bereitGrund}");
   });
 });

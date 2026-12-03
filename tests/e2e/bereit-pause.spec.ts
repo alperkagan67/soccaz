@@ -7,6 +7,7 @@ import { query, setPlatformSetting } from "./helpers-db";
 test.describe.configure({ mode: "serial" });
 test.afterEach(async ({ browser }) => {
   await setPlatformSetting("payments_enabled", false);
+  await setPlatformSetting("card_payments_enabled", false);
   await closeContexts(browser);
 });
 test.afterAll(async () => {
@@ -31,4 +32,11 @@ test("Pause: Bereit gesperrt mit Grund und ohne Hauptaktion; bei Preis 0 wieder 
   await a.goto(`/lobby/${matchId}`);
   await expect(a.getByRole("button", { name: "Ich bin bereit" })).toBeEnabled();
   await expect(a.getByTestId("bereit-grund")).toHaveCount(0);
+
+  // Kartenmodell, Preis 0, ohne Karte: der Server verlangt keine, also nennt „Dein Stand“ nicht „Karte hinterlegen“
+  await setPlatformSetting("card_payments_enabled", true);
+  await a.goto(`/lobby/${matchId}`);
+  await expect(a.getByRole("button", { name: "Ich bin bereit" })).toBeEnabled();
+  await expect(a.getByTestId("lobby-stand")).toHaveAttribute("data-aktion", "bereit");
+  await expect(a.getByTestId("lobby-stand-text")).not.toContainText("Karte hinterlegen");
 });
