@@ -30,6 +30,7 @@ for (const f of L11_FENSTER) {
   test(`F3 zusagen, F2 Zeiten und Sperrzeit, F4 Mitarbeiter einladen (${f.name})`, async ({ browser }) => {
     const page = await neueSeite(browser, f);
     const key = `l11h${f.name}`;
+    const fehler = sammleFehler(page); // vor dem ersten Aufruf
     await newUserLook(page, key);
     const boss = await userIdByEmail(`${key}-${run}@test.local`);
     const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, true) returning id", [`L11 Halle ${f.name} ${run}`]);
@@ -42,7 +43,6 @@ for (const f of L11_FENSTER) {
        values ($1, $2, 'Essen', (now() + interval '6 days')::date, 'knockout', 4, 16000, 8000, 120, 'payment', now() + interval '4 days', now() + interval '6 days', false, $3, true, 10.00, 1000)`,
       [org.id, turnier, v.id],
     );
-    const fehler = sammleFehler(page);
 
     await page.goto("/halle");
     const karte = page.getByTestId("tournament-confirmation").filter({ hasText: turnier });
