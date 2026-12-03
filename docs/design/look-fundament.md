@@ -43,3 +43,17 @@ Eine Hülle (`Look`), die eine Seite im Standard-Gerüst (Kopf, untere Navigatio
 Solange eine Seite per Streaming nachkommt, steht in `layout.tsx` der helle Fallback „Lädt…“; zwischen Look-Seiten blitzte der Grund bei heller Systemeinstellung kurz hell auf (gemessen im Weg Start → Anmelden → Willkommen → `/app`). Bei Schalter AN rendert `LadenStil` (eigene Suspense-Grenze im Layout) ein Stil-Element, das nur den Fallback (`data-laedt`) dunkel färbt (`src/server/look-laden.ts`: fehlersicher, 10 s Cache). Bei AUS wird nichts gerendert; die Look-Seite setzt ihre Haut weiter über ihren eigenen Marker. Beleg: `tests/unit/look-laden.test.ts`. Nebenwirkung: vor noch hellen Seiten ist der Fallback bei AN kurz dunkel (fällt mit den weiteren Paketen weg).
 
 **Bekannte Lücke (Backlog „Look-Marker-Lücke“):** Dieser Fallback schließt den ersten Frame eines Hartstarts. Beim Wechsel zwischen Look-Seiten (z. B. Redirect `/app` → `/willkommen`) bleiben im Dev-Lauf kurze helle Bildaufbauten: die alte Look-Seite ist schon beendet und versteckt, die neue noch nicht gerendert, der body-Marker fehlt in der Lücke. Gemessen im e2e (`look-neuling.spec.ts`, Anmerkung `flackern-weg-start-app`). Verworfen: blockierendes Lesen des Schalters im Layout, 400-ms-Nachlauf des Markers (beide ändern die Messfolge nicht). Optionen: (B) Marker bleibt, bis ein Nicht-Look-Abschnitt ihn beendet; (C) Messung im Produktionsbau wiederholen, vor dem Bau von B.
+
+## Messung der Look-Marker-Lücke im Produktionsbau (Stand der gestapelten Look-Branches, `next build` + `next start`)
+
+Verfahren: `tests/e2e/messung/look-flackern-prod.spec.ts` (nur mit `E2E_PROD=1`, Meldemodus, nicht in den CI-Shards): rAF-Verlauf des body-Hintergrunds mit Zeitstempel, Systemeinstellung hell, 390 px, je 3 Läufe unter „normal“, „CPU 4x“ und „Fast 3G“. Anmeldung per selbst erzeugtem Sitzungs-Cookie (der Produktionsbau hat keinen Dev-Login; Server mit `AUTH_TRUST_HOST=true`), daher ist „Anmelden → Willkommen“ in Weg 1 ein direkter Aufruf.
+
+| Weg | Bedingung | helle Einträge | längste Dauer |
+|---|---|---|---|
+| 1 Start → Anmelden → Willkommen → App | normal / CPU 4x / Fast 3G | 0 bis 2 | höchstens 32 ms |
+| 2 Wechsel Turniere → Matchmaking → App (Soft-Navigation) | normal / CPU 4x / Fast 3G | 0 bis 1 | höchstens 60 ms |
+| 3 Weiterleitung `/app` → `/willkommen` (Hartaufruf) | normal | 1 bis 3 | 45 bis 54 ms |
+| 3 Weiterleitung `/app` → `/willkommen` (Hartaufruf) | CPU 4x | 1 bis 2 | 194 bis 203 ms |
+| 3 Weiterleitung `/app` → `/willkommen` (Hartaufruf) | Fast 3G | 2 | 510 bis 543 ms |
+
+Befund: Wechsel zwischen Look-Seiten (Weg 1 und 2) zeigen im Produktionsbau höchstens ein bis zwei helle Bildaufbauten unter 60 ms (nicht wahrnehmbar). Die Weiterleitung eines Hartaufrufs (Weg 3) bleibt bei langsamer CPU oder langsamem Netz sichtbar (200 bis 540 ms hell). Die Lücke ist also KEIN reines Dev-Artefakt; sie betrifft vor allem Hartaufrufe mit Weiterleitung unter Last. Entscheid: eigener Fix-Task (Optionen B/C oben) mit Vertrag, nicht in diesem Auftrag.

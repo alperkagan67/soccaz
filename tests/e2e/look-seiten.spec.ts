@@ -4,7 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { auditPasses, groupEvaluations, summarize, type Evaluated } from "../../src/lib/contrast-audit";
 import { axeMelden } from "./axe-meldung";
 import { clickReady, setupLobby } from "./flows";
-import { closeContexts, closeTestDb, devLogin, run, teamIdByName } from "./helpers";
+import { addTeamMember, closeContexts, closeTestDb, devLogin, run, seedUser, teamIdByName } from "./helpers";
 import { newUserLook } from "./helpers-look";
 import { measurePage } from "./kontrast/messen";
 import { seedWorld, type World } from "./kontrast/seiten";
@@ -272,6 +272,71 @@ test("Teamseite im Look (5b-1a): Kopf mit Rolle und genau einer Hauptaktion, Tea
   await axeMelden(page, test.info(), "look-seiten-teamseite-captain-5b1a");
   await bild(page, "teamseite-captain-5b1a", 390);
   kontrastAuswerten(gemessen, "Teamseite Kopf");
+});
+
+test("Turnierseite im Look (5b-2a): Kopf mit Status und genau einer Hauptaktion je Rolle, Veranstalter-Bereich zugeklappt, Zweispalter am Desktop", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  // Gast: Anmelden und mitmachen als einzige Hauptaktion
+  const gast = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await gast.goto(`/turniere/${turnierId}`);
+  await expect(gast.getByTestId("turnier-kopf")).toBeVisible({ timeout: 60_000 });
+  await imLook(gast, "Turnierseite Gast");
+  await expect(gast.getByTestId("page-action").getByRole("link")).toHaveText("Anmelden und mitmachen");
+  expect(await gast.locator("[data-testid='turnier-kopf'] .lk-btn-haupt").count(), "Gast: genau eine Hauptaktion im Kopf").toBe(1);
+  await kontrastMessen(gast, "turnierseite-gast", 390, gemessen);
+  await bild(gast, "turnierseite-gast-5b2a", 390);
+  // Veranstalter: Turnier verwalten als Hauptaktion, der Bereich ist zugeklappt
+  const page = await (await browser.newContext({ viewport: { width: 1440, height: 900 }, colorScheme: "light" })).newPage();
+  await devLogin(page, welt!.players.spieler.email, "Veranstalter");
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+  await page.goto(`/turniere/${turnierId}`);
+  await expect(page.getByTestId("turnier-kopf")).toBeVisible({ timeout: 60_000 });
+  await imLook(page, "Turnierseite Veranstalter");
+  await expect(page.getByTestId("page-action").getByRole("link")).toHaveText("Turnier verwalten");
+  const box = page.getByTestId("organizer-box");
+  await expect(box).toBeVisible();
+  expect(await box.evaluate((e) => (e as HTMLDetailsElement).open), "Veranstalter-Bereich startet zugeklappt").toBe(false);
+  // Zweispalter ab 1024 px: Kopf links, Teamliste rechts nebeneinander
+  const kopf = await page.getByTestId("turnier-kopf").boundingBox();
+  const lobby = await page.getByTestId("tournament-lobby").boundingBox();
+  expect((lobby?.x ?? 0) > (kopf?.x ?? 0) + (kopf?.width ?? 0) - 2, "Teamliste rechts neben dem Kopf").toBe(true);
+  expect(kopf?.width ?? 9999, "Kopf-Spalte nicht gestreckt").toBeLessThanOrEqual(420);
+  const ablauf = page.locator("[data-testid='pricing-box'], [data-testid='free-flow']").first();
+  if ((await ablauf.count()) > 0) {
+    const ab = await ablauf.boundingBox();
+    expect((ab?.x ?? 0) > (kopf?.x ?? 0) + (kopf?.width ?? 0) - 2, "Ablauf und Preis stehen in der rechten Spalte (Spalten ausgewogen)").toBe(true);
+  }
+  await expect(page.getByTestId("organizer-box").locator("summary")).toHaveText("Verwaltung"); // das Label steht nicht doppelt neben der Hauptaktion
+  await kontrastMessen(page, "turnierseite-veranstalter", 1440, gemessen);
+  await axeMelden(page, test.info(), "look-seiten-turnierseite-veranstalter-5b2a");
+  await bild(page, "turnierseite-veranstalter-5b2a", 1440);
+  // Captain mit Team (Anmeldung offen): das Anmeldeformular ist die Aktion; ein Kopf ohne zweite volle Primärfläche
+  const cap = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(cap, captainA, "Spieler lkseia");
+  await cap.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+  await cap.goto(`/turniere/${turnierId}`);
+  await expect(cap.getByTestId("turnier-kopf")).toBeVisible({ timeout: 60_000 });
+  // Fall A: Team noch nicht angemeldet: das Anmeldeformular IM Kopf ist die einzige volle Primärfläche (kein toter Kopf)
+  await expect(cap.locator("[data-testid='turnier-kopf'] [data-testid='register-team']")).toBeVisible();
+  expect(await cap.locator("[data-testid='turnier-kopf'] .lk-btn-haupt").count(), "Fall A: keine zweite Hauptaktion neben dem Formular").toBe(0);
+  const fuellung = await cap.locator("[data-testid='register-team'] button[type='submit']").evaluate((e) => getComputedStyle(e).backgroundImage);
+  expect(fuellung, "Fall A: Team anmelden ist die gefüllte Hauptaktion (Verlauf wie lk-btn-haupt)").toContain("gradient");
+  await kontrastMessen(cap, "turnierseite-captain", 390, gemessen);
+  await bild(cap, "turnierseite-captain-vor-anmeldung-5b2b", 390);
+  // zu kleiner Kader: die Anmeldung wird mit klarem Text verweigert (Fehlerbild), danach vier Mitglieder
+  await clickReady(cap.locator("[data-testid='register-team'] button[type='submit']"));
+  await expect(cap.locator("[data-testid='turnier-kopf'] [role='alert']")).toContainText("Mitgliedern");
+  await bild(cap, "turnierseite-captain-kader-zu-klein-5b2b", 390);
+  const teamIdA = await teamIdByName(nameA);
+  for (const k of ["a", "b", "c"]) await addTeamMember(teamIdA, await seedUser(`lktm${k}`));
+  await cap.reload();
+  await expect(cap.getByTestId("register-team")).toBeVisible({ timeout: 60_000 });
+  // Fall B: nach der Anmeldung ist die Hauptaktion „Kader ansehen“
+  await clickReady(cap.locator("[data-testid='register-team'] button[type='submit']"));
+  await expect(cap.getByTestId("page-action").getByRole("link")).toHaveText("Kader ansehen", { timeout: 60_000 });
+  expect(await cap.locator("[data-testid='turnier-kopf'] .lk-btn-haupt").count(), "Fall B: genau eine Hauptaktion").toBe(1);
+  await bild(cap, "turnierseite-captain-angemeldet-5b2b", 390);
+  kontrastAuswerten(gemessen, "Turnierseite");
 });
 
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
