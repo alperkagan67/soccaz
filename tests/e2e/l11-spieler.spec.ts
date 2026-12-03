@@ -46,7 +46,7 @@ for (const f of L11_FENSTER) {
     const page = await neueSeite(browser, f);
     await newUserLook(page, `l11e${f.name}`);
     const fehler = sammleFehler(page);
-    await pruefeSeite(page, `Meine Spiele ${f.name}`, KLEIN_MEINE_SPIELE);
+    await pruefeSeite(page, `Meine Spiele ${f.name}`, { kleintexte: KLEIN_MEINE_SPIELE });
 
     const e2 = aktionsZaehler("E2", 4);
     await e2.tu("Einstellungen", () => clickReady(page.getByRole("main").getByRole("link", { name: "Einstellungen", exact: true }).first()));
