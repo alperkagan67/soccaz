@@ -7,6 +7,10 @@
 #   bash rueckweg.sh                 # Standard: nur die Schritte zeigen
 #   DRY_RUN=0 bash rueckweg.sh       # ausfuehren
 #   STAGING=1 ...                    # nimmt sh scripts/staging-compose.sh statt docker compose
+#
+# ACHTUNG Trockenlauf: er prueft die Abbruchbedingungen NICHT (gemerkter Stand, lokale Aenderungen, neue Datenbank-Aenderungen); das tut erst DRY_RUN=0.
+# Vorher eine zusaetzliche Sicherung ziehen: docker compose exec -T backup sh /backup-loop.sh once. NICHT den Vorbereitungsblock aus design/notaus.md
+# wiederholen: er wuerde den gemerkten guten Stand mit dem kaputten ueberschreiben.
 set -euo pipefail
 set +x # nie Befehle mitschreiben
 
@@ -36,6 +40,11 @@ if [ "$DRY_RUN" = "0" ]; then
   fi
   docker image inspect socaz-app:vorher >/dev/null 2>&1 || image_da=0
   echo "[rueckweg] jetzt: $(git rev-parse --short HEAD), Ziel: $stand"
+fi
+
+if [ "$DRY_RUN" != "0" ]; then
+  echo "[rueckweg] TROCKENLAUF: gemerkter Stand, lokale Aenderungen und neue Datenbank-Aenderungen werden hier NICHT geprueft (erst mit DRY_RUN=0)."
+  echo "[rueckweg] Vorher eine zusaetzliche Sicherung: $COMPOSE exec -T backup sh /backup-loop.sh once (nicht den Vorbereitungsblock aus notaus.md wiederholen)."
 fi
 
 tu git switch --detach "$stand"

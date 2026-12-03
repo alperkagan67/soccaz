@@ -11,7 +11,7 @@ Ziel: vor großem Andrang wissen, ob die Seiten, die viele gleichzeitig öffnen,
 | S3 | Turnierseite eines Probeturniers | `/turniere/<id>` | wie S2 | dito, Datenbank-Last |
 | S4 | Turnierliste | `/turniere` | 10 / 200 | dito |
 
-Auf der Testumgebung steht ein Zugangsschutz davor: ohne Zugangsdaten misst man nur die Ablehnung (401). Für S2 bis S4 deshalb **lokal** gegen einen Produktions-Build messen, oder der Betreiber hinterlegt die Zugangsdaten selbst in `~/.netrc` auf seinem Rechner (das Skript kennt sie nie).
+Auf der Testumgebung steht ein Zugangsschutz davor: ohne Zugangsdaten misst man nur die Ablehnung (401). Das Skript kennt und liest **keine** Zugangsdaten; S2 bis S4 werden deshalb **lokal** gegen einen Produktions-Build gemessen, auf der Testumgebung nur S1.
 
 ## Nicht abgedeckt
 

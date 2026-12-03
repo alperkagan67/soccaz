@@ -32,6 +32,14 @@ describe("lasttest-Entwurf", () => {
     expect(c).toContain("*@*");
     expect(c).toContain('[ "$FREMD_BESTAETIGT" = "ja" ]');
   });
+  it("die Obergrenzen sind nicht über Muster umgehbar: curl löst keine auf, PFAD und ZIEL lehnen [ ] { } ab; kein netrc", () => {
+    expect(c).toContain("curl --globoff ");
+    for (const v of ["PFAD", "ZIEL"]) expect(c, v).toContain(`case "$${v}" in *\\[*|*\\]*|*\\{*|*\\}*) abbruch`);
+    expect(c.indexOf('case "$PFAD" in *\\[*')).toBeLessThan(c.indexOf("| xargs"));
+    expect(c.indexOf('case "$ZIEL" in *\\[*')).toBeLessThan(c.indexOf("| xargs"));
+    expect(c).not.toContain("netrc");
+    expect(lies("docs/design/lasttest-plan.md")).not.toContain("netrc");
+  });
   it("gelöscht wird nur die eigene Zwischendatei", () => {
     expect(c.match(/\brm\b[^\n']*/g)).toEqual(['rm -f "$ergebnis"']);
   });

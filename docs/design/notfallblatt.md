@@ -32,4 +32,4 @@ Dieses Blatt ersetzt nichts: massgeblich sind [notaus.md](notaus.md), [notaus-wi
 
 ## Entwurf zum Rückweg
 
-`scripts/entwurf/rueckweg.sh.entwurf` bildet notaus.md Abschnitt 3 nach (Trockenlauf als Standard, bricht bei neuen Datenbank-Änderungen ab). Er ist nicht auf einem Server erprobt; bis dahin gilt das Papier.
+`scripts/entwurf/rueckweg.sh.entwurf` bildet notaus.md Abschnitt 3 nach (Trockenlauf als Standard, bricht bei neuen Datenbank-Änderungen ab). **Der Trockenlauf prüft die Abbruchbedingungen nicht** (gemerkter Stand, lokale Änderungen, neue Datenbank-Änderungen); das tut erst der echte Lauf. Vor dem Rückweg eine zusätzliche Sicherung ziehen (`docker compose exec -T backup sh /backup-loop.sh once`), aber **nicht** den Vorbereitungsblock aus notaus.md wiederholen: er überschriebe den gemerkten guten Stand. Er ist nicht auf einem Server erprobt; bis dahin gilt das Papier.

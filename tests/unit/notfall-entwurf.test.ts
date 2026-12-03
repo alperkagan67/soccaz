@@ -20,6 +20,13 @@ describe("rueckweg-Entwurf", () => {
       expect(j.indexOf(s), s).toBeLessThan(erster);
     }
   });
+  it("der Trockenlauf sagt, was er NICHT prüft, und nennt die Sicherung vorher (auch im Blatt)", () => {
+    expect(j).toContain("TROCKENLAUF: gemerkter Stand, lokale Aenderungen und neue Datenbank-Aenderungen werden hier NICHT geprueft");
+    expect(j).toContain("backup-loop.sh once");
+    const d = readFileSync("docs/design/notfallblatt.md", "utf8");
+    expect(d).toContain("Der Trockenlauf prüft die Abbruchbedingungen nicht");
+    expect(d).toContain("backup-loop.sh once");
+  });
   it("nichts Zerstörendes: kein reset, clean, down, Volume- oder Datei-Löschen, kein Zurückspielen", () => {
     expect(j).not.toMatch(/\brm\b|git\s+(reset|clean|push|checkout)|\bdown\b|volume\s+rm|system\s+prune|\bpsql\b|pg_restore|--force(?!-recreate)/);
   });
