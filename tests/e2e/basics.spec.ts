@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, newUser, run } from "./helpers";
 import { query, setPlatformSetting } from "./helpers-db";
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
-import { clickWhenReady } from "./flows";
+import { clickReady, clickWhenReady } from "./flows";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);
@@ -187,8 +187,10 @@ test("Kopfleiste: Konto-Menü mit Meine Spiele, Einstellungen und Abmelden", asy
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await newUser(p, "menu");
   const id = (await query<{ id: string }>("select id from users where email = $1", [`menu-${run}@test.local`]))[0].id;
-  await p.waitForLoadState("networkidle");
-  await p.getByTestId("user-menu-button").click();
+  // Ursache des Rennens (CI zu #643): newUser kehrt zurück, sobald die ADRESSE /app ist; die Seite kann dann noch über /willkommen?next=%2Fapp nach /app laufen, und dieses späte Ziel
+  // überschrieb den Klick auf „Mein Profil“. Gewartet wird auf den INHALT von /app: den gibt es erst, wenn die Weiterleitungen durch sind. („networkidle“ wirkt nach einer Client-Navigation nicht.)
+  await expect(p.getByTestId("my-matches")).toBeVisible({ timeout: 30_000 });
+  await clickReady(p.getByTestId("user-menu-button"));
   const menu = p.getByTestId("user-menu");
   await expect(menu.getByTestId("user-menu-name")).toContainText("menu"); // der Name steht ganz oben im Menü
   for (const item of ["Meine Spiele", "Mein Profil", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"]) await expect(menu.getByRole("menuitem", { name: new RegExp(item) })).toBeVisible();
