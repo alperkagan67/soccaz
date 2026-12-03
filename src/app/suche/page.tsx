@@ -11,6 +11,8 @@ import { myChallenges } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
 import { sucheEinstieg } from "@/lib/suche-einstieg";
 import { sucheAssistentAn } from "@/server/suche-assistent";
+import { lookAn } from "@/server/look-schalter";
+import { ListenKopf } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Offene Spiele" };
 
@@ -22,14 +24,19 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
   const active = Object.values(filter).some((v) => v !== undefined) || kind !== undefined;
   const user = await getCurrentUser();
   const einstieg = sucheEinstieg(await sucheAssistentAn(), Boolean(user));
+  const imLook = await lookAn(); // Neuer Look (Paket L7a, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt, Formulare und Aktionen sind unverändert
   const challenges = user?.onboardedAt ? await myChallenges(user.id) : { incoming: [], outgoing: [] };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" {...(imLook ? { "data-suche": "" } : {})}>
+      {imLook ? (
+        <ListenKopf titel="Offene Spiele anderer Teams" lead="Alles öffentlich: Wer spielt gegen wen, wer sucht einen Gegner, wer ist schon in der Lobby. Jedes Spiel hat eine Nummer." extra={<LiveIndicator eventsUrl="/api/spiele/stream" />} />
+      ) : (
       <div className="space-y-1">
         <h1 className="text-2xl font-bold">Offene Spiele anderer Teams <LiveIndicator eventsUrl="/api/spiele/stream" /></h1>
         <p className="text-sm text-muted">Alles öffentlich: Wer spielt gegen wen, wer sucht einen Gegner, wer ist schon in der Lobby. Jedes Spiel hat eine Nummer.</p>
       </div>
+      )}
 
       {/* Auswahlschritt "Spiel suchen" (013 M3, Entscheid t2q): Teamspiel, Privatspiel oder Turnier, ohne neue URL. Genau eine Hauptaktion (Spiel anbieten), die anderen Wege ruhig. */}
       <section aria-labelledby="modes-h" className="card space-y-3" data-testid="search-modes">
