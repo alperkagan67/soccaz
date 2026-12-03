@@ -88,7 +88,7 @@ describe("Einträge sind vollständig", () => {
       "/agb": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/hausordnung": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/datenschutz": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
-      "/hilfe": ["pricing", "zahlungen-aus"], // Preisliste und der Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
+      "/hilfe": ["locale", "pricing", "zahlungen-aus"], // Sprache (Cookie, Texte Deutsch/Englisch), Preisliste und der Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/ligen": ["leagues"],
       "/ligen/[id]": ["leagues", "league-actions", "requests", "session"], // Tabelle mit Teamnamen; session/requests nur für die Beitrittsschaltfläche der Team-Admins
       "/profitag": ["pro-events"],
