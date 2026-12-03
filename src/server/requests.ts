@@ -1,6 +1,6 @@
 import { assertMinLead } from "./min-lead";
 import { connection } from "next/server";
-import { and, asc, between, count, eq, gt, gte, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, asc, between, count, eq, gt, gte, inArray, isNull, lte, ne, or, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { alias } from "drizzle-orm/pg-core";
 import { matchParticipants, matchRequests, matches, teamMembers, teams } from "@/db/schema";
@@ -175,6 +175,7 @@ export async function listOpenRequests(filter: RequestFilter = {}) {
         eq(matchRequests.status, "open"),
         eq(matchRequests.visibility, "public"),
         isNull(matchRequests.targetTeamId),
+        isNull(teams.archivedAt),
         gt(matchRequests.startsAt, new Date()),
         filter.city ? eq(matchRequests.city, filter.city) : undefined,
         filter.durationMin ? eq(matchRequests.durationMin, filter.durationMin) : undefined,
@@ -205,12 +206,13 @@ export async function getRequest(id: string) {
       status: matchRequests.status,
       note: matchRequests.note,
       targetTeamId: matchRequests.targetTeamId,
+      archivedAt: teams.archivedAt,
     })
     .from(matchRequests)
     .innerJoin(teams, eq(teams.id, matchRequests.teamId))
     .where(eq(matchRequests.id, id));
   if (!row) return null;
-  return { ...row, isOpen: row.status === "open" && row.startsAt.getTime() > Date.now() };
+  return { ...row, isOpen: row.status === "open" && !row.archivedAt && row.startsAt.getTime() > Date.now() };
 }
 
 export async function myAdminTeams(userId: string) {
@@ -250,6 +252,9 @@ export async function acceptRequest(userId: string, eingabeRequestId: string, ei
     if (request.teamId === teamId) throw new DomainError("Du kannst deine eigene Spielsuche nicht annehmen.");
     if (request.targetTeamId && request.targetTeamId !== teamId) throw new DomainError("Diese Herausforderung gilt einem anderen Team.");
     if (!(await isAdmin(tx, userId, teamId))) throw new DomainError("Nur Captains können Spielsuchen annehmen.");
+    const beteiligt = await tx.select({ id: teams.id, archivedAt: teams.archivedAt }).from(teams).where(inArray(teams.id, [request.teamId, teamId]));
+    if (beteiligt.some((t) => t.id === request.teamId && t.archivedAt)) throw new DomainError("Diese Spielsuche ist nicht mehr offen.");
+    if (beteiligt.some((t) => t.archivedAt)) throw new DomainError("Team nicht gefunden.");
     if (await hasConflict(tx, teamId, request.startsAt)) {
       throw new DomainError("Dein Team hat um diese Zeit schon eine Spielsuche oder ein Spiel.");
     }

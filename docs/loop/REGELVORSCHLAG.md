@@ -418,6 +418,36 @@ Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Aufräumen); Regel-PR (Nutze
 
 **Status:** offen (Kandidat, kein Beschluss). Zu den übrigen Lehren des Tages ist kein neuer Kandidat nötig: Warten im Vordergrund (Hook, #653) und Ende-Beleg (Browser-Regel in `CLAUDE.md`) sind schon geregelt.
 
+## 36. Typecheck in Prüfberichten nur mit Exit-Code und Ausgabe
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 1).
+
+Vorschlag: Ein Prüfauftrag verlangt für `npm run typecheck` den Befehl, den Exit-Code und die wörtliche Ausgabe (bei Erfolg die letzten Zeilen). Ein Bericht ohne diese Angaben gilt als nicht geprüft.
+
+Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 6); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 37. Gleichzeitige Testläufe nie in derselben Datenbank
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 2).
+
+Vorschlag: Läufe mit Aufräumen (Integration, Browser-Tests, Erstnutzer-Test) teilen sich nie gleichzeitig eine Datenbank; der Task Manager nennt die Datenbank im Auftrag oder legt die Läufe nacheinander.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 38. Port vor dem Serverstart prüfen
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 3).
+
+Vorschlag: Vor jedem Serverstart wird der zugeteilte Port mit `netstat -ano` geprüft (Zustand „LISTENING“ oder „ABHÖREN“); danach zählt nur die Bereit-Zeile aus dem eigenen Serverlog. Bei `EADDRINUSE` wird abgebrochen und gemeldet, nie gegen den fremden Server getestet.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
