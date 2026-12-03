@@ -38,6 +38,7 @@ describe("registerClick begrenzt", () => {
     for (let i = 0; i < KLICKS_JE_FENSTER; i++) await registerClick(i % 2 ? s.id : s.id.toUpperCase(), t0 + i);
     expect(await registerClick(s.id.toUpperCase(), t0 + 100)).toBe("https://example.org/");
     expect((await db.select({ c: sponsors.clicks }).from(sponsors).where(eq(sponsors.id, s.id)))[0].c).toBe(KLICKS_JE_FENSTER);
+    await db.delete(sponsors).where(eq(sponsors.id, s.id)); // cleanup() räumt Sponsoren nicht auf
   });
 });
 
