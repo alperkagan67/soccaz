@@ -496,3 +496,4 @@ Status: offen / in Arbeit / fertig.
 | 490 | **Das Dashboard sagt „Bereit machen“, obwohl der erste Schritt „Dem Spiel beitreten“ ist.** Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 491 | **Willkommen fragt einen Captain, der über den Spiellink kommt, mehrdeutig** („eingeladen“ oder selbst Captain). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 492 | **Kader zeigt „Angriff · Admin“** (Position und Kennzeichen zusammen). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
+| 493 | **L11-Tests messen den ersten gezeichneten Frame nicht** (Hell-Dunkel-Sprung); dafür gibt es bisher nur die Messung gegen den Produktions-Build. Quelle: Prüfung des L11-Test-PR (2026-12-03). | offen (niedrig) |
