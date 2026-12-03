@@ -55,7 +55,7 @@ export function OpenSearches({ searches, mine, myWaitingTeamIds, loggedIn = true
                 <dd>{s.strength} von 5 · {STRENGTH_LABELS[s.strength]}</dd>
               </div>
               <div>
-                <dt className="text-xs text-muted">Kader</dt>
+                <dt className="text-xs text-muted">Spieler</dt>
                 <dd>{s.members} {s.members === 1 ? "Spieler" : "Spieler"} (5 spielen, 1 Ersatz)</dd>
               </div>
               <div>

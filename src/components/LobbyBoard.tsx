@@ -35,7 +35,7 @@ function TeamColumn({ team, players, ready, free, loggedIn, paymentsOn }: { team
         {team.verified && <span className="ml-2 rounded bg-accent-soft px-1 py-0.5 text-xs text-accent-fg">Verifiziert</span>}
         <p className="text-xs text-muted">
           Elo {team.elo}
-          {team.playedMatches === 0 ? " (geschätzt)" : ""} · Stärke {team.strength}/5 · {team.members} im Kader
+          {team.playedMatches === 0 ? " (geschätzt)" : ""} · Stärke {team.strength}/5 · {team.members} Spieler
         </p>
       </div>
       {players.length === 0 ? (
@@ -138,7 +138,7 @@ function SearchCard({ s, loggedIn, mine, myWaitingTeamIds, shareBase }: { s: Boa
             {s.team.verified && <span className="ml-2 rounded bg-accent-soft px-1 py-0.5 text-xs text-accent-fg">Verifiziert</span>}
             <p className="text-xs text-muted">
               Elo {s.team.elo}
-              {s.team.playedMatches === 0 ? " (geschätzt)" : ""} · Stärke {s.team.strength}/5 · {s.team.members} im Kader
+              {s.team.playedMatches === 0 ? " (geschätzt)" : ""} · Stärke {s.team.strength}/5 · {s.team.members} Spieler
             </p>
           </div>
           <ul className="space-y-1 text-sm">
@@ -156,7 +156,7 @@ function SearchCard({ s, loggedIn, mine, myWaitingTeamIds, shareBase }: { s: Boa
             <Link href={`/teams/${s.target.slug}`} className="inline-flex min-h-11 items-center font-semibold hover:text-accent-fg">{s.target.name}</Link>
             <p className="text-xs text-muted">
               Elo {s.target.elo}
-              {s.target.playedMatches === 0 ? " (geschätzt)" : ""} · Stärke {s.target.strength}/5 · {s.target.members} im Kader
+              {s.target.playedMatches === 0 ? " (geschätzt)" : ""} · Stärke {s.target.strength}/5 · {s.target.members} Spieler
             </p>
             {s.note && <p className="whitespace-pre-line text-xs">{s.note}</p>}
             <p className="text-xs text-muted">Nur das herausgeforderte Team kann annehmen.</p>

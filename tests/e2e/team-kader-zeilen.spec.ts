@@ -32,7 +32,7 @@ test("Teamseite: Kader als Zeilen mit Wertung und Stufen-Chip für Angemeldete, 
   // Gast: nur Anzahl, kein Name, keine Wertung, kein Chip in der Kader-Liste
   const anon = await (await browser.newContext()).newPage();
   await anon.goto(`/teams/${slug}`);
-  await expect(anon.getByTestId("roster-guest")).toContainText("4 Spieler im Kader");
+  await expect(anon.getByTestId("roster-guest")).toContainText("4 Spieler");
   await expect(anon.getByTestId("member")).toHaveCount(0);
   await expect(anon.getByTestId("player-row")).toHaveCount(0);
   const html = await anon.content();

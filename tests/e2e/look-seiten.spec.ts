@@ -411,9 +411,9 @@ test("Turnierseite im Look (5b-2a): Kopf mit Status und genau einer Hauptaktion 
   await expect(cap.getByTestId("register-team")).toBeVisible({ timeout: 60_000 });
   const fuellung = await cap.locator("[data-testid='register-team'] button[type='submit']").evaluate((e) => getComputedStyle(e).backgroundImage);
   expect(fuellung, "Fall A: Team anmelden ist die gefüllte Hauptaktion (Verlauf wie lk-btn-haupt)").toContain("gradient"); // jetzt, wo das Team komplett ist
-  // Fall B: nach der Anmeldung ist die Hauptaktion „Kader ansehen“
+  // Fall B: nach der Anmeldung ist die Hauptaktion „Spieler ansehen“
   await clickReady(cap.locator("[data-testid='register-team'] button[type='submit']"));
-  await expect(cap.getByTestId("page-action").getByRole("link")).toHaveText("Kader ansehen", { timeout: 60_000 });
+  await expect(cap.getByTestId("page-action").getByRole("link")).toHaveText("Spieler ansehen", { timeout: 60_000 });
   expect(await cap.locator("[data-testid='turnier-kopf'] .lk-btn-haupt").count(), "Fall B: genau eine Hauptaktion").toBe(1);
   await bild(cap, "turnierseite-captain-angemeldet-5b2b", 390);
   kontrastAuswerten(gemessen, "Turnierseite");

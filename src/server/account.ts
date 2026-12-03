@@ -324,7 +324,7 @@ async function loescheKonto(userId: string) {
     if (mine.some((m) => !gesperrteTeams.has(m.teamId))) throw new DomainError(KONTO_WIEDERHOLEN);
     for (const m of mine.filter((x) => x.role === "admin")) {
       const others = await tx.select({ userId: teamMembers.userId, role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.teamId), sql`${teamMembers.userId} <> ${userId}`));
-      if (others.length > 0 && !others.some((o) => o.role === "admin")) throw new DomainError("Du bist der einzige Admin eines Teams mit Mitgliedern. Bitte mache zuerst jemanden zum Admin.");
+      if (others.length > 0 && !others.some((o) => o.role === "admin")) throw new DomainError("Du bist der einzige Admin eines Teams mit weiteren Spielern. Bitte mache zuerst jemanden zum Admin.");
       if (others.length === 0) await tx.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, m.teamId));
     }
 

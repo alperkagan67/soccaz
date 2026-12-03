@@ -120,7 +120,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     // Schritt 4: Kurzzeile statt Zusammenfassung, das Geburtsdatum steht nicht im Klartext
     await schritt(page, 4);
     await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Essen");
-    await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Angriff");
+    await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Sturm"); // Anzeigewort (eine Quelle: src/lib/position-anzeige.ts), gespeichert bleibt Angriff
     await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Geburtsdatum eingegeben");
     await expect(page.getByTestId("onboarding-kurz")).not.toContainText("1995");
     expect(await axeViolations(page), "Schritt 4").toEqual([]);

@@ -69,7 +69,7 @@ export function TeamKopf({
       >
         <div className="lk-reihe">
           <span className="lk-pille" data-testid="team-rolle">{ROLLE_TEXT[rolle]}</span>
-          <span className="lk-pille">{anzahl} {anzahl === 1 ? "Spieler" : "Spieler"} im Kader</span>
+          <span className="lk-pille">{anzahl} Spieler</span>
           {team.isVerified ? <LookStatus ton="info" label="Verifiziert" /> : null}
         </div>
         {team.bio ? <p className="lk-text whitespace-pre-line" data-testid="bio">{team.bio}</p> : null}

@@ -3,7 +3,7 @@ import type { KontoFolgen, TeamFolge } from "@/server/konto-folgen";
 
 // T7 B: was beim Löschen passiert und was noch im Weg steht, VOR dem Tippen. Reine Darstellung; maßgeblich bleibt die Prüfung beim Löschen selbst.
 const FOLGE: Record<TeamFolge, string> = {
-  aufgeloest: "wird aufgelöst, weil du das einzige Mitglied bist",
+  aufgeloest: "wird aufgelöst, weil du der einzige Spieler bist",
   verlassen: "du verlässt das Team, es bleibt bestehen",
   "erst-uebergeben": "mache zuerst jemanden zum Admin",
 };

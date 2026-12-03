@@ -112,7 +112,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
       : rolle === "member"
         ? !nurTurnier && naechstes
           ? { label: "Nächstes Spiel ansehen", href: `/spiele/${naechstes.id}` }
-          : { label: "Kader ansehen", href: "#kader" } // immer EINE ruhige Aktion, nie ein leerer Bereich
+          : { label: "Spieler ansehen", href: "#kader" } // immer EINE ruhige Aktion, nie ein leerer Bereich
         : rolle === "guest" && !nurTurnier
           ? { label: "Anmelden, um dieses Team herauszufordern", href: `/anmelden?next=${encodeURIComponent(`/app/suche/neu?gegner=${team.slug}`)}` }
           : rolle === "guest"
@@ -238,7 +238,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           items={[
             { label: "Siegquote", value: profile.winRate === null ? "–" : `${profile.winRate} %` },
             { label: "Tore pro Spiel", value: profile.goalsPerGame ?? "–" },
-            { label: "Mitglieder", value: roster.count },
+            { label: "Spieler", value: roster.count },
           ]}
         />
         )
@@ -246,7 +246,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
       <section aria-label="Kennzahlen" className="grid grid-cols-3 gap-3">
         <StatTile label="Siegquote" value={profile.winRate === null ? "–" : `${profile.winRate} %`} />
         <StatTile label="Tore pro Spiel" value={profile.goalsPerGame ?? "–"} />
-        <StatTile label="Mitglieder" value={roster.count} />
+        <StatTile label="Spieler" value={roster.count} />
       </section>
       )}
       <Sparkline values={profile.eloHistory} label="Elo-Verlauf" />
@@ -300,10 +300,10 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
       )}
 
       <section className="space-y-2" id={imLook ? "kader" : undefined}>
-        <h2 className="text-lg font-semibold">Kader ({roster.count})</h2>
+        <h2 className="text-lg font-semibold">Spieler ({roster.count})</h2>
         {user === null && (
           <p className={imLook ? "lk-karte lk-text" : "card text-sm text-muted"} data-testid="roster-guest">
-            {roster.count} Spieler im Kader. Die Namen sehen angemeldete Nutzer.{" "}
+            {roster.count} Spieler. Die Namen sehen angemeldete Nutzer.{" "}
             <Link href={`/anmelden?next=${encodeURIComponent(`/teams/${team.slug}`)}`} className="text-accent-fg underline">Anmelden</Link>
           </p>
         )}
@@ -334,7 +334,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
         )}
         {imLook && members.length === 0 && roster.offeneMitglieder.length === 0 && user !== null && (
           <>
-            <LookMeldung art="empty" titel="Noch keine Spieler im Kader" grund="Lade Mitspieler per Link ein, dann erscheinen sie hier." testId="leer-kader" />
+            <LookMeldung art="empty" titel="Noch keine Spieler" grund="Lade Mitspieler per Link ein, dann erscheinen sie hier." testId="leer-kader" />
             {admin ? <a href="#einladen" className="lk-textlink lk-textlink-still">Mitspieler einladen</a> : null}
           </>
         )}
