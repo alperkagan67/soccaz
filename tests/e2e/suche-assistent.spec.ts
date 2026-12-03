@@ -68,6 +68,11 @@ test("flexibel: Zeitfenster, Zusammenfassung mit Ändern, danach die offene Lobb
   await weiter(page);
   await clickReady(page.getByTestId("assistent-abschluss"));
   await expect(page).toHaveURL(/\/lobby\/offen\/[0-9a-f-]{36}$/, { timeout: 40_000 });
+  // Backlog 422 Schritt 2 (Erstnutzer B6): „Lobby schließen“ führt bei AN zur Übersicht mit Hinweis, nicht in den Assistenten
+  page.on("dialog", (d) => void d.accept());
+  await clickReady(page.getByRole("button", { name: "Lobby schließen" }));
+  await expect(page).toHaveURL(/\/app\?lobby=geschlossen$/, { timeout: 40_000 });
+  await expect(page.getByTestId("lobby-geschlossen")).toBeVisible();
 });
 
 test("ohne Eingabe bleibt der Schritt stehen und nennt den Fehler am Feld", async ({ browser }) => {

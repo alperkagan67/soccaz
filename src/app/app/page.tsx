@@ -31,10 +31,13 @@ export const metadata: Metadata = { title: "Meine Spiele" };
 
 // 013 M3 PR 4: „Meine Spiele“ (/app). Reihenfolge: Dein Stand mit der EINEN Hauptaktion im Seitenkopf, Fehlerzustand (eigene fehlgeschlagene Abbuchung), aktuelle Spiele, Herausforderungen,
 // Meine Spiele nach Spielart gruppiert (Zeile mit Zustandswort), Meine Teams. Kein Kontostand (AC-14). Alle Test-IDs bleiben (AC-5).
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<"/app">) {
   const user = await requireUser("/app");
+  // Nach „Lobby schließen“ (Schalter Spiel suchen AN) landet man hier: ein kurzer Hinweis, nur dieser eine feste Wert (kein frei gewählter Text)
+  const sp = await searchParams;
+  const hinweis = sp.lobby === "geschlossen" ? <p role="status" className="card text-sm" data-testid="lobby-geschlossen">Lobby geschlossen. Euer Team sucht keinen Gegner mehr.</p> : null;
   // Neuer Look (Schalter look_start_enabled, Standard AUS, derselbe wie auf der Startseite): ohne ihn bleibt alles darunter wie bisher
-  if (await lookAn()) return <LookSeite>{gesperrtFuerNutzer(user) ? <TurnierDashboardLook user={user} /> : <MeineSpieleLook user={user} />}</LookSeite>;
+  if (await lookAn()) return <LookSeite>{hinweis}{gesperrtFuerNutzer(user) ? <TurnierDashboardLook user={user} /> : <MeineSpieleLook user={user} />}</LookSeite>;
   if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
   const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
   const einstieg = sucheEinstieg(await sucheAssistentAn(), true);
@@ -46,6 +49,7 @@ export default async function DashboardPage() {
 
   return (
     <PageShell width="narrow">
+      {hinweis}
       <PageHeader
         title={`Hey ${firstName}`}
         meta={profilMeta(user.position, user.city)}

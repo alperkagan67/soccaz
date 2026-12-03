@@ -61,6 +61,9 @@ describe("Backlog 422 Schritt 2: wohin /matchmaking führt (Schalter AN)", () =>
   });
   it("die eigene offene Lobby bleibt erreichbar und abbrechbar: Meine Spiele verlinkt auf lobby/offen, dort steht Lobby schließen (Erstnutzer B6)", () => {
     expect(readFileSync("src/app/app/page.tsx", "utf8")).toContain("/lobby/offen/");
-    expect(readFileSync("src/app/lobby/offen/[entryId]/page.tsx", "utf8")).toContain("Lobby schließen");
+    const offen = readFileSync("src/app/lobby/offen/[entryId]/page.tsx", "utf8");
+    expect(offen).toContain("Lobby schließen");
+    expect(offen).toContain('thenGo={assistentAn ? "/app?lobby=geschlossen" : "/matchmaking"}'); // AUS unverändert, AN: Übersicht statt Assistent
+    expect(readFileSync("src/app/app/page.tsx", "utf8")).toContain('sp.lobby === "geschlossen"');
   });
 });
