@@ -54,14 +54,15 @@ test("Look-Hinweis: Nicht-Look-Seite räumt Attribut und Speicher ab, Look-Seite
   await page.goto("/offline"); // kein Look-Bereich (statischer Rückfall, bewusst hell; /hallen trägt die Hülle seit dem Look für Hallen)
   await page.waitForLoadState("load");
   await expect(page.locator("html"), "Attribut nach dem Laden abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
-  expect(await page.evaluate(() => sessionStorage.getItem("socaz-look")), "Hinweis im Speicher gelöscht").toBeNull();
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { message: "Hinweis im Speicher gelöscht", timeout: 15_000 }).toBeNull(); // Abbau und Löschen laufen im Effekt von HinweisAbbau, nicht atomar mit dem Attribut
   const hell = await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(hell, "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
   // Look-Seite: Marker übernimmt, Hinweis am html weg, Speicher-Bit wird von der Look-Seite wieder gesetzt
   await page.goto("/");
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("html")).not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
-  expect(await page.evaluate(() => sessionStorage.getItem("socaz-look"))).toBe("1");
+  // Das Bit setzt der Effekt von LookSeite erst nach der Hydration; [data-look] steht schon im SSR. Darum warten statt sofort lesen (Rennen, main-CI rot).
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { message: "Speicher-Bit von der Look-Seite gesetzt", timeout: 15_000 }).toBe("1");
   expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(DUNKEL_BG);
 });
 
