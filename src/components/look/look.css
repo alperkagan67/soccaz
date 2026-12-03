@@ -782,3 +782,13 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-liste] dl.card { padding: 1rem; }
 .look [data-liste] dt { font-size: 0.875rem; }
 .look [data-liste] .btn.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Look-Politur 1 (Backlog 427, look-restpunkte): Fußzeile kompakt als Zeile statt Liste, Untertitel-Abstand im Kopf, Abstand Haken und Beschriftung, Team gründen ohne Leerraum */
+.look .lk-fuss-kompakt .lk-liste { display: flex; flex-wrap: wrap; columns: auto; column-gap: 1.5rem; }
+.look .lk-fuss-kompakt li { break-inside: auto; }
+.look .lk-kopf .lk-text { margin-top: 0.5rem; }
+.look [data-einstellungen] .lk-kopf, .look [data-halle] .lk-kopf { margin-bottom: 0.25rem; }
+.look [data-einstellungen] label:has(input[type="checkbox"]), .look [data-einstellungen] label:has(input[type="radio"]), .look [data-halle] label:has(input[type="checkbox"]), .look [data-lobbyseite] label:has(input[type="checkbox"]), .look [data-teamgruenden] label:has(input[type="checkbox"]) { gap: 1rem; }
+.look [data-einstellungen] input[type="checkbox"], .look [data-einstellungen] input[type="radio"], .look [data-halle] input[type="checkbox"] { width: 1.375rem; height: 1.375rem; flex: none; }
+.look [data-teamgruenden] .lk-kopf { margin-bottom: 0.5rem; }
+.look [data-teamgruenden] { gap: 0.75rem; }
