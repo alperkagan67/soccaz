@@ -16,9 +16,9 @@ describe("Live-Stream-Karte", () => {
     const m = await zeige(null);
     const kopf = m.slice(m.indexOf("<summary"), m.indexOf("</summary>"));
     expect(kopf).toContain("Live-Stream eintragen");
-    expect(kopf).toContain("Noch kein Stream.");
+    expect(kopf).toContain("Noch kein Live-Stream.");
   }, 60_000);
   it("mit Stream: kein Leerhinweis", async () => {
-    expect(await zeige("https://twitch.tv/mein_kanal")).not.toContain("Noch kein Stream");
+    expect(await zeige("https://twitch.tv/mein_kanal")).not.toContain("Noch kein Live-Stream");
   }, 60_000);
 });

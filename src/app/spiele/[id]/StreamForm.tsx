@@ -9,7 +9,7 @@ export function StreamForm({ matchId, current }: { matchId: string; current: str
       <summary className="flex min-h-11 cursor-pointer flex-col justify-center font-semibold">
         <span>Live-Stream eintragen</span>
         {/* Backlog 431: die zugeklappte Karte sagt, warum auf der Seite noch kein Stream läuft */}
-        {!current && <span className="text-sm font-normal text-muted" data-testid="stream-leer">Noch kein Stream. Mit einem Link zu Twitch, YouTube oder Kick läuft er auf dieser Seite.</span>}
+        {!current && <span className="text-sm font-normal text-muted" data-testid="stream-leer">Noch kein Live-Stream. Mit einem Link zu Twitch, YouTube oder Kick läuft er auf dieser Seite.</span>}
       </summary>
       <ActionForm action={setStreamAction.bind(null, matchId)} submit="Speichern" className="mt-2 space-y-2" keepOnSuccess successText="Gespeichert. Leer lassen entfernt den Stream.">
         <label className="label" htmlFor="stream-url">Link zu Twitch, YouTube oder Kick</label>
