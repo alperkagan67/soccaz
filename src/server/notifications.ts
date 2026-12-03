@@ -18,6 +18,7 @@ import { emailsFor, isOptionalType, type NotificationType } from "@/lib/notifica
 import { safeInternalPath } from "@/lib/safe-path";
 import { sendEmail } from "./providers/email";
 import { sendPush } from "./providers/push";
+import { erlaubtePushAdresse } from "@/lib/push-adresse";
 
 type Exec = Pick<typeof db, "insert" | "select">;
 
@@ -186,6 +187,7 @@ export async function deliverPending(limit = 200): Promise<number> {
 }
 
 export async function savePushSubscription(userId: string, sub: { endpoint: string; p256dh: string; auth: string; userAgent?: string | null }) {
+  if (!erlaubtePushAdresse(sub.endpoint)) throw new Error("Push-Adresse nicht erlaubt."); // die Aktion prüft zuerst und meldet es freundlich; hier die zweite Wand
   await db
     .insert(pushSubscriptions)
     .values({ userId, ...sub })

@@ -26,6 +26,7 @@ import { createInvite, createTeam, DomainError, joinWithInvite } from "./teams";
 import { zuVieleEinladungsVersuche } from "./einladung-limit";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { safeInternalPath } from "@/lib/safe-path";
+import { erlaubtePushAdresse } from "@/lib/push-adresse";
 import { assertBereichOffen, assertSpielOffen, bereichGesperrt } from "./turnier-only";
 import { KOMMT_BALD_TEXT } from "@/lib/turnier-only";
 
@@ -306,7 +307,7 @@ export async function savePrefsAction(_prev: ActionState, formData: FormData): P
 
 export async function savePushSubscriptionAction(sub: { endpoint: string; p256dh: string; auth: string }, userAgent: string | null) {
   const user = await requireUser("/app/einstellungen");
-  if (!sub.endpoint.startsWith("https://")) return { error: "Ungültiges Push-Abo." };
+  if (!erlaubtePushAdresse(sub.endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };
   await savePushSubscription(user.id, { ...sub, userAgent });
   revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
