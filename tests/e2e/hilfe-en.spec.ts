@@ -7,8 +7,8 @@ test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
 
-test("Hilfe auf Englisch: Titel, Frage, Link; Deutsch bleibt Standard", async ({ browser }) => {
-  const en = await (await browser.newContext({ storageState: { cookies: [{ name: "socaz_locale", value: "en", domain: "127.0.0.1", path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [] } })).newPage();
+test("Hilfe auf Englisch: Titel, Frage, Link; Deutsch bleibt Standard", async ({ browser, baseURL }) => {
+  const en = await (await browser.newContext({ storageState: { cookies: [{ name: "socaz_locale", value: "en", domain: new URL(baseURL ?? "http://127.0.0.1:3100").hostname, path: "/", expires: -1, httpOnly: false, secure: false, sameSite: "Lax" }], origins: [] } })).newPage();
   await en.goto("/hilfe");
   await expect(en.getByRole("heading", { name: "Help and questions", level: 1 })).toBeVisible({ timeout: 60_000 });
   await expect(en.getByText("What is Socaz?")).toBeVisible();

@@ -62,10 +62,13 @@ describe("Hilfe-Texte: Sicherheit und Vollständigkeit", () => {
       }
     });
     it(`${name}: im Modus Zahlungen AUS steht kein Geld im Text (Abschnitt Geld und Zahlung fehlt, die Varianten sind frei von Zahlungswörtern)`, () => {
-      const aus = h.gruppen.filter((g) => g.nur !== "an").flatMap((g) => g.fragen).flatMap((f) => (f.absaetze ?? []).flatMap((a) => (typeof a.text === "string" ? [a.text] : [a.text.aus])));
-      const ohneHinweis = aus.map((t) => t.replace("{hinweis}", "")).join(" ");
+      // Fragen, Gruppentitel und Absätze aller im Modus AUS sichtbaren Gruppen. Ausgenommen ist nur die Gruppe „gebuehrAus“ (Titel und Frage): Sie IST die Antwort auf die Gebührenfrage
+      // („Teilnahme und Gebühr“ / „Participation and fees“, „Was kostet die Teilnahme?“) und sagt, dass alles kostenlos ist; ihre Absätze werden trotzdem geprüft.
+      const sichtbar = h.gruppen.filter((g) => g.nur !== "an");
+      const texte = sichtbar.flatMap((g) => [...(g.id === "gebuehrAus" ? [] : [g.titel]), ...g.fragen.flatMap((f) => [...(g.id === "gebuehrAus" ? [] : [f.q]), ...(f.absaetze ?? []).flatMap((x) => (typeof x.text === "string" ? [x.text] : [x.text.aus])), ...(f.liste ?? [])])]);
+      const ohneHinweis = texte.map((t) => t.replace("{hinweis}", "")).join(" ");
       if (name === "de") expect(zahlungsWorte(ohneHinweis)).toEqual([]);
-      else expect(ohneHinweis).not.toMatch(/\b(pay|paid|payment|charged|price|refund|refunded|card|€|euro)\b/i);
+      else expect(ohneHinweis).not.toMatch(/(pay|paid|payment|charged|price|prices|refund|refunded|card|fee|fees|cost|costs|€|euro)/i);
     });
   }
 
