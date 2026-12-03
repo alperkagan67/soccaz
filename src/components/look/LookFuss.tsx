@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { LanguageSwitch } from "@/components/LanguageSwitch";
 import { gesperrtFuerNutzer, pfadGesperrt } from "@/lib/turnier-only";
 import { getT } from "@/server/locale";
 import { getCurrentUser } from "@/server/session";
@@ -7,10 +6,10 @@ import { isVenueManager } from "@/server/venue-access-rules";
 
 /**
  * Fußzeile der Look-Seiten: dieselben Links und Regeln wie `Footer` (Turnier-Betrieb ohne gesperrte Bereiche, „Für Hallenbetreiber“ je nach Hallenzugang), aber in Gruppen:
- * Entdecken, Hilfe, Rechtliches, Sprache. Solange sie auf einer Look-Seite steht, blendet look.css die bisherige Fußzeile aus (nur dann); die Links bleiben also genau einmal da.
+ * Entdecken, Hilfe, Rechtliches (der Sprachumschalter steht nur auf /hilfe, dort sind beide Sprachen vollständig). Solange sie auf einer Look-Seite steht, blendet look.css die bisherige Fußzeile aus (nur dann); die Links bleiben also genau einmal da.
  */
 export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) {
-  const { locale, t } = await getT();
+  const { t } = await getT();
   const user = await getCurrentUser();
   const nurTurnier = gesperrtFuerNutzer(user);
   const show = (href: string) => !nurTurnier || !pfadGesperrt(href);
@@ -68,12 +67,6 @@ export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) 
             </nav>
           );
         })}
-        <div className="lk-fuss-gruppe">
-          <p className="lk-fuss-titel" aria-hidden>Sprache</p>
-          <div className="lk-fuss-sprache">
-            <LanguageSwitch current={locale} label={t("footer.language")} />
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -56,10 +56,11 @@ describe("Weitere Wortentscheide der Oberfläche", () => {
   });
 
   it("Hilfe: „Hallenwahl“ statt „Hallen-Veto“, die Teams streichen Hallen (kein „bannt“, kein Counter-Strike)", () => {
-    const quelle = lesen("src/app/hilfe/page.tsx");
+    const quelle = lesen("src/lib/hilfe-texte.ts"); // Deutsch und Englisch
     expect(quelle).toContain("3. Hallenwahl:");
     expect(quelle).toContain("streicht jedes Team eine Halle");
-    expect(quelle).not.toMatch(/Hallen-Veto|bannt|Counter-Strike|FACEIT/);
+    expect(quelle).toContain("venue selection"); // englisch (Entscheid t2q: nicht „venue vote“)
+    expect(quelle).not.toMatch(/Hallen-Veto|bannt|Counter-Strike|FACEIT|venue vote/);
   });
 
   it("Hallenwahl: „Halle streichen“ statt „Bannen“ und „Hallenwahl“ statt „Hallen-Veto“ im sichtbaren Text (Lobby, Wörterbuch, Meldungen)", () => {

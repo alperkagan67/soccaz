@@ -86,7 +86,7 @@ describe("Spielseiten nicht öffentlicher Spiele und Hilfe (t2q Option A)", () =
     expect(src("src/app/sitemap.ts")).not.toMatch(/from\(matches\)|spiele\/\$\{/);
   });
   it("Hilfe: Satz zu privaten Turnieren und teilbaren Spiel-Links, ohne Zahlungswort", async () => {
-    const h = src("src/app/hilfe/page.tsx");
+    const h = src("src/lib/hilfe-texte.ts"); // die Texte der Hilfe stehen seit Hilfe de+en in dieser Datei (Deutsch und Englisch)
     const satz = "Ein privates Turnier erreichst du nur über den Einladungslink des Veranstalters; ohne gültigen Link siehst du nichts davon. Die Links zu einzelnen Spielen kannst du weitergeben.";
     expect(h).toContain(satz);
     const { zahlungsWorte } = await import("@/lib/zahlungen-aus");
