@@ -14,7 +14,7 @@ const AUSNAHMEN = new Map<string, string>([
   ["server/payments/cover-notify.ts#notifyCoverTaken#targetId", "nur intern aus takeOverAndNotify (cover-flow.ts), das die Kennung vorher mit kennung() normalisiert"],
   ["server/tournament-card.ts#tournamentTeamCardsReady#teamId", "nur intern; Aufrufer geben teamId aus Datenbankzeilen (entry.teamId, released[0].teamId, e.teamId)"],
   ["server/profiles.ts#getTeamProfile#vsTeamId", "Aufrufer (teams/[slug]/page.tsx) gibt die ID eines eigenen Teams aus der Datenbank, keine Eingabe"],
-  ["server/stats.ts#castMvpVote#candidateId", "stats.ts liegt im Rechte-Buendel (fix/rechte-447-450), dort nicht anfassen; als Folgeauftrag an den Task Manager gemeldet"],
+  ["server/stats.ts#castMvpVote#candidateId", "die Wahl wird nur angenommen, wenn die Kennung zeichengenau einer Teilnehmerzeile aus der Datenbank entspricht; eine andere Schreibweise wird abgelehnt (fail-closed)"],
 ]);
 
 function dateien(dir: string): string[] {
