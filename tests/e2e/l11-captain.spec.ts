@@ -62,7 +62,7 @@ for (const f of L11_FENSTER) {
     const e3 = aktionsZaehler("E3", 5);
     await e3.tu("Konto löschen öffnen", () => clickReady(page.getByRole("main").getByRole("link", { name: /^Konto löschen/ })));
     await expect(page.getByTestId("folgen-hindernisse").or(page.getByTestId("folgen-teams")).first()).toBeVisible({ timeout: 30_000 });
-    await pruefeSeite(page, `Konto löschen ${f.name}`);
+    await pruefeSeite(page, `Konto löschen ${f.name}`, { ohneHauptaktion: "Löschen ist eine rote Gefahrenfläche, keine Akzentfläche" });
     const endgueltig = page.getByRole("button", { name: "Konto endgültig löschen" });
     await waitHydrated(endgueltig);
     await e3.tu("LÖSCHEN tippen", () => page.getByLabel(/Tippe LÖSCHEN/).fill("LÖSCHEN"));
