@@ -54,7 +54,7 @@ Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als
 
 ## Begrenzung beim Prüfen von Einladungslinks (Backlog 420)
 
-- Je Konto höchstens 20 Versuche in 10 Minuten (Link einfügen, Team beitreten, Gegner-Einladung annehmen; ein gemeinsamer Zähler, `src/server/einladung-limit.ts`). Keine Begrenzung je Adresse (es wird keine IP gespeichert); Seitenaufrufe von Gästen sind nicht begrenzt (dafür wäre der Proxy der Ort).
+- Je Konto höchstens 20 Versuche in 10 Minuten (Link einfügen, Team beitreten, Beitritt mit gemerkter Absicht, Gegner-Einladung annehmen; ein gemeinsamer Zähler, `src/server/einladung-limit.ts`). „Anmelden und beitreten“ merkt nur die Absicht und schlägt nichts nach; erst der Beitritt danach zählt. Keine Begrenzung je Adresse (es wird keine IP gespeichert); Seitenaufrufe von Gästen sind nicht begrenzt (dafür wäre der Proxy der Ort).
 - Der Zähler liegt im Speicher je Prozess: ein Neustart setzt ihn zurück, mehrere Instanzen zählen getrennt.
 
 ## Monatsjob

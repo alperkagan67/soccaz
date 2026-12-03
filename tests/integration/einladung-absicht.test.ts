@@ -284,7 +284,7 @@ describe("Begrenzung je Konto (Backlog 420)", () => {
   };
   const MELDUNG = "Zu viele Versuche. Bitte warte einen Moment.";
 
-  it("nach 20 Versuchen dieselbe Meldung für gültige und ungültige Links, ohne Cookie und ohne Beitritt; gemeinsamer Zähler für alle drei Aktionen; ein anderes Konto ist nicht betroffen", async () => {
+  it("nach 20 Versuchen dieselbe Meldung für gültige und ungültige Links, ohne Cookie und ohne Beitritt; gemeinsamer Zähler für alle Aktionen; ein anderes Konto ist nicht betroffen", async () => {
     const { team, token } = await einladung();
     const viel = await makeUser("ealimit");
     sitzung.user = viel;
@@ -296,6 +296,13 @@ describe("Begrenzung je Konto (Backlog 420)", () => {
     expect(await joinTeamAction("x".repeat(22))).toEqual({ error: MELDUNG });
     expect(await mitglied(team.id, viel.id)).toBe(false);
     expect(await acceptPrivateInviteAction("x".repeat(22), {}, new FormData())).toEqual({ error: MELDUNG });
+
+    // Beitritt mit Absicht: das Cookie lässt sich ohne Nachschlagen holen (Anmelden und beitreten), deshalb zählt auch dieser Weg; gültig und ungültig: dieselbe Meldung
+    for (const t of [token, "x".repeat(22)]) {
+      absichtSetzen(t);
+      expect(await beitretenMitAbsichtAction(t)).toEqual({ error: MELDUNG });
+    }
+    expect(await mitglied(team.id, viel.id)).toBe(false);
 
     sitzung.user = await makeUser("ealimit2");
     expect(await einladungslinkEinfuegenAction(null, form(`/einladung/${token}`))).toMatchObject({ ok: true });

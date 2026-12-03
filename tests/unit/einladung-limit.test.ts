@@ -13,7 +13,7 @@ describe("Begrenzung für Einladungslinks", () => {
     expect(zuVieleEinladungsVersuche("konto-a", t0 + EINLADUNG_FENSTER_MS + 100)).toBe(false);
   });
 
-  it("alle drei Aktionen prüfen den Zähler vor dem Token; er nutzt nur die Kennung des Kontos", () => {
+  it("alle Aktionen prüfen den Zähler vor dem Token; er nutzt nur die Kennung des Kontos", () => {
     const stellen = [
       ["src/server/einladung-absicht-actions.ts", "zuVieleEinladungsVersuche(user.id)", "getInvitePreview(token)"],
       ["src/server/actions.ts", "zuVieleEinladungsVersuche(user.id)", "joinWithInvite(user.id, token)"],

@@ -52,6 +52,8 @@ export async function beitretenMitAbsichtAction(token: string): Promise<Beitritt
   const gueltig = TOKEN_MUSTER.test(token) && absichtGueltig(wert, token, Date.now(), absichtSchluessel());
   if (wert) await absichtVerbrauchen(); // einmalig: auch bei Fehlschlag und bei fremdem Token verbraucht (kein Replay)
   if (!gueltig) return { error: text("team.einladung.keineAbsicht") };
+  // Backlog 420: das Cookie belegt keine geprüfte Einladung (anmeldenMitEinladungAction setzt es für jeden formgerechten Token ohne Nachschlagen), deshalb zählt auch dieser Weg
+  if (zuVieleEinladungsVersuche(user.id)) return { error: text("team.einladung.zuViele") };
   const vorschau = await getInvitePreview(token);
   if (vorschau.status !== "valid") return { error: text("team.einladung.ungueltig") }; // ungültig, abgelaufen, aufgelöst: identisch
   try {
