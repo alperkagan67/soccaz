@@ -9,7 +9,6 @@ vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ 
 vi.mock("@/server/locale", () => ({ getT: async () => ({ locale: "de", t: (k: string) => k }) }));
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => stand.user }));
 vi.mock("@/server/venue-access-rules", () => ({ isVenueManager: async () => stand.halle }));
-vi.mock("@/components/LanguageSwitch", () => ({ LanguageSwitch: () => null }));
 
 const { Footer } = await import("@/components/Footer");
 const html = async () => renderToStaticMarkup((await Footer()) as ReactElement);

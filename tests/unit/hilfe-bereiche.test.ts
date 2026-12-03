@@ -4,20 +4,20 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Q } from "@/app/hilfe/Q";
 import { frageSichtbar } from "@/lib/hilfe-sichtbar";
+import { HILFE_DE } from "@/lib/hilfe-texte";
 import { pfadGesperrt } from "@/lib/turnier-only";
 import { zahlungsWorte } from "@/lib/zahlungen-aus";
 
 // Anwaltspaket 4c, Hilfe (docs/recht/entwuerfe-4c.md Abschnitte 4 und 5; kein Rechtstext): Turniere nur K.-o., Profil-Satz,
 // gesperrte Bereiche werden in der Betriebsart TURNIER_ONLY nicht beschrieben.
-const quelle = readFileSync("src/app/hilfe/page.tsx", "utf8");
-const fragen = [...quelle.matchAll(/<Q q="([^"]+)" bereich="([^"]+)">/g)].map((m) => ({ q: m[1], bereich: m[2] }));
+// Die Fragen stehen seit Hilfe de+en als Daten in src/lib/hilfe-texte.ts (Deutsch; die Parität zum Englischen prüft hilfe-texte.test.ts); der Quelltext dort dient den Wortlaut-Pins.
+const quelle = readFileSync("src/lib/hilfe-texte.ts", "utf8");
+const fragen = HILFE_DE.gruppen.flatMap((g) => g.fragen).map((f) => ({ id: f.id, q: f.q, bereich: f.bereich as string }));
 
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Hilfe: jede Frage gehört zu einem Bereich", () => {
   it("jede <Q …> hat ein bereich-Merkmal (offen oder Pfad)", () => {
-    const alle = quelle.match(/<Q\s/g) ?? [];
-    expect(fragen.length).toBe(alle.length);
     expect(fragen.length).toBeGreaterThan(15);
     for (const f of fragen) expect(f.bereich, f.q).toMatch(/^(offen|\/[a-z0-9/-]*)$/);
   });
@@ -73,13 +73,14 @@ describe("Frage-Baustein (Rendertest)", () => {
 });
 
 describe("Hilfe-Texte", () => {
-  const turniere = /<Q q="Wie laufen Turniere\?" bereich="\/turniere">([\s\S]*?)<\/Q>/.exec(quelle)?.[1] ?? "";
+  const frageTurniere = HILFE_DE.gruppen.flatMap((g) => g.fragen).find((f) => f.id === "turniere");
+  const turniere = (frageTurniere?.absaetze ?? []).flatMap((a) => (typeof a.text === "string" ? [a.text] : [a.text.an, a.text.aus])).join(" ");
   it("Turniere: nur K.-o., kein Liga-, Gruppenmodus und kein Startgeld", () => {
     expect(turniere).toContain("K.-o.-System");
     expect(turniere).toContain("Wer ein Spiel verliert, scheidet aus");
     for (const verboten of [/Gruppenmodus/, /Liga-/, /Startgeld/, /Gruppen/]) expect(turniere).not.toMatch(verboten);
     expect(quelle).not.toMatch(/mit Startgeld/);
-    expect(zahlungsWorte(turniere.split("ZAHLUNGEN_AUS_HINWEIS").join(" ")), "kein Zahlungswort (Modus Zahlungen AUS); der Hinweissatz selbst ist erlaubt").toEqual([]);
+    expect(zahlungsWorte(turniere.split("{hinweis}").join(" ")), "kein Zahlungswort (Modus Zahlungen AUS); der Hinweissatz selbst ist erlaubt").toEqual([]);
   });
   it("Profil: privat = nur der Name; Geburtsdatum und E-Mail sehen andere nicht (Entwurf 4c Abschnitt 4)", () => {
     expect(quelle).toContain("dann sehen andere Spieler nur deinen Namen");
@@ -88,7 +89,7 @@ describe("Hilfe-Texte", () => {
   });
   it("Profil für Gäste: nur auf ausdrückliche Erlaubnis, der Umfang kommt aus der einen Quelle GAST_SICHT_TEXT, Gäste sehen auf dem Profil weder kommende Spiele noch Ergebnisse (öffentliche Spiele bleiben auf /spiele sichtbar)", () => {
     expect(quelle).toContain("sehen dein Profil nur, wenn du es dafür ausdrücklich erlaubst");
-    expect(quelle).toContain("{GAST_SICHT_TEXT}");
+    expect(quelle).toContain("{gast}"); // Platzhalter; HILFE_DE.gastSicht ist GAST_SICHT_TEXT (hilfe-texte.test.ts)
     expect(quelle).toContain("Auf deinem Profil sehen Gäste keine kommenden Spiele und keine Ergebnisse");
   });
 });

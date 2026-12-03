@@ -31,8 +31,8 @@ test.afterEach(async ({ browser }) => {
  */
 async function zuKlein(page: Page): Promise<string[]> {
   await expect(page.locator(".lk-fuss").first()).toBeVisible({ timeout: 30_000 });
-  await expect(page.locator(".lk-fuss-sprache button").last()).toBeVisible({ timeout: 30_000 });
-  const { gemessen, klein } = await page.locator("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-karte-link, .lk-fuss-link, .lk-fuss-sprache button").evaluateAll((els) => {
+  await expect(page.locator(".lk-fuss-link").last()).toBeVisible({ timeout: 30_000 });
+  const { gemessen, klein } = await page.locator("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-karte-link, .lk-fuss-link").evaluateAll((els) => {
     const gezeichnet = els.filter((e) => e.getClientRects().length > 0);
     return {
       gemessen: gezeichnet.length,
@@ -94,15 +94,15 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
     // Fußzeile in Gruppen: die bisherige ist ausgeblendet (die Links stehen genau einmal da), vier Gruppen mit Überschrift
     await expect(page.locator("body > footer")).toBeHidden();
     await expect(page.getByTestId("look-fuss")).toBeVisible();
-    await expect(page.locator(".lk-fuss-gruppe")).toHaveCount(4);
+    await expect(page.locator(".lk-fuss-gruppe")).toHaveCount(3); // Entdecken, Hilfe, Rechtliches (Sprache nur auf /hilfe)
     await expect(page.getByRole("link", { name: "Impressum" })).toHaveCount(1);
     // Tippflächen mindestens 44 px
     expect(await zuKlein(page), "Knöpfe, Textlinks und Fußzeilenlinks unter 44 x 44 px (Gast)").toEqual([]);
     // Handy: die letzte Zeile der Fußzeile liegt nach dem Scrollen ganz unten NICHT hinter der festen unteren Navigation
     if (breite < 640) {
       await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
-      // der letzte Eintrag der Seite ist die Sprachwahl, davor der letzte Link: beide müssen frei erreichbar sein
-      for (const ziel of [".lk-fuss-sprache button", ".lk-fuss-link"]) {
+      // der letzte Eintrag der Seite ist der letzte Link der Fußzeile: er muss frei erreichbar sein
+      for (const ziel of [".lk-fuss-link"]) {
         const verdeckt = await page.locator(ziel).last().evaluate((el) => {
           const r = el.getBoundingClientRect();
           const oben = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
