@@ -7,6 +7,7 @@ import { commentReports, comments, userWarnings, type CommentTarget } from "@/db
 import { playerStats } from "@/db/schema-community";
 import { audit } from "./audit";
 import { notifyUsers } from "./notifications";
+import { isPlatformAdmin } from "@/lib/roles";
 import { DomainError } from "./teams";
 
 export const COMMENT_MAX = 500;
@@ -32,7 +33,7 @@ async function targetExists(type: CommentTarget, id: string, authorId: string): 
   if (!u || u.bannedAt || !u.onboardedAt) return false;
   if (u.profilePublic) return true;
   const [a] = await db.select({ role: users.role }).from(users).where(eq(users.id, authorId));
-  return a?.role === "admin";
+  return isPlatformAdmin(a);
 }
 
 /** Schreibt einen Kommentar (Team, Spieler) oder eine Hallenbewertung mit Sternen. Bewertungen ersetzen die eigene frühere. */
