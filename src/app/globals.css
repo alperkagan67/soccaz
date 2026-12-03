@@ -242,6 +242,8 @@ input[type="datetime-local"].field { min-width: 0; max-width: 100%; box-sizing: 
 input[type="datetime-local"].field::-webkit-date-and-time-value { min-width: 0; text-align: left; }
 input[type="datetime-local"].field::-webkit-datetime-edit { padding: 0; white-space: nowrap; }
 input[type="datetime-local"].field::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+/* Ursache von Backlog 419 (Privatspiel anlegen, 390 px): das Feld stand in einem Zwei-Spalten-Raster und war nur ~156 px breit; die Uhrzeit passt dort nicht hinein. Ein Raster, das ein Datum-Uhrzeit-Feld enthält, ist auf schmalen Bildschirmen einspaltig (ohne Änderung der Formulare). */
+@media (max-width: 479px) { .grid:has(> [data-field] input[type="datetime-local"]) { grid-template-columns: minmax(0, 1fr); } }
 
 .label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
 /* Fehler: keine eigene Farbe, sondern kräftiger Strich und Gewicht in Tinte (Vertrag 007) */

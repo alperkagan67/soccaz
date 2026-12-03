@@ -17,3 +17,9 @@ describe("datetime-local auf schmalen Bildschirmen (Backlog 419)", () => {
     expect(css).toMatch(/\.field \{[^}]*min-height: 44px;/);
   });
 });
+
+describe("Ursache Privatspiel anlegen (Backlog 419)", () => {
+  it("ein Raster mit einem datetime-local-Feld ist auf schmalen Bildschirmen einspaltig", () => {
+    expect(css).toContain('@media (max-width: 479px) { .grid:has(> [data-field] input[type="datetime-local"]) { grid-template-columns: minmax(0, 1fr); } }');
+  });
+});
