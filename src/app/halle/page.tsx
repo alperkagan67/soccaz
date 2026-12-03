@@ -14,6 +14,7 @@ import { listVenueBookings, listVenuePayouts } from "@/server/venue-reporting";
 import { requireVenueManager } from "@/server/venue-session";
 import { pendingHallInquiries } from "@/server/veto";
 import { lookAn } from "@/server/look-schalter";
+import { zahlungenAus } from "@/server/zahlungen-aus";
 import { HalleKopf } from "@/app/halle/HalleLook";
 import { AntwortRahmen, FreiKnopf, ZusageDialog } from "./Antwort";
 import { HallDeclineForm } from "./HallDeclineForm";
@@ -162,7 +163,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
           </ul>
         </section>
       )}
-      <HalleUebersicht buchungen={buchungen} auszahlungen={auszahlungen} />
+      <HalleUebersicht buchungen={buchungen} auszahlungen={auszahlungen} aus={await zahlungenAus()} />
       </AntwortRahmen>
     </section>
   );

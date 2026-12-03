@@ -18,3 +18,35 @@ export async function enableCardModel(q: Q): Promise<string[]> {
   }
   return changed;
 }
+
+/** Merker (Backlog 433): welche Schalter dieser Seed selbst von AUS auf EIN gestellt hat; nur sie nimmt --clean zurueck. */
+export const DEV_SWITCHES_MERKER = "dev_seed_schalter";
+const gemerkt = async (q: Q): Promise<string[]> => {
+  const v = (await q.query("select value from settings where key = $1", [DEV_SWITCHES_MERKER])).rows[0]?.value;
+  return Array.isArray(v) ? DEV_SWITCHES.filter((k) => v.includes(k)) : [];
+};
+
+/** Wie enableCardModel, merkt sich aber die dabei geaenderten Schalter (zusammen mit schon gemerkten). */
+export async function enableCardModelMerken(q: Q): Promise<string[]> {
+  const changed = await enableCardModel(q);
+  if (changed.length) {
+    const alle = [...new Set([...(await gemerkt(q)), ...changed])];
+    await q.query("insert into settings (key, value) values ($1, $2::jsonb) on conflict (key) do update set value = $2::jsonb, updated_at = now()", [DEV_SWITCHES_MERKER, JSON.stringify(alle)]);
+  }
+  return changed;
+}
+
+/** Stellt die gemerkten Schalter wieder auf AUS (Audit-Zeile je Aenderung) und loescht den Merker. Von Hand oder anders Eingeschaltetes bleibt. null = nichts gemerkt. */
+export async function restoreCardModel(q: Q): Promise<string[] | null> {
+  const keys = await gemerkt(q);
+  if (!keys.length) return null;
+  const changed: string[] = [];
+  for (const key of keys) {
+    const r = await q.query("update settings set value = 'false'::jsonb, updated_at = now() where key = $1 and value = 'true'::jsonb returning key", [key]);
+    if (!r.rows.length) continue;
+    await q.query("insert into audit_log (actor_id, action, entity, entity_id, before, after) values (null, 'setting.change', 'setting', $1, $2::jsonb, $3::jsonb)", [key, JSON.stringify({ value: true }), JSON.stringify({ value: false })]);
+    changed.push(key);
+  }
+  await q.query("delete from settings where key = $1", [DEV_SWITCHES_MERKER]);
+  return changed;
+}
