@@ -44,7 +44,7 @@ export async function privatspielTeamsFuer(userId: string): Promise<{ id: string
 }
 
 /** Name des Platzhalter-Teams, solange der Gegner-Captain noch nicht angenommen hat. */
-export const PLATZHALTER_NAME = "Gegner offen";
+export const PLATZHALTER_NAME = "Gegner noch nicht dabei"; // Erstnutzer B4 Befund 4: „Team gegen Gegner offen“ klang nach öffentlicher Suche (und „Gegner gesucht“ steht schon für die öffentliche Suche in der Liste); ältere Spiele tragen noch „Gegner offen“ und laufen aus
 
 export type PrivateGameInput = {
   /** Das echte Team des Captains, das das Spiel anlegt (Team-Pflicht: Privatspiele laufen zwischen zwei Teams). */
