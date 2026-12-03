@@ -15,6 +15,7 @@ import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { insertOptions } from "./scheduling";
 import { DomainError } from "./teams";
+import { kennung } from "@/lib/kennung";
 import type { Tx } from "./tx";
 
 const DAY = 86_400_000;
@@ -256,7 +257,9 @@ export async function listOpenSearches(filter: { city?: string; durationMin?: nu
  * Ein Team nimmt eine offene Suche direkt an (ohne auf die automatische Paarung zu warten). Es verpflichtet sich auf die Zeitfenster der Suche.
  * Der Wunsch zur Spielstärke gilt auch hier. Eine eigene Suche des annehmenden Teams endet damit.
  */
-export async function acceptSearch(userId: string, entryId: string, teamId: string) {
+export async function acceptSearch(userId: string, entryId: string, eingabeTeamId: string) {
+  const teamId = kennung(eingabeTeamId); // Vergleich mit entry.teamId nur in der Schreibweise der Datenbank
+  if (!teamId || !kennung(entryId)) throw new DomainError("Diese Suche ist nicht mehr offen. Jemand war schneller.");
   const now = new Date();
   return db.transaction(async (tx) => {
     const [entry] = await tx.select().from(matchmakingQueue).where(eq(matchmakingQueue.id, entryId)).for("update");
