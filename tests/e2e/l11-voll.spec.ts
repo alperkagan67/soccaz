@@ -3,7 +3,7 @@ import { clickReady, waitHydrated } from "./flows";
 import { newUserLook } from "./helpers-look";
 import { closeContexts, closeTestDb, createTeam, futureLocal, run } from "./helpers";
 import { setPlatformSetting } from "./helpers-db";
-import { aktionsZaehler, L11_FENSTER, messeSeite, pruefeSeite, sammleFehler } from "./l11-pruefpunkte";
+import { aktionsZaehler, L11_FENSTER, messeFertig, messeSeite, pruefeSeite, sammleFehler } from "./l11-pruefpunkte";
 
 // L11 Reihe 4 (Captain, voller Betrieb TURNIER_ONLY=0), Look AN: B2 offenes Spiel annehmen. Höchstzahl aus docs/ux/erstnutzer-ziele.md.
 // C2 (Termin vorschlagen) und C4 (Beitritt per Link) fehlen hier noch.
@@ -45,6 +45,8 @@ async function ausschreiben(browser: Browser, f: (typeof L11_FENSTER)[number], k
 const zeile = (page: Page, gastgeber: string) => page.locator('[data-kind="search"]').filter({ hasText: gastgeber }).locator('a[href^="/suche/"]').first();
 const NAMENSLINK = /^Spieler .*: \d+x21$/;
 const ORT_HALLE = "Ort / Halle: 13.6px";
+/** Der Teilen-Link der Lobby-Zeilen in „Offene Spiele“ (steht nur da, wenn es Lobbys gibt). */
+const TEILEN = /^Teilen: \d+x44$/;
 
 async function aufAngebot(browser: Browser, f: (typeof L11_FENSTER)[number], key: string): Promise<Page> {
   const gastgeber = await ausschreiben(browser, f, `${key}g`);
@@ -71,7 +73,7 @@ for (const f of L11_FENSTER) {
     await newUserLook(b, `l11vb${f.name}`);
     await createTeam(b, `L11 Beta ${f.name} ${run}`);
     await b.goto("/suche");
-    await pruefeSeite(b, `Offene Spiele ${f.name}`, { ohneHauptaktion: "Liste, die Aktion steht je Zeile" });
+    await pruefeSeite(b, `Offene Spiele ${f.name}`, { zuKlein: [TEILEN] }); // Backlog 494; Hauptaktion: „Spiel anbieten“
     const b2 = aktionsZaehler("B2", 5);
     await b2.tu("Spiel öffnen", () => clickReady(zeile(b, gastgeber)));
     await expect(b).toHaveURL(/\/suche\/[0-9a-f-]{36}$/, { timeout: 60_000 });
@@ -107,5 +109,15 @@ for (const f of L11_FENSTER) {
     const m = await messeSeite(b);
     test.fail(true, "Backlog 482");
     expect(m.kleintexte).not.toContain(ORT_HALLE);
+  });
+
+  test(`Backlog 494 Teilen-Link in „Offene Spiele“ mindestens 44 px (${f.name})`, async ({ browser }) => {
+    const b = await aufAngebot(browser, f, `n494${f.name}`);
+    await inDerLobby(b);
+    await b.goto("/suche");
+    await expect(b.getByRole("link", { name: "Teilen", exact: true }).first()).toBeVisible({ timeout: 60_000 });
+    const m = await messeFertig(b);
+    test.fail(true, "Backlog 494");
+    expect(m.zuKlein.filter((x) => TEILEN.test(x))).toEqual([]);
   });
 }

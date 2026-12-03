@@ -92,6 +92,27 @@ export async function messeSeite(page: Page) {
 }
 
 /**
+ * Misst erst, wenn die Seite fertig ist: eine Überschrift im Hauptbereich ist sichtbar (nicht nur der Ladezustand) und zwei Messungen
+ * im Abstand von 500 ms sind gleich. networkidle taugt nicht, Seiten mit Live-Verbindung werden nie still.
+ */
+export async function messeFertig(page: Page) {
+  await expect(page.locator("main :is(h1, h2):visible").first()).toBeVisible({ timeout: 60_000 });
+  let vorher = "";
+  await expect
+    .poll(
+      async () => {
+        const jetzt = JSON.stringify(await messeSeite(page));
+        const gleich = jetzt === vorher;
+        vorher = jetzt;
+        return gleich;
+      },
+      { intervals: [500], timeout: 30_000 },
+    )
+    .toBe(true);
+  return JSON.parse(vorher) as Awaited<ReturnType<typeof messeSeite>>;
+}
+
+/**
  * Bekannte Funde und begründete Ausnahmen je Seite. Jeder Fund braucht ein eigenes test.fail mit Backlog-Nummer; `ohneHauptaktion` ist für Seiten,
  * die absichtlich keine Hauptaktion haben (Begründung als Text).
  */
@@ -120,7 +141,7 @@ export async function pruefeSeite(page: Page, name: string, bekannt: BekannteFun
   await expect(page.locator("main").first(), `${name}: Hauptbereich`).toBeVisible({ timeout: 60_000 });
   // Der Look kommt mit dem Seitenstrom nach: kurz auf den dunklen Grund warten, erst dann messen.
   if (!bekannt.dunkel) await expect.soft.poll(async () => (await messeSeite(page)).dunkel, { message: `${name}: dunkler Grund`, timeout: 15_000 }).toBe(true);
-  const m = await messeSeite(page);
+  const m = await messeFertig(page);
   expect.soft(m.seitlich, `${name}: kein seitliches Scrollen`).toBe(false);
   const haupt = m.haupt.filter((x) => !bekannt.zusatzGefuellt?.test(x));
   if (bekannt.ohneHauptaktion) expect.soft(haupt, `${name}: keine gefüllte Fläche (${bekannt.ohneHauptaktion})`).toEqual([]);
