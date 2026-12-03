@@ -29,7 +29,11 @@ export async function anmeldenMitApple(input: AppleAnmeldung): Promise<AppleErge
   // Private-Relay-Adressen sind von Apple selbst vergeben und werden mit email_verified = true geliefert; sie gehen den gleichen Weg.
   if (!appleEmailBestaetigt(input.emailVerified)) return { ok: false, reason: "email_unbestaetigt" };
   const [vergeben] = await db.select({ id: users.id }).from(users).where(eq(users.email, email));
-  if (vergeben) return { ok: false, reason: "email_vergeben" };
+  if (vergeben) {
+    // Zwischen den beiden Abfragen kann eine gleichzeitige erste Anmeldung DERSELBEN Kennung fertig geworden sein: dann gehört die E-Mail zu diesem Konto. Entschieden wird weiter nur über den sub.
+    const [jetzt] = await db.select().from(users).where(eq(users.appleId, sub));
+    return jetzt ? { ok: true, user: jetzt, created: false } : { ok: false, reason: "email_vergeben" };
+  }
 
   try {
     const [created] = await db.insert(users).values({ email, name: input.name, appleId: sub }).returning();

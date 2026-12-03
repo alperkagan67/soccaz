@@ -8,7 +8,7 @@ import { teams } from "@/db/schema";
 import { teamStats } from "@/db/schema-community";
 import { CITIES } from "@/lib/validation";
 import { lookAn } from "@/server/look-schalter";
-import { ListenKopf, ListenZeile } from "@/components/look/ListenLook";
+import { ListenKopf } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Teams" };
 

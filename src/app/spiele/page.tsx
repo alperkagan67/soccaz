@@ -6,7 +6,7 @@ import { getScoreboard } from "@/server/results";
 import { KommtBald } from "@/components/KommtBald";
 import { bereichGesperrt } from "@/server/turnier-only";
 import { lookAn } from "@/server/look-schalter";
-import { ListenKopf, ListenZeile } from "@/components/look/ListenLook";
+import { ListenKopf } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Livescore" };
 

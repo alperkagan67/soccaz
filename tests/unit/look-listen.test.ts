@@ -40,3 +40,47 @@ describe("Listen im Look (L4c)", () => {
     expect(look).not.toMatch(/^"use client"/);
   });
 });
+
+// Paket L7c: Rangliste, Mitspieler, Ligen nach demselben Muster
+describe("Listen im Look (L7c)", () => {
+  const s = { rangliste: lesen("src/app/rangliste/page.tsx"), mitspieler: lesen("src/app/mitspieler/page.tsx"), ligen: lesen("src/app/ligen/page.tsx") };
+  it("je Seite genau EINE Weiche, Attribut nur bedingt, bisheriger Kopf wörtlich im AUS-Zweig", () => {
+    for (const [n, t] of Object.entries(s)) {
+      expect(zaehle(t, "await lookAn()"), n).toBe(1);
+      expect(t, n).toContain('{...(imLook ? { "data-liste": "" } : {})}');
+    }
+    expect(s.rangliste).toContain('<h1 className="text-3xl font-bold">Rangliste</h1>');
+    expect(s.mitspieler).toContain('<h1 className="text-3xl font-bold">Mitspieler gesucht</h1>');
+    expect(s.ligen).toContain('<h1 className="text-3xl font-bold">Ligen</h1>');
+    expect(s.ligen).toContain('"card flex items-center justify-between gap-3 hover:border-accent/50"');
+  });
+  it("Inhalte, Formulare und Personen-Darstellung je einmal vorhanden und unverändert", () => {
+    expect(zaehle(s.mitspieler, "<PostForm ")).toBe(1);
+    expect(zaehle(s.mitspieler, "<RequestPlayerButton")).toBe(1);
+    expect(zaehle(s.rangliste, "<PersonName")).toBe(2);
+    expect(s.rangliste).toContain("personRef(sicht, p.id, p.name, i, p.gastSichtbar)");
+    expect(s.mitspieler).toContain("personRef(sicht, p.userId, p.name, i)");
+  });
+});
+
+// Paket L10: Liga und Profi-Tag nach demselben Muster
+describe("Liga und Profi-Tag im Look (L10)", () => {
+  const s = { liga: lesen("src/app/ligen/[id]/page.tsx"), tag: lesen("src/app/profitag/page.tsx"), ereignis: lesen("src/app/profitag/[id]/page.tsx") };
+  it("je Seite genau EINE Weiche, Attribut nur bedingt, bisheriger Titel wörtlich im AUS-Zweig", () => {
+    for (const [n, t] of Object.entries(s)) {
+      expect(zaehle(t, "await lookAn()"), n).toBe(1);
+      expect(t, n).toContain('{...(imLook ? { "data-liste": "" } : {})}');
+    }
+    expect(s.liga).toContain('<h1 className="text-3xl font-bold">{league.name}</h1>');
+    expect(s.tag).toContain('<h1 className="text-3xl font-bold">Profi-Tag</h1>');
+    expect(s.tag).toContain('"card flex items-center justify-between gap-3 hover:border-accent/50"');
+    expect(s.ereignis).toContain('<h1 className="text-3xl font-bold">{event.title}</h1>');
+  });
+  it("Aktionen, Formulare und Tabelle je einmal und unverändert", () => {
+    expect(zaehle(s.liga, "joinLeagueAction.bind(")).toBe(1);
+    expect(zaehle(s.liga, "leaveLeagueAction.bind(")).toBe(1);
+    expect(zaehle(s.liga, "<table")).toBe(1);
+    expect(zaehle(s.ereignis, "<ApplyForm")).toBe(1);
+    expect(lesen("src/app/profitag/[id]/ApplyForm.tsx")).not.toMatch(/look|lk-|data-liste/i);
+  });
+});

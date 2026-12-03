@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
+import { lookAn } from "@/server/look-schalter";
 import { Comments } from "@/components/Comments";
 import { FormChips, Sparkline } from "@/components/Sparkline";
 import { OutcomeChip, StatTile } from "@/components/Stats";
@@ -94,9 +95,10 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
   const gast = !viewer;
   // Gäste (Nutzerentscheid K11): keine Spiele, weder kommende noch vergangene; das entscheidet der Server (playerSchedule, 4. Argument)
   const schedule = await playerSchedule(user.id, p.isSelf || viewer?.role === "admin", page, gast);
+  const imLook = await lookAn(); // Neuer Look (Paket L7b, Schalter look_start_enabled, Standard AUS): nur die Gestaltung ändert sich (Attribut am Seitenrahmen), Inhalt, Panels und Aktionen sind unverändert
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" {...(imLook ? { "data-spielerseite": "" } : {})}>
       <header
         className="space-y-3 rounded-2xl border border-line p-5"
         style={{ borderTop: `4px solid ${accent}`, background: `linear-gradient(135deg, color-mix(in srgb, ${accent} 16%, transparent), transparent 60%)` }}

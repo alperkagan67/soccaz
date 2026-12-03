@@ -8,6 +8,7 @@ import { HalleUebersicht, monatsName } from "@/app/halle/HalleUebersicht";
 const stand = vi.hoisted(() => ({ aufrufe: [] as unknown[][] }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/halle", redirect: () => {}, notFound: () => {} }));
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Paket L6b: die Seite fragt den Look-Schalter; hier gilt die bisherige Darstellung
 vi.mock("@/server/venue-session", () => ({ requireVenueManager: async () => ({ id: "betreiber-1" }) }));
 vi.mock("@/server/turnier-only", () => ({ bereichGesperrt: async () => true }));
 vi.mock("@/server/venue-approval", () => ({ myPendingVenues: async () => [] }));

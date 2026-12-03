@@ -13,6 +13,8 @@ import { bereichGesperrt } from "@/server/turnier-only";
 import { listVenueBookings, listVenuePayouts } from "@/server/venue-reporting";
 import { requireVenueManager } from "@/server/venue-session";
 import { pendingHallInquiries } from "@/server/veto";
+import { lookAn } from "@/server/look-schalter";
+import { HalleKopf } from "@/app/halle/HalleLook";
 import { AntwortRahmen, FreiKnopf, ZusageDialog } from "./Antwort";
 import { HallDeclineForm } from "./HallDeclineForm";
 import { HalleUebersicht } from "./HalleUebersicht";
@@ -36,9 +38,10 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
   const sp = await searchParams;
   const monat = typeof sp.monat === "string" ? sp.monat : null; // Form prüft venue-reporting; Ungültiges ergibt die Standardansicht
   const [buchungen, auszahlungen] = await Promise.all([listVenueBookings(user.id, { monat, now }), listVenuePayouts(user.id, { monat, now })]); // 011 AC-5, nur eigene Hallen
+  const imLook = await lookAn(); // Neuer Look (Paket L6b, Schalter look_start_enabled, Standard AUS): nur der Kopf ändert sich, Inhalte und Formulare sind dieselben Elemente
   return (
-    <section className="mx-auto mt-4 max-w-2xl space-y-4">
-      <h1 className="text-2xl font-bold">Meine Halle</h1>
+    <section className="mx-auto mt-4 max-w-2xl space-y-4" {...(imLook ? { "data-halle": "" } : {})}>
+      {imLook ? <HalleKopf titel="Meine Halle" /> : <h1 className="text-2xl font-bold">Meine Halle</h1>}
       <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
         <Link href="/halle/kalender" className="underline" data-testid="kalender-link">
           Öffnungszeiten und Sperrzeiten
