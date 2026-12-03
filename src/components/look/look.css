@@ -862,3 +862,8 @@ body:has([data-look] [data-spielerseite]):has(header a[href^="/anmelden"]) nav a
 .look [data-suche] [data-testid="search-mode-team"] .btn-primary, .look [data-suche] > header ~ div > .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 body:has([data-look] [data-suche] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
 body:has([data-look] [data-suche]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Politur 4 (klein): Spiel-Detail 390 px: Beschriftungen und Felder des Ergebnis-Formulars bündig (gleiche Beschriftungshöhe, Felder auf einer Linie); Einstellungen: langer Haken-Text mit Luft zur Trennlinie */
+.look [data-spielseite] form label.label, .look [data-spielseite] form label:not(:has(input)) { display: flex; align-items: flex-end; min-height: 3.25rem; }
+.look [data-spielseite] form .grid, .look [data-spielseite] form .flex { align-items: end; }
+.look [data-einstellungen] label:has(input[type="checkbox"]) { padding-block: 0.625rem; }
