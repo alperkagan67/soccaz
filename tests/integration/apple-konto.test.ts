@@ -75,6 +75,43 @@ describe("Anmeldung mit Apple: Zuordnung NUR über den Apple-sub", () => {
     expect(await db.select().from(users).where(eq(users.appleId, sub("g")))).toHaveLength(1);
   });
 
+  /** Erzwingt die Verzahnung: Zwischen der Suche nach der Kennung und der Suche nach der E-Mail legt eine zweite Anmeldung das Konto an. */
+  async function mitKontoDazwischen<T>(anlegen: () => Promise<unknown>, lauf: () => Promise<T>): Promise<T> {
+    const echt = db.select.bind(db);
+    let n = 0;
+    const spion = vi.spyOn(db, "select").mockImplementation(((...args: Parameters<typeof db.select>) => {
+      n += 1;
+      if (n !== 2) return echt(...args);
+      return { from: (t: typeof users) => ({ where: async (w: Parameters<ReturnType<ReturnType<typeof echt>["from"]>["where"]>[0]) => (await anlegen(), echt(...args).from(t).where(w)) }) };
+    }) as never);
+    try {
+      return await lauf();
+    } finally {
+      spion.mockRestore();
+    }
+  }
+
+  it("zweite Anmeldung wird zwischen Kennungs- und E-Mail-Suche fertig: dasselbe Konto, keine Abweisung", async () => {
+    const r = await mitKontoDazwischen(
+      () => db.insert(users).values({ email: mail("r1"), name: "Schneller", appleId: sub("r1") }),
+      () => anmeldenMitApple({ emailVerified: true, sub: sub("r1"), email: mail("r1"), name: "Langsamer" }),
+    );
+    expect(r.ok && r.user.appleId).toBe(sub("r1"));
+    expect(r.ok && r.created).toBe(false);
+    expect(await db.select().from(users).where(eq(users.appleId, sub("r1")))).toHaveLength(1);
+  });
+
+  it("dazwischen entsteht ein FREMDES Konto mit derselben E-Mail (andere Kennung oder keine): weiter Abweisung", async () => {
+    for (const [n, fremd] of [["r2", sub("fremd")], ["r3", null]] as const) {
+      const r = await mitKontoDazwischen(
+        () => db.insert(users).values({ email: mail(n), name: "Andere Person", appleId: fremd }),
+        () => anmeldenMitApple({ emailVerified: true, sub: sub(n), email: mail(n), name: "X" }),
+      );
+      expect(r, n).toEqual({ ok: false, reason: "email_vergeben" });
+      expect(await byApple(sub(n)), n).toBeUndefined();
+    }
+  });
+
   it("gesperrtes Konto: Anmeldung liefert das Konto (die Sperre wirkt wie bei Google im jwt-Callback), kein neues Konto", async () => {
     await anmeldenMitApple({ emailVerified: true, sub: sub("h"), email: mail("h"), name: "Hans" });
     await db.update(users).set({ bannedAt: new Date() }).where(eq(users.appleId, sub("h")));
