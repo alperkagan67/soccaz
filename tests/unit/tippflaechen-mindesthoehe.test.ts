@@ -22,7 +22,7 @@ const OFFEN: Record<string, number> = {
   "src/app/teams/[slug]/TeamManage.tsx": 1,
   "src/components/ImageUpload.tsx": 1,
   "src/components/InstallHint.tsx": 1,
-  "src/components/Pager.tsx": 2,
+  "src/components/Pager.tsx": 1, // Vorgabe knopfKlasse seit dem Look-Bündel
 };
 const dateien = (ordner: string): string[] =>
   readdirSync(ordner, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(join(ordner, e.name)) : /\.tsx?$/.test(e.name) ? [join(ordner, e.name).replaceAll("\\", "/")] : []));
