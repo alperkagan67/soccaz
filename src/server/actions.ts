@@ -26,6 +26,7 @@ import { createInvite, createTeam, DomainError, joinWithInvite } from "./teams";
 import { zuVieleEinladungsVersuche } from "./einladung-limit";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { safeInternalPath } from "@/lib/safe-path";
+import { erlaubtePushAdresse } from "@/lib/push-adresse";
 import { assertBereichOffen, assertSpielOffen, bereichGesperrt } from "./turnier-only";
 import { KOMMT_BALD_TEXT } from "@/lib/turnier-only";
 
@@ -309,7 +310,8 @@ export async function savePushSubscriptionAction(sub: { endpoint: string; p256dh
   // Die Werte kommen vom Browser: Typen prüfen und nur benannte Felder weitergeben, nie das Objekt selbst.
   const { endpoint, p256dh, auth } = (sub ?? {}) as { endpoint?: unknown; p256dh?: unknown; auth?: unknown };
   if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string" || !endpoint.startsWith("https://")) return { error: "Ungültiges Push-Abo." };
-  await savePushSubscription(user.id, { endpoint, p256dh, auth, userAgent: typeof userAgent === "string" ? userAgent.slice(0, 200) : null });
+  if (!erlaubtePushAdresse(endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };
+  if (!(await savePushSubscription(user.id, { endpoint, p256dh, auth, userAgent: typeof userAgent === "string" ? userAgent.slice(0, 200) : null }))) return { error: "Dieses Gerät ist schon mit einem anderen Konto verbunden." };
   revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
 }
