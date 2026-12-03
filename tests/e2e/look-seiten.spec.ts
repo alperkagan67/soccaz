@@ -4,8 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { auditPasses, groupEvaluations, summarize, type Evaluated } from "../../src/lib/contrast-audit";
 import { axeMelden } from "./axe-meldung";
 import { clickReady, setupLobby } from "./flows";
-import { knockout } from "../../src/lib/tournament";
-import { addTeamMember, closeContexts, closeTestDb, devLogin, run, seedUser, teamIdByName, testDb } from "./helpers";
+import { addTeamMember, closeContexts, closeTestDb, devLogin, run, seedUser, teamIdByName } from "./helpers";
 import { newUserLook } from "./helpers-look";
 import { measurePage } from "./kontrast/messen";
 import { seedWorld, type World } from "./kontrast/seiten";
@@ -362,7 +361,6 @@ test("Angemeldeter Captain (390 und 1440 px): die /app-Unterseiten (Benachrichti
     ["/app/teams/neu", "team-gruenden"],
     ["/app/turniere/neu", "turnier-anlegen"],
   ];
-test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unverändert, Konto löschen aufklappbar; 390 und 1440 px", async ({ browser }) => {
   const gemessen: Evaluated[] = [];
   for (const breite of [390, 1440]) {
     const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
@@ -404,35 +402,7 @@ test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unver�
   } finally {
     await setPlatformSetting("look_start_enabled", true);
   }
-/** Laufendes Turnier mit Baum (per DB, knockout() wie der Server) für den Baum im Look. */
-async function baumTurnier(n: number) {
-  const db = testDb();
-  const org = await seedUser(`lkb${n}`, `Veranstalter Baum ${n}`);
-  await db.query("update users set is_organizer = true where id = $1", [org]);
-  const { rows } = await db.query(
-    `insert into tournaments (organizer_id, name, city, starts_on, format, max_teams, status, starts_at, duration_min, match_minutes, is_private, final_share_cents, bracket_generated_at)
-     values ($1, $2, 'Essen', (now() + interval '6 days')::date, 'knockout', $3, 'running', now() + interval '6 days', 120, 20, false, 0, now()) returning id`,
-    [org, `Baum-Cup ${n} ${run}`, n],
-  );
-  const tid = rows[0].id as string;
-  const teamIds: string[] = [];
-  for (let k = 0; k < n; k++) {
-    const cap = await seedUser(`lkbc${n}-${k}`, `Kapitaen ${n}-${k}`);
-    const team = await db.query("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`Baum ${n}-${k} ${run}`, `baum-${n}-${k}-${run}`, cap]);
-    await db.query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin')", [team.rows[0].id, cap]);
-    await db.query("insert into tournament_teams (tournament_id, team_id, captain_id, ready_at, paid_ready_at) values ($1, $2, $3, now(), now())", [tid, team.rows[0].id, cap]);
-    teamIds.push(team.rows[0].id);
-  }
-  const fixtures = knockout(teamIds);
-  const idOf = new Map<string, string>();
-  const key = (f: { stage: string; round: number; slot: number }) => `${f.stage}|${f.round}|${f.slot}`;
-  for (const f of fixtures) {
-    const x = await db.query("insert into tournament_matches (tournament_id, stage, round, slot, team_a, team_b) values ($1, $2, $3, $4, $5, $6) returning id", [tid, f.stage, f.round, f.slot, f.a, f.b]);
-    idOf.set(key(f), x.rows[0].id);
-  }
-  for (const f of fixtures) if (f.feeds) await db.query("update tournament_matches set feeds_match_id = $1, feeds_side = $2 where id = $3", [idOf.get(key(f.feeds)), f.feeds.side, idOf.get(key(f))]);
-  return { tid, games: fixtures.length };
-}
+});
 
 test("Turnierbaum im Look (5b-2c): bis 8 Teams kompakt, ab 9 Teams auf dem Handy eine Runde je Bildschirm mit Runden-Navigation, am Desktop alle Runden nebeneinander", async ({ browser }) => {
   const gemessen: Evaluated[] = [];
@@ -537,6 +507,14 @@ test("Team gründen im Look (L4a): Kopf, Karte mit dem bestehenden Formular, ein
     }
   }
   kontrastAuswerten(gemessen, "Team gründen");
+});
+
+test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unverändert, Konto löschen aufklappbar; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
     await page.goto("/app/einstellungen");
     await expect(page.getByTestId("einstellungen-kopf")).toBeVisible({ timeout: 60_000 });
     await imLook(page, `Einstellungen ${breite}`);
