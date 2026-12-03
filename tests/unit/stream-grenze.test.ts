@@ -29,7 +29,7 @@ afterEach(() => {
 });
 
 describe("Zähler", () => {
-  const grenzen = { gesamt: 4, anonym: 2, jeKonto: 2, jeKanal: 3 };
+  const grenzen = { gesamt: 4, anonym: 2, jeKonto: 2, jeKanal: 3, anonymJeKanal: 3 };
 
   it("je Konto, je Spiel, anonym und insgesamt begrenzt; Freigabe zählt genau einmal", () => {
     const z = verbindungsZaehler(grenzen);
@@ -56,6 +56,19 @@ describe("Zähler", () => {
     z.belege(null, "s2");
     expect(z.belege(null, "s3")).toBe("gesamt");
     expect(typeof z.belege("k1", "s3")).toBe("function");
+  });
+
+  it("je Spiel bleibt ohne Anmeldung Platz für Angemeldete", () => {
+    const z = verbindungsZaehler({ gesamt: 10, anonym: 10, jeKonto: 5, jeKanal: 3, anonymJeKanal: 2 });
+    const erste = z.belege(null, "s1") as () => void;
+    z.belege(null, "s1");
+    expect(z.belege(null, "s1")).toBe("kanal");
+    expect(typeof z.belege("k1", "s1")).toBe("function");
+    expect(z.belege("k2", "s1")).toBe("kanal"); // die Grenze je Spiel gilt für alle
+    expect(typeof z.belege(null, "s2")).toBe("function"); // anderes Spiel unberührt
+    erste();
+    expect(typeof z.belege(null, "s1")).toBe("function");
+    expect(STREAM_GRENZEN.anonymJeKanal).toBeLessThan(STREAM_GRENZEN.jeKanal);
   });
 
   it("nach der Freigabe aller Verbindungen bleibt nichts gespeichert", () => {

@@ -7,9 +7,10 @@ export const STREAM_GRENZEN = {
   anonym: 800, // ohne Anmeldung: der Rest bleibt für Angemeldete frei
   jeKonto: 12, // mehrere Tabs und Geräte
   jeKanal: 300, // ein einzelnes Spiel füllt nicht den ganzen Prozess
+  anonymJeKanal: 240, // ohne Anmeldung je Spiel: der Rest bleibt für Angemeldete frei
 } as const;
 
-export type Grenzen = { gesamt: number; anonym: number; jeKonto: number; jeKanal: number };
+export type Grenzen = { gesamt: number; anonym: number; jeKonto: number; jeKanal: number; anonymJeKanal: number };
 export type Ablehnung = "gesamt" | "konto" | "kanal";
 
 export function verbindungsZaehler(g: Grenzen = STREAM_GRENZEN) {
@@ -17,6 +18,7 @@ export function verbindungsZaehler(g: Grenzen = STREAM_GRENZEN) {
   let anonym = 0;
   const konten = new Map<string, number>();
   const kanaele = new Map<string, number>();
+  const anonymKanaele = new Map<string, number>();
   const plus = (m: Map<string, number>, k: string, d: number) => {
     const n = (m.get(k) ?? 0) + d;
     if (n > 0) m.set(k, n);
@@ -26,13 +28,14 @@ export function verbindungsZaehler(g: Grenzen = STREAM_GRENZEN) {
     /** Belegt einen Platz und gibt die Freigabe zurück (mehrfach aufrufen ist harmlos), sonst den Grund der Ablehnung. `kanal` null: keine Grenze je Spiel. */
     belege(konto: string | null, kanal: string | null): (() => void) | Ablehnung {
       if (konto && (konten.get(konto) ?? 0) >= g.jeKonto) return "konto";
-      if (kanal && (kanaele.get(kanal) ?? 0) >= g.jeKanal) return "kanal";
+      if (kanal && ((kanaele.get(kanal) ?? 0) >= g.jeKanal || (!konto && (anonymKanaele.get(kanal) ?? 0) >= g.anonymJeKanal))) return "kanal";
       if (offen >= g.gesamt || (!konto && anonym >= g.anonym)) return "gesamt";
       const buche = (d: number) => {
         offen += d;
         if (konto) plus(konten, konto, d);
         else anonym += d;
         if (kanal) plus(kanaele, kanal, d);
+        if (kanal && !konto) plus(anonymKanaele, kanal, d);
       };
       buche(1);
       let frei = false;
@@ -43,6 +46,6 @@ export function verbindungsZaehler(g: Grenzen = STREAM_GRENZEN) {
       };
     },
     offen: () => offen,
-    schluessel: () => konten.size + kanaele.size,
+    schluessel: () => konten.size + kanaele.size + anonymKanaele.size,
   };
 }
