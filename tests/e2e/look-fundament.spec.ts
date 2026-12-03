@@ -51,7 +51,7 @@ test("Look-Hinweis: Nicht-Look-Seite räumt Attribut und Speicher ab, Look-Seite
     }
   });
   const page = await context.newPage();
-  await page.goto("/hallen"); // kein Look-Bereich (ausgeschlossen)
+  await page.goto("/offline"); // kein Look-Bereich (statischer Rückfall, bewusst hell; /hallen trägt die Hülle seit dem Look für Hallen)
   await page.waitForLoadState("load");
   await expect(page.locator("html"), "Attribut nach dem Laden abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
   expect(await page.evaluate(() => sessionStorage.getItem("socaz-look")), "Hinweis im Speicher gelöscht").toBeNull();
@@ -97,7 +97,7 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
 
 test("Ohne Look-Hülle bleibt eine Seite bei heller Systemeinstellung hell (nur die Hülle färbt um)", async ({ browser }) => {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
-  await page.goto("/hallen"); // eine Seite ohne Look-Hülle (/hilfe trägt sie seit 5a-3b)
+  await page.goto("/offline"); // eine Seite ohne Look-Hülle (/hilfe trägt sie seit 5a-3b, /hallen seit dem Look für Hallen)
   await expect(page.locator("main")).toBeVisible();
   expect(await hintergrund(page, "body"), "body bleibt hell").not.toBe(DUNKEL_BG);
 });
