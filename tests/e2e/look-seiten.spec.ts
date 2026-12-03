@@ -685,6 +685,39 @@ test("Halle Übersicht, Mitarbeiter und Anfragen im Look (L6b): Kopf, Inhalte un
   }
 });
 
+test("Spiel-Detail und Spielerprofil im Look (L7b): Gestaltung per Attribut, Inhalt unverändert; Captain und Gast, 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const captainId = await userIdByEmail(captainA);
+  const klein = (sel: string) => `${sel}`;
+  for (const breite of [390, 1440]) {
+    const hoehe = breite === 390 ? 844 : 900;
+    const gast = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    await gast.goto(`/spiele/${matchId}`);
+    await expect(gast.locator("[data-spielseite]")).toBeVisible({ timeout: 60_000 });
+    await imLook(gast, `Spiel Gast ${breite}`);
+    await expect(gast.getByRole("heading", { level: 1 })).toHaveText(/gegen/);
+    await kontrastMessen(gast, "spiel-gast", breite, gemessen);
+    await bild(gast, "spiel-gast-l7b", breite);
+    const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    for (const [pfad, sel, name] of [
+      [`/spiele/${matchId}`, "[data-spielseite]", "spiel"],
+      [`/spieler/${captainId}`, "[data-spielerseite]", "spieler"],
+    ] as [string, string, string][]) {
+      await page.goto(pfad);
+      await expect(page.locator(sel)).toBeVisible({ timeout: 60_000 });
+      await imLook(page, `${name} ${breite}`);
+      const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(zuKlein, `${klein(name)}: Kleintexte mindestens 14 px`).toEqual([]);
+      await kontrastMessen(page, `${name}-captain`, breite, gemessen);
+      await axeMelden(page, test.info(), `look-seiten-${name}-detail-${breite}`);
+      await bild(page, `${name}-captain-l7b`, breite);
+    }
+  }
+  kontrastAuswerten(gemessen, "Spiel-Detail und Spielerprofil");
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");

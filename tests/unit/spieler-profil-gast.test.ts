@@ -8,6 +8,7 @@ const NAME = "Zorro Vollname";
 const sess = vi.hoisted(() => ({ user: null as null | { id: string; role: "player" | "admin" } }));
 const prof = vi.hoisted(() => ({ calls: [] as unknown[], value: null as unknown, schedule: [] as boolean[] }));
 const nav = vi.hoisted(() => ({ redirected: null as null | string }));
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Paket L7b: die Seite fragt den Look-Schalter; hier gilt die bisherige Darstellung
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => sess.user }));
 vi.mock("@/server/profiles", () => ({
   getPlayerProfile: async (...args: unknown[]) => {

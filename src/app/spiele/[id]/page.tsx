@@ -25,6 +25,7 @@ import { autorLabel, personRef } from "@/lib/lobby-namen";
 import { getCurrentUser } from "@/server/session";
 import { canUser } from "@/lib/roles";
 import { getViewerSicht } from "@/server/viewer-sicht";
+import { lookAn } from "@/server/look-schalter";
 import { ScoreDialog } from "@/app/lobby/[id]/uebersicht/ScoreDialog";
 import { MatchPhotos } from "./MatchPhotos";
 import { StreamEmbed } from "./StreamEmbed";
@@ -76,8 +77,9 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/sp
   const tie = match.kind === "tournament" ? await tieStandFuerSpiel(match.id, match.status) : null; // nur bei beendetem Turnierspiel eine Abfrage
   const tieOffen = tie && v?.canDecide ? tie.offen : null; // offener Gleichstand im K.-o.-Spiel: Entscheidung direkt auf der Spielseite (Veranstalter/Admin)
   const abpfiff = Boolean(v?.canRecord) && match.kind === "tournament" && !v?.mySide && Boolean(v?.canManage);
+  const imLook = await lookAn(); // Neuer Look (Paket L7b, Schalter look_start_enabled, Standard AUS): nur die Gestaltung ändert sich (Attribut am Seitenrahmen), Inhalt, Panels und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" {...(imLook ? { "data-spielseite": "" } : {})}>
       <h1 className="sr-only">{match.homeName} gegen {match.awayName}</h1>
       <header className="space-y-2">
         <div className="flex items-center justify-between">
