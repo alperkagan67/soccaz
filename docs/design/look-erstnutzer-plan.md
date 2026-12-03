@@ -53,7 +53,7 @@ Daten: ein laufendes Spiel mit Lobby, ein gespieltes Spiel, ein Turnier mit Baum
 7. **Turnier-Captain** (`capA` meldet Team an → Zusage/Bezahlung im Testmodus): Zahlungs-Texte unverändert (Wächter), keine zweite gefüllte Aktion.
 8. **Halle** (`halle1`: `/halle/anfragen` Onboarding bis Ende, `/halle/kalender`, `/halle/mitarbeiter`, `/halle` mit Anfrage und Turnier-Zusage): nur ansehen und Bilder, Zusage-Dialog öffnen und abbrechen.
 9. **Admin** (`admin1`: `/admin`, `/admin/nutzer`, `/admin/finanzen`, `/admin/einstellungen`): lesbar, Schalter sichtbar.
-10. **Rollback** (`admin1` setzt Schalter AUS; `capA` lädt neu und navigiert weiter): alle Seiten wie bisher, kein halber Look, `sessionStorage`-Hinweis wird abgebaut.
+10. **Rollback** (`admin1` setzt Schalter AUS; `capA` lädt neu und navigiert weiter): alle Seiten wie bisher, kein halber Look, `sessionStorage`-Hinweis wird abgebaut. **Bekannter Befund (akzeptiert, Entscheid Task Manager):** ein schon geöffneter Tab kann nach dem Ausschalten bis zu 4 Sekunden gemischt aussehen (dunkler Grund, helle Alt-Karten), Neuladen behebt es; kein Umbau des Root-Layouts. Der Prüfer vermerkt es, bewertet es aber nicht als Blocker.
 
 ### Zeitplan (Richtwerte, ohne Termin; Qualität vor Tempo)
 | Schritt | Aufwand | Bedingung |

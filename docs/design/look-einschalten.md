@@ -11,6 +11,9 @@ Nur Doku. Der Schalter bleibt AUS, bis alle Punkte erfüllt und vom Nutzer freig
 - [ ] **Sicherheit und Datenschutz:** security-Review der Gast-sichtbaren Look-Seiten (Listen, Rangliste, Spielerprofil) REVIEW-OK; Wächter `gast-sicht-routen` grün.
 - [ ] **Rollback geprüft:** Schalter AUS im Admin (`/admin/einstellungen`) stellt jede Seite sofort auf das bisherige Aussehen zurück (Wächter „AUS-DOM wortgleich“, e2e „Schalter AUS“); Rückfall getestet, bevor eingeschaltet wird.
 
+## Bekannter Übergang beim Ausschalten (Rollback)
+- **Rollback-Hinweis Tab:** Nach dem Ausschalten kann ein schon geöffneter Tab bis zu 4 Sekunden gemischt aussehen (dunkler Grund mit hellen Alt-Karten): wer im Tab vorher eine Look-Seite gesehen hat, trägt im Tab ein Merkbit, das erst nach der Gnadenfrist abgebaut wird. **Seite neu laden behebt es.** Entscheid des Task Managers: als kurzer, bekannter Übergang akzeptiert, kein Umbau des Root-Layouts (Szenario 10, Bild `s10-rollback-2-befund-gnadenfrist`). Neue Tabs und Nutzer ohne gesehene Look-Seite sehen sofort das bisherige Aussehen.
+
 ## Einschalten (durch den Nutzer)
 1. Zeitpunkt wählen, an dem kein Release und keine Migration läuft.
 2. Schalter `look_start_enabled` im Admin auf AN stellen.
