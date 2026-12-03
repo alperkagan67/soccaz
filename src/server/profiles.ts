@@ -7,7 +7,7 @@ import { playerStats, ratingHistory, teamStats, userBadges, userReliability } fr
 import { reliabilityPercent } from "@/lib/badges";
 import { ELO_MIN_GAMES_FOR_RANKING, ELO_START } from "@/lib/elo";
 import type { Role } from "@/lib/roles";
-import { gastSichtbarWhere, istGastSichtbar } from "./profil-sicht";
+import { gastSichtbarWhere, istGastSichtbar, oeffentlichSichtbarWhere } from "./profil-sicht";
 
 /** Elo-Verlauf einer Person oder eines Teams: Startwert plus Wert nach jedem der letzten Spiele (älteste zuerst). */
 export async function eloSeries(kind: "user" | "team", subjectId: string, limit = 20): Promise<number[]> {

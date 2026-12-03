@@ -7,7 +7,7 @@ import { deleteAccount } from "@/server/account";
 import { acceptChallenge, challengeTeam } from "@/server/challenges";
 import { createPost, listPosts, requestPlayer } from "@/server/freeplayers";
 import { acceptSearch, joinQueue, listOpenSearches, queueOverview } from "@/server/matchmaking";
-import { getTeamProfile } from "@/server/profiles";
+import { getTeamProfile, listPlayers } from "@/server/profiles";
 import { acceptRequest, createRequest, getRequest, listOpenRequests } from "@/server/requests";
 import { addPlayer, cleanup, makeMatch, makeTeam, makeUser } from "./helpers";
 
@@ -68,6 +68,19 @@ describe("Anfragbar ist nur, wer in der Liste steht", () => {
     expect((await listPosts({ city: "Essen" })).some((p) => p.userId === spieler.id)).toBe(false);
     await expect(requestPlayer(captain.id, eintrag.id, team.id)).rejects.toThrow("Dieser Eintrag ist nicht mehr offen.");
     expect(await db.select().from(notifications).where(eq(notifications.userId, spieler.id))).toHaveLength(0);
+  });
+});
+
+describe("Spielerliste", () => {
+  it("zeigt eingerichtete öffentliche Konten, aber keine gesperrten, privaten oder nicht eingerichteten", async () => {
+    const [sichtbar, gesperrt, privat, offen] = [await makeUser("slls"), await makeUser("sllg"), await makeUser("sllp"), await makeUser("sllo")];
+    const stadt = "Essen";
+    await sperren(gesperrt.id);
+    await db.update(users).set({ profilePublic: false }).where(eq(users.id, privat.id));
+    await db.update(users).set({ onboardedAt: null }).where(eq(users.id, offen.id));
+    const finde = async (u: { id: string; name: string }) => (await listPlayers({ city: stadt, q: u.name })).rows.some((r) => r.id === u.id);
+    expect(await finde(sichtbar)).toBe(true);
+    for (const u of [gesperrt, privat, offen]) expect(await finde(u)).toBe(false);
   });
 });
 
