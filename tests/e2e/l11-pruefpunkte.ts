@@ -38,19 +38,35 @@ export async function sammlerGegenprobe(page: Page) {
 /** Messwerte der sichtbaren Seite. Reine Messung; die Erwartungen stehen in pruefeSeite. */
 export async function messeSeite(page: Page) {
   return page.evaluate(() => {
-    const sichtbar = (e: Element) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== "hidden";
-    const probe = document.createElement("div");
-    probe.style.background = "var(--accent)";
-    document.body.appendChild(probe);
-    const akzent = getComputedStyle(probe).backgroundColor;
-    probe.remove();
-    const text = (e: Element) => (e.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 40);
-    const gefuellt = [...document.querySelectorAll("button, a, [role='button']")]
-      .filter((e) => sichtbar(e) && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36)
-      .map(text);
-    // Tippflächen: nur Bedienflächen des Looks im Hauptbereich (Links im Fließtext sind ausgenommen).
-    const zuKlein = [...document.querySelectorAll("main .lk-btn, main .lk-textlink, main .lk-link, main .lk-zeile, main .lk-kachel")]
-      .filter(sichtbar)
+    const sichtbar = (e: Element) => {
+      const r = e.getBoundingClientRect();
+      // 1-px-Elemente sind nur für Screenreader da (Sprunglink, versteckte Felder).
+      return e.getClientRects().length > 0 && r.width > 1 && r.height > 1 && getComputedStyle(e).visibility !== "hidden";
+    };
+    const text = (e: Element) => (e.textContent || e.getAttribute("aria-label") || e.getAttribute("name") || e.tagName).trim().replace(/\s+/g, " ").slice(0, 40);
+    const rgb = (farbe: string) => {
+      const probe = document.createElement("div");
+      probe.style.color = farbe;
+      document.body.appendChild(probe);
+      const wert = getComputedStyle(probe).color;
+      probe.remove();
+      return wert;
+    };
+    // Gefüllt = Hintergrundfarbe ist der Akzent (im Geltungsbereich des Elements) ODER der Hintergrund ist ein Akzent-Verlauf (.lk-btn-haupt).
+    const istGefuellt = (e: Element) => {
+      const s = getComputedStyle(e);
+      const akzent = rgb(s.getPropertyValue("--accent").trim() || "#ff6a1f");
+      return s.backgroundColor === akzent || (s.backgroundImage.includes("linear-gradient") && s.backgroundImage.includes(akzent));
+    };
+    const bedienbar = [...document.querySelectorAll("a[href], button, input:not([type='hidden']), select, textarea, summary, [role='button']")];
+    const gefuellt = bedienbar.filter((e) => sichtbar(e) && e.getBoundingClientRect().height >= 36 && istGefuellt(e)).map(text);
+    // Tippflächen: alle Bedienelemente der Seite samt Kopf und unterer Leiste. Ausgenommen: Links im Fließtext (WCAG 2.5.8, "inline");
+    // bei Häkchen und Auswahlknöpfen zählt die umschließende Beschriftung.
+    const imFliesstext = (e: Element) =>
+      e.tagName === "A" && getComputedStyle(e).display === "inline" && [...(e.parentElement?.childNodes ?? [])].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim().length > 1);
+    const zuKlein = bedienbar
+      .filter((e) => sichtbar(e) && !imFliesstext(e) && !e.closest("nextjs-portal"))
+      .map((e) => (e.matches("input[type='checkbox'], input[type='radio']") ? (e.closest("label") ?? e) : e))
       .map((e) => ({ t: text(e), r: e.getBoundingClientRect() }))
       .filter((x) => x.r.height < 43.5 || x.r.width < 43.5)
       .map((x) => `${x.t}: ${Math.round(x.r.width)}x${Math.round(x.r.height)}`);
@@ -58,31 +74,48 @@ export async function messeSeite(page: Page) {
     const kleintexte = [...document.querySelectorAll("main *")]
       .filter((e) => sichtbar(e) && [...e.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && (n.textContent ?? "").trim()) && parseFloat(getComputedStyle(e).fontSize) < 14)
       .map((e) => `${text(e)}: ${getComputedStyle(e).fontSize}`);
-    const [r, g, b] = (getComputedStyle(document.body).backgroundColor.match(/\d+/g) ?? ["255", "255", "255"]).map(Number);
+    const grund = getComputedStyle(document.body).backgroundColor;
+    const [r, g, b] = (grund.match(/\d+/g) ?? ["255", "255", "255"]).map(Number);
     return {
       gefuellt,
       zuKlein,
       kleintexte,
       seitlich: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       dunkel: (r + g + b) / 3 < 150,
-      grund: getComputedStyle(document.body).backgroundColor,
+      grund,
     };
   });
 }
 
-/** Die gemeinsamen Prüfpunkte als weiche Erwartungen: ein Lauf zeigt alle Funde einer Seite, nicht nur den ersten. */
-export type BekannteFunde = { dunkel?: boolean; gefuellt?: boolean; kleintexte?: string[] | "alle" };
+/**
+ * Bekannte Funde und begründete Ausnahmen je Seite. Jeder Fund braucht ein eigenes test.fail mit Backlog-Nummer; `ohneHauptaktion` ist für Seiten,
+ * die absichtlich keine Hauptaktion haben (Begründung als Text).
+ */
+export type BekannteFunde = { dunkel?: boolean; gefuellt?: boolean; ohneHauptaktion?: string; kleintexte?: string[] | "alle"; zuKlein?: RegExp[] };
 
+// Bekannte Funde, die viele Seiten betreffen (je ein test.fail in l11-spieler.spec.ts bzw. l11-veranstalter.spec.ts).
+/** Backlog 474: am Handy ist der Mittelknopf der unteren Leiste neben der Hauptaktion gefüllt. */
+export const MITTELKNOPF = "Spiel suchen";
+/** Backlog 477: die Links im Kopf sind am Desktop 20 px hoch. */
+export const KOPF_LINKS = /^(Offene Spiele|Livescore|Rangliste): \d+x20$/;
+/** Backlog 478: die Farbfelder im Profil sind 28 px breit. */
+export const FARBFELDER = /: 28x44$/;
+
+/**
+ * Die gemeinsamen Prüfpunkte als weiche Erwartungen: ein Lauf zeigt alle Funde einer Seite, nicht nur den ersten.
+ * Der erste gezeichnete Frame (Hell-Dunkel-Sprung) wird hier NICHT gemessen; dafür gibt es tests/e2e/messung/look-flackern-prod.spec.ts.
+ */
 export async function pruefeSeite(page: Page, name: string, bekannt: BekannteFunde = {}) {
   await expect(page.locator("main").first(), `${name}: Hauptbereich`).toBeVisible({ timeout: 60_000 });
   // Der Look kommt mit dem Seitenstrom nach: kurz auf den dunklen Grund warten, erst dann messen.
   if (!bekannt.dunkel) await expect.soft.poll(async () => (await messeSeite(page)).dunkel, { message: `${name}: dunkler Grund`, timeout: 15_000 }).toBe(true);
   const m = await messeSeite(page);
-  if (!m.dunkel && !bekannt.dunkel) console.log(`${name}: Hintergrund ${m.grund}`);
   expect.soft(m.seitlich, `${name}: kein seitliches Scrollen`).toBe(false);
-  if (!bekannt.gefuellt) expect.soft(m.gefuellt.length, `${name}: höchstens eine gefüllte Hauptaktion (${m.gefuellt.join(" | ")})`).toBeLessThanOrEqual(1);
-  expect.soft(m.zuKlein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
-  // Bekannte Funde stehen je in einem eigenen test.fail mit Backlog-Verweis und werden hier ausgenommen.
+  const haupt = m.gefuellt.filter((x) => x !== MITTELKNOPF);
+  if (bekannt.ohneHauptaktion) expect.soft(haupt, `${name}: keine gefüllte Fläche (${bekannt.ohneHauptaktion})`).toEqual([]);
+  else if (!bekannt.gefuellt) expect.soft(haupt, `${name}: genau eine gefüllte Hauptaktion neben dem Mittelknopf`).toHaveLength(1);
+  const klein = m.zuKlein.filter((x) => ![KOPF_LINKS, ...(bekannt.zuKlein ?? [])].some((r) => r.test(x)));
+  expect.soft(klein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
   const ausgenommen = bekannt.kleintexte;
   if (ausgenommen !== "alle") expect.soft(m.kleintexte.filter((k) => !ausgenommen?.includes(k)), `${name}: Text mindestens 14 px`).toEqual([]);
 }

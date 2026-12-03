@@ -37,10 +37,10 @@ for (const f of L11_FENSTER) {
     await expect(page.getByTestId("organizer-info")).toHaveCount(0);
     d1.pruefe();
     // Bekannte Funde (Backlog 474, 475) sind ausgenommen und stehen unten je in einem eigenen test.fail.
-    await pruefeSeite(page, `Turnier anlegen ${f.name}`, { gefuellt: f.name === "handy", kleintexte: "alle" });
+    await pruefeSeite(page, `Turnier anlegen ${f.name}`, { kleintexte: "alle" });
     await page.goto("/turniere");
     await expect(page.getByTestId("turnier-anlegen")).toBeVisible();
-    await pruefeSeite(page, `Turniere ${f.name}`, { gefuellt: f.name === "handy" });
+    await pruefeSeite(page, `Turniere ${f.name}`);
     expect(fehler.liste()).toEqual([]);
   });
 
@@ -55,25 +55,31 @@ for (const f of L11_FENSTER) {
     await d1c.tu("So wirst du Veranstalter", () => clickReady(page.getByTestId("veranstalter-hinweis").getByRole("link", { name: "So wirst du Veranstalter" })));
     await expect(page).toHaveURL(/\/kontakt$/);
     d1c.pruefe();
-    await pruefeSeite(page, `Kontakt ${f.name}`, { dunkel: true }); // Backlog 476
+    await pruefeSeite(page, `Kontakt ${f.name}`, { dunkel: true, ohneHauptaktion: "Textseite mit Kontaktwegen" }); // Backlog 476
     expect(fehler.liste()).toEqual([]);
   });
 
   // Bekannt rot. Wird ein Fund behoben, meldet Playwright „unerwartet bestanden“: dann das test.fail und die Ausnahme oben entfernen.
-  for (const [nummer, was, pruefung] of [
-    [474, "Turnier anlegen: höchstens eine gefüllte Hauptaktion", (m: Awaited<ReturnType<typeof messeSeite>>) => expect(m.gefuellt.length).toBeLessThanOrEqual(1)],
-    [475, "Turnier anlegen: Text mindestens 14 px", (m: Awaited<ReturnType<typeof messeSeite>>) => expect(m.kleintexte).toEqual([])],
+  // 474 zeigt sich nur am Handy (untere Leiste mit gefülltem Mittelknopf); am Desktop müssen die Prüfungen bestehen.
+  for (const [nummer, was, pfad, nurHandy] of [
+    [474, "Meine Spiele: höchstens eine gefüllte Fläche", "/app", true],
+    [474, "Turnierliste: höchstens eine gefüllte Fläche", "/turniere", true],
+    [474, "Turnier anlegen: höchstens eine gefüllte Fläche", "/app/turniere/neu", true],
+    [475, "Turnier anlegen: Text mindestens 14 px", "/app/turniere/neu", false],
   ] as const) {
     test(`Backlog ${nummer} ${was} (${f.name})`, async ({ browser }) => {
       const page = await neueSeite(browser, f);
-      await newUserLook(page, `l11b${nummer}${f.name}`);
-      await query("update users set is_organizer = true where email = $1", [`l11b${nummer}${f.name}-${run}@test.local`]);
-      await page.goto("/app/turniere/neu");
-      await expect(page.getByLabel("Name des Turniers")).toBeVisible({ timeout: 60_000 });
+      const key = `l11b${nummer}${pfad.length}${f.name}`;
+      await newUserLook(page, key);
+      await query("update users set is_organizer = true where email = $1", [`${key}-${run}@test.local`]);
+      await page.goto(pfad);
+      await expect(page.locator("main").first()).toBeVisible({ timeout: 60_000 });
+      await expect.poll(async () => (await messeSeite(page)).dunkel).toBe(true);
+      await page.waitForLoadState("networkidle");
       const m = await messeSeite(page);
-      // 474 zeigt sich nur am Handy (untere Leiste mit gefülltem Mittelknopf); am Desktop muss die Prüfung bestehen.
-      test.fail(nummer === 475 || f.name === "handy", `Backlog ${nummer}`);
-      pruefung(m);
+      test.fail(!nurHandy || f.name === "handy", `Backlog ${nummer}`);
+      if (nummer === 474) expect(m.gefuellt.length).toBeLessThanOrEqual(1);
+      else expect(m.kleintexte).toEqual([]);
     });
   }
 
