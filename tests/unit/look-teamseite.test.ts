@@ -35,7 +35,7 @@ describe("Teamseite im Look (5b-1a)", () => {
   it("genau EINE Hauptaktion je Rolle: ein einziges lk-btn-haupt im Kopf; Rollen und Aktion kommen aus der Seite", () => {
     expect(look.match(/lk-btn-haupt/g)).toHaveLength(1);
     expect(seite).toContain('rolle === "captain"');
-    expect(seite).toContain("Spiel anbieten");
+    expect(seite).toContain("einstieg.label"); // Hauptaktion des Captains aus dem Helfer (Schalter AUS: "Spiel anbieten", siehe suche-einstieg.test.ts)
     expect(seite).toContain("Nächstes Spiel ansehen");
     expect(seite).toContain("Kader ansehen"); // Mitglied ohne Spiel: eine ruhige Aktion, kein leerer Bereich
     expect(seite).toContain("Anmelden, um dieses Team herauszufordern");

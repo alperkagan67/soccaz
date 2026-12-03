@@ -7,6 +7,7 @@ import type { ReactNode } from "react";
 const zustand = vi.hoisted(() => ({ an: false, nurTurnier: false }));
 const nutzer = { id: "u1", name: "Murat Kaya", position: "Mittelfeld", city: "Bottrop" };
 
+vi.mock("@/server/suche-assistent", () => ({ sucheAssistentAn: async () => false })); // Schalter AUS: kein Datenbankzugriff im Unit-Test
 vi.mock("@/server/look-schalter", () => ({ lookAn: async () => zustand.an }));
 vi.mock("@/server/session", () => ({ requireUser: async () => nutzer }));
 vi.mock("@/lib/turnier-only", () => ({ gesperrtFuerNutzer: () => zustand.nurTurnier }));
