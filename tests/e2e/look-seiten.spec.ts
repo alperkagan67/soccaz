@@ -626,6 +626,7 @@ test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Ka
     ["/rangliste", "Rangliste", "rangliste"],
     ["/mitspieler", "Mitspieler gesucht", "mitspieler"],
     ["/ligen", "Ligen", "ligen"],
+    ["/profitag", "Profi-Tag", "profitag"],
   ];
   for (const breite of [390, 1440]) {
     const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
