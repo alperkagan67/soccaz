@@ -8,7 +8,7 @@ Grenzen: Das Namensschema stützt sich auf die vorhandene Ablage `abnahme/` nebe
 - Der Test-Agent ist **frisch**, nie der Ersteller, ohne Vorwissen aus Diff, Code oder Vertrag. Er wird **nur vom Task Manager** gestartet; das Ergebnis geht an den Task Manager.
 - Er bekommt **nur** das Ziel in Nutzersprache, die Startadresse und ein Testkonto. **X bekommt er nicht**; der Task Manager vergleicht die gezählten Aktionen mit X.
 - Er spielt den Ablauf im Browser nach (Methode siehe 3), nur gegen eine **lokale Instanz mit Testdaten**, ohne versionierte Dateien zu ändern.
-- Speicherregeln: höchstens 2 Dev-Server, **ein Chromium zur Zeit**, Server danach beenden, Port 3100 gehört dem Nutzer.
+- Speicherregeln: höchstens 2 Dev-Server, **ein Chromium zur Zeit**, Server danach beenden, Port 3100 gehört dem Nutzer. **Verschärft ab 2026-12-03 (Orchestrator, Speicher knapp):** lokal **kein voller Unit-Lauf** mehr, nur die betroffenen Testdateien mit `--maxWorkers=2` (den vollen Lauf macht die CI); im ganzen Team **höchstens 1 Dev-Server und 1 Browser gleichzeitig**, die Zuteilung macht der Task Manager; Server, Browser und Vitest sofort nach Gebrauch beenden. Quelle: Orchestrator, 2026-12-03; `CLAUDE.md` und `AGENTS-SETUP.md` sind dazu nicht geändert (NEEDS-USER).
 - Bestanden: Ziel erreicht in höchstens X Aktionen, ohne Hilfe und ohne Sackgasse (Sackgasse = kein erkennbarer nächster Schritt oder ein Fehler ohne Ausweg). Sonst `REVIEW-CHANGES`.
 
 ## 2. Umgebung festhalten (vor dem Lauf, vom Task Manager oder Worker)

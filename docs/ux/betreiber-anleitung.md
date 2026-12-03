@@ -71,7 +71,7 @@ Jeder Mitarbeiter einer Halle bekommt einen eigenen Zugang. Zugänge werden nie 
 
 Spieler können ihr Profil auch für Besucher ohne Anmeldung („Gäste“) sichtbar machen. Du musst dafür nichts einstellen.
 
-1. Jeder Spieler wählt selbst: bei der Anmeldung im Willkommen (Schritt „Dein Start“, nur ab 18) und später jederzeit in seinen Einstellungen („Auch für Gäste sichtbar?“). Es ist nichts vorausgewählt; ohne Wahl sehen Gäste das Profil nicht.
+1. Jeder Spieler wählt selbst: bei der Anmeldung im Willkommen (Schritt „Dein Start“, nur ab 18) und später jederzeit in seinen Einstellungen unter „Profil“ („Auch für Gäste sichtbar?“). Es ist nichts vorausgewählt; ohne Wahl sehen Gäste das Profil nicht.
 2. Wer „ja“ wählt, bestätigt mit einem Häkchen, dass er mindestens 18 Jahre alt ist. Das Häkchen wird nicht gespeichert.
 3. Gäste sehen dann nur: Profilbild, Name, Stadt, Position, Statistik, Abzeichen und Teams. Kommende Spiele, Spielverlauf, Hallen, Orte und Uhrzeiten sehen nur angemeldete Mitglieder. Unter 18 bleibt das Profil privat. Dieser Umfang gilt seit #597.
 
@@ -102,6 +102,18 @@ Alle wichtigen Änderungen stehen im Änderungsprotokoll: wer, wann, was.
 
 **Gut zu wissen:**
 - Das Protokoll wird nicht von selbst gelöscht und enthält keine Passwörter. Bei Sperren steht der Grund im Protokoll; bei Hallenzugängen stehen nur Kennungen, nie die E-Mail-Adressen.
+
+## 7. Ein Spieler fragt, wie er sein Konto löscht (Einstellungen)
+
+Jeder Spieler hat unter „Einstellungen“ (Konto-Menü) mehrere Seiten: „Profil“ (Name, Stadt, Position, Profilbild und Sichtbarkeit), „Benachrichtigungen“, „Zahlungskarte“ (nur wenn das Kartenmodell eingeschaltet ist), „Meine Daten“ (alle Daten herunterladen) und „Konto löschen“. Du kannst einem Spieler den Weg so erklären.
+
+1. Der Spieler öffnet das Konto-Menü, wählt „Einstellungen“ und dort „Konto löschen“.
+2. Die Seite zeigt **vorher**, was passiert und was noch im Weg steht. Unter „Vorher noch zu erledigen“ stehen die Hindernisse mit einem Link zum nächsten Schritt: zum Beispiel ein offenes Spiel oder ein Turnier („Zu deinen Spielen und Turnieren“), ein Restbetrag oder eine laufende Zahlung („Zum Kontakt“, der Support klärt es), eine Admin-Rolle, oder dass er der einzige Admin eines Teams mit Mitgliedern ist („Bitte mache zuerst jemanden zum Admin“, Link „Zum Team“).
+3. Unter „Deine Teams“ steht je Team, was geschieht: „wird aufgelöst, weil du das einzige Mitglied bist“, „du verlässt das Team, es bleibt bestehen“ oder „mache zuerst jemanden zum Admin“.
+4. Ist die Vorschau gerade nicht verfügbar, steht dort ein Hinweis; das Löschen geht trotzdem, vorher wird alles geprüft.
+
+**Gut zu wissen:**
+- Die Liste ist nur eine Vorschau: maßgeblich bleibt die Prüfung beim Löschen selbst. Hat das Konto eine Admin-Rolle, muss sie zuerst entfernt werden; Rollen vergibst Du als Admin 1 unter „Nutzer“.
 
 ## Offene Punkte
 - Keine Funktion der Anleitung wartet auf einen Code-PR. Gebaut: Look-Schalter (#598), Einspringer (#585), Privatspiele (#594), Gäste-Umfang (#597), Entsperren mit Grund (#618). Der neue Look wird erst nach Freigabe und nach Klärung der Kanzlei-Frage K21 eingeschaltet.
