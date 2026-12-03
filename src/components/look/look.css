@@ -425,7 +425,7 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header
 .lk-unterabschnitt { font-size: 0.9375rem; font-weight: 700; color: var(--muted); }
 .lk-abschnitt-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
 .lk-gedaempft { color: var(--muted); font-weight: 500; }
-.lk-status { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.8125rem; font-weight: 700; line-height: 1; }
+.lk-status { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.875rem; font-weight: 700; line-height: 1; }
 .lk-status[data-status="ok"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
 .lk-status[data-status="warn"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
 .lk-status[data-status="danger"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
