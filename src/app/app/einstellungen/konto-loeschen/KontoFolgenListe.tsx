@@ -39,13 +39,15 @@ export function KontoFolgenListe({ folgen }: { folgen: KontoFolgen | null }) {
       {folgen.teams.length > 0 && (
         <div className="space-y-2" data-testid="folgen-teams">
           <h2 className="text-lg font-semibold">Deine Teams</h2>
-          <ul className="space-y-2 text-sm">
+          <ul className="space-y-4 text-sm">
             {folgen.teams.map((t) => (
+              // eine fließende Zeile "Teamname · Folge"; das Polster hält die Tippfläche des Namens bei 44 px, ohne die Zeile zu zerreißen
               <li key={t.slug}>
-                <Link href={`/teams/${t.slug}`} className={LINK}>
+                <Link href={`/teams/${t.slug}`} className="py-3 text-accent-fg underline">
                   {t.name}
                 </Link>
-                <p>{FOLGE[t.folge]}</p>
+                {" · "}
+                {FOLGE[t.folge]}
               </li>
             ))}
           </ul>
