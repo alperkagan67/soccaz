@@ -15,6 +15,19 @@ import { query, setPlatformSetting, startMatchNow, userIdByEmail } from "./helpe
 // Die Daten (Teams, Spiel) entstehen mit Schalter AUS (die geteilten Helfer arbeiten mit der bisherigen Oberfläche); danach schaltet der Test ein.
 // Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder bei 390 und 1440 ab.
 const BILDER = process.env.BILDER_ZIEL;
+/** Politur 2: Zahl der sichtbaren GEFÜLLTEN Akzentflächen (Knopf oder Link, mindestens 36 px hoch) auf der ganzen Seite inklusive Kopf und unterer Navigation. Ziel: höchstens eine je Bildschirm. */
+async function gefuellteFlaechen(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.background = "var(--accent)";
+    document.body.appendChild(probe);
+    const akzent = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [...document.querySelectorAll("button, a, [role='button']")]
+      .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36)
+      .map((e) => (e.textContent ?? "").trim().slice(0, 30));
+  });
+}
 const DUNKEL = 150; // Summe der Kanäle (Rasengrund 15, 25, 20 liegt weit darunter, jedes Hell weit darüber)
 
 test.describe.configure({ mode: "serial" });
@@ -158,9 +171,9 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       }
       await bild(page, name, breite);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
-      if (name === "lobby-offen") {
-        const gefuellt = await page.locator("[data-lobbyseite] button.btn-primary, [data-lobbyseite] button.bg-accent").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)").length);
-        expect(gefuellt, "Offene Lobby: höchstens eine gefüllte Hauptaktion").toBeLessThanOrEqual(1);
+      if (name === "lobby-offen" || name === "lobby-uebersicht") {
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `${name}: höchstens eine gefüllte Primärfläche (inkl. Kopf und Navigation): ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
       }
       await kontrastMessen(page, `${name}`, breite, gemessen);
     }
@@ -575,6 +588,10 @@ test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unver�
     expect(abgeschnitten, "Felder nicht schmaler als 150 px").toEqual([]);
     const tippflaeche = await page.locator("main label:has(input[type=checkbox]), main label:has(input[type=radio])").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
     expect(tippflaeche, "Checkbox/Radio-Zeilen mindestens 44 px").toEqual([]);
+    {
+      const gefuellt = await gefuellteFlaechen(page);
+      expect(gefuellt, `Einstellungen ${breite}: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+    }
     await kontrastMessen(page, `einstellungen-${breite}`, breite, gemessen);
     await axeMelden(page, test.info(), `look-seiten-einstellungen-${breite}`);
     await bild(page, "einstellungen-l4b", breite);
@@ -609,6 +626,10 @@ test("Halle Kalender im Look (L6): Kopf mit Rückweg, Öffnungs- und Sperrzeiten
       expect(zuKlein, "Kleintexte mindestens 14 px").toEqual([]);
       const klein = await page.locator("main label:has(input[type=checkbox]), main button, main a.lk-textlink").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
       expect(klein, "Tippflächen mindestens 44 px").toEqual([]);
+      {
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `Halle Kalender ${breite}: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+      }
       await kontrastMessen(page, `halle-kalender-${breite}`, breite, gemessen);
       await axeMelden(page, test.info(), `look-seiten-halle-kalender-${breite}`);
       await bild(page, "halle-kalender-l6", breite);
@@ -720,8 +741,8 @@ test("Spiel-Detail und Spielerprofil im Look (L7b): Gestaltung per Attribut, Inh
       const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
       expect(zuKlein, `${klein(name)}: Kleintexte mindestens 14 px`).toEqual([]);
       if (name === "spiel") {
-        const gefuellt = await page.locator("[data-spielseite] button.bg-accent").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)").length);
-        expect(gefuellt, "Spiel-Detail: höchstens eine gefüllte Hauptaktion").toBeLessThanOrEqual(1);
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `Spiel-Detail: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
       }
       await kontrastMessen(page, `${name}-captain`, breite, gemessen);
       await axeMelden(page, test.info(), `look-seiten-${name}-detail-${breite}`);
@@ -739,7 +760,7 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
   const von = new Date(Date.now() + 3 * 86_400_000);
   von.setUTCHours(17, 0, 0, 0);
   const bis = new Date(von.getTime() + 3 * 3_600_000);
-  const [queue] = await query<{ id: string }>("insert into matchmaking_queue (team_id, created_by, city, duration_min, windows, note, expires_at) values ($1, $2, 'Essen', 60, $3::jsonb, 'Look L8', now() + interval '2 days') returning id", [teamA, captainId, JSON.stringify([{ from: von.toISOString(), to: bis.toISOString() }])]);
+  const [queue] = await query<{ id: string }>("insert into matchmaking_queue (team_id, created_by, city, duration_min, windows, note, expires_at) values ($1, $2, 'Essen', 60, $3::jsonb, 'Wir spielen gern abends', now() + interval '2 days') returning id", [teamA, captainId, JSON.stringify([{ from: von.toISOString(), to: bis.toISOString() }])]);
   try {
   for (const breite of [390, 1440]) {
     const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();

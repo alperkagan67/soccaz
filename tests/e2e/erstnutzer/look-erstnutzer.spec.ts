@@ -37,6 +37,20 @@ const hell = (farbe: string) => {
 };
 const hintergrund = (page: Page) => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
 
+/** Zahl der sichtbaren gefüllten Akzentflächen (Knopf oder Link, mindestens 36 px hoch) auf der ganzen Seite inklusive Kopf und unterer Navigation. */
+async function gefuellteFlaechen(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const probe = document.createElement("div");
+    probe.style.background = "var(--accent)";
+    document.body.appendChild(probe);
+    const akzent = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [...document.querySelectorAll("button, a, [role='button']")]
+      .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36)
+      .map((e) => (e.textContent ?? "").trim().slice(0, 30));
+  });
+}
+
 async function kleintexte(page: Page, sel: string) {
   return page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, th, td")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
 }
@@ -57,6 +71,8 @@ test("Liga und Profi-Tag (Detailseiten) im Look als Gast: Titel, Tabelle/Bewerbu
         expect(hell(await hintergrund(page)), `${name}: dunkler Grund`).toBeLessThan(150);
         expect(await kleintexte(page, "[data-liste]"), `${name}: Kleintexte >= 14 px`).toEqual([]);
         expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: kein seitliches Scrollen`).toBe(true);
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `${name} ${breite}: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
         await axeMelden(page, test.info(), `erstnutzer-${name}-${breite}`);
         await bild(page, `s11-${name}-${breite}`);
       }
