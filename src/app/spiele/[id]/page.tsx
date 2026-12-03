@@ -17,12 +17,15 @@ import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matches } from "@/db/schema";
 import { canViewMatch, getMatchPage } from "@/server/results";
+import { turnierspielSichtbar } from "@/server/turnier-sicht";
 import { KommtBald } from "@/components/KommtBald";
 import { spielGesperrt } from "@/server/turnier-only";
 import { PersonName } from "@/components/PersonName";
 import { autorLabel, personRef } from "@/lib/lobby-namen";
 import { getCurrentUser } from "@/server/session";
+import { canUser } from "@/lib/roles";
 import { getViewerSicht } from "@/server/viewer-sicht";
+import { lookAn } from "@/server/look-schalter";
 import { ScoreDialog } from "@/app/lobby/[id]/uebersicht/ScoreDialog";
 import { MatchPhotos } from "./MatchPhotos";
 import { StreamEmbed } from "./StreamEmbed";
@@ -41,13 +44,16 @@ export async function generateMetadata({ params }: PageProps<"/spiele/[id]">): P
 const EVENT_LABEL = { goal: "Tor", yellow_card: "Gelbe Karte", red_card: "Rote Karte" } as const;
 const EVENT_TONE = { goal: "bg-accent", yellow_card: "bg-card-yellow", red_card: "bg-card-red" } as const;
 
-export default async function MatchPage({ params }: PageProps<"/spiele/[id]">) {
+export default async function MatchPage({ params, searchParams }: PageProps<"/spiele/[id]">) {
   const { id } = await params;
+  const sp = await searchParams;
+  const token = typeof sp.t === "string" ? sp.t : null; // Einladungslink eines privaten Turniers (nur Prüfwert, wird nie angezeigt)
   const user = await getCurrentUser();
   const page = await getMatchPage(id, user ? { id: user.id, role: user.role } : null);
   if (!page) notFound();
   // Nicht öffentlich sichtbare Spiele (Privatspiel, private Herausforderung): Existenz nicht verraten, gleiche Antwort wie bei einem nicht vorhandenen Spiel
-  if (!canViewMatch(page)) notFound();
+  const turnierSicht = page.match.kind === "tournament" ? await turnierspielSichtbar(id, user ? { id: user.id, role: user.role } : null, token) : false;
+  if (!canViewMatch(page, turnierSicht)) notFound();
 
   // TURNIER_ONLY: nur Spiele eines Turniers (serverseitige Zuordnung, Ergebnis melden) bleiben offen; alle anderen Spiele zeigen "Kommt bald" (Plattform-Admin ausgenommen)
   if (await spielGesperrt(id)) return <KommtBald />;
@@ -71,15 +77,16 @@ export default async function MatchPage({ params }: PageProps<"/spiele/[id]">) {
   const tie = match.kind === "tournament" ? await tieStandFuerSpiel(match.id, match.status) : null; // nur bei beendetem Turnierspiel eine Abfrage
   const tieOffen = tie && v?.canDecide ? tie.offen : null; // offener Gleichstand im K.-o.-Spiel: Entscheidung direkt auf der Spielseite (Veranstalter/Admin)
   const abpfiff = Boolean(v?.canRecord) && match.kind === "tournament" && !v?.mySide && Boolean(v?.canManage);
+  const imLook = await lookAn(); // Neuer Look (Paket L7b, Schalter look_start_enabled, Standard AUS): nur die Gestaltung ändert sich (Attribut am Seitenrahmen), Inhalt, Panels und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" {...(imLook ? { "data-spielseite": "" } : {})}>
       <h1 className="sr-only">{match.homeName} gegen {match.awayName}</h1>
       <header className="space-y-2">
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted">{formatDateTime(match.startsAt)} Uhr · {match.durationMin} Min{match.venueText ? ` · ${match.venueText}` : ""}</p>
           {/* feste Breite, linksbündig: der Wechsel "○ Verbinde…" -> "● Live" verschiebt nichts (CLS, AC-21) */}
           <span className="inline-block w-24 text-left">
-            <LiveIndicator eventsUrl={`/api/spiele/${match.id}/events`} />
+            <LiveIndicator eventsUrl={`/api/spiele/${match.id}/events${match.kind === "tournament" && token ? `?t=${encodeURIComponent(token)}` : ""}`} verbundenText={phase === "live" ? undefined : "● Verbunden"} />
           </span>
         </div>
         <div className="card grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-center">
@@ -108,6 +115,11 @@ export default async function MatchPage({ params }: PageProps<"/spiele/[id]">) {
         {user && match.kind !== "tournament" && (
           <p className="text-center text-xs">
             <Link href={`/lobby/${match.id}`} className="text-muted underline">Zur Lobby</Link>
+          </p>
+        )}
+        {canUser(user, "finance") && (match.status === "lobby" || match.status === "confirmed") && (
+          <p className="text-center text-xs">
+            <Link href={`/admin/finanzen/spiel/${match.id}`} className="text-muted underline" data-testid="finanzen-absage-link">Finanzen und Absage mit Erstattung</Link>
           </p>
         )}
       </header>
@@ -207,7 +219,7 @@ export default async function MatchPage({ params }: PageProps<"/spiele/[id]">) {
         />
       )}
 
-      {matchPhotosEnabled() && <MatchPhotos matchId={match.id} photos={photos} canUpload={v?.canUploadPhoto ?? false} canModerate={v?.platformAdmin ?? false} />}
+      {matchPhotosEnabled() && <MatchPhotos matchId={match.id} photos={photos} canUpload={v?.canUploadPhoto ?? false} canModerate={v?.platformAdmin ?? false} token={match.kind === "tournament" ? token : null} />}
 
       <section className="card space-y-2">
         <h2 className="font-semibold">Spielverlauf</h2>

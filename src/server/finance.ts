@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { berlinMonthRange, toBerlinInputValue } from "@/lib/time";
 import { UNMATCHED_THRESHOLD, unmatchedAlertData } from "./payments/unmatched";
 import { frozenStage, frozenTournaments } from "./tournaments";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
@@ -11,6 +12,7 @@ import { formatEuro } from "@/lib/money";
 import { audit } from "./audit";
 import { ensureRefundRow } from "./payments/charge";
 import { UNKNOWN_OUTCOME } from "./payments/charge-run";
+import { OPEN_DISPUTE_STATUSES, RANK as DISPUTE_RANK } from "./payments/dispute-parse";
 import { REFUND_WRITTEN_OFF, sendPendingRefunds } from "./payments/refund";
 import { creditWallet, totalWalletLiability, trialBalance } from "./ledger";
 import { notifyUsers } from "./notifications";
@@ -30,6 +32,9 @@ export const CANCEL_ALARM_MS = 60 * 60_000;
  * Absagen, die seit mehr als CANCEL_ALARM_MS angefordert und nicht abgeschlossen sind, und Abbuchungen mit unbekanntem Ausgang / nach dem Anstoß.
  * Enthält nur IDs und Codes, keine Personendaten.
  */
+/** Streitstatus, die als abgeschlossen gelten (alle bekannten ausser den offenen); alles andere, auch ein unbekannter Status, gilt als offen (wie isDisputeOpen). */
+const GESCHLOSSENE_STREITSTATUS = Object.keys(DISPUTE_RANK).filter((s) => !(OPEN_DISPUTE_STATUSES as readonly string[]).includes(s));
+
 export async function getRefundAlerts(now: Date = new Date()) {
   const failedRefunds = await db.select({ id: paymentRefunds.id, matchId: paymentRefunds.matchId, code: paymentRefunds.failureCode, amountCents: paymentRefunds.amountCents }).from(paymentRefunds).where(and(eq(paymentRefunds.status, "failed"), sql`${paymentRefunds.failureCode} is distinct from ${REFUND_WRITTEN_OFF}`)); // abgeschrieben (Backlog 192) = aufgelöst, kein Alarm mehr
   const unknownRefunds = await db.select({ id: paymentRefunds.id, matchId: paymentRefunds.matchId }).from(paymentRefunds).where(and(eq(paymentRefunds.status, "pending"), eq(paymentRefunds.failureCode, "unknown_outcome")));
@@ -38,12 +43,19 @@ export async function getRefundAlerts(now: Date = new Date()) {
     await db.execute(sql`
       select r.id as id, r.match_id as "matchId" from payment_refunds r
       where r.status = 'pending' and r.failure_code is distinct from ${UNKNOWN_OUTCOME}
+        and not (r.tournament_id is not null and r.refund_id is null) -- Turnier-Zeile ohne Stripe-id (nie gesendet): deckt tournamentRefundsOpen, keine Doppelmeldung
+        and not exists (select 1 from payment_disputes d where d.charge_id = r.charge_id and d.status not in (${sql.join(GESCHLOSSENE_STREITSTATUS.map((x) => sql`${x}`), sql`, `)})) -- die Abbuchung hat einen OFFENEN Zahlungsstreit (unbekannter Status gilt wie dort als offen): deckt der Streit-Bereich; bei gewonnenem, verlorenem oder geschlossenem Streit zaehlt eine haengende Erstattung weiter
         and coalesce(r.attempt_started_at, (select max(a.at) from audit_log a where a.entity = 'match' and a.entity_id = r.match_id::text and a.action = 'refund.retry' and a.after ->> 'refundRowId' = r.id::text), r.created_at) < ${new Date(now.getTime() - 24 * 3_600_000)}`)
   ).rows as { id: string; matchId: string | null }[];
   // alter Versuch A nachtraeglich erfolgreich bzw. zweiter Erfolg (A und B): Stripe auf Doppelerstattung pruefen (letzte 30 Tage, nur Spiel-IDs)
   const refundLateSuccess = (
     await db.execute(sql`select a.entity_id as "matchId", a.at as at from audit_log a where a.action in ('refund.late_success_old_attempt', 'refund.duplicate_success') and a.at >= ${new Date(now.getTime() - 30 * 86_400_000)} order by a.at desc`)
   ).rows as { matchId: string; at: Date }[];
+  // Ein ERFOLG (succeeded), den die Zuordnung ignoriert hat, obwohl die Erstattung zu uns zu gehören scheint (andere Stripe-id, Betrag, PaymentIntent oder Metadaten passen nicht): Geld ist bei Stripe bewegt, bei uns nicht gebucht (Backlog 250 Nachlauf 3).
+  // NICHT dabei: unknown_refund und missing_refund_id (z. B. Erstattungen von Hand im Stripe-Dashboard: kein Alarm, sonst Rauschen). Letzte 30 Tage, nur die Stripe-Erstattungs-id, keine Personendaten.
+  const refundIgnoredSuccess = (
+    await db.execute(sql`select a.entity_id as "refundId", a.after ->> 'reason' as reason, a.at as at from audit_log a where a.action = 'refund.ignored' and a.after ->> 'outcome' = 'succeeded' and a.after ->> 'reason' in ('other_refund', 'amount_mismatch', 'payment_intent_mismatch', 'metadata_mismatch') and a.at >= ${new Date(now.getTime() - 30 * 86_400_000)} order by a.at desc`)
+  ).rows as { refundId: string; reason: string; at: Date }[];
   const stuckCancels = await db
     .select({ matchId: matches.id, since: matches.cancelRequestedAt })
     .from(matches)
@@ -107,22 +119,20 @@ export async function getRefundAlerts(now: Date = new Date()) {
             and (select max(x.paid_ready_at) from tournament_teams x where x.tournament_id = t.id) <= ${new Date(now.getTime() - 10 * 60_000)}`)
       ).rows
     : [];
-  return { failedRefunds, unknownRefunds, refundsStuck, refundLateSuccess, stuckCancels, unclearedCharges, idempotencyMismatches, legacyFailed, duplicateSuccesses, tournamentRefundsOpen, tournamentChargeStuck, tournamentWaitsForCards, tournamentLatePayments, tournamentOpenIntents, unmatched, tournamentFrozen };
+  return { failedRefunds, unknownRefunds, refundsStuck, refundLateSuccess, refundIgnoredSuccess, stuckCancels, unclearedCharges, idempotencyMismatches, legacyFailed, duplicateSuccesses, tournamentRefundsOpen, tournamentChargeStuck, tournamentWaitsForCards, tournamentLatePayments, tournamentOpenIntents, unmatched, tournamentFrozen };
 }
 
 export type Period = { from: Date; to: Date };
 
-/** "2026-11" -> Anfang und Ende des Monats (UTC). */
+/** "2026-11" -> Anfang und Ende des Berliner Kalendermonats als UTC-Zeitpunkte (Backlog 267). Nicht darstellbare Jahre ergeben null. */
 export function monthPeriod(month: string): Period | null {
-  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(month);
-  if (!m) return null;
-  const y = Number(m[1]);
-  const mo = Number(m[2]);
-  return { from: new Date(Date.UTC(y, mo - 1, 1)), to: new Date(Date.UTC(y, mo, 1)) };
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return null; // berlinMonthRange nähme sonst still den aktuellen Monat
+  const { from, to } = berlinMonthRange(month);
+  return from && to ? { from, to } : null;
 }
 
 export function currentMonth(now = new Date()): string {
-  return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  return berlinMonthRange(undefined, now).month;
 }
 
 export async function overview(period: Period) {
@@ -143,7 +153,11 @@ export async function overview(period: Period) {
         (coalesce(sum(case when debit_account = 'fees' then amount_cents else 0 end), 0) - coalesce(sum(case when credit_account = 'fees' then amount_cents else 0 end), 0))::int as fees,
         (coalesce(sum(case when debit_account = 'promo' then amount_cents else 0 end), 0) - coalesce(sum(case when credit_account = 'promo' then amount_cents else 0 end), 0))::int as promo,
         coalesce(sum(case when kind = 'topup' then amount_cents else 0 end), 0)::int as topups,
-        coalesce(sum(case when kind = 'refund' then amount_cents else 0 end), 0)::int as refunds,
+        -- Erstattungen netto: eine spaet gescheiterte Erstattung wird per adjustment mit reverses_entry_id zurueckgenommen und zaehlt dann nicht mehr (im Monat der Ruecknahme abgezogen)
+        coalesce(sum(case
+          when kind = 'refund' then amount_cents
+          when kind = 'adjustment' and exists (select 1 from ledger_entries o where o.id = ledger_entries.reverses_entry_id and o.kind = 'refund') then -amount_cents
+          else 0 end), 0)::int as refunds,
         coalesce(sum(case when kind = 'chargeback' then amount_cents else 0 end), 0)::int as chargebacks
       from ledger_entries where at >= ${period.from} and at < ${period.to}`),
   );
@@ -435,8 +449,9 @@ export async function exportLedgerCsv(period: Period): Promise<string> {
       order by l.at, l.id`),
   );
   return toCsv([
-    ["Datum", "Buchungs-ID", "Art", "Soll", "Haben", "Betrag EUR", "Spiel", "Zahlungs-ID", "Nutzer", "Grund"],
-    ...rows.map((r) => [new Date(r.at).toISOString(), r.id, r.kind, r.debit_account, r.credit_account, euroForCsv(r.amount_cents), r.match, r.payment_id, r.email, r.reason]),
+    // "Datum" bleibt unveraendert UTC (Steuerberater); "Datum Berlin" steht am Ende und passt zur Monatsauswahl
+    ["Datum", "Buchungs-ID", "Art", "Soll", "Haben", "Betrag EUR", "Spiel", "Zahlungs-ID", "Nutzer", "Grund", "Datum Berlin"],
+    ...rows.map((r) => [new Date(r.at).toISOString(), r.id, r.kind, r.debit_account, r.credit_account, euroForCsv(r.amount_cents), r.match, r.payment_id, r.email, r.reason, toBerlinInputValue(new Date(r.at)).replace("T", " ")]),
   ]);
 }
 
@@ -451,7 +466,7 @@ export type Alert = { code: string; severity: "high" | "medium"; title: string; 
  * keine Personendaten). Alles, was ein Automat NICHT loest und Geld oder einen haengenden Ablauf betrifft: Doppelabbuchung, fehlgeschlagene/ungeklaerte Erstattung, haengende Absage,
  * ungeklaerte Abbuchung, Schluesselkonflikt, Altzeile ohne Fenster.
  */
-export function cardAlertsFrom(ra: Omit<Awaited<ReturnType<typeof getRefundAlerts>>, "tournamentRefundsOpen" | "tournamentChargeStuck" | "tournamentWaitsForCards" | "tournamentLatePayments" | "tournamentOpenIntents" | "unmatched" | "tournamentFrozen" | "refundsStuck" | "refundLateSuccess"> & Partial<Pick<Awaited<ReturnType<typeof getRefundAlerts>>, "tournamentRefundsOpen" | "tournamentChargeStuck" | "tournamentWaitsForCards" | "tournamentLatePayments" | "tournamentOpenIntents" | "unmatched" | "tournamentFrozen" | "refundsStuck" | "refundLateSuccess">>): Alert[] {
+export function cardAlertsFrom(ra: Omit<Awaited<ReturnType<typeof getRefundAlerts>>, "tournamentRefundsOpen" | "tournamentChargeStuck" | "tournamentWaitsForCards" | "tournamentLatePayments" | "tournamentOpenIntents" | "unmatched" | "tournamentFrozen" | "refundsStuck" | "refundLateSuccess" | "refundIgnoredSuccess"> & Partial<Pick<Awaited<ReturnType<typeof getRefundAlerts>>, "tournamentRefundsOpen" | "tournamentChargeStuck" | "tournamentWaitsForCards" | "tournamentLatePayments" | "tournamentOpenIntents" | "unmatched" | "tournamentFrozen" | "refundsStuck" | "refundLateSuccess" | "refundIgnoredSuccess">>): Alert[] {
   const out: Alert[] = [];
   const add = (code: string, n: number, title: string, detail: string) => {
     if (n > 0) out.push({ code, severity: "high", title: `${title} (${n})`, detail });
@@ -461,6 +476,7 @@ export function cardAlertsFrom(ra: Omit<Awaited<ReturnType<typeof getRefundAlert
   add("card:unknown-refunds", ra.unknownRefunds.length, "Erstattung mit unbekanntem Ausgang", "Der Ausgang einer Erstattung ist bei Stripe unklar.");
   add("card:refund-stuck", ra.refundsStuck?.length ?? 0, "Erstattung ohne Ergebnis", "Eine Erstattung ist seit ueber 24 Stunden bei Stripe oder bei uns offen (pending ohne Ergebnis). Bitte im Stripe-Dashboard pruefen und ggf. neu versuchen oder abschreiben.");
   add("card:refund-late-success", ra.refundLateSuccess?.length ?? 0, "Erstattung nachtraeglich oder doppelt erfolgreich", "Ein frueherer Erstattungsversuch ist nachtraeglich erfolgreich gewesen, oder ein Neuversuch ebenfalls (letzte 30 Tage). Es wurde nur einmal gebucht; bitte im Stripe-Dashboard pruefen, ob doppelt erstattet wurde (Stripe begrenzt die Summe auf den Zahlungsbetrag). Der Alarm bleibt 30 Tage sichtbar und kann noch nicht quittiert werden (je Erstattung und zweiter Stripe-id nur ein Eintrag).");
+  add("card:refund-ignored-success", ra.refundIgnoredSuccess?.length ?? 0, "Erfolgsmeldung zu einer Erstattung nicht zugeordnet", "Stripe hat eine Erstattung als erfolgreich gemeldet, die wir keiner offenen Erstattung zuordnen konnten (andere Stripe-id, Betrag oder Zahlung; letzte 30 Tage). Bei Stripe ist Geld bewegt, bei uns nicht gebucht: bitte im Stripe-Dashboard pruefen. Der Alarm bleibt 30 Tage sichtbar.");
   add("card:stuck-cancels", ra.stuckCancels.length, "Absage haengt", "Eine angeforderte Absage ist seit Stunden nicht abgeschlossen.");
   add("card:uncleared-charges", ra.unclearedCharges.length, "Abbuchung ungeklaert", "Eine Abbuchung hat keinen bekannten Ausgang (unknown_outcome, nach dem Anstoss, Stripe-Suche ohne Treffer).");
   add("card:idempotency-mismatch", ra.idempotencyMismatches.length, "Abbuchung mit Schluesselkonflikt", "Ein Versuch ist am Idempotenzschluessel gescheitert und wird von keinem Automaten angefasst.");

@@ -15,13 +15,13 @@ test("Spiel suchen: Auswahl Teamspiel, Privatspiel, Turnier; genau eine Hauptakt
   await expect(modes.getByTestId("search-mode-team")).toContainText("Teamspiel");
   await expect(modes.getByTestId("search-mode-private")).toContainText("Privatspiel");
   await expect(modes.getByTestId("search-mode-tournament")).toContainText("Turnier");
-  await expect(page.getByRole("heading", { name: /Offene Lobbys/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Offene Spiele/ })).toBeVisible();
   // Gast: Privatspiel führt über die Anmeldung zurück auf die Anlage
   await expect(modes.getByRole("link", { name: "Privatspiel anlegen" })).toHaveAttribute("href", /\/anmelden\?next=\/app\/privatspiel\/neu/);
-  await expect(modes.getByRole("link", { name: "Lobby aufmachen" })).toHaveAttribute("href", "/matchmaking");
+  await expect(modes.getByRole("link", { name: "Spiel anbieten" })).toHaveAttribute("href", "/matchmaking");
   // genau eine Hauptaktion im Auswahlschritt, keine im Filter (die Liste darunter gehoert LobbyBoard, nicht diesem PR)
   await expect(modes.locator(".btn-primary")).toHaveCount(1);
-  await expect(page.getByRole("form", { name: "Lobbys filtern" }).locator(".btn-primary")).toHaveCount(0);
+  await expect(page.getByRole("form", { name: "Spiele filtern" }).locator(".btn-primary")).toHaveCount(0);
   await modes.getByRole("link", { name: "Turniere ansehen" }).click();
   await expect(page).toHaveURL(/\/turniere$/);
 });
@@ -35,7 +35,7 @@ test("Einladung als Gast: nächste Schritte sichtbar, ein Anmelden-Knopf", async
   const page = await (await browser.newContext()).newPage();
   await page.goto(`/einladung/${token}`, { timeout: 90_000 });
   await expect(page.getByRole("heading", { level: 1 })).toContainText(`Einladung FC ${run}`, { timeout: 60_000 });
-  await expect(page.getByRole("link", { name: "Anmelden und beitreten" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Anmelden und beitreten" })).toBeVisible();
   await expect(page.getByTestId("invite-steps")).toContainText("einrichten");
   await expect(page.locator("main .btn-primary")).toHaveCount(1);
 });

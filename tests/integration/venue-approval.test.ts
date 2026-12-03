@@ -3,7 +3,7 @@ import { and, eq, like, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, notifications, users } from "@/db/schema";
 import { comments } from "@/db/schema-content";
-import { venueAccess, venues } from "@/db/schema-finance";
+import { venueAccess, venueOpeningHours, venues } from "@/db/schema-finance";
 import { matchHallRequests } from "@/db/schema-matchmaking";
 import { createBookingJob, updateBookingJob } from "@/server/booking";
 import { postComment } from "@/server/content";
@@ -196,6 +196,51 @@ describe("Freischaltung und Ablehnung", () => {
   });
 });
 
+
+describe("Öffnungszeiten in der Anfrage (Vertrag 011 AC-12)", () => {
+  const stunden = (id: string) => db.select().from(venueOpeningHours).where(eq(venueOpeningHours.venueId, id)).orderBy(venueOpeningHours.weekday);
+  const MO = { weekday: 1, opensMin: 1020, closesMin: 1290 };
+  const SA = { weekday: 6, opensMin: 600, closesMin: 1440 };
+  it("Anfrage schreibt die Zeiten in derselben Transaktion; im Audit nur die Zahl der Tage; Doppelklick mit denselben Zeiten ist dieselbe Halle, mit anderen Zeiten eine Abweisung", async () => {
+    const op = await makeUser("vzeit");
+    const input = { name: name("zeit"), city: CITY, hours: [SA, MO] };
+    const a = await requestVenue(op.id, input);
+    expect((await stunden(a.id)).map((z) => [z.weekday, z.opensMin, z.closesMin])).toEqual([[1, 1020, 1290], [6, 600, 1440]]);
+    expect((await requestVenue(op.id, input)).id).toBe(a.id);
+    expect(await stunden(a.id)).toHaveLength(2);
+    await expect(requestVenue(op.id, { ...input, hours: [MO] })).rejects.toThrow(/schon vor/);
+    expect(await stunden(a.id)).toHaveLength(2);
+    const log = await db.select().from(auditLog).where(and(eq(auditLog.entityId, a.id), eq(auditLog.action, "venue.requested")));
+    expect(JSON.stringify(log[0].after)).toContain('"openingDays":2');
+  });
+  it("ungültige Zeiten: DomainError, die Halle wird nicht angelegt (eine Transaktion)", async () => {
+    const op = await makeUser("vzeit");
+    const n1 = name("zeitfalsch");
+    for (const hours of [[{ weekday: 1, opensMin: 700, closesMin: 700 }], [{ weekday: 9, opensMin: 600, closesMin: 700 }], [MO, MO], [{ weekday: 1, opensMin: 600, closesMin: 1500 }]]) {
+      await expect(requestVenue(op.id, { name: n1, city: CITY, hours }), JSON.stringify(hours)).rejects.toThrow();
+    }
+    expect(await db.select().from(venues).where(eq(venues.name, n1))).toHaveLength(0);
+  });
+  it("ohne Zeiten (Bestandsweg) bleibt alles wie bisher: keine Zeilen, kein Zwang", async () => {
+    const op = await makeUser("vzeit");
+    const a = await requestVenue(op.id, { name: name("ohnezeit"), city: CITY });
+    expect(await stunden(a.id)).toEqual([]);
+  });
+  it("erneute Anfrage ersetzt die Zeiten (nicht verdoppelt); ein Fremder ändert nichts", async () => {
+    const { operator, v } = await requested();
+    const admin = await makeUser("vadm", "admin");
+    await requestVenue(operator.id, { name: v.name, city: CITY, address: "Weg 1", hours: [MO] }).catch(() => null);
+    await rejectVenue(admin.id, v.id, "Angaben fehlen");
+    const fremd = await makeUser("vstr");
+    await expect(resubmitVenue(fremd.id, v.id, { name: v.name, city: CITY, hours: [SA] })).rejects.toThrow(/nicht gefunden/);
+    expect(await stunden(v.id)).toEqual([]);
+    await resubmitVenue(operator.id, v.id, { name: v.name, city: CITY, hours: [SA, MO] });
+    expect(await stunden(v.id)).toHaveLength(2);
+    await rejectVenue(admin.id, v.id, "Noch einmal");
+    await resubmitVenue(operator.id, v.id, { name: v.name, city: CITY, hours: [SA] });
+    expect((await stunden(v.id)).map((z) => z.weekday)).toEqual([6]);
+  });
+});
 
 describe("Betreiber-Sicht: eigene Anfrage mit Status", () => {
   it("myPendingVenues zeigt offene und abgelehnte Anfrage mit Grund, nie freigegebene oder fremde Hallen", async () => {

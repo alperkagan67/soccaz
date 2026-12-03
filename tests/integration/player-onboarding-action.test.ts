@@ -49,7 +49,7 @@ async function fresh(tag = "pob") {
 const row = async (id: string) => (await db.select().from(users).where(eq(users.id, id)))[0];
 const form = (over: Record<string, string> = {}) => {
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ name: "Alex Neu", city: "Essen", position: "Angriff", birthDate: "1995-05-05", terms: "on", next: "", ...over })) fd.set(k, v);
+  for (const [k, v] of Object.entries({ name: "Alex Neu", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "nein", terms: "on", next: "", ...over })) fd.set(k, v);
   return fd;
 };
 const yearsAgo = (years: number, dayOffset = 0) => {
@@ -196,5 +196,49 @@ describe("completeOnboardingAction: Sitzung und Wiederholung", () => {
     expect(after.termsAcceptedAt?.getTime()).toBe(before.termsAcceptedAt?.getTime());
     expect(after.onboardedAt?.getTime()).toBe(before.onboardedAt?.getTime());
     expect(signOutCalls).toHaveLength(0);
+  });
+});
+
+// Profil für Gäste sichtbar (Variante B): Wahl im Willkommen ab 18 ausdrücklich, darunter keine Wahl; gespeichert wird nur die Wahl und ihr Zeitpunkt, nie ein Alter.
+describe("completeOnboardingAction: Profil für Gäste sichtbar", () => {
+  const gast = async (id: string) => (await db.select({ g: users.profileGuestVisible, d: users.profileGuestDecidedAt, p: users.profilePublic }).from(users).where(eq(users.id, id)))[0];
+
+  it("ab 18: 'ja' macht das Profil für Gäste sichtbar (Zeitpunkt der Wahl gesetzt), 'nein' nicht; die Mitglieder-Sichtbarkeit bleibt an", async () => {
+    const a = await fresh("pgja");
+    await expect(completeOnboardingAction(undefined, form({ gastProfil: "ja" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(a.id)).toMatchObject({ g: true, p: true });
+    expect((await gast(a.id)).d).toBeInstanceOf(Date);
+    const b = await fresh("pgnein");
+    await expect(completeOnboardingAction(undefined, form({ gastProfil: "nein" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(b.id)).toMatchObject({ g: false, p: true });
+    expect((await gast(b.id)).d).toBeInstanceOf(Date);
+  });
+
+  it("ab 18 ohne Wahl: Feldfehler gastProfil, nichts geschrieben, das Konto bleibt", async () => {
+    const u = await fresh("pgohne");
+    const res = await completeOnboardingAction(undefined, form({ gastProfil: "" }));
+    expect(Object.keys(res?.fieldErrors ?? {})).toEqual(["gastProfil"]);
+    const r = await row(u.id);
+    expect(r.onboardedAt).toBeNull();
+    expect(await gast(u.id)).toMatchObject({ g: false, d: null });
+  });
+
+  it("unter 18 (mindestens 16): keine Wahl nötig; ein gesendetes 'ja' wird ignoriert, die Sichtbarkeit für Gäste bleibt aus, die Wahl-Zeit steht (kein Hinweis später)", async () => {
+    const u = await fresh("pgjung");
+    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(17), gastProfil: "ja" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(u.id)).toMatchObject({ g: false, p: true });
+    expect((await gast(u.id)).d).toBeInstanceOf(Date);
+    const v = await fresh("pgjung2");
+    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(16), gastProfil: "" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(v.id)).toMatchObject({ g: false });
+  });
+
+  it("das Alter wird nirgends gespeichert: keine Spalte, kein Eintrag im Protokoll", async () => {
+    const u = await fresh("pgalter");
+    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(40, 3), gastProfil: "ja" }))).rejects.toThrow("REDIRECT:/app");
+    const [r] = await db.select().from(users).where(eq(users.id, u.id));
+    expect(JSON.stringify(r)).not.toContain(yearsAgo(40, 3));
+    const spalten = Object.keys(r).join(",");
+    expect(spalten).not.toMatch(/birth|alter|age(?!Confirmed)/i);
   });
 });

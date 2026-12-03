@@ -442,6 +442,34 @@
       "when": 1795559864230,
       "tag": "0062_turnier_tiebreak_puffer",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1796152715139,
+      "tag": "0063_hallen_kalender",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1796214945932,
+      "tag": "0064_venue_access_mehrere",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1796222925696,
+      "tag": "0065_profil_gaeste",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1796235010141,
+      "tag": "0066_audit_index",
+      "breakpoints": true
     }
   ]
 }

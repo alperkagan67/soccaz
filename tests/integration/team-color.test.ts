@@ -61,8 +61,8 @@ describe("AC-11: Teamfarbe ändern (Server-Aktion)", () => {
   it("Mitglied ohne Admin-Rolle, fremder Nutzer und unbekannte Nutzer-ID werden abgelehnt, nichts ändert sich", async () => {
     const { team, member } = await teamWithMember();
     const stranger = await makeUser("cfremd");
-    await expect(setTeamColor(member.id, team.id, "red")).rejects.toThrow(/Team-Admins/);
-    await expect(setTeamColor(stranger.id, team.id, "red")).rejects.toThrow(/Team-Admins/);
+    await expect(setTeamColor(member.id, team.id, "red")).rejects.toThrow(/Captains/);
+    await expect(setTeamColor(stranger.id, team.id, "red")).rejects.toThrow(/Captains/);
     await expect(setTeamColor("00000000-0000-0000-0000-000000000000", team.id, "red")).rejects.toThrow();
     expect(await colorOf(team.id)).toBeNull();
   });
@@ -85,7 +85,7 @@ describe("AC-11: Teamfarbe ändern (Server-Aktion)", () => {
   it("Admin eines anderen Teams darf diese Farbe nicht ändern", async () => {
     const a = await teamWithMember();
     const b = await teamWithMember();
-    await expect(setTeamColor(a.admin.id, b.team.id, "blue")).rejects.toThrow(/Team-Admins/);
+    await expect(setTeamColor(a.admin.id, b.team.id, "blue")).rejects.toThrow(/Captains/);
     expect(await colorOf(b.team.id)).toBeNull();
   });
 

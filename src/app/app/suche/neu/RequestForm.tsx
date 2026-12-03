@@ -4,6 +4,8 @@ import { createRequestAction } from "@/server/actions";
 import { CITIES } from "@/lib/validation";
 import { STRENGTH_LABELS } from "@/lib/labels";
 import { FieldError, SubmitButton } from "@/components/FormBits";
+import { DateTimeField } from "@/components/ui/DateTimeField";
+import { ZeitHinweis } from "@/components/ZeitHinweis";
 import { useFormAction } from "@/components/useFormAction";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 
@@ -32,12 +34,7 @@ export function RequestForm({ teams, min, target, aus = false }: { teams: TeamOp
         <FieldError message={fe.teamId} />
       </div>
 
-      <div>
-        <label className="label" htmlFor="startsAt">Anstoß (deutsche Zeit)</label>
-        <input id="startsAt" name="startsAt" type="datetime-local" required min={min} step={900} className="field" />
-        <p className="mt-1 text-xs text-muted">Mindestens 24 Stunden im Voraus.</p>
-        <FieldError message={fe.startsAt} />
-      </div>
+      <DateTimeField name="startsAt" label="Anstoß (deutsche Zeit)" min={min} required error={fe.startsAt} zusatz="Mindestens 24 Stunden im Voraus." />
 
       <div className="grid grid-cols-2 gap-3">
         <div>
@@ -56,6 +53,7 @@ export function RequestForm({ teams, min, target, aus = false }: { teams: TeamOp
           <FieldError message={fe.city} />
         </div>
       </div>
+      <ZeitHinweis startsAtId="field-startsAt" stadtId="city" dauerId="durationMin" danach={target ? "Herausfordern" : "Spielsuche erstellen"} />
 
       <div>
         <label className="label" htmlFor="strength">Gesuchte Spielstärke des Gegners</label>

@@ -1,7 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { auditLog, users } from "@/db/schema";
 import { deleteAccount } from "@/server/account";
 import { setBanned, setRole } from "@/server/admin";
 import { cleanup, makeUser } from "./helpers";
@@ -62,5 +62,33 @@ describe("Schutz von Admin 1", () => {
     const owner = await makeUser("rl10", "owner");
     await expect(deleteAccount(owner.id)).rejects.toThrow(/Admin-Rolle/);
     expect(await roleOf(owner.id)).toMatchObject({ role: "admin", isOwner: true });
+  });
+});
+
+describe("Sperren und Aufheben mit Begründung (Vertrag 009 AC-8, Backlog 281)", () => {
+  const protokoll = (userId: string) => db.select({ action: auditLog.action, after: auditLog.after }).from(auditLog).where(eq(auditLog.entityId, userId)).orderBy(auditLog.at);
+
+  it("beide Richtungen verlangen 3 bis 200 Zeichen; abgewiesene Versuche ändern nichts und stehen nicht im Protokoll", async () => {
+    const admin = await makeUser("sp281a", "admin");
+    const u = await makeUser("sp281u");
+    const schlecht = ["", "  ", "ab", String.fromCharCode(0, 7, 0, 7), "x".repeat(201), undefined as unknown as string];
+    for (const grund of schlecht) await expect(setBanned(admin.id, u.id, true, grund)).rejects.toThrow(/3 bis 200/);
+    expect((await roleOf(u.id)).bannedAt).toBeNull();
+    await setBanned(admin.id, u.id, true, "Beleidigung");
+    for (const grund of schlecht) await expect(setBanned(admin.id, u.id, false, grund)).rejects.toThrow(/3 bis 200/);
+    expect((await roleOf(u.id)).bannedAt).not.toBeNull();
+    expect((await protokoll(u.id)).map((z) => z.action)).toEqual(["user.ban"]);
+  });
+
+  it("der Grund steht beim Sperren und beim Aufheben im Protokoll, ohne Steuerzeichen; 200 Zeichen sind erlaubt", async () => {
+    const admin = await makeUser("sp281b", "admin");
+    const u = await makeUser("sp281v");
+    await setBanned(admin.id, u.id, true, "x".repeat(200));
+    await setBanned(admin.id, u.id, false, "  ok" + String.fromCharCode(7) + "!  ");
+    expect((await roleOf(u.id)).bannedAt).toBeNull();
+    expect((await protokoll(u.id)).map((z) => [z.action, (z.after as { reason: string }).reason])).toEqual([
+      ["user.ban", "x".repeat(200)],
+      ["user.unban", "ok !"],
+    ]);
   });
 });

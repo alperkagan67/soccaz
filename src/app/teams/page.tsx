@@ -7,6 +7,8 @@ import { db } from "@/db";
 import { teams } from "@/db/schema";
 import { teamStats } from "@/db/schema-community";
 import { CITIES } from "@/lib/validation";
+import { lookAn } from "@/server/look-schalter";
+import { ListenKopf } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Teams" };
 
@@ -36,13 +38,18 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
     .limit(31)
     .offset((page - 1) * 30);
   const list = rows.slice(0, 30);
+  const imLook = await lookAn(); // Neuer Look (Paket L4c, Schalter look_start_enabled, Standard AUS): nur Kopf und Zeilen-Rahmen ändern sich
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
+      {imLook ? (
+        <ListenKopf titel="Teams" lead="Alle Teams auf Socaz. Schau dir Kader und Bilanz an und fordere sie heraus." />
+      ) : (
       <header className="space-y-1">
         <h1 className="text-3xl font-bold">Teams</h1>
         <p className="text-muted">Alle Teams auf Socaz. Schau dir Kader und Bilanz an und fordere sie heraus.</p>
       </header>
+      )}
       <form className="flex flex-wrap gap-2" role="search">
         <input name="q" defaultValue={q} placeholder="Teamname" aria-label="Teamname" className="field !w-auto min-w-0 flex-1" />
         <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto">
@@ -59,7 +66,7 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
         <ul className="space-y-2">
           {list.map((t) => (
             <li key={t.id}>
-              <Link href={`/teams/${t.slug}`} className="card flex items-center justify-between gap-3 hover:border-accent/50">
+              <Link href={`/teams/${t.slug}`} className={imLook ? "lk-karte lk-zeile lk-karte-link flex items-center justify-between gap-3" : "card flex items-center justify-between gap-3 hover:border-accent/50"}>
                 <span>
                   <span className="font-semibold">{t.name}</span>
                   {t.isVerified && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs text-accent-fg">Verifiziert</span>}

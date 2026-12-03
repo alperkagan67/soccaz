@@ -6,8 +6,9 @@ import { PageShell } from "@/components/ui/PageShell";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
+import { zahlungenAus } from "@/server/zahlungen-aus";
 
-const STATUS = { registration: "Anmeldung offen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
+const STATUS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 const TONE = { registration: "info", payment: "info", running: "ok", finished: "neutral", cancelled: "neutral" } as const;
 
 /**
@@ -15,7 +16,8 @@ const TONE = { registration: "info", payment: "info", running: "ok", finished: "
  * Eine Hauptaktion im Seitenkopf: zu den Turnieren.
  */
 export async function TurnierDashboard({ user }: { user: { id: string; name: string; position: string | null; city: string | null } }) {
-  const [turniere, teams] = await Promise.all([myTournamentsAsPlayerOrOrganizer(user.id), listMyTeams(user.id)]);
+  const [turniere, teams, aus] = await Promise.all([myTournamentsAsPlayerOrOrganizer(user.id), listMyTeams(user.id), zahlungenAus()]);
+  const status = aus ? { ...STATUS, payment: "Bereit melden" } : STATUS; // wie die Turnierliste: ohne Zahlungen heißt die Phase "Bereit melden"
   const firstName = user.name.split(" ")[0];
   const offen = turniere.filter((t) => t.status !== "finished" && t.status !== "cancelled").length;
   return (
@@ -44,7 +46,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
                     <span className="block truncate font-semibold">{t.name}</span>
                     <span className="block text-sm text-muted">{t.startsOn}{t.organizer ? " · Du veranstaltest" : ""}</span>
                   </span>
-                  <StatusBadge status={TONE[t.status]} label={STATUS[t.status]} viewer="self" />
+                  <StatusBadge status={TONE[t.status]} label={status[t.status]} viewer="self" />
                 </Link>
               </li>
             ))}
@@ -58,7 +60,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
           <LinkButton href="/app/teams/neu" size="sm">Team gründen</LinkButton>
         </div>
         {teams.length === 0 ? (
-          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir ein Team-Admin schickt.</p>
+          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>
         ) : (
           <ul className="space-y-2">
             {teams.map((t) => (
@@ -68,7 +70,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
                     <span className="font-semibold"><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</span>
                     <span className="block text-sm text-muted">{t.city}</span>
                   </span>
-                  <span className="text-sm text-muted">{t.role === "player" ? "Spieler" : "Team-Admin"}</span>
+                  <span className="text-sm text-muted">{t.role === "player" ? "Spieler" : "Captain"}</span>
                 </Link>
               </li>
             ))}

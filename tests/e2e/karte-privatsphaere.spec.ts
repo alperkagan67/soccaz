@@ -143,7 +143,7 @@ test("Dritte sehen nur die neutrale rote Ampel; Gäste sehen keinen Status und n
   ).toBe("");
 });
 
-test("Offene Lobbys auf Start und Suche: Gäste sehen nur Initialen und keinen Status je Person (HTML und RSC), Angemeldete die Namen", async ({
+test("Offene Spiele auf Start und Suche: Gäste sehen nur Initialen und keinen Status je Person (HTML und RSC), Angemeldete die Namen", async ({
   browser,
 }) => {
   const { a, matchId } = await setupLobby(browser, "kq");
@@ -224,11 +224,11 @@ test("Konto: Zahlungskarte ändern ausserhalb der Lobby; nur bei eingeschaltetem
 }) => {
   const page = await (await browser.newContext()).newPage();
   await newUser(page, "kk");
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/zahlung");
   const section = page.getByTestId("account-card");
   await expect(section).toBeVisible();
   await expect(
-    section.getByRole("heading", { name: "Zahlungskarte" }),
+    page.getByRole("heading", { level: 1, name: "Zahlungskarte" }),
   ).toBeVisible();
   await expect(page.getByTestId("account-card-current")).toContainText(
     "Keine Karte gespeichert.",
@@ -236,11 +236,13 @@ test("Konto: Zahlungskarte ändern ausserhalb der Lobby; nur bei eingeschaltetem
   await expect(section).toContainText("Karte ändern");
   await expect(section).not.toContainText(/Guthaben/);
 
-  // Kartenmodell aus: der Bereich ist weg
+  // Kartenmodell aus: die Seite gibt es nicht, zurück zur Übersicht ohne den Eintrag
   await setPlatformSetting("card_payments_enabled", false);
   try {
-    await page.goto("/app/einstellungen");
+    await page.goto("/app/einstellungen/zahlung");
+    await expect(page).toHaveURL(/\/app\/einstellungen$/);
     await expect(page.getByTestId("account-card")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: /Zahlungskarte/ })).toHaveCount(0);
   } finally {
     await setPlatformSetting("card_payments_enabled", true);
   }

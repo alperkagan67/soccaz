@@ -2,6 +2,7 @@
 
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
+import { ZeitHinweis } from "@/components/ZeitHinweis";
 import { proposeOptionAction, voteOptionAction, withdrawOptionAction } from "@/server/matchmaking-actions";
 
 export type OptionView = { id: string; label: string; proposedBy: "system" | string; proposedByTeamId: string | null; votedTeamIds: string[] };
@@ -16,9 +17,14 @@ export function SchedulingPanel({
   minStart,
   slots,
   dayText,
+  stadt = null,
+  durationMin = null,
   main = false,
   mainOptionId = null,
+  nachHallenabsage = false,
 }: {
+  /** Die Terminwahl ist wieder offen, weil keine Halle zugesagt hat (Vertrag 011 AC-15). */
+  nachHallenabsage?: boolean;
   /** Option, deren "Dafür stimmen" die Hauptaktion ist (lobbyStand: abstimmen); alle anderen Stimm-Knöpfe sind ruhig. */
   mainOptionId?: string | null;
   /** Hauptaktion der Ansicht (lobbyStand): nur dann ist "Vorschlag machen" orange. */
@@ -31,6 +37,9 @@ export function SchedulingPanel({
   minStart: string;
   slots: { value: string; label: string }[]; // Uhrzeiten im vereinbarten Fenster; leer = Tag und Uhrzeit frei wählbar
   dayText: string | null;
+  /** Stadt des Heimteams und Dauer des Spiels: für den Hinweis, ob zur gewählten Zeit eine Halle frei ist (Vertrag 011 AC-12). */
+  stadt?: string | null;
+  durationMin?: number | null;
 }) {
   const myVote = options.find((o) => myTeamId && o.votedTeamIds.includes(myTeamId))?.id;
   const nameOf = (id: string) => teams.find((t) => t.id === id)?.name ?? "?";
@@ -42,6 +51,11 @@ export function SchedulingPanel({
           {dayText ? `Gespielt wird ${dayText}. ` : ""}Nur die Captains stimmen ab. Stimmen beide für dieselbe Uhrzeit, steht der Termin. Danach wählt ihr die Halle. Frist: {deadlineText}.
         </p>
       </div>
+      {nachHallenabsage && (
+        <p className="text-sm font-semibold" role="note" data-testid="scheduling-nach-absage">
+          Keine Halle hat zugesagt. Wähle hier mit dem anderen Team einen neuen Termin; danach macht sich dein Team wieder bereit (das „Bereit“ wurde zurückgesetzt).
+        </p>
+      )}
       {options.length === 0 ? (
         <p className="text-sm text-muted">Noch keine Vorschläge. Mach den ersten.</p>
       ) : (
@@ -96,6 +110,7 @@ export function SchedulingPanel({
               </>
             )}
           </div>
+          {stadt && durationMin ? <ZeitHinweis startsAtId="opt-start" stadt={stadt} dauerMin={durationMin} danach="Vorschlag machen" erklaerung={`Die Frist bis ${deadlineText} gilt für eure Einigung, nicht für den Spieltermin: das Spiel kann später stattfinden.`} /> : null}
         </ActionForm>
       )}
     </section>

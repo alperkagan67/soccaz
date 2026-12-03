@@ -8,6 +8,10 @@ import { listClips } from "@/server/clips";
 import { getSetting } from "@/server/settings";
 import { requireUser } from "@/server/session";
 import { CancelForm } from "../LobbyClient";
+import { AbsageNachAbbuchung } from "../AbsageNachAbbuchung";
+import { isOwner } from "@/lib/roles";
+import { db } from "@/db";
+import { hasChargeRows } from "@/server/wallet";
 import { VenueBox } from "../VenueBox";
 import { KickoffCountdown } from "@/components/KickoffCountdown";
 import { MatchClock } from "@/components/MatchClock";
@@ -15,6 +19,7 @@ import { ClipForm, DeleteClip } from "./ClipForm";
 import { ScoreDialog } from "./ScoreDialog";
 import { ConfirmPanel } from "@/app/spiele/[id]/MatchClient";
 import { getMatchPage } from "@/server/results";
+import { lookAn } from "@/server/look-schalter";
 
 export const metadata: Metadata = { title: "Spielübersicht", robots: { index: false } };
 
@@ -40,9 +45,11 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
     { id: match.awayId, name: match.awayName, slug: match.awaySlug },
   ];
   const venueName = match.venueName ?? match.venueText;
+  const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false;
 
+  const imLook = await lookAn(); // Neuer Look (Paket L8, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
       <header className="space-y-1">
         <p className="text-sm text-muted" data-testid="game-number">Spiel #{match.number}</p>
         <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-bold sm:text-3xl" aria-label={`${match.homeName} gegen ${match.awayName}`}>
@@ -151,7 +158,7 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
         {started && !cancelled && v.participant && <ClipForm matchId={match.id} />}
       </section>
 
-      {!started && !cancelled && v.canManage && <CancelForm matchId={match.id} />}
+      {!started && !cancelled && v.canManage && (abgebucht ? <AbsageNachAbbuchung matchId={match.id} istAdmin1={isOwner(user)} /> : <CancelForm matchId={match.id} />)}
     </div>
   );
 }

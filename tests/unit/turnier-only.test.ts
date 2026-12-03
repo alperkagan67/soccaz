@@ -1,7 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { KOMMT_BALD_TEXT, pfadGesperrt, turnierOnlyOn } from "@/lib/turnier-only";
 
 // Turnier 12.12.: TURNIER_ONLY=1 (ausdrückliches Opt-in, Standard AUS überall) sperrt die Spiel-Bereiche; Turniere, Teams, Profil, Hilfe und Rechtliches bleiben offen.
+vi.mock("@/server/suche-assistent", () => ({ sucheAssistentAn: async () => false })); // Schalter AUS: kein Datenbankzugriff im Unit-Test
+vi.mock("next/server", () => ({ connection: async () => {} })); // manifest() wertet zur Laufzeit aus
+
 describe("turnierOnlyOn: nur ausdrücklich '1' schaltet ein", () => {
   it("Standard aus (auch in Produktion), nur TURNIER_ONLY=1 ein", () => {
     expect(turnierOnlyOn({})).toBe(false);
@@ -14,8 +17,8 @@ describe("turnierOnlyOn: nur ausdrücklich '1' schaltet ein", () => {
 });
 
 describe("pfadGesperrt: Bereiche der Spielvermittlung gesperrt, Turnier-Wege offen", () => {
-  const gesperrt = ["/matchmaking", "/suche", "/suche/abc", "/hallen", "/hallen/1", "/halle", "/halle/anfragen", "/rangliste", "/mitspieler", "/ligen", "/ligen/x", "/overlay", "/overlay/abc", "/profitag", "/lobby/abc", "/lobby/offen/1", "/spiel/token123", "/spiele", "/app/privatspiel/neu", "/app/suche/neu", "/app/guthaben", "/api/lobby/1/events", "/api/spiele/stream", "/api/spiele/1/events", "/api/spiele/1/live"];
-  const offen = ["/", "/turniere", "/turniere/abc", "/app", "/app/turniere/neu", "/app/teams/neu", "/app/einstellungen", "/app/benachrichtigungen", "/teams", "/teams/foo", "/spieler", "/spieler/abc", "/hilfe", "/kontakt", "/impressum", "/datenschutz", "/agb", "/hausordnung", "/unter-16", "/anmelden", "/willkommen", "/einladung/abc", "/admin", "/admin/spiele", "/api/health", "/api/auth/signin", "/api/stripe/webhook", "/api/media/1", "/offline"];
+  const gesperrt = ["/matchmaking", "/suche", "/suche/abc", "/hallen", "/hallen/1", "/halle", "/halle/anfragen", "/rangliste", "/mitspieler", "/ligen", "/ligen/x", "/overlay", "/overlay/abc", "/profitag", "/lobby/abc", "/lobby/offen/1", "/spiel/token123", "/spiele", "/app/privatspiel/neu", "/app/suche/neu", "/api/lobby/1/events", "/api/spiele/stream", "/api/spiele/1/events", "/api/spiele/1/live"];
+  const offen = ["/", "/turniere", "/turniere/abc", "/app", "/app/turniere/neu", "/app/teams/neu", "/app/einstellungen", "/app/einstellungen/profil", "/app/einstellungen/zahlung", "/app/einstellungen/konto-loeschen", "/app/benachrichtigungen", "/teams", "/teams/foo", "/spieler", "/spieler/abc", "/hilfe", "/kontakt", "/impressum", "/datenschutz", "/agb", "/hausordnung", "/unter-16", "/anmelden", "/willkommen", "/einladung/abc", "/admin", "/admin/spiele", "/api/health", "/api/auth/signin", "/api/stripe/webhook", "/api/media/1", "/offline"];
   for (const p of gesperrt) it(`gesperrt: ${p}`, () => expect(pfadGesperrt(p), p).toBe(true));
   for (const p of offen) it(`offen: ${p}`, () => expect(pfadGesperrt(p), p).toBe(false));
   it("/spiele/<id> ist NICHT pauschal gesperrt: Turnier-Spiele laufen darüber (Entscheidung nach Spielart auf der Seite), die Liste /spiele schon", () => {
@@ -47,11 +50,11 @@ describe("Revanche und PWA-Startmenü (Review R-T425)", () => {
     const alt = process.env.TURNIER_ONLY;
     try {
       process.env.TURNIER_ONLY = "1";
-      const urls = (manifest().shortcuts ?? []).map((x) => x.url);
+      const urls = ((await manifest()).shortcuts ?? []).map((x) => x.url);
       expect(urls).toEqual(["/turniere", "/app"]);
       for (const u of urls) expect(pfadGesperrt(u)).toBe(false);
       delete process.env.TURNIER_ONLY;
-      expect((manifest().shortcuts ?? []).map((x) => x.url)).toEqual(["/matchmaking", "/spiele", "/app"]);
+      expect(((await manifest()).shortcuts ?? []).map((x) => x.url)).toEqual(["/matchmaking", "/spiele", "/app"]);
     } finally {
       if (alt === undefined) delete process.env.TURNIER_ONLY; else process.env.TURNIER_ONLY = alt;
     }

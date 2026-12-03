@@ -1,4 +1,7 @@
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { istHallenSeite, offenesZiel } from "@/lib/benachrichtigungs-ziel";
+import { turnierOnlyOn } from "@/lib/turnier-only";
+import { accessHolders } from "./venue-access-rules";
 import { connection } from "next/server";
 import { db } from "@/db";
 import {
@@ -66,7 +69,9 @@ export async function notifyUsers(userIds: string[], input: NotificationInput, e
   }
   if (targets.length === 0) return 0;
 
-  await exec.insert(notifications).values(targets.map((userId) => ({ userId, type: input.type, title: input.title, body: input.body, url: safeInternalPath(input.url, null) })));
+  const url = safeInternalPath(input.url, null);
+  const halle = await mitHallenzugang([url], exec);
+  await exec.insert(notifications).values(targets.map((userId) => ({ userId, type: input.type, title: input.title, body: input.body, url: offenesZiel(url, process.env, { hallenzugang: halle.has(userId) }) }))); // TURNIER_ONLY: nie ein Link in einen gesperrten Bereich (Ausnahme: /halle für Empfänger mit Hallenzugang)
   return targets.length;
 }
 
@@ -74,9 +79,17 @@ export async function notifyUsers(userIds: string[], input: NotificationInput, e
 // Lesen für die Oberfläche
 // ---------------------------------------------------------------------------------------------
 
+/** Konten mit aktivem Hallenzugang (eine Quelle: venue-access-rules); nur abgefragt, wenn überhaupt ein Link nach /halle im Turnier-Betrieb zu entscheiden ist. */
+async function mitHallenzugang(urls: (string | null)[], exec: Parameters<typeof accessHolders>[0]): Promise<Set<string>> {
+  if (!turnierOnlyOn() || !urls.some(istHallenSeite)) return new Set();
+  return new Set([...(await accessHolders(exec)).values()].flat());
+}
+
 export async function listNotifications(userId: string, limit = 50) {
   await connection();
-  return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(limit);
+  const rows = await db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)).limit(limit);
+  const halle = await mitHallenzugang(rows.map((r) => r.url), db);
+  return rows.map((r) => ({ ...r, url: offenesZiel(r.url, process.env, { hallenzugang: halle.has(userId) }) })); // auch ALTE Zeilen (vor dem Deploy bzw. vor TURNIER_ONLY gespeichert) führen nie in einen gesperrten Bereich
 }
 
 export async function unreadCount(userId: string): Promise<number> {
@@ -140,7 +153,10 @@ export async function deliverPending(limit = 200): Promise<number> {
   ]);
   const prefs = new Map(prefRows.map((p) => [p.userId, p]));
 
+  const halle = await mitHallenzugang(pending.map((n) => n.url), db); // Stand beim Zustellen: ein entzogener Zugang verliert den Link
+
   for (const n of pending) {
+    const ziel = offenesZiel(safeInternalPath(n.url, null), process.env, { hallenzugang: halle.has(n.userId) }); // auch beim Zustellen: noch nicht zugestellte Zeilen können einen gesperrten Link tragen
     const pref = prefs.get(n.userId);
     const pushOn = pref?.push ?? true;
     const emailOn = (pref?.email ?? true) && emailsFor(n.type);
@@ -152,15 +168,15 @@ export async function deliverPending(limit = 200): Promise<number> {
       const subs = subRows.filter((s) => s.userId === n.userId);
       if (subs.length === 0) await log("push", "skipped", "Kein Gerät registriert.");
       for (const s of subs) {
-        const result = await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, { title: n.title, body: n.body, url: safeInternalPath(n.url, null) ?? "/app", tag: n.type });
+        const result = await sendPush({ endpoint: s.endpoint, p256dh: s.p256dh, auth: s.auth }, { title: n.title, body: n.body, url: ziel ?? "/app", tag: n.type });
         await log("push", result.status, result.detail);
         if (result.gone) await db.delete(pushSubscriptions).where(eq(pushSubscriptions.id, s.id));
       }
     }
 
     if (emailOn) {
-      const link = absoluteUrl(safeInternalPath(n.url, null));
-      const result = await sendEmail({ to: n.email, subject: n.title, text: `${n.body}\n\n${link}\n\nDu kannst Benachrichtigungen unter ${absoluteUrl("/app/einstellungen")} einstellen.` });
+      const link = absoluteUrl(ziel);
+      const result = await sendEmail({ to: n.email, subject: n.title, text: `${n.body}\n\n${link}\n\nDu kannst Benachrichtigungen unter ${absoluteUrl("/app/einstellungen/benachrichtigungen")} einstellen.` });
       await log("email", result.status, result.detail);
     }
 

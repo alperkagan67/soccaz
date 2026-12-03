@@ -11,6 +11,7 @@ vi.mock("@/server/session", () => ({
   }),
 }));
 vi.mock("../../src/app/app/teams/neu/TeamForm", () => ({ TeamForm: () => null }));
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Schalter AUS: der bisherige Zweig der Seite wird geprüft (L4a)
 const { default: NewTeamPage } = await import("../../src/app/app/teams/neu/page");
 
 async function nextFor(raw: unknown): Promise<string | undefined> {

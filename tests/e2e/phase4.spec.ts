@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, devLogin, futureLocal, newUser, run, seedUser, testDb } from "./helpers";
+import { fuelleTeamNachName } from "./helpers-team";
 import { callJob, diagnoseTournamentCharges, query, seedAdmin, seedCardProfile, seedPartnerVenue, setPlatformSetting } from "./helpers-db";
 import { clickWhenReady, clickReady } from "./flows";
 
@@ -50,7 +51,7 @@ test("Liga: anlegen, Teams treten bei, Tabelle, Meister", async ({ browser }) =>
 
   await admin.goto("/admin/ligen");
   await admin.getByLabel("Name", { exact: true }).fill(`E2E Saison ${run}`);
-  await admin.getByLabel("Start", { exact: true }).fill(futureLocal(-5).slice(0, 10));
+  await admin.getByLabel(/^Start/).fill(futureLocal(-5).slice(0, 10));
   await admin.getByLabel("Ende").fill(futureLocal(30).slice(0, 10));
   await clickWhenReady(admin, "Liga anlegen");
   await expect(admin.getByText("Gespeichert.")).toBeVisible();
@@ -183,6 +184,7 @@ test("Turnier: privat per Link, Captains, Karte pro Spieler, Bereit nur mit Kart
     await newUser(page, key);
     const team = `Cup ${key} ${run}`;
     await createTeam(page, team);
+    await fuelleTeamNachName(team, key); // Team-Pflicht: eine Anmeldung braucht ein vollständiges Team
     await page.goto(link);
     await page.waitForLoadState("networkidle");
     await expect(page.getByTestId("paymode-info")).toContainText("oder du als Captain"); // Bezahlen: jeder für sich, der Captain für alle oder für einzelne
@@ -213,7 +215,7 @@ test("Turnier: privat per Link, Captains, Karte pro Spieler, Bereit nur mit Kart
   const p1 = await (await browser.newContext()).newPage();
   await devLogin(p1, p1email, "Spieler Eins", `/turniere/${tid}?t=${link.split("?t=")[1]}`);
   await p1.waitForLoadState("networkidle");
-  await p1.getByTestId("tournament-team").filter({ hasText: t1.team }).getByRole("button", { name: "Dem Turnier-Kader beitreten" }).click();
+  await p1.getByTestId("tournament-team").filter({ hasText: t1.team }).getByRole("button", { name: /^Für .+ mitspielen$/ }).click();
   await expect.poll(async () => (await query("select 1 from tournament_players where tournament_id = $1 and user_id = $2", [tid, p1id])).length).toBe(1);
   for (const c of caps) {
     for (const uid of players.get(c.team)!.slice(c === t1 ? 2 : 1)) {
@@ -234,7 +236,7 @@ test("Turnier: privat per Link, Captains, Karte pro Spieler, Bereit nur mit Kart
     await c.page.waitForLoadState("networkidle");
     await expect(c.page.getByTestId("bracket-hidden")).toBeVisible();
     await expect(c.page.getByTestId("reservation-info")).toContainText("Der Preis steht noch nicht fest");
-    const lockButton = c.page.getByRole("button", { name: "Team ist vollzählig" });
+    const lockButton = c.page.getByRole("button", { name: "Team ist komplett" });
     if (await lockButton.count()) await lockButton.click({ timeout: 10_000 }).catch(() => {});
     await expect(c.page.getByTestId("tournament-team").filter({ hasText: c.team })).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
     if (i < 3) expect((await query<{ status: string }>("select status from tournaments where id = $1", [tid]))[0].status).toBe("registration");

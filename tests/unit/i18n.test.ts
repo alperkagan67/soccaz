@@ -26,8 +26,8 @@ describe("Mehrsprachigkeit", () => {
     expect(isLocale(undefined)).toBe(false);
   });
   it("Begriffe aus Vertrag 007 stehen in allen Sprachdateien (AC-4)", () => {
-    expect(MESSAGES.de["nav.requests"]).toBe("Offene Lobbys");
-    expect(MESSAGES.en["nav.requests"]).toBe("Open lobbies");
+    expect(MESSAGES.de["nav.requests"]).toBe("Offene Spiele");
+    expect(MESSAGES.en["nav.requests"]).toBe("Open games");
     for (const key of ["nav.teamGame", "nav.privateGame", "nav.tournaments", "nav.profile", "nav.findGame"] as const) {
       for (const locale of LOCALES) expect(MESSAGES[locale][key].length, locale + "." + key).toBeGreaterThan(0);
     }

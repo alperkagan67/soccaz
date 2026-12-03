@@ -1,0 +1,42 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/backup-verschluesselung.md.
+# Zweck: neue Sicherungen socaz-*.sql.gz an einen OEFFENTLICHEN Schluessel verschluesseln.
+# Keine Schluessel, keine Passwoerter, keine Hostnamen in dieser Datei: nur Platzhalter in spitzen Klammern.
+# Voraussetzung (noch nicht erfuellt, eigene Freigabe): das Programm "age" ist in der Umgebung vorhanden, Version und Pruefsumme vom Betreiber geprueft.
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail):
+#   DRY_RUN=1 bash backup-verschluesseln.sh   # Standard: nur anzeigen
+#   DRY_RUN=0 bash backup-verschluesseln.sh   # erst nach Freigabe
+set -euo pipefail
+
+BACKUP_DIR="${BACKUP_DIR:-/backups}"
+DRY_RUN="${DRY_RUN:-1}"
+# Oeffentlicher Empfaenger-Schluessel (beginnt mit age1). Wird vom Betreiber gesetzt, steht nie im Repository.
+EMPFAENGER="${EMPFAENGER:-<EMPFAENGER_SCHLUESSEL>}"
+
+# Werkzeug vorab pruefen (auch im Trockenlauf): ohne age gibt es nichts zu verschluesseln
+command -v age >/dev/null 2>&1 || { echo "[verschluesseln] Abbruch: das Programm age ist nicht vorhanden" >&2; exit 2; }
+
+case "$EMPFAENGER" in
+  "<EMPFAENGER_SCHLUESSEL>"|"") echo "[verschluesseln] Abbruch: kein Empfaenger-Schluessel gesetzt" >&2; exit 2 ;;
+esac
+
+for datei in "$BACKUP_DIR"/socaz-*.sql.gz; do
+  [ -f "$datei" ] || continue
+  ziel="$datei.age"
+  if [ -e "$ziel" ]; then continue; fi          # schon verschluesselt: nichts ueberschreiben
+  # Quelle pruefen (wie das Offsite-Skript im Runbook 12.3): age erzeugt auch aus einer leeren oder kaputten Datei eine nicht leere Datei
+  [ -s "$datei" ] || { echo "[verschluesseln] Abbruch: Quelle ist leer: $datei" >&2; exit 1; }
+  gzip -t "$datei" || { echo "[verschluesseln] Abbruch: Quelle ist beschaedigt: $datei" >&2; exit 1; }
+  if [ "$DRY_RUN" != "0" ]; then
+    echo "[verschluesseln] Trockenlauf: wuerde $datei nach $ziel verschluesseln"
+    continue
+  fi
+  tmp="$ziel.part"
+  # erst in eine Zwischendatei: bei Abbruch liegt nie eine halbe Datei unter dem Zielnamen
+  age -r "$EMPFAENGER" -o "$tmp" "$datei" || { rm -f "$tmp"; echo "[verschluesseln] FEHLGESCHLAGEN: $datei" >&2; exit 1; }
+  if [ ! -s "$tmp" ]; then rm -f "$tmp"; echo "[verschluesseln] FEHLGESCHLAGEN (leer): $datei" >&2; exit 1; fi
+  mv "$tmp" "$ziel"
+  echo "[verschluesseln] fertig: $ziel"
+  # Das Entfernen der Klartextdatei ist bewusst NICHT Teil des Entwurfs: es wird erst mit der Freigabe ergaenzt,
+  # nachdem die Wiederherstellungsprobe mit einer entschluesselten Sicherung bestanden ist.
+done

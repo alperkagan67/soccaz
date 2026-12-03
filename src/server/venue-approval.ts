@@ -2,12 +2,13 @@ import { and, asc, count, desc, eq, gt, inArray, ne, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { auditLog, users } from "@/db/schema";
-import { priceRules, venueAccess, venues } from "@/db/schema-finance";
+import { priceRules, venueAccess, venueOpeningHours, venues } from "@/db/schema-finance";
 import { canUser, isPlatformAdmin } from "@/lib/roles";
 import { audit } from "./audit";
 import { bookingStaffIds } from "./booking";
 import { defaultCommissionPercent } from "./commission";
 import { notifyUsers } from "./notifications";
+import { ersetzeOeffnungszeiten, type OpeningHours } from "./venue-calendar";
 import { hasVenueAccess, venueAccessHolderIds, venueIdsOf } from "./venue-access-rules";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
@@ -61,13 +62,14 @@ async function openRequestsOf(tx: Tx, userId: string) {
 const requestedAudit = (x: VenueRequestExtras, extra: Record<string, unknown> = {}) => ({
   status: "requested",
   ...extra,
+  ...(x.hours ? { openingDays: x.hours.length } : {}), // Öffnungszeiten (Vertrag 011 AC-12): nur die Zahl der Tage, die Zeiten stehen in venue_opening_hours
   ...(x.courts !== undefined ? { courts: x.courts } : {}),
   ...(x.price60Cents !== undefined ? { price60Cents: x.price60Cents, price90Cents: x.price90Cents } : {}), // Betreiber-Preise sind kein Personenbezug: Spur fuer einen Streit um die Miete
   ...(x.termsKey ? { termsKey: x.termsKey, termsVersion: x.termsVersion } : {}),
 });
 
 /** Zusaetze aus dem Hallen-Onboarding (M2d, src/lib/venue-onboarding.ts): Plaetze, Preise je Termin in Cent (60/90 Minuten), Bedingungstext (Schluessel und Version, ENTWURF bis zur Anwaltspruefung). */
-export type VenueRequestExtras = { courts?: number; price60Cents?: number; price90Cents?: number; termsKey?: string; termsVersion?: number };
+export type VenueRequestExtras = { courts?: number; price60Cents?: number; price90Cents?: number; termsKey?: string; termsVersion?: number; hours?: OpeningHours[] };
 
 export const NOT_FOUND = "Halle nicht gefunden.";
 const NOT_OPEN = "Diese Halle ist keine offene Anfrage.";
@@ -116,7 +118,8 @@ export async function requestVenue(userId: string, input: VenueInput & VenueRequ
         (v.address ?? null) === same.address && (v.contact ?? null) === same.contact && (v.surface ?? null) === same.surface && (v.hasShowers ?? false) === same.hasShowers && (v.hasParking ?? false) === same.hasParking &&
         (input.courts === undefined || input.courts === same.courtCount) &&
         (input.price60Cents === undefined || (input.price60Cents === price(60) && input.price90Cents === price(90)));
-      if (!identical) throw new DomainError("Diese Anfrage liegt schon vor, mit anderen Angaben. Bitte warte auf die Entscheidung, bevor du eine geänderte Anfrage sendest.");
+      const gleicheZeiten = input.hours === undefined || JSON.stringify([...input.hours].sort((a, b) => a.weekday - b.weekday)) === JSON.stringify((await tx.select({ weekday: venueOpeningHours.weekday, opensMin: venueOpeningHours.opensMin, closesMin: venueOpeningHours.closesMin }).from(venueOpeningHours).where(eq(venueOpeningHours.venueId, same.id)).orderBy(asc(venueOpeningHours.weekday))));
+      if (!identical || !gleicheZeiten) throw new DomainError("Diese Anfrage liegt schon vor, mit anderen Angaben. Bitte warte auf die Entscheidung, bevor du eine geänderte Anfrage sendest.");
       return same;
     }
     await assertRateLimit(tx, userId);
@@ -128,6 +131,7 @@ export async function requestVenue(userId: string, input: VenueInput & VenueRequ
       .returning();
     await tx.insert(venueAccess).values({ venueId: row.id, userId, status: "active", assignedBy: userId, assignedAt: now });
     await replacePriceRules(tx, row.id, input);
+    if (input.hours) await ersetzeOeffnungszeiten(tx, row.id, input.hours);
     await audit(userId, "venue.requested", "venue", row.id, { after: requestedAudit(input) }, tx);
     await notifyAdmins(tx, "Neue Hallen-Anfrage", "Eine Halle wartet auf Freischaltung.");
     return row;
@@ -152,6 +156,7 @@ export async function resubmitVenue(userId: string, venueId: string, input: Venu
       .where(eq(venues.id, venueId))
       .returning();
     await replacePriceRules(tx, venueId, input); // ERSETZEN statt verdoppeln
+    if (input.hours) await ersetzeOeffnungszeiten(tx, venueId, input.hours);
     await audit(userId, "venue.requested", "venue", venueId, { after: requestedAudit(input, { resubmit: true }) }, tx);
     await notifyAdmins(tx, "Neue Hallen-Anfrage", "Eine abgelehnte Halle wurde erneut angefragt.");
     return row;

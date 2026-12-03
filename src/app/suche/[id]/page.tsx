@@ -12,6 +12,8 @@ import { teamRoster, teamStrength } from "@/server/roster";
 import { guestRosterView } from "@/lib/guest-roster";
 import { AcceptForm } from "./AcceptForm";
 import { CancelButton } from "./CancelButton";
+import { lookAn } from "@/server/look-schalter";
+import { zahlungenAus } from "@/server/zahlungen-aus";
 
 export const metadata: Metadata = { title: "Spielsuche" };
 
@@ -43,8 +45,9 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
         ? "Diese Spielsuche wurde zurückgezogen."
         : "Diese Spielsuche ist abgelaufen.";
 
+  const imLook = await lookAn(); // Neuer Look (Paket L7a, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt, Formulare und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" {...(imLook ? { "data-suche": "" } : {})}>
       <header>
         <p className="text-sm text-muted">
           {challenge ? "Herausforderung" : request.visibility === "private" ? "Private Spielsuche (nur über Link)" : "Öffentliche Spielsuche"}
@@ -97,12 +100,12 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
           Anmelden und annehmen
         </Link>
       ) : challenge && acceptTeams.length === 0 ? (
-        <p className="card text-muted">Diese Herausforderung gilt {challenge.name}. Nur deren Team-Admins können sie annehmen.</p>
+        <p className="card text-muted">Diese Herausforderung gilt {challenge.name}. Nur deren Captains können sie annehmen.</p>
       ) : acceptTeams.length > 0 ? (
-        <AcceptForm requestId={request.id} teams={acceptTeams.map((t) => ({ id: t.id, name: t.name }))} />
+        <AcceptForm requestId={request.id} teams={acceptTeams.map((t) => ({ id: t.id, name: t.name }))} aus={await zahlungenAus()} />
       ) : (
         <div className="card space-y-2">
-          <p className="text-muted">Nur Team-Admins können eine Spielsuche annehmen. Du brauchst ein eigenes Team.</p>
+          <p className="text-muted">Nur Captains können eine Spielsuche annehmen. Du brauchst ein eigenes Team.</p>
           <Link href="/app/teams/neu" className="btn btn-ghost w-full">Team gründen</Link>
         </div>
       )}

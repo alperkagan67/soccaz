@@ -16,12 +16,14 @@ import { addPlayer, cleanup, makeMatch } from "./helpers";
 let provider: FakeProvider;
 beforeEach(async () => {
   await setSetting(null, "card_payments_enabled", true);
+  await setSetting(null, "payments_enabled", true); // Backlog 257: neue Karten nur bei Zahlungen AN
   provider = new FakeProvider();
   setPaymentProviderForTests(provider);
 });
 afterEach(() => setPaymentProviderForTests(null));
 afterAll(async () => {
   await setSetting(null, "card_payments_enabled", false);
+  await setSetting(null, "payments_enabled", false);
   await db.delete(stripeEvents).where(like(stripeEvents.eventId, "evt_ac_%"));
   await cleanup();
 });

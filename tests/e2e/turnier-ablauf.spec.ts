@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, createTeam, devLogin, futureLocal, newUser, onboard, run, seedUser, addTeamMember, teamIdByName } from "./helpers";
+import { fuelleTeamNachName } from "./helpers-team";
 import { callJob, diagnoseTournamentCharges, query, seedCardProfile, seedPartnerVenue, setPlatformSetting } from "./helpers-db";
 
 // 012 M6b b2-i: der Ablauf läuft im KARTENMODELL (Karten statt Guthaben): Partnerhalle, Karte je Spieler, "Bereit" der Captains, Abbuchung (FakeProvider, PAYMENTS_FAKE=1 am Server und am Test), danach Bracket und Ergebnisse.
@@ -68,6 +69,7 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
     await newUser(page, key);
     const team = `Ablauf ${key} ${run}`;
     await createTeam(page, team);
+    await fuelleTeamNachName(team, key); // Team-Pflicht: eine Anmeldung braucht ein vollständiges Team
     await page.goto(link);
     await page.waitForLoadState("networkidle");
     await page.getByRole("button", { name: "Team anmelden" }).click();
@@ -91,12 +93,16 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
 
   // --- AC-12: kein Team -> Hinweis mit Link "Team gründen", nach der Gründung zurück im Turnier
   await expect(fresh.getByTestId("no-team-hint")).toBeVisible();
+  await expect(fresh.getByTestId("no-team-player")).toContainText("Bitte deinen Captain um den Teamlink."); // zwei Wege: Spieler ohne Knopf, Captain mit "Team gründen"
+  await expect(fresh.getByTestId("no-team-player").getByRole("link")).toHaveCount(0);
   await fresh.getByTestId("no-team-hint").getByRole("link", { name: "Team gründen" }).click();
   await expect(fresh).toHaveURL(/\/app\/teams\/neu\?next=/);
   const team4 = `Ablauf ta4 ${run}`;
   await fresh.getByLabel("Teamname").fill(team4);
   await fresh.getByRole("button", { name: "Team gründen" }).click();
   await expect(fresh).toHaveURL(new RegExp(`/turniere/${tid}\\?t=${token}$`), { timeout: 30_000 });
+  await fuelleTeamNachName(team4, "ta4"); // Team-Pflicht: eine Anmeldung braucht ein vollständiges Team
+  await fresh.reload();
   await fresh.getByRole("button", { name: "Team anmelden" }).click();
   await expect(fresh.getByTestId("tournament-team").filter({ hasText: team4 })).toBeVisible({ timeout: 20_000 });
   const id4 = (await query<{ id: string }>("select id from users where email = $1", [`ta4-${run}@test.local`]))[0].id;
@@ -132,7 +138,7 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
   const p1 = await ctxPage(browser);
   await devLogin(p1, p1email, "Spieler Eins", tournamentPath);
   await p1.waitForLoadState("networkidle");
-  await p1.getByTestId("tournament-team").filter({ hasText: t1.team }).getByRole("button", { name: "Dem Turnier-Kader beitreten" }).click();
+  await p1.getByTestId("tournament-team").filter({ hasText: t1.team }).getByRole("button", { name: /^Für .+ mitspielen$/ }).click();
   await expect.poll(async () => (await query("select 1 from tournament_players where tournament_id = $1 and user_id = $2", [tid, p1id])).length).toBe(1);
   for (const c of caps) {
     for (const uid of players.get(c.team)!.slice(c === t1 ? 2 : 1)) {
@@ -152,7 +158,7 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
     await c.page.goto(tournamentPath);
     await c.page.waitForLoadState("networkidle");
     await expect(c.page.getByTestId("bracket-hidden")).toBeVisible();
-    await c.page.getByRole("button", { name: "Team ist vollzählig" }).click({ timeout: 10_000 }).catch(() => {});
+    await c.page.getByRole("button", { name: "Team ist komplett" }).click({ timeout: 10_000 }).catch(() => {});
     await expect(c.page.getByTestId("tournament-team").filter({ hasText: c.team })).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
   }
   await expect.poll(async () => (await query<{ status: string }>("select status from tournaments where id = $1", [tid]))[0].status).toBe("payment");

@@ -1,97 +1,21 @@
 import type { Metadata } from "next";
-import Image from "next/image";
-import Link from "next/link";
-import { ImageUpload } from "@/components/ImageUpload";
-import { getPrefs } from "@/server/notifications";
 import { cardPaymentsEnabled } from "@/server/settings";
-import { MANDATE_TEXT } from "@/server/payments/card-setup";
-import { getStoredCardDisplay } from "@/server/payments/card-status";
-import { fakeCardAllowed } from "@/server/payments/mode";
-import { listOpenAuthorizations } from "@/server/payments/authorize";
 import { requireUser } from "@/server/session";
-import { DeleteAccountForm, ProfileForm } from "./ProfileForm";
-import { PrefsForm } from "./PrefsForm";
-import { zahlungenAus } from "@/server/zahlungen-aus";
-import { PushToggle } from "./PushToggle";
-import { CardChange } from "./CardChange";
+import { lookAn } from "@/server/look-schalter";
+import { EinstellungenUebersicht } from "./EinstellungenLook";
 
 export const metadata: Metadata = { title: "Einstellungen" };
 
+// Übersicht (T7): die Bereiche liegen auf eigenen Seiten. Die Zahlungskarte nur, wenn das Kartenmodell eingeschaltet ist.
 export default async function SettingsPage() {
-  const user = await requireUser("/app/einstellungen");
-  const prefs = await getPrefs(user.id);
-  // Karte ändern (Vertrag 012, M3b AC-5): nur wenn das Kartenmodell eingeschaltet ist
+  await requireUser("/app/einstellungen");
   const cardOn = await cardPaymentsEnabled();
-  const storedCard = cardOn ? await getStoredCardDisplay(user.id) : null;
-  const openAuthorizations = cardOn ? await listOpenAuthorizations(user.id) : []; // nur Spiel und Fensterende, nie ein Secret
-
-  return (
-    <div className="space-y-6">
-      <h1 className="text-2xl font-bold">Einstellungen</h1>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Profil</h2>
-        <div className="flex items-center gap-4">
-          {user.avatarUrl ? (
-            <Image src={user.avatarUrl} alt="Dein Profilbild" width={64} height={64} unoptimized className="size-16 rounded-full object-cover" />
-          ) : (
-            <div className="grid size-16 place-items-center rounded-full bg-panel2 text-xl font-bold text-muted" aria-hidden>
-              {user.name.slice(0, 1).toUpperCase()}
-            </div>
-          )}
-          <div className="space-y-1">
-            <ImageUpload kind="avatar" refId={user.id} label="Profilbild ändern" />
-            <Link href={`/spieler/${user.id}`} className="block text-sm text-accent-fg underline">
-              Mein Profil ansehen
-            </Link>
-          </div>
-        </div>
-        <ProfileForm name={user.name} city={user.city ?? null} position={user.position ?? null} profilePublic={user.profilePublic} bio={user.bio ?? null} gamer={{ nickname: user.nickname ?? null, accentColor: user.accentColor ?? null, shirtNumber: user.shirtNumber ?? null, favoriteClub: user.favoriteClub ?? null, strongFoot: user.strongFoot ?? null }} />
-      </section>
-
-      {cardOn && (
-        <section className="space-y-2" aria-label="Zahlungskarte" data-testid="account-card">
-          <h2 className="text-lg font-semibold">Zahlungskarte</h2>
-          <p className="text-sm text-muted" data-testid="account-card-current">
-            {storedCard ? <>Gespeicherte Karte: <strong>{storedCard.brand ? `${storedCard.brand} ` : ""}•••• {storedCard.last4}</strong></> : "Keine Karte gespeichert."}
-          </p>
-          <p className="text-sm text-muted">Mit „Karte ändern“ ersetzt du die gespeicherte Karte. Die alte wird gelöscht. Es wird nichts abgebucht.</p>
-          <CardChange mandateText={MANDATE_TEXT} fake={fakeCardAllowed()} />
-          {openAuthorizations.length > 0 && (
-            <div className="space-y-1" data-testid="open-authorizations">
-              <h3 className="text-sm font-semibold">Offene Freigaben</h3>
-              <ul className="space-y-1 text-sm">
-                {openAuthorizations.map((a) => (
-                  <li key={a.matchId}>
-                    <Link href={`/lobby/${a.matchId}`} className="text-accent-fg underline">
-                      Zahlung freigeben ({a.until})
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </section>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Benachrichtigungen</h2>
-        <PushToggle vapidPublicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? null} />
-        <PrefsForm push={prefs.push} email={prefs.email} disabledTypes={prefs.disabledTypes} aus={await zahlungenAus()} />
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Deine Daten</h2>
-        <a href="/api/mein-konto/export" className="btn btn-ghost w-full" download>
-          Alle meine Daten herunterladen (JSON)
-        </a>
-        <details className="space-y-2">
-          <summary className="cursor-pointer text-sm text-ink">Konto löschen</summary>
-          <div className="mt-2">
-            <DeleteAccountForm />
-          </div>
-        </details>
-      </section>
-    </div>
-  );
+  const eintraege = [
+    { href: "/app/einstellungen/profil", titel: "Profil", text: "Name, Stadt, Position, Profilbild und Sichtbarkeit." },
+    ...(cardOn ? [{ href: "/app/einstellungen/zahlung", titel: "Zahlungskarte", text: "Gespeicherte Karte und offene Freigaben." }] : []),
+    { href: "/app/einstellungen/benachrichtigungen", titel: "Benachrichtigungen", text: "Worüber du per Push und E-Mail informiert wirst." },
+    { href: "/app/einstellungen/daten", titel: "Meine Daten", text: "Alle deine Daten herunterladen." },
+    { href: "/app/einstellungen/konto-loeschen", titel: "Konto löschen", text: "Dein Konto und deine persönlichen Daten entfernen." },
+  ];
+  return <EinstellungenUebersicht look={await lookAn()} eintraege={eintraege} />;
 }

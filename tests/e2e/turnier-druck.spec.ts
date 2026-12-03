@@ -55,8 +55,7 @@ test("OHNE JavaScript: Tabelle und Bracket sind SICHTBAR (nicht nur im HTML), le
     for (let i = 0; i < (await alle.count()); i++) await expect(alle.nth(i), `${sel} #${i} im Druck`).toBeHidden();
   }
   expect(await page.locator("footer").count(), "die Fußzeile steht im HTML, sonst prüft der Test nichts").toBeGreaterThan(0);
-  await expect(page.getByText("English")).toHaveCount(1);
-  await expect(page.getByText("English")).toBeHidden();
+  await expect(page.getByText("English")).toHaveCount(0); // die Fußzeile hat keinen Sprachumschalter mehr (nur /hilfe), also auch nichts, das aufs Blatt könnte
   await expect(page.getByTestId("druck-tabelle")).toBeVisible();
   await expect(page.getByTestId("druck-bracket-spiel")).toHaveCount(3);
   // kein verschachtelter Streaming-Block bleibt INNERHALB der Druckseite versteckt (sonst fehlte ein Teil auf dem Blatt)

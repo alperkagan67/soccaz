@@ -5,6 +5,8 @@ import { personRef } from "@/lib/lobby-namen";
 import { CITIES } from "@/lib/validation";
 import { listPlayers } from "@/server/profiles";
 import { getViewerSicht } from "@/server/viewer-sicht";
+import { lookAn } from "@/server/look-schalter";
+import { ListenKopf, ListenZeile } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Spieler" };
 
@@ -17,10 +19,11 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
   const page = Math.max(1, Number(typeof sp.page === "string" ? sp.page : 1) || 1);
   const { rows, hasMore } = await listPlayers({ q, city, page });
+  const imLook = await lookAn(); // Neuer Look (Paket L4c, Schalter look_start_enabled, Standard AUS): nur Kopf und Zeilen-Rahmen ändern sich
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-3xl font-bold">Spieler</h1>
+    <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
+      {imLook ? <ListenKopf titel="Spieler" /> : <h1 className="text-3xl font-bold">Spieler</h1>}
       <form className="flex flex-wrap gap-2" role="search">
         {member && <input name="q" defaultValue={q} placeholder="Name suchen" aria-label="Name" className="field !w-auto min-w-0 flex-1" />}
         <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto">
@@ -36,7 +39,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
       ) : (
         <ul className="space-y-2">
           {rows.map((p, i) => {
-            const person = personRef(sicht, p.id, p.name, i);
+            const person = personRef(sicht, p.id, p.name, i, p.gastSichtbar);
             const inhalt = (
               <>
                 <span>
@@ -49,6 +52,13 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
                 </span>
               </>
             );
+            if (imLook) {
+              return (
+                <li key={person.key}>
+                  <ListenZeile href={person.href}>{inhalt}</ListenZeile>
+                </li>
+              );
+            }
             return (
               <li key={person.key}>
                 {person.href ? (

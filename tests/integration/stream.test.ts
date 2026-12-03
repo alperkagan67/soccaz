@@ -8,7 +8,7 @@ describe("Stream-Link", () => {
   it("nur Team-Admins des Spiels und Plattform-Admins, nur erlaubte Anbieter", async () => {
     const m = await makeMatch({ hoursAhead: 48 });
     const outsider = await makeUser("outsider");
-    await expect(setStreamUrl(outsider.id, m.match.id, "https://twitch.tv/mein_kanal")).rejects.toThrow(/Team-Admins/);
+    await expect(setStreamUrl(outsider.id, m.match.id, "https://twitch.tv/mein_kanal")).rejects.toThrow(/Captains/);
     await expect(setStreamUrl(m.adminA.id, m.match.id, "https://evil.example/live")).rejects.toThrow(/nicht unterstützt/);
     await expect(setStreamUrl(m.adminA.id, m.match.id, "javascript:alert(1)")).rejects.toThrow(/nicht unterstützt/);
     await setStreamUrl(m.adminA.id, m.match.id, "https://twitch.tv/mein_kanal");

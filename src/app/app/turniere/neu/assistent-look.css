@@ -1,0 +1,579 @@
+/* Look der Musterseite „Turnier anlegen“ (Assistent): Flutlicht-Abend. NUR unter .assistent-look, NUR hinter dem Schalter turnier_assistent_enabled.
+   globals.css und die laufende App bleiben unverändert; die Werte der Richtung F stehen wie im Frontmatter von DESIGN.md (tests/unit/assistent-look.test.ts gleicht ab und misst den Kontrast).
+   Gewöhnliches CSS, KEIN CSS-Modul (die *.css-Regel in next.config.ts macht aus Modulen globales CSS). Bewegung: nur transform und opacity; alles Auffällige steht in
+   @media (prefers-reduced-motion: no-preference), die ruhige Fassung (nur Einblenden, 120 ms) gilt sonst.
+   Der Ablauf ist immer dunkel (wie ein Spielabend im Stadion), unabhängig von der Systemeinstellung: dafür stehen hier nur die Dunkel-Werte. */
+
+.assistent-look {
+  --bg: #0f1914;
+  --panel: #1b2a23;
+  --panel-2: #24362d;
+  --line: #3a5043;
+  --control-line: #6f8a7c;
+  --ink: #eef4f0;
+  --muted: #a3b5ab;
+  --rim: #cfe0d6;
+  --accent: #ff6a1f;
+  --accent-ink: #1d0a00;
+  --accent-fg: #ff6e24;
+  --accent-text: #ff8f57;
+  --accent-soft: rgba(255, 106, 31, 0.14);
+  --focus: #9ecbff;
+  --ok: #4ade80;
+  --warn: #facc15;
+  --danger: #ff8a8a;
+  --info: #6cb2ff;
+  --radius: 16px;
+  --ak-karte-oben: rgba(44, 64, 54, 0.96);
+  --ak-karte-unten: rgba(24, 38, 31, 0.96);
+  --ak-gewaehlt-oben: rgba(78, 58, 40, 0.97);
+  --ak-gewaehlt-unten: rgba(28, 40, 32, 0.97);
+  --ak-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --ak-pop: cubic-bezier(0.16, 1, 0.3, 1); /* kein Überschwingen: ruhige, sichere Ankunft */
+  --ak-font: var(--font-outfit), var(--font-jakarta), system-ui, sans-serif;
+  --ak-anzeige: var(--font-anzeige), var(--font-outfit), system-ui, sans-serif;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 100dvh;
+  flex-direction: column;
+  color: var(--ink);
+  color-scheme: dark;
+  overflow-x: clip;
+}
+
+/* Fokussiertes Layout: Kopfzeile, Fußzeile, Navigation und Installationshinweis verschwinden NUR, solange der Assistent auf der Seite steht.
+   display:none nimmt sie auch aus der Tab-Reihenfolge und dem Zugänglichkeitsbaum; es bleibt keine versteckte Falle. Der Weg heraus ist „Abbrechen“ oben im Assistenten. */
+body:has([data-fokus-layout]:not([data-fokus-ende]):not([style*="display: none"])) { background: #0b130f; }
+body:has([data-fokus-layout]:not([data-fokus-ende]):not([style*="display: none"])) > header,
+body:has([data-fokus-layout]:not([data-fokus-ende]):not([style*="display: none"])) > footer,
+body:has([data-fokus-layout]:not([data-fokus-ende]):not([style*="display: none"])) > nav,
+body:has([data-fokus-layout]:not([data-fokus-ende]):not([style*="display: none"])) main > aside[aria-label="App installieren"] { display: none; }
+body:has([data-fokus-layout]:not([data-fokus-ende]):not([style*="display: none"])) main { max-width: none; margin: 0; padding: 0; }
+/* Rückfall für Browser ohne :has(): der Assistent setzt dasselbe Attribut am body (Effekt in Assistent.tsx); bis dahin bleibt die Seite benutzbar */
+body[data-fokus-layout] { background: #0b130f; }
+body[data-fokus-layout] > header,
+body[data-fokus-layout] > footer,
+body[data-fokus-layout] > nav { display: none; }
+body[data-fokus-layout] main { max-width: none; margin: 0; padding: 0; }
+
+/* Hintergrund mit Tiefe: Flutlichtkegel von oben, Mähstreifen und Rasenverlauf. Eine feste Ebene hinter dem Inhalt, nie animiert (billig am Handy). Eine Spielfeld-Grafik gibt es bewusst nicht mehr: sie lief durch den Text. */
+.assistent-look::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.assistent-look::before {
+  background:
+    radial-gradient(75% 42% at 50% -6%, rgba(255, 244, 214, 0.2), transparent 68%),
+    radial-gradient(40% 30% at 8% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    radial-gradient(40% 30% at 92% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0 5.5rem, rgba(0, 0, 0, 0.05) 5.5rem 11rem),
+    linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+}
+
+/* ---------- Gerüst ---------- */
+.ak-spalte { width: 100%; max-width: 42rem; margin-inline: auto; padding-inline: 1rem; }
+.ak-weit { max-width: 67.5rem; }
+@media (min-width: 640px) { .ak-spalte { padding-inline: 1.5rem; } }
+
+.ak-kopf { padding-top: max(0.75rem, env(safe-area-inset-top)); }
+.ak-kopfzeile { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: 1rem; }
+.ak-logo { width: 2.5rem; height: 2.5rem; flex: none; border-radius: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 14px -6px rgba(0, 0, 0, 0.8); }
+.ak-markenzeile { display: flex; align-items: center; gap: 0.625rem; }
+.ak-marke { font-family: var(--ak-font); font-size: 1.125rem; font-weight: 800; letter-spacing: 0.18em; color: var(--ink); }
+.ak-abbrechen {
+  display: inline-flex; min-height: 2.75rem; align-items: center; gap: 0.5rem; padding-inline: 0.75rem; margin-right: -0.75rem;
+  border-radius: 12px; color: var(--muted); font-size: 0.9375rem; font-weight: 600; text-decoration: none;
+  transition: color 120ms var(--ak-ease), background-color 120ms var(--ak-ease);
+}
+@media (hover: hover) { .ak-abbrechen:hover { color: var(--ink); background: rgba(255, 255, 255, 0.07); } }
+.assistent-look :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.assistent-look .ak-eingabe:focus-visible { outline: none; } /* die Kachel zeigt den Ring (:focus-within), kein zweiter eckiger Rahmen im runden Feld */
+
+/* Fortschritt: fünf Abschnitte, der aktuelle leuchtet; dazu immer Text („Schritt 2 von 5“) und Wort je Abschnitt */
+.ak-fortschritt { margin: 0.5rem 0 0; padding: 0; list-style: none; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 0.375rem; }
+.ak-punkt { display: grid; gap: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.ak-balken { position: relative; display: block; height: 0.625rem; overflow: hidden; border-radius: 999px; background: rgba(207, 224, 214, 0.16); }
+.ak-balken::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; background: linear-gradient(90deg, #ff8f57, #ff6a1f);
+  transform: scaleX(0); transform-origin: left; transition: transform 480ms var(--ak-ease);
+}
+.ak-punkt[data-status="erledigt"] .ak-balken::after,
+.ak-punkt[data-status="aktuell"] .ak-balken::after { transform: scaleX(1); }
+.ak-punkt[data-status="erledigt"] .ak-balken::after { background: var(--rim); opacity: 0.85; }
+.ak-punkt[data-status="aktuell"] { color: var(--ink); }
+.ak-punkt[data-status="aktuell"] .ak-balken { box-shadow: 0 0 0 1px rgba(255, 106, 31, 0.35), 0 4px 14px -2px rgba(255, 106, 31, 0.55); }
+.ak-punkt-text { display: none; }
+@media (min-width: 640px) { .ak-punkt-text { display: flex; align-items: center; gap: 0.375rem; } }
+.ak-punkt-haken { display: none; width: 1rem; height: 1rem; place-items: center; border-radius: 999px; background: var(--rim); color: var(--bg); }
+.ak-punkt-haken svg { width: 0.625rem; height: 0.625rem; }
+.ak-punkt[data-status="erledigt"] .ak-punkt-haken { display: grid; }
+.ak-balken::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #fff; opacity: 0; }
+.ak-schritttext { margin: 0.75rem 0 0; font-size: 1rem; font-weight: 700; color: var(--ink); }
+.ak-schritttext span { color: var(--muted); font-weight: 600; }
+@media (min-width: 640px) { .ak-schritttext { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; } }
+
+/* Bühne: der Inhalt des Schritts gleitet je nach Richtung herein (Weiter von rechts, Zurück von links) */
+.ak-buehne { flex: 1; padding-block: 1.5rem 2rem; }
+@media (min-width: 900px) { .ak-buehne { flex: 0 0 auto; padding-block: 2.5rem 1.5rem; } }
+/* Desktop: links die Schritte, rechts die Turnierkarte, die mit jeder Antwort wächst */
+.ak-raum { display: flex; flex: 1; flex-direction: column; width: 100%; }
+.ak-raum-form { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.ak-seite { display: none; }
+@media (min-width: 900px) {
+  .ak-raum { display: grid; grid-template-columns: minmax(0, 40rem) 21rem; justify-content: center; gap: 3.5rem; max-width: 67.5rem; margin-inline: auto; padding-inline: 1.5rem; align-items: start; }
+  .ak-raum-form .ak-spalte { max-width: none; padding-inline: 0; }
+  .ak-seite { position: sticky; top: 1.5rem; display: block; padding-top: 2.5rem; }
+  .ak-raum-form { flex: 1 1 auto; }
+}
+.ak-stapel { display: flex; flex-direction: column; gap: 1rem; }
+.ak-buehne > * + * { margin-top: 1.5rem; }
+.ak-titel {
+  margin: 0; font-family: var(--ak-anzeige); font-size: clamp(2.5rem, 11vw, 3.75rem); font-weight: 800; line-height: 1; letter-spacing: 0; text-wrap: balance; outline: none;
+}
+.ak-text { margin: 0.5rem 0 0; max-width: 34rem; text-wrap: pretty; color: var(--muted); font-size: 1.0625rem; line-height: 1.5; }
+.ak-text strong { color: var(--ink); }
+
+/* Aktionsleiste unten: klebt am Rand, Weiter in Daumenreichweite */
+.ak-aktionen { position: sticky; bottom: 0; z-index: 5; padding-block: 1.25rem max(1rem, env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(9, 16, 12, 0.94) 55%, rgba(9, 16, 12, 0)); }
+@media (min-width: 900px) { .ak-raum-form { min-height: calc(100dvh - 9.5rem); } .ak-raum-form > .ak-aktionen { margin-top: auto; } .ak-aktionen { position: sticky; padding-block: 1.25rem 2rem; background: linear-gradient(to top, rgba(9, 16, 12, 0.94) 55%, rgba(9, 16, 12, 0)); } .ak-teamkarte { min-height: 13rem; } .ak-zahl { font-size: 6rem; } .ak-raster-staedte { grid-template-columns: repeat(3, 1fr); } }
+.ak-aktionen-reihe { display: flex; gap: 0.75rem; }
+.ak-aktionen-reihe > .ak-btn-haupt { flex: 1; }
+
+/* ---------- Knöpfe ---------- */
+.ak-btn {
+  position: relative; isolation: isolate; display: inline-flex; min-height: 3.25rem; min-width: 3.25rem; cursor: pointer; align-items: center; justify-content: center; gap: 0.5rem;
+  border: 1.5px solid transparent; border-radius: 14px; padding: 0 1.5rem; font-family: var(--ak-font); font-size: 1.0625rem; font-weight: 700; letter-spacing: 0.01em; line-height: 1;
+  text-decoration: none; user-select: none; -webkit-tap-highlight-color: transparent;
+  transition: transform 140ms var(--ak-ease), background-color 140ms var(--ak-ease), border-color 140ms var(--ak-ease), color 140ms var(--ak-ease);
+}
+.ak-btn::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity 160ms var(--ak-ease); }
+.ak-btn-haupt {
+  color: var(--accent-ink); border-color: rgba(255, 190, 140, 0.55);
+  background: linear-gradient(180deg, #ff8d4d 0%, #ff6a1f 52%, #f05a0e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(120, 30, 0, 0.22);
+}
+.ak-btn-haupt::before { box-shadow: 0 12px 26px -8px rgba(255, 106, 31, 0.7), 0 2px 6px rgba(0, 0, 0, 0.4); opacity: 0.75; }
+.ak-btn-leise {
+  color: var(--ink); border-color: var(--control-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+}
+.ak-btn-leise::before { box-shadow: 0 10px 20px -10px rgba(0, 0, 0, 0.8); }
+@media (hover: hover) {
+  .ak-btn-haupt:not([aria-disabled="true"]):hover { transform: translateY(-2px); }
+  .ak-btn-haupt:not([aria-disabled="true"]):hover::before { opacity: 1; }
+  .ak-btn-leise:not([aria-disabled="true"]):hover { border-color: var(--rim); background: linear-gradient(180deg, rgba(255, 255, 255, 0.18) 0%, rgba(255, 255, 255, 0.06) 100%); transform: translateY(-2px); }
+  .ak-btn-leise:not([aria-disabled="true"]):hover::before { opacity: 1; }
+}
+.ak-btn:not([aria-disabled="true"]):active { transform: translateY(1px) scale(0.985); }
+.ak-btn-haupt:not([aria-disabled="true"]):active::before { opacity: 0.35; }
+.ak-btn[aria-disabled="true"], .ak-btn:disabled {
+  cursor: not-allowed; color: var(--muted); border: 1.5px dashed var(--control-line); background: var(--panel-2); box-shadow: none; transform: none;
+}
+.ak-btn[aria-disabled="true"]::before, .ak-btn:disabled::before { opacity: 0; }
+.ak-btn-klein { min-height: 2.75rem; min-width: 2.75rem; padding: 0 1rem; font-size: 0.9375rem; border-radius: 12px; }
+.ak-pfeil { width: 1.25rem; height: 1.25rem; flex: none; }
+
+/* ---------- Auswahl als Karten ---------- */
+.ak-gruppe { margin: 0; min-width: 0; border: 0; padding: 0; }
+.ak-gruppe > legend { padding: 0; margin-bottom: 0.75rem; font-size: 0.9375rem; font-weight: 700; color: var(--muted); }
+.ak-raster { display: grid; gap: 0.75rem; }
+.ak-raster-teams { grid-template-columns: repeat(2, 1fr); }
+.ak-raster-teams > .ak-karte:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.ak-raster-staedte { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 640px) {
+  .ak-raster-teams { grid-template-columns: repeat(5, 1fr); }
+  .ak-raster-teams > .ak-karte:last-child:nth-child(odd) { grid-column: auto; }
+  .ak-raster-staedte { grid-template-columns: repeat(3, 1fr); }
+}
+.ak-raster-liste { gap: 0.75rem; }
+
+.ak-karte {
+  position: relative; isolation: isolate; display: flex; min-height: 3.5rem; cursor: pointer; align-items: center; gap: 0.75rem; overflow: hidden;
+  border: 1.5px solid var(--control-line); border-radius: 18px; padding: 1rem;
+  background: linear-gradient(160deg, var(--ak-karte-oben) 0%, var(--ak-karte-unten) 70%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 12px 18px -14px rgba(255, 255, 255, 0.14), 0 12px 24px -12px rgba(0, 0, 0, 0.8);
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 180ms var(--ak-ease), border-color 160ms var(--ak-ease), background-color 160ms var(--ak-ease);
+}
+/* Glanz, der beim Wählen einmal über die Karte läuft, und Leuchten hinter der gewählten Karte */
+.ak-karte::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit; opacity: 0; transition: opacity 200ms var(--ak-ease);
+  background: radial-gradient(120% 90% at 50% 0%, rgba(255, 106, 31, 0.3), rgba(255, 106, 31, 0.1) 60%, transparent 80%);
+}
+.ak-karte::after {
+  content: ""; position: absolute; inset: -20% auto -20% -60%; z-index: -1; width: 45%; opacity: 0; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.28), transparent); transform: skewX(-18deg);
+}
+.ak-karte input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+@media (hover: hover) {
+  .ak-karte:hover { transform: translateY(-3px); border-color: var(--rim); }
+}
+.ak-karte:active { transform: translateY(0) scale(0.985); }
+.ak-karte.ak-an { transform: translateY(-2px); border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 190, 140, 0.45), 0 0 0 1px rgba(255, 106, 31, 0.55), 0 16px 34px -12px rgba(255, 106, 31, 0.55); background: linear-gradient(160deg, var(--ak-gewaehlt-oben), var(--ak-gewaehlt-unten) 75%); }
+.ak-karte.ak-an::before { opacity: 1; }
+.ak-karte:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+@supports not selector(:has(*)) { .ak-karte:focus-within { outline: 3px solid var(--focus); outline-offset: 3px; } }
+.ak-karte:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+.ak-haken {
+  position: absolute; top: 0.625rem; right: 0.625rem; display: grid; width: 1.5rem; height: 1.5rem; place-items: center; border-radius: 999px;
+  background: var(--accent); color: var(--accent-ink); opacity: 0; transform: scale(0.4); transition: opacity 120ms var(--ak-ease), transform 260ms var(--ak-pop);
+}
+.ak-haken svg { width: 0.875rem; height: 0.875rem; }
+.ak-karte.ak-an .ak-haken { opacity: 1; transform: scale(1); }
+
+/* Teamzahl: große Zahl, Wort darunter */
+.ak-teamkarte { flex-direction: column; justify-content: flex-start; gap: 0.125rem; min-height: 10.5rem; padding-top: 1.75rem; text-align: center; }
+.ak-teamkarte .ak-haken { top: 0.625rem; left: 0.625rem; right: auto; }
+.ak-ecke { position: absolute; top: 0; right: 0; width: 1.75rem; height: 1.75rem; clip-path: polygon(0 0, 100% 100%, 0 100%); background: rgba(207, 224, 214, 0.22); transition: background-color 160ms var(--ak-ease); }
+.ak-an > .ak-ecke { background: linear-gradient(225deg, #ff8f57, #ff6a1f); }
+.ak-geist { position: absolute; right: -0.25rem; bottom: -1.25rem; z-index: -1; font-family: var(--ak-anzeige); font-size: 7.5rem; font-weight: 800; line-height: 1; color: rgba(207, 224, 214, 0.06); pointer-events: none; }
+.ak-zahl { font-family: var(--ak-anzeige); font-size: clamp(4rem, 17vw, 5.25rem); font-weight: 800; line-height: 0.9; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
+.ak-pips { display: grid; grid-template-columns: repeat(var(--spalten, 4), 0.4375rem); align-content: start; gap: 0.1875rem; min-height: 2.125rem; margin-top: 0.625rem; }
+.ak-pips > span { width: 0.4375rem; height: 0.4375rem; border-radius: 2px; background: rgba(207, 224, 214, 0.5); transition: background-color 160ms var(--ak-ease); }
+.ak-an .ak-pips > span { background: var(--accent); }
+.ak-zahl-wort { font-size: 0.9375rem; font-weight: 700; color: var(--ink); }
+.ak-zahl-info { margin-top: 0.375rem; font-size: 0.8125rem; color: var(--muted); }
+.ak-karte.ak-an .ak-zahl { color: #ffc4a0; }
+.ak-karte.ak-an { --muted: #d3e3d9; }
+
+/* Karten mit Text (Stadt, Halle, eigene Halle) */
+.ak-initial { display: grid; flex: none; width: 2rem; height: 2rem; place-items: center; border: 1.5px solid var(--control-line); border-radius: 999px; font-family: var(--ak-anzeige); font-size: 1.0625rem; font-weight: 800; color: var(--muted); }
+.ak-an .ak-initial { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.ak-mehr { margin-top: 0.5rem; }
+.ak-raster > * { min-width: 0; }
+.ak-stadtkarte { min-height: 3.5rem; padding: 0.75rem 2.25rem 0.75rem 0.75rem; font-size: 1rem; font-weight: 700; overflow-wrap: anywhere; hyphens: auto; }
+.ak-hallenkarte { align-items: flex-start; gap: 1rem; padding: 1.125rem 3rem 1.125rem 1.125rem; }
+.ak-feldsymbol { flex: none; width: 3.5rem; height: 4.25rem; margin-top: 0.125rem; color: var(--rim); opacity: 0.8; }
+.ak-an .ak-feldsymbol { color: #ffc4a0; opacity: 1; }
+.ak-hallenkarte .ak-haken { top: 1rem; right: 1rem; }
+.ak-hallenname { display: block; font-family: var(--ak-font); font-size: 1.25rem; font-weight: 700; line-height: 1.2; }
+.ak-hallenadresse { display: block; margin-top: 0.125rem; font-size: 0.9375rem; color: var(--muted); }
+.ak-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.ak-chip {
+  display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 999px; background: rgba(255, 255, 255, 0.06);
+  font-size: 0.8125rem; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+.ak-karte-gestrichelt { border-style: dashed; }
+.ak-gruppe[data-fehler="true"] .ak-karte { border-color: var(--danger); }
+.ak-karte-gestrichelt .ak-hallenname { font-size: 1.0625rem; }
+
+/* Mitteilungen */
+.ak-hinweis {
+  display: flex; gap: 0.75rem; align-items: flex-start; margin: 0; border: 1px solid var(--line); border-radius: 14px; padding: 0.875rem 1rem;
+  background: rgba(20, 32, 26, 0.85); font-size: 0.9375rem; line-height: 1.5; letter-spacing: 0.005em; color: var(--ink); text-wrap: pretty;
+}
+.ak-hinweis svg { width: 1.25rem; height: 1.25rem; flex: none; margin-top: 0.125rem; }
+.ak-hinweis-info, .ak-hinweis-leise { border: 0; border-radius: 0; background: none; padding: 0.125rem 0; color: var(--muted); }
+.ak-hinweis-info { color: var(--ink); }
+.ak-hinweis-info svg { color: var(--info); }
+.ak-hinweis:is(details) { display: block; }
+.ak-hinweis-warn { border: 0; border-radius: 0; background: none; padding: 0.125rem 0; color: var(--ink); }
+.ak-hinweis-warn svg { color: var(--warn); }
+.ak-hinweis-leise { border-style: dashed; color: var(--muted); }
+.ak-fehler { display: flex; gap: 0.5rem; align-items: flex-start; margin: 0.5rem 0 0; font-size: 0.9375rem; font-weight: 600; color: var(--danger); }
+.ak-fehler svg { width: 1.125rem; height: 1.125rem; flex: none; margin-top: 0.125rem; }
+
+/* ---------- Eingaben als Kacheln ---------- */
+.ak-feld { display: block; }
+.ak-feld-kachel {
+  position: relative; display: block; border: 1.5px solid var(--control-line); border-radius: 16px; padding: 0.625rem 1rem 0.5rem;
+  background: linear-gradient(160deg, var(--ak-karte-oben), var(--ak-karte-unten));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: border-color 140ms var(--ak-ease), background-color 140ms var(--ak-ease);
+}
+@media (hover: hover) { .ak-feld-kachel:hover { border-color: var(--rim); } }
+.ak-feld-kachel:focus-within { border-color: var(--focus); box-shadow: 0 0 0 3px rgba(158, 203, 255, 0.35); }
+.ak-feld[data-fehler="true"] .ak-feld-kachel { border-color: var(--danger); }
+.ak-feld-label { display: flex; flex-wrap: wrap; gap: 0 0.5rem; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+.ak-feld-pflicht { color: var(--ink); }
+.ak-eingabe {
+  display: block; width: 100%; min-width: 0; min-height: 2.5rem; margin: 0; border: 0; padding: 0; background: transparent; color: var(--ink);
+  font-family: var(--ak-font); font-size: 1.25rem; font-weight: 700; outline: none; appearance: none; -webkit-appearance: none;
+}
+.ak-eingabe::placeholder { color: var(--muted); opacity: 1; font-weight: 500; }
+.ak-eingabe::-webkit-calendar-picker-indicator { cursor: pointer; filter: invert(1); opacity: 0.8; }
+.assistent-look ::selection { background: rgba(255, 106, 31, 0.45); color: #fff; }
+.assistent-look { caret-color: var(--accent); accent-color: var(--accent); }
+.ak-hilfe { margin: 0.5rem 0 0; text-wrap: pretty; font-size: 0.875rem; color: var(--muted); line-height: 1.45; }
+
+/* Zähler: groß, mit zwei runden Tasten */
+.ak-zaehler {
+  display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; border: 1.5px solid var(--control-line); border-radius: 18px; padding: 0.625rem;
+  background: linear-gradient(160deg, var(--ak-karte-oben), var(--ak-karte-unten)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.ak-zaehler-wert { text-align: center; font-family: var(--ak-font); font-size: 1.75rem; font-weight: 800; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.ak-zaehler-einheit { display: block; font-size: 0.8125rem; font-weight: 600; color: var(--muted); font-family: var(--font-jakarta), system-ui, sans-serif; }
+.ak-rund { min-width: 3.25rem; padding: 0; border-radius: 999px; font-size: 1.5rem; }
+
+/* Tage als Karten zum seitlichen Wischen */
+.ak-tage { display: flex; gap: 0.625rem; margin: 0 -1rem; padding: 0.25rem 1rem 0.75rem; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding-inline: 1rem; scrollbar-width: none; }
+.ak-tage::-webkit-scrollbar { display: none; }
+@media (min-width: 900px) { .ak-tage { flex-wrap: wrap; margin: 0; padding-inline: 0.25rem; overflow: visible; } }
+.ak-tag { flex: none; min-width: 4.5rem; min-height: 5.5rem; flex-direction: column; justify-content: center; gap: 0; padding: 0.5rem; text-align: center; scroll-snap-align: start; border-radius: 16px; }
+.ak-tag-wochentag { font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+.ak-tag-zahl { font-family: var(--ak-anzeige); font-size: 2rem; font-weight: 800; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.ak-tag-monat { font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+
+/* Schnellwahl (Uhrzeiten) */
+.ak-schnell { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; margin-bottom: 0.75rem; }
+.ak-pille {
+  position: relative; display: inline-flex; min-height: 2.75rem; min-width: 4.5rem; cursor: pointer; align-items: center; justify-content: center; border: 1.5px solid var(--control-line); border-radius: 999px;
+  padding: 0 1rem; background: rgba(255, 255, 255, 0.04); font-size: 0.9375rem; font-weight: 700; font-variant-numeric: tabular-nums; transition: transform 140ms var(--ak-ease), border-color 140ms var(--ak-ease), background-color 140ms var(--ak-ease);
+}
+.ak-pille input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+@media (hover: hover) { .ak-pille:hover { border-color: var(--rim); transform: translateY(-1px); } }
+.ak-pille:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-text); }
+.ak-pille:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Schalter (öffentlich zeigen) */
+.ak-schalter { position: relative; display: flex; min-height: 3.5rem; cursor: pointer; align-items: center; justify-content: space-between; gap: 1rem; border: 1.5px solid var(--control-line); border-radius: 16px; padding: 0.75rem 1rem; background: rgba(255, 255, 255, 0.04); }
+.ak-schalter input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; opacity: 0; }
+.ak-schalter-titel { display: block; font-weight: 700; }
+.ak-schalter-text { display: block; margin-top: 0.125rem; font-size: 0.875rem; color: var(--muted); }
+.ak-schiene { position: relative; flex: none; width: 3.25rem; height: 1.875rem; border: 1.5px solid var(--control-line); border-radius: 999px; background: rgba(255, 255, 255, 0.08); transition: background-color 160ms var(--ak-ease), border-color 160ms var(--ak-ease); }
+.ak-schiene::after { content: ""; position: absolute; top: 0.1875rem; left: 0.1875rem; width: 1.25rem; height: 1.25rem; border-radius: 999px; background: var(--rim); transition: transform 220ms var(--ak-pop), background-color 160ms var(--ak-ease); }
+.ak-schalter:has(input:checked) .ak-schiene { border-color: var(--accent); background: var(--accent); }
+.ak-schalter:has(input:checked) .ak-schiene::after { transform: translateX(1.375rem); background: var(--accent-ink); }
+.ak-schalter:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* ---------- Zusammenfassung als Spielerkarte (eigene Silhouette mit Kerbe, Leuchtfarbe in der Kerbe) ---------- */
+.ak-spielerkarte {
+  position: relative; overflow: hidden; padding: 1.25rem 1.25rem 0.5rem;
+  border: 1.5px solid var(--rim); border-radius: 20px; background: linear-gradient(165deg, #2c4338 0%, #1b2a23 55%, #101a15 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 22px 40px -22px rgba(0, 0, 0, 0.9), 0 0 60px -30px rgba(255, 106, 31, 0.55);
+  clip-path: polygon(0 0, calc(100% - 34px) 0, 100% 34px, 100% 100%, 0 100%);
+}
+.ak-spielerkarte::before {
+  content: ""; position: absolute; top: 0; right: 0; width: 34px; height: 34px; background: linear-gradient(225deg, #ff8f57, #ff6a1f);
+  clip-path: polygon(0 0, 100% 100%, 0 100%); 
+}
+.ak-spielerkarte-kopf { display: flex; align-items: baseline; gap: 0.75rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--line); }
+.ak-spielerkarte-zahl { font-family: var(--ak-anzeige); font-size: 4.25rem; font-weight: 800; line-height: 1; letter-spacing: -0.03em; color: #ffc4a0; font-variant-numeric: tabular-nums; }
+.ak-spielerkarte-wort { font-weight: 700; }
+.ak-zeilen { margin: 0; padding: 0; list-style: none; }
+.ak-zeile { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.75rem 0; border-bottom: 1px solid var(--line); }
+.ak-zeile:last-child { border-bottom: 0; }
+.ak-zeile-label { display: block; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+.ak-zeile-wert { display: block; margin-top: 0.125rem; font-size: 1.0625rem; font-weight: 700; overflow-wrap: anywhere; }
+.ak-kosten { font-family: var(--ak-font); font-size: 1.125rem; font-weight: 700; }
+.ak-bearbeiten { padding: 0.25rem 0 1rem; }
+.ak-bearbeiten > * + * { margin-top: 0.75rem; }
+
+/* Turnierkarte rechts (nur Desktop): zeigt, was bisher feststeht; Offenes steht gedämpft */
+.ak-leer { color: var(--muted); font-weight: 600; }
+.ak-seitenkarte .ak-zeile-wert { font-size: 1rem; }
+.ak-seitenkarte .ak-zeile { padding-block: 0.625rem; }
+.ak-seitenkarte .ak-spielerkarte-kopf { align-items: center; }
+.ak-seitenkarte .ak-pips { margin: 0 0 0 auto; }
+.ak-seitenstand { height: 0.375rem; margin: 0 0 0.875rem; overflow: hidden; border-radius: 999px; background: rgba(207, 224, 214, 0.16); }
+.ak-seitenstand-bar { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ff8f57, #ff6a1f); transform-origin: left; transition: transform 320ms var(--ak-ease); }
+.ak-seitenkarte-titel { margin: 0 0 0.75rem; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+
+/* ---------- Bewegung ---------- */
+@keyframes ak-blenden { from { opacity: 0; } to { opacity: 1; } }
+.ak-buehne { animation: ak-blenden 120ms linear both; }
+.ak-buehne .ak-karte, .ak-buehne .ak-feld, .ak-buehne .ak-zaehler, .ak-buehne .ak-hinweis, .ak-buehne .ak-spielerkarte, .ak-buehne .ak-schalter { animation: ak-blenden 120ms linear both; }
+
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes ak-vor { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
+  @keyframes ak-zurueck { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+  @keyframes ak-auf { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
+  @keyframes ak-glanz { 0% { opacity: 0; transform: translateX(0) skewX(-18deg); } 20% { opacity: 1; } 100% { opacity: 0; transform: translateX(520%) skewX(-18deg); } }
+  .ak-buehne { animation: ak-vor 380ms var(--ak-ease) both; }
+  .ak-buehne[data-richtung="zurueck"] { animation-name: ak-zurueck; }
+  .ak-buehne .ak-karte, .ak-buehne .ak-feld, .ak-buehne .ak-zaehler, .ak-buehne .ak-hinweis, .ak-buehne .ak-spielerkarte, .ak-buehne .ak-schalter {
+    animation: ak-auf 460ms var(--ak-ease) both; animation-delay: calc(var(--i, 0) * 55ms + 80ms);
+  }
+  .ak-karte.ak-an::after { animation: ak-glanz 720ms var(--ak-ease) 1 both; }
+  @keyframes ak-puls { 0%, 100% { opacity: 0; } 50% { opacity: 0.45; } }
+  .ak-punkt[data-status="aktuell"] .ak-balken::before { animation: ak-puls 2.4s ease-in-out 3; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistent-look *, .assistent-look *::before, .assistent-look *::after { transition-duration: 1ms !important; }
+  .ak-karte:hover, .ak-karte:active, .ak-karte.ak-an, .ak-btn:active { transform: none; }
+}
+
+/* ---------- Flutlicht-Puls beim Schrittwechsel ---------- */
+.ak-buehne { position: relative; isolation: isolate; }
+.ak-buehne::before {
+  content: ""; position: absolute; inset: -3rem -2rem auto; z-index: -1; height: 16rem; pointer-events: none; opacity: 0;
+  background: radial-gradient(60% 100% at 50% 0%, rgba(255, 214, 160, 0.24), transparent 72%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ak-buehne::before { animation: ak-flutlicht 900ms var(--ak-ease) both; }
+  @keyframes ak-flutlicht { 0% { opacity: 0; } 25% { opacity: 1; } 100% { opacity: 0; } }
+}
+
+/* ---------- Abschlussseite: das Turnier steht ---------- */
+.ak-fertig .ak-titel { font-size: clamp(2.5rem, 12vw, 4.5rem); }
+.ak-fertig-ueber { margin: 0 0 0.5rem; display: inline-flex; align-items: center; gap: 0.5rem; font-size: 0.9375rem; font-weight: 700; color: var(--ok); }
+.ak-fertig-haken { display: inline-grid; width: 1.75rem; height: 1.75rem; place-items: center; border-radius: 999px; background: rgba(74, 222, 128, 0.16); box-shadow: 0 0 0 1px rgba(74, 222, 128, 0.5); }
+.ak-fertig-haken svg { width: 1rem; height: 1rem; }
+.ak-fertig-karte { position: relative; padding: 1.25rem; }
+.ak-fertig-link { display: block; width: 100%; min-height: 3.25rem; padding: 0 1rem; border: 1.5px solid var(--control-line); border-radius: 14px; background: rgba(0, 0, 0, 0.28); color: var(--ink); font: inherit; font-size: 0.9375rem; }
+.ak-fertig-reihe { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
+.ak-fertig-reihe > .ak-btn { flex: 1 1 10rem; }
+.ak-fertig-titel { margin: 0 0 0.75rem; font-size: 1.125rem; font-weight: 800; }
+.ak-fertig-klein { margin: 0.75rem 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; text-wrap: pretty; }
+@media (prefers-reduced-motion: no-preference) {
+  .ak-fertig-haken { animation: ak-haken 700ms var(--ak-ease) both; }
+  @keyframes ak-haken { 0% { transform: scale(0.4); opacity: 0; } 60% { transform: scale(1.12); opacity: 1; } 100% { transform: scale(1); } }
+}
+
+/* Desktop (ab 900 px): Hintergrund etwas kräftiger, Stufen und Flutlicht deutlicher */
+@media (min-width: 900px) {
+  .assistent-look::before {
+    background:
+      radial-gradient(75% 46% at 50% -6%, rgba(255, 244, 214, 0.26), transparent 68%),
+      radial-gradient(40% 32% at 8% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      radial-gradient(40% 32% at 92% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0 5.5rem, rgba(0, 0, 0, 0.07) 5.5rem 11rem),
+      linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+  }
+}
+
+/* Anmeldeschluss: Wert ruhig in einer Karte, Ändern daneben */
+.ak-karte-ruhig { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; min-height: 3.5rem; padding: 0.5rem 0.75rem 0.5rem 1rem; border: 1.5px solid var(--control-line); border-radius: 16px; background: linear-gradient(160deg, var(--ak-karte-oben), var(--ak-karte-unten)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12); }
+.ak-karte-ruhig .ak-zeile-wert { margin: 0; }
+.ak-feld[data-fehler="true"] .ak-karte-ruhig { border-color: var(--danger); }
+
+/* Seitenkarte: Als Nächstes */
+.ak-naechstes { display: block; margin: 1rem 0 0; padding: 0.875rem 1rem; border-radius: 14px; border: 1px dashed var(--control-line); }
+.ak-naechstes-label { display: block; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
+.ak-naechstes-wert { display: block; margin-top: 0.125rem; font-size: 1.0625rem; font-weight: 700; color: var(--accent-text); }
+
+/* Zähler mit großem Schritt (Woche): vier Tasten, Wert in der Mitte */
+.ak-gross { min-width: 3rem; font-size: 1.25rem; }
+.ak-zaehler-wert { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.ak-zaehler:has(.ak-gross) .ak-zaehler-wert { font-size: 1.25rem; }
+.ak-zaehler:has(.ak-gross) { gap: 0.375rem; }
+
+/* ---------- Abschlussseite, zweite Fassung: Feier-Moment ---------- */
+.ak-fertig-raster { display: grid; gap: 1.5rem; align-items: start; }
+.ak-f-kopf { grid-area: kopf; } .ak-f-karte { grid-area: karte; } .ak-f-link { grid-area: link; } .ak-f-aktion { grid-area: aktion; }
+.ak-fertig-raster { grid-template-areas: "kopf" "karte" "link" "aktion"; }
+.ak-fertig-raster > * { min-width: 0; margin-top: 0 !important; }
+@media (min-width: 900px) {
+  .ak-fertig-raster { grid-template-columns: minmax(0, 1fr) minmax(0, 26rem); grid-template-areas: "kopf karte" "link karte" "aktion karte"; column-gap: 3.5rem; padding-top: 1rem; }
+  .ak-f-karte { align-self: start; }
+}
+.ak-fertig .ak-titel { overflow-wrap: anywhere; text-wrap: balance; hyphens: auto; }
+.ak-siegel { display: grid; width: 4.5rem; height: 4.5rem; place-items: center; margin-bottom: 1rem; border-radius: 999px; color: #ffc4a0; background: radial-gradient(circle at 50% 35%, rgba(255, 143, 87, 0.35), rgba(255, 106, 31, 0.08) 70%); box-shadow: 0 0 0 2px rgba(255, 143, 87, 0.7), 0 0 36px rgba(255, 106, 31, 0.45); }
+.ak-siegel svg { width: 2.5rem; height: 2.5rem; }
+.ak-sammelkarte { position: relative; isolation: isolate; overflow: hidden; border: 2px solid var(--accent); border-radius: 22px; padding: 1.5rem 1.25rem 1.25rem; background: linear-gradient(160deg, var(--ak-gewaehlt-oben), var(--ak-gewaehlt-unten)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 20px 50px -18px rgba(255, 106, 31, 0.6); }
+.ak-sammelkarte::after { content: ""; position: absolute; top: 0; right: 0; width: 2.5rem; height: 2.5rem; background: linear-gradient(225deg, var(--accent) 50%, transparent 50%); }
+.ak-sammel-zahl { display: block; font-family: var(--ak-anzeige); font-size: 6rem; font-weight: 800; line-height: 0.95; color: #ffc4a0; font-variant-numeric: tabular-nums; }
+.ak-sammel-geist { position: absolute; right: -0.5rem; bottom: -1.5rem; z-index: -1; font-family: var(--ak-anzeige); font-size: 11rem; font-weight: 800; line-height: 1; color: rgba(255, 255, 255, 0.05); pointer-events: none; }
+.ak-konfetti { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+.ak-konfetti span { position: absolute; top: -1rem; width: 0.5rem; height: 0.875rem; border-radius: 2px; opacity: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  .ak-sammelkarte { animation: ak-enthuellen 700ms var(--ak-ease) 120ms both; }
+  @keyframes ak-enthuellen { 0% { opacity: 0; transform: translateY(24px) scale(0.92) rotate(-1.5deg); } 70% { opacity: 1; transform: translateY(-4px) scale(1.02); } 100% { opacity: 1; transform: none; } }
+  .ak-siegel { animation: ak-siegel 800ms var(--ak-ease) both; }
+  @keyframes ak-siegel { 0% { opacity: 0; transform: scale(0.3) rotate(-20deg); } 60% { opacity: 1; transform: scale(1.15) rotate(4deg); } 100% { opacity: 1; transform: none; } }
+  .ak-konfetti span { animation: ak-fall 1900ms ease-in both; animation-delay: var(--v, 0ms); left: var(--x, 50%); background: var(--c, #ff6a1f); }
+  @keyframes ak-fall { 0% { opacity: 0; transform: translate3d(0, 0, 0) rotate(0deg); } 12% { opacity: 1; } 100% { opacity: 0; transform: translate3d(var(--dx, 0px), 105dvh, 0) rotate(560deg); } }
+}
+
+/* Feinschliff v5: Abstand vor Zählern in Blöcken; Abschlussseite am Desktop mittig in der Höhe */
+.ak-buehne * + .ak-feld:has(> .ak-feld-label + .ak-zaehler) { margin-top: 1.25rem; }
+@media (min-width: 900px) {
+  .ak-fertig-raster { align-content: center; min-height: calc(100dvh - 9rem); }
+}
+
+/* Auflagen aus der Abnahme v5 */
+.ak-fertig-raster { position: relative; z-index: 1; }
+.ak-leer-wert { display: inline-block; white-space: nowrap; font-size: 1.25rem; color: var(--muted); }
+.ak-feld[data-fehler="true"] .ak-zaehler { border-color: var(--danger); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 0 0 1px var(--danger); }
+.ak-gruppe[data-fehler="true"] .ak-karte { border-width: 2px; box-shadow: 0 0 0 1px var(--danger); }
+.ak-admin-kopf { display: flex; min-height: 2.75rem; cursor: pointer; align-items: center; gap: 0.75rem; list-style: none; }
+.ak-admin-kopf::-webkit-details-marker { display: none; }
+.ak-admin-kopf svg { width: 1.25rem; height: 1.25rem; flex: none; color: var(--info); }
+
+/* Erstnutzer-Test: Zähler mit vier Tasten am Handy in zwei Zeilen (Wert oben), Fehler nie unter der festen Leiste, Wisch-Hinweis */
+@media (max-width: 519px) {
+  .ak-zaehler:has(.ak-gross) { flex-wrap: wrap; justify-content: center; row-gap: 0.5rem; }
+  .ak-zaehler:has(.ak-gross) .ak-zaehler-wert { order: -1; flex: 1 0 100%; padding-top: 0.25rem; }
+}
+.ak-feld[data-fehler="true"], .ak-fehler, .ak-gruppe[data-fehler="true"], .ak-zaehler[data-fehler-fokus] { scroll-margin-bottom: 9rem; scroll-margin-top: 6rem; }
+.ak-wisch { margin-top: 0; margin-bottom: 0.5rem; }
+@media (min-width: 900px) { .ak-wisch { display: none; } }
+
+/* ---------- Willkommen (Paket 4): nur die Variante .ak-willkommen, Turnier anlegen bleibt unverändert ---------- */
+.ak-willkommen::before {
+  background:
+    radial-gradient(75% 42% at 50% -6%, rgba(255, 244, 214, 0.2), transparent 68%),
+    radial-gradient(40% 30% at 8% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    radial-gradient(40% 30% at 92% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.016) 0, rgba(0, 0, 0, 0.026) 5.5rem, rgba(255, 255, 255, 0.016) 11rem),
+    linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+}
+.ak-willkommen input::placeholder { color: #8a9d92; opacity: 1; }
+.ak-willkommen [data-field] > label, .ak-willkommen [data-field] > legend { font-size: 0.875rem; font-weight: 600; color: var(--muted); }
+.ak-willkommen [data-field] + [data-field] { margin-top: 1.25rem; }
+.ak-willkommen [data-field="birthDate"] label { display: block; margin-bottom: 0.5rem; }
+/* Häkchen als ganze Karte: das echte Eingabefeld liegt unsichtbar über der Karte (Klick und Tastatur treffen es, mindestens 56 px hoch), die Box zeichnet das Label */
+.ak-willkommen [data-field="terms"] { position: relative; display: grid; grid-template-columns: 1.75rem 1fr; align-items: center; gap: 0 0.875rem; min-height: 3.5rem; padding: 0.625rem 0.875rem; border: 1.5px solid var(--control-line); border-radius: 14px; background: rgba(0, 0, 0, 0.2); }
+.ak-willkommen [data-field="terms"] > label { position: relative; grid-column: 2; grid-row: 1; display: block; margin: 0; font-size: 1rem; font-weight: 600; color: var(--ink); }
+.ak-willkommen [data-field="terms"] > label > span:last-child { display: inline; margin-left: 0.5rem; font-size: 0.8125rem; font-weight: 600; color: var(--muted); }
+.ak-willkommen [data-field="terms"] > input { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ak-willkommen [data-field="terms"] > label::before { content: ""; position: absolute; left: -2.625rem; top: 50%; width: 1.75rem; height: 1.75rem; transform: translateY(-50%); border: 2px solid var(--control-line); border-radius: 8px; background: rgba(0, 0, 0, 0.25); }
+.ak-willkommen [data-field="terms"] > label::after { content: ""; display: none; position: absolute; left: -2rem; top: 50%; width: 0.5rem; height: 0.9rem; border: solid var(--accent-ink); border-width: 0 3px 3px 0; transform: translateY(-62%) rotate(45deg); }
+.ak-willkommen [data-field="terms"]:has(> input:checked) > label::before { border-color: var(--accent); background: var(--accent); }
+.ak-willkommen [data-field="terms"]:has(> input:checked) > label::after { display: block; }
+.ak-willkommen [data-field="terms"]:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.ak-willkommen [data-field="terms"] > p { grid-column: 1 / -1; margin-top: 0.5rem; }
+
+/* ---------- Willkommen, Paket 4b: Position als Knöpfe, Stadt als Combobox, Desktop zentriert ---------- */
+@media (min-width: 900px) { .ak-willkommen .ak-raum { grid-template-columns: minmax(0, 40rem); } }
+.ak-willkommen .ak-aktionen { background: none; }
+.ak-willkommen [data-field] > label > span:last-child, .ak-willkommen [data-field] > legend > span, .ak-willkommen .ak-combo > label > span:last-child { margin-left: 0.5rem; font-size: 0.75rem; font-weight: 500; color: #8a9d92; }
+.ak-pos-gruppe { min-width: 0; margin: 0; padding: 0; border: 0; }
+.ak-pos-gruppe > legend { padding: 0; margin-bottom: 0.5rem; }
+.ak-pos-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: 0.625rem; }
+.ak-pos { position: relative; display: flex; min-height: 3.25rem; align-items: center; justify-content: center; border: 1.5px solid var(--control-line); border-radius: 14px; background: rgba(0, 0, 0, 0.2); color: var(--ink); font-weight: 700; cursor: pointer; }
+.ak-pos > input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ak-pos:has(> input:checked) { border-color: var(--accent); background: var(--accent); color: var(--accent-ink); }
+.ak-pos:has(> input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+.ak-combo { position: relative; display: grid; gap: 0.25rem; }
+.ak-combo-feld { position: relative; }
+.ak-combo-liste { position: absolute; left: 0; right: 0; top: calc(100% + 0.25rem); z-index: 20; max-height: 15rem; margin: 0; padding: 0.25rem; overflow-y: auto; list-style: none; border: 1.5px solid var(--control-line); border-radius: 14px; background: #1b2a23; box-shadow: 0 16px 36px -12px rgba(0, 0, 0, 0.8); }
+.ak-combo-option { display: flex; min-height: 2.75rem; align-items: center; padding: 0 0.75rem; border-radius: 10px; color: var(--ink); cursor: pointer; }
+.ak-combo-option[aria-selected="true"] { color: var(--accent-text); font-weight: 700; }
+.ak-combo-option[data-aktiv], .ak-combo-option:hover { background: rgba(255, 255, 255, 0.1); }
+.ak-combo-leer { margin: 0.25rem 0 0; font-size: 0.875rem; color: var(--muted); }
+
+/* Willkommen, Prüfer 4b: gewählte Position nicht nur durch Farbe, 3 + 2 Raster, Abstand zum Fehler, Kopf auf einer Achse mit dem Formular */
+.ak-pos-raster { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.ak-pos { grid-column: span 2; }
+.ak-pos:nth-child(n + 4) { grid-column: span 3; }
+.ak-pos::before { content: ""; display: none; width: 0.4rem; height: 0.8rem; margin-right: 0.625rem; border: solid currentColor; border-width: 0 3px 3px 0; transform: translateY(-0.1rem) rotate(45deg); }
+.ak-pos:has(> input:checked) { border-width: 3px; }
+.ak-pos:has(> input:checked)::before { display: block; }
+.ak-pos-gruppe > p.error { margin-top: 1rem; }
+@media (min-width: 900px) { .ak-willkommen .ak-kopf .ak-weit { max-width: 43rem; } }
+
+/* Willkommen, Politur: Stepper-Beschriftungen kleben nicht, Balkenbreite bleibt in allen Schritten gleich, am Desktop keine große Leere vor der Aktionsleiste */
+.ak-willkommen .ak-fortschritt { grid-auto-columns: minmax(0, 1fr); gap: 0.75rem; }
+.ak-willkommen .ak-punkt-text { min-width: 0; font-size: 0.75rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (min-width: 900px) {
+  .ak-willkommen .ak-raum-form { min-height: 0; }
+  .ak-willkommen .ak-raum-form > .ak-aktionen { margin-top: 1.5rem; position: static; }
+}
+
+/* Willkommen: das Häkchen im Stepper entfällt (die gefüllten Balken zeigen „erledigt“, der Text sagt es Screenreadern); so schneidet auch „Zusammenfassung“ nicht ab */
+.ak-willkommen .ak-punkt[data-status="erledigt"] .ak-punkt-haken { display: none; }
+.ak-willkommen .ak-punkt-text { overflow: visible; text-overflow: clip; }
+
+/* Willkommen 4c (Erstnutzer-Befund): Wahlgruppen mit längeren Beschriftungen (Profil für Gäste, Einstiegsweiche) ganze Zeile, Text links, Platz für das Häkchen, Abstand zur Überschrift */
+.ak-pos-gruppe > legend { margin-bottom: 0.75rem; }
+.ak-pos-gruppe > p:not(.error) { margin: 0 0 0.875rem; }
+.ak-pos-raster.ak-pos-breit { grid-template-columns: minmax(0, 1fr); gap: 0.75rem; }
+.ak-pos-breit > .ak-pos, .ak-pos-breit > .ak-pos:nth-child(n + 4) { grid-column: 1 / -1; justify-content: flex-start; min-height: 3.5rem; padding: 0.75rem 1rem; text-align: left; line-height: 1.35; }
+.ak-pos-breit > .ak-pos::before { display: block; flex: none; opacity: 0; }
+.ak-pos-breit > .ak-pos:has(> input:checked)::before { opacity: 1; }

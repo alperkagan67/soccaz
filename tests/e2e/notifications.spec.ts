@@ -63,10 +63,10 @@ test("Benachrichtigungen: abgeschaltete Art kommt nicht an", async ({ browser })
   const admin = await (await browser.newContext()).newPage();
   await newUser(admin, "n2a");
   await createTeam(admin, `N2-Team ${run}`);
-  await admin.goto("/app/einstellungen");
+  await admin.goto("/app/einstellungen/benachrichtigungen");
   await expect(admin.getByLabel("Neues Mitglied in deinem Team")).toBeChecked();
   await admin.getByLabel("Neues Mitglied in deinem Team").uncheck();
-  await clickReady(admin.getByRole("button", { name: "Speichern", exact: true }));
+  await clickReady(admin.getByRole("button", { name: "Benachrichtigungen speichern", exact: true }));
   await expect(admin.getByText("Gespeichert.")).toBeVisible();
 
   // neues Mitglied tritt per Einladung bei
@@ -114,10 +114,10 @@ test("Zeitplan: Erinnerung genau einmal, automatische Absage, Ergebnis-Erinnerun
   const e = await setupLobby(browser, "n6");
   await startMatchNow(e.matchId);
   await e.a.goto(`/spiele/${e.matchId}`);
-  await expect(async () => {
-    await e.a.getByRole("button", { name: "Ergebnis melden" }).click();
-    await expect(e.a.getByText(/Gemeldetes Ergebnis/)).toBeVisible({ timeout: 3000 });
-  }).toPass({ timeout: 20_000 });
+  // EINMAL klicken (nach der Hydration) und lange genug warten: ein Klick im Wiederholungsblock (toPass) schickte bei langsamem Server das Ergebnis zweimal ab, die zweite Einreichung
+  // setzte submitted_at neu und die Erinnerung (nach 24 h) fand nichts (CI-Flake).
+  await clickReady(e.a.getByRole("button", { name: "Ergebnis melden" }));
+  await expect(e.a.getByText(/Gemeldetes Ergebnis/)).toBeVisible({ timeout: 30_000 });
   expect(await titlesFor(`n6b-${run}@test.local`)).toContain("Bitte Ergebnis bestätigen");
   await setSubmittedAgo(e.matchId, 25);
   await callJob(baseURL!, "result-reminders");

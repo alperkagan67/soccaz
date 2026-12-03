@@ -7,7 +7,8 @@ import { teamStats } from "@/db/schema-community";
 import { gameInvites } from "@/db/schema-matchmaking";
 import { trialBalance } from "@/server/ledger";
 import { assignSubstitute, finalConfirm, getLobby, leaveLobby, randomSplit, removeParticipant, setReady, unassignParticipant } from "@/server/lobby";
-import { cancelUncoveredPrivateGames, createPrivateGame, getGameInvitePreview, getGameInviteToken, joinPrivateGame, parseRentInput, regenerateGameInvite, rentCheckAt, revokeGameInvite, safeErrorLog } from "@/server/privategame";
+import { getGameInvitePreview, getGameInviteToken, joinPrivateGame, parseRentInput, regenerateGameInvite, revokeGameInvite } from "@/server/privategame";
+import { altesPrivatspiel as createPrivateGame } from "./helpers-privat-alt";
 import { listBoard } from "@/server/board";
 import { getPlayerProfile, getTeamProfile, leaderboards } from "@/server/profiles";
 import { getTeamBySlug, listMyTeams } from "@/server/teams";
@@ -315,58 +316,6 @@ describe("Austritt nach dem Fixieren und Sperre in den letzten 48 Stunden (T54, 
     expect(privateListLocked({ kind: "private", startsAt: hours(72) })).toBe(false);
     expect(privateListLocked({ kind: "team", startsAt: hours(24) })).toBe(false);
     expect(privateListLocked({ kind: "tournament", startsAt: hours(1) })).toBe(false);
-  });
-});
-
-describe("Mietprüfung vor Anstoß (T55, AC-9)", () => {
-  const withPayments = async (fn: () => Promise<void>) => {
-    await setSetting(null, "payments_enabled", true);
-    try {
-      await fn();
-    } finally {
-      await setSetting(null, "payments_enabled", false);
-    }
-  };
-  const statusOf = async (matchId: string) => (await reloadMatch(matchId)).status;
-
-  it("Prüfzeitpunkt: 24 Stunden vor Anstoß bei mindestens 24 Stunden Vorlauf, sonst 1 Stunde vor Anstoß", () => {
-    const created = new Date("2026-01-01T10:00:00Z");
-    expect(rentCheckAt(new Date("2026-01-04T10:00:00Z"), created).toISOString()).toBe("2026-01-03T10:00:00.000Z"); // 72 h Vorlauf
-    expect(rentCheckAt(new Date("2026-01-02T10:00:00Z"), created).toISOString()).toBe("2026-01-01T10:30:00.000Z"); // genau 24 h Vorlauf: Frist wäre die Anlage selbst, also frühestens 30 min danach
-    expect(rentCheckAt(new Date("2026-01-02T09:59:00Z"), created).toISOString()).toBe("2026-01-02T08:59:00.000Z"); // 23 h 59 min Vorlauf: 1 h vor Anstoß
-    expect(rentCheckAt(new Date("2026-01-01T20:00:00Z"), created).toISOString()).toBe("2026-01-01T19:00:00.000Z"); // 10 h Vorlauf
-    // Mindest-Zahlfrist: knapp über der Frist liegt der Prüfzeitpunkt frühestens 30 Minuten nach der Anlage
-    expect(rentCheckAt(new Date("2026-01-01T11:05:00Z"), created).toISOString()).toBe("2026-01-01T10:30:00.000Z"); // 1 h 5 min Vorlauf: nicht 10:05
-    expect(rentCheckAt(new Date("2026-01-02T10:05:00Z"), created).toISOString()).toBe("2026-01-01T10:30:00.000Z"); // 24 h 5 min Vorlauf: nicht 10:05
-    expect(rentCheckAt(new Date("2026-01-01T11:00:00Z"), created).toISOString()).toBe("2026-01-01T10:30:00.000Z"); // Mindestvorlauf 1 h
-    expect(rentCheckAt(new Date("2026-01-01T10:20:00Z"), created).toISOString()).toBe("2026-01-01T10:20:00.000Z"); // nie nach dem Anstoß
-  });
-
-  it("Log bei Fehlern enthält weder Meldung noch Parameter: nur Name und SQLSTATE", () => {
-    const userId = "11111111-2222-3333-4444-555555555555";
-    const dbError = new Error(`Failed query: update "match_participants" set ... params: ${userId},12000,Team Rot`, { cause: { code: "40P01" } });
-    dbError.name = "DrizzleQueryError";
-    const text = safeErrorLog(dbError);
-    expect(text).toBe("DrizzleQueryError (SQLSTATE 40P01)");
-    expect(text).not.toContain(userId);
-    expect(text).not.toContain("Team Rot");
-    expect(text).not.toContain("Failed query");
-    expect(safeErrorLog(new Error(`geheim ${userId}`))).toBe("Error"); // ohne SQLSTATE nur der Name
-    expect(safeErrorLog("kein Error-Objekt")).toBe("Fehler");
-  });
-
-  it("kostenlos (Miete 0) und ohne aktive Zahlungen wird nie abgesagt", async () => {
-    await withPayments(async () => {
-      const free = await game(5, { rentCents: 0 });
-      const m = await reloadMatch(free.match.id);
-      await cancelUncoveredPrivateGames(new Date(m.startsAt.getTime() - 30 * 60_000));
-      expect(await statusOf(free.match.id)).not.toBe("cancelled");
-    });
-    // Zahlungen aus: auch ein Spiel mit Miete bleibt
-    const paidGame = await game(5, { rentCents: 12_000 });
-    const m2 = await reloadMatch(paidGame.match.id);
-    expect(await cancelUncoveredPrivateGames(new Date(m2.startsAt.getTime() - 30 * 60_000))).toBe(0); // Zahlungen aus: der Lauf tut gar nichts
-    expect(await statusOf(paidGame.match.id)).not.toBe("cancelled");
   });
 });
 

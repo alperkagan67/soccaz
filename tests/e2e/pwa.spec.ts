@@ -125,7 +125,7 @@ test("Desktop: keine untere Leiste", async ({ page }) => {
 
 test("Push: Einstellungen erklären, wenn der Server nicht eingerichtet ist; Zustellung mit Geräte-Abo bricht nicht", async ({ page, baseURL }) => {
   await newUser(page, "pw2");
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/benachrichtigungen");
   await expect(page.getByText("Push ist auf diesem Server noch nicht eingerichtet.")).toBeVisible();
 
   // Ein Geräte-Abo ist hinterlegt, aber Web-Push ist nicht konfiguriert: protokollieren statt abstürzen

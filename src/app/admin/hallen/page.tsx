@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
+import { DateField } from "@/components/ui/DateField";
 import { CITIES } from "@/lib/validation";
 import { formatEuro } from "@/lib/money";
-import { addPriceRuleAction, createVenueAction, revokeVenueAccessAction, setVenueCommissionAction, setVenueManagerAction, toggleVenueAction, verifyVenueAction } from "@/server/admin-finance-actions";
+import { addPriceRuleAction, createVenueAction, revokeVenueAccessEntryAction, setVenueCommissionAction, setVenueManagerAction, toggleVenueAction, verifyVenueAction } from "@/server/admin-finance-actions";
 import { formatDateTime } from "@/lib/time";
 import { listVenueAccess } from "@/server/venue-access";
+import { hallenMitOeffnungszeiten } from "@/server/venue-calendar";
 import { canUser } from "@/lib/roles";
 import { requirePermission } from "@/server/session";
 import { countVenueRequests } from "@/server/venue-approval";
@@ -25,10 +27,7 @@ function PriceForm({ venueId, canEdit }: { venueId: string | null; canEdit: bool
           <option value="90">90 Minuten</option>
         </select>
       </div>
-      <div>
-        <label className="label" htmlFor={`from-${idSuffix}`}>Gültig ab</label>
-        <input id={`from-${idSuffix}`} name="validFrom" type="date" className="field" />
-      </div>
+      <DateField name="validFrom" id={`from-${idSuffix}`} label="Gültig ab" />
       <div>
         <label className="label" htmlFor={`price-${idSuffix}`}>Spieler zahlen (Euro)</label>
         <input id={`price-${idSuffix}`} name="price" className="field" required placeholder="80,00" />
@@ -63,13 +62,20 @@ export default async function VenuesPage() {
   const canAssign = canUser(user, "owner"); // Betreiber zuordnen nur Admin 1 (Vertrag 011 AC-7); Admin 2 sieht nur, ob einer zugewiesen ist
   const venues = await listVenues();
   const openRequests = await countVenueRequests();
-  const access = new Map((await listVenueAccess({ isOwner: canAssign })).map((a) => [a.venueId, a])); // E-Mail nur für Admin 1 (Entscheid P7), Admin 2 sieht Status und Datum
+  const zeiten = await hallenMitOeffnungszeiten(); // Hallen ohne Öffnungszeiten: "Zeiten auf Anfrage" (Vertrag 011 AC-12)
+  const ohneZeiten = venues.filter((v) => v.active && v.approvalStatus === "approved" && !zeiten.has(v.id)).length;
+  const access = new Map<string, Awaited<ReturnType<typeof listVenueAccess>>>();
+  for (const a of await listVenueAccess({ isOwner: canAssign })) access.set(a.venueId, [...(access.get(a.venueId) ?? []), a]); // E-Mail nur für Admin 1 (Entscheid P7), Admin 2 sieht Status und Datum
 
   return (
     <div className="space-y-6">
       <h1 className="text-2xl font-bold">Hallen und Preise</h1>
       <p>
         <Link href="/admin/hallen/anfragen" className="underline" data-testid="venue-requests-link">Hallen-Anfragen ({openRequests} offen)</Link>
+      </p>
+
+      <p className="text-sm" data-testid="hallen-ohne-zeiten">
+        {ohneZeiten === 0 ? "Alle aktiven Hallen haben Öffnungszeiten eingetragen." : `${ohneZeiten} aktive ${ohneZeiten === 1 ? "Halle hat" : "Hallen haben"} keine Öffnungszeiten eingetragen (Zeiten auf Anfrage, keine wählbaren Zeiten).`}
       </p>
 
       <section className="space-y-2">
@@ -131,6 +137,7 @@ export default async function VenuesPage() {
                   <p className="text-xs text-ink">Ungeprüft: Angaben stammen aus OpenStreetMap. Buchbarkeit, Adresse und Preis bitte prüfen.{v.website ? " " : ""}{v.website && <a href={v.website} target="_blank" rel="noopener noreferrer nofollow" className="underline">Webseite</a>}</p>
                 )}
                 <p className="text-xs text-muted">{[v.address, v.surface, v.contact, v.hasShowers && "Duschen", v.hasParking && "Parkplätze"].filter(Boolean).join(" · ")}</p>
+                <p className="text-xs text-muted" data-testid="venue-zeiten-status">{zeiten.has(v.id) ? `Öffnungszeiten an ${zeiten.get(v.id)} Tag${zeiten.get(v.id) === 1 ? "" : "en"} eingetragen` : "Keine Öffnungszeiten: Zeiten auf Anfrage"}</p>
                 <Rules venueId={v.id} />
                 <PriceForm venueId={v.id} canEdit={canPrices} />
                 {canCommission && (
@@ -160,31 +167,42 @@ export default async function VenuesPage() {
                   </ActionForm>
                 )}
                 {(() => {
-                  const acc = access.get(v.id);
-                  const state = acc ? (acc.status === "active" ? `Zugang aktiv seit ${formatDateTime(acc.assignedAt ?? acc.invitedAt)} Uhr` : `Einladung offen seit ${formatDateTime(acc.invitedAt)} Uhr (gilt 14 Tage)${acc.invitedEmail ? `: ${acc.invitedEmail}` : ""}`) : "Kein Zugang für Betreiber";
-                  return <p className="text-xs text-muted" data-testid="venue-access-status">{state}{!canAssign ? " (Zuordnung nur Admin 1)" : ""}</p>;
+                  const zeilen = access.get(v.id) ?? [];
+                  if (zeilen.length === 0) return <p className="text-xs text-muted" data-testid="venue-access-status">Kein Zugang für Betreiber{!canAssign ? " (Zuordnung nur Admin 1)" : ""}</p>;
+                  return (
+                    <ul className="space-y-2" data-testid="venue-access-liste">
+                      {zeilen.map((acc) => (
+                        <li key={acc.id} className="space-y-1" data-testid="venue-access-status">
+                          <p className="text-xs text-muted">
+                            {acc.status === "active"
+                              ? `Zugang aktiv${acc.name ? ` (${acc.name})` : ""} seit ${formatDateTime(acc.assignedAt ?? acc.invitedAt)} Uhr`
+                              : `Einladung offen seit ${formatDateTime(acc.invitedAt)} Uhr (gilt 14 Tage)${acc.invitedEmail ? `: ${acc.invitedEmail}` : ""}`}
+                            {!canAssign ? " (Zuordnung nur Admin 1)" : ""}
+                          </p>
+                          {canAssign && (
+                            <ActionForm action={revokeVenueAccessEntryAction.bind(null, v.id, acc.id)} submit={acc.status === "invited" ? "Einladung zurückziehen" : "Zugang entziehen"} className="space-y-2" keepOnSuccess danger>
+                              <div>
+                                <label className="label" htmlFor={`rev-why-${acc.id}`}>Grund (wird protokolliert)</label>
+                                <input id={`rev-why-${acc.id}`} name="reason" className="field" required minLength={3} maxLength={200} />
+                              </div>
+                            </ActionForm>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                  );
                 })()}
                 {canAssign && (
-                  <>
-                    <ActionForm action={setVenueManagerAction.bind(null, v.id)} submit={access.has(v.id) ? "Betreiber ändern" : "Betreiber einladen"} className="space-y-2" keepOnSuccess>
-                      <div>
-                        <label className="label" htmlFor={`mgr-${v.id}`}>Betreiber (Google-E-Mail, der Betreiber meldet sich selbst damit an)</label>
-                        <input id={`mgr-${v.id}`} name="email" type="email" className="field" placeholder="halle@beispiel.de" />
-                      </div>
-                      <div>
-                        <label className="label" htmlFor={`mgr-why-${v.id}`}>Grund (wird protokolliert)</label>
-                        <input id={`mgr-why-${v.id}`} name="reason" className="field" required minLength={3} maxLength={200} />
-                      </div>
-                    </ActionForm>
-                    {access.has(v.id) && (
-                      <ActionForm action={revokeVenueAccessAction.bind(null, v.id)} submit={access.get(v.id)?.status === "invited" ? "Einladung zurückziehen" : "Zugang entziehen"} className="space-y-2" keepOnSuccess danger>
-                        <div>
-                          <label className="label" htmlFor={`rev-why-${v.id}`}>Grund (wird protokolliert)</label>
-                          <input id={`rev-why-${v.id}`} name="reason" className="field" required minLength={3} maxLength={200} />
-                        </div>
-                      </ActionForm>
-                    )}
-                  </>
+                  <ActionForm action={setVenueManagerAction.bind(null, v.id)} submit="Mitarbeiter einladen" className="space-y-2" keepOnSuccess>
+                    <div>
+                      <label className="label" htmlFor={`mgr-${v.id}`}>Mitarbeiter einladen (Google-E-Mail, die Person meldet sich selbst damit an; jeder Mitarbeiter hat einen eigenen Zugang)</label>
+                      <input id={`mgr-${v.id}`} name="email" type="email" className="field" placeholder="halle@beispiel.de" required />
+                    </div>
+                    <div>
+                      <label className="label" htmlFor={`mgr-why-${v.id}`}>Grund (wird protokolliert)</label>
+                      <input id={`mgr-why-${v.id}`} name="reason" className="field" required minLength={3} maxLength={200} />
+                    </div>
+                  </ActionForm>
                 )}
                 {!v.verified && <ActionForm action={verifyVenueAction.bind(null, v.id, true)} submit="Als geprüft markieren" className="space-y-2" keepOnSuccess />}
                 <ActionForm action={toggleVenueAction.bind(null, v.id, !v.active)} submit={v.active ? "Deaktivieren" : "Aktivieren"} className="space-y-2" keepOnSuccess danger={v.active} />

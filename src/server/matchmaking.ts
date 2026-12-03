@@ -9,6 +9,7 @@ import { initialTeamElo } from "@/lib/elo";
 import { findPairs, overlap, suggestSlots, strengthOk, type Pair, MAX_WINDOW_DAYS_AHEAD, MAX_WINDOWS, MIN_LEAD_MS, QUEUE_LIFETIME_MS, usableWindows, type QueueEntry } from "@/lib/matchmaking";
 import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
+import { zeitInStadt } from "./venue-availability";
 import { audit } from "./audit";
 import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
@@ -46,7 +47,7 @@ export async function joinQueue(userId: string, input: QueueInput) {
   if (usable.length === 0) throw new DomainError(`Kein Zeitfenster passt: Es muss mindestens ${input.durationMin} Minuten lang sein und mindestens 24 Stunden in der Zukunft enden.`);
 
   const [m] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, input.teamId), eq(teamMembers.userId, userId)));
-  if (m?.role !== "admin") throw new DomainError("Nur Team-Admins können das Team in die Warteschlange stellen.");
+  if (m?.role !== "admin") throw new DomainError("Nur Captains können das Team in die Warteschlange stellen.");
   const [team] = await db.select({ archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, input.teamId));
   if (!team || team.archivedAt) throw new DomainError("Team nicht gefunden.");
 
@@ -65,7 +66,7 @@ export async function joinQueue(userId: string, input: QueueInput) {
 
 export async function leaveQueue(userId: string, teamId: string) {
   const [m] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
-  if (m?.role !== "admin") throw new DomainError("Nur Team-Admins können die Suche abbrechen.");
+  if (m?.role !== "admin") throw new DomainError("Nur Captains können die Suche abbrechen.");
   const rows = await db.update(matchmakingQueue).set({ status: "cancelled" }).where(and(eq(matchmakingQueue.teamId, teamId), eq(matchmakingQueue.status, "waiting"))).returning({ id: matchmakingQueue.id });
   if (rows.length === 0) throw new DomainError("Dein Team wartet nicht auf einen Gegner.");
   await audit(userId, "matchmaking.leave", "team", teamId, {});
@@ -144,8 +145,15 @@ async function createPairedMatch(tx: Tx, pair: Pair, now: Date) {
     })
     .returning();
 
-  // Erst der Termin (aus der Überschneidung der Zeitfenster); danach werden die Hallen angefragt und das Veto beginnt
-  await insertOptions(tx, match.id, pair.slots.map((startsAt) => ({ startsAt })));
+  // Erst der Termin (aus der Überschneidung der Zeitfenster); danach werden die Hallen angefragt und das Veto beginnt.
+  // Hallen-Kalender (011 AC-12, Option A): Zeiten, zu denen in der Stadt keine Halle frei ist, werden nicht vorgeschlagen (bleibt keine übrig, schlagen die Teams selbst vor).
+  const slots: Date[] = [];
+  for (const startsAt of pair.slots) {
+    const z = await zeitInStadt(pair.a.city, startsAt, pair.a.durationMin, { exec: tx });
+    if (z.art !== "keine-halle-frei") slots.push(startsAt);
+  }
+  if (slots.length) await insertOptions(tx, match.id, slots.map((startsAt) => ({ startsAt })));
+  if (slots.length && slots[0].getTime() !== pair.slots[0].getTime()) await tx.update(matches).set({ startsAt: slots[0] }).where(eq(matches.id, match.id));
 
   const admins = await tx
     .select({ userId: teamMembers.userId, teamId: teamMembers.teamId })
@@ -254,7 +262,7 @@ export async function acceptSearch(userId: string, entryId: string, teamId: stri
     if (!entry || entry.status !== "waiting" || entry.expiresAt < now) throw new DomainError("Diese Suche ist nicht mehr offen. Jemand war schneller.");
     if (entry.teamId === teamId) throw new DomainError("Du kannst deine eigene Suche nicht annehmen.");
     const [m] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
-    if (m?.role !== "admin") throw new DomainError("Nur Team-Admins können Suchen annehmen.");
+    if (m?.role !== "admin") throw new DomainError("Nur Captains können Suchen annehmen.");
     const [mine] = await tx.select({ strength: teams.strength, archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, teamId));
     if (!mine || mine.archivedAt) throw new DomainError("Team nicht gefunden.");
     if (!strengthOk({ wantMin: entry.wantStrengthMin, wantMax: entry.wantStrengthMax }, mine.strength)) throw new DomainError("Dieses Team sucht eine andere Spielstärke als die eures Teams.");

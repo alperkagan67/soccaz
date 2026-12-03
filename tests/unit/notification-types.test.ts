@@ -3,7 +3,7 @@ import { NOTIFICATION_TYPES, emailsFor, isOptionalType } from "@/lib/notificatio
 
 // Pflichttypen (nicht abschaltbar) und abschaltbare Typen: eine Aenderung muss BEWUSST geschehen (Test mit festen Listen).
 const PFLICHT = ["hall.request", "veto.turn", "match.found", "match.scheduled", "match.cancelled", "result.confirm", "result.reminder", "result.disputed", "payment", "system", "system.critical"].sort();
-const ABSCHALTBAR = ["request.accepted", "player.request", "request.challenge", "team.joined", "lobby.joined", "lobby.substitute", "match.confirmed", "match.reminder", "result.final", "admin.task"].sort();
+const ABSCHALTBAR = ["request.accepted", "player.request", "request.challenge", "team.joined", "team.complete", "lobby.joined", "lobby.substitute", "match.confirmed", "match.reminder", "result.final", "admin.task"].sort();
 
 describe("Benachrichtigungsarten: Pflicht und abschaltbar", () => {
   it("genau diese Typen sind Pflicht, genau diese abschaltbar", () => {

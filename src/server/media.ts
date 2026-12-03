@@ -1,11 +1,14 @@
-import { and, count, desc, eq, ne } from "drizzle-orm";
+import { and, count, desc, eq, ne, or } from "drizzle-orm";
 import sharp from "sharp";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
 import { media, type MediaKind } from "@/db/schema-content";
 import { audit } from "./audit";
+import { isPlatformAdmin, type Role } from "@/lib/roles";
 import { matchPhotosEnabled } from "@/lib/media-flags";
 import { DomainError } from "./teams";
+import { istGastSichtbar } from "./profil-sicht";
+import { istTurnierspiel, turnierspielSichtbar } from "./turnier-sicht";
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 export const MAX_PHOTOS_PER_MATCH = 8;
@@ -68,10 +71,46 @@ export async function storeImage(actor: { id: string; role: string }, kind: Medi
   });
 }
 
-export async function getMedia(id: string) {
+/**
+ * Spielfotos (Anwaltspaket 4e): nur wer das Spiel sehen darf. Turnierspiel: turnierspielSichtbar (privates Turnier nur Beteiligte, Halle oder Einladungslink);
+ * anderes Spiel: öffentlich oder Teilnehmer, Mitglied eines der beiden Teams, Plattform-Admin. Ohne Betrachter nie.
+ */
+async function spielFotoSichtbar(matchId: string, viewer: { id: string; role: string } | null, token?: unknown): Promise<boolean> {
+  if (!viewer) return false;
+  if (await istTurnierspiel(matchId)) return turnierspielSichtbar(matchId, viewer, token);
+  const [m] = await db.select({ visibility: matches.visibility, home: matches.homeTeamId, away: matches.awayTeamId }).from(matches).where(eq(matches.id, matchId));
+  if (!m) return false;
+  if (m.visibility === "public" || isPlatformAdmin({ role: viewer.role as Role })) return true;
+  const [p] = await db.select({ id: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, viewer.id))).limit(1);
+  if (p) return true;
+  const [tm] = await db.select({ id: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.userId, viewer.id), or(eq(teamMembers.teamId, m.home), eq(teamMembers.teamId, m.away)))).limit(1);
+  return Boolean(tm);
+}
+
+/** Bild holen. Profilbild und Teamlogo wie bisher für jeden Angemeldeten; ein Spielfoto nur mit `viewer`, der das Spiel sehen darf (sonst null, wie ein unbekanntes Bild). */
+export async function getMedia(id: string, viewer: { id: string; role: string } | null = null, token?: unknown) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  const [row] = await db.select({ data: media.data, mime: media.mime, status: media.status }).from(media).where(eq(media.id, id));
-  return row && row.status === "visible" ? row : null;
+  const [row] = await db.select({ data: media.data, mime: media.mime, status: media.status, kind: media.kind, refId: media.refId }).from(media).where(eq(media.id, id));
+  if (!row || row.status !== "visible") return null;
+  if (row.kind === "match_photo" && !(await spielFotoSichtbar(row.refId, viewer, token))) return null;
+  return row;
+}
+
+/**
+ * Bild für einen Gast (nicht angemeldet): NUR das Profilbild (Art avatar) einer Person, die ihr Profil für Gäste sichtbar gemacht hat (gast-sichtbar, nicht gesperrt, eingerichtet).
+ * Alles andere (Teamlogo, Spielfotos, Bilder anderer Personen) bleibt für Gäste "nicht gefunden", wie bisher (Entscheid t2q 2026-11-24, Backlog 243; Ausnahme Variante B).
+ */
+export async function getMediaFuerGast(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [row] = await db
+    .select({ data: media.data, mime: media.mime, status: media.status, kind: media.kind, refId: media.refId })
+    .from(media)
+    .where(and(eq(media.id, id), eq(media.kind, "avatar"), eq(media.status, "visible")));
+  if (!row) return null;
+  const [owner] = await db.select({ profilePublic: users.profilePublic, profileGuestVisible: users.profileGuestVisible, bannedAt: users.bannedAt, onboardedAt: users.onboardedAt, avatarUrl: users.avatarUrl }).from(users).where(eq(users.id, row.refId));
+  // das ist wirklich das aktuelle Profilbild dieser Person (ein ersetztes, noch sichtbares altes Bild wird nicht ausgeliefert)
+  if (!istGastSichtbar(owner) || owner.avatarUrl !== `/api/media/${id}`) return null;
+  return row;
 }
 
 export async function listMatchPhotos(matchId: string) {

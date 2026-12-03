@@ -7,6 +7,7 @@ export type NotificationType =
   | "match.scheduled"
   | "player.request"
   | "team.joined"
+  | "team.complete"
   | "lobby.joined"
   | "lobby.substitute"
   | "match.confirmed"
@@ -26,13 +27,14 @@ export const NOTIFICATION_TYPES: Record<NotificationType, { label: string; email
   "request.accepted": { label: "Deine Spielsuche wurde angenommen", email: true, optional: true },
   "player.request": { label: "Ein Team fragt dich als Mitspieler an", email: true, optional: true },
   "hall.request": { label: "Neue Spielanfrage für deine Halle", email: true, optional: false },
-  "veto.turn": { label: "Du bist beim Hallen-Veto dran", email: true, optional: false },
+  "veto.turn": { label: "Du bist bei der Hallenwahl dran", email: true, optional: false },
   "match.found": { label: "Ein Team ist deiner Lobby beigetreten", email: true, optional: false },
   "match.scheduled": { label: "Termin und Ort stehen fest", email: true, optional: false },
   "request.challenge": { label: "Dein Team wurde herausgefordert", email: true, optional: true },
   "team.joined": { label: "Neues Mitglied in deinem Team", email: false, optional: true },
+  "team.complete": { label: "Dein Team ist vollständig", email: false, optional: true },
   "lobby.joined": { label: "Spieler tritt der Lobby bei", email: false, optional: true },
-  "lobby.substitute": { label: "Ersatzspieler wartet auf Zuweisung", email: false, optional: true },
+  "lobby.substitute": { label: "Einspringer tritt deinem Team bei", email: false, optional: true },
   "match.confirmed": { label: "Spiel ist angesetzt", email: true, optional: true },
   "match.cancelled": { label: "Spiel abgesagt", email: true, optional: false },
   "match.reminder": { label: "Erinnerung vor dem Anstoß", email: false, optional: true },

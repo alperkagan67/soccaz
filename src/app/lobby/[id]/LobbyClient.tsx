@@ -54,6 +54,8 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
 }
 
 type MyActionsProps = {
+  /** Zahlungen AUS: kein Kartenhinweis beim Beitreten */
+  aus?: boolean;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
@@ -63,10 +65,14 @@ type MyActionsProps = {
   /** Nur gesetzt, wenn Zahlungen eingeschaltet sind. */
   /** Wie viele Spieler des eigenen Teams haben schon bezahlt? Bereit geht erst, wenn alle bezahlt haben. */
   /** Nur im Kartenmodell (Schalter card_payments_enabled EIN): Karte hinterlegen, Vertrag 012. */
-  card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
+  card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; waitlist?: boolean; canLeave?: boolean; gedeckt?: boolean; freigabeNoetig?: boolean; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
 };
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: MyActionsProps) {
+/** ENTWURF, Rechtsprüfung (Anwalt): was beim Nachrücken passiert. Der Mandatstext selbst ist unverändert. */
+const nachrueckHinweis = (cents: number | null) =>
+  `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
+
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
@@ -121,10 +127,18 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
                   <p className="text-sm text-muted" data-testid="card-hint">
                     {payable ? <>Schritt 1: Karte hinterlegen. {betragszeile(card.estimateCents != null ? formatEuro(card.estimateCents) : null, card.estimateFixed)} Bis dahin wird nichts abgebucht.</> : card.priceCents === 0 ? ZP.gameFree : ZP.priceUnknown}
                   </p>
-                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet={main !== "karte"} />
+                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet={main !== "karte"} showMinHint={payable} />
                 </>
               )}
-              {card?.ready && <p className="text-sm text-accent-fg" data-testid="card-ready-text">Deine Karte ist hinterlegt.{payable ? " Dein Anteil wird zur Frist abgebucht." : ""}</p>}
+              {card?.freigabeNoetig && (
+                <div className="space-y-3" data-testid="uebernahme-freigabe-section">
+                  <p className="font-semibold">Zahlung freigeben</p>
+                  <p className="text-sm">Deine Bank braucht noch deine Freigabe für den Anteil, den du übernommen hast.</p>
+                  <AuthorizeButton matchId={matchId} fake={card.fake} quiet={main !== "freigeben"} />
+                </div>
+              )}
+              {card?.gedeckt && <p className="text-sm text-accent-fg" data-testid="card-covered-text">Dein Anteil wird übernommen. Du kannst dich bereit melden, ohne selbst eine Karte zu hinterlegen.</p>}
+              {card?.ready && !card.gedeckt && <p className="text-sm text-accent-fg" data-testid="card-ready-text">Deine Karte ist hinterlegt.{payable ? " Dein Anteil wird zur Frist abgebucht." : ""}</p>}
               {!card?.failure && (
                 <>
                 <button
@@ -139,11 +153,25 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
               )}
             </>
           ) : (
-            <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Team-Admin.</p>
+            <>
+              <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Captain.</p>
+              {/* Warteliste (AC-8): nachrücken kann nur, wer eine Karte hinterlegt hat. ENTWURF, Rechtsprüfung wie die übrigen Bezahltexte. */}
+              {payable && card?.waitlist && !card.ready && (
+                <>
+                  <p className="text-sm text-muted" data-testid="waitlist-card-hint">
+                    Mit hinterlegter Karte kannst du bis zum Anstoß nachrücken, wenn ein Platz frei wird. {nachrueckHinweis(card.estimateCents)}
+                  </p>
+                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet />
+                </>
+              )}
+              {payable && card?.waitlist && card.ready && <p className="text-sm text-accent-fg" data-testid="card-ready-text">Deine Karte ist hinterlegt. Du kannst nachrücken. {nachrueckHinweis(card.estimateCents)}</p>}
+            </>
           )}
-          <button className={`btn btn-ghost w-full ${busy}`} disabled={pending} onClick={() => confirm("Wirklich abmelden?") && run(() => leaveLobbyAction(matchId))}>
-            Abmelden
-          </button>
+          {(hasTeam || card?.canLeave !== false) && (
+            <button className={`btn btn-ghost w-full ${busy}`} disabled={pending} onClick={() => confirm("Wirklich abmelden?") && run(() => leaveLobbyAction(matchId))}>
+              Abmelden
+            </button>
+          )}
         </>
       )}
       {mode === "join" && (
@@ -151,14 +179,14 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card }: 
           Dem Spiel beitreten
         </button>
       )}
-      {mode === "join" && (
+      {mode === "join" && !aus && (
         <p className="text-sm text-muted" data-testid="join-hint">{ZP.hintLater}</p>
       )}
       {mode === "substitute" && (
         <>
-          <p className="text-sm text-muted">Dir fehlt ein Team? Biete dich als Ersatzspieler an, ein Team-Admin weist dich zu.</p>
+          <p className="text-sm text-muted">Dir fehlt ein Team? Spring ein: Du wirst Mitglied des Teams, das noch Platz hat (der Captain kann dich wieder entfernen). Geht das gerade nicht, wartest du, bis ein Captain dich zuweist.</p>
           <button className={`btn ${main === "ersatz" ? "btn-primary" : "btn-ghost"} w-full ${busy}`} disabled={pending} onClick={() => run(() => joinAsSubstituteAction(matchId))}>
-            Als Ersatzspieler anbieten
+            Als Einspringer beitreten
           </button>
         </>
       )}
@@ -236,7 +264,7 @@ export function ParticipantActions({
       ))}
       {canUnassign && (
         <button className="btn btn-ghost text-sm" disabled={pending} onClick={() => run(() => unassignParticipantAction(matchId, userId))}>
-          In den Pool
+          In den Wartebereich
         </button>
       )}
       {canRemove && (

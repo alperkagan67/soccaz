@@ -16,13 +16,13 @@ export const mitZahlungspflicht = (aktion: string, variante: ZahlungspflichtVari
 import { ZAHLUNGEN_AUS_HINWEIS } from "./zahlungen-aus";
 
 export const ZP = {
-  /** Gratis-Turnier (Zahlungen AUS, Entscheid t2q 2026-11-24): Hinweis im Formular und auf der Turnierseite. Keine Zahlung über Soccaz; eine Teilnahmegebühr (falls es sie gibt) regelt der Veranstalter außerhalb. ENTWURF. */
-  tournamentFreeNote: `Das Turnier ist auf Soccaz kostenlos. ${ZAHLUNGEN_AUS_HINWEIS}`, // EINE Quelle für den Hinweissatz: src/lib/zahlungen-aus.ts
+  /** Gratis-Turnier (Zahlungen AUS, Entscheid t2q 2026-11-24): Hinweis im Formular und auf der Turnierseite. Keine Zahlung über Socaz; eine Teilnahmegebühr (falls es sie gibt) regelt der Veranstalter außerhalb. ENTWURF. */
+  tournamentFreeNote: `Das Turnier ist auf Socaz kostenlos. ${ZAHLUNGEN_AUS_HINWEIS}`, // EINE Quelle für den Hinweissatz: src/lib/zahlungen-aus.ts
   /** Ablauf eines kostenlosen Turniers (Turnierseite, Anmeldung und Vorbereitung). */
   tournamentFreeSteps: [
     "Teams melden sich über den Einladungslink an: Der Captain wählt sein Team.",
-    "Die Spieler treten ihrem Team bei. Hat das Team genug Spieler, meldet der Captain: „Team ist vollzählig“.",
-    "Sind alle Plätze belegt und alle Teams vollzählig, erscheint der Spielplan sofort. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams.",
+    "Die Spieler treten ihrem Team bei. Hat das Team genug Spieler, meldet der Captain: „Team ist komplett“.",
+    "Sind alle Plätze belegt und alle Teams komplett, erscheint der Spielplan sofort. Sonst schließt der Veranstalter die Anmeldung und startet mit den kompletten Teams.",
     "Die Ergebnisse trägt der Veranstalter ein (oder ein Captain meldet, der Gegner bestätigt).",
   ],
   /** Turnier, Halle hat abgelehnt (Backlog 161, ENTWURF): die zwei Wege des Veranstalters. Rechtsfolge (Erstattung, keine Abbuchung) nur hier. */
@@ -55,6 +55,8 @@ export const ZP = {
   cardChange: "Karte ändern und Abbuchung erlauben",
   cardUseStored: "Karte für diese Lobby nutzen und Abbuchung erlauben",
   cardOther: "Andere Karte hinterlegen",
+  /** Nur ein Anzeige-Hinweis (Backlog 43), keine Rechtsaussage und kein Teil des Mandatstextes: Stripe verlangt mindestens 0,50 EUR je Abbuchung. */
+  cardMinHint: "Hinweis: Kleine Anteile werden auf 0,50 EUR angehoben (Mindestbetrag bei Stripe).",
   /** Bank-Freigabe (3-D-Secure) einer bestehenden Zahlung: kein eigener Vertragsschluss, Text unverändert. */
   authorize: "Zahlung freigeben",
   /** Mittelbare Knöpfe (keine Abbuchung ohne Karte, Mandat und Bereit): Hinweiszeile statt Knopftext. */

@@ -1,0 +1,52 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/sicherungs-probe.md.
+# Zweck: die Handschritte der Wiederherstellungsprobe (Einseiter, Abschnitt 12.4) in einem Aufruf: die NEUESTE Sicherung in einem Ordner waehlen,
+# Alter, Manifest, Packung und Vollstaendigkeit pruefen und erst dann scripts/restore-test.mjs damit starten (Wegwerf-Datenbank, nur lokaler Server).
+# Aendert an den Sicherungen nichts. Keine Hostnamen, keine Zugangsdaten, keine Schluessel: die Datenbank-Adresse kommt nur aus der Umgebung
+# RESTORE_ADMIN_URL (nie als Argument, nie in der Ausgabe).
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail), im Ordner des Repositorys auf dem EIGENEN Rechner:
+#   ORDNER=<ORDNER_DER_KOPIEN> bash restore-probe.sh              # Standard: nur pruefen, welche Datei dran waere
+#   ORDNER=... RESTORE_ADMIN_URL=... DRY_RUN=0 bash restore-probe.sh
+#   MAX_ALTER_STUNDEN=0 ...                                       # Altersgrenze abschalten (z. B. alte Sicherung gezielt pruefen)
+set -euo pipefail
+set +x # nie Befehle mitschreiben
+
+DRY_RUN="${DRY_RUN:-1}"
+ORDNER="${ORDNER:-<ORDNER_DER_KOPIEN>}"
+MAX_ALTER_STUNDEN="${MAX_ALTER_STUNDEN:-26}"
+
+abbruch() { echo "[probe] Abbruch: $1" >&2; exit 2; }
+case "$ORDNER" in "<ORDNER_DER_KOPIEN>"|"") abbruch "ORDNER nicht gesetzt" ;; esac
+[ -d "$ORDNER" ] || abbruch "Ordner existiert nicht"
+case "$MAX_ALTER_STUNDEN" in ""|*[!0-9]*) abbruch "MAX_ALTER_STUNDEN ist keine Zahl" ;; esac
+
+# Namen tragen den Zeitstempel (socaz-<zeit>.sql.gz): die letzte in der Sortierung ist die neueste; Punktdateien und *.part zaehlen nicht
+neueste=""
+for f in "$ORDNER"/socaz-*.sql.gz; do
+  [ -f "$f" ] && neueste="$f"
+done
+[ -n "$neueste" ] || abbruch "keine Sicherung socaz-*.sql.gz im Ordner"
+echo "[probe] neueste Sicherung: ${neueste##*/}"
+
+if [ "$MAX_ALTER_STUNDEN" -gt 0 ]; then
+  geaendert="$(stat -c %Y "$neueste")"
+  alter=$(( ( $(date +%s) - geaendert ) / 3600 ))
+  [ "$alter" -lt "$MAX_ALTER_STUNDEN" ] || abbruch "die neueste Sicherung ist $alter Stunden alt (Grenze $MAX_ALTER_STUNDEN): laeuft die Sicherung und die Kopie noch?"
+  echo "[probe] Alter: $alter Stunden"
+fi
+
+manifest="${neueste%.sql.gz}.manifest.json"
+if [ -s "$manifest" ]; then echo "[probe] Manifest vorhanden"; else echo "[probe] WARNUNG: kein Manifest neben der Sicherung: der Vergleich der Zeilenzahlen entfaellt" >&2; fi
+
+gzip -t "$neueste" || abbruch "die Datei ist keine heile gzip-Datei"
+# ganze Datei entpacken und nur das Ende behalten (kein head: das braeche unter pipefail die Pipe)
+ende="$(gunzip -c "$neueste" | tail -n 20)"
+case "$ende" in *"PostgreSQL database dump complete"*) echo "[probe] Sicherung ist vollstaendig" ;; *) abbruch "die Sicherung ist unvollstaendig (Schlusszeile fehlt)" ;; esac
+
+if [ "$DRY_RUN" != "0" ]; then
+  echo "[probe] wuerde ausfuehren: node scripts/restore-test.mjs ${neueste##*/} (Wegwerf-Datenbank auf dem lokalen Server)"
+  exit 0
+fi
+[ -n "${RESTORE_ADMIN_URL:-}" ] || abbruch "RESTORE_ADMIN_URL ist nicht gesetzt"
+[ -f scripts/restore-test.mjs ] || abbruch "bitte im Ordner des Repositorys aufrufen"
+node scripts/restore-test.mjs "$neueste"

@@ -21,7 +21,7 @@ function exporte(code: string): { name: string; erste: string }[] {
   return out;
 }
 
-const KOMPLETT = ["matchmaking-actions", "privategame-actions", "freeplayers-actions", "league-actions", "venue-request-actions", "venue-review-actions"];
+const KOMPLETT = ["matchmaking-actions", "privategame-actions", "freeplayers-actions", "league-actions", "venue-request-actions", "venue-review-actions", "zeitwahl-actions", "suche-assistent-actions"];
 describe("Module komplett gesperrt: jede Aktion beginnt mit assertBereichOffen()", () => {
   for (const m of KOMPLETT) {
     it(`src/server/${m}.ts`, () => {
@@ -58,6 +58,13 @@ describe("actions.ts: Spiel-Aktionen gesperrt, Onboarding/Team/Benachrichtigunge
   });
   it("offene Aktionen (Onboarding, Team, Einladung, Benachrichtigungen) tragen KEINE Sperre", () => {
     for (const n of offen) expect(ex.find((e) => e.name === n)?.erste ?? "", n).not.toMatch(/assertBereichOffen|assertSpielOffen/);
+  });
+});
+
+describe("admin-finance-actions: Absage eines Spiels gesperrt wie adminCancelMatchAction", () => {
+  it("cancelWithRefundAction beginnt mit assertSpielOffen(matchId)", () => {
+    const e = exporte(src("src/server/admin-finance-actions.ts")).find((x) => x.name === "cancelWithRefundAction");
+    expect(e?.erste).toMatch(/^await assertSpielOffen\(matchId\);/);
   });
 });
 
@@ -107,10 +114,15 @@ const OFFEN: Record<string, string> = {
   "src/server/admin-actions.ts": "Admin-Bereich: Berechtigung im Dienst (requirePermission), Plattform-Admin ohnehin ausgenommen",
   "src/server/admin-finance-actions.ts": "Admin-Bereich (Finanzen)",
   "src/server/evidence-admin-actions.ts": "Admin 1 (Beweisprotokoll-Schalter)",
+  "src/server/look-schalter-actions.ts": "Admin 1 (Look-Schalter; Oberfläche, kein Spielbereich)",
   "src/server/locale-actions.ts": "Sprachumschalter",
   "src/server/team-admin-actions.ts": "Teams (bleiben offen: Turnier-Anmeldung braucht sie)",
+  "src/server/einladung-absicht-actions.ts": "Einladung zum Team (bleibt offen: Team-Beitritt ist Voraussetzung der Turnier-Anmeldung)",
   "src/server/tournament-actions.ts": "Turniere (das Angebot der Betriebsart)",
+  "src/server/turnier-assistent-actions.ts": "Turniere: Abschluss des Assistenten, ruft createTournamentAction",
   "src/server/tournament-confirm-actions.ts": "Turnier-Zusage der Halle (Turnier-Weg), Berechtigung im Dienst",
+  "src/server/venue-calendar-actions.ts": "Öffnungs- und Sperrzeiten der Halle (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
+  "src/server/venue-staff-actions.ts": "Mitarbeiter der Halle einladen und entfernen (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
 };
 
 describe("alle 'use server'-Dateien sind klassifiziert (neue Datei = rot)", () => {

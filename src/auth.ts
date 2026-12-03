@@ -9,22 +9,12 @@ import { users } from "@/db/schema";
 import { appleCookies, appleLoginEnabled, appleNameAusProfil } from "@/lib/apple-login";
 import type { Role } from "@/lib/roles";
 import { anmeldenMitApple } from "@/server/apple-account";
+import { upsertUser } from "@/server/konto-upsert";
 import { redeemVenueInvites } from "@/server/venue-access";
 
 const isDev = process.env.NODE_ENV !== "production";
 // Anmeldung mit Apple: nur mit APPLE_LOGIN_ENABLED=1 UND Services ID UND Secret (fail closed); sonst gibt es weder Anbieter noch geänderte Cookies (src/lib/apple-login.ts)
 const appleAn = appleLoginEnabled(process.env);
-
-async function upsertUser(input: { email: string; name: string; googleId?: string; avatarUrl?: string }) {
-  const email = input.email.toLowerCase();
-  const [existing] = await db.select().from(users).where(eq(users.email, email));
-  if (existing) return existing;
-  const [created] = await db
-    .insert(users)
-    .values({ email, name: input.name, googleId: input.googleId, avatarUrl: input.avatarUrl })
-    .returning();
-  return created;
-}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt" },
@@ -92,7 +82,9 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
         });
         // Betreiber-Einladungen einlösen (011 M1): nur Google mit verifizierter E-Mail, nie der Dev-Login; ein Fehler hier darf die Anmeldung nicht verhindern
         try {
-          await redeemVenueInvites({ userId: user.id, email: user.email, provider: "google", emailVerified: profile.email_verified === true });
+          const eingeloest = await redeemVenueInvites({ userId: user.id, email: user.email, provider: "google", emailVerified: profile.email_verified === true });
+          // Vertrag 011 AC-18: wer gerade einen Hallenzugang bekommen hat, landet direkt auf "Meine Halle" (ein neues Konto geht über das Willkommen und kommt dann dorthin)
+          if (eingeloest > 0) return "/halle";
         } catch (e) {
           console.error("Einlösen der Betreiber-Einladung fehlgeschlagen", fehlerZeile(e));
         }

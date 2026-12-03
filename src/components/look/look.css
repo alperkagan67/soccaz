@@ -1,0 +1,864 @@
+/* Look im Standard-Gerüst (Paket 1 Fundament). Nur dunkel: die Variablen am body nehmen die dunklen Werte von :root in globals.css an (auch bei heller Systemeinstellung).
+   Alles hier steht unter .look, .lk-… oder dem Marker (body:has([data-look]…), Rückfall body[data-look-an]). globals.css, layout.tsx, Header, BottomNav und Footer bleiben unverändert:
+   ihre Klassen (bg-bg, text-muted, btn, card …) lesen die Variablen, also färben sie sich selbst um. Test: tests/unit/look-fundament.test.ts. */
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"])),
+body[data-look-an] {
+  --bg: #0f1914;
+  --panel: #1b2a23;
+  --panel-2: #24362d;
+  --line: #3a5043;
+  --control-line: #6f8a7c;
+  --ink: #eef4f0;
+  --muted: #a3b5ab;
+  --rim: #cfe0d6;
+  --accent: #ff6a1f;
+  --accent-ink: #1d0a00;
+  --accent-fg: #ff6e24;
+  --accent-text: #ff8f57;
+  --accent-soft: rgba(255, 106, 31, 0.14);
+  --ok: #4ade80;
+  --ok-ink: #0b1118;
+  --ok-soft: rgba(74, 222, 128, 0.1);
+  --warn: #facc15;
+  --warn-ink: #0b1118;
+  --warn-soft: rgba(250, 204, 21, 0.1);
+  --danger: #ff8a8a;
+  --danger-ink: #0b1118;
+  --danger-soft: rgba(255, 138, 138, 0.1);
+  --info: #6cb2ff;
+  --info-ink: #0b1118;
+  --info-soft: rgba(108, 178, 255, 0.1);
+  --focus: #9ecbff;
+  color-scheme: dark;
+}
+
+/* Hintergrund mit Tiefe: Flutlichtkegel von oben, Mähstreifen, Rasenverlauf. Eine feste Ebene hinter dem Inhalt, nie animiert, ohne Maske (leicht am Handy). */
+.look { position: relative; }
+.look::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(75% 42% at 50% -6%, rgba(255, 244, 214, 0.2), transparent 68%),
+    radial-gradient(40% 30% at 8% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    radial-gradient(40% 30% at 92% -4%, rgba(255, 214, 160, 0.14), transparent 70%),
+    repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.032) 0, rgba(0, 0, 0, 0.05) 5.5rem, rgba(255, 255, 255, 0.032) 11rem),
+    linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+}
+@media (min-width: 900px) {
+  .look::before {
+    background:
+      radial-gradient(75% 46% at 50% -6%, rgba(255, 244, 214, 0.26), transparent 68%),
+      radial-gradient(40% 32% at 8% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      radial-gradient(40% 32% at 92% -4%, rgba(255, 214, 160, 0.18), transparent 70%),
+      repeating-linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0, rgba(0, 0, 0, 0.07) 5.5rem, rgba(255, 255, 255, 0.05) 11rem),
+      linear-gradient(180deg, #13241b 0%, #0f1914 46%, #09110d 100%);
+  }
+}
+
+/* Schrift: Zahlen und Überschriften in Barlow Condensed (selbst gehostet), Text bleibt in der App-Schrift */
+.look .lk-anzeige { font-family: var(--font-anzeige), var(--font-heading); font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* Fokus: deutlich, 3 px, auch auf dem Rasenverlauf */
+.look :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Druck: die Haut darf die weißen Druckwerte aus globals.css (@media print, nur auf :root) nicht überstimmen; der feste Verlauf entfällt */
+@media print {
+  body:has([data-look]:not([data-look-ende]):not([style*="display: none"])),
+  body[data-look-an] {
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #ffffff;
+    --line: #000000;
+    --control-line: #000000;
+    --ink: #000000;
+    --muted: #1f1f1f;
+    --rim: #000000;
+    --accent-fg: #000000;
+    --accent-text: #000000;
+    color-scheme: light;
+  }
+  .look::before { display: none; }
+}
+
+/* ---------- Bausteine der Startseite (Paket 2) ---------- */
+/* Knöpfe: Hauptknopf (höchstens einer je Ansicht) und ruhiger Knopf, alle Zustände (hover nur mit Zeiger, press, Fokus, gesperrt). Tippfläche mindestens 44 px. */
+.lk-btn {
+  position: relative; display: inline-flex; min-height: 3rem; min-width: 3rem; cursor: pointer; align-items: center; justify-content: center; gap: 0.5rem;
+  border: 1.5px solid transparent; border-radius: 14px; padding: 0 1.25rem; font-size: 1rem; font-weight: 700; line-height: 1; text-decoration: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.lk-btn-haupt {
+  color: var(--accent-ink); border-color: rgba(255, 190, 140, 0.55);
+  background: linear-gradient(180deg, #ff8d4d 0%, #ff6a1f 52%, #f05a0e 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(120, 30, 0, 0.22), 0 10px 24px -10px rgba(255, 106, 31, 0.7);
+}
+.lk-btn-leise {
+  color: var(--ink); border-color: var(--control-line);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.11) 0%, rgba(255, 255, 255, 0.03) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), inset 0 -2px 0 rgba(0, 0, 0, 0.22);
+}
+.lk-btn-klein { min-height: 2.75rem; padding: 0.5rem 1rem; line-height: 1.2; text-align: center; font-size: 0.9375rem; border-radius: 12px; }
+.lk-btn[aria-disabled="true"] { cursor: not-allowed; color: var(--muted); border: 1.5px dashed var(--control-line); background: var(--panel-2); box-shadow: none; }
+
+/* Karten mit Tiefe: feiner Verlauf, Lichtrand oben, weicher Schatten */
+.lk-karte {
+  position: relative; display: block; border: 1.5px solid var(--control-line); border-radius: 18px; padding: 1.125rem;
+  background: linear-gradient(160deg, rgba(44, 64, 54, 0.96) 0%, rgba(24, 38, 31, 0.96) 70%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 28px -16px rgba(0, 0, 0, 0.8);
+  color: var(--ink); text-decoration: none;
+}
+.lk-karte-link { cursor: pointer; }
+.lk-titel { font-size: 1.125rem; font-weight: 800; }
+.lk-text { color: var(--muted); font-size: 0.9375rem; line-height: 1.5; text-wrap: pretty; }
+.lk-reihe { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.lk-raster { display: grid; gap: 0.75rem; }
+@media (min-width: 640px) { .lk-raster-3 { grid-template-columns: repeat(3, 1fr); } .lk-raster-2 { grid-template-columns: repeat(2, 1fr); } }
+
+/* Hero: Rasen per CSS (Streifen, Flutlicht), kein Foto, keine Linien unter dem Text */
+.lk-hero {
+  position: relative; isolation: isolate; overflow: hidden; border: 1.5px solid var(--control-line); border-radius: 22px; padding: 1.5rem 1.25rem 1.75rem;
+  background:
+    radial-gradient(80% 60% at 50% -10%, rgba(255, 244, 214, 0.3), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 3.5rem, rgba(0, 0, 0, 0.08) 3.5rem 7rem),
+    linear-gradient(180deg, #1f4130 0%, #13281d 60%, #0d1c14 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22), 0 24px 50px -24px rgba(0, 0, 0, 0.9);
+}
+@media (min-width: 640px) { .lk-hero { padding: 2.25rem 2rem 2.5rem; } }
+.lk-hero-titel { margin: 0; font-size: clamp(2.75rem, 12vw, 4.25rem); line-height: 0.98; font-weight: 800; letter-spacing: 0; text-wrap: balance; }
+.lk-hero-titel span { display: block; color: var(--accent-text); }
+.lk-hero-text { margin: 0.75rem 0 0; max-width: 32rem; color: var(--ink); opacity: 0.92; font-size: 1.0625rem; line-height: 1.5; text-wrap: pretty; }
+.lk-hero .lk-reihe { margin-top: 1.25rem; }
+.lk-logo { border-radius: 10px; box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.16), 0 6px 14px -6px rgba(0, 0, 0, 0.8); }
+
+/* Schritte: nummerierte Karten, Zahl in Barlow */
+.lk-schritt { display: flex; gap: 0.875rem; align-items: flex-start; }
+.lk-zahl {
+  display: grid; flex: none; width: 2.5rem; height: 2.5rem; place-items: center; border-radius: 999px; background: var(--accent); color: var(--accent-ink);
+  font-family: var(--font-anzeige), var(--font-heading); font-size: 1.5rem; font-weight: 800; line-height: 1;
+}
+.lk-zahlen { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; padding: 0; list-style: none; text-align: center; }
+.lk-zahlen .lk-karte { padding: 0.75rem; }
+.lk-zahlen-wert { display: block; font-family: var(--font-anzeige), var(--font-heading); font-size: 2rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; color: #ffc4a0; }
+.lk-abschnitt { font-size: 1.125rem; font-weight: 800; }
+.lk-abschnitt-kopf { display: grid; gap: 0.25rem; }
+
+/* Zeilenkarten (Meine Turniere) mit Zustandswort */
+.lk-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; min-height: 3.5rem; padding: 0.75rem 1rem; }
+.lk-zeile-name { display: block; font-weight: 700; overflow-wrap: anywhere; }
+.lk-zeile-meta { display: block; color: var(--muted); font-size: 0.875rem; }
+.lk-pille { display: inline-flex; align-items: center; min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--control-line); border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 0.8125rem; font-weight: 700; }
+
+/* Bewegung nur ohne reduzierte Bewegung, nur transform und Farben; Hover nur mit Zeiger */
+@media (prefers-reduced-motion: no-preference) {
+  .lk-btn, .lk-karte-link { transition: transform 140ms ease, border-color 140ms ease, background-color 140ms ease; }
+  .lk-btn:not([aria-disabled="true"]):active { transform: translateY(1px) scale(0.985); }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .lk-btn-haupt:not([aria-disabled="true"]):hover { transform: translateY(-2px); }
+  .lk-btn-leise:not([aria-disabled="true"]):hover { border-color: var(--rim); transform: translateY(-2px); }
+  .lk-karte-link:hover { transform: translateY(-2px); border-color: var(--rim); }
+}
+@media (hover: hover) { .lk-karte-link:hover { border-color: var(--rim); } }
+.lk-liste { padding: 0; list-style: none; }
+.lk-block { display: block; }
+.lk-link { display: inline-flex; min-height: 2.75rem; min-width: 2.75rem; align-items: center; color: var(--accent-text); text-decoration: underline; text-underline-offset: 0.25em; }
+
+/* Erstnutzer-Test Start: Hinweis für bestehende Teams, Turnier-Karte hervorgehoben */
+.lk-hero-hinweis { margin: 1rem 0 0; max-width: 32rem; color: var(--muted); font-size: 0.9375rem; line-height: 1.5; text-wrap: pretty; }
+.lk-karte-turnier { border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 16px 36px -18px rgba(255, 106, 31, 0.55); }
+.lk-karte-turnier .lk-zeile-name { font-size: 1.125rem; }
+.lk-karte-turnier .lk-pille { border-color: var(--accent); color: var(--accent-text); background: var(--accent-soft); }
+
+/* Überarbeitung nach der Abnahme: Hero zweispaltig mit Spielfeld, Sammelkarten für die Spielarten, Ladezustand, Leerzustand */
+.lk-hero-spalte { min-width: 0; }
+.lk-spielfeld {
+  display: none; position: relative; width: 100%; max-width: 19rem; aspect-ratio: 7 / 9; justify-self: end;
+  border: 4px solid rgba(231, 242, 235, 0.8); border-radius: 12px;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.1) 0, rgba(0, 0, 0, 0.06) 3rem, rgba(255, 255, 255, 0.1) 6rem), rgba(40, 95, 62, 0.45);
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.25), 0 0 60px rgba(255, 214, 160, 0.14);
+}
+.lk-spielfeld::before { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 4px; margin-top: -2px; background: rgba(231, 242, 235, 0.8); }
+.lk-spielfeld::after { content: ""; position: absolute; left: 50%; top: 50%; width: 38%; aspect-ratio: 1; transform: translate(-50%, -50%); border: 4px solid rgba(231, 242, 235, 0.8); border-radius: 50%; }
+.lk-strafraum { position: absolute; left: 20%; right: 20%; height: 20%; border: 4px solid rgba(231, 242, 235, 0.8); }
+.lk-oben { top: -4px; border-top: 0; }
+.lk-unten { bottom: -4px; border-bottom: 0; }
+.lk-ball { position: absolute; left: 50%; top: 50%; width: 0.9rem; height: 0.9rem; transform: translate(-50%, -50%); border-radius: 50%; background: var(--accent); box-shadow: 0 0 22px 6px rgba(255, 106, 31, 0.6); }
+@media (min-width: 900px) {
+  .lk-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); align-items: center; gap: 2rem; }
+  .lk-spielfeld { display: block; }
+}
+
+.lk-spielart { overflow: hidden; }
+.lk-spielart::after { content: ""; position: absolute; top: 0; right: 0; width: 2rem; height: 2rem; background: linear-gradient(225deg, var(--accent) 50%, transparent 50%); }
+.lk-spielart-bild { display: grid; width: 3rem; height: 3rem; place-items: center; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); }
+.lk-spielart-bild svg { width: 1.75rem; height: 1.75rem; }
+.lk-spielart:focus-within { border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 16px 36px -18px rgba(255, 106, 31, 0.55); }
+@media (hover: hover) { .lk-spielart:hover { border-color: var(--accent); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 0 0 1px rgba(255, 143, 87, 0.35), 0 16px 36px -18px rgba(255, 106, 31, 0.55); } }
+
+.lk-laden { display: grid; gap: 0.75rem; }
+.lk-laden-karte { min-height: 5rem; opacity: 0.6; }
+.lk-laden-hoch { min-height: 9rem; }
+.lk-leer { border-style: dashed; }
+
+/* Rest der Abnahme: Wasserzeichen auf den Sammelkarten, Textlink im Kopf, Zeitleiste statt Kreisen, schlichte Gebühr */
+.lk-spielart { isolation: isolate; }
+.lk-textlink { display: inline-flex; min-height: 2.75rem; align-items: center; padding: 0 0.25rem; color: var(--accent-text); font-weight: 700; text-decoration: underline; text-underline-offset: 0.25em; }
+.lk-zeitleiste { display: grid; gap: 0; }
+.lk-etappe { position: relative; display: grid; grid-template-columns: 3.5rem minmax(0, 1fr); gap: 0.75rem; padding-bottom: 1.25rem; }
+.lk-etappe:last-child { padding-bottom: 0; }
+.lk-etappe::before { content: ""; position: absolute; left: 1.625rem; top: 3.25rem; bottom: 0.25rem; width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), rgba(255, 106, 31, 0.15)); }
+.lk-etappe:last-child::before { display: none; }
+.lk-ziffer { display: block; font-size: 3.5rem; font-weight: 800; line-height: 1; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+.lk-etappe-text { padding-top: 0.25rem; }
+.lk-gebuehr { padding-left: 1rem; border-left: 3px solid var(--accent); }
+
+/* Turnierbaum-Teaser: gezeichnet aus Formen, kein Foto, keine Namen; der orange Weg zeigt, wie ein Team weiterkommt */
+.lk-turnierbaum { padding: 1.25rem; overflow: hidden; background: radial-gradient(70% 60% at 85% 50%, rgba(255, 106, 31, 0.14), transparent 70%), linear-gradient(160deg, rgba(44, 64, 54, 0.96) 0%, rgba(24, 38, 31, 0.96) 70%); }
+.lk-baum { display: block; width: 100%; height: auto; margin-bottom: 1rem; }
+.lk-baum-linie { fill: none; stroke: rgba(207, 224, 214, 0.45); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+.lk-baum-feld { fill: rgba(255, 255, 255, 0.07); stroke: rgba(207, 224, 214, 0.55); stroke-width: 2.5; }
+.lk-baum-finale { fill: rgba(255, 106, 31, 0.16); stroke: var(--accent); stroke-width: 3; }
+.lk-baum-linie.lk-baum-sieger { stroke: var(--accent); stroke-width: 4; filter: drop-shadow(0 0 5px rgba(255, 106, 31, 0.7)); }
+.lk-baum-feld.lk-baum-sieger { fill: rgba(255, 106, 31, 0.25); stroke: var(--accent); filter: drop-shadow(0 0 5px rgba(255, 106, 31, 0.6)); }
+.lk-baum-pokal { color: var(--accent-text); }
+
+/* Kopf am Desktop: die Titelzeile bleibt in drei Zeilen (Spalte ist schmaler als am Handy) */
+@media (min-width: 900px) { .lk-hero-titel { font-size: 3.5rem; } }
+
+/* ---------- Nachbesserung nach Prüfer v3 ---------- */
+/* Spielarten: großes Wasserzeichen bis zum Kartenrand, Marke mit Wort, Karten unterschiedlich breit und versetzt */
+.lk-spielart-kopf { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding-right: 1.75rem; }
+.lk-marke { padding: 0.25rem 0.625rem; border: 1px solid var(--accent); border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); font-size: 0.8125rem; font-weight: 700; white-space: nowrap; }
+.lk-spielart .lk-text { text-wrap: balance; }
+@media (min-width: 640px) {
+  .lk-raster-3 { grid-template-columns: repeat(3, 1fr); }
+}
+/* gemeinsamer Boden: alle drei Karten gleich hoch, die Wege stehen unten bündig */
+.lk-spielart { display: flex; flex-direction: column; gap: 0.75rem; }
+.lk-spielart .lk-reihe { margin-top: auto; padding-top: 0.25rem; }
+
+/* Kopf am Desktop: das Spielfeld ragt über die Kartenkante hinaus und steht leicht schräg, der Text bleibt links */
+@media (min-width: 900px) {
+  .lk-hero { display: block; }
+  .lk-hero-spalte { position: relative; z-index: 1; max-width: 50%; }
+  .lk-spielfeld { display: block; position: absolute; right: 1.75rem; top: 50%; width: 19rem; max-width: none; transform: translateY(-50%) rotate(-6deg); }
+}
+.lk-textlinks { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-top: 0.5rem; }
+
+/* Turnierbaum: am Handy der Weg zum Pokal als lesbare Leiter, am Desktop der Baum */
+.lk-baum-breit { display: block; }
+.lk-weg { display: grid; gap: 0; margin: 0 0 1rem; padding: 0 0 0 0.25rem; }
+.lk-weg-schritt { position: relative; display: flex; align-items: center; gap: 0.875rem; min-height: 3.25rem; font-size: 1.125rem; font-weight: 700; }
+.lk-weg-punkt { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--accent); box-shadow: 0 0 12px rgba(255, 106, 31, 0.7); }
+.lk-weg-schritt:not(:last-child)::before { content: ""; position: absolute; left: 0.4375rem; top: 50%; height: 100%; width: 3px; background: var(--accent); }
+.lk-weg-pokal { color: var(--accent-text); font-family: var(--font-anzeige), var(--font-heading); font-size: 1.75rem; font-weight: 800; }
+.lk-baum-zeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1rem; margin: 0; }
+.lk-baum-zahlen { font-weight: 700; }
+
+/* Zeitleiste: größere Ziffern (Maßstabssprung in der Mitte der Seite) */
+.lk-etappe { grid-template-columns: 5rem minmax(0, 1fr); }
+.lk-etappe::before { left: 2.25rem; top: 5rem; }
+.lk-ziffer { font-size: 5rem; }
+.lk-etappe-text { padding-top: 0.75rem; }
+
+/* Leerzustand mit Spielfeldlinien statt gestrichelter Standardkarte */
+.lk-leer { overflow: hidden; border-style: solid; padding-right: 6rem; }
+.lk-leer::before { content: ""; position: absolute; right: -3rem; top: 50%; width: 9rem; aspect-ratio: 1; transform: translateY(-50%); border: 3px solid rgba(207, 224, 214, 0.22); border-radius: 50%; }
+.lk-leer::after { content: ""; position: absolute; right: 1.5rem; top: 0; bottom: 0; width: 3px; background: rgba(207, 224, 214, 0.22); }
+
+/* Zeitleiste: eine durchgehende Linie von der ersten bis zur letzten Ziffer, am Rand ein Ausschnitt vom Mittelkreis */
+.lk-zeitleiste { position: relative; isolation: isolate; overflow: clip; }
+.lk-zeitleiste::before { content: ""; position: absolute; left: 1.25rem; top: 2.5rem; bottom: 2.5rem; width: 3px; border-radius: 2px; background: linear-gradient(180deg, var(--accent), rgba(255, 106, 31, 0.25)); z-index: -1; }
+.lk-etappe::before { display: none; }
+
+/* Tippflächen der Textlinks: mindestens 44 x 44 px */
+.lk-textlink { min-width: 2.75rem; padding: 0 0.5rem; }
+
+
+/* ---------- Nachbesserung nach Prüfer v5 ---------- */
+/* Spielarten: große Zahl im Kopfbereich (kein Wasserzeichen hinter dem Text) */
+.lk-spielart-zahl { display: grid; justify-items: end; gap: 0.25rem; }
+.lk-gross { font-size: 3.25rem; font-weight: 800; line-height: 0.9; color: var(--accent-text); font-variant-numeric: tabular-nums; }
+
+/* Turnierbaum: der Baum groß über die ganze Breite, darunter der Weg als Leiste und die Zeile mit dem Link */
+.lk-turnierbaum { display: flex; flex-direction: column; padding: 1.5rem; }
+.lk-baum-text { order: 2; }
+.lk-baum-breit { order: 1; width: 100%; }
+@media (min-width: 640px) {
+  .lk-weg { display: flex; align-items: flex-start; margin: 0 0 1.25rem; padding: 0; }
+  .lk-weg-schritt { flex: 1 1 0; flex-direction: column; align-items: center; gap: 0.5rem; min-height: 3.5rem; text-align: center; }
+  .lk-weg-schritt:not(:last-child)::before { left: 50%; top: 0.4375rem; width: 100%; height: 3px; }
+  .lk-weg-schritt > .lk-weg-punkt { position: relative; z-index: 1; }
+}
+@media (min-width: 640px) { .lk-baum-text { display: grid; gap: 0.5rem; } .lk-baum-zeile { justify-content: space-between; } }
+
+/* Abschnittsüberschriften: groß, in der Anzeigeschrift, mit orangem Strich (wie die Titel des Assistenten) */
+.lk-abschnitt { font-family: var(--font-anzeige), var(--font-heading); font-size: clamp(1.875rem, 6vw, 2.5rem); line-height: 1.05; font-weight: 800; letter-spacing: 0; }
+.lk-abschnitt::after { content: ""; display: block; width: 3rem; height: 4px; margin-top: 0.5rem; border-radius: 2px; background: var(--accent); }
+.lk-abschnitt-zeile .lk-abschnitt::after { margin-top: 0.375rem; }
+.lk-gebuehr .lk-titel, .lk-leer .lk-titel, .lk-etappe .lk-titel { font-family: var(--font-anzeige), var(--font-heading); font-size: 1.5rem; font-weight: 800; }
+.lk-etappe-text .lk-text, .lk-gebuehr .lk-text, .lk-leer .lk-text { font-size: 1rem; }
+
+/* Textlinks: sichtbare Fläche von mindestens 44 px (dezente Pille), Fußzeilenlinks ebenso (nur auf Look-Seiten) */
+.lk-textlink { min-height: 2.75rem; padding: 0 1rem; border: 1px solid rgba(255, 143, 87, 0.4); border-radius: 999px; background: var(--accent-soft); text-decoration: none; }
+
+/* ---------- Politur v7 ---------- */
+/* Kopf mit Wucht: größere Zeile, Hauptknopf und Textlink nebeneinander, ruhigere Streifen, Anstoß-Strich als Wiedererkennung */
+.lk-hero {
+  background:
+    radial-gradient(80% 55% at 35% -10%, rgba(255, 244, 214, 0.22), transparent 70%),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0, rgba(0, 0, 0, 0.05) 4rem, rgba(255, 255, 255, 0.035) 8rem),
+    linear-gradient(180deg, #1c3a2b 0%, #13281d 60%, #0d1c14 100%);
+}
+.lk-hero-strich { display: block; width: 4rem; height: 5px; margin: 1rem 0 0; border-radius: 3px; background: var(--accent); box-shadow: 0 0 14px rgba(255, 106, 31, 0.6); }
+.lk-hero .lk-reihe { align-items: center; gap: 0.5rem 1.25rem; }
+@media (min-width: 900px) {
+  .lk-hero-titel { font-size: 4.5rem; }
+  .lk-hero-spalte { max-width: 60%; }
+  .lk-spielfeld { width: 15rem; right: 1.5rem; }
+}
+
+/* Schritte am Desktop waagerecht mit durchgehender Linie, Turnierbaum als breites Band: der Rhythmus wechselt */
+@media (min-width: 900px) {
+  .lk-zeitleiste { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1.5rem; }
+  .lk-etappe { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; padding-bottom: 0; }
+  .lk-etappe-text { padding-top: 0; }
+  .lk-zeitleiste::before { left: 1.5rem; right: calc(25% - 1.75rem); top: 2.5rem; bottom: auto; width: auto; height: 3px; background: linear-gradient(90deg, var(--accent), rgba(255, 106, 31, 0.25)); }
+  .lk-turnierbaum { padding: 2rem 3rem; border-radius: 28px; }
+}
+
+/* Turnierbaum am Handy: ein seitlich wischbarer Ausschnitt, darunter der Weg */
+.lk-baum-scroll { overflow-x: auto; border-radius: 12px; -webkit-overflow-scrolling: touch; }
+.lk-baum-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+.lk-baum-hinweis { margin: 0.5rem 0 1rem; font-size: 0.875rem; }
+@media (max-width: 639px) { .lk-baum-breit { min-width: 34rem; margin-bottom: 0.5rem; } }
+@media (min-width: 640px) { .lk-baum-hinweis { display: none; } }
+
+/* Leere Lobbys als echter Aufruf: große Null, Spielfeldlinien, Knopf in voller Größe */
+.lk-leer { display: flex; align-items: center; gap: 1.25rem; padding: 1.5rem 7rem 1.5rem 1.25rem; }
+.lk-leer-zahl { flex: none; font-size: 6rem; font-weight: 800; line-height: 0.85; color: var(--accent-text); opacity: 0.9; }
+.lk-leer-inhalt { min-width: 0; display: grid; gap: 0.5rem; }
+@media (max-width: 479px) { .lk-leer { padding-right: 5rem; } .lk-leer-zahl { font-size: 4.5rem; } }
+
+/* Fußzeile der Look-Seiten in Gruppen; die bisherige Fußzeile ist dann ausgeblendet (die Links stehen genau einmal da) */
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]) > footer { display: none; }
+.lk-fuss { margin-top: 1rem; padding: 1.5rem 0 1rem; border-top: 1px solid var(--line); }
+.lk-fuss-gruppen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
+@media (min-width: 640px) { .lk-fuss-gruppen { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.lk-fuss-titel { margin: 0 0 0.5rem; font-size: 0.875rem; font-weight: 800; letter-spacing: 0.04em; color: var(--accent-text); }
+.lk-fuss-link { display: flex; min-height: 2.75rem; min-width: 2.75rem; align-items: center; padding: 0 0.5rem; margin-left: -0.5rem; border-radius: 10px; color: var(--ink); font-size: 0.9375rem; text-decoration: none; }
+.lk-fuss-sprache { color: var(--ink); }
+.lk-fuss-sprache button { color: var(--muted); font-size: 0.9375rem; }
+.lk-fuss-sprache button[aria-pressed="true"] { color: var(--ink); font-weight: 800; }
+@media (hover: hover) { .lk-fuss-link:hover { background: rgba(255, 255, 255, 0.06); } }
+
+/* Korrekturen aus der Sichtkontrolle v7: waagerechte Schritte oben bündig; Leerkarte am Handy ohne Linien unter dem Text */
+@media (min-width: 900px) { .lk-etappe { align-content: start; } }
+@media (max-width: 479px) {
+  .lk-leer { padding-right: 1.25rem; }
+  .lk-leer::before, .lk-leer::after { display: none; }
+}
+
+/* ---------- Politur v8 ---------- */
+/* EINE Seitenbreite: alle Abschnitte stehen in derselben Spalte (bis 70 rem), auch die Kopfzeile der App passt sich auf Look-Seiten an; das Band ist nur ab 1280 px gezielt breiter */
+.lk-breit { width: min(70rem, calc(100vw - 2rem)); margin-left: 50%; transform: translateX(-50%); padding-top: 0.75rem; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) { overflow-x: clip; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header > div { max-width: min(70rem, calc(100vw - 2rem)); }
+@media (min-width: 1280px) { .lk-turnierbaum { margin-inline: -3rem; } }
+
+/* Kopf mit starkem Moment: breiter, größere Zeile, das Spielfeld bis an den Kartenrand, Glühen am Anstoßpunkt, Flutlicht über dem Feld */
+@media (min-width: 900px) {
+  .lk-hero { min-height: 28rem; padding: 3rem; display: flex; align-items: center; }
+  .lk-hero-spalte { max-width: 52%; }
+  .lk-hero-titel { font-size: 5rem; }
+  .lk-spielfeld { width: 27rem; right: -2.5rem; }
+  .lk-ball { width: 1.1rem; height: 1.1rem; box-shadow: 0 0 40px 14px rgba(255, 106, 31, 0.65); }
+  .lk-hero:not(.lk-hero-kompakt) {
+    background:
+      radial-gradient(45% 75% at 80% 50%, rgba(255, 244, 214, 0.16), transparent 70%),
+      radial-gradient(80% 55% at 35% -10%, rgba(255, 244, 214, 0.22), transparent 70%),
+      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.035) 0, rgba(0, 0, 0, 0.05) 4rem, rgba(255, 255, 255, 0.035) 8rem),
+      linear-gradient(180deg, #1c3a2b 0%, #13281d 60%, #0d1c14 100%);
+  }
+}
+
+/* Angemeldet: kompakte Kopfzeile, Titel in einer Zeile, der Knopf zuerst */
+.lk-hero-kompakt { min-height: 0; padding: 1.25rem; display: grid; gap: 0.875rem; align-items: start; }
+.lk-hero-kompakt .lk-hero-titel { margin: 0; font-size: clamp(1.75rem, 6vw, 2.5rem); line-height: 1.05; }
+.lk-hero-kompakt .lk-hero-titel span { display: inline; }
+@media (min-width: 900px) {
+  .lk-hero-kompakt { min-height: 0; padding: 1.5rem 2rem; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 1.5rem; }
+  .lk-hero-kompakt .lk-hero-titel { font-size: 2.5rem; }
+  .lk-hero-kompakt .lk-reihe { margin-top: 0; flex-wrap: nowrap; }
+}
+
+/* Schritte: gleiche Titelhöhe, damit alle Texte auf einer Linie beginnen */
+@media (min-width: 900px) { .lk-etappe .lk-titel { min-height: 3.5rem; line-height: 1.15; } .lk-etappe-text .lk-text { font-size: 0.9375rem; } }
+
+/* Fußzeile ausgeglichen: Entdecken (7 Einträge) läuft in zwei Spalten, die anderen Gruppen stehen daneben */
+.lk-fuss-gruppen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.lk-fuss-gruppe:first-child { grid-column: 1 / -1; }
+.lk-fuss-gruppe:first-child .lk-liste { columns: 2; column-gap: 1.5rem; }
+.lk-fuss-gruppe:first-child li { break-inside: avoid; }
+@media (min-width: 640px) {
+  .lk-fuss-gruppen { grid-template-columns: 2fr 1fr 1fr; }
+  .lk-fuss-gruppe:first-child { grid-column: auto; }
+}
+
+/* Politur v8, Abnahme: die letzte Zeile der Fußzeile liegt am Handy nie hinter der festen unteren Navigation; die Sprache steht in einer eigenen, ruhigen Zeile */
+@media (max-width: 639px) { .lk-fuss { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+.lk-fuss-gruppe:last-child { grid-column: 1 / -1; display: flex; align-items: center; gap: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
+.lk-fuss-gruppe:last-child .lk-fuss-titel { margin: 0; }
+
+/* Zweite Zeile des Kopfes in hellerem Orange: im Flutlicht mindestens 3:1 (große Schrift), im Test gemessen */
+.lk-hero-titel span { color: #ffa070; }
+
+/* ---------- Bausteine für Meine Spiele (Paket 3) ---------- */
+.lk-seitentitel { margin: 0; font-size: clamp(2.25rem, 9vw, 3.25rem); line-height: 1; font-weight: 800; }
+.lk-stand { padding: 1.25rem; }
+.lk-stand::after { content: ""; position: absolute; top: 0; right: 0; width: 2rem; height: 2rem; background: linear-gradient(225deg, var(--accent) 50%, transparent 50%); }
+.lk-stand-zeile { margin: 0; font-size: 1.125rem; font-weight: 700; text-wrap: balance; overflow-wrap: anywhere; }
+.lk-stand-zweite { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--line); }
+.lk-unterabschnitt { font-size: 0.9375rem; font-weight: 700; color: var(--muted); }
+.lk-abschnitt-zeile { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 0.75rem; }
+.lk-gedaempft { color: var(--muted); font-weight: 500; }
+.lk-status { display: inline-flex; align-items: center; gap: 0.375rem; min-height: 1.75rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 999px; font-size: 0.875rem; font-weight: 700; line-height: 1; }
+.lk-status[data-status="ok"] { border-color: var(--ok); background: var(--ok-soft); color: var(--ok); }
+.lk-status[data-status="warn"] { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
+.lk-status[data-status="danger"] { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
+.lk-status[data-status="info"] { border-color: var(--info); background: var(--info-soft); color: var(--info); }
+.lk-status[data-status="neutral"] { color: var(--muted); }
+.lk-meldung-kopf { display: flex; gap: 0.75rem; align-items: flex-start; }
+.lk-meldung-symbol { display: inline-grid; flex: none; width: 1.5rem; height: 1.5rem; place-items: center; font-weight: 800; }
+.lk-meldung-fehler { border-color: var(--danger); border-width: 2px; }
+.lk-meldung-fehler .lk-meldung-symbol { color: var(--danger); }
+.lk-kachel { display: flex; min-height: 3.5rem; align-items: center; justify-content: center; padding: 0.75rem; text-align: center; font-weight: 700; }
+.lk-kacheln { grid-template-columns: repeat(2, 1fr); }
+.lk-kacheln-3 { grid-template-columns: repeat(3, 1fr); }
+@media (min-width: 640px) { .lk-kacheln { grid-template-columns: repeat(4, 1fr); } }
+.lk-eingabe { display: block; width: 100%; min-height: 3rem; padding: 0 0.875rem; border: 1.5px solid var(--control-line); border-radius: 12px; background: rgba(0, 0, 0, 0.28); color: var(--ink); font: inherit; font-size: 1rem; }
+.lk-eingabe[aria-invalid="true"] { border-color: var(--danger); }
+.lk-fehler { margin: 0; color: var(--danger); font-size: 0.9375rem; font-weight: 600; line-height: 1.4; }
+
+/* Politur Paket 3 (Prüfer v1): Eselsohr nur an der Stand-Karte mit Hauptaktion; Wege-Karten gleich groß mit Knopf unten; Leerzustand mit großer Null, ohne abgeschnittenen Kreis */
+.lk-stand:not(.lk-stand-haupt)::after { display: none; }
+.lk-wegkarte { display: flex; flex-direction: column; gap: 0.75rem; }
+.lk-wegkarte-unten { margin-top: auto; }
+.lk-wegkarte-form { display: flex; flex: 1; flex-direction: column; gap: 0.75rem; }
+.lk-wegkarte-form button { margin-top: auto; align-self: flex-start; }
+.lk-wegkarte .lk-fehler { font-weight: 400; }
+.lk-leer.lk-leer-meldung { padding: 1.25rem; }
+.lk-leer.lk-leer-meldung::before, .lk-leer.lk-leer-meldung::after { display: none; }
+
+/* Paket 3, Kleinfunde: Abstand Titel/Zeile, Eselsohr der Auswahlkarten nur bei Hover und Fokus, Schnellzugriff leichter, Fehler und Knopf nicht hinter der unteren Navigation */
+.lk-kopf .space-y-1 > .lk-text { margin-top: 0.5rem; }
+.lk-spielart::after { opacity: 0; }
+.lk-spielart:focus-within::after { opacity: 1; }
+@media (hover: hover) { .lk-spielart:hover::after { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) { .lk-spielart::after { transition: opacity 140ms ease; } }
+.lk-kacheln .lk-kachel { min-height: 3rem; background: transparent; box-shadow: none; border-color: var(--line); }
+.lk-wegkarte-form button { scroll-margin-bottom: 7rem; }
+
+/* ---------- Weg des Neulings (Paket 4): Anmelden, Einladung ---------- */
+.lk-schmal { max-width: 28rem; margin-inline: auto; padding-top: 1rem; }
+.lk-voll { width: 100%; }
+.lk-weg-formular { display: grid; gap: 0.75rem; }
+
+.lk-schmal .lk-seitentitel { margin-bottom: 0.5rem; }
+
+/* Paket 4, Prüfer v1: große Hauptaktion, kompakte Fußzeile, Einladung ohne markierten Tab, Wappen */
+.lk-btn-gross { min-height: 3.25rem; font-size: 1.0625rem; }
+.lk-fuss-kompakt .lk-fuss-gruppen { grid-template-columns: 1fr; }
+body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [aria-current="page"] { color: var(--muted); font-weight: 400; }
+body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [aria-current="page"] > span[aria-hidden] { display: none; }
+.lk-wappenzeile { display: flex; align-items: center; gap: 0.75rem; }
+.lk-wappen { display: inline-grid; flex: none; width: 3rem; height: 3rem; place-items: center; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-size: 1.375rem; font-weight: 800; line-height: 1; }
+
+/* ---------- Paket 4b: Teamkontext auf Anmelden, Header-Knopf neutral ---------- */
+.lk-stark { color: var(--ink); font-weight: 700; }
+body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-primary[href="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+.lk-schmal .lk-seitentitel + .lk-wappenzeile { margin-top: 1.25rem; }
+
+/* ---------- Paket 5a: Hülle um bestehende Seiten (Team, Spiel, Spieler): nur Anpassungen für die dunkle Haut, die Seiten selbst bleiben unverändert ---------- */
+/* Wertungsstufe „Kreide“ hat eine helle Eigenfarbe (inline): in der Haut dunkel mit Mindestkontrast */
+.look [data-testid="player-card-tier"][data-tier="kreide"] { background-color: var(--panel-2) !important; color: var(--ink) !important; border-color: var(--control-line); }
+/* Form-Chips (S, U, N): klar lesbar statt Orange-Tönung auf Orange */
+.look [data-testid="form"] > span { width: 1.75rem; height: 1.75rem; border: 1.5px solid var(--control-line); background: var(--panel-2); color: var(--ink); font-size: 0.8125rem; }
+.look [data-testid="form"] > span[title="Sieg"] { border-color: var(--accent); color: var(--accent-text); }
+/* „Captain“ im Kader als Pille statt schwacher Zeile */
+.look [data-testid="member"] span.text-sm.text-muted:not([data-testid]) { padding: 0.125rem 0.625rem; border: 1.5px solid var(--control-line); border-radius: 999px; background: var(--panel-2); color: var(--ink); font-weight: 700; }
+/* Tippflächen mindestens 44 px (Team verlassen, Logo hochladen, Knöpfe der Seiten) und das Suchfeld über die ganze Zeile */
+@layer utilities { .look .btn { min-height: 2.75rem !important; min-width: 2.75rem; } } /* in der Ebene der Hilfsklassen: dort steht auch die wichtige Klasse !min-h-9, unterhalb davon gewänne sie */
+.look form[role="search"] .field { flex: 1 1 100% !important; min-width: 0; }
+/* Titel der Team-Karte darf umbrechen statt abgeschnitten zu werden */
+.look [data-testid="team-card-name"] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Nachtrag 5a-1 (Erstnutzer): kleine Textknöpfe (Melden) mit 44 px Tippfläche; Namen in der Kaderzeile umbrechen statt zu kürzen, die Zeile darf umbrechen */
+.look button.text-xs.underline { min-height: 2.75rem; min-width: 2.75rem; padding-inline: 0.5rem; }
+.look [data-testid="player-row-name"] { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.look [data-testid="member"] > div:first-child { flex-wrap: wrap; row-gap: 0.5rem; }
+/* Nachtrag 5a-2 (Design-Prüfer): Tabellen mit Luft und rechtsbündigen Zahlen, Textlinks mit 44 px Tippfläche, Teamfarbe abgedunkelt, Absagen weniger dominant */
+.look table th, .look table td { padding: 0.625rem 0.75rem; vertical-align: middle; }
+.look table th:nth-child(n + 3), .look table td:nth-child(n + 3) { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.look table th { font-weight: 600; color: var(--muted); }
+.look a.underline, .look button.underline { display: inline-flex; align-items: center; min-height: 2.75rem; }
+.look .lk-fuss-sprache button { padding-inline: 0.75rem; }
+.look [data-testid="team-card"] { background-image: linear-gradient(rgba(8, 14, 11, 0.72), rgba(8, 14, 11, 0.72)); color: var(--ink) !important; }
+.look [data-testid="team-card"] > span[aria-hidden="true"] { border-color: currentColor !important; }
+.look [data-testid="organizer-box"] .btn-ghost { font-weight: 500; } /* sekundär durch Gewicht; der Rand bleibt --control-line (Bedienelemente mindestens 3:1) */
+
+/* Paket 5b-1a: Teamseite im Look: Teamfarbe nur als Randakzent der Stand-Karte, Beitritts-Banner */
+.look .lk-teamrand { border-left: 6px solid var(--team-rand, var(--control-line)); }
+.look .lk-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; border-color: var(--ok); background: var(--ok-soft); }
+.look .lk-banner-text { margin: 0; font-weight: 700; color: var(--ink); }
+
+/* Paket 5b-1b: Teamseite im Look: Statistik-Karten, Kaderzeilen (Tippfläche mindestens 44 px, Zeile umbricht statt zu kürzen), Torjäger */
+.look .lk-teamzahlen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; }
+.look .lk-teamzahlen[data-testid="lk-zahlen-kennzahlen"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (min-width: 640px) { .look .lk-teamzahlen[data-testid="lk-zahlen-statistik"] { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.look .lk-teamzahl { display: grid; gap: 0.25rem; padding: 0.875rem; text-align: center; }
+.look .lk-teamzahl-hinweis { font-size: 0.8125rem; }
+.look .lk-liste { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
+.look .lk-kaderzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.375rem 0.75rem; }
+.look .lk-kaderlink { display: flex; min-width: 0; flex: 1 1 12rem; min-height: 2.75rem; align-items: center; gap: 0.75rem; color: var(--ink); text-decoration: none; }
+.look .lk-kader-bild { display: grid; width: 2.5rem; height: 2.5rem; flex: none; place-items: center; border: 1.5px solid var(--control-line); border-radius: 999px; font-size: 0.875rem; font-weight: 700; }
+.look .lk-kader-text { display: grid; min-width: 0; }
+.look .lk-kader-name { font-weight: 700; white-space: normal; overflow-wrap: anywhere; }
+.look .lk-kader-meta { color: var(--muted); font-size: 0.875rem; }
+.look .lk-kader-nr { min-width: 1.5rem; color: var(--muted); font-weight: 700; }
+.look .lk-kader-rechts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-left: auto; }
+.look .lk-kader-wert { font-family: var(--font-anzeige), var(--font-heading); font-size: 1.25rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.look .lk-kader-kontrolle { flex: 1 1 100%; padding-top: 0.25rem; border-top: 1px solid var(--line); }
+.look .lk-offene { display: grid; gap: 0.25rem; margin: 0; padding: 0.5rem 1rem; list-style: none; }
+.look .lk-offene a { display: inline-flex; min-height: 2.75rem; align-items: center; font-weight: 700; }
+
+/* Paket 5b-1c (Design-Prüfer): Teamseite: eine Primärfläche je Bildschirm, ruhigere Zahlen, neue Kaderzeile, Zweispalter am Desktop */
+.look [data-teamseite] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-teamseite] .truncate { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+.look [data-teamseite] [data-testid="page-action"] .lk-btn { height: auto; min-height: 3rem; padding-block: 0.625rem; line-height: 1.3; white-space: normal; text-align: center; }
+.look .lk-kopf .lk-textlinks .lk-textlink, .look .lk-textlink-still { min-height: 2.75rem; padding: 0 0.25rem; border: 0; border-radius: 0; background: none; color: var(--accent-text); font-weight: 600; text-decoration: underline; text-underline-offset: 0.25em; }
+.look .lk-teamzahl .lk-text { color: var(--ink); font-size: 0.8125rem; }
+.look .lk-teamzahl-betont .lk-zahlen-wert { font-size: 2.5rem; }
+.look .lk-teamzahl-betont { border-color: var(--accent); }
+.look .lk-kaderzeile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.25rem 0.75rem; }
+.look .lk-kaderlink { flex: none; }
+.look .lk-kader-namenzeile { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 0.5rem; }
+.look .lk-kader-rechts { flex-wrap: nowrap; margin-left: 0; }
+.look .lk-kader-kontrolle { grid-column: 1 / -1; }
+@media (min-width: 1024px) {
+  .look [data-teamseite] { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 1.5rem 2rem; align-items: start; max-width: 68.75rem; margin-inline: auto; }
+  .look [data-teamseite] > .lk-teamspalte { margin: 0; }
+}
+/* Profilkopf (Befund w3, Kontrast 4,45:1 auf dem Akzent-Verlauf): Text im Kopf in der Textfarbe, gilt für jede Akzentfarbe */
+.look [data-testid="gamer-card"] .text-muted { color: var(--ink); }
+
+/* Paket 5b-1d (Design-Prüfer): Teamseite Desktop volle Breite bis 1100 px, Kopf-Anmelden als Umriss, Form mit Beschriftung, Melden und Kommentardatum, Verwalten ohne große leere Karte */
+body:has([data-look]:not([data-look-ende])) main:has([data-teamseite]) { max-width: 68.75rem; }
+body:has([data-look]:not([data-look-ende])):has([data-teamseite]) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look .lk-form { display: grid; gap: 0.375rem; }
+.look [data-teamseite] [data-testid="form"] > span[title="Sieg"] { border-color: var(--ok); color: var(--ok); }
+.look [data-teamseite] button.text-xs.underline { font-size: 0.9375rem; color: var(--ink); }
+.look [data-teamseite] li .text-xs.text-muted { white-space: nowrap; font-size: 0.8125rem; color: var(--muted); }
+.look [data-teamseite] [data-testid="team-settings"]:not([open]) { padding: 0 1rem; }
+.look .lk-teamzahl .lk-zahlen-wert { white-space: nowrap; font-size: 1.625rem; }
+.look .lk-teamzahl-betont .lk-zahlen-wert { font-size: 2rem; }
+
+/* Paket 5b-1e (Design-Prüfer): Zahlen kompakt (Statistik vier in einer Reihe, Kennzahlen drei), Melden lesbar, Verwalten mit Hinweis zum Aufklappen, Kopf-Anmelden als Umriss auch auf der Spielseite */
+.look .lk-teamzahlen, .look .lk-teamzahlen[data-testid="lk-zahlen-kennzahlen"], .look .lk-teamzahlen[data-testid="lk-zahlen-statistik"] { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 0.5rem; }
+.look .lk-teamzahl { padding: 0.625rem 0.25rem; }
+.look .lk-teamzahl-hinweis { display: none; }
+@media (min-width: 640px) { .look .lk-teamzahl-hinweis { display: block; } }
+.look [data-teamseite] button.text-xs.text-muted.underline { color: var(--ink) !important; font-size: 0.9375rem !important; }
+.look [data-teamseite] [data-testid="team-settings"] > summary { justify-content: space-between; gap: 0.75rem; }
+.look [data-teamseite] [data-testid="team-settings"] > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+.look [data-teamseite] [data-testid="team-settings"][open] > summary::after { content: "Zuklappen \25B4"; }
+body:has([data-look]:not([data-look-ende])):has(main h1.sr-only) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Paket 5b-2a: Turnierseite im Look: Zweispalter ab 1024 px, eine Primärfläche (Formulare und Karten-Knöpfe als Umriss), Veranstalter-Bereich zugeklappt mit Hinweis */
+body:has([data-look]:not([data-look-ende])) main:has([data-turnierseite]) { max-width: 68.75rem; }
+body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-turnierseite] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-turnierseite] .lk-sieger { color: var(--ok); font-weight: 700; }
+.look [data-turnierseite] [data-testid="organizer-box"] > summary { justify-content: space-between; gap: 0.75rem; }
+.look [data-turnierseite] [data-testid="organizer-box"] > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+.look [data-turnierseite] [data-testid="organizer-box"][open] > summary::after { content: "Zuklappen \25B4"; }
+.look [data-turnierseite] .truncate { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+@media (min-width: 1024px) {
+  .look [data-turnierseite] { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 1.5rem 2rem; align-items: start; max-width: 68.75rem; margin-inline: auto; }
+  .look [data-turnierseite] > .lk-teamspalte { margin: 0; }
+}
+/* Befund 5b-2a (Kontrast 4,48:1 beim Info-Zustand): Text und Symbol in der Textfarbe, Rand und Grund bleiben die Info-Farbe */
+.look .lk-status[data-status="info"] { color: var(--ink); }
+
+/* Paket 5b-2b (Design-Prüfer): Formular im Kopf ohne zweite Karte, kein Eck-Dreieck auf Team- und Turnierseite, größere Kleintexte mit mehr Kontrast, Aufklappen größer, Info-Chip stärker, 44-px-Links bleiben */
+.look [data-turnierseite] .lk-stand .card, .look [data-teamseite] .lk-stand .card { padding: 0; border: 0; background: none; box-shadow: none; }
+.look [data-turnierseite] .lk-stand::after, .look [data-teamseite] .lk-stand::after { display: none; }
+.look [data-turnierseite] .text-xs, .look [data-turnierseite] .text-sm { font-size: 0.875rem; }
+.look [data-turnierseite] .text-xs.text-muted, .look [data-turnierseite] .text-sm.text-muted, .look [data-turnierseite] [data-testid="tournament-legend"] { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-turnierseite] [data-testid="organizer-box"] > summary::after { font-size: 0.9375rem; }
+.look [data-turnierseite] [data-testid="organizer-box"][open] > summary::after { font-size: 0.9375rem; }
+.look .lk-status[data-status="info"] { font-weight: 700; background: rgba(255, 255, 255, 0.1); }
+.look [data-turnierseite] .lk-stand:not(:has(.lk-btn-haupt)) .btn-primary { color: var(--accent-ink); border-color: rgba(255, 190, 140, 0.55); background: linear-gradient(180deg, #ff8d4d 0%, #ff6a1f 52%, #f05a0e 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(120, 30, 0, 0.22), 0 10px 24px -10px rgba(255, 106, 31, 0.7); }
+
+/* Paket 5b-2c: Turnierbaum im Look: Handy eine Runde je Bildschirm (einrastend, volle Breite), ab 1024 px Gitter über die volle Breite mit Verbindungslinien; Freilos gekennzeichnet, Namen in einer Zeile */
+.look .lk-baum-info { max-width: 22rem; margin: 0 auto 1rem; }
+.look .lk-runden-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+.look .lk-runden-nav .lk-pille { box-sizing: border-box; min-height: 2.75rem; padding-inline: 1rem; text-decoration: none; color: var(--ink); }
+.look .lk-baum-spalten { display: flex; gap: 0; overflow-x: auto; padding-bottom: 0.75rem; scroll-snap-type: x mandatory; }
+.look .lk-baum-runde { display: flex; flex: 0 0 100%; flex-direction: column; gap: 0.5rem; padding-right: 0.5rem; scroll-snap-align: start; }
+.look .lk-baum-titel { margin: 0; font-size: 1.0625rem; font-weight: 800; text-align: left; }
+.look .lk-baum-spiele { display: flex; flex: 1; flex-direction: column; justify-content: space-around; gap: 0.75rem; }
+.look .lk-baum-spiel { position: relative; }
+.look .lk-verb { display: none; }
+.look .lk-baum-spiel > [data-testid="tournament-match"] { background: linear-gradient(160deg, rgba(44, 64, 54, 0.96) 0%, rgba(24, 38, 31, 0.96) 70%); border: 1.5px solid var(--control-line); border-radius: 14px; font-size: 0.9375rem; overflow: hidden; }
+.look .lk-baum-spiel [data-testid="tournament-match"] .text-xs { font-size: 0.875rem; }
+.look .lk-baum-spiel [data-testid="tournament-match"] .break-words { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.look .lk-baum-spiel [data-testid="tournament-match"] .text-muted { color: var(--ink); opacity: 0.8; }
+.look .lk-freilos { flex: none; padding: 0 0.375rem; border: 1px solid var(--control-line); border-radius: 999px; color: var(--ink); font-size: 0.75rem; font-weight: 700; line-height: 1.5; }
+@media (min-width: 1024px) {
+  .look .lk-runden-nav { display: none; }
+  .look .lk-baum-spalten { display: grid; grid-template-columns: repeat(var(--runden), minmax(11rem, 1fr)); grid-template-rows: auto repeat(var(--zeilen), minmax(6.5rem, auto)); column-gap: 3rem; overflow-x: auto; scroll-snap-type: none; }
+  .look .lk-baum-runde, .look .lk-baum-spiele { display: contents; }
+  .look .lk-baum-spiel { display: flex; align-items: center; padding: 0.5rem 0; }
+  .look .lk-baum-spiel > [data-testid="tournament-match"] { width: 100%; }
+  .look .lk-verb { display: block; position: absolute; background: color-mix(in srgb, var(--ink) 70%, transparent); }
+  .look .lk-verb-links { left: -1.5rem; top: 50%; width: 1.5rem; height: 2px; }
+  .look .lk-verb-rechts { right: -1.5rem; top: 50%; width: 1.5rem; height: 2px; }
+  .look .lk-verb-senkrecht { right: -1.5rem; top: 50%; width: 2px; height: 100%; }
+  .look [data-turnierseite] > .lk-teamvoll { grid-column: 1 / -1; }
+}
+
+/* Paket 5b-2 Restpunkte (Design-Prüfer): Kleintexte der Turnierseite in lesbarer Textfarbe, „So läuft es ab“ in voller Textfarbe, Überschrift mindestens 14 px, Fehlertext der Anmeldung als Grund direkt am Knopf (Knopf sichtbar zurückgenommen) */
+.look [data-turnierseite] .text-muted, .look [data-turnierseite] [data-testid="tournament-meta"] { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-turnierseite] [data-testid="pricing-box"] li, .look [data-turnierseite] [data-testid="free-flow"] li { color: var(--ink); }
+.look [data-turnierseite] [data-testid="pricing-box"] h2, .look [data-turnierseite] [data-testid="free-flow"] h2 { font-size: 1.0625rem; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"] { display: flex; flex-direction: column; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"] [role="alert"] { order: 2; margin-top: 0.5rem; padding: 0.625rem 0.75rem; border: 1.5px solid var(--danger); border-radius: 12px; background: var(--danger-soft); color: var(--ink); font-size: 0.9375rem; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"] [data-testid="register-hint"] { order: 3; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"]:has([role="alert"]) button[type="submit"] { opacity: 0.55; filter: saturate(0.5); }
+/* Nachtrag 5a-3a (Design-Prüfer): native Bedienelemente im Dunkeln (Haken, Datum, Auswahl-Pfeile), Platzhalter lesbar, sichtbarer Fokus, 44-px-Tippflächen auch für aufklappbare Zeilen, „Verbinde…“ nicht abschneiden */
+@media screen {
+  .look input, .look select, .look textarea { color-scheme: dark; }
+  .look input[type="checkbox"], .look input[type="radio"] { accent-color: var(--accent); }
+}
+.look input::placeholder, .look textarea::placeholder { color: var(--muted); opacity: 1; }
+.look input:focus-visible, .look select:focus-visible, .look textarea:focus-visible, .look .field:focus, .look summary:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+.look summary { display: flex; align-items: center; min-height: 2.75rem; }
+.look span.inline-block.w-24 { width: auto; min-width: 6rem; white-space: nowrap; }
+/* Nachtrag 5a-3b (Design-Prüfer): Lesetexte (Hilfe, Datenschutz, Impressum, AGB, Hausordnung; Marker data-lesetext): Lesebreite ~68 Zeichen, einheitlicher Zeilenabstand, Fließtext heller,
+   Links im Fließtext bleiben Inline (die 44-px-Regel gilt nur für alleinstehende Links; im Satz reicht Polster nach oben und unten ohne Umbruch), Platzhalter und Entwurfshinweis ruhiger */
+.look [data-lesetext] { max-width: 62ch; margin-inline: auto; }
+.look [data-lesetext] > h1 { margin-bottom: 1.5rem; }
+.look [data-lesetext] > [role="note"] { margin-bottom: 1.25rem; }
+.look [data-lesetext] p, .look [data-lesetext] li, .look [data-lesetext] details > div { font-size: 1rem; line-height: 1.6; color: var(--ink); }
+.look [data-lesetext] h2 { margin-top: 1.5rem; }
+.look p a.underline:not(.min-h-11), .look li a.underline:not(.min-h-11) { display: inline; min-height: 0; padding-block: 0.5rem; }
+.look [data-lesetext] mark { white-space: normal; -webkit-box-decoration-break: clone; box-decoration-break: clone; padding-block: 0.0625rem; background: rgba(255, 255, 255, 0.06); border: 1px dashed var(--control-line); color: var(--muted) !important; border-radius: 6px; padding-inline: 0.25rem; }
+.look [data-lesetext] [role="note"] { font-size: 0.875rem; line-height: 1.55; color: var(--muted) !important; }
+/* Paket L3: Lobby im Look: Kopf mit Titel und VS-Plakette, Panels als ruhige Karten, genau eine gefüllte Primärfläche (die Hauptaktion in „Dein Stand“; Knöpfe der Panels als Umriss), Kleintexte lesbar */
+.look .lk-lobby-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; font-size: clamp(1.75rem, 7vw, 2.75rem); line-height: 1.05; }
+.look .lk-vs { padding: 0.125rem 0.625rem; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 1.125rem; font-weight: 800; }
+.look .lk-lobby-meta { color: var(--ink); }
+.look [data-lobbyseite]:has(.lk-btn-haupt) .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; } /* steht die Hauptaktion in „Dein Stand“, sind die Knöpfe der Panels Umriss; sonst bleibt die eine Hauptaktion des Panels gefüllt (wie bisher) */
+.look [data-lobbyseite] .text-xs, .look [data-lobbyseite] .text-sm { font-size: 0.875rem; }
+.look [data-lobbyseite] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-lobbyseite] .card { padding: 1rem; }
+/* Befund L3 (Kontrast 4,43 bis 4,48:1 beim Info-Zustand): Text und Symbol in der Textfarbe, Rand und Grund bleiben die Info-Farbe */
+.look .lk-status[data-status="info"] { color: var(--ink); font-weight: 700; background: rgba(255, 255, 255, 0.1); }
+
+/* Paket L4a: Team gründen im Look: das eingebettete Formular ohne eigene Karte, Beschriftungen und Hinweise lesbar, EINE gefüllte Hauptaktion (der Knopf im Formular) */
+.look .lk-formkarte { padding: 1.25rem; }
+.look [data-teamgruenden] form.card { padding: 0; border: 0; background: none; box-shadow: none; }
+.look [data-teamgruenden] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-teamgruenden] .text-xs { font-size: 0.875rem; color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-teamgruenden] .field:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Paket L4b: Einstellungen im Look: Abschnitte als Karten, Formulare ohne eigene Karte, Speichern-Knöpfe als Umriss (mehrere Formulare: keine EINE Hauptaktion), Konto löschen als ruhige Zeile, Kleintexte lesbar */
+.look .lk-einst-abschnitt { padding: 1.25rem; }
+.look .lk-einst-profil { display: flex; align-items: center; gap: 1rem; }
+.look .lk-einst-profil-text { display: grid; gap: 0.25rem; }
+.look .lk-einst-profil .lk-textlink { background: transparent; } /* auf der Karte reicht die Pillenfuellung nicht fuer 4,5:1 */
+.look [data-einstellungen] form.card, .look [data-einstellungen] .card { padding: 0; border: 0; background: none; box-shadow: none; }
+.look [data-einstellungen] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-einstellungen] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-einstellungen] .text-xs, .look [data-einstellungen] .text-sm { font-size: 0.875rem; }
+.look [data-einstellungen] .text-xs.text-muted, .look [data-einstellungen] .text-sm.text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-einstellungen] details > summary { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; font-weight: 600; }
+.look [data-einstellungen] details > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.875rem; }
+.look [data-einstellungen] details[open] > summary::after { content: "Zuklappen \25B4"; }
+.look [data-einstellungen] .field:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Design-Prüfer A+B (Paket B): Einstellungen 390 px ohne abgeschnittene Felder (Zweispalter untereinander, Felder min-width 0), Gefahrenstil für „Konto endgültig löschen“, Tippflächen 44 px, Kleintexte >= 14 px, Spielplan-Kasten des Turniers */
+@media (max-width: 639px) {
+  .look [data-einstellungen] .grid-cols-2 { grid-template-columns: minmax(0, 1fr); }
+}
+.look [data-einstellungen] .field, .look [data-einstellungen] select, .look [data-einstellungen] input:not([type="checkbox"]):not([type="radio"]) { min-width: 0; max-width: 100%; font-size: 1rem; text-overflow: ellipsis; }
+.look [data-einstellungen] .grid > * { min-width: 0; }
+.look [data-einstellungen] .btn-danger { min-height: 2.75rem; background: transparent; color: var(--danger); border: 2px solid var(--danger); box-shadow: none; font-weight: 700; }
+.look [data-einstellungen] label:has(input[type="checkbox"]), .look [data-einstellungen] label:has(input[type="radio"]) { display: flex; min-height: 2.75rem; align-items: center; gap: 0.75rem; line-height: 1.5; }
+.look [data-einstellungen] p, .look [data-einstellungen] li { line-height: 1.5; }
+.look [data-einstellungen] [class*="text-[1"] { font-size: 0.875rem; }
+.look [data-testid="schedule"] .text-xs, .look [data-testid="schedule"] .text-sm { font-size: 0.875rem; }
+.look [data-testid="schedule"] .text-xs.text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+
+/* Paket L6 (Halle, Kalender): Abschnitte als Karten, Wochentage als ruhige Zeilen, Kleintexte >= 14 px, Tippflächen 44 px, Formular-Knöpfe als Umriss */
+.look .lk-halle-abschnitt { padding: 1.25rem; }
+.look [data-testid^="kalender-"] .text-sm, .look [data-testid^="kalender-"] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-testid^="kalender-"] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-testid^="kalender-"] fieldset { border-color: var(--line); background: rgba(255, 255, 255, 0.03); }
+.look [data-testid^="kalender-"] label:has(input[type="checkbox"]) { min-height: 2.75rem; }
+.look [data-testid^="kalender-"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-testid^="kalender-"] .btn { min-height: 2.75rem; }
+.look [data-testid="sperren"] > li { background: rgba(255, 255, 255, 0.03); border-color: var(--line); }
+.look [data-testid^="kalender-"] label, .look [data-testid^="kalender-"] .label { font-size: 0.9375rem; color: var(--ink); font-weight: 700; }
+.look [data-testid^="kalender-"] button[type="submit"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Paket L4c: Listen (Spieler, Teams, Livescore) im Look: Kopf, Suche als ruhige Zeile, Zeilen als Karten (ganze Zeile tippbar), Kleintexte >= 14 px, genau eine gefüllte Aktion (Suchen) */
+.look [data-liste] { max-width: 42rem; margin-inline: auto; }
+.look [data-liste] form[role="search"] .field { min-height: 2.75rem; font-size: 1rem; }
+.look [data-liste] .lk-zeile { min-height: 3.5rem; padding: 0.875rem 1rem; text-align: left; }
+.look [data-liste] .lk-zeile .text-sm, .look [data-liste] .lk-zeile .text-xs, .look [data-liste] .text-sm, .look [data-liste] .text-xs { font-size: 0.875rem; line-height: 1.45; }
+.look [data-liste] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-liste] .lk-zeile .rounded.bg-accent-soft { padding: 0.125rem 0.5rem; border: 1px solid var(--accent); background: transparent; color: var(--accent-text); font-weight: 700; }
+.look [data-liste] h2 { font-size: 1.125rem; font-weight: 800; }
+.look [data-liste] section > p.card { padding: 1rem; }
+
+/* Design-Prüfer A (Lobby): Kleintexte >= 14 px, „Spielstärke“-Zeile in 86 % Ink, Zeilenabstand */
+.look [data-lobbyseite] [data-testid="win-chance"] { font-size: 0.875rem; line-height: 1.5; color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-lobbyseite] p, .look [data-lobbyseite] li, .look [data-lobbyseite] label { line-height: 1.5; }
+.look [data-lobbyseite] [class*="text-["] { font-size: 0.875rem; }
+/* Paket L6b (Halle: Übersicht, Mitarbeiter, Anfragen) im Look: Karten ruhig, Kleintexte >= 14 px, Tippflächen 44 px, Textlinks gut tippbar; Formular-Knöpfe (.btn-primary: Zeitraum, Einladen, Onboarding) als Umriss; die Hauptaktionen der Anfragen (Button primary: „Halle ist frei“, „Zusagen“) bleiben gefüllt, je Anfrage-Karte eine (Antwort.tsx unverändert) */
+.look [data-halle] .text-sm, .look [data-halle] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-halle] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-halle] a.underline { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); font-weight: 600; }
+.look [data-halle] p a.underline { min-height: 2.75rem; }
+.look [data-halle] .card { border-radius: 16px; }
+.look [data-halle] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-halle] .field { min-height: 2.75rem; font-size: 1rem; }
+.look [data-halle] details > summary { min-height: 2.75rem; }
+.look [data-halle] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-halle] label:has(input[type="checkbox"]), .look [data-halle] label:has(input[type="radio"]) { display: flex; min-height: 2.75rem; align-items: center; gap: 0.75rem; }
+
+/* Paket L7c: Rangliste, Mitspieler, Ligen im Look (Muster L4c): Abschnitte und Zeilen als ruhige Karten, Tabelle lesbar, Links tippbar, Kleintexte >= 14 px */
+.look [data-liste] .card { border-radius: 16px; }
+.look [data-liste] table { font-size: 0.9375rem; }
+.look [data-liste] thead { font-size: 0.875rem; }
+.look [data-liste] td a, .look [data-liste] li a.font-semibold { display: inline-flex; min-height: 2.75rem; align-items: center; }
+.look [data-liste] td, .look [data-liste] th { padding-block: 0.25rem; }
+.look [data-liste] > a.underline, .look [data-liste] > a.text-sm { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
+.look [data-liste] .text-accent-fg { color: var(--accent-text); }
+.look [data-liste] section[aria-labelledby] h2 { font-size: 1.25rem; font-weight: 800; }
+.look [data-liste] .label, .look [data-liste] label { font-size: 0.9375rem; color: var(--ink); font-weight: 700; }
+.look [data-liste] header > .lk-seitentitel { margin-bottom: 0.75rem; }
+
+/* Paket L7b: Spiel-Detail und Spielerprofil im Look: Attribut am Seitenrahmen, Inhalt und Panels unverändert; Kleintexte >= 14 px, Textlinks tippbar, Karten ruhig, Spielstand groß */
+.look [data-spielseite], .look [data-spielerseite] { max-width: 42rem; margin-inline: auto; }
+.look [data-spielseite] .text-sm, .look [data-spielseite] .text-xs, .look [data-spielerseite] .text-sm, .look [data-spielerseite] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-spielseite] .text-muted, .look [data-spielerseite] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-spielseite] .card, .look [data-spielerseite] .card { border-radius: 16px; }
+.look [data-spielseite] header .card { padding: 1.25rem 1rem; }
+.look [data-spielseite] header .card a.font-semibold { display: inline-flex; min-height: 2.75rem; align-items: center; justify-content: center; }
+.look [data-spielseite] header p a, .look [data-spielseite] a.underline, .look [data-spielerseite] a.underline { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
+.look [data-spielseite] .text-accent-fg, .look [data-spielerseite] .text-accent-fg { color: var(--accent-text); }
+.look [data-spielseite] .label, .look [data-spielseite] label, .look [data-spielerseite] label { font-size: 0.9375rem; color: var(--ink); font-weight: 700; }
+.look [data-spielerseite] [data-testid="gamer-card"] h1 { font-size: clamp(1.75rem, 7vw, 2.5rem); font-weight: 800; }
+
+/* Paket L8: Benachrichtigungen (Liste, Muster L4c) und Lobby-Nebenseiten (offene Lobby, Übersicht; Gestaltung wie die Lobby per data-lobbyseite) */
+.look [data-liste] a.lk-karte.block { padding: 0.875rem 1rem; min-height: 3.5rem; }
+.look [data-liste] a.lk-karte .text-xs { font-size: 0.875rem; }
+.look [data-liste] a.lk-karte.border-accent, .look [data-liste] div.lk-karte.border-accent { border-color: var(--accent); }
+.look [data-lobbyseite] h1 { font-weight: 800; line-height: 1.1; }
+.look [data-lobbyseite] a.underline { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
+.look [data-lobbyseite] [data-testid="open-lobby-status"], .look [data-lobbyseite] [data-testid="game-number"] { font-size: 0.875rem; }
+.look [data-lobbyseite] > :has(button.btn-primary) ~ * button.btn-primary, .look [data-lobbyseite] > :has(button.btn-primary) ~ * button.bg-accent, .look [data-lobbyseite] > :has(button.bg-accent) ~ * button.btn-primary, .look [data-lobbyseite] > :has(button.bg-accent) ~ * button.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Paket L10: Liga-Tabelle und Profi-Tag im Look (Muster L4c/L7c, data-liste): Tabelle lesbar, Zeilen als Karten, Aktionsknöpfe 44 px */
+.look [data-liste] .card.overflow-x-auto { padding: 0; }
+.look [data-liste] section.card { padding: 1rem; }
+.look [data-liste] dl.card { padding: 1rem; }
+.look [data-liste] dt { font-size: 0.875rem; }
+.look [data-liste] .btn.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Look-Politur 1 (Backlog 427, look-restpunkte): Fußzeile kompakt als Zeile statt Liste, Untertitel-Abstand im Kopf, Abstand Haken und Beschriftung, Team gründen ohne Leerraum */
+.look .lk-fuss-kompakt .lk-liste { display: flex; flex-wrap: wrap; columns: auto; column-gap: 1.5rem; }
+.look .lk-fuss-kompakt li { break-inside: auto; }
+.look .lk-kopf .lk-text { margin-top: 0.5rem; }
+.look [data-einstellungen] .lk-kopf, .look [data-halle] .lk-kopf { margin-bottom: 0.25rem; }
+.look [data-einstellungen] label:has(input[type="checkbox"]), .look [data-einstellungen] label:has(input[type="radio"]), .look [data-halle] label:has(input[type="checkbox"]), .look [data-lobbyseite] label:has(input[type="checkbox"]), .look [data-teamgruenden] label:has(input[type="checkbox"]) { gap: 1rem; }
+.look [data-einstellungen] input[type="checkbox"], .look [data-einstellungen] input[type="radio"], .look [data-halle] input[type="checkbox"] { width: 1.375rem; height: 1.375rem; flex: none; }
+.look [data-teamgruenden] .lk-kopf { margin-bottom: 0.5rem; }
+.look [data-teamgruenden] { gap: 0.75rem; }
+/* Folge von #630: der Sprachumschalter steht nicht mehr in der Fußzeile, die Regel für die letzte Gruppe (Sprache: volle Breite, Trennlinie, Zeile) traf dadurch „Rechtliches“ (doppelte Linie, Zeile statt Block): zurückgenommen */
+.look .lk-fuss-gruppe:last-child { grid-column: auto; display: block; padding-top: 0; border-top: 0; }
+.look .lk-fuss-kompakt .lk-fuss-gruppe:last-child { grid-column: 1 / -1; }
+
+/* Politur 2 (Design-Prüfer Paket C): je Bildschirm EINE gefüllte Fläche (Seite oder Rahmen), Gewichtung der Einstellungen, Fußzeile als Zeile, Schrittanzeiger Halle, Reste */
+/* (1) Spiel-Detail: Tor-Knöpfe und frühere Aktionen als Umriss, die letzte (Ergebnis melden/bestätigen) bleibt die eine gefüllte; Gelb/Rot 44 px */
+.look [data-spielseite] button[class*="min-h-14"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-spielseite] > :has(~ * .btn-primary) .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+@layer utilities { .look [data-spielseite] .btn { min-height: 2.75rem !important; } }
+/* (2) Lobby-Übersicht: kein Eck-Wimpel, keine Verlaufsfläche in „Dein Stand“; die Hauptaktion ist die einzige gefüllte Fläche */
+.look [data-lobbyseite] .lk-stand::after { display: none; }
+.look [data-lobbyseite] .lk-stand { background: var(--panel); box-shadow: none; border-color: var(--line); }
+.look [data-lobbyseite] button.btn-primary, .look [data-lobbyseite] a.btn-primary { min-height: 2.75rem; }
+/* Rahmen: der Mittelknopf der unteren Navigation ist auf Seiten mit eigener Hauptaktion (oder mit „Anmelden“ im Kopf) ein Umriss, nie die zweite gefüllte Fläche */
+body:has([data-look] [data-lobbyseite] .lk-btn-haupt) nav a.bg-accent,
+body:has([data-look] [data-lobbyseite] .btn-primary) nav a.bg-accent,
+body:has([data-look] [data-lobbyseite] button.bg-accent) nav a.bg-accent,
+body:has([data-look] [data-einstellungen]) nav a.bg-accent,
+body:has([data-look] [data-spielseite] .btn-primary) nav a.bg-accent,
+body:has([data-look] [data-testid^="kalender-"]) nav a.bg-accent,
+body:has([data-look] [data-halle]) nav a.bg-accent,
+body:has([data-look] [data-liste] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look] [data-liste]):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+/* (3) Halle Kalender und Einstellungen: die erste Aktion bleibt die eine gefüllte Hauptaktion, die übrigen Knöpfe sind Umriss */
+.look [data-testid^="kalender-"] > section:first-of-type button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.look [data-einstellungen] [data-testid="einst-profil"] .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+/* Einstellungen: „Dein Spielerprofil“ ohne Rahmen im Rahmen, Haken-Listen ruhiger gewichtet (feine Trennlinien, zwei Spalten ab Tablet) */
+.look [data-einstellungen] fieldset { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 1rem 0 0; background: none; }
+.look [data-einstellungen] fieldset legend { padding: 0 0.5rem 0 0; font-size: 0.9375rem; font-weight: 800; color: var(--ink); }
+.look [data-einstellungen] label:has(input[type="checkbox"]) { border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
+/* (4) Fußzeile am Handy: Rechtliches immer EINE Zeile, nie zerlegt (engerer Abstand), überall gleich */
+.look .lk-fuss-kompakt .lk-liste { display: flex; flex-wrap: wrap; columns: auto; column-gap: 0.25rem; }
+.look .lk-fuss-kompakt .lk-liste li { flex: 0 1 auto; min-width: 0; }
+.look .lk-fuss-kompakt .lk-fuss-link { padding: 0 0.5rem; margin-left: -0.5rem; overflow-wrap: anywhere; }
+.look .lk-fuss-kompakt .lk-fuss-gruppe:first-child .lk-liste { columns: auto; }
+@media (min-width: 640px) { .look .lk-fuss-kompakt .lk-liste { column-gap: 0.75rem; } }
+/* (5) Halle Anfragen (Assistent): Schrittanzeiger mit Zustand, Abstand vor „Weiter“ */
+.look [data-halle] [data-testid="assistent"] > ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.375rem; margin: 0.25rem 0 0.5rem; padding: 0; list-style: none; font-size: 0.875rem; }
+.look [data-halle] [data-testid="assistent"] > ol > li { display: grid; gap: 0.25rem; padding-top: 0.5rem; border-top: 4px solid var(--line); border-radius: 2px; overflow-wrap: anywhere; color: var(--muted); }
+.look [data-halle] [data-testid="assistent"] > ol > li[aria-current="step"] { border-top-color: var(--accent); color: var(--ink); font-weight: 800; }
+.look [data-halle] [data-testid="assistent"] > ol > li:has(> span[aria-hidden]:first-child:not(:only-child)) { color: var(--ink); }
+.look [data-halle] [data-testid="assistent"] form > div:last-child { margin-top: 1.5rem; }
+/* (6) Reste: ■-Zeichen im Halle-Hinweis durch einen seitlichen Balken ersetzt, kleine Textlinks 44 px */
+.look [data-halle] [data-testid="inquiry-expired"] > span[aria-hidden]:first-child, .look [data-halle] [data-testid="tournament-declined-note"] > span[aria-hidden]:first-child, .look [data-testid^="kalender-"] [data-testid="auf-anfrage"] > span[aria-hidden]:first-child { display: none; }
+.look [data-halle] [data-testid="inquiry-expired"], .look [data-halle] [data-testid="tournament-declined-note"], .look [data-testid^="kalender-"] [data-testid="auf-anfrage"] { padding-left: 0.75rem; border-left: 4px solid var(--warn); }
+.look [data-liste] a.text-sm, .look [data-liste] header a, .look [data-liste] > a { display: inline-flex; min-height: 2.75rem; align-items: center; }
+.look [data-halle] span a.underline { display: inline; min-height: 0; }
+body:has([data-look] [data-spielerseite]):has(header a[href^="/anmelden"]) nav a.bg-accent, body:has([data-look] [data-spielseite]):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+
+/* Politur 3 (Recheck Politur 2): Lobby-Übersicht ohne Verlauf/Schlagschatten an der Hauptaktion, „VS.“ als neutraler Chip (nicht zweite Akzentfläche), Kleinzeilen 15 px; Liga-Tabellenkopf, Zwischenüberschriften und Radios in den Einstellungen */
+.look [data-lobbyseite] .lk-btn-haupt { background: var(--accent); box-shadow: none; border-color: transparent; }
+.look [data-lobbyseite] .lk-vs, .look .lk-lobby-titel .lk-vs { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); }
+.look [data-lobbyseite] .text-sm, .look [data-lobbyseite] .text-xs { font-size: 0.9375rem; line-height: 1.5; }
+.look [data-liste] thead, .look [data-liste] thead th { font-size: 0.875rem; color: color-mix(in srgb, var(--ink) 88%, var(--panel)); }
+.look [data-einstellungen] h3, .look [data-einstellungen] legend, .look [data-einstellungen] [class*="font-semibold"]:not(button):not(a) { font-size: 0.9375rem; }
+.look [data-einstellungen] input[type="radio"] { appearance: none; width: 1.375rem; height: 1.375rem; flex: none; border: 2px solid color-mix(in srgb, var(--ink) 75%, var(--panel)); border-radius: 999px; background: transparent; }
+.look [data-einstellungen] input[type="radio"]:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 45%, transparent 50%); }
+
+/* Paket L7a: Spiel suchen (/suche, /suche/[id]) im Look: Kopf wie die Listen, Auswahlblock und Filter als ruhige Karten, EINE gefüllte Aktion (Spiel suchen bzw. Anmelden), Kleintexte >= 14 px, Tippflächen 44 px */
+.look [data-suche] { max-width: 42rem; margin-inline: auto; }
+.look [data-suche] .text-sm, .look [data-suche] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-suche] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-suche] .card { border-radius: 16px; }
+.look [data-suche] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-suche] .field { min-height: 2.75rem; font-size: 1rem; }
+.look [data-suche] a.underline, .look [data-suche] h3 a { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
+.look [data-suche] .text-accent-fg { color: var(--accent-text); }
+.look [data-suche] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-suche] [data-testid="search-mode-team"] .btn-primary, .look [data-suche] > header ~ div > .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+body:has([data-look] [data-suche] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look] [data-suche]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }

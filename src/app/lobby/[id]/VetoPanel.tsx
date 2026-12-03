@@ -29,20 +29,20 @@ export function VetoPanel({
   const picked = halls.find((h) => h.picked);
 
   return (
-    <section className="card space-y-3" aria-label="Hallen-Veto" data-testid="veto">
+    <section className="card space-y-3" aria-label="Hallenwahl" data-testid="veto">
       <div>
-        <h2 className="font-semibold">{done ? "Hallen-Veto abgeschlossen" : "Hallen-Veto"}</h2>
+        <h2 className="font-semibold">{done ? "Hallenwahl abgeschlossen" : "Hallenwahl"}</h2>
         {done ? (
           <p className="text-sm text-accent-fg" data-testid="veto-result">Gewählt: {picked?.name}{picked?.city ? ` (${picked.city})` : ""}</p>
         ) : (
           <p className="text-sm text-muted">
-            Alle Hallen hier sind zum Termin frei oder ungeprüft. Abwechselnd bannt jedes Team Hallen, die es nicht spielen will. Die letzte Halle wird gespielt. Noch {left} Hallen im Rennen.
+            Alle Hallen hier sind zum Termin frei oder ungeprüft. Streichen heißt: eine Halle aus der Auswahl nehmen. Abwechselnd streicht jedes Team eine Halle, die es nicht spielen will; die letzte wird gespielt. Noch {left} Hallen im Rennen.
           </p>
         )}
         {!done && (
           <p className={`mt-1 text-sm font-semibold ${myTurn ? "text-accent-fg" : "text-ink"}`} data-testid="veto-turn">
-            {myTurn ? "Du bist dran: banne eine Halle." : `${nameOf(turnTeamId)} ist dran.`}
-            <span className="ml-2 text-sm font-normal text-muted">bis {deadlineText}, danach bannt das System zufällig</span>
+            {myTurn ? "Du bist dran: streiche eine Halle." : `${nameOf(turnTeamId)} ist dran.`}
+            <span className="ml-2 text-sm font-normal text-muted">bis {deadlineText}, danach streicht das System zufällig</span>
           </p>
         )}
       </div>
@@ -69,11 +69,11 @@ export function VetoPanel({
                   <span className="text-sm font-semibold text-accent-fg">Gewählt</span>
                 ) : banned ? (
                   <span className="text-right text-sm text-muted">
-                    Bann {h.banOrder}
-                    <span className="block">{nameOf(h.bannedByTeam)}{h.bannedAuto ? " (automatisch)" : ""}</span>
+                    Gestrichen ({h.banOrder}.)
+                    <span className="block">von {nameOf(h.bannedByTeam)}{h.bannedAuto ? " (automatisch)" : ""}</span>
                   </span>
                 ) : (
-                  myTurn && <ActionButton action={banHallAction.bind(null, matchId, h.venueId)} label="Bannen" confirm={`${h.name} bannen?`} className="btn btn-danger text-sm" />
+                  myTurn && <ActionButton action={banHallAction.bind(null, matchId, h.venueId)} label="Halle streichen" confirm={`${h.name} streichen?`} className="btn btn-danger text-sm" />
                 )}
               </div>
             </li>

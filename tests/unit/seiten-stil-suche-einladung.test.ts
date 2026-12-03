@@ -23,9 +23,9 @@ describe("AC-30 e: höchstens vier Schriftgrößen (base als Fließtext zählt m
 });
 
 describe("AC-30 b: eine Hauptaktion je Ansicht", () => {
-  it("/suche: genau ein btn-primary (Lobby aufmachen), Filtern und die anderen Wege sind ruhig", () => {
+  it("/suche: genau ein btn-primary (Spiel anbieten), Filtern und die anderen Wege sind ruhig", () => {
     expect(primaries(SUCHE)).toBe(1);
-    expect(src(SUCHE)).toMatch(/btn btn-primary">Lobby aufmachen</);
+    expect(src(SUCHE)).toMatch(/btn btn-primary">{einstieg.label}</); // Text aus dem Helfer: Schalter AUS "Spiel anbieten"
     expect(src(SUCHE)).toMatch(/btn btn-ghost flex-1">Filtern</);
   });
   it("Einladung: höchstens ein btn-primary je Zustand (Gast: Anmelden und beitreten; angemeldet: Team beitreten im Formular)", () => {
@@ -38,8 +38,9 @@ describe("Auswahlschritt Spiel suchen (ohne neue URL, AC-5)", () => {
     const s = src(SUCHE);
     expect(s).toContain('data-testid="search-modes"');
     for (const id of ["search-mode-team", "search-mode-private", "search-mode-tournament"]) expect(s).toContain(`data-testid="${id}"`);
-    for (const href of ['"/matchmaking"', '"/turniere"', "/app/privatspiel/neu"]) expect(s).toContain(href);
-    expect(s).toContain("Lobby aufmachen");
+    for (const href of ['"/turniere"', "/app/privatspiel/neu", "einstieg.href"]) expect(s).toContain(href);
+    expect(src("src/lib/suche-einstieg.ts")).toContain('"/matchmaking"');
+    expect(s).toContain("einstieg.label");
     expect(s).toContain("Privatspiel anlegen");
     expect(s).toContain("Turniere ansehen");
   });
@@ -52,10 +53,11 @@ describe("Auswahlschritt Spiel suchen (ohne neue URL, AC-5)", () => {
     expect(q).toContain("Für deine Freundesgruppe: nicht öffentlich");
     expect(src("src/app/einladung/[token]/page.tsx")).not.toContain("in einer Minute");
   });
-  it("die Überschrift enthält weiter 'Offene Lobbys' (basics.spec bindet sie), das Formular behält seine Felder-IDs", () => {
+  it("die Überschrift enthält weiter 'Offene Spiele' (basics.spec bindet sie), das Formular behält seine Felder-IDs", () => {
     const s = src(SUCHE);
-    expect(s).toContain("Offene Lobbys anderer Teams");
-    for (const id of ["city", "date", "durationMin", "art", "minStrength", "maxStrength"]) expect(s).toContain(`id="${id}"`);
+    expect(s).toContain("Offene Spiele anderer Teams");
+    for (const id of ["city", "durationMin", "art", "minStrength", "maxStrength"]) expect(s).toContain(`id="${id}"`);
+    expect(s).toContain('<DateField name="date" label="Datum"'); // Datumsfilter über den Baustein (Name date unverändert, Prüfung per filterSchema)
   });
   it("Wortlaut: kein 'steht' für den Spielzustand in der Art-Auswahl (Begriffe aus PR 1)", () => {
     expect(src(SUCHE)).not.toContain("Spiel steht");

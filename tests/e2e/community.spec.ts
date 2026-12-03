@@ -31,7 +31,7 @@ test("Herausforderung mit einem Klick: sofort die Lobby, für alle sichtbar, nur
   await createTeam(c, teamC);
   b.on("dialog", (d) => void d.accept());
 
-  // auf der eigenen Teamseite gibt es kein Herausfordern, sondern "Lobby aufmachen"
+  // auf der eigenen Teamseite gibt es kein Herausfordern, sondern "Spiel anbieten"
   await a.goto(`/teams/${await slugOf(teamA)}`);
   await expect(a.getByTestId("team-open-lobby")).toBeVisible();
   await expect(a.getByTestId("team-challenge")).toHaveCount(0);

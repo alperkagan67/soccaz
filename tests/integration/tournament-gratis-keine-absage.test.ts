@@ -7,6 +7,7 @@ import { JOBS, runJob } from "@/server/jobs";
 import { getSetting, setSetting } from "@/server/settings";
 import { createTournament, registerTeam, setOrganizer, setRosterComplete } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // Turnier 12.12. (t2q): Ein Gratis-Turnier mit Hallentext (ohne Partnerhalle, Zahlungen AUS) wird von KEINEM Hintergrundjob abgesagt, vom Anlegen bis nach dem Turnierende.
 // Die Zeit wird an den Turnierdaten verstellt (Start, Anmeldeschluss, Anlage rücken in die Vergangenheit), damit App- und Datenbankuhr übereinstimmen.
@@ -49,6 +50,7 @@ async function aufbau(opts: { teams: number; bereit: number; maxTeams: number })
   for (let i = 0; i < opts.teams; i++) {
     const cap = await makeUser("ka-cap");
     const team = await makeTeam(cap.id, `Bleibt ${n}-${i}`);
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, t.id, team.id);
     for (let p = 1; p < 4; p++) await db.insert(tournamentPlayers).values({ tournamentId: t.id, teamId: team.id, userId: (await makeUser("ka-pl")).id });
     if (i < opts.bereit) await db.update(tournamentTeams).set({ readyAt: new Date() }).where(and(eq(tournamentTeams.tournamentId, t.id), eq(tournamentTeams.teamId, team.id)));
@@ -90,7 +92,7 @@ async function durchlauf(t: { id: string }, status: "registration" | "running", 
 
 describe("Gratis-Turnier mit Hallentext, Zahlungen AUS: kein Hintergrundjob sagt es ab", () => {
   it("die Jobliste ist die geprüfte (kommt ein Job dazu, läuft er hier mit; diese Zahl bewusst anpassen)", () => {
-    expect(Object.keys(JOBS)).toHaveLength(22);
+    expect(Object.keys(JOBS)).toHaveLength(21); // 012 M6b: der Abrechnungs-Job vom Guthaben (settle-matches) ist entfallen
   });
 
   it("angelegt ohne Partnerhalle, kostenlos", async () => {

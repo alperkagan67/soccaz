@@ -14,7 +14,7 @@ function wanted(min: number | null, max: number | null): string {
 }
 
 /**
- * Offene Lobbys mit allen Angaben, die ein anderes Team für die Entscheidung braucht.
+ * Offene Spiele mit allen Angaben, die ein anderes Team für die Entscheidung braucht.
  * `mine` sind die Teams der angemeldeten Person (als Admin), mit denen sie annehmen kann.
  */
 export function OpenSearches({ searches, mine, myWaitingTeamIds, loggedIn = true }: { searches: OpenSearch[]; mine: { id: string; name: string; elo: number; strength: number }[]; myWaitingTeamIds: string[]; loggedIn?: boolean }) {
@@ -87,7 +87,7 @@ export function OpenSearches({ searches, mine, myWaitingTeamIds, loggedIn = true
             </p>
 
             {!loggedIn && (
-              <Link href={`/anmelden?next=${encodeURIComponent("/matchmaking#offen")}`} className="btn btn-primary w-full sm:w-auto">
+              <Link href={`/anmelden?next=${encodeURIComponent("/suche#offen")}`} className="btn btn-primary w-full sm:w-auto">
                 Anmelden und antreten
               </Link>
             )}

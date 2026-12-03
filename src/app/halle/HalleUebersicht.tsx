@@ -13,14 +13,14 @@ const STAND: Record<string, string> = {
   played: "Gespielt",
   disputed: "Strittig",
   cancelled: "Abgesagt",
-  registration: "Anmeldung offen",
+  registration: "Anmeldung läuft",
   payment: "Anmeldung geschlossen",
   running: "Läuft",
   finished: "Beendet",
 };
 const ZUSAGE: Record<HallStatus, { status: BadgeStatus; label: string }> = {
-  zugesagt: { status: "ok", label: "Von euch zugesagt" },
-  abgelehnt: { status: "danger", label: "Von euch abgelehnt" },
+  zugesagt: { status: "ok", label: "Von dir zugesagt" },
+  abgelehnt: { status: "danger", label: "Von dir abgelehnt" },
   offen: { status: "warn", label: "Zusage offen" },
   "keine-anfrage": { status: "neutral", label: "Keine Anfrage" },
 };
@@ -34,10 +34,12 @@ export function monatsName(monat: string): string {
 const zeitraum = (monat: string | null, standard: string[]) => (monat ? monatsName(monat) : standard.map(monatsName).reverse().join(" und "));
 const anzahl = (n: number, label: VenueBooking["countLabel"]) => `${n} ${label === "Teams" && n === 1 ? "Team" : label}`;
 
-export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: ReportView<VenueBooking>; auszahlungen: Awaited<ReturnType<typeof listVenuePayouts>> }) {
+export function HalleUebersicht({ buchungen, auszahlungen, aus = false }: { buchungen: ReportView<VenueBooking>; auszahlungen: Awaited<ReturnType<typeof listVenuePayouts>>; /** Zahlungen AUS */ aus?: boolean }) {
   if (buchungen.venues.length === 0) return null;
   const mehrere = buchungen.venues.length > 1;
   const wann = zeitraum(buchungen.monat, buchungen.standard);
+  // Zahlungen AUS (Backlog 434): ohne vorgemerktes Geld kein Abschnitt; vorhandene Posten (Altbestand) werden nie versteckt
+  const mitDurchlaufgeld = !aus || auszahlungen.rows.length > 0;
   return (
     <div className="space-y-6" data-testid="halle-uebersicht">
       <form method="get" className="flex flex-wrap items-end gap-2">
@@ -55,7 +57,7 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
 
       <section className="space-y-3" aria-labelledby="halle-buchungen">
         <h2 id="halle-buchungen" className="text-lg font-semibold">Buchungen</h2>
-        <p className="text-sm text-muted">Spiele und Turniere an eurer Halle: {wann}.</p>
+        <p className="text-sm text-muted">Spiele und Turniere an deiner Halle: {wann}.</p>
         {buchungen.rows.length === 0 ? (
           <p className="card text-muted" data-testid="keine-buchungen">Keine Buchungen in diesem Zeitraum.</p>
         ) : (
@@ -82,9 +84,10 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
         )}
       </section>
 
+      {mitDurchlaufgeld && (
       <section className="space-y-3" aria-labelledby="halle-durchlaufgeld">
         <h2 id="halle-durchlaufgeld" className="text-lg font-semibold">Durchlaufgeld (vorgemerkt)</h2>
-        <p className="text-sm text-pretty text-muted">Für eure Halle eingezogene Anteile abzüglich Provision, Bonus und Erstattungen: {wann}. Vorgemerkt heißt: noch nicht ausgezahlt.</p>
+        <p className="text-sm text-pretty text-muted">Für deine Halle eingezogene Anteile abzüglich Provision, Bonus und Erstattungen: {wann}. Vorgemerkt heißt: noch nicht ausgezahlt.</p>
         {auszahlungen.rows.length === 0 ? (
           <p className="card text-muted" data-testid="kein-durchlaufgeld">In diesem Zeitraum ist nichts vorgemerkt.</p>
         ) : (
@@ -115,6 +118,7 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
           </>
         )}
       </section>
+      )}
     </div>
   );
 }

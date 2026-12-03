@@ -24,7 +24,7 @@ describe("robots.txt: beide Zweige", () => {
   it("robots.ts nutzt den Schalter zur Anfragezeit", () => {
     const r = src("src/app/robots.ts");
     expect(r).toContain("await connection()");
-    expect(r).toContain("robotsRules(isStaging())");
+    expect(r).toContain("robotsRules(staging, staging ? false : await profilIndexierungAn())");
   });
 });
 

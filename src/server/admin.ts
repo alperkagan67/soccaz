@@ -34,7 +34,7 @@ export async function getOverview() {
   const one = async (q: Promise<{ n: number }[]>) => (await q)[0]?.n ?? 0;
   const [usersN, teamsN, openRequests, upcoming, live, disputed, undelivered] = await Promise.all([
     one(db.select({ n: count() }).from(users)),
-    one(db.select({ n: count() }).from(teams).where(isNull(teams.archivedAt))),
+    one(db.select({ n: count() }).from(teams).where(and(isNull(teams.archivedAt), eq(teams.kind, "team")))), // nie Spiel-Teams oder Platzhalter von Privatspielen
     one(db.select({ n: count() }).from(matchRequests).where(and(eq(matchRequests.status, "open"), sql`${matchRequests.startsAt} > ${now}`))),
     one(db.select({ n: count() }).from(matches).where(and(inArray(matches.status, ["lobby", "confirmed"]), sql`${matches.startsAt} > ${now}`))),
     one(db.select({ n: count() }).from(matches).where(and(inArray(matches.status, ["lobby", "confirmed"]), sql`${matches.startsAt} <= ${now}`))),
@@ -87,7 +87,8 @@ export async function listStaleMatches() {
 // Spiele
 // ---------------------------------------------------------------------------------------------
 
-export async function listAllMatches(filter: { status?: string; q?: string; page?: number }) {
+/** `mitZahlungen`: nur für Admin 1 (Berechtigung finance): Zahl und Summe der Abbuchungen je Spiel. Sonst bleiben beide Felder null (Admin 2 sieht keine Beträge). */
+export async function listAllMatches(filter: { status?: string; q?: string; page?: number; mitZahlungen?: boolean }) {
   await connection();
   const home = alias(teams, "home");
   const away = alias(teams, "away");
@@ -107,6 +108,10 @@ export async function listAllMatches(filter: { status?: string; q?: string; page
       venueText: matches.venueText,
       homeName: home.name,
       awayName: away.name,
+      // Zahlungsstatus je Spiel (nur Zahl und Summe der erfolgreichen Abbuchungen, keine Personendaten)
+      payers: filter.mitZahlungen ? sql<number | null>`(select count(*)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')` : sql<number | null>`null::int`,
+      refundedCents: filter.mitZahlungen ? sql<number | null>`(select coalesce(sum(r.amount_cents), 0)::int from payment_refunds r where r.match_id = ${matches.id} and r.status = 'succeeded')` : sql<number | null>`null::int`,
+      paidCents: filter.mitZahlungen ? sql<number | null>`(select coalesce(sum(c.amount_cents), 0)::int from payment_charges c where c.match_id = ${matches.id} and c.status = 'succeeded')` : sql<number | null>`null::int`,
     })
     .from(matches)
     .innerJoin(home, eq(home.id, matches.homeTeamId))
@@ -153,15 +158,16 @@ export async function listUsers(filter: { q?: string; role?: string; banned?: bo
 }
 
 export async function setBanned(actorId: string, userId: string, banned: boolean, reason: string) {
-  const text = reason.trim();
-  if (banned && text.length < 3) throw new DomainError("Bitte gib einen Grund für die Sperre an.");
+  // Sperren UND Aufheben verlangen eine Begründung (Vertrag 009 AC-8); der Wert kommt vom Browser, Steuerzeichen werden vor der Längenprüfung zu Leerzeichen
+  const text = String(reason ?? "").replace(/[\u0000-\u001F\u007F]/g, " ").trim();
+  if (text.length < 3 || text.length > 200) throw new DomainError("Bitte gib einen Grund an (3 bis 200 Zeichen).");
   if (actorId === userId) throw new DomainError("Du kannst dich nicht selbst sperren.");
   await db.transaction(async (tx) => {
     const [target] = await tx.select().from(users).where(eq(users.id, userId)).for("update");
     if (!target) throw new DomainError("Nutzer nicht gefunden.");
     if (target.role === "admin") throw new DomainError("Plattform-Admins können nicht gesperrt werden. Entziehe zuerst die Rolle.");
     await tx.update(users).set({ bannedAt: banned ? new Date() : null }).where(eq(users.id, userId));
-    await audit(actorId, banned ? "user.ban" : "user.unban", "user", userId, { before: { bannedAt: target.bannedAt }, after: { banned, reason: text || null } }, tx);
+    await audit(actorId, banned ? "user.ban" : "user.unban", "user", userId, { before: { bannedAt: target.bannedAt }, after: { banned, reason: text } }, tx);
   });
 }
 
@@ -207,7 +213,7 @@ export async function listAdminTeams(filter: { q?: string; page?: number }) {
       members: sql<number>`(select count(*)::int from team_members where team_id = ${teams.id})`,
     })
     .from(teams)
-    .where(filter.q ? or(ilike(teams.name, likeTerm(filter.q)), ilike(teams.city, likeTerm(filter.q))) : undefined)
+    .where(and(eq(teams.kind, "team"), filter.q ? or(ilike(teams.name, likeTerm(filter.q)), ilike(teams.city, likeTerm(filter.q))) : undefined)) // nie Spiel-Teams oder Platzhalter von Privatspielen
     .orderBy(teams.name)
     .limit(PAGE_SIZE + 1)
     .offset((page - 1) * PAGE_SIZE);

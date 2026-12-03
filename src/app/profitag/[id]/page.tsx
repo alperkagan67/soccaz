@@ -9,6 +9,8 @@ import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
 import { ApplyForm } from "./ApplyForm";
 import { turnierOnlyOn } from "@/lib/turnier-only";
+import { lookAn } from "@/server/look-schalter";
+import { ListenTitel } from "@/components/look/ListenLook";
 
 export async function generateMetadata({ params }: PageProps<"/profitag/[id]">): Promise<Metadata> {
   if (turnierOnlyOn()) return { title: "Kommt bald", robots: { index: false, follow: false } }; // TURNIER_ONLY: keine Daten des gesperrten Bereichs im Titel, keine Abfrage
@@ -27,11 +29,11 @@ export default async function ProEventPage({ params }: PageProps<"/profitag/[id]
   const applied = new Set(applicants.map((a) => a.teamId));
   const open = event.applyOpen;
   const eligible = mine.filter((t) => t.id !== event.proTeamId && !applied.has(t.id));
-
+  const imLook = await lookAn(); // Neuer Look (Paket L10, Schalter look_start_enabled, Standard AUS): nur Titel und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">{event.title}</h1>
+        {imLook ? <ListenTitel titel={event.title} /> : <h1 className="text-3xl font-bold">{event.title}</h1>}
         <p className="text-muted">
           <Link href={`/teams/${event.proSlug}`} className="font-semibold text-ink hover:text-accent-fg">{event.proTeam}</Link> · {event.city} · {formatDateTime(event.startsAt)} Uhr
         </p>
@@ -51,7 +53,7 @@ export default async function ProEventPage({ params }: PageProps<"/profitag/[id]
         <Link href={`/anmelden?next=${encodeURIComponent(`/profitag/${event.id}`)}`} className="btn btn-primary w-full">Anmelden und bewerben</Link>
       )}
       {open && user && eligible.length > 0 && <ApplyForm action={applyProEventAction.bind(null, event.id)} teams={eligible.map((t) => ({ id: t.id, name: t.name }))} />}
-      {open && user && mine.length === 0 && <p className="card text-sm text-muted">Nur Team-Admins können sich bewerben.</p>}
+      {open && user && mine.length === 0 && <p className="card text-sm text-muted">Nur Captains können sich bewerben.</p>}
 
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Bewerbungen ({applicants.length})</h2>

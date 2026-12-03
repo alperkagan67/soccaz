@@ -1,8 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ActionButton } from "@/components/ActionButton";
-import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { HALL_DECLINE_FINAL_NOTE, HALL_DECLINE_NEXT } from "@/lib/hall-decline";
 import { replyWindow } from "@/lib/hall-reply-view";
 import { formatDateTime } from "@/lib/time";
@@ -10,14 +8,19 @@ import { answerHallAction, declineHallAction } from "@/server/matchmaking-action
 import { listTournamentConfirmations, rentText } from "@/server/tournament-confirm";
 import { confirmTournamentVenueAction, declineTournamentVenueFormAction } from "@/server/tournament-confirm-actions";
 import { myPendingVenues } from "@/server/venue-approval";
+import { meineHallenKalender } from "@/server/venue-calendar";
 import { bereichGesperrt } from "@/server/turnier-only";
 import { listVenueBookings, listVenuePayouts } from "@/server/venue-reporting";
 import { requireVenueManager } from "@/server/venue-session";
 import { pendingHallInquiries } from "@/server/veto";
+import { lookAn } from "@/server/look-schalter";
+import { zahlungenAus } from "@/server/zahlungen-aus";
+import { HalleKopf } from "@/app/halle/HalleLook";
+import { AntwortRahmen, FreiKnopf, ZusageDialog } from "./Antwort";
 import { HallDeclineForm } from "./HallDeclineForm";
 import { HalleUebersicht } from "./HalleUebersicht";
 
-export const metadata: Metadata = { title: "Hallen-Anfragen", robots: { index: false } };
+export const metadata: Metadata = { title: "Meine Halle", robots: { index: false } };
 
 /**
  * Für Hallenbetreiber: Welche Teams wollen zu welchem Termin in meine Halle? Frei = bestätigen, belegt = ablehnen (mit Grund).
@@ -31,16 +34,35 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
   const ohneSpiele = await bereichGesperrt();
   const inquiries = ohneSpiele ? [] : await pendingHallInquiries(user.id);
   const pendingVenues = await myPendingVenues(user.id); // Hallen-Anfragen ohne Freischaltung (013 v3 AC-31)
+  const ohneZeiten = (await meineHallenKalender(user.id)).filter((h) => h.aufAnfrage); // Hallen ohne Öffnungszeiten: "Zeiten auf Anfrage"
   const confirmations = await listTournamentConfirmations(user.id); // Turniere, die auf die Zusage der Halle warten (M5-7b, namenfrei)
   const sp = await searchParams;
   const monat = typeof sp.monat === "string" ? sp.monat : null; // Form prüft venue-reporting; Ungültiges ergibt die Standardansicht
   const [buchungen, auszahlungen] = await Promise.all([listVenueBookings(user.id, { monat, now }), listVenuePayouts(user.id, { monat, now })]); // 011 AC-5, nur eigene Hallen
+  const imLook = await lookAn(); // Neuer Look (Paket L6b, Schalter look_start_enabled, Standard AUS): nur der Kopf ändert sich, Inhalte und Formulare sind dieselben Elemente
   return (
-    <section className="mx-auto mt-4 max-w-2xl space-y-4">
-      <h1 className="text-2xl font-bold">{ohneSpiele ? "Anfragen an eure Halle" : "Spielanfragen für eure Halle"}</h1>
+    <section className="mx-auto mt-4 max-w-2xl space-y-4" {...(imLook ? { "data-halle": "" } : {})}>
+      {imLook ? <HalleKopf titel="Meine Halle" /> : <h1 className="text-2xl font-bold">Meine Halle</h1>}
+      <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+        <Link href="/halle/kalender" className="underline" data-testid="kalender-link">
+          Öffnungszeiten und Sperrzeiten
+        </Link>
+        <Link href="/halle/mitarbeiter" className="underline" data-testid="mitarbeiter-link">
+          Mitarbeiter
+        </Link>
+      </p>
+      {ohneZeiten.length > 0 && (
+        <p className="card text-sm" data-testid="zeiten-aufforderung">
+          <strong>Nächster Schritt:</strong> Trage die Öffnungszeiten {ohneZeiten.length === 1 ? `von ${ohneZeiten[0].name}` : "deiner Hallen"} ein. Ohne Zeiten können Spieler die Halle nicht zu festen Zeiten wählen (Zeiten auf Anfrage).{" "}
+          <Link href="/halle/kalender" className="underline" data-testid="zeiten-link">
+            Öffnungszeiten eintragen
+          </Link>
+        </p>
+      )}
+      <AntwortRahmen>
       {pendingVenues.map((v) => (
         <p key={v.id} className="card text-sm" data-testid={`venue-${v.status}`}>
-          <strong>{v.name}:</strong> {v.status === "requested" ? "Die Anfrage wartet auf Freischaltung. Bis dahin ist die Halle nicht sichtbar und nicht buchbar." : `Die Anfrage wurde abgelehnt: ${v.reason}.${ohneSpiele ? "" : " Nach einer Änderung könnt ihr sie erneut senden."}`}
+          <strong>{v.name}:</strong> {v.status === "requested" ? "Die Anfrage wartet auf Freischaltung. Bis dahin ist die Halle nicht sichtbar und nicht buchbar." : `Die Anfrage wurde abgelehnt: ${v.reason}.${ohneSpiele ? "" : " Nach einer Änderung kannst du sie erneut senden."}`}
           {v.status === "rejected" && !ohneSpiele && (
             <>
               {" "}
@@ -51,9 +73,9 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
       ))}
       {!ohneSpiele && (
         <>
-          <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätigt, wenn die Halle dann frei ist, oder lehnt ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
+          <p className="text-sm text-muted">Zwei Teams haben sich auf einen Termin geeinigt. Bestätige, wenn die Halle dann frei ist, oder lehne ab, wenn sie belegt ist. Die Teams wählen danach unter allen freien Hallen.</p>
           {inquiries.length === 0 ? (
-            <p className="card text-muted" data-testid="no-inquiries">Keine offenen Anfragen. Wir benachrichtigen euch, sobald ein Team eure Halle anfragt.</p>
+            <p className="card text-muted" data-testid="no-inquiries">Keine offenen Anfragen. Wir benachrichtigen dich, sobald ein Team deine Halle anfragt.</p>
           ) : (
             <ul className="space-y-3">
               {inquiries.map((q) => {
@@ -80,11 +102,11 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                       </p>
                     ) : (
                       <div className="flex flex-wrap items-start gap-2">
-                        <ActionButton action={answerHallAction.bind(null, q.matchId, q.venueId, true, q.round)} label="Halle ist frei" className="btn btn-primary !min-h-11 !px-4 text-sm" />
+                        <FreiKnopf action={answerHallAction.bind(null, q.matchId, q.venueId, true, q.round)} erfolg="Danke, die Halle ist als frei gemeldet." label="Halle ist frei" className="btn btn-primary !min-h-11 !px-4 text-sm" />
                         <details className="w-full" data-testid="decline">
                           <summary className="btn btn-ghost ui-focus !min-h-11 !px-4 cursor-pointer list-none text-sm">Halle ist belegt (Grund angeben)</summary>
                           <div className="mt-2">
-                            <HallDeclineForm action={declineHallAction.bind(null, q.matchId, q.venueId, q.round)} uid={uid} />
+                            <HallDeclineForm action={declineHallAction.bind(null, q.matchId, q.venueId, q.round)} uid={uid} erfolg="Die Halle ist als belegt gemeldet." />
                           </div>
                         </details>
                       </div>
@@ -96,11 +118,11 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
           )}
         </>
       )}
-      {ohneSpiele && confirmations.length === 0 && <p className="card text-muted" data-testid="keine-zusagen">Gerade fehlt für kein Turnier die Zusage eurer Halle.</p>}
+      {ohneSpiele && confirmations.length === 0 && <p className="card text-muted" data-testid="keine-zusagen">Gerade fehlt für kein Turnier die Zusage deiner Halle.</p>}
       {confirmations.length > 0 && (
         <section className="space-y-3" aria-labelledby="zusage-turniere" data-testid="tournament-confirmations">
           <h2 id="zusage-turniere" className="text-lg font-semibold">Zusage der Halle</h2>
-          <p className="text-sm text-muted">Für diese Turniere fehlt die Zusage der Halle. Ohne Zusage wird nichts abgebucht, und das Turnier fällt zur Frist aus. Ihr sagt ein Turnier im Namen der Halle zu oder lehnt es mit Grund ab.</p>
+          <p className="text-sm text-muted">Für diese Turniere fehlt die Zusage der Halle. Ohne Zusage wird nichts abgebucht, und das Turnier fällt zur Frist aus. Du sagst ein Turnier im Namen der Halle zu oder lehnst es mit Grund ab.</p>
           <ul className="space-y-3">
             {confirmations.map((c) => (
               <li key={c.tournamentId} className="card space-y-2" data-testid="tournament-confirmation" data-declined={c.declined ? "ja" : undefined}>
@@ -112,16 +134,17 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                 </p>
                 {c.declined ? (
                   <p className="text-sm" data-testid="tournament-declined-note">
-                    <span aria-hidden>■ </span>Ihr habt dieses Turnier abgelehnt. {HALL_DECLINE_FINAL_NOTE} {HALL_DECLINE_NEXT}
+                    <span aria-hidden>■ </span>Du hast dieses Turnier abgelehnt. {HALL_DECLINE_FINAL_NOTE} {HALL_DECLINE_NEXT}
                   </p>
                 ) : (
                   <div className="flex flex-wrap items-start gap-2">
-                    <ConfirmDialog
+                    <ZusageDialog
                       trigger={{ label: "Zusagen", variant: "primary" }}
                       title={`${c.name} zusagen?`}
-                      body="Die Zusage ist verbindlich und lässt sich nicht rückgängig machen. Ihr sagt das Turnier im Namen der Halle zu."
+                      body="Die Zusage ist verbindlich und lässt sich nicht rückgängig machen. Du sagst das Turnier im Namen der Halle zu."
                       confirmLabel="Zusagen"
-                      onConfirmAction={confirmTournamentVenueAction.bind(null, c.tournamentId)}
+                      action={confirmTournamentVenueAction.bind(null, c.tournamentId)}
+                      erfolg={`Danke, du hast ${c.name} zugesagt.`}
                     />
                     {c.chargesStarted ? (
                       <p className="text-sm text-muted" data-testid="tournament-decline-locked">Die Abbuchung hat begonnen: Ablehnen ist nicht mehr möglich.</p>
@@ -129,7 +152,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                       <details className="w-full" data-testid="tournament-decline">
                         <summary className="btn btn-ghost ui-focus !min-h-11 !px-4 cursor-pointer list-none text-sm">Turnier ablehnen (Grund angeben)</summary>
                         <div className="mt-2">
-                          <HallDeclineForm action={declineTournamentVenueFormAction.bind(null, c.tournamentId)} uid={`t-${c.tournamentId}`} notice={HALL_DECLINE_FINAL_NOTE} />
+                          <HallDeclineForm action={declineTournamentVenueFormAction.bind(null, c.tournamentId)} uid={`t-${c.tournamentId}`} notice={HALL_DECLINE_FINAL_NOTE} erfolg={`${c.name} ist abgelehnt.`} />
                         </div>
                       </details>
                     )}
@@ -140,7 +163,8 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
           </ul>
         </section>
       )}
-      <HalleUebersicht buchungen={buchungen} auszahlungen={auszahlungen} />
+      <HalleUebersicht buchungen={buchungen} auszahlungen={auszahlungen} aus={await zahlungenAus()} />
+      </AntwortRahmen>
     </section>
   );
 }

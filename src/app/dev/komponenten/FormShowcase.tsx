@@ -42,7 +42,7 @@ export function FormShowcase() {
           </Field>
         </Fieldset>
         <Fieldset legend="Termin">
-          <DateTimeField name="anstoss" label="Anstoß" value="2026-11-23T15:15" min={MIN} max={MAX} required />
+          <DateTimeField name="anstoss" label="Anstoß" value="2026-11-23T15:15" min={MIN} max={MAX} step={60} required />
         </Fieldset>
       </Form>
     </section>

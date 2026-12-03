@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, devLogin, onboard, run, seedUser } from "./helpers";
+import { fuelleTeamNachName } from "./helpers-team";
 import { callJob, query, seedAdmin, userIdByEmail } from "./helpers-db";
 import { login } from "./helpers-wertung";
 import {
@@ -60,6 +61,8 @@ test("Turniertag mit 6 Teams: Anlegen, neuer Nutzer über Link, Bracket ohne Kli
   await fresh.getByLabel("Teamname").fill(teamNew);
   await fresh.getByRole("button", { name: "Team gründen" }).click();
   await expect(fresh).toHaveURL(new RegExp(`/turniere/${tid}\\?t=${token}$`), { timeout: 30_000 });
+  await fuelleTeamNachName(teamNew, "tg6new"); // Team-Pflicht: eine Anmeldung braucht ein vollständiges Team
+  await fresh.reload();
   await fresh.getByRole("button", { name: "Team anmelden" }).click();
   await expect(fresh.getByTestId("tournament-team").filter({ hasText: teamNew })).toBeVisible({ timeout: 20_000 });
   await expect(fresh.getByTestId("register-hint")).toHaveCount(0); // nach der Anmeldung steht das Formular nicht mehr da
@@ -76,7 +79,7 @@ test("Turniertag mit 6 Teams: Anlegen, neuer Nutzer über Link, Bracket ohne Kli
   expect((await query("select 1 from tournament_matches where tournament_id = $1", [tid])).length).toBe(0);
   await fresh.reload();
   await fresh.waitForLoadState("networkidle");
-  await fresh.getByRole("button", { name: "Team ist vollzählig" }).click();
+  await fresh.getByRole("button", { name: "Team ist komplett" }).click();
   await expect.poll(async () => (await query("select 1 from tournament_matches where tournament_id = $1", [tid])).length, { timeout: 30_000 }).toBe(5);
   expect((await query<{ status: string }>("select status from tournaments where id = $1", [tid]))[0].status).toBe("running");
   await orgPage.goto(`/turniere/${tid}`);

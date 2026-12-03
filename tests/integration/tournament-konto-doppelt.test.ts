@@ -5,6 +5,7 @@ import { teamMembers } from "@/db/schema";
 import { tournamentPlayers } from "@/db/schema-league";
 import { createTournament, joinAsPlayer, registerTeam, setOrganizer } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // Turnier 12.12. (Paket b): ein KONTO darf in einem Turnier nur in EINEM Team spielen (PK Turnier + Nutzer, Server-Sperre unter der Turniersperre). Der Demo-Fund "gleicher Name in zwei Teams" sind zwei Konten (Seed nutzt Namen mehrfach, E-Mails sind eindeutig).
 afterAll(cleanup);
@@ -27,7 +28,9 @@ describe("Ein Konto, ein Team je Turnier", () => {
     const capB = await makeUser("capb");
     const teamA = await makeTeam(capA.id, "Konto A");
     const teamB = await makeTeam(capB.id, "Konto B");
+    await fuelleTeam(teamA.id);
     await registerTeam(capA.id, t.id, teamA.id, await tokenOf(t.id));
+    await fuelleTeam(teamB.id);
     await registerTeam(capB.id, t.id, teamB.id, await tokenOf(t.id));
     const doppelt = await makeUser("doppelt");
     await db.insert(teamMembers).values([{ teamId: teamA.id, userId: doppelt.id, role: "player" }, { teamId: teamB.id, userId: doppelt.id, role: "player" }]);
@@ -44,7 +47,9 @@ describe("Ein Konto, ein Team je Turnier", () => {
     const capB = await makeUser("capb2");
     const teamA = await makeTeam(capA.id, "Konto A2");
     const teamB = await makeTeam(capB.id, "Konto B2");
+    await fuelleTeam(teamA.id);
     await registerTeam(capA.id, t.id, teamA.id, await tokenOf(t.id));
+    await fuelleTeam(teamB.id);
     await registerTeam(capB.id, t.id, teamB.id, await tokenOf(t.id));
     await db.insert(teamMembers).values({ teamId: teamB.id, userId: capA.id, role: "player" });
     await expect(joinAsPlayer(capA.id, t.id, teamB.id)).rejects.toThrow(/in einem anderen Team dieses Turniers/);
@@ -56,9 +61,10 @@ describe("Ein Konto, ein Team je Turnier", () => {
     const cap = await makeUser("cap2x");
     const team1 = await makeTeam(cap.id, "Eins");
     const team2 = await makeTeam(cap.id, "Zwei");
+    await fuelleTeam(team1.id);
     await registerTeam(cap.id, t.id, team1.id, await tokenOf(t.id));
     await expect(registerTeam(cap.id, t.id, team2.id, await tokenOf(t.id))).rejects.toThrow(/schon in einem anderen Team dieses Turniers/);
-    await expect(joinAsPlayer(cap.id, t.id, team1.id)).rejects.toThrow(/schon im Turnier-Kader/);
+    await expect(joinAsPlayer(cap.id, t.id, team1.id)).rejects.toThrow(/in diesem Turnier schon angemeldet/);
   });
 
   it("zwei KONTEN mit gleichem Namen sind zwei Spieler und dürfen in zwei Teams spielen (Demo-Fund)", async () => {
@@ -67,7 +73,9 @@ describe("Ein Konto, ein Team je Turnier", () => {
     const capB = await makeUser("capb3");
     const teamA = await makeTeam(capA.id, "Konto A3");
     const teamB = await makeTeam(capB.id, "Konto B3");
+    await fuelleTeam(teamA.id);
     await registerTeam(capA.id, t.id, teamA.id, await tokenOf(t.id));
+    await fuelleTeam(teamB.id);
     await registerTeam(capB.id, t.id, teamB.id, await tokenOf(t.id));
     const x1 = await makeUser("gleich");
     const x2 = await makeUser("gleich");

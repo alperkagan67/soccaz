@@ -126,7 +126,9 @@ export const venueAccess = pgTable(
     revokedAt: timestamp("revoked_at", { withTimezone: true }),
   },
   (t) => [
-    uniqueIndex("venue_access_one_open_per_venue").on(t.venueId).where(sql`${t.status} <> 'revoked'`),
+    // 011 v4: mehrere persönliche Zugänge je Halle; je Halle und Konto höchstens eine offene Zeile, je Halle und E-Mail höchstens eine offene Einladung
+    uniqueIndex("venue_access_one_open_per_venue_user").on(t.venueId, t.userId).where(sql`${t.status} <> 'revoked' and ${t.userId} is not null`),
+    uniqueIndex("venue_access_one_invite_per_venue_email").on(t.venueId, sql`lower(${t.invitedEmail})`).where(sql`${t.status} = 'invited'`),
     index("venue_access_user_idx").on(t.userId),
     index("venue_access_email_idx").on(sql`lower(${t.invitedEmail})`).where(sql`${t.status} = 'invited'`),
     check("venue_access_invited_chk", sql`${t.status} <> 'invited' or (${t.userId} is null and ${t.invitedEmail} is not null)`),
@@ -440,4 +442,36 @@ export const bookingEvidenceReasonText = pgTable(
     salt: text("salt").notNull(),
   },
   (t) => [check("booking_evidence_reason_text_len", sql`char_length(${t.reason}) between 3 and 200`), check("booking_evidence_reason_text_salt", sql`char_length(${t.salt}) > 0`)],
+);
+
+/**
+ * Hallen-Kalender (Vertrag 011 AC-12). Öffnungszeiten je Wochentag (1 = Montag bis 7 = Sonntag) in Berliner Ortszeit, Minuten ab Mitternacht.
+ * Hat eine Halle KEINE Zeile, sind ihre Zeiten unbekannt ("Zeiten auf Anfrage"); hat sie Zeilen, ist ein Wochentag ohne Zeile geschlossen.
+ */
+export const venueOpeningHours = pgTable(
+  "venue_opening_hours",
+  {
+    venueId: uuid("venue_id").notNull().references(() => venues.id, { onDelete: "cascade" }),
+    weekday: smallint("weekday").notNull(),
+    opensMin: smallint("opens_min").notNull(),
+    closesMin: smallint("closes_min").notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.venueId, t.weekday] }),
+    check("venue_opening_hours_weekday_chk", sql`${t.weekday} between 1 and 7`),
+    check("venue_opening_hours_range_chk", sql`${t.opensMin} >= 0 and ${t.closesMin} <= 1440 and ${t.opensMin} < ${t.closesMin}`),
+  ],
+);
+
+/** Sperrzeit der ganzen Halle. Ohne Personenbezug (wer sie eingetragen hat, steht im Audit-Log); keine Namen in der Notiz. */
+export const venueClosures = pgTable(
+  "venue_closures",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    venueId: uuid("venue_id").notNull().references(() => venues.id, { onDelete: "cascade" }),
+    startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
+    endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("venue_closures_venue_idx").on(t.venueId, t.endsAt), check("venue_closures_range_chk", sql`${t.endsAt} > ${t.startsAt}`)],
 );

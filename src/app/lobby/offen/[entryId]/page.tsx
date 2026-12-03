@@ -8,17 +8,20 @@ import { zahlungenAus } from "@/server/zahlungen-aus";
 import { formatDateTime } from "@/lib/time";
 import { InviteBox } from "@/app/teams/[slug]/InviteBox";
 import { leaveQueueAction, openLobbyJoinAction } from "@/server/matchmaking-actions";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { getOpenLobby } from "@/server/matchmaking";
 import { PersonName } from "@/components/PersonName";
 import { initialsOf } from "@/lib/guest-roster";
 import { personRef } from "@/lib/lobby-namen";
 import { getCurrentUser } from "@/server/session";
 import { getViewerSicht } from "@/server/viewer-sicht";
+import { lookAn } from "@/server/look-schalter";
 
-export const metadata: Metadata = { title: "Offene Lobby", robots: { index: false } };
+export const metadata: Metadata = { title: "Offenes Spiel", robots: { index: false } };
 
 /** Übersicht der eigenen offenen Lobby: Das Team mit allen Plätzen, wer schon beigetreten ist, Einladungslink und Warten auf einen Gegner. */
 export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/[entryId]">) {
+  const assistentAn = await sucheAssistentAn(); // Schalter AN: nach dem Schließen zur Übersicht (/app) statt nach /matchmaking (das in den Assistenten führen würde); AUS unverändert
   const aus = await zahlungenAus();
   const { entryId } = await params;
   const user = await getCurrentUser();
@@ -31,12 +34,12 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
   const joined = lobby.members.filter((m) => m.joined);
   const empty = Math.max(lobby.slots - lobby.joinedCount, 0);
   const isMember = lobby.viewer.isMember;
-
+  const imLook = await lookAn(); // Neuer Look (Paket L8, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-4">
+    <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
       <header className="space-y-1">
         <p className="text-sm text-muted" data-testid="game-number">Spiel #{lobby.number} · Lobby</p>
-        <h1 className="text-2xl font-bold sm:text-3xl" data-testid="open-lobby-title">{isMember ? lobby.team.name : `Offene Lobby von ${lobby.team.name}`}</h1>
+        <h1 className="text-2xl font-bold sm:text-3xl" data-testid="open-lobby-title">{isMember ? lobby.team.name : `Offenes Spiel von ${lobby.team.name}`}</h1>
         <p className={`text-sm font-semibold ${open ? "text-ink" : "text-muted"}`} data-testid="open-lobby-status">
           {open ? (isMember ? "Eure Lobby ist offen und wartet auf einen Gegner" : "Diese Lobby ist offen und wartet auf einen Gegner") : "Diese Lobby ist nicht mehr offen"}
         </p>
@@ -108,9 +111,9 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
       </section>
 
       <div className="flex flex-wrap gap-2">
-        <Link href="/suche" className="btn btn-ghost">Alle offenen Lobbys</Link>
+        <Link href="/suche" className="btn btn-ghost">Alle offenen Spiele</Link>
         {open && lobby.viewer.isAdmin && (
-          <ActionButton action={leaveQueueAction.bind(null, lobby.team.id)} label="Lobby schließen" confirm="Lobby wirklich schließen?" thenGo="/matchmaking" />
+          <ActionButton action={leaveQueueAction.bind(null, lobby.team.id)} label="Lobby schließen" confirm="Lobby wirklich schließen?" thenGo={assistentAn ? "/app?lobby=geschlossen" : "/matchmaking"} />
         )}
       </div>
     </div>

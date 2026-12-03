@@ -92,7 +92,7 @@ describe("Bereit entfällt, Bracket erst bei geschlossener Anmeldung und allen T
     expect((await row(t.id)).status).toBe("registration");
     expect(await matchesOf(t.id)).toHaveLength(0);
   });
-  it("Veranstalter schließt die Anmeldung mit den bereiten Teams (6 angemeldet, 5 bereit): das Team ohne vollzählig Kader wird entfernt und benachrichtigt, Bracket mit 5 Teams (Freilose)", async () => {
+  it("Veranstalter schließt die Anmeldung mit den kompletten Teams (6 angemeldet, 5 bereit): das Team ohne vollzählig Kader wird entfernt und benachrichtigt, Bracket mit 5 Teams (Freilose)", async () => {
     const { org, t, caps } = await setup({ n: 6, ready: 5, max: 8, deadlineInDays: -1, startInDays: 3 });
     await closeWithJoinedTeams(org.id, t.id);
     const after = await row(t.id);
@@ -106,7 +106,7 @@ describe("Bereit entfällt, Bracket erst bei geschlossener Anmeldung und allen T
     const note = (await db.select().from(notifications).where(eq(notifications.userId, removed.id))).find((n) => n.body.includes(after.name));
     expect(note?.body).toMatch(/nicht dabei|nicht vollzählig/);
   });
-  it("Veranstalter schließt VOR dem Anmeldeschluss (Gratis: jederzeit), mit weniger als 4 bereiten Teams: Fehler, nichts geändert", async () => {
+  it("Veranstalter schließt VOR dem Anmeldeschluss (Gratis: jederzeit), mit weniger als 4 kompletten Teams: Fehler, nichts geändert", async () => {
     const { org, t } = await setup({ n: 5, ready: 3, max: 8 });
     await expect(closeWithJoinedTeams(org.id, t.id)).rejects.toThrow(/weniger als 4/);
     expect(await teamsOf(t.id)).toHaveLength(5);
@@ -125,21 +125,21 @@ describe("Bereit entfällt, Bracket erst bei geschlossener Anmeldung und allen T
 
 describe("Erinnerungen an den Veranstalter (ohne Namen Dritter)", () => {
   const bodies = async (userId: string) => (await db.select().from(notifications).where(eq(notifications.userId, userId))).map((n) => n.body);
-  it("am Anmeldeschluss: 'X Teams angemeldet, Y bereit', genau einmal; die Meldung für volle Turniere/Preis-Turniere bleibt wie sie war", async () => {
+  it("am Anmeldeschluss: 'X Teams angemeldet, Y komplett', genau einmal; die Meldung für volle Turniere/Preis-Turniere bleibt wie sie war", async () => {
     const { org, t } = await setup({ n: 6, ready: 4, max: 8, deadlineInDays: -0.1, startInDays: 4 });
     expect(await notifyRegistrationDeadlines(new Date())).toBeGreaterThanOrEqual(1);
     expect(await notifyRegistrationDeadlines(new Date())).toBe(0); // einmal
     const list = (await bodies(org.id)).filter((b) => b.includes(t.name));
     expect(list).toHaveLength(1);
-    expect(list[0]).toContain("6 Teams angemeldet, 4 bereit");
-    expect(list[0]).toMatch(/mit den bereiten Teams starten oder .* absagen/);
+    expect(list[0]).toContain("6 Teams angemeldet, 4 komplett");
+    expect(list[0]).toMatch(/mit den kompletten Teams starten oder .* absagen/);
   });
   it("24 Stunden vor dem Start ohne Bracket: einmal, ohne Namen von Teams oder Spielern", async () => {
     const { org, t, caps } = await setup({ n: 5, ready: 3, max: 8, startInDays: 0.9, deadlineInDays: -2 });
     expect(await notifyFreeTournamentReminders(new Date())).toBeGreaterThanOrEqual(1);
     expect(await notifyFreeTournamentReminders(new Date())).toBe(0);
     const list = (await bodies(org.id)).filter((b) => b.includes(t.name));
-    expect(list.some((b) => /5 Teams angemeldet, 3 bereit/.test(b) && /24 Stunden/.test(b))).toBe(true);
+    expect(list.some((b) => /5 Teams angemeldet, 3 komplett/.test(b) && /24 Stunden/.test(b))).toBe(true);
     for (const b of list) for (const c of caps) expect(b).not.toContain(c.teamId);
     const teamNames = await db.select({ id: tournamentTeams.teamId }).from(tournamentTeams).where(eq(tournamentTeams.tournamentId, t.id));
     expect(teamNames.length).toBe(5);

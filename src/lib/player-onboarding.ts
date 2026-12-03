@@ -1,13 +1,23 @@
 // Spieler-Onboarding "Willkommen" (Vertrag 013 Version 3, Abschnitt 4 Punkt 2, AC-26): die EINE Quelle der Schritte, Feldnamen und Prüfungen. Reine Funktionen ohne React und ohne Datenbank:
 // die Oberfläche (Assistent, PR 2) und die Server-Aktion `completeOnboardingAction` benutzen dieselben Funktionen, der Server prüft also nie nur, was der Client schon geprüft hat, und die
 // Fehlertexte sind gleich. Texte und Listen kommen aus `onboardingSchema` (src/lib/validation.ts), dort bleibt die Quelle der Feldregeln. Alle Werte kommen als Text (Formular).
+import { istVolljaehrig } from "./age";
 import { safeInternalPath } from "./safe-path";
 import { CITIES, POSITIONS, onboardingSchema } from "./validation";
 import type { Fehler, SchrittInfo, Werte } from "./assistent";
 
-export const PLAYER_ONBOARDING_ID = "spieler-onboarding";
+// Version im Schlüssel: Entwürfe aus dem früheren Ablauf (fünf Schritte, Schrittkennung "position"/"zusammenfassung") werden nicht mehr geladen, sondern verworfen.
+export const PLAYER_ONBOARDING_ID = "spieler-onboarding-v2";
 
-export type PlayerStepId = "spieler" | "position" | "alter" | "zusammenfassung" | "abschluss";
+// Paket 4c (Willkommen entlasten): vier Schritte. Du (Name, Stadt) -> Alter (vor der Auswahl: unter 18 entfällt die Profilfrage) -> Dein Start (Position, Profil für Gäste ab 18, Einstieg ohne Einladungslink)
+// -> Los geht's (Kurzzeile und Zustimmung). Die Zusammenfassung entfällt.
+export type PlayerStepId = "spieler" | "alter" | "start" | "abschluss";
+
+/** Einstieg neuer Nutzer ohne Einladungslink (Oberfläche, wird NICHT am Nutzer gespeichert: steuert nur den Folgeweg nach dem Willkommen). */
+export const ROLLEN = ["eingeladen", "captain", "umschauen"] as const;
+export type Rolle = (typeof ROLLEN)[number];
+export const ROLLE_FEHLER = "Bitte wähle, wie du starten möchtest.";
+export const EINLADUNGSLINK_FEHLER = "Bitte füge deinen Einladungslink ein und prüfe ihn, oder wähle eine andere Möglichkeit.";
 
 /**
  * Schritte und ihre Felder. `nichtSpeichern`: das Geburtsdatum (personenbezogen, wird nie gespeichert), die Zustimmung (wird jedes Mal neu gegeben) und das Rücksprungziel `next`
@@ -16,14 +26,20 @@ export type PlayerStepId = "spieler" | "position" | "alter" | "zusammenfassung" 
  */
 export const PLAYER_ONBOARDING_STEPS: readonly (SchrittInfo & { id: PlayerStepId })[] = [
   { id: "spieler", felder: ["name", "city"] },
-  { id: "position", felder: ["position"] },
   { id: "alter", felder: ["birthDate"], nichtSpeichern: ["birthDate"] },
-  { id: "zusammenfassung", felder: [] },
-  { id: "abschluss", felder: ["terms", "next"], nichtSpeichern: ["terms", "next"] },
+  { id: "start", felder: ["position", "gastProfil"] }, // Rolle und Einladungslink sind reine Oberfläche (kein Feld am Server)
+  { id: "abschluss", felder: ["terms", "next"], nichtSpeichern: ["terms", "next", "nextBasis", "einladungToken"] },
 ];
 
 export const MIN_BIRTH_YEAR = 1900;
 export const BIRTH_DATE_MISSING = "Bitte gib dein Geburtsdatum an.";
+/**
+ * Feldname der Wahl "Profil für Gäste (ohne Anmeldung) sichtbar" (Entscheid t2q, Variante B). Die Wahl gehört in den Schritt, den die Oberfläche dafür vorsieht (Paket 4c: Schritt "Dein Start"): dessen `felder` nennen
+ * GAST_PROFIL_FELD und dessen `pruefe` ruft `validateGastProfil`. Die Regeln stehen hier und am Server (parsePlayerOnboarding, EINE Quelle): ab 18 Pflichtwahl "ja" oder "nein", nichts vorausgewählt; unter 18 gibt es
+ * keine Wahl und ein gesendeter Wert wird ignoriert (Gäste-Sichtbarkeit fest aus). Das Alter wird nie gespeichert.
+ */
+export const GAST_PROFIL_FELD = "gastProfil";
+export const GAST_PROFIL_FEHLER = "Bitte wähle, ob dein Profil auch für Gäste (ohne Anmeldung) sichtbar sein soll.";
 export const BIRTH_DATE_INVALID = "Bitte gib ein gültiges Geburtsdatum an (nicht in der Zukunft).";
 
 /**
@@ -46,6 +62,12 @@ export function birthDateError(value: string, today: Date = new Date()): string 
 
 const text = (w: Werte, k: string) => (w[k] ?? "").trim();
 
+/** Prüfung nur der Gäste-Wahl für den Schritt, der sie anbietet (`pruefe`): leer = in Ordnung; ab 18 Pflicht, darunter nie ein Fehler. */
+export function validateGastProfil(w: Werte, today: Date = new Date()): Fehler {
+  const e = allErrors(w, today);
+  return e.gastProfil ? { gastProfil: e.gastProfil } : {};
+}
+
 /** Alle Fehler je Feldname (Schema des Bestands plus Prüfung des Geburtsdatums). */
 function allErrors(w: Werte, today: Date): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -58,6 +80,8 @@ function allErrors(w: Werte, today: Date): Record<string, string> {
   }
   const birth = birthDateError(w.birthDate ?? "", today);
   if (birth) errors.birthDate = birth; // die strengere Prüfung gilt (Schema erkennt nur "nicht parsbar")
+  // Wahl "Profil für Gäste sichtbar": Pflicht NUR ab 18 und nie vorausgewählt; darunter wird ein gesendeter Wert ignoriert (keine Wahl)
+  if (!birth && istVolljaehrig(w.birthDate, today) && !["ja", "nein"].includes(text(w, "gastProfil"))) errors.gastProfil = GAST_PROFIL_FEHLER;
   return errors;
 }
 
@@ -81,6 +105,8 @@ export type PlayerOnboardingInput = {
   birthDate: string;
   /** Interner Rücksprungpfad (`safeInternalPath`), sonst "/app". */
   next: string;
+  /** Profil für Gäste sichtbar: nur wahr, wenn die Person mindestens 18 ist UND ausdrücklich "ja" gewählt hat; unter 18 immer falsch (die Wahl wird ignoriert). Das Alter selbst wird nie gespeichert. */
+  gastSichtbar: boolean;
 };
 
 /** Prüft alles und liefert das Eingabeobjekt. Der Server ruft NUR diese Funktion auf (keine eigene Feldprüfung in der Aktion). */
@@ -95,6 +121,7 @@ export function parsePlayerOnboarding(w: Werte, today: Date = new Date()): { ok:
       position: text(w, "position") as PlayerOnboardingInput["position"],
       birthDate: text(w, "birthDate"),
       next: safeInternalPath(w.next),
+      gastSichtbar: istVolljaehrig(w.birthDate, today) && text(w, "gastProfil") === "ja",
     },
   };
 }
@@ -108,5 +135,10 @@ export function playerWerteAusFormData(fd: FormData): Werte {
       out[k] = typeof v === "string" ? v : "";
     }
   }
+  const gast = fd.get(GAST_PROFIL_FELD); // die Wahl kommt aus dem Schritt der Oberfläche (Paket 4c), ist hier aber immer Teil der Werte
+  out[GAST_PROFIL_FELD] = typeof gast === "string" ? gast : "";
   return out;
 }
+
+/** Backlog 366: Kommt jemand vom Weg „Turnier anlegen“ ins Willkommen? Dann sagt der erste Schritt, dass es danach dorthin zurückgeht. */
+export const zielTurnierAnlegen = (ziel: string | undefined): boolean => /^\/app\/turniere\/neu(?:[/?#]|$)/.test(ziel ?? "");

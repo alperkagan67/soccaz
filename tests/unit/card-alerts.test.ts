@@ -17,6 +17,12 @@ describe("cardAlertsFrom", () => {
     expect(out.every((a) => a.severity === "high")).toBe(true);
     expect(JSON.stringify(out)).not.toMatch(/"x"|"m"/);
   });
+  it("Backlog 250 (3): ein ignorierter Erfolg ist ein eigener Alarm, nur mit Zaehler", () => {
+    const out = cardAlertsFrom({ ...empty, refundIgnoredSuccess: [{ refundId: "re_geheim", reason: "other_refund", at: new Date() }] } as never);
+    expect(out.map((a) => a.code)).toEqual(["card:refund-ignored-success"]);
+    expect(out[0].title).toContain("(1)");
+    expect(JSON.stringify(out)).not.toContain("re_geheim");
+  });
   it("nur die vorhandene Art erscheint", () => {
     const out = cardAlertsFrom({ ...empty, duplicateSuccesses: [{ matchId: "m", at: new Date() }] } as never);
     expect(out.map((a) => a.code)).toEqual(["card:duplicate-success"]);
