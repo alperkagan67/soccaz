@@ -33,7 +33,7 @@ for (const f of L11_FENSTER) {
     const fehler = sammleFehler(page); // vor dem ersten Aufruf
     await newUserLook(page, key);
     const boss = await userIdByEmail(`${key}-${run}@test.local`);
-    const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, true) returning id", [`L11 Halle ${f.name} ${run}`]);
+    const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, true) returning id", [`E2E L11 Halle ${f.name} ${run}`]);
     hallen.push(v.id);
     await query("insert into venue_access (venue_id, user_id, status, assigned_at) values ($1, $2, 'active', now())", [v.id, boss]);
     const [org] = await query<{ id: string }>("insert into users (email, name, city, onboarded_at) values ($1, 'Veranstalter L11', 'Essen', now()) returning id", [`org-${key}-${run}@test.local`]);
@@ -50,7 +50,7 @@ for (const f of L11_FENSTER) {
     await pruefeSeite(page, `Halle ${f.name}`);
     const f3 = aktionsZaehler("F3", 4);
     await f3.tu("Zusagen", () => clickReady(karte.getByRole("button", { name: "Zusagen" })));
-    await f3.tu("Zusage bestätigen", () => page.getByRole("dialog").getByRole("button", { name: "Zusagen" }).click());
+    await f3.tu("Zusage bestätigen", () => clickReady(page.getByRole("dialog").getByRole("button", { name: "Zusagen" })));
     await expect(karte).toHaveCount(0, { timeout: 30_000 });
     f3.pruefe();
 

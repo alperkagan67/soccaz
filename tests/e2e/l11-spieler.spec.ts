@@ -56,7 +56,7 @@ for (const f of L11_FENSTER) {
     await pruefeSeite(page, `Einstellungen ${f.name}`, { ohneHauptaktion: "Auswahlliste" });
     await e2.tu("Benachrichtigungen", () => clickReady(page.getByRole("main").getByRole("link", { name: /^Benachrichtigungen/ })));
     await expect(page).toHaveURL(/\/benachrichtigungen$/);
-    await pruefeSeite(page, `Benachrichtigungen ${f.name}`, { gefuellt: true }); // Backlog 479
+    await pruefeSeite(page, `Benachrichtigungen ${f.name}`, { fehlendeHauptaktion: "Backlog 479" });
     const speichern = page.getByRole("button", { name: "Benachrichtigungen speichern", exact: true });
     await waitHydrated(speichern);
     await e2.tu("Häkchen weg", () => page.getByLabel("Neues Mitglied in deinem Team").uncheck());
@@ -101,7 +101,7 @@ for (const f of L11_FENSTER) {
   for (const [nummer, was, pfad, nurAuf, pruefung] of [
     [477, "Kopf-Links mindestens 44 px", "/app", "desktop", (m: Messung) => expect(m.zuKlein.filter((x) => KOPF_LINKS.test(x))).toEqual([])],
     [478, "Farbfelder im Profil mindestens 44 px", "/app/einstellungen/profil", "beide", (m: Messung) => expect(m.zuKlein.filter((x) => FARBFELDER.test(x))).toEqual([])],
-    [479, "Benachrichtigungen mit gefüllter Hauptaktion", "/app/einstellungen/benachrichtigungen", "beide", (m: Messung) => expect(m.gefuellt.filter((x) => x !== "Spiel suchen")).toHaveLength(1)],
+    [479, "Benachrichtigungen mit gefüllter Hauptaktion", "/app/einstellungen/benachrichtigungen", "beide", (m: Messung) => expect(m.haupt).toHaveLength(1)],
   ] as const) {
     test(`Backlog ${nummer} ${was} (${f.name})`, async ({ browser }) => {
       const page = await neueSeite(browser, f);

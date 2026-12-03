@@ -59,7 +59,10 @@ export async function messeSeite(page: Page) {
       return s.backgroundColor === akzent || (s.backgroundImage.includes("linear-gradient") && s.backgroundImage.includes(akzent));
     };
     const bedienbar = [...document.querySelectorAll("a[href], button, input:not([type='hidden']), select, textarea, summary, [role='button']")];
-    const gefuellt = bedienbar.filter((e) => sichtbar(e) && e.getBoundingClientRect().height >= 36 && istGefuellt(e)).map(text);
+    const flaechen = bedienbar.filter((e) => sichtbar(e) && e.getBoundingClientRect().height >= 36 && istGefuellt(e));
+    const gefuellt = flaechen.map(text);
+    // Backlog 474: am Handy ist der Mittelknopf der unteren Leiste immer gefüllt. Ausgenommen wird nur dieses eine Element, nicht jeder gleichnamige Knopf.
+    const haupt = flaechen.filter((e) => !(window.innerWidth < 640 && e.matches("nav.bottom-0 > ul > li > a.bg-accent"))).map(text);
     // Tippflächen: alle Bedienelemente der Seite samt Kopf und unterer Leiste. Ausgenommen: Links im Fließtext (WCAG 2.5.8, "inline");
     // bei Häkchen und Auswahlknöpfen zählt die umschließende Beschriftung.
     const imFliesstext = (e: Element) =>
@@ -78,6 +81,7 @@ export async function messeSeite(page: Page) {
     const [r, g, b] = (grund.match(/\d+/g) ?? ["255", "255", "255"]).map(Number);
     return {
       gefuellt,
+      haupt,
       zuKlein,
       kleintexte,
       seitlich: document.documentElement.scrollWidth > document.documentElement.clientWidth,
@@ -91,11 +95,18 @@ export async function messeSeite(page: Page) {
  * Bekannte Funde und begründete Ausnahmen je Seite. Jeder Fund braucht ein eigenes test.fail mit Backlog-Nummer; `ohneHauptaktion` ist für Seiten,
  * die absichtlich keine Hauptaktion haben (Begründung als Text).
  */
-export type BekannteFunde = { dunkel?: boolean; gefuellt?: boolean; ohneHauptaktion?: string; kleintexte?: string[] | "alle"; zuKlein?: RegExp[] };
+export type BekannteFunde = {
+  dunkel?: boolean;
+  ohneHauptaktion?: string;
+  /** Bekannter Fund (Backlog-Nummer): die Hauptaktion fehlt. Geprüft wird weiter, dass es höchstens eine ist. */
+  fehlendeHauptaktion?: string;
+  /** Bekannter Fund: diese Flächen sind zu Unrecht gefüllt. Für alle übrigen gilt „genau eine“. */
+  zusatzGefuellt?: RegExp;
+  kleintexte?: string[] | "alle";
+  zuKlein?: RegExp[];
+};
 
 // Bekannte Funde, die viele Seiten betreffen (je ein test.fail in l11-spieler.spec.ts bzw. l11-veranstalter.spec.ts).
-/** Backlog 474: am Handy ist der Mittelknopf der unteren Leiste neben der Hauptaktion gefüllt. */
-export const MITTELKNOPF = "Spiel suchen";
 /** Backlog 477: die Links im Kopf sind am Desktop 20 px hoch. */
 export const KOPF_LINKS = /^(Offene Spiele|Livescore|Rangliste): \d+x20$/;
 /** Backlog 478: die Farbfelder im Profil sind 28 px breit. */
@@ -111,9 +122,10 @@ export async function pruefeSeite(page: Page, name: string, bekannt: BekannteFun
   if (!bekannt.dunkel) await expect.soft.poll(async () => (await messeSeite(page)).dunkel, { message: `${name}: dunkler Grund`, timeout: 15_000 }).toBe(true);
   const m = await messeSeite(page);
   expect.soft(m.seitlich, `${name}: kein seitliches Scrollen`).toBe(false);
-  const haupt = m.gefuellt.filter((x) => x !== MITTELKNOPF);
+  const haupt = m.haupt.filter((x) => !bekannt.zusatzGefuellt?.test(x));
   if (bekannt.ohneHauptaktion) expect.soft(haupt, `${name}: keine gefüllte Fläche (${bekannt.ohneHauptaktion})`).toEqual([]);
-  else if (!bekannt.gefuellt) expect.soft(haupt, `${name}: genau eine gefüllte Hauptaktion neben dem Mittelknopf`).toHaveLength(1);
+  else if (bekannt.fehlendeHauptaktion) expect.soft(haupt.length, `${name}: höchstens eine gefüllte Hauptaktion (${bekannt.fehlendeHauptaktion}): ${haupt.join(", ")}`).toBeLessThanOrEqual(1);
+  else expect.soft(haupt, `${name}: genau eine gefüllte Hauptaktion neben dem Mittelknopf`).toHaveLength(1);
   const klein = m.zuKlein.filter((x) => ![KOPF_LINKS, ...(bekannt.zuKlein ?? [])].some((r) => r.test(x)));
   expect.soft(klein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
   const ausgenommen = bekannt.kleintexte;
