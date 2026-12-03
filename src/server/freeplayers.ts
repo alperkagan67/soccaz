@@ -1,7 +1,7 @@
-import { and, asc, count, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { teamMembers, teams, users } from "@/db/schema";
+import { auditLog, teamMembers, teams, users } from "@/db/schema";
 import { freePlayerPosts } from "@/db/schema-content";
 import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
@@ -55,6 +55,16 @@ export async function requestPlayer(adminId: string, postId: string, teamId: str
     .innerJoin(teams, eq(teams.id, teamMembers.teamId))
     .where(and(eq(teamMembers.userId, adminId), eq(teamMembers.teamId, teamId), eq(teamMembers.role, "admin"), isNull(teams.archivedAt)));
   if (!row) throw new DomainError("Nur Captains können Spieler anfragen.");
-  await notifyUsers([post.userId], { type: "player.request", title: "Ein Team sucht dich", body: `${row.name} würde dich am ${post.day} gern mitspielen lassen. Schau dir das Team an.`, url: `/teams/${row.slug}` });
-  await audit(adminId, "free_player.request", "free_player_post", postId, { after: { teamId } });
+  // Backlog 449: je Team und Eintrag nur EINE Anfrage (sonst ließe sich ein Spieler mit Mitteilungen überhäufen). Gezählt wird das Protokoll der Anfragen; Sperre je Eintrag und Team gegen gleichzeitige Klicks.
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`free-player-request:${postId}:${teamId}`}))`);
+    const [schon] = await tx
+      .select({ id: auditLog.id })
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "free_player.request"), eq(auditLog.entityId, postId), sql`${auditLog.after}->>'teamId' = ${teamId}`))
+      .limit(1);
+    if (schon) throw new DomainError("Euer Team hat diesen Spieler schon angefragt.");
+    await notifyUsers([post.userId], { type: "player.request", title: "Ein Team sucht dich", body: `${row.name} würde dich am ${post.day} gern mitspielen lassen. Schau dir das Team an.`, url: `/teams/${row.slug}` });
+    await audit(adminId, "free_player.request", "free_player_post", postId, { after: { teamId } }, tx);
+  });
 }
