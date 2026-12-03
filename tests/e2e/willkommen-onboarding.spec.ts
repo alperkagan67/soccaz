@@ -191,7 +191,7 @@ test("Profil für Gäste: ab 18 Pflichtwahl (nichts vorausgewählt, „Ja“ wir
   await bisDeinSpiel(page);
   await expect(form(page).getByRole("radio", { name: /^Ja/ })).not.toBeChecked();
   await expect(form(page).getByRole("radio", { name: /^Nein/ })).not.toBeChecked();
-  await expect(form(page).getByText("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore), Spielstärke, Abzeichen und Teams")).toBeVisible();
+  await expect(form(page).getByText("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore), Spielstärke (Elo), Abzeichen und Teams")).toBeVisible();
   await form(page).getByLabel(/^Position/).selectOption("Mittelfeld");
   await form(page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
   await clickReady(weiter(page));
