@@ -5,10 +5,9 @@ import { sucheAssistentAn } from "@/server/suche-assistent";
 import { getCurrentUser } from "@/server/session";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { gesperrtFuerNutzer, pfadGesperrt } from "@/lib/turnier-only";
-import { LanguageSwitch } from "./LanguageSwitch";
 
 export async function Footer() {
-  const { locale, t } = await getT();
+  const { t } = await getT();
   const user = await getCurrentUser();
   const nurTurnier = gesperrtFuerNutzer(user); // TURNIER_ONLY: Links in gesperrte Bereiche entfallen
   const show = (href: string) => !nurTurnier || !pfadGesperrt(href);
@@ -34,7 +33,6 @@ export async function Footer() {
         {show("/mitspieler") && <Link href="/mitspieler" className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">{t("footer.freePlayers")}</Link>}
         {show(hallenHref) && <Link href={hallenHref} className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">Für Hallenbetreiber</Link>}
       </nav>
-      <LanguageSwitch current={locale} label={t("footer.language")} />
     </footer>
   );
 }

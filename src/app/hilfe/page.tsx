@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { db } from "@/db";
 import { formatEuro, shareFor } from "@/lib/money";
 import { hilfeTexte } from "@/lib/hilfe-texte";
-import { getLocale } from "@/server/locale";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { getLocale, getT } from "@/server/locale";
 import { priceFor } from "@/server/pricing";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { Auszeichnung } from "./Auszeichnung";
@@ -17,7 +18,8 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function HelpPage() {
   await connection();
-  const h = hilfeTexte(await getLocale());
+  const { locale, t } = await getT();
+  const h = hilfeTexte(locale);
   const aus = await zahlungenAus(); // Modus Zahlungen AUS (Go-live): kein Abschnitt zu Preis und Zahlung, nur der Hinweissatz
   const [p60, p90] = await Promise.all([priceFor(db, null, 60), priceFor(db, null, 90)]);
   const e = (c: number | undefined) => (c === undefined ? "–" : formatEuro(c));
@@ -30,6 +32,8 @@ export default async function HelpPage() {
         <p className="text-muted">
           <Auszeichnung text={h.einleitung} />
         </p>
+        {/* Der Sprachumschalter steht NUR hier: die Hilfe ist die Seite, die in beiden Sprachen vollständig ist (Entscheid t2q). Der Sprach-Cookie gilt weiter überall. */}
+        <LanguageSwitch current={locale} label={t("footer.language")} />
       </header>
 
       {h.gruppen
