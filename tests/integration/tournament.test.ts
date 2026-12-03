@@ -20,6 +20,7 @@ import {
 } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
 import { fuelleTeam } from "./helpers-team";
+import { teamMitgliederZahl } from "@/server/team-pflicht";
 
 afterAll(cleanup);
 
@@ -240,6 +241,28 @@ describe("Bracket: verborgen, bis alle bezahlt haben, dann genau einmal", () => 
 
 });
 
+
+describe("Anmeldbare Teams des Captains (T5-Nachtrag, Erstnutzer B7)", () => {
+  it("die Spielerzahl im Dropdown ist dieselbe wie die der Anmelde-Prüfung (teamMitgliederZahl); nur eigene Admin-Teams", async () => {
+    const o = await organizer();
+    const t = await newTournament(o);
+    const cap = await makeUser("rg");
+    const klein = await makeTeam(cap.id, "Klein");
+    for (const n of ["a", "b"]) {
+      const u = await makeUser(`rg${n}`);
+      await db.insert(teamMembers).values({ teamId: klein.id, userId: u.id, role: "player" });
+    }
+    const gross = await makeTeam(cap.id, "Gross");
+    await fuelleTeam(gross.id);
+    const fremd = await makeTeam((await makeUser("rf")).id, "Fremd");
+    const tok = await tokenOf(t.id);
+    const rows = (await getTournament(t.id, { id: cap.id, role: "player" }, tok))!.viewer!.registerableTeams;
+    expect(rows.map((r) => r.id).sort()).toEqual([klein.id, gross.id].sort()); // das fremde Team fehlt
+    for (const r of rows) expect(r.spieler, r.name).toBe(await teamMitgliederZahl(r.id));
+    expect(rows.find((r) => r.id === klein.id)!.spieler).toBe(3);
+    expect(rows.find((r) => r.id === fremd.id)).toBeUndefined();
+  });
+});
 
 describe("Sonderfälle: Teams ersetzen, mit weniger Teams starten, Kader wieder öffnen, absagen", () => {
   it("der Veranstalter ersetzt ein Team bis zum Anmeldeschluss; danach nicht mehr", async () => {

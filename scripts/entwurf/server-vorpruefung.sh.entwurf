@@ -1,0 +1,37 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/hetzner-vorbereitung.md.
+# Zweck: vor der ersten Einrichtung und vor einem Update ansehen, ob der Server passt. Aendert NICHTS.
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel.
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail), im Ordner des Repositorys auf dem Server:
+#   bash server-vorpruefung.sh          # Standard: nur zeigen, was geprueft wuerde
+#   DRY_RUN=0 bash server-vorpruefung.sh  # pruefen (nur lesende Befehle)
+set -euo pipefail
+set +x # nie Befehle mitschreiben (bash -x wuerde Werte zeigen)
+
+DRY_RUN="${DRY_RUN:-1}"
+
+pruefe() { # Beschreibung, Befehl: im Trockenlauf nur nennen; ein Fehlschlag wird gemeldet und gezaehlt
+  if [ "$DRY_RUN" != "0" ]; then echo "[vorpruefung] wuerde pruefen: $1 ($2)"; return 0; fi
+  echo "[vorpruefung] $1"
+  if ! bash -c "$2"; then echo "[vorpruefung] NICHT ERFUELLT: $1" >&2; fehler=$((fehler + 1)); fi
+}
+fehler=0
+
+# Datenbank- und App-Port duerfen nur auf dem Rechner selbst lauschen (Loopback zaehlt nicht als offen). Es werden keine Zeilen von ss ausgegeben.
+ports_nicht_offen() {
+  local liste
+  liste="$(ss -ltnH)" || return 1
+  printf '%s\n' "$liste" | awk '$4 ~ /:(5432|3000)$/ && $4 !~ /^(127\.|\[::1\]:)/ { offen = 1 } END { exit offen }'
+}
+export -f ports_nicht_offen
+
+pruefe 'Docker vorhanden' 'docker --version'
+pruefe 'Docker Compose vorhanden' 'docker compose version'
+pruefe 'Compose-Datei im Ordner' 'test -f docker-compose.yml'
+pruefe 'Konfigurationsdatei vorhanden (nur Existenz, Inhalt wird nicht gelesen)' 'test -f .env'
+pruefe 'freier Platz (mindestens 10 GB im Ordner)' 'test "$(df -Pk . | awk "NR==2 {print \$4}")" -ge 10485760'
+pruefe 'Arbeitsspeicher (nur Anzeige)' 'free -m'
+pruefe 'weder Postgres noch App-Port nach aussen offen (nur 22, 80, 443 vorgesehen)' 'ports_nicht_offen'
+
+[ "$fehler" -eq 0 ] || { echo "[vorpruefung] $fehler Punkt(e) nicht erfuellt" >&2; exit 1; }
+echo "[vorpruefung] fertig"

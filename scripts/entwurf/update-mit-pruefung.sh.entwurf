@@ -1,0 +1,42 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/hetzner-vorbereitung.md.
+# Zweck: Update in der Reihenfolge des Runbooks (Abschnitt 9): Sicherung, nur Vorwaerts-Pull, Neubau, Caddy und Sicherungsdienst neu, Gesundheitspruefung. Vorher design/notaus.md, Abschnitt 3.
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel.
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail), im Ordner des Repositorys auf dem Server:
+#   bash update-mit-pruefung.sh          # Standard: nur die Schritte zeigen
+#   DRY_RUN=0 APP_ADRESSE=<ADRESSE_DER_ANWENDUNG> bash update-mit-pruefung.sh
+#   STAGING=1 ...                        # nimmt sh scripts/staging-compose.sh statt docker compose
+set -euo pipefail
+set +x # nie Befehle mitschreiben (bash -x wuerde Werte zeigen)
+
+DRY_RUN="${DRY_RUN:-1}"
+APP_ADRESSE="${APP_ADRESSE:-<ADRESSE_DER_ANWENDUNG>}"
+STAGING="${STAGING:-0}"
+if [ "$STAGING" = "1" ]; then COMPOSE="sh scripts/staging-compose.sh"; else COMPOSE="docker compose"; fi
+
+tu() { # einziger Weg fuer Befehle, die etwas aendern: im Trockenlauf nur nennen
+  if [ "$DRY_RUN" != "0" ]; then echo "[update] wuerde ausfuehren: $*"; else echo "[update] $*"; "$@"; fi
+}
+
+if [ "$DRY_RUN" = "0" ]; then
+  case "$APP_ADRESSE" in "<ADRESSE_DER_ANWENDUNG>"|"") echo "[update] Abbruch: Adresse nicht gesetzt" >&2; exit 2 ;; esac
+  # Form der Adresse: nur verschluesselt, nie als Schalter fuer curl lesbar, keine Leerzeichen
+  schema="https"
+  case "$APP_ADRESSE" in
+    -*|*[[:space:]]*) echo "[update] Abbruch: Adresse hat eine unzulaessige Form" >&2; exit 2 ;;
+    "${schema}://"?*) ;;
+    *) echo "[update] Abbruch: Adresse muss mit ${schema} beginnen" >&2; exit 2 ;;
+  esac
+  [ "$(git branch --show-current)" = "main" ] || { echo "[update] Abbruch: nicht auf main" >&2; exit 2; }
+  stand="$(git status --porcelain --untracked-files=no)"
+  [ -z "$stand" ] || { echo "[update] Abbruch: es gibt lokale Aenderungen an versionierten Dateien" >&2; exit 2; }
+  echo "[update] vorher: $(git rev-parse --short HEAD) (fuer den Rueckweg notieren)"
+fi
+
+tu $COMPOSE exec backup sh /backup-loop.sh once
+tu git pull --ff-only
+tu $COMPOSE up -d --build
+tu $COMPOSE up -d --force-recreate caddy
+tu $COMPOSE up -d --force-recreate backup
+tu curl --fail --silent --show-error --retry 10 --retry-delay 5 --retry-all-errors "$APP_ADRESSE/api/health"
+echo "[update] fertig; jetzt der Smoke-Test aus dem Runbook, Schritt 5. Rueckweg: Runbook Schritt 8 und design/notaus.md"

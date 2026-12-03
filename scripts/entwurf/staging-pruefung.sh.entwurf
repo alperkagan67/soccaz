@@ -1,0 +1,48 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/hetzner-vorbereitung.md.
+# Zweck: nach dem Start einer Testumgebung von aussen pruefen, ob sie geschuetzt ist (Checkliste S6, S7, S10). Braucht und kennt KEINE Zugangsdaten.
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel. Nur gegen die eigene Testumgebung, nie gegen die Produktion (dort gibt es keinen Zugangsschutz).
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail):
+#   bash staging-pruefung.sh                                             # Standard: nur zeigen, was geprueft wuerde
+#   DRY_RUN=0 TEST_ADRESSE=<ADRESSE_DER_TESTUMGEBUNG> bash staging-pruefung.sh
+set -euo pipefail
+set +x # nie Befehle mitschreiben
+
+DRY_RUN="${DRY_RUN:-1}"
+TEST_ADRESSE="${TEST_ADRESSE:-<ADRESSE_DER_TESTUMGEBUNG>}"
+
+if [ "$DRY_RUN" = "0" ]; then
+  schema="https"
+  case "$TEST_ADRESSE" in
+    "<ADRESSE_DER_TESTUMGEBUNG>"|"") echo "[staging] Abbruch: Adresse nicht gesetzt" >&2; exit 2 ;;
+    -*|*[[:space:]]*|*@*) echo "[staging] Abbruch: Adresse hat eine unzulaessige Form (auch keine Zugangsdaten in der Adresse)" >&2; exit 2 ;;
+    "${schema}://"?*) ;;
+    *) echo "[staging] Abbruch: Adresse muss mit ${schema} beginnen" >&2; exit 2 ;;
+  esac
+fi
+
+fehler=0
+# erwarte <Beschreibung> <Statuscode> <Pfad> [weitere curl-Angaben]: gibt nur den Statuscode aus, nie Antwortinhalte
+erwarte() {
+  local text="$1" soll="$2" pfad="$3"; shift 3
+  if [ "$DRY_RUN" != "0" ]; then echo "[staging] wuerde pruefen: $text (erwartet $soll, $pfad)"; return 0; fi
+  local ist
+  ist="$(curl --silent --max-time 20 --output /dev/null --write-out "%{http_code}" "$@" "${TEST_ADRESSE%/}$pfad")" || ist="keine Antwort"
+  if [ "$ist" = "$soll" ]; then echo "[staging] ok: $text ($ist)"; else echo "[staging] FALSCH: $text (erwartet $soll, bekommen $ist)" >&2; fehler=$((fehler + 1)); fi
+}
+
+erwarte "Startseite ohne Zugang gesperrt" 401 "/"
+erwarte "Anmeldeseite ohne Zugang gesperrt" 401 "/anmelden"
+erwarte "Zustandsabfrage ohne Zugang erreichbar" 200 "/api/health"
+erwarte "Stripe-Webhook ohne Zugang erreichbar, ohne gueltige Signatur abgewiesen" 400 "/api/stripe/webhook" --request POST --header "stripe-signature: t=1,v1=00" --data "{}"
+erwarte "alter Webhook-Pfad bleibt geschuetzt" 401 "/api/webhooks/stripe" --request POST
+
+if [ "$DRY_RUN" != "0" ]; then
+  echo "[staging] wuerde pruefen: Suchmaschinen ausgesperrt (Antwortkopf X-Robots-Tag mit noindex)"
+  exit 0
+fi
+kopf="$(curl --silent --max-time 20 --head "${TEST_ADRESSE%/}/api/health" | tr -d "\r" | awk 'tolower($1) == "x-robots-tag:"')" || kopf=""
+case "$kopf" in *noindex*) echo "[staging] ok: Suchmaschinen ausgesperrt" ;; *) echo "[staging] FALSCH: kein noindex im Antwortkopf" >&2; fehler=$((fehler + 1)) ;; esac
+
+[ "$fehler" -eq 0 ] || { echo "[staging] $fehler Punkt(e) falsch: Staging mit scripts/staging-compose.sh gestartet?" >&2; exit 1; }
+echo "[staging] fertig; Anmeldung mit Zugang und Google-Rueckleitung von Hand pruefen (Checkliste S7)"

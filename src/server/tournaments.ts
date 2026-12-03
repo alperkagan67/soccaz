@@ -10,7 +10,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, NEUNMETER_MAX_T
 import { planFits, secureRandom, shuffle, finalSharePerPlayer, scheduleFromRows, koWinner, knockout, shareRange, standings, drawGroups, groupName, tournamentTotalCents, type Fixture, type Played } from "@/lib/tournament";
 import { TOKEN_UNGUELTIG_TEXT, tokenGueltig } from "@/lib/turnier-token";
 import { priceFor } from "./pricing";
-import { requireTeamVollstaendig } from "./team-pflicht";
+import { requireTeamVollstaendig, teamMitgliederZahl } from "./team-pflicht";
 import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
@@ -459,12 +459,12 @@ export async function closeWithJoinedTeams(userId: string, tournamentId: string)
 /** Meldung an den Veranstalter eines Gratis-Turniers (ohne Namen Dritter): Zahlen und die zwei Wege. */
 export function freeStatusText(name: string, angemeldet: number, bereit: number, kopf: string): string {
   return bereit >= MIN_TOURNAMENT_TEAMS
-    ? `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} bereit. Du kannst mit den bereiten Teams starten oder das Turnier absagen.`
-    : `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} bereit. Ab ${MIN_TOURNAMENT_TEAMS} bereiten Teams kannst du starten, sonst kannst du das Turnier absagen.`;
+    ? `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} bereit. Du kannst mit den kompletten Teams starten oder das Turnier absagen.`
+    : `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} bereit. Ab ${MIN_TOURNAMENT_TEAMS} kompletten Teams kannst du starten, sonst kannst du das Turnier absagen.`;
 }
 
 /**
- * Gratis-Turniere (Preis 0, Entscheid t2q 2026-11-24): 24 Stunden vor dem Start erinnert dieser Job den Veranstalter, solange noch kein Bracket steht (X Teams angemeldet, Y bereit: mit den bereiten Teams
+ * Gratis-Turniere (Preis 0, Entscheid t2q 2026-11-24): 24 Stunden vor dem Start erinnert dieser Job den Veranstalter, solange noch kein Bracket steht (X Teams angemeldet, Y bereit: mit den kompletten Teams
  * starten oder absagen; ohne Namen Dritter). Je Turnier einmal (Audit-Marker unter der Turniersperre), idempotent; keine automatische Absage. Gibt die Zahl der Meldungen zurueck.
  */
 export async function notifyFreeTournamentReminders(now: Date = new Date()): Promise<number> {
@@ -1147,7 +1147,9 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
 
   const open = registrationOpen(t) && !deadlinePassed(t);
   const adminTeams = memberTeams.filter((m) => m.role === "admin").map((m) => m.teamId);
-  const adminTeamRows = adminTeams.length ? await db.select({ id: teams.id, name: teams.name }).from(teams).where(and(inArray(teams.id, adminTeams), isNull(teams.archivedAt))) : [];
+  const adminTeamBasis = adminTeams.length ? await db.select({ id: teams.id, name: teams.name, slug: teams.slug }).from(teams).where(and(inArray(teams.id, adminTeams), isNull(teams.archivedAt))) : [];
+  // Spielerzahl mit DERSELBEN Funktion und Regel wie die Prüfung bei der Anmeldung (requireTeamVollstaendig): Dropdown und Server können nicht auseinanderlaufen
+  const adminTeamRows = await Promise.all(adminTeamBasis.map(async (x) => ({ ...x, spieler: await teamMitgliederZahl(x.id) })));
   const captainOf = viewer ? entries.find((e) => e.captainId === viewer.id) : undefined;
   const showToken = isOrganizer || inTournament;
   const canJoin = open;

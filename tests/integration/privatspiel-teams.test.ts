@@ -60,7 +60,7 @@ describe("createPrivateGame mit Team", () => {
       const { team: voll } = await makeVollesTeam(cap.id, `Voll${maxPlayers}`, mindest);
       await createPrivateGame(cap.id, { ...basis, teamId: voll.id, maxPlayers }); // gerade genug
       const { team: knapp } = await makeVollesTeam(cap.id, `Knapp${maxPlayers}`, mindest - 1);
-      await expect(createPrivateGame(cap.id, { ...basis, teamId: knapp.id, maxPlayers }), `${maxPlayers} Spieler`).rejects.toThrow(new RegExp(`erst ${mindest - 1} von ${mindest} Mitgliedern`));
+      await expect(createPrivateGame(cap.id, { ...basis, teamId: knapp.id, maxPlayers }), `${maxPlayers} Spieler`).rejects.toThrow(new RegExp(`erst ${mindest - 1} von ${mindest} Spielern`));
     }
   });
 
