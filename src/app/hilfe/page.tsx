@@ -45,7 +45,7 @@ export default async function HelpPage() {
             {g.fragen.map((f) => (
               <Q key={f.id} q={f.q} bereich={f.bereich}>
                 {(f.absaetze ?? []).map((a, i) => (
-                  <p key={i} className={a.klein ? "text-xs" : undefined}>
+                  <p key={i} className={a.klein ? "text-sm" : undefined}>
                     <Auszeichnung text={typeof a.text === "string" ? a.text : aus ? a.text.aus : a.text.an} werte={werte} />
                   </p>
                 ))}
