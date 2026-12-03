@@ -3,6 +3,8 @@ import { Suspense } from "react";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
+import { LOOK_HINWEIS_SKRIPT, LOOK_HINWEIS_STIL } from "@/lib/look-hinweis";
+import { HinweisAbbau } from "@/components/HinweisAbbau";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -58,7 +60,12 @@ async function MobileNav() {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="de" className={`${outfit.variable} ${jakarta.variable}`}>
+    <html lang="de" className={`${outfit.variable} ${jakarta.variable}`} suppressHydrationWarning>
+      <head>
+        {/* Look-Hinweis (src/lib/look-hinweis.ts): statisches Skript und statische Regel; ohne gesetzten Hinweis bleibt alles unverändert */}
+        <script dangerouslySetInnerHTML={{ __html: LOOK_HINWEIS_SKRIPT }} />
+        <style dangerouslySetInnerHTML={{ __html: LOOK_HINWEIS_STIL }} />
+      </head>
       <body className="min-h-dvh">
         <Suspense fallback={null}>
           <LadenStil />
@@ -83,6 +90,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <MobileNav />
         </Suspense>
+        <HinweisAbbau />
         <PwaRegister />
       </body>
     </html>
