@@ -502,3 +502,4 @@ Status: offen / in Arbeit / fertig.
 | 496 | **Willkommen mit Spiel-Link:** „Ich wurde eingeladen“ lehnt genau diesen Spiel-Link als ungültig ab. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
 | 497 | **Nach dem Teambeitritt zeigt „Zurück zum Spiel“ den alten Stand** bis zum Neuladen. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
 | 498 | **Texte rund um die Annahme:** einfache Mitglieder lesen „kein Team, bei dem du Captain bist“ ohne Hinweis, dass ihr Captain annimmt; „1 Mitglieder“; Beschriftung „Einladungslink eines Teams einfügen“ mit 13,6 px. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
+| 499 | **Härtung S1, S2, S4:** Listen und Annahme berücksichtigen den Stand von Konten und Teams einheitlich. Quelle: Entscheid 2026-12-03. | **erledigt** (#665 `21d2913c`, 2026-12-03) |
