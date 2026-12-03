@@ -63,7 +63,7 @@ test("Teamseite: Kader als Zeilen mit Wertung und Stufen-Chip für Angemeldete, 
   const stuermer = members.filter({ hasText: names[1] });
   await expect(stuermer.getByTestId("player-row-rating")).toHaveText("61");
   await expect(stuermer.getByTestId("player-card-tier")).toHaveText("Rasen");
-  await expect(stuermer.getByTestId("player-row-position")).toContainText("Angriff");
+  await expect(stuermer.getByTestId("player-row-position")).toContainText("ST · Sturm"); // Anzeige aus position-anzeige.ts, gespeichert bleibt Angriff
   await expect(members.filter({ hasText: names[2] }).getByTestId("player-card-tier")).toHaveText("Pokal");
   await expect(page.getByTestId("roster")).toHaveClass(/card/);
   await expect(members.first()).not.toHaveClass(/card/);

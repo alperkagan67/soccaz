@@ -34,7 +34,7 @@ function Check({ name, label, p, required = false }: { name: string; label: Reac
 }
 
 /** Kurzzeile statt Zusammenfassung: Name · Stadt · Position · „Geburtsdatum eingegeben“, mit „Ändern“ zurück zum ersten Schritt. Das Geburtsdatum selbst steht nie im Klartext. */
-function Kurzzeile({ p, look }: { p: SchrittProps; look: boolean }) {
+function Kurzzeile({ p }: { p: SchrittProps }) {
   const w = p.werte;
   const teile = [w.name, w.city, w.position ? positionBeschriftung(w.position) : "", w.birthDate ? "Geburtsdatum eingegeben" : ""].filter(Boolean);
   return (
@@ -157,7 +157,7 @@ export function buildPlayerSteps(look = false, hatEinladung = false): readonly A
       pruefe: (w) => validatePlayerStep("abschluss", w),
       render: (p) => (
         <div className="space-y-4">
-          <Kurzzeile p={p} look={look} />
+          <Kurzzeile p={p} />
           <Check name="terms" label="Ich akzeptiere die Datenschutzerklärung und die Hausordnung." required p={p} />
         </div>
       ),

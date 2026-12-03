@@ -55,7 +55,7 @@ describe("acceptPrivateInvite: der Gegner-Captain nimmt an", () => {
     // normale Team-Lobby: Mitglieder beider Teams treten bei, Fremde nicht
     await joinLobby(s.mitgliederA[0].id, s.match.id);
     await joinLobby(g.weitere[0].id, s.match.id);
-    await expect(joinLobby((await makeUser("pafremd")).id, s.match.id)).rejects.toThrow(/Nur Mitglieder der beiden Teams/);
+    await expect(joinLobby((await makeUser("pafremd")).id, s.match.id)).rejects.toThrow(/Nur Spieler der beiden Teams/);
   });
 
   it("Spielformat: ein Spiel mit 4 Spielern braucht je Team nur 2 Mitglieder, auch beim Annehmen", async () => {

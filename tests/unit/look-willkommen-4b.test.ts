@@ -148,12 +148,12 @@ describe("Willkommen im Look: Quelltext", () => {
 });
 
 describe("Willkommen 4b, Prüfer-Nachlauf", () => {
-  it("Anzeige durchgehend Torwart/Sturm (eine Quelle), gespeichert bleibt Torwart/Angriff; die Kurzzeile nutzt die Beschriftung in beiden Darstellungen", () => {
+  it("Anzeige durchgehend Torwart/Sturm (eine Quelle), gespeichert bleibt Torwart/Angriff; die Kurzzeile nutzt die Beschriftung in beiden Darstellungen (ohne look-Prop)", () => {
     const g = lesen("src/app/willkommen/PositionGruppe.tsx");
     expect(g).toContain("export const positionBeschriftung");
     const o = lesen("src/app/willkommen/PlayerOnboarding.tsx");
     expect(o).toContain('w.position ? positionBeschriftung(w.position) : ""');
-    expect(o).toContain("<Kurzzeile p={p} look={look} />");
+    expect(o).toContain("<Kurzzeile p={p} />");
     expect(g).toContain('p.setze("position", wert)'); // der Wert, nicht die Beschriftung, wird gespeichert
   });
   it("Combobox: Tippen ersetzt die gewählte Stadt (Text beim Fokus markiert), ohne Treffer kein leerer Streifen, Hinweis nach der Wahl weg", () => {

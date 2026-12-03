@@ -260,7 +260,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
       {imLook ? <Torjaeger scorers={profile.topScorers} sichtbar={viewer.kind === "member"} /> : <TopScorers scorers={profile.topScorers} viewer={viewer} />}
 
       {admin && imLook && <span id="einladen" />}
-      {admin && <InviteBox teamId={team.id} teamName={team.name} kontoSatz={await kontoSatz()} />}
+      {admin && <InviteBox teamId={team.id} teamName={team.name} kontoSatz={await kontoSatz()} ankerId="spieler-einladen" />}
       {admin && <ImageUpload kind="team_logo" refId={team.id} label={team.logoUrl ? "Logo ändern" : "Logo hochladen"} />}
 
       {imLook && verwalten}

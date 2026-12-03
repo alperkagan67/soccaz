@@ -270,7 +270,7 @@ test("Offene Spiele: alle Details sehen und eine Suche direkt annehmen", async (
   const klein = await card.locator(".btn:visible").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)).filter((h) => h < 44));
   expect(klein, "Knöpfe in der Board-Zeile mindestens 44 px").toEqual([]);
   await expect(card).toContainText("60 Min");
-  await expect(card).toContainText(" Spieler");
+  await expect(card).toContainText(/· d+ Spieler/);
   await expect(card).toContainText(`Mixed-Team, locker ${run}`);
   await expect(card).toContainText("18:00 bis 21:00"); // Zeitfenster
   await b.goto("/matchmaking");
