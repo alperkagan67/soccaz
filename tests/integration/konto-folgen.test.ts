@@ -22,7 +22,7 @@ async function stimmtUeberein(userId: string) {
   expect(await db.select().from(teamMembers).where(eq(teamMembers.userId, userId))).toHaveLength(vorher.length);
   expect(await weg(userId)).toBe(false);
   const ergebnis = await deleteAccount(userId).then(() => null, (e: unknown) => (e as Error).message);
-  expect(ergebnis, "Meldung der Löschung").toBe(f.hindernisse[0] ?? null);
+  expect(ergebnis, "Meldung der Löschung").toBe(f.hindernisse[0]?.text ?? null);
   expect(await weg(userId)).toBe(f.hindernisse.length === 0);
   return f;
 }
@@ -37,7 +37,7 @@ describe("kontoFolgen stimmt mit deleteAccount überein", () => {
     const u = await makeUser("kf2");
     const t = await makeTeam(u.id, "Folgen allein");
     const f = await stimmtUeberein(u.id);
-    expect(f.teams).toEqual([{ name: t.name, folge: "aufgeloest" }]);
+    expect(f.teams).toEqual([{ name: t.name, slug: t.slug, folge: "aufgeloest" }]);
     expect(await aufgeloest(t.id)).toBe(true);
   });
 
@@ -58,8 +58,9 @@ describe("kontoFolgen stimmt mit deleteAccount überein", () => {
     const mit = await makeUser("kf4m");
     await db.insert(teamMembers).values({ teamId: t.id, userId: mit.id, role: "player" });
     const f = await stimmtUeberein(u.id);
-    expect(f.teams).toEqual([{ name: t.name, folge: "erst-uebergeben" }]);
+    expect(f.teams).toEqual([{ name: t.name, slug: t.slug, folge: "erst-uebergeben" }]);
     expect(f.hindernisse).toHaveLength(1);
+    expect(f.hindernisse[0].weg).toEqual({ href: `/teams/${t.slug}`, label: "Zum Team" });
     expect(JSON.stringify(f)).not.toContain(mit.name);
     expect(JSON.stringify(f)).not.toContain(mit.id);
   });
@@ -67,7 +68,7 @@ describe("kontoFolgen stimmt mit deleteAccount überein", () => {
   it("offenes Spiel: Hindernis", async () => {
     const m = await makeMatch({ hoursAhead: 72 });
     const u = await addPlayer(m.match.id, m.home.id, "kf5");
-    expect((await stimmtUeberein(u.id)).hindernisse[0]).toMatch(/offenes Spiel/);
+    expect((await stimmtUeberein(u.id)).hindernisse[0]).toMatchObject({ text: expect.stringMatching(/offenes Spiel/), weg: { href: "/app" } });
   });
 
   it("offenes Turnier: Hindernis", async () => {
@@ -83,15 +84,17 @@ describe("kontoFolgen stimmt mit deleteAccount überein", () => {
     await db.insert(teamMembers).values({ teamId: team.id, userId: u.id, role: "player" });
     await joinAsPlayer(u.id, t.id, team.id).catch(() => null);
     expect(await db.select().from(tournamentPlayers).where(and(eq(tournamentPlayers.userId, u.id), eq(tournamentPlayers.tournamentId, t.id)))).toHaveLength(1);
-    expect((await stimmtUeberein(u.id)).hindernisse[0]).toMatch(/Turnier/);
+    expect((await stimmtUeberein(u.id)).hindernisse[0]).toMatchObject({ text: expect.stringMatching(/Turnier/), weg: { href: "/app" } });
   });
 
   it("Admin-Rolle und Restguthaben: Hindernisse in der Reihenfolge der Löschung", async () => {
     const a = await makeUser("kf7", "admin");
-    expect((await stimmtUeberein(a.id)).hindernisse[0]).toMatch(/Admin-Rolle/);
+    const rolle = (await stimmtUeberein(a.id)).hindernisse[0];
+    expect(rolle.text).toMatch(/Admin-Rolle/);
+    expect(rolle.weg).toBeUndefined();
     const g = await makeUser("kf8");
     await seedWalletBalance(g.id, 500);
-    expect((await stimmtUeberein(g.id)).hindernisse[0]).toMatch(/Restbetrag/);
+    expect((await stimmtUeberein(g.id)).hindernisse[0]).toMatchObject({ text: expect.stringMatching(/Restbetrag/), weg: { href: "/kontakt" } });
   });
 
   it("laufende Zahlung und offener Zahlungsstreit (abgeschlossenes Spiel): Hindernisse; ein gewonnener Streit hält nicht auf", async () => {
@@ -104,7 +107,7 @@ describe("kontoFolgen stimmt mit deleteAccount überein", () => {
     };
     const p = await lage("kf9");
     await db.insert(paymentCharges).values({ matchId: p.m.match.id, userId: p.u.id, amountCents: 800, status: "pending", attemptStartedAt: new Date(), idempotencyKey: `kf9:${p.u.id}` });
-    expect((await stimmtUeberein(p.u.id)).hindernisse[0]).toMatch(/laufende Zahlung/);
+    expect((await stimmtUeberein(p.u.id)).hindernisse[0]).toMatchObject({ text: expect.stringMatching(/laufende Zahlung/), weg: { href: "/kontakt" } });
     for (const [status, blockiert] of [["needs_response", true], ["won", false]] as const) {
       const s = await lage(`kfs${status}`);
       const [c] = await db.insert(paymentCharges).values({ matchId: s.m.match.id, userId: s.u.id, amountCents: 800, status: "succeeded", idempotencyKey: `kfs:${s.u.id}`, paymentIntentId: `pi_kf_${s.u.id.slice(0, 8)}` }).returning();
