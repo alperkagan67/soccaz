@@ -32,4 +32,4 @@ Eine Sicherung ohne Wiederherstellungsprobe gilt nicht als Sicherung. Die Werkze
 
 Nichts löschen. Sofort eine neue Sicherung ziehen (`docker compose exec backup sh /backup-loop.sh once`) und diese prüfen; die gescheiterte Datei aufheben. Zurückspielen in die echte Datenbank nur nach [notaus-wiederherstellen.md](notaus-wiederherstellen.md).
 
-Stand: Diese Anleitung wurde nicht auf einem Server durchgespielt.
+Stand: Der Entwurf lief einmal lokal gegen eine Wegwerf-Datenbank mit erfundenen Daten (Sicherung wie `backup-loop.sh` erzeugt, dann Trockenlauf und echter Lauf: BESTANDEN; die Prüfungen der Schutz-Trigger entfallen bei leeren Büchern, die Beweiskette ist ohne externen Anker nur WARN). Mit einer echten Sicherung vom Server wurde nichts durchgespielt.
