@@ -319,7 +319,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {frist && (
         <p className="card text-sm" data-testid="lobby-frist">
-          Frist: Bis {fristText(frist.frist, match.startsAt)} müssen alle bereit sein und beide Captains bestätigt haben, sonst fällt das Spiel aus.
+          Frist: Bis {fristText(frist.frist, match.startsAt)} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
           {frist.beitrittEndet ? " Danach kann auch niemand mehr beitreten." : ""}
           {frist.austrittBis ? ` Austreten geht nur bis ${fristText(frist.austrittBis, match.startsAt)}.` : ""}
         </p>

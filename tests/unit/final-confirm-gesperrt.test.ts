@@ -71,5 +71,9 @@ describe("Befunde Erstnutzer-Test 357", () => {
     }
     expect(seite).toContain('data-testid="lobby-frist"');
     expect(seite).toContain("fristText(frist.frist, match.startsAt)");
+    // Der Text nennt, was der Job wirklich verlangt: Halle, im Kartenmodell auch die Karte
+    expect(seite).toContain('frist.art === "halle" ? "muss eine Halle zugesagt haben"');
+    expect(seite).toContain('cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben"');
+    expect(readFileSync("src/server/scheduled.ts", "utf8"), "eine Uhr: die der Datenbank").toContain("dbJetzt: sql<string>`now()`");
   });
 });

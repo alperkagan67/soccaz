@@ -52,29 +52,36 @@ export async function sendMatchReminders(now: Date = new Date()): Promise<number
   return sent;
 }
 
-export type LobbyFrist = { frist: Date; beitrittEndet: boolean; austrittBis: Date | null };
+export type LobbyFrist = { art: "spiel" | "halle"; frist: Date; beitrittEndet: boolean; austrittBis: Date | null };
 
 /**
  * Für die Anzeige (keine verborgenen Fristen): bis wann diese Lobby vollständig und von beiden Captains bestätigt sein muss, bevor ein Job sie absagt.
  * Dieselben Bedingungen wie cancelUnderfilledLobbies und closeLobbiesAtDeadline unten (wer dort etwas ändert, ändert es auch hier). null: gerade keine solche Frist.
  */
-export async function lobbyFrist(matchId: string, now: Date = new Date()): Promise<LobbyFrist | null> {
-  const [m] = await db.select().from(matches).where(eq(matches.id, matchId));
+export async function lobbyFrist(matchId: string, jetzt?: Date): Promise<LobbyFrist | null> {
+  // Datenbankuhr wie die Phase der Lobby (Backlog 430): Hinweis und „aktiv“ kommen aus derselben Zeit
+  const [zeile] = await db.select({ m: matches, dbJetzt: sql<string>`now()` }).from(matches).where(eq(matches.id, matchId));
+  const m = zeile?.m;
+  const now = jetzt ?? new Date(zeile?.dbJetzt ?? Date.now());
   if (!m || m.status !== "lobby" || m.schedulingOpen || m.startsAt <= now || (await hasChargeRows(db, m.id))) return null;
   const payOn = await paymentsEnabled();
   const fristRegel = isDeadlineModel(m) && (payOn || (await isChargeBound(db, m.id)));
   if (!fristRegel) {
     const frist = lobbyDeadline(m.startsAt, m.createdAt);
-    return frist > now && frist < m.startsAt ? { frist, beitrittEndet: false, austrittBis: null } : null;
+    return frist > now && frist < m.startsAt ? { art: "spiel", frist, beitrittEndet: false, austrittBis: null } : null;
   }
-  if (m.settledAt || !payAndReadyPossible(m) || (payOn && !(await cardPaymentsEnabled()))) return null; // abgerechnet, Termin/Halle offen oder Bezahlung pausiert
+  if (m.settledAt || (payOn && !(await cardPaymentsEnabled()))) return null; // abgerechnet oder Bezahlung pausiert
+  // Termin oder Veto laufen: abgesagt wird nur, solange die Hallenanfrage offen ist und keine Halle zugesagt hat (wie closeLobbiesAtDeadline)
+  const halle = !payAndReadyPossible(m);
+  if (halle && !(await hallenOhneZusage(db, m))) return null;
   const payOpenAt = await leadStart(db, m);
   const lang = hasLongLead(m.startsAt, payOpenAt);
   const due = dueWithGrace(lang ? fixDeadline(m.startsAt) : abortDeadline(m.startsAt), payOpenAt, m.startsAt, m.createdAt);
   const frist = resumeFloor(due, m.startsAt, await resumeUntil()).due;
   if (frist <= now || frist >= m.startsAt) return null;
+  if (halle) return { art: "halle", frist, beitrittEndet: false, austrittBis: null }; // solange nicht bezahlt werden kann, bleiben Beitritt und Austritt offen
   const austritt = fixDeadline(m.startsAt);
-  return { frist, beitrittEndet: lang, austrittBis: austritt > now ? austritt : null };
+  return { art: "spiel", frist, beitrittEndet: lang, austrittBis: austritt > now ? austritt : null };
 }
 
 /** Sagt Lobbys ab, die ihre Frist erreicht haben, ohne dass beide Teams genug bereite Spieler hatten. */
