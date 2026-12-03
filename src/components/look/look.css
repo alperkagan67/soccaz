@@ -773,4 +773,4 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-lobbyseite] h1 { font-weight: 800; line-height: 1.1; }
 .look [data-lobbyseite] a.underline { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
 .look [data-lobbyseite] [data-testid="open-lobby-status"], .look [data-lobbyseite] [data-testid="game-number"] { font-size: 0.875rem; }
-.look [data-lobbyseite] > :has(button.btn-primary, button.bg-accent) ~ * button.btn-primary, .look [data-lobbyseite] > :has(button.btn-primary, button.bg-accent) ~ * button.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-lobbyseite] > :has(button.btn-primary) ~ * button.btn-primary, .look [data-lobbyseite] > :has(button.btn-primary) ~ * button.bg-accent, .look [data-lobbyseite] > :has(button.bg-accent) ~ * button.btn-primary, .look [data-lobbyseite] > :has(button.bg-accent) ~ * button.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
