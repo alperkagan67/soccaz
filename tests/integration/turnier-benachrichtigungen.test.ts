@@ -37,7 +37,9 @@ async function ablauf(name: string) {
   const org = await makeUser("org");
   const admin = await makeUser("tadmin", "admin");
   await setOrganizer(admin.id, org.id, true);
-  const t = await createTournament(org.id, { name, city: "Essen", startsAt: new Date(Date.now() + 5 * DAY), registrationDeadline: new Date(Date.now() + 3 * DAY), maxTeams: 4, durationMin: 120, hourlyCents: 0 } as Parameters<typeof createTournament>[1]);
+  // EIN Zeitpunkt fuer beide Werte: der Anmeldeschluss liegt genau 48 h vor dem Start; mit zwei Uhr-Lesungen lag er manchmal 1 ms zu spaet und das Anlegen wurde abgewiesen
+  const jetzt = Date.now();
+  const t = await createTournament(org.id, { name, city: "Essen", startsAt: new Date(jetzt + 5 * DAY), registrationDeadline: new Date(jetzt + 3 * DAY), maxTeams: 4, durationMin: 120, hourlyCents: 0 } as Parameters<typeof createTournament>[1]);
   await db.update(tournaments).set({ totalCents: 0, hourlyCents: 0 }).where(eq(tournaments.id, t.id));
   const leute = [org.id];
   for (let n = 0; n < 4; n++) {
