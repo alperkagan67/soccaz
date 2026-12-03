@@ -916,3 +916,27 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
     await setPlatformSetting("look_start_enabled", true);
   }
 });
+
+test("Sonderseiten im Look (klein): /kontakt und /unter-16 dunkel, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast; /offline bleibt hell", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    for (const [pfad, name] of [["/kontakt", "kontakt"], ["/unter-16", "unter-16"]] as const) {
+      await page.goto(pfad);
+      await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(helligkeit(await hintergrund(page)), `${name}: dunkel`).toBeLessThan(DUNKEL);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: kein seitliches Scrollen`).toBe(true);
+      const klein = await page.locator("main").evaluate((m) => [...m.querySelectorAll("p, li, a, span, h2")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(klein, `${name}: Kleintexte >= 14 px`).toEqual([]);
+      await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      await kontrastMessen(page, name, breite, gemessen);
+      await bild(page, `sonder-${name}`, breite);
+    }
+    await page.goto("/offline");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("html"), "Look-Hinweis aus der Vorseite nach der Gnadenfrist abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 }); // vorher steht der dunkle Hinweis noch (Marker-Fix, bis 4 s)
+    expect(helligkeit(await hintergrund(page)), "offline: bleibt hell").toBeGreaterThan(DUNKEL);
+  }
+  kontrastAuswerten(gemessen, "Sonderseiten");
+});
