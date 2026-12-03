@@ -33,7 +33,7 @@ describe("zahlungsWorte: verbotene Wörter im Modus Zahlungen AUS", () => {
     "Das Eintrittsgeld ist fällig",
   ];
   const ERLAUBT = [
-    "Alle Teams füllen ihren Kader. Der Captain meldet: „Team ist vollzählig“.",
+    "Jedes Team meldet seine Spieler an. Der Captain meldet: „Team ist komplett“.",
     "Das Bracket erscheint, sobald alle Teams bereit sind.",
     "Teams angemeldet: 12 · Läuft",
     "Anmelden und mitmachen",

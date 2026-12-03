@@ -21,8 +21,8 @@ export const ZP = {
   /** Ablauf eines kostenlosen Turniers (Turnierseite, Anmeldung und Vorbereitung). */
   tournamentFreeSteps: [
     "Teams melden sich über den Einladungslink an: Der Captain wählt sein Team.",
-    "Die Spieler treten ihrem Team bei. Hat das Team genug Spieler, meldet der Captain: „Team ist vollzählig“.",
-    "Sind alle Plätze belegt und alle Teams vollzählig, erscheint der Spielplan sofort. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams.",
+    "Die Spieler treten ihrem Team bei. Hat das Team genug Spieler, meldet der Captain: „Team ist komplett“.",
+    "Sind alle Plätze belegt und alle Teams komplett, erscheint der Spielplan sofort. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams.",
     "Die Ergebnisse trägt der Veranstalter ein (oder ein Captain meldet, der Gegner bestätigt).",
   ],
   /** Turnier, Halle hat abgelehnt (Backlog 161, ENTWURF): die zwei Wege des Veranstalters. Rechtsfolge (Erstattung, keine Abbuchung) nur hier. */

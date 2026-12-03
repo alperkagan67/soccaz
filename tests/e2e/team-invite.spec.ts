@@ -75,7 +75,7 @@ test("Teamlink eines angemeldeten Teams: nach dem Beitritt direkt in den Turnier
   const teamSeite = p.url();
   await knopf.click();
   await expect(p).toHaveURL(new RegExp(`/turniere/${turnier.id}$`), { timeout: 30_000 });
-  await p.getByRole("button", { name: "Dem Turnier-Kader beitreten" }).click();
+  await p.getByRole("button", { name: /^Für .+ mitspielen$/ }).click();
   await expect(p.getByTestId("tournament-player").filter({ hasText: "(du)" })).toBeVisible({ timeout: 20_000 });
   await p.goto(teamSeite);
   await expect(p.getByRole("heading", { level: 1 })).toBeVisible();
