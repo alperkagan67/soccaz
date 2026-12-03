@@ -308,7 +308,7 @@ export async function savePrefsAction(_prev: ActionState, formData: FormData): P
 export async function savePushSubscriptionAction(sub: { endpoint: string; p256dh: string; auth: string }, userAgent: string | null) {
   const user = await requireUser("/app/einstellungen");
   if (!erlaubtePushAdresse(sub.endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };
-  await savePushSubscription(user.id, { ...sub, userAgent });
+  if (!(await savePushSubscription(user.id, { ...sub, userAgent }))) return { error: "Dieses Gerät ist schon mit einem anderen Konto verbunden." };
   revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
 }
