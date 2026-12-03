@@ -1,0 +1,58 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/lasttest-plan.md.
+# Zweck: einen oeffentlichen Pfad mehrfach abrufen (nur GET) und Statuscodes sowie Zeiten zusammenfassen. Nur lokal oder gegen die eigene Testumgebung.
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel.
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail):
+#   bash lasttest.sh                                     # Standard: nur zeigen, was passieren wuerde
+#   DRY_RUN=0 ZIEL=<ADRESSE> PFAD=/ PARALLEL=5 ANZAHL=100 bash lasttest.sh
+#   FREMD_BESTAETIGT=ja ...                              # noetig, wenn ZIEL nicht der eigene Rechner ist (nie die echte Domain im Betrieb)
+set -euo pipefail
+set +x # nie Befehle mitschreiben
+
+DRY_RUN="${DRY_RUN:-1}"
+ZIEL="${ZIEL:-<ADRESSE>}"
+PFAD="${PFAD:-/api/health}"
+PARALLEL="${PARALLEL:-5}"
+ANZAHL="${ANZAHL:-100}"
+FREMD_BESTAETIGT="${FREMD_BESTAETIGT:-nein}"
+
+abbruch() { echo "[lasttest] Abbruch: $1" >&2; exit 2; }
+case "$PARALLEL" in ""|*[!0-9]*) abbruch "PARALLEL ist keine Zahl" ;; esac
+case "$ANZAHL" in ""|*[!0-9]*) abbruch "ANZAHL ist keine Zahl" ;; esac
+{ [ "$PARALLEL" -ge 1 ] && [ "$PARALLEL" -le 20 ]; } || abbruch "PARALLEL muss 1 bis 20 sein"
+{ [ "$ANZAHL" -ge 1 ] && [ "$ANZAHL" -le 500 ]; } || abbruch "ANZAHL muss 1 bis 500 sein"
+case "$PFAD" in /*) ;; *) abbruch "PFAD muss mit / beginnen" ;; esac
+case "$PFAD" in *[[:space:]\'\"\\]*) abbruch "PFAD hat eine unzulaessige Form" ;; esac
+# [ ] { } wuerde curl als Muster lesen und aus EINEM Abruf viele machen (die Obergrenzen waeren umgangen); {} ersetzt ausserdem xargs
+case "$PFAD" in *\[*|*\]*|*\{*|*\}*) abbruch "PFAD darf keine Klammern [ ] { } enthalten" ;; esac
+
+if [ "$DRY_RUN" != "0" ]; then
+  echo "[lasttest] wuerde $ANZAHL Abrufe (hoechstens $PARALLEL gleichzeitig) auf $ZIEL$PFAD senden (nur GET)"
+  exit 0
+fi
+
+schema="http"
+case "$ZIEL" in
+  "<ADRESSE>"|"") abbruch "ZIEL nicht gesetzt" ;;
+  -*|*[[:space:]\'\"\\]*|*@*) abbruch "ZIEL hat eine unzulaessige Form (auch keine Zugangsdaten in der Adresse)" ;;
+esac
+case "$ZIEL" in *\[*|*\]*|*\{*|*\}*) abbruch "ZIEL darf keine Klammern [ ] { } enthalten" ;; esac
+lokal=0
+case "$ZIEL" in
+  "${schema}://127.0.0.1:"*|"${schema}://localhost:"*) lokal=1 ;;
+  "${schema}s://"?*) ;;
+  *) abbruch "ZIEL muss der eigene Rechner sein oder mit ${schema}s beginnen" ;;
+esac
+[ "$lokal" = "1" ] || [ "$FREMD_BESTAETIGT" = "ja" ] || abbruch "fremdes Ziel ohne FREMD_BESTAETIGT=ja"
+
+ergebnis="$(mktemp)"
+trap 'rm -f "$ergebnis"' EXIT
+
+# je Abruf eine Zeile "<Statuscode> <Sekunden>"; Antwortinhalte werden verworfen
+seq 1 "$ANZAHL" | xargs -P "$PARALLEL" -I{} curl --globoff --silent --max-time 30 --output /dev/null --write-out '%{http_code} %{time_total}\n' "${ZIEL%/}$PFAD" >> "$ergebnis" || true
+
+echo "[lasttest] Statuscodes:"
+awk '{ n[$1]++ } END { for (c in n) printf "  %s: %d\n", c, n[c] }' "$ergebnis" | sort
+sort -k2 -n "$ergebnis" | awk '{ t[NR] = $2 } END { if (NR == 0) { print "  keine Antworten"; exit 1 } p = int(NR * 0.5 + 0.999); q = int(NR * 0.95 + 0.999); printf "[lasttest] Abrufe %d, Median %.3f s, 95 %% %.3f s, langsamster %.3f s\n", NR, t[p], t[q], t[NR] }'
+fehler="$(awk '$1 !~ /^[23]/ { f++ } END { print f + 0 }' "$ergebnis")"
+[ "$fehler" = "0" ] || { echo "[lasttest] $fehler Abruf(e) mit Fehlerantwort" >&2; exit 1; }

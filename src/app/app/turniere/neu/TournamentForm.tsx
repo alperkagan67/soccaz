@@ -97,7 +97,7 @@ export function TournamentForm({ min, defaultCity, standardHourly, commission, p
         />
         <div>
           <DateTimeField name="registrationDeadline" label="Anmeldeschluss" min={min} required inputRef={deadlineRef} />
-          {free && <p className="text-xs text-muted" data-testid="deadline-hint">Vorschlag: 4 Tage vor Beginn. Mit dem Anmeldeschluss schließt die Anmeldung; danach startest du mit den bereiten Teams oder sagst ab.</p>}
+          {free && <p className="text-xs text-muted" data-testid="deadline-hint">Vorschlag: 4 Tage vor Beginn. Mit dem Anmeldeschluss schließt die Anmeldung; danach startest du mit den kompletten Teams oder sagst ab.</p>}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">

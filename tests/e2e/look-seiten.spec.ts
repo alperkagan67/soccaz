@@ -398,18 +398,19 @@ test("Turnierseite im Look (5b-2a): Kopf mit Status und genau einer Hauptaktion 
   // Fall A: Team noch nicht angemeldet: das Anmeldeformular IM Kopf ist die einzige volle Primärfläche (kein toter Kopf)
   await expect(cap.locator("[data-testid='turnier-kopf'] [data-testid='register-team']")).toBeVisible();
   expect(await cap.locator("[data-testid='turnier-kopf'] .lk-btn-haupt").count(), "Fall A: keine zweite Hauptaktion neben dem Formular").toBe(0);
-  const fuellung = await cap.locator("[data-testid='register-team'] button[type='submit']").evaluate((e) => getComputedStyle(e).backgroundImage);
-  expect(fuellung, "Fall A: Team anmelden ist die gefüllte Hauptaktion (Verlauf wie lk-btn-haupt)").toContain("gradient");
+  // Team noch zu klein (Team-Pflicht, T5-Nachtrag): statt des Knopfes die Karte mit den zwei Wegen, kein Fehler nach dem Klick
+  await expect(cap.locator("[data-testid='turnier-kopf'] [data-testid='team-zu-klein']")).toContainText("Dein Team hat erst 1 von 4 Spielern.");
+  await expect(cap.locator("[data-testid='register-team'] button[type='submit']")).toHaveCount(0);
   await kontrastMessen(cap, "turnierseite-captain", 390, gemessen);
   await bild(cap, "turnierseite-captain-vor-anmeldung-5b2b", 390);
-  // zu kleiner Kader: die Anmeldung wird mit klarem Text verweigert (Fehlerbild), danach vier Mitglieder
-  await clickReady(cap.locator("[data-testid='register-team'] button[type='submit']"));
-  await expect(cap.locator("[data-testid='turnier-kopf'] [role='alert']")).toContainText("Mitgliedern");
+  // zu kleines Team: die Karte mit klarem Text und zwei Wegen (statt eines Fehlerbildes), danach vier Spieler
   await bild(cap, "turnierseite-captain-kader-zu-klein-5b2b", 390);
   const teamIdA = await teamIdByName(nameA);
   for (const k of ["a", "b", "c"]) await addTeamMember(teamIdA, await seedUser(`lktm${k}`));
   await cap.reload();
   await expect(cap.getByTestId("register-team")).toBeVisible({ timeout: 60_000 });
+  const fuellung = await cap.locator("[data-testid='register-team'] button[type='submit']").evaluate((e) => getComputedStyle(e).backgroundImage);
+  expect(fuellung, "Fall A: Team anmelden ist die gefüllte Hauptaktion (Verlauf wie lk-btn-haupt)").toContain("gradient"); // jetzt, wo das Team komplett ist
   // Fall B: nach der Anmeldung ist die Hauptaktion „Kader ansehen“
   await clickReady(cap.locator("[data-testid='register-team'] button[type='submit']"));
   await expect(cap.getByTestId("page-action").getByRole("link")).toHaveText("Kader ansehen", { timeout: 60_000 });

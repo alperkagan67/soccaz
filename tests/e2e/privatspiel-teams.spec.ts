@@ -87,7 +87,7 @@ test("Team mit zu wenigen Mitgliedern: das Formular nennt n von N statt eines Fe
   const { createTeam } = await import("./helpers");
   await createTeam(a, `PT ptD ${run}`.slice(0, 40)); // nur der Captain
   await a.goto("/app/privatspiel/neu");
-  await expect(a.getByTestId("team-stand")).toContainText("1 von 4 Mitgliedern");
+  await expect(a.getByTestId("team-stand")).toContainText("1 von 4 Spielern");
   await a.getByLabel("Spieler insgesamt").fill("22");
   await expect(a.getByTestId("team-stand")).toContainText("11 je Team"); // Format erklärt: Mindestzahl je Team, Rest füllt die Lobby
 

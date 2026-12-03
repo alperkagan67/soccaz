@@ -65,7 +65,7 @@ describe("acceptPrivateInvite: der Gegner-Captain nimmt an", () => {
     expect((await spielZeile(s.match.id)).awayTeamId).toBe(g.teamB.id);
     const s2 = await neuesSpiel(4);
     const knapp = await gegner(1);
-    await expect(acceptPrivateInvite(knapp.capB.id, s2.token, knapp.teamB.id)).rejects.toThrow(/erst 1 von 2 Mitgliedern/);
+    await expect(acceptPrivateInvite(knapp.capB.id, s2.token, knapp.teamB.id)).rejects.toThrow(/erst 1 von 2 Spielern/);
   });
 
   it("nur Captains mit vollständigem, anderem, echtem Team: Mitglied, Fremder, Heim-Team, zu kleines Team, Spiel-Team, aufgelöstes Team, ungültige ID: abgelehnt, nichts verändert", async () => {
@@ -75,7 +75,7 @@ describe("acceptPrivateInvite: der Gegner-Captain nimmt an", () => {
     await expect(acceptPrivateInvite((await makeUser("paf1")).id, s.token, g.teamB.id)).rejects.toThrow(/Nur Captains/);
     await expect(acceptPrivateInvite(s.capA.id, s.token, s.teamA.id)).rejects.toThrow(/Das ist das Team, das das Spiel angelegt hat/);
     const klein = await gegner(3, "Klein");
-    await expect(acceptPrivateInvite(klein.capB.id, s.token, klein.teamB.id)).rejects.toThrow(/erst 3 von 4 Mitgliedern/);
+    await expect(acceptPrivateInvite(klein.capB.id, s.token, klein.teamB.id)).rejects.toThrow(/erst 3 von 4 Spielern/);
     const spielTeam = await gegner(4, "Spielteam");
     await db.update(teams).set({ kind: "private" }).where(eq(teams.id, spielTeam.teamB.id));
     await expect(acceptPrivateInvite(spielTeam.capB.id, s.token, spielTeam.teamB.id)).rejects.toThrow(/Bitte wähle das Team|Nur Captains/);
