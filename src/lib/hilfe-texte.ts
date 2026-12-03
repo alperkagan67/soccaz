@@ -1,7 +1,7 @@
 // Texte der Hilfe in Deutsch und Englisch (docs/ux/hilfe-de-en.md, Option B). Eine Quelle je Sprache, gleiche Struktur; der Typ erzwingt die Form, tests/unit/hilfe-texte.test.ts die Parität
 // (gleiche Fragen in gleicher Reihenfolge, gleiche Bereiche, gleiche Zahl der Absätze, gleiche Linkziele und Hervorhebungen, dieselben Platzhalter).
 // Auszeichnung: **fett** und [Text](/pfad), nur interne Pfade (src/lib/hilfe-auszeichnung.ts). Platzhalter: {p60}, {p90}, {anteil12} (Beträge), {hinweis} (Satz "Teilnahmegebühr außerhalb von Socaz"),
-// {gast} (was Gäste auf einem gast-sichtbaren Profil sehen). Absätze mit `{ an, aus }` unterscheiden den Modus "Zahlungen AUS".
+// {gast} (was Gäste auf einem gast-sichtbaren Profil sehen), {anmeldeweg} (Google bzw. Google oder Apple, je nach Schalter der Apple-Anmeldung). Absätze mit `{ an, aus }` unterscheiden den Modus "Zahlungen AUS".
 // Englische Wortwahl (Entscheid t2q): Captain, waiting area (Wartebereich), find a game (Spiel suchen), offer a game (Spiel anbieten), open games (Offene Spiele), venue selection (Hallenwahl), remove venue (Halle streichen);
 // Einspringer = "substitute player", mit Erklärung im Text.
 import { GAST_SICHT_TEXT } from "./profil-gast";
@@ -20,7 +20,7 @@ export type Frage = {
   geordnet?: boolean;
 };
 export type Gruppe = { id: string; titel: string; anker?: string; /** nur in diesem Modus sichtbar (Zahlungen AN/AUS) */ nur?: "an" | "aus"; fragen: Frage[] };
-export type HilfeTexte = { titel: string; einleitung: string; gruppen: Gruppe[]; /** Platzhalter {gast}: was Gäste bei einem gast-sichtbaren Profil sehen */ gastSicht: string; /** Platzhalter {hinweis}: Satz zur Teilnahmegebühr bei Zahlungen AUS */ hinweis: string };
+export type HilfeTexte = { titel: string; einleitung: string; gruppen: Gruppe[]; /** Platzhalter {gast}: was Gäste bei einem gast-sichtbaren Profil sehen */ gastSicht: string; /** Platzhalter {hinweis}: Satz zur Teilnahmegebühr bei Zahlungen AUS */ hinweis: string; /** Platzhalter {anmeldeweg}: Anmeldewege ohne bzw. mit eingeschalteter Apple-Anmeldung (Schalter wie /anmelden und die Datenschutzerklärung) */ anmeldeweg: { ohneApple: string; mitApple: string } };
 
 const p = (text: Variante, klein = false): Absatz => ({ text, ...(klein ? { klein } : {}) });
 
@@ -29,6 +29,7 @@ export const HILFE_DE: HilfeTexte = {
   einleitung: "Alles in einfachen Worten. Fehlt etwas? Schreib uns über die [Kontaktseite](/kontakt).",
   gastSicht: GAST_SICHT_TEXT, // EINE Quelle (src/lib/profil-gast.ts), dieselbe wie in den Einstellungen
   hinweis: ZAHLUNGEN_AUS_HINWEIS, // EINE Quelle (src/lib/zahlungen-aus.ts)
+  anmeldeweg: { ohneApple: "Google", mitApple: "Google oder Apple" },
   gruppen: [
     {
       id: "anfang",
@@ -44,7 +45,7 @@ export const HILFE_DE: HilfeTexte = {
             p("Danach pflegst du unter „Meine Halle“ die Öffnungszeiten und Sperrzeiten und beantwortest Anfragen."),
           ],
         },
-        { id: "anfangen", bereich: "offen", q: "Wie fange ich an?", geordnet: true, liste: ["Mit Google anmelden (kein Passwort).", "Stadt, Position und Geburtsdatum angeben. Du musst mindestens 16 sein.", "Ein Team gründen **oder** den Einladungslink eines Teams öffnen."] },
+        { id: "anfangen", bereich: "offen", q: "Wie fange ich an?", geordnet: true, liste: ["Mit {anmeldeweg} anmelden (kein Passwort).", "Stadt, Position und Geburtsdatum angeben. Du musst mindestens 16 sein.", "Ein Team gründen **oder** den Einladungslink eines Teams öffnen."] },
         { id: "einladen", bereich: "offen", q: "Wie lade ich meine Mitspieler ein?", absaetze: [p("Auf eurer Teamseite erstellst du als Captain einen Einladungslink und schickst ihn per WhatsApp. Der Link gilt 7 Tage. Ist er in falsche Hände geraten, kannst du alle Links widerrufen.")] },
       ],
     },
@@ -137,6 +138,7 @@ export const HILFE_EN: HilfeTexte = {
   titel: "Help and questions",
   einleitung: "Everything in plain words. Something missing? Write to us on the [contact page](/kontakt).",
   gastSicht: "name, profile picture, city, position, statistics (games, wins, draws, losses, goals), skill level, badges and teams", // gleiche Aufzählung wie GAST_SICHT_TEXT (Test)
+  anmeldeweg: { ohneApple: "Google", mitApple: "Google or Apple" },
   hinweis: "The organizer settles the participation fee outside of Socaz.", // gleicher Satz wie ZAHLUNGEN_AUS_HINWEIS (Test: gleiche Zahl Teile)
   gruppen: [
     {
@@ -153,7 +155,7 @@ export const HILFE_EN: HilfeTexte = {
             p("After that, under “My venue” you maintain the opening hours and blocked times and answer requests."),
           ],
         },
-        { id: "anfangen", bereich: "offen", q: "How do I get started?", geordnet: true, liste: ["Sign in with Google (no password).", "Enter your city, position and date of birth. You must be at least 16.", "Start a team **or** open a team’s invitation link."] },
+        { id: "anfangen", bereich: "offen", q: "How do I get started?", geordnet: true, liste: ["Sign in with {anmeldeweg} (no password).", "Enter your city, position and date of birth. You must be at least 16.", "Start a team **or** open a team’s invitation link."] },
         { id: "einladen", bereich: "offen", q: "How do I invite my teammates?", absaetze: [p("On your team page, as Captain, you create an invitation link and send it by WhatsApp. The link is valid for 7 days. If it ended up in the wrong hands, you can revoke all links.")] },
       ],
     },

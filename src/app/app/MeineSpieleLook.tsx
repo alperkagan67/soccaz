@@ -15,6 +15,8 @@ import { myChallenges } from "@/server/requests";
 import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { EinladungslinkFeld } from "./EinladungslinkFeld";
 
 const TURNIER_STATUS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
@@ -184,7 +186,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
       </section>
       )}
 
-      <LookSpielarten signedIn aus={aus} />
+      <LookSpielarten signedIn aus={aus} einstieg={sucheEinstieg(await sucheAssistentAn(), true)} />
 
       <nav aria-label="Schnellzugriff" className="lk-raster lk-kacheln">
         <LookKachel href={`/spieler/${user.id}`}>Mein Profil</LookKachel>
