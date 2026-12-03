@@ -5,7 +5,7 @@ import {
   expectCleanPhonePage, forfeitOnPage, goalsThenAbpfiff, loginPhone, nextOpen, playToEnd, seedFreeTournament, seedOrganizer, seedTeam, waitDecided,
 } from "./turnier-tag-helpers";
 
-// Gratis-Turnier PR D, Obergrenze: 16 Teams auf dem Handy (390 px), davon 14 vollzählig, zwei NICHT. Der Veranstalter schließt die Anmeldung mit den 14 bereiten Teams, spielt bis zum Finale (Abpfiff, Kampflos, Rest von Hand).
+// Gratis-Turnier PR D, Obergrenze: 16 Teams auf dem Handy (390 px), davon 14 vollzählig, zwei NICHT. Der Veranstalter schließt die Anmeldung mit den 14 kompletten Teams, spielt bis zum Finale (Abpfiff, Kampflos, Rest von Hand).
 // Eigene Datei (Laufzeit): alle Teams per SQL, Bedienung nur am Turniertag. Zahlungen AUS wie in Produktion.
 test.describe.configure({ mode: "serial" });
 test.setTimeout(420_000);
@@ -24,7 +24,7 @@ test("Turniertag mit 16 Teams (14 bereit): Anmeldung schließen, Bracket, Abpfif
   await page.goto(`/turniere/${t.id}`);
   const box = page.getByTestId("organizer-box");
   await expect(box).toBeVisible({ timeout: 60_000 });
-  const close = box.getByRole("button", { name: "Anmeldung schließen und mit den 14 bereiten Teams starten" });
+  const close = box.getByRole("button", { name: "Anmeldung schließen und mit den 14 kompletten Teams starten" });
   await expect(close).toHaveCount(1);
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   await expect(box.locator(".btn-primary")).toHaveCount(1);

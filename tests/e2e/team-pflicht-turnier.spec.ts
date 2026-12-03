@@ -27,17 +27,21 @@ test("Captain mit zu kleinem Team: Meldung mit Ist/Soll und Einladungslink-Weg, 
   await createTeam(page, team);
   await page.goto(`/turniere/${t.id}`);
   const anmelden = page.getByRole("button", { name: "Team anmelden" });
-  await expect(anmelden).toBeVisible({ timeout: 60_000 });
-  await page.waitForLoadState("networkidle");
-  await clickReady(anmelden);
   const form = page.getByTestId("register-team");
-  await expect(form).toContainText("erst 1 von 4 Mitgliedern", { timeout: 20_000 });
-  await expect(form).toContainText("Teile den Einladungslink deines Teams");
+  // Team zu klein: statt eines Knopfes mit Fehlermeldung die Karte mit zwei Wegen (B7c), ohne Anmelden-Knopf
+  const karte = form.getByTestId("team-zu-klein");
+  await expect(karte).toContainText("Dein Team hat erst 1 von 4 Spielern.", { timeout: 60_000 });
+  await expect(karte.getByTestId("team-zu-klein-einladen")).toContainText("Einladungslink deines Teams teilen");
+  await expect(karte.getByTestId("team-zu-klein-mitspieler")).toHaveAttribute("href", "/mitspieler");
+  await expect(anmelden).toHaveCount(0);
   await expect(page.getByTestId("tournament-team").filter({ hasText: team })).toHaveCount(0); // nicht angemeldet
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), "kein seitliches Scrollen").toBe(true);
 
   // Mitglieder kommen dazu (hier per Datenbank, im Alltag über den Einladungslink): dieselbe Seite, ohne Neuanfang
   await fuelleTeamNachName(team, "tp1");
+  await page.reload();
+  await expect(anmelden).toBeVisible({ timeout: 60_000 });
+  await page.waitForLoadState("networkidle");
   await clickReady(anmelden);
   await expect(page.getByTestId("tournament-team").filter({ hasText: team })).toBeVisible({ timeout: 20_000 });
 });

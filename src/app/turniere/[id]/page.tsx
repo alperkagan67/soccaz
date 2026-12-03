@@ -24,7 +24,8 @@ import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { fakeCardAllowed } from "@/server/payments/mode";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { getCurrentUser } from "@/server/session";
-import { getTournament } from "@/server/tournaments";
+import { getTournament, MIN_PLAYERS_PER_TEAM } from "@/server/tournaments";
+import { gesperrtFuerNutzer, pfadGesperrt } from "@/lib/turnier-only";
 import { BoardInfo } from "./BoardInfo";
 import { BracketView } from "./BracketView";
 import { BracketLook } from "./BracketLook";
@@ -94,6 +95,9 @@ export default async function TournamentPage({ params, searchParams }: PageProps
   const played = data.stages.flatMap((s) => s.matches).filter((m) => m.scoreA !== null).length;
   const totalGames = data.stages.flatMap((s) => s.matches).length;
 
+  // Worte der Ampel auf der Turnierseite (Tooltip und Vorlesen): dieselben wie die Legende, nie „In der Lobby“ (das ist das Wort der Spiele)
+  const ampelWorte: Record<Light, string> = { red: "Angemeldet", orange: "Team komplett", green: noMoney ? "bereit" : data.cardMode ? "Karte hinterlegt" : "Bezahlt" };
+  const mitspielerWeg = !(gesperrtFuerNutzer(user) && pfadGesperrt("/mitspieler")); // TURNIER_ONLY sperrt /mitspieler: dann nur Weg 1
   const lightOf = (teamReady: boolean, paid: boolean): Light => (paid ? "green" : teamReady ? "orange" : "red");
 
   // Neuer Look (Paket 5b-2a, Schalter look_start_enabled, Standard AUS): nur Kopf, Veranstalter-Bereich (zugeklappt) und leere Teamliste werden anders dargestellt; Daten, Aktionen und alle Texte sind dieselben
@@ -175,7 +179,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     </>
   );
   const locale = await getLocale();
-  const regFormular = zeigtAnmeldung && v ? <RegisterForm tournamentId={t.id} teams={v.registerableTeams} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} /> : null;
+  const regFormular = zeigtAnmeldung && v ? <RegisterForm tournamentId={t.id} teams={v.registerableTeams} mindest={MIN_PLAYERS_PER_TEAM} mitspielerWeg={mitspielerWeg} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} /> : null;
   const teamHinweis = zeigtTeamHinweis ? <NoTeamHint locale={locale} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} /> : null;
   const ablauf = (
     <>
@@ -296,7 +300,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       {venueOptions && <TournamentVenuePick tournamentId={t.id} options={venueOptions} declinedCode={declined && declinedCode ? DECLINE_LABELS[declinedCode] : null} />}
       {!imLook && (
         <>
-      {v && v.registerableTeams.length > 0 && !data.deadlinePassed && <RegisterForm tournamentId={t.id} teams={v.registerableTeams} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} />}
+      {v && v.registerableTeams.length > 0 && !data.deadlinePassed && <RegisterForm tournamentId={t.id} teams={v.registerableTeams} mindest={MIN_PLAYERS_PER_TEAM} mitspielerWeg={mitspielerWeg} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} />}
       {v && data.registrationOpen && !v.isOrganizer && !v.captainTeamId && !v.myTeamId && v.registerableTeams.length === 0 && v.joinableTeamIds.length === 0 && (
         <NoTeamHint locale={await getLocale()} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} />
       )}
@@ -311,7 +315,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           <div className="flex flex-wrap gap-2">
             <Link href={`/turniere/${t.id}/druck${tokenQuery}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !min-h-11 !px-4 text-sm" data-testid="druck-link">Spielplan drucken</Link>
             {inRegistration && free && teams.filter((x) => x.ready).length >= 4 && (teams.length < t.maxTeams || teams.some((x) => !x.ready)) && (
-              <ActionButton action={closeWithJoinedAction.bind(null, t.id)} label={`Anmeldung schließen und mit den ${teams.filter((x) => x.ready).length} bereiten Teams starten`} confirm="Die Anmeldung wird geschlossen. Teams, die noch nicht komplett sind, sind nicht dabei. Danach erscheint der Spielplan." className="btn btn-primary !min-h-11 !px-4 text-sm" />
+              <ActionButton action={closeWithJoinedAction.bind(null, t.id)} label={`Anmeldung schließen und mit den ${teams.filter((x) => x.ready).length} kompletten Teams starten`} confirm="Die Anmeldung wird geschlossen. Teams, die noch nicht komplett sind, sind nicht dabei. Danach erscheint der Spielplan." className="btn btn-primary !min-h-11 !px-4 text-sm" />
             )}
             {inRegistration && !free && data.deadlinePassed && teams.length < t.maxTeams && teams.length >= 4 && (
               <ActionButton action={closeWithJoinedAction.bind(null, t.id)} label={`Mit den ${teams.length} angemeldeten Teams starten`} confirm="Die Teamzahl wird auf die angemeldeten Teams gesenkt. Danach wird der Preis berechnet, sobald alle Teams komplett sind." className="btn btn-primary !min-h-11 !px-4 text-sm" />
@@ -336,9 +340,9 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         {data.cardMode && !(v?.isOrganizer || v?.myTeamId) && <p className="text-sm text-muted" data-testid="teams-count">Teams angemeldet: {teams.length} · {STATUS[t.status]}</p>}
         {(inRegistration || inPayment) && !(data.cardMode && !(v?.isOrganizer || v?.myTeamId)) && (
           <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" data-testid="tournament-legend">
-            <span className="flex items-center gap-1.5"><PlayerLight light="red" paymentsOn={!noMoney} /> angemeldet</span>
-            <span className="flex items-center gap-1.5"><PlayerLight light="orange" paymentsOn={!noMoney} /> Team komplett{noMoney ? "" : data.cardMode ? ", noch keine Karte" : ", noch nicht bezahlt"}</span>
-            <span className="flex items-center gap-1.5"><PlayerLight light="green" paymentsOn={!noMoney} /> {noMoney ? "bereit" : data.cardMode ? "Karte hinterlegt" : "bezahlt"}</span>
+            <span className="flex items-center gap-1.5"><PlayerLight light="red" paymentsOn={!noMoney} labels={ampelWorte} /> angemeldet</span>
+            <span className="flex items-center gap-1.5"><PlayerLight light="orange" paymentsOn={!noMoney} labels={ampelWorte} /> Team komplett{noMoney ? "" : data.cardMode ? ", noch keine Karte" : ", noch nicht bezahlt"}</span>
+            <span className="flex items-center gap-1.5"><PlayerLight light="green" paymentsOn={!noMoney} labels={ampelWorte} /> {noMoney ? "bereit" : data.cardMode ? "Karte hinterlegt" : "bezahlt"}</span>
           </p>
         )}
         {teams.length === 0 ? (
@@ -376,7 +380,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                           {p.userId === user?.id && <span className="ml-2 text-xs text-muted">(du)</span>}
                         </span>
                         <span className="flex items-center gap-2">
-                          {team.showLights && <PlayerLight light={lightOf(team.ready, p.paid || (free && inPayment))} paymentsOn={!noMoney} />}
+                          {team.showLights && <PlayerLight light={lightOf(team.ready, p.paid || (free && inPayment))} paymentsOn={!noMoney} labels={ampelWorte} />}
                           {inRegistration && !p.isCaptain && (mine || manage) && <ActionButton action={leavePlayerAction.bind(null, t.id, p.userId)} label="Entfernen" confirm="Spieler aus dem Kader nehmen?" />}
                         </span>
                       </li>
@@ -432,7 +436,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       </section>
 
       {!data.bracketVisible && (inRegistration || inPayment) && (
-        <p className="card text-sm text-muted" data-testid="bracket-hidden">{noMoney ? "Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams komplett sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams." : data.cardMode ? "Das Bracket erscheint, sobald alle Teams komplett sind, alle Spieler eine Karte hinterlegt haben, jeder Captain „Bereit“ gedrückt hat und der Anteil zur Frist abgebucht ist." : "Das Bracket erscheint, sobald alle Teams komplett sind, alle Spieler bezahlt haben und jeder Captain „Bereit“ gedrückt hat."}</p>
+        <p className="card text-sm text-muted" data-testid="bracket-hidden">{noMoney ? "Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams komplett sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den kompletten Teams." : data.cardMode ? "Das Bracket erscheint, sobald alle Teams komplett sind, alle Spieler eine Karte hinterlegt haben, jeder Captain „Bereit“ gedrückt hat und der Anteil zur Frist abgebucht ist." : "Das Bracket erscheint, sobald alle Teams komplett sind, alle Spieler bezahlt haben und jeder Captain „Bereit“ gedrückt hat."}</p>
       )}
       {imLook && ablauf}
       </Spalte>
