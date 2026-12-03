@@ -51,6 +51,7 @@ import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
 import { lookAn } from "@/server/look-schalter";
 import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
+import { PHASE_LABEL } from "@/lib/lobby-phase";
 import { AbsageNachAbbuchung } from "./AbsageNachAbbuchung";
 import { isOwner } from "@/lib/roles";
 import { CoverButton, CoverCoveringCard, ReleaseCover } from "./CoverShare";
@@ -58,14 +59,6 @@ import { LobbyRoster, ParticipantName } from "./LobbyRoster";
 import { LobbyCaptainBarFor } from "./LobbyCaptainBar";
 
 export const metadata: Metadata = { title: "Lobby", robots: { index: false } };
-
-const STATUS: Record<string, { label: string; tone: string }> = {
-  lobby: { label: "Wartet auf Spieler", tone: "text-ink" },
-  confirmed: { label: "Bestätigt", tone: "text-accent-fg" },
-  cancelled: { label: "Abgesagt", tone: "text-ink" },
-  played: { label: "Gespielt", tone: "text-muted" },
-  disputed: { label: "Ergebnis strittig", tone: "text-ink" },
-};
 
 export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const { id } = await params;
@@ -135,7 +128,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const wartetOhneKarte = nachrueckbar && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
   if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
-  const status = STATUS[match.status] ?? STATUS.lobby;
+  const status = PHASE_LABEL[view.phase]; // Backlog 430: Kopf und Dein Stand aus derselben Phase
   // Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto, Halle und Termin ändert der Veranstalter im Feld PrivateHallSection
   const scheduling = isPrivate ? null : await getScheduling(match);
   const veto = isPrivate ? null : await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
@@ -267,7 +260,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
             gast={match.awayName}
             meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}</>}
             status={status.label}
-            statusTon={STATUS_TON_LOBBY[match.status] ?? "info"}
+            statusTon={STATUS_TON_LOBBY[view.phase] ?? "info"}
             chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
           />
           <LobbyStand aktion={stand.aktion ?? null} text={stand.zeile} anmeldenHref={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} spielHref={`/spiele/${match.id}`} uebersichtHref={zurUebersicht ? `/lobby/${match.id}/uebersicht` : undefined} />
