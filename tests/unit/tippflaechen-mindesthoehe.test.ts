@@ -15,18 +15,8 @@ function zuKlein(wert: string): boolean {
 const treffer = (text: string): number =>
   text.split("\n").reduce((summe, zeile) => summe + [...zeile.matchAll(KLASSE)].filter((m) => zuKlein(m[2]) && (m[1] === "!" || m[3] === "!" || /\b(btn|field)\b/.test(zeile))).length, 0);
 
-// Noch offene Stellen mit genauer Anzahl (Admin bzw. gerade in anderen Zweigen bearbeitet). Zahlen dürfen nur sinken; wer eine Datei bereinigt, senkt oder streicht hier den Eintrag.
+// Noch offene Stellen mit genauer Anzahl (gerade in anderen Zweigen oder Bereichen bearbeitet). Zahlen dürfen nur sinken; wer eine Datei bereinigt, senkt oder streicht hier den Eintrag.
 const OFFEN: Record<string, number> = {
-  "src/app/admin/beweis/page.tsx": 2,
-  "src/app/admin/finanzen/page.tsx": 2,
-  "src/app/admin/finanzen/rechnungen/page.tsx": 1,
-  "src/app/admin/ligen/page.tsx": 1,
-  "src/app/admin/moderation/ModerationButtons.tsx": 3,
-  "src/app/admin/nutzer/UserActions.tsx": 2,
-  "src/app/admin/profitag/page.tsx": 2,
-  "src/app/admin/spiele/page.tsx": 3,
-  "src/app/admin/teams/TeamActions.tsx": 3,
-  "src/app/admin/zahlungsstreit/page.tsx": 2,
   "src/app/matchmaking/page.tsx": 3,
   "src/app/mitspieler/PostForm.tsx": 2,
   "src/app/teams/[slug]/TeamManage.tsx": 1,
