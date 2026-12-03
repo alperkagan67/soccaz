@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { gesperrtFuerNutzer, pfadGesperrt } from "@/lib/turnier-only";
 import { getT } from "@/server/locale";
+import { SUCHE_ASSISTENT_PFAD, sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { getCurrentUser } from "@/server/session";
 import { isVenueManager } from "@/server/venue-access-rules";
 
@@ -14,6 +16,8 @@ export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) 
   const nurTurnier = gesperrtFuerNutzer(user);
   const show = (href: string) => !nurTurnier || !pfadGesperrt(href);
   const hallenHref = user && (await isVenueManager(user.id)) ? "/halle" : "/halle/anfragen";
+  const assistentAn = await sucheAssistentAn();
+  const einstieg = sucheEinstieg(assistentAn, Boolean(user));
   const gruppen: { titel: string; label: string; links: [string, string][] }[] = [
     {
       titel: "Entdecken",
@@ -25,7 +29,7 @@ export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) 
         ["/spieler", t("footer.players")],
         ["/hallen", t("footer.venues")],
         ["/mitspieler", t("footer.freePlayers")],
-        ["/matchmaking", t("footer.matchmaking")],
+        [einstieg.href, assistentAn ? einstieg.label : t("footer.matchmaking")], // Spiel suchen (Schalter AN) bzw. Spiel anbieten wie bisher
       ],
     },
     {
@@ -52,7 +56,7 @@ export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) 
     <div className={kompakt ? "lk-fuss lk-fuss-kompakt" : "lk-fuss"} data-look-fuss data-testid="look-fuss">
       <div className="lk-fuss-gruppen">
         {gruppen.filter((g) => !kompakt || g.titel === "Rechtliches").map((g) => {
-          const links = g.links.filter(([href]) => show(href));
+          const links = g.links.filter(([href]) => show(href.startsWith("/anmelden?next=") ? SUCHE_ASSISTENT_PFAD : href)); // Gäste: der Anmeldeumweg gilt wie der Pfad dahinter
           if (links.length === 0) return null;
           return (
             <nav key={g.titel} aria-label={g.label} className="lk-fuss-gruppe">

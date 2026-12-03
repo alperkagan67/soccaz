@@ -77,7 +77,8 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
     expect(lesen("src/app/StartLook.tsx")).toContain("<MyGames userId={user.id} />"); // my-games, my-game
   });
   it("Linktexte der Spielarten bleiben", () => {
-    for (const t of ["Spiel anbieten", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
+    for (const t of ["einstieg.label", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
+    expect(lesen("src/lib/suche-einstieg.ts"), "der bisherige Linktext steht im Helfer (Schalter AUS)").toContain("Spiel anbieten");
     expect(lesen("src/components/look/LookSpielarten.tsx"), "„Offene Spiele ansehen“ steht schon im Kopf, nicht doppelt in der Karte").not.toContain("Offene Spiele ansehen");
     for (const k of ["home.start", "home.continue", "home.toTournaments", "home.viewRequests"]) expect(alles, k).toContain(k); // „Team gründen“ steht auf Meine Spiele und in den Schritten, im Kopf nur EIN Textlink
   });
@@ -266,7 +267,7 @@ describe("Startseite im Look: Politur v7", () => {
     expect(css).toContain(".lk-turnierbaum { margin-inline: -3rem;");
     const s = lesen("src/app/StartLook.tsx");
     expect(s).toContain('className="lk-leer-zahl lk-anzeige"');
-    expect(s).toContain('lk-btn lk-btn-leise">Spiel anbieten');
+    expect(s).toContain('lk-btn lk-btn-leise">{einstieg.label}'); // Text aus dem Helfer (Schalter AUS: Spiel anbieten)
     expect(s).not.toContain("lk-leer space-y-3");
   });
 });

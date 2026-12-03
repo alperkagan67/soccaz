@@ -25,7 +25,7 @@ describe("Einstieg Spiel suchen", () => {
 describe("Einstieg Spiel suchen: Schalter AUS bleibt an jeder Stelle der alte Weg (Wächter)", () => {
   const lies = (p: string) => readFileSync(p, "utf8");
   it("jede umgehängte Stelle nimmt Text und Ziel aus dem Helfer; ohne Schalter liefert er die alten Werte", () => {
-    for (const p of ["src/components/GameModes.tsx", "src/app/suche/page.tsx", "src/app/teams/[slug]/page.tsx", "src/app/manifest.ts", "src/app/app/page.tsx", "src/components/Footer.tsx"]) {
+    for (const p of ["src/components/GameModes.tsx", "src/app/suche/page.tsx", "src/app/teams/[slug]/page.tsx", "src/app/manifest.ts", "src/app/app/page.tsx", "src/components/Footer.tsx", "src/app/StartLook.tsx", "src/components/look/LookSpielarten.tsx", "src/components/look/LookFuss.tsx", "src/app/app/MeineSpieleLook.tsx"]) {
       expect(lies(p), p).toMatch(/suche-einstieg/);
       expect(lies(p), `${p}: kein fester Weg zu /matchmaking mehr`).not.toMatch(/href="\/matchmaking"/);
     }
