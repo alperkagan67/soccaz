@@ -33,5 +33,5 @@ Schwere: **Blocker** = Weg nicht fortsetzbar oder Hell-Dunkel-Bruch, **Stolpern*
 
 ## 5. Nach dem Lauf (Pflicht)
 1. Server beenden; Port-Beleg (`netstat -ano`, Listener des Ports = 0) und `tasklist | grep -ci headless` = 0.
-2. Schalter `look_start_enabled` wieder AUS (Worker-DB), Seeds aufräumen (`seed-demo.mjs --clean`).
+2. Schalter `look_start_enabled` wieder AUS (Worker-DB), Seeds aufräumen (`seed-demo.mjs --clean`) UND die Zahlungsschalter `payments_enabled` und `card_payments_enabled` wieder AUS (nur Worker-DB, im Admin oder per `setPlatformSetting`): `seed-demo.mjs` schaltet sie EIN, `--clean` stellt sie nicht zurück (Backlog-Zeile an w2). Stand 2026-12-03: nach dem Trockentest von w1 in `soccaz_w1` wieder AUS gestellt (vorher beide EIN, nachher beide AUS).
 3. Ergebnis (Belegtabelle, Bilder, Befunde nach Schwere) an den Task Manager; Blocker gehen vor dem Einschalten ins Backlog.
