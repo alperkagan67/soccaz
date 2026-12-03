@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 // Footer "Für Hallenbetreiber": nie ein Weg in die Seite-nicht-gefunden. Mit eigener Halle auf /halle, sonst (auch als Gast) zur Anmeldung der Halle (Erstnutzer-Test 484, Ziel A).
 const stand = vi.hoisted(() => ({ user: null as null | { id: string }, halle: false }));
+vi.mock("@/server/suche-assistent", () => ({ sucheAssistentAn: async () => false })); // Schalter AUS: kein Datenbankzugriff im Unit-Test
 vi.mock("next/navigation", () => ({ usePathname: () => "/", useRouter: () => ({ push() {}, refresh() {} }) }));
 vi.mock("@/server/locale", () => ({ getT: async () => ({ locale: "de", t: (k: string) => k }) }));
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => stand.user }));

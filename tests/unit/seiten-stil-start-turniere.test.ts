@@ -59,7 +59,8 @@ describe("AC-5: Test-IDs und Wortlaut der Start-Bindungen bleiben", () => {
   it("game-modes, mode-team, mode-private, mode-tournament, how-it-works, platform-stats und die Linktexte", () => {
     const gm = src("src/components/GameModes.tsx");
     for (const id of ["game-modes", "mode-team", "mode-private", "mode-tournament"]) expect(gm).toContain(`data-testid="${id}"`);
-    for (const t of ["Spiel anbieten", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(gm).toContain(t);
+    for (const t of ["einstieg.label", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(gm).toContain(t);
+    expect(src("src/lib/suche-einstieg.ts")).toContain("Spiel anbieten"); // der bisherige Linktext steht im Helfer (Schalter AUS)
     const how = src("src/components/HowItWorks.tsx");
     expect(how).toContain('data-testid="how-it-works"');
     expect(how).toContain('data-testid="platform-stats"');

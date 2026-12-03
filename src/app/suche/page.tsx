@@ -9,6 +9,8 @@ import { SPIELART_TEXT } from "@/lib/spielarten-texte";
 import { CITIES, filterSchema } from "@/lib/validation";
 import { myChallenges } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 
 export const metadata: Metadata = { title: "Offene Spiele" };
 
@@ -19,6 +21,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
   const kind = one(raw.art) === "lobby" ? "match" : one(raw.art) === "suche" ? "search" : undefined;
   const active = Object.values(filter).some((v) => v !== undefined) || kind !== undefined;
   const user = await getCurrentUser();
+  const einstieg = sucheEinstieg(await sucheAssistentAn(), Boolean(user));
   const challenges = user?.onboardedAt ? await myChallenges(user.id) : { incoming: [], outgoing: [] };
 
   return (
@@ -35,7 +38,7 @@ export default async function SearchPage({ searchParams }: PageProps<"/suche">) 
           <li className="space-y-2" data-testid="search-mode-team">
             <h3 className="font-semibold">{SPIELART_TEXT.team.title}</h3>
             <p className="text-sm text-muted">{SPIELART_TEXT.team.text}</p>
-            <Link href="/matchmaking" className="btn btn-primary">Spiel anbieten</Link>
+            <Link href={einstieg.href} className="btn btn-primary">{einstieg.label}</Link>
           </li>
           <li className="space-y-2" data-testid="search-mode-private">
             <h3 className="font-semibold">{SPIELART_TEXT.private.title}</h3>
