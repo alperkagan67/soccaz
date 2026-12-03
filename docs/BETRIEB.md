@@ -114,6 +114,12 @@ Turnier-Anmeldung nur mit einem Team ab 4 Mitgliedern; Privatspiele nur zwischen
 
 Gilt für alle Agenten auf dem Entwicklungsrechner, nicht für den Server: lokal **kein voller Unit-Lauf**, nur die betroffenen Testdateien mit `--maxWorkers=2` (den vollen Lauf macht die CI); im ganzen Team **höchstens ein Dev-Server und ein Browser gleichzeitig**, Zuteilung durch den Task Manager; Server, Browser und Vitest sofort nach Gebrauch beenden; Port 3100 gehört dem Nutzer; Warten auf einen Server nie mit `sleep`, sondern mit `curl --retry`. Quelle: `CLAUDE.md` („Stolperfallen“) und Orchestrator, 2026-12-03 (keine Änderung an `CLAUDE.md`).
 
+**Warte-Hook** (`.claude/hooks/sleep.mjs`, nur für die Agenten, #653): blockiert Befehle, die im Vordergrund warten: Schlafbefehle über 30 Sekunden oder mit nicht prüfbarer Dauer, das Beobachten von CI-Läufen, `wait-on`, fortlaufendes Mitlesen von Dateien, Warten auf `hc` ohne kurzes Zeitlimit und Warteschleifen. Richtig: im Hintergrund starten oder den Stand später einmal abfragen. Der Hook prüft nur Text (Schutz gegen Versehen, nicht gegen Absicht) und schlägt deshalb auch an, wenn ein Befehl solche Wörter nur zitiert; die genaue Liste und die Grenzen stehen im Kopf der Datei.
+
+## Abhängigkeiten: feste Versionen
+
+`package.json`, `overrides`, setzt einzelne indirekte Pakete auf eine feste oder Mindest-Version, darunter `minimatch` unter `@typescript-eslint/typescript-estree` ab 11.0.8 (#651, Dependabot-Warnungen). `cross-spawn` steht im Lockfile auf 7.1.2 (#471). Nach jeder Änderung am Lockfile den Diff auf fremde Blöcke prüfen und mit `npm ci` bestätigen.
+
 ## Sicherung und Wiederherstellung
 
 - Täglich 03:30 UTC erzeugt der Dienst `backup` eine Sicherung in `./backups` (14 Tage Aufbewahrung).
