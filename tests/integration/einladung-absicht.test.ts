@@ -3,6 +3,9 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, teamMembers, teams } from "@/db/schema";
 import { ABSICHT_COOKIE, absichtWert } from "@/lib/einladung-absicht";
+import { joinTeamAction } from "@/server/actions";
+import { acceptPrivateInviteAction } from "@/server/privategame-actions";
+import { EINLADUNG_VERSUCHE_MAX } from "@/server/einladung-limit";
 import { anmeldenMitEinladungAction, beitretenMitAbsichtAction, einladungslinkEinfuegenAction } from "@/server/einladung-absicht-actions";
 import { einladungAbsichtVorhanden } from "@/server/einladung-absicht";
 import { createInvite, joinWithInvite, MAX_TEAM_MEMBERS } from "@/server/teams";
@@ -268,5 +271,31 @@ describe("Teamgröße unter Last (joinWithInvite zählt und fügt unter der Team
     await db.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, team.id));
     await expect(joinWithInvite(p.id, token)).rejects.toThrow(/ungültig/);
     expect(await mitglied(team.id, p.id)).toBe(false);
+  });
+});
+
+describe("Begrenzung je Konto (Backlog 420)", () => {
+  const form = (t: string) => {
+    const f = new FormData();
+    f.set("text", t);
+    return f;
+  };
+  const MELDUNG = "Zu viele Versuche. Bitte warte einen Moment.";
+
+  it("nach 20 Versuchen dieselbe Meldung für gültige und ungültige Links, ohne Cookie und ohne Beitritt; gemeinsamer Zähler für alle drei Aktionen; ein anderes Konto ist nicht betroffen", async () => {
+    const { team, token } = await einladung();
+    const viel = await makeUser("ealimit");
+    sitzung.user = viel;
+    for (let i = 0; i < EINLADUNG_VERSUCHE_MAX; i++) expect((await einladungslinkEinfuegenAction(null, form("Quatsch")) as { error: string }).error).not.toBe(MELDUNG);
+    jar.werte.clear();
+    for (const eingabe of ["Quatsch", `/einladung/${token}`]) expect(await einladungslinkEinfuegenAction(null, form(eingabe))).toEqual({ error: MELDUNG });
+    expect(jar.werte.size).toBe(0);
+    expect(await joinTeamAction(token)).toEqual({ error: MELDUNG });
+    expect(await joinTeamAction("x".repeat(22))).toEqual({ error: MELDUNG });
+    expect(await mitglied(team.id, viel.id)).toBe(false);
+    expect(await acceptPrivateInviteAction("x".repeat(22), {}, new FormData())).toEqual({ error: MELDUNG });
+
+    sitzung.user = await makeUser("ealimit2");
+    expect(await einladungslinkEinfuegenAction(null, form(`/einladung/${token}`))).toMatchObject({ ok: true });
   });
 });

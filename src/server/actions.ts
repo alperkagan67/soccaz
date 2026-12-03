@@ -23,6 +23,8 @@ import { markAllRead, removePushSubscription, savePrefs, savePushSubscription } 
 import { acceptRequest, cancelRequest, createRequest } from "./requests";
 import { castMvpVote, markNoShow } from "./stats";
 import { createInvite, createTeam, DomainError, joinWithInvite } from "./teams";
+import { zuVieleEinladungsVersuche } from "./einladung-limit";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { safeInternalPath } from "@/lib/safe-path";
 import { assertBereichOffen, assertSpielOffen, bereichGesperrt } from "./turnier-only";
 import { KOMMT_BALD_TEXT } from "@/lib/turnier-only";
@@ -108,6 +110,7 @@ export async function createInviteAction(teamId: string): Promise<{ token?: stri
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- useActionState ruft mit (vorher, formData); beide werden hier nicht gebraucht
 export async function joinTeamAction(token: string, _prev?: ActionState, _formData?: FormData): Promise<ActionState> {
   const user = await requireUser(`/einladung/${token}`);
+  if (zuVieleEinladungsVersuche(user.id)) return { error: translate(DEFAULT_LOCALE, "team.einladung.zuViele") };
   let slug: string;
   try {
     slug = (await joinWithInvite(user.id, token)).teamSlug;

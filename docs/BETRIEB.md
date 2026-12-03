@@ -52,6 +52,11 @@ Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als
 - `audit_actor_action_at_idx` auf `audit_log (actor_id, action, at)` für Abfragen nach Person, Aktion und Zeit (Grenzen für Einspringer). Der Index wird ohne `CONCURRENTLY` angelegt: während des Anlegens warten Schreibzugriffe auf `audit_log`; bei der heutigen Größe kurz.
 - **Rückfall:** `drizzle/down/0066_down.sql` (löscht nur den Index, keine Daten).
 
+## Begrenzung beim Prüfen von Einladungslinks (Backlog 420)
+
+- Je Konto höchstens 20 Versuche in 10 Minuten (Link einfügen, Team beitreten, Gegner-Einladung annehmen; ein gemeinsamer Zähler, `src/server/einladung-limit.ts`). Keine Begrenzung je Adresse (es wird keine IP gespeichert); Seitenaufrufe von Gästen sind nicht begrenzt (dafür wäre der Proxy der Ort).
+- Der Zähler liegt im Speicher je Prozess: ein Neustart setzt ihn zurück, mehrere Instanzen zählen getrennt.
+
 ## Monatsjob
 
 Am 1. jedes Monats schreibt `close-city-challenge` den Vormonat der Stadt-Challenge fest. Er ist mehrfach ausführbar und wirkt nur einmal. Alle Jobs: `src/server/jobs.ts`.

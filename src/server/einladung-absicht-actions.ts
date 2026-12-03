@@ -7,6 +7,7 @@ import { redirect } from "next/navigation";
 import { ABSICHT_COOKIE, ABSICHT_LAUFZEIT_S, ABSICHT_PFAD, TOKEN_MUSTER, absichtGueltig, absichtWert, tokenAusText } from "@/lib/einladung-absicht";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { absichtSchluessel } from "./einladung-absicht";
+import { zuVieleEinladungsVersuche } from "./einladung-limit";
 import { requireLoggedIn, requireUser } from "./session";
 import { DomainError, getInvitePreview, joinWithInvite } from "./teams";
 
@@ -34,7 +35,8 @@ export async function anmeldenMitEinladungAction(token: string): Promise<void> {
 
 /** Willkommen, "Ich wurde eingeladen" ohne Link: prüft einen eingefügten Link oder ein Token und merkt die Absicht. Tritt NICHT bei. */
 export async function einladungslinkEinfuegenAction(_prev: EinladungslinkErgebnis | null, formData: FormData): Promise<EinladungslinkErgebnis> {
-  await requireLoggedIn();
+  const user = await requireLoggedIn();
+  if (zuVieleEinladungsVersuche(user.id)) return { error: text("team.einladung.zuViele") }; // vor dem Nachschlagen: kein Orakel
   const token = tokenAusText(formData.get("text"));
   if (!token) return { error: text("team.einladung.ungueltig") };
   const vorschau = await getInvitePreview(token);
