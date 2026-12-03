@@ -200,7 +200,7 @@ test("Bilder für die Abnahme (nur mit BILDER_ZIEL)", async ({ browser }) => {
   mkdirSync(ziel!, { recursive: true });
   const owner = await konto(browser, "ladbild", "owner");
   await setPlatformSetting("look_start_enabled", true);
-  for (const [pfad, name, breite] of [["/admin", "uebersicht", 1440], ["/admin/nutzer", "nutzer", 1440], ["/admin/moderation", "moderation", 1440], ["/admin/protokoll", "protokoll", 1440], ["/admin", "uebersicht", 390]] as const) {
+  for (const [pfad, name, breite] of [["/admin", "uebersicht", 1440], ["/admin/nutzer", "nutzer", 1440], ["/admin/moderation", "moderation", 1440], ["/admin/protokoll", "protokoll", 1440], ["/admin", "uebersicht", 390], ["/admin/nutzer", "nutzer", 390]] as const) {
     await owner.setViewportSize({ width: breite, height: 900 });
     await owner.goto(pfad);
     await expect(owner.getByRole("navigation", { name: "Admin-Bereich" })).toBeVisible({ timeout: 60_000 });

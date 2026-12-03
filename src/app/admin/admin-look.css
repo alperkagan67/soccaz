@@ -38,13 +38,13 @@
 
 /* Abnahme-Fixes (Design-Prüfer): lesbare Kleintexte, Tippflächen ab 44 px, kompakte Zeilen, Überschriften wie in der Übersicht. Nur Darstellung unter dem Admin-Marker; die Seiten selbst bleiben unverändert. */
 /* 1. Kleintexte mindestens 14 px und ein höherer Kontrast für gedämpften Text (Mischung aus Tinte und Fläche, keine feste Farbe) */
-[data-admin-look] .text-xs { font-size: 0.875rem; line-height: 1.35; }
+[data-admin-look] .text-xs, [data-admin-look] .label { font-size: 0.875rem; line-height: 1.35; }
 [data-admin-look] .text-muted { color: color-mix(in srgb, var(--ink) 82%, var(--panel)); }
 [data-admin-look] .lk-admin-link { color: color-mix(in srgb, var(--ink) 82%, var(--panel)); }
 [data-admin-look] .lk-admin-link:hover, [data-admin-look] .lk-admin-link[aria-current="page"] { color: var(--ink); }
 
 /* 2. Tippflächen ab 44 px (Knöpfe, Auswahlfelder, Eingaben, Zusammenfassung, Beschriftung der Kästchen) */
-[data-admin-look] .btn, [data-admin-look] button, [data-admin-look] select.field, [data-admin-look] input.field, [data-admin-look] summary { min-height: 2.75rem !important; }
+[data-admin-look] .btn, [data-admin-look] button, [data-admin-look] select, [data-admin-look] input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), [data-admin-look] summary { min-height: 2.75rem !important; }
 [data-admin-look] summary { display: flex; align-items: center; }
 [data-admin-look] label.flex { min-height: 2.75rem; align-items: center; }
 [data-admin-look] .btn { display: inline-flex; align-items: center; justify-content: center; }
@@ -66,3 +66,5 @@
 @media (min-width: 1024px) {
   [data-admin-look] ~ .lk-fuss { width: min(72rem, calc(100vw - 4rem)); margin-left: calc((100% - min(72rem, calc(100vw - 4rem))) / 2); }
 }
+/* Auswahlfelder: die Utility-Klasse !min-h-9 (Tailwind-Schicht, wichtig) schlägt min-height aus dieser Datei; die Höhe selbst setzt sie nicht */
+[data-admin-look] select { height: 2.75rem; }
