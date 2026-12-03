@@ -37,7 +37,7 @@ Stand: Stapel Paket B (`feat/look-paket-b-v3`) + Paket C (L6b, L7c, L7b), Datum 
 |---|---|
 | `/admin/*` (20 Seiten inkl. Finanzen, Hallen, Moderation, Nutzer, Protokoll, Zahlungsstreit) | Admin-Teil bewusst hell und nüchtern; Look-Umbau nur als eigener Auftrag (w2 L9) |
 | `/admin/einstellungen` | enthält den Schalter selbst (Rückfall muss immer funktionieren) |
-| `/hallen`, `/hallen/[id]` | öffentliche Hallenliste, bewusst ausgeschlossen (Wächter `look-seiten.test`) |
+| `/hallen`, `/hallen/[id]` | Look: Hülle per Layout (Sperre innen), Titel und Zeilen im Look-Aufbau, Wächter `look-hallen.test`; Messung auf die ersten 15 Zeilen begrenzt (keine Paginierung, Backlog) |
 | `/turniere/[id]/druck`, `/overlay/[id]` | Druck und Stream-Overlay: eigene Darstellung |
 | `/kontakt`, `/unter-16` | Look klein: nur die Hülle per Layout (wie `/hilfe`), Seiten unverändert (Wächter `look-sonderseiten.test`) |
 | `/offline` | bleibt hell: statischer Rückfall ohne Schalter-Zugriff |
@@ -48,6 +48,6 @@ Stand: Stapel Paket B (`feat/look-paket-b-v3`) + Paket C (L6b, L7c, L7b), Datum 
 2. Assistenten und Mitteilungen (`/app/suche/neu`, `/app/privatspiel/neu`, `/app/benachrichtigungen`) und Lobby-Nebenseiten (`/lobby/offen/[entryId]`, `/lobby/[id]/uebersicht`, `/spiel/[token]`).
 3. `/ligen/[id]`, `/profitag*`, Turnier-Assistent-Feinschliff.
 4. Hilfe-Feinschliff (Aufklapp-Fragen, Suche); Rechtstexte bleiben unverändert.
-5. Sonderseiten (`/kontakt`, `/offline`, `/unter-16`); Admin nur als eigener Auftrag.
+5. Sonderseiten: `/kontakt` und `/unter-16` im Look (erledigt), `/offline` bleibt bewusst hell; Admin nur als eigener Auftrag.
 
 Wirkung: bis Stufe 1 ist jede Seite, die ein Erstnutzer auf dem Weg Start → Anmelden → Willkommen → App → Team gründen/Spiel suchen → Lobby betritt, in K oder H; Stilbrüche (hell/dunkel) gibt es dank Hülle und Marker nicht.
