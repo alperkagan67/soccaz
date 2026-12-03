@@ -11,6 +11,10 @@ describe("Betriebspapiere", () => {
     for (const [, ziel] of d.matchAll(/\]\(([^)#]+\.md)\)/g)) expect(existsSync(`docs/design/${ziel}`), `${name} -> ${ziel}`).toBe(true);
     expect(d).not.toMatch(/https?:\/\/|\b\d{1,2}\.\d{1,2}\.20\d\d\b/);
   });
+  it("die Sicherungs-Probe verweist auf den maßgeblichen Abschnitt 12.4 des Einseiters (den es gibt) statt ihn zu wiederholen", () => {
+    expect(lies("docs/design/sicherungs-probe.md")).toContain("Abschnitt 12.4");
+    expect(lies("docs/design/go-live-runbook.md")).toContain("### 12.4 Wiederherstellungsprobe");
+  });
   it("die genannten Skripte gibt es", () => {
     for (const f of ["scripts/restore-test.sh", "scripts/restore-test.mjs", "scripts/entwurf/lasttest.sh.entwurf", "src/server/providers/email.ts"]) expect(existsSync(f), f).toBe(true);
     expect(lies("src/server/providers/email.ts")).toContain("RESEND_API_KEY"); // das Papier beschreibt diesen Stand

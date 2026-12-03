@@ -8,12 +8,15 @@ Eine Sicherung ohne Wiederherstellungsprobe gilt nicht als Sicherung. Die Werkze
 | Gründliche Probe | `node scripts/restore-test.mjs <Sicherung>` (BETRIEB.md, „Restore-Probe“) | Zeilenzahlen gegen das Manifest, Summen und Beweiskette, je PASS/WARN/FAIL/SKIP | Die Sicherung des Hosters |
 | Zweite Kopie | Datei von dort in einen **eigenen** Ordner holen (nicht nach `backups`) und mit der gründlichen Probe prüfen | Die Kopie ist lesbar und vollständig | Verschlüsselung (noch Entwurf: [backup-verschluesselung.md](backup-verschluesselung.md)) |
 
-## Ablauf der gründlichen Probe auf einem eigenen Rechner
+## Ablauf der gründlichen Probe
 
-1. Sicherung **und** die gleichnamige `.manifest.json` in einen eigenen Ordner holen. Die Dateien enthalten personenbezogene Daten: nicht in Cloud-Ordner, nicht in das Repository, nach der Probe löschen.
-2. Nur gegen eine **lokale** Datenbank laufen lassen (das Skript legt dort eine Wegwerf-Datenbank `restore_check_*` an und rührt sonst nichts an): Aufruf und Voraussetzungen stehen in [BETRIEB.md](../BETRIEB.md), „Restore-Probe“.
-3. Ergebnis lesen: jedes `FAIL` ist ein Befund; `WARN` und `SKIP` nachlesen, nicht übergehen.
-4. Datum, Datei, Ergebnis und Dauer notieren (ohne Inhalte der Datenbank).
+**Maßgeblich ist der [Einseiter](go-live-runbook.md), Abschnitt 12.4** (Probe auf dem eigenen Rechner mit der zweiten Kopie, mit eigenem Schlüssel); Aufruf und Prüfungen: [BETRIEB.md](../BETRIEB.md), „Restore-Probe“. Hier nur, was leicht untergeht:
+
+- Nur gegen eine **lokale** Datenbank (das Skript legt dort eine Wegwerf-Datenbank `restore_check_*` an); das Konto braucht das Recht, Datenbanken anzulegen.
+- `psql` und `pg_dump` müssen mindestens so neu sein wie der Datenbank-Server.
+- Die gleichnamige `.manifest.json` gehört dazu; ohne sie fehlt der Vergleich der Zeilenzahlen.
+- Die Dateien enthalten personenbezogene Daten: nicht in Cloud-Ordner, nicht in das Repository, nach der Probe löschen.
+- Jedes `FAIL` ist ein Befund; `WARN` und `SKIP` nachlesen, nicht übergehen. Datum, Datei, Ergebnis und Dauer notieren (ohne Inhalte der Datenbank).
 
 ## Wann
 
