@@ -31,6 +31,8 @@ export type LobbyStandInput = {
   /** Kartenmodell und Preis unbekannt (preisZustand = offen, src/lib/zahlungspflicht.ts): die Letzte Bestätigung ist noch nicht möglich, Dein Stand nennt den Grund statt einer Hauptaktion (Backlog 233, R-T409). */
   priceOpen?: boolean;
   cardReady: boolean;
+  /** Der Server würde „Bereit“ gerade ablehnen (server/lobby.ts, bereitStand): keine Hauptaktion, den Grund nennt der gesperrte Knopf (Backlog 363). */
+  bereitGesperrt?: boolean;
   chargeFailure: LobbyFehlerFall | null; // eigene Abbuchung fehlgeschlagen: Fall (lobby-fehler.ts), sonst null
   minReady: number;
   /** Team, für das der Betrachter die Letzte Bestätigung geben darf (Captain), sonst null. */
@@ -93,6 +95,7 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
   if (s.chargeFailure === "freigabe") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Zahlung freigeben.", aktion: "freigeben" };
   if (s.chargeFailure === "karte") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Karte ändern.", aktion: "karte" };
   if (!s.ready) {
+    if (s.bereitGesperrt) return { zeile: "Du bist dabei, aber noch nicht bereit. Bereit machen geht gerade nicht.", aktion: null };
     return s.cardOn && !s.cardReady
       ? { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: Karte hinterlegen.", aktion: "karte" }
       : { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: bereit machen.", aktion: "bereit" };

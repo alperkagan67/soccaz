@@ -71,7 +71,8 @@
       "turnier-tiebreak.spec.ts",
       "halle-formular.spec.ts",
       "willkommen-turnier.spec.ts",
-      "privatspiel-fristen.spec.ts"
+      "privatspiel-fristen.spec.ts",
+      "bereit-pause.spec.ts"
     ],
     "4": [
       "halle-turnier.spec.ts",

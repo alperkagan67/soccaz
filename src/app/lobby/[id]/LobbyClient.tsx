@@ -56,6 +56,8 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
 type MyActionsProps = {
   /** Zahlungen AUS: kein Kartenhinweis beim Beitreten */
   aus?: boolean;
+  /** Grund, aus dem „Bereit“ abgelehnt würde (server/lobby.ts, bereitStand). Sperrt nur das Bereit-Werden, nie das Zurücknehmen. */
+  sperre?: string | null;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
@@ -72,9 +74,10 @@ type MyActionsProps = {
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, sperre = null }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
+  const grund = ready ? null : sperre; // Backlog 363: Knopf gesperrt, ruhig, mit genau einem Grund
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
   const payable = Boolean(card) && card?.priceCents != null && card.priceCents > 0; // Zahlungspflicht nur im Kartenmodell UND bei einem Preis > 0: kostenlos (0) und noch kein Preis (null) bekommen den schlichten Text, nie die Formel
 
@@ -142,12 +145,14 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
               {!card?.failure && (
                 <>
                 <button
-                  className={`btn w-full ${!ready && main === "bereit" ? "btn-primary" : "btn-ghost"} ${busy}`}
-                  disabled={pending || (!ready && Boolean(card && !card.ready))}
+                  className={`btn w-full ${!ready && !grund && main === "bereit" ? "btn-primary" : "btn-ghost"} ${grund ? "disabled:opacity-60" : ""} ${busy}`}
+                  disabled={pending || Boolean(grund) || (!ready && Boolean(card && !card.ready))}
+                  aria-describedby={grund ? "bereit-grund" : undefined}
                   onClick={() => run(() => setReadyAction(matchId, !ready))}
                 >
                   {ready ? ZP.gameNotReady : payable ? ZP.gameReady : ZP.gameReadyFree}
                 </button>
+                {grund && <p id="bereit-grund" className="text-sm text-muted" data-testid="bereit-grund">{grund}</p>}
                 {!ready && payable && <p className="text-sm text-muted" data-testid="ready-amount">{betragszeile(card?.estimateCents != null ? formatEuro(card.estimateCents) : null, Boolean(card?.estimateFixed))}</p>}
                 </>
               )}

@@ -36,7 +36,7 @@ import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
-import { bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
+import { bereitStand, bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
 import { ChallengePanel } from "./ChallengePanel";
@@ -205,6 +205,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && teamKomplett }; // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste); Regel wie der Server (teamComplete)
   });
   const myFinal = finalTeams.find((t) => t.id === myFinalTeamId);
+  const bereitGrund = user && v.participant && !v.participant.ready ? await bereitStand(match.id, user.id) : null; // Backlog 363: Stand und Knopf aus der Prüfung der Aktion
   const stand = lobbyStand({
     signedIn: Boolean(user),
     status: match.status,
@@ -228,6 +229,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
+    bereitGesperrt: Boolean(bereitGrund),
     minReady: mindest,
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
   });
@@ -379,6 +381,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           ready={v.participant?.ready ?? false}
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
+          sperre={bereitGrund}
           card={cardOn && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}
