@@ -52,10 +52,18 @@ describe("Bereit-Knopf mit Sperre", () => {
     expect(h).not.toContain(GRUND);
     expect(h).toMatch(/<button class="btn w-full btn-ghost[^"]*">/);
   });
+  it("ohne hinterlegte Karte gesperrt, außer der Server verlangt keine (Preis 0)", () => {
+    const card = { ready: false, mandateText: "Mandat", fake: true, priceCents: 0, estimateCents: null, estimateFixed: false, stored: null };
+    const mit = (karteNoetig?: boolean) => knopf(renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: true, main: "bereit" as never, card: card as never, ...(karteNoetig === undefined ? {} : { karteNoetig }) })), "Ich bin bereit");
+    expect(mit()).toContain("disabled=");
+    expect(mit(true)).toContain("disabled=");
+    expect(mit(false)).not.toContain("disabled=");
+  });
   it("Wächter: Seite und Aktion nutzen dieselbe Prüfung (bereitSperre)", () => {
     const server = readFileSync("src/server/lobby.ts", "utf8");
     expect(server.match(/bereitSperre\(/g)?.length).toBeGreaterThanOrEqual(3); // Definition, setReady, bereitStand
     expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("await bereitStand(match.id, user.id)");
+    expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("karteNoetig={bereit ? bereit.karteFehlt : true}");
     expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("sperre={bereitGrund}");
   });
 });

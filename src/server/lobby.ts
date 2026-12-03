@@ -478,16 +478,18 @@ export async function bereitSperre(tx: Tx, match: MatchRow, me: { paidCents: num
   return null;
 }
 
-/** Für die Anzeige am Knopf „Ich bin bereit“: Grund, aus dem die Aktion ablehnen würde (nur lesend). Der Kartenfall hat schon seinen eigenen Hinweis und liefert null. */
-export async function bereitStand(matchId: string, userId: string): Promise<string | null> {
+/** Für die Anzeige am Knopf „Ich bin bereit“ (nur lesend): `grund`, aus dem die Aktion ablehnen würde; `karteFehlt` für den Kartenfall, der schon seinen eigenen Hinweis hat. */
+export async function bereitStand(matchId: string, userId: string): Promise<{ grund: string | null; karteFehlt: boolean }> {
+  const frei = { grund: null, karteFehlt: false };
   const lesend = db as unknown as Tx;
   const [match] = await lesend.select().from(matches).where(eq(matches.id, matchId));
-  if (!match) return null;
+  if (!match) return frei;
   const me = await findParticipant(lesend, matchId, userId);
-  if (!me?.teamId) return null;
-  if (await hasChargeRows(lesend, matchId)) return CHARGES_LOCKED;
+  if (!me?.teamId) return frei;
+  if (await hasChargeRows(lesend, matchId)) return { grund: CHARGES_LOCKED, karteFehlt: false };
   const sperre = await bereitSperre(lesend, match, me, userId);
-  return sperre && sperre.code !== "karte" ? sperre.text : null;
+  if (!sperre) return frei;
+  return sperre.code === "karte" ? { grund: null, karteFehlt: true } : { grund: sperre.text, karteFehlt: false };
 }
 
 export function setReady(userId: string, matchId: string, ready: boolean) {

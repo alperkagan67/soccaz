@@ -205,7 +205,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && teamKomplett }; // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste); Regel wie der Server (teamComplete)
   });
   const myFinal = finalTeams.find((t) => t.id === myFinalTeamId);
-  const bereitGrund = user && v.participant && !v.participant.ready ? await bereitStand(match.id, user.id) : null; // Backlog 363: Stand und Knopf aus der Prüfung der Aktion
+  const bereit = user && v.participant?.teamId && !v.participant.ready ? await bereitStand(match.id, user.id) : null; // Backlog 363: Stand und Knopf aus der Prüfung der Aktion
+  const bereitGrund = bereit?.grund ?? null;
   const stand = lobbyStand({
     signedIn: Boolean(user),
     status: match.status,
@@ -382,6 +383,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
           sperre={bereitGrund}
+          karteNoetig={bereit ? bereit.karteFehlt : true}
           card={cardOn && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}

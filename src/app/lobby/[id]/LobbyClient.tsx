@@ -58,6 +58,8 @@ type MyActionsProps = {
   aus?: boolean;
   /** Grund, aus dem „Bereit“ abgelehnt würde (server/lobby.ts, bereitStand). Sperrt nur das Bereit-Werden, nie das Zurücknehmen. */
   sperre?: string | null;
+  /** Verlangt der Server vor „Bereit“ eine Karte? (bereitStand; bei Preis 0 nicht). */
+  karteNoetig?: boolean;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
@@ -74,7 +76,7 @@ type MyActionsProps = {
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, sperre = null }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, sperre = null, karteNoetig = true }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
   const grund = ready ? null : sperre; // Backlog 363: Knopf gesperrt, ruhig, mit genau einem Grund
@@ -146,7 +148,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                 <>
                 <button
                   className={`btn w-full ${!ready && !grund && main === "bereit" ? "btn-primary" : "btn-ghost"} ${grund ? "disabled:opacity-60" : ""} ${busy}`}
-                  disabled={pending || Boolean(grund) || (!ready && Boolean(card && !card.ready))}
+                  disabled={pending || Boolean(grund) || (!ready && karteNoetig && Boolean(card && !card.ready))}
                   aria-describedby={grund ? "bereit-grund" : undefined}
                   onClick={() => run(() => setReadyAction(matchId, !ready))}
                 >
