@@ -920,8 +920,9 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
 
 test("Einladung zum Privatspiel (/spiel/[token]) im Look als Gast: dunkel, eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
   const orgId = await seedUser("lkeinl", "Veranstalter lkeinl");
-  const [heim] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ($1, $2, 'Essen', $3, 'private') returning id", [`Einladung Rot ${run}`, `lkeinl-${run}-rot`.toLowerCase(), orgId]);
-  const [spiel] = await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status, kind, visibility) values ($1, null, now() + interval '3 days', 60, 'lobby', 'private', 'private') returning id", [heim.id]);
+  const [heim] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ($1, $2, 'Essen', $3, 'team') returning id", [`Einladung Rot ${run}`, `lkeinl-${run}-rot`.toLowerCase(), orgId]);
+  const [gast] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ('Gegner offen', $1, 'Essen', $2, 'private') returning id", [`lkeinl-${run}-gast`.toLowerCase(), orgId]); // Platzhalter-Gegner: der Link geht an den Captain des Gegners
+  const [spiel] = await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status, kind, visibility) values ($1, $2, now() + interval '3 days', 60, 'lobby', 'private', 'private') returning id", [heim.id, gast.id]);
   const token = `lkeinl-${run}`;
   await query("insert into game_invites (token, match_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [token, spiel.id, orgId]);
   const gemessen: Evaluated[] = [];
@@ -949,5 +950,6 @@ test("Einladung zum Privatspiel (/spiel/[token]) im Look als Gast: dunkel, eine 
     await query("delete from game_invites where token = $1", [token]);
     await query("delete from matches where id = $1", [spiel.id]);
     await query("delete from teams where id = $1", [heim.id]);
+    await query("delete from teams where id = $1", [gast.id]);
   }
 });
