@@ -134,11 +134,16 @@ for (const bedingung of BEDINGUNGEN) {
       await messenVorbereiten(context);
       const page = await context.newPage();
       await anmelden(context, `flkp3-${bedingung}-${i}`, false);
+      // Vorlauf wie im echten Ablauf: eine Look-Seite wurde im Tab schon besucht (setzt den Look-Hinweis); die Messung beginnt danach
+      await page.goto("/");
+      await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 120_000 });
+      await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 30_000 }).toBe("1");
+      await page.evaluate(() => sessionStorage.removeItem("bgzeit"));
       await drosseln(page, bedingung);
       await page.goto("/app");
       await expect(page).toHaveURL(/\/willkommen/, { timeout: 120_000 });
       await expect(page.getByTestId("assistent")).toBeVisible({ timeout: 120_000 });
-      await auswerten(page, "3 Weiterleitung /app nach /willkommen", bedingung);
+      await auswerten(page, "3 Weiterleitung /app nach /willkommen (nach Look-Besuch)", bedingung);
     });
   }
 }

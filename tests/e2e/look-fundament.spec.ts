@@ -36,6 +36,35 @@ async function bild(page: Page, name: string, breite: number) {
   await page.screenshot({ path: `${BILDER}/${name}-${breite}.png`, fullPage: false });
 }
 
+// Review-Fund Marker-Fix: der Look-Hinweis (html[data-look-hinweis]) darf auf einer Nicht-Look-Seite nicht dauerhaft stehen bleiben und wird dort samt Speicher-Bit abgebaut; auf einer Look-Seite übernimmt der Marker.
+test("Look-Hinweis: Nicht-Look-Seite räumt Attribut und Speicher ab, Look-Seite behält die dunkle Haut ohne Hinweis am html", async ({ browser }) => {
+  await setPlatformSetting("look_start_enabled", true); // Vorbedingung: die anonyme Startseite trägt den Look-Abschnitt nur bei eingeschaltetem Schalter
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+  await context.addInitScript(() => {
+    try {
+      if (!sessionStorage.getItem("socaz-look-gesetzt")) {
+        sessionStorage.setItem("socaz-look", "1");
+        sessionStorage.setItem("socaz-look-gesetzt", "1"); // nur beim ersten Dokument des Tabs vorbelegen, danach gilt der echte Stand
+      }
+    } catch {
+      /* ohne Speicher kein Test */
+    }
+  });
+  const page = await context.newPage();
+  await page.goto("/hallen"); // kein Look-Bereich (ausgeschlossen)
+  await page.waitForLoadState("load");
+  await expect(page.locator("html"), "Attribut nach dem Laden abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
+  expect(await page.evaluate(() => sessionStorage.getItem("socaz-look")), "Hinweis im Speicher gelöscht").toBeNull();
+  const hell = await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(hell, "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
+  // Look-Seite: Marker übernimmt, Hinweis am html weg, Speicher-Bit wird von der Look-Seite wieder gesetzt
+  await page.goto("/");
+  await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator("html")).not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
+  expect(await page.evaluate(() => sessionStorage.getItem("socaz-look"))).toBe("1");
+  expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(DUNKEL_BG);
+});
+
 for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
   test(`Admin sieht die Vorschau im Look bei ${breite} px, auch bei heller Systemeinstellung: Kopf, Navigation, Fußzeile dunkel, Tastatur, axe`, async ({ browser }, testInfo: TestInfo) => {
     const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
