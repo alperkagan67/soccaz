@@ -84,7 +84,7 @@ describe("vor dem Senden (Altbestand)", () => {
 describe("beim Speichern", () => {
   const lies = (p: string) => readFileSync(p, "utf8");
   it("die Aktion lehnt ab und die Fachfunktion prüft ein zweites Mal, vor dem Schreiben", () => {
-    expect(lies("src/server/actions.ts")).toContain('if (!erlaubtePushAdresse(sub.endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };');
+    expect(lies("src/server/actions.ts")).toContain('if (!erlaubtePushAdresse(endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };'); // nach dem Zusammenführen mit dem Konto-Fix (benannte Felder): der Wert heißt endpoint
     const n = lies("src/server/notifications.ts");
     const f = n.slice(n.indexOf("export async function savePushSubscription"));
     expect(f.indexOf("erlaubtePushAdresse(sub.endpoint)")).toBeGreaterThan(0);

@@ -307,8 +307,11 @@ export async function savePrefsAction(_prev: ActionState, formData: FormData): P
 
 export async function savePushSubscriptionAction(sub: { endpoint: string; p256dh: string; auth: string }, userAgent: string | null) {
   const user = await requireUser("/app/einstellungen");
-  if (!erlaubtePushAdresse(sub.endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };
-  if (!(await savePushSubscription(user.id, { ...sub, userAgent }))) return { error: "Dieses Gerät ist schon mit einem anderen Konto verbunden." };
+  // Die Werte kommen vom Browser: Typen prüfen und nur benannte Felder weitergeben, nie das Objekt selbst.
+  const { endpoint, p256dh, auth } = (sub ?? {}) as { endpoint?: unknown; p256dh?: unknown; auth?: unknown };
+  if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string" || !endpoint.startsWith("https://")) return { error: "Ungültiges Push-Abo." };
+  if (!erlaubtePushAdresse(endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };
+  if (!(await savePushSubscription(user.id, { endpoint, p256dh, auth, userAgent: typeof userAgent === "string" ? userAgent.slice(0, 200) : null }))) return { error: "Dieses Gerät ist schon mit einem anderen Konto verbunden." };
   revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
 }
