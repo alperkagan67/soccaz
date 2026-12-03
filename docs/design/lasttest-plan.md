@@ -29,3 +29,9 @@ Keine Fehlerantworten; 95-%-Wert unter 1,5 Sekunden bei 10 gleichzeitigen Abrufe
 4. Ergebnis mit Stand (Commit), Servergröße und Uhrzeit notieren.
 
 Skript: `scripts/entwurf/lasttest.sh.entwurf` (Trockenlauf als Standard, höchstens 20 gleichzeitig und 500 Abrufe). Noch nicht gegen eine echte Anwendung gelaufen.
+
+## Probelauf gegen eine Attrappe (2026-12-03, Windows, Git Bash)
+
+Ein kleiner lokaler Testserver stand an der Stelle der Anwendung. Trockenlauf ohne Abruf; 100 und 500 Abrufe kamen vollständig an, nur als GET; Fehlerantworten und ein nicht erreichbares Ziel enden mit Exit 1; zu große Zahl, Klammern im Pfad und fremdes Ziel ohne Bestätigung brechen mit Exit 2 ab, ohne Abruf.
+
+**Grenze der Messung:** Das Skript startet je Abruf ein eigenes `curl`. Antwortet der Server schnell, sind deshalb weniger Anfragen gleichzeitig offen als eingestellt: bei 60 ms Antwortzeit höchstens 6 bis 7 von 20, erst bei 1 s und mehr die vollen 20. Die Stufe in der Tabelle ist also eine Obergrenze, keine Zusage. Unter Linux ist der Start schneller; gemessen ist das hier nicht.
