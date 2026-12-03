@@ -89,7 +89,7 @@ test("gescheiterte Freigabe: Zeile failed im Fenster, kein Freigabe-Knopf mehr, 
 test("Konto: 'Offene Freigaben' nennt nur eigene offene Freigaben (Link, kein Secret)", async ({ browser }) => {
   const { a, matchId } = await setupLobby(browser, "fk");
   await needsAuthorization(matchId, "fka");
-  await a.goto("/app/einstellungen");
+  await a.goto("/app/einstellungen/zahlung");
   const list = a.getByTestId("open-authorizations");
   await expect(list).toBeVisible();
   await expect(list.getByRole("link", { name: /Zahlung freigeben/ })).toHaveAttribute("href", `/lobby/${matchId}`);
@@ -97,6 +97,6 @@ test("Konto: 'Offene Freigaben' nennt nur eigene offene Freigaben (Link, kein Se
   // ein anderer Nutzer sieht nichts davon
   const c = await (await browser.newContext()).newPage();
   await newUser(c, "fkc");
-  await c.goto("/app/einstellungen");
+  await c.goto("/app/einstellungen/zahlung");
   await expect(c.getByTestId("open-authorizations")).toHaveCount(0);
 });

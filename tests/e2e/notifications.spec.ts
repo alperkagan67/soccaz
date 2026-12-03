@@ -63,7 +63,7 @@ test("Benachrichtigungen: abgeschaltete Art kommt nicht an", async ({ browser })
   const admin = await (await browser.newContext()).newPage();
   await newUser(admin, "n2a");
   await createTeam(admin, `N2-Team ${run}`);
-  await admin.goto("/app/einstellungen");
+  await admin.goto("/app/einstellungen/benachrichtigungen");
   await expect(admin.getByLabel("Neues Mitglied in deinem Team")).toBeChecked();
   await admin.getByLabel("Neues Mitglied in deinem Team").uncheck();
   await clickReady(admin.getByRole("button", { name: "Speichern", exact: true }));

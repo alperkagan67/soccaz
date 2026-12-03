@@ -49,7 +49,7 @@ describe("HalleUebersicht", () => {
 
   it("Buchung: Termin, Art, Anzahl, Miete, Stand und Zusage als Wort (nicht nur Farbe)", () => {
     const t = text(html({ rows: [buchung(), buchung({ kind: "teamspiel", matchId: "m2", tournamentId: null, title: "Rot gegen Blau", count: 10, countLabel: "Spieler", status: "cancelled", hall: "zugesagt", rentCents: null }), buchung({ tournamentId: "t3", count: 1, hall: "abgelehnt" })] }));
-    for (const s of ["Hallencup", "12.12.", "10:00 Uhr", "180 Minuten", "Turnier · 8 Teams", "240,00 €", "Anmeldung offen", "Zusage offen", "Teamspiel · 10 Spieler", "Abgesagt", "Von dir zugesagt", "Von dir abgelehnt", "1 Team "]) expect(t, s).toContain(s);
+    for (const s of ["Hallencup", "12.12.", "10:00 Uhr", "180 Minuten", "Turnier · 8 Teams", "240,00 €", "Anmeldung läuft", "Zusage offen", "Teamspiel · 10 Spieler", "Abgesagt", "Von dir zugesagt", "Von dir abgelehnt", "1 Team "]) expect(t, s).toContain(s);
     expect(t).not.toContain("1 Teams");
     expect(t).not.toContain("Halle Nord"); // bei einer Halle ohne Hallennamen je Zeile
   });

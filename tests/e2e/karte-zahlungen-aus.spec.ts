@@ -25,7 +25,7 @@ test.afterAll(async () => {
 test("Zahlungen AUS + Karte AN: Konto zeigt einen erklärenden Satz statt eines toten Knopfes", async ({ browser }) => {
   const page = await (await browser.newContext()).newPage();
   await newUser(page, "kza");
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/zahlung");
   const section = page.getByTestId("account-card");
   await expect(section).toBeVisible();
   await expect(page.getByTestId("account-card-pausiert")).toContainText("noch nicht freigeschaltet");
@@ -35,7 +35,7 @@ test("Zahlungen AUS + Karte AN: Konto zeigt einen erklärenden Satz statt eines 
 
   // Zahlungen AN: der Knopf ist wieder da, der Satz weg
   await setPlatformSetting("payments_enabled", true);
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/zahlung");
   await expect(page.getByTestId("account-card-pausiert")).toHaveCount(0);
   await expect(page.getByTestId("account-card")).toContainText("Karte ändern");
 });

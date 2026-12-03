@@ -176,7 +176,7 @@ export async function deliverPending(limit = 200): Promise<number> {
 
     if (emailOn) {
       const link = absoluteUrl(ziel);
-      const result = await sendEmail({ to: n.email, subject: n.title, text: `${n.body}\n\n${link}\n\nDu kannst Benachrichtigungen unter ${absoluteUrl("/app/einstellungen")} einstellen.` });
+      const result = await sendEmail({ to: n.email, subject: n.title, text: `${n.body}\n\n${link}\n\nDu kannst Benachrichtigungen unter ${absoluteUrl("/app/einstellungen/benachrichtigungen")} einstellen.` });
       await log("email", result.status, result.detail);
     }
 

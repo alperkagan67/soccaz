@@ -15,7 +15,7 @@ export default async function NotificationsPage() {
   const items = await listNotifications(user.id);
   const hasUnread = items.some((n) => !n.readAt);
   const imLook = await lookAn(); // Neuer Look (Paket L8, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
-  const einstellungenLink = <Link href="/app/einstellungen" className="text-sm text-muted underline">Einstellungen</Link>;
+  const einstellungenLink = <Link href="/app/einstellungen/benachrichtigungen" className="text-sm text-muted underline">Einstellungen</Link>;
 
   return (
     <div className="space-y-4" {...(imLook ? { "data-liste": "" } : {})}>
@@ -27,6 +27,7 @@ export default async function NotificationsPage() {
           {einstellungenLink}
         </div>
       )}
+
       {hasUnread && <MarkReadOnView />}
       {items.length === 0 ? (
         <p className="card text-muted">Noch keine Benachrichtigungen.</p>

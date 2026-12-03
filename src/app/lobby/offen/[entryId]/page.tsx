@@ -8,6 +8,7 @@ import { zahlungenAus } from "@/server/zahlungen-aus";
 import { formatDateTime } from "@/lib/time";
 import { InviteBox } from "@/app/teams/[slug]/InviteBox";
 import { leaveQueueAction, openLobbyJoinAction } from "@/server/matchmaking-actions";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { getOpenLobby } from "@/server/matchmaking";
 import { PersonName } from "@/components/PersonName";
 import { initialsOf } from "@/lib/guest-roster";
@@ -20,6 +21,7 @@ export const metadata: Metadata = { title: "Offenes Spiel", robots: { index: fal
 
 /** Übersicht der eigenen offenen Lobby: Das Team mit allen Plätzen, wer schon beigetreten ist, Einladungslink und Warten auf einen Gegner. */
 export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/[entryId]">) {
+  const assistentAn = await sucheAssistentAn(); // Schalter AN: nach dem Schließen zur Übersicht (/app) statt nach /matchmaking (das in den Assistenten führen würde); AUS unverändert
   const aus = await zahlungenAus();
   const { entryId } = await params;
   const user = await getCurrentUser();
@@ -111,7 +113,7 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
       <div className="flex flex-wrap gap-2">
         <Link href="/suche" className="btn btn-ghost">Alle offenen Spiele</Link>
         {open && lobby.viewer.isAdmin && (
-          <ActionButton action={leaveQueueAction.bind(null, lobby.team.id)} label="Lobby schließen" confirm="Lobby wirklich schließen?" thenGo="/matchmaking" />
+          <ActionButton action={leaveQueueAction.bind(null, lobby.team.id)} label="Lobby schließen" confirm="Lobby wirklich schließen?" thenGo={assistentAn ? "/app?lobby=geschlossen" : "/matchmaking"} />
         )}
       </div>
     </div>

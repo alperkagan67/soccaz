@@ -7,8 +7,8 @@ const src = (p: string) => readFileSync(p, "utf8");
 describe("Turnierseite", () => {
   const page = src("src/app/turniere/[id]/page.tsx");
   it("Gratis-Turnier: Hinweis ohne das alte 'Bereit' (der zweite Klick entfällt)", () => {
-    expect(page).toContain("Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams vollzählig sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams.");
-    expect(page).not.toContain("noMoney ? \"Das Bracket erscheint, sobald alle Teams vollzählig sind und jeder Captain");
+    expect(page).toContain("Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams komplett sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams.");
+    expect(page).not.toContain("noMoney ? \"Das Bracket erscheint, sobald alle Teams komplett sind und jeder Captain");
   });
   it("abgesagtes Turnier: Hinweis für alle, kein 'Anmelden und mitmachen' mehr für Gäste außerhalb der Anmeldung", () => {
     expect(page).toContain('data-testid="cancelled-note"');

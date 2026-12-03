@@ -98,7 +98,7 @@ describe("Push nur versprechen, wenn eingerichtet", () => {
     expect(pushSchluessel({ NEXT_PUBLIC_VAPID_PUBLIC_KEY: "a" })).toBeNull(); // ohne privaten Schlüssel wird nie etwas versendet
     expect(pushSchluessel({ VAPID_PUBLIC_KEY: "oeff", VAPID_PRIVATE_KEY: "b" })).toBe("oeff");
     expect(pushSchluessel({ NEXT_PUBLIC_VAPID_PUBLIC_KEY: "", VAPID_PUBLIC_KEY: "oeff", VAPID_PRIVATE_KEY: "b" })).toBe("oeff");
-    const seite = readFileSync("src/app/app/einstellungen/page.tsx", "utf8");
+    const seite = readFileSync("src/app/app/einstellungen/benachrichtigungen/page.tsx", "utf8");
     expect(seite).toContain("<PushToggle vapidPublicKey={pushSchluessel()} />");
     expect(seite).toContain("pushDa={pushEingerichtet()}");
   });

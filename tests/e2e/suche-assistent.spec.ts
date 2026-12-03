@@ -68,6 +68,11 @@ test("flexibel: Zeitfenster, Zusammenfassung mit Ändern, danach die offene Lobb
   await weiter(page);
   await clickReady(page.getByTestId("assistent-abschluss"));
   await expect(page).toHaveURL(/\/lobby\/offen\/[0-9a-f-]{36}$/, { timeout: 40_000 });
+  // Backlog 422 Schritt 2 (Erstnutzer B6): „Lobby schließen“ führt bei AN zur Übersicht mit Hinweis, nicht in den Assistenten
+  page.on("dialog", (d) => void d.accept());
+  await clickReady(page.getByRole("button", { name: "Lobby schließen" }));
+  await expect(page).toHaveURL(/\/app\?lobby=geschlossen$/, { timeout: 40_000 });
+  await expect(page.getByTestId("lobby-geschlossen")).toBeVisible();
 });
 
 test("ohne Eingabe bleibt der Schritt stehen und nennt den Fehler am Feld", async ({ browser }) => {
@@ -121,6 +126,26 @@ test("Einstieg (Backlog 422, Schritt 1): Schalter AN führt 'Spiel suchen' in de
   try {
     await page.goto("/suche");
     await expect(page.getByTestId("search-mode-team").getByRole("link", { name: "Spiel anbieten" })).toHaveAttribute("href", "/matchmaking");
+  } finally {
+    await setPlatformSetting("suche_assistent_enabled", true);
+  }
+});
+
+test("422 Schritt 2: /matchmaking führt bei Schalter AN in den Assistenten bzw. mit Filter auf die Liste; AUS zeigt die Seite wie bisher", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(page, "sas2");
+  await createTeam(page, `Suche sas2 ${run}`.slice(0, 40));
+  await page.goto("/matchmaking");
+  await expect(page).toHaveURL(/\/app\/suche\/neu$/, { timeout: 60_000 });
+  await expect(page.getByTestId("assistent")).toBeVisible();
+  await page.goto("/matchmaking?city=Essen&dauer=90");
+  await expect(page).toHaveURL(/\/suche\?city=Essen&durationMin=90&art=suche$/, { timeout: 60_000 });
+  await expect(page.locator("#offen")).toBeVisible();
+  await setPlatformSetting("suche_assistent_enabled", false);
+  try {
+    await page.goto("/matchmaking");
+    await expect(page).toHaveURL(/\/matchmaking$/);
+    await expect(page.getByRole("heading", { name: "Spiel anbieten", level: 1 })).toBeVisible();
   } finally {
     await setPlatformSetting("suche_assistent_enabled", true);
   }

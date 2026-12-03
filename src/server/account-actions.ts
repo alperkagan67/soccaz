@@ -34,7 +34,7 @@ export async function gastProfilWahlAction(_prev: ActionState, formData: FormDat
     throw error;
   }
   revalidatePath(`/spieler/${user.id}`);
-  revalidatePath("/app/einstellungen");
+  revalidatePath("/app/einstellungen", "layout");
   return { ok: true };
 }
 
@@ -48,7 +48,7 @@ export async function updateProfileAction(_prev: ActionState, formData: FormData
     if (error instanceof DomainError) return { error: error.message };
     throw error;
   }
-  revalidatePath("/app/einstellungen");
+  revalidatePath("/app/einstellungen", "layout");
   revalidatePath(`/spieler/${user.id}`);
   return { ok: true };
 }

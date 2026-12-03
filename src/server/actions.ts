@@ -300,7 +300,7 @@ export async function savePrefsAction(_prev: ActionState, formData: FormData): P
   const optional = (Object.keys(NOTIFICATION_TYPES) as (keyof typeof NOTIFICATION_TYPES)[]).filter((t) => NOTIFICATION_TYPES[t].optional);
   const disabledTypes = optional.filter((t) => formData.get(`type:${t}`) !== "on");
   await savePrefs(user.id, { push: formData.get("push") === "on", email: formData.get("email") === "on", disabledTypes });
-  revalidatePath("/app/einstellungen");
+  revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
 }
 
@@ -308,14 +308,14 @@ export async function savePushSubscriptionAction(sub: { endpoint: string; p256dh
   const user = await requireUser("/app/einstellungen");
   if (!sub.endpoint.startsWith("https://")) return { error: "Ungültiges Push-Abo." };
   await savePushSubscription(user.id, { ...sub, userAgent });
-  revalidatePath("/app/einstellungen");
+  revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
 }
 
 export async function removePushSubscriptionAction(endpoint: string) {
   const user = await requireUser("/app/einstellungen");
   await removePushSubscription(user.id, endpoint);
-  revalidatePath("/app/einstellungen");
+  revalidatePath("/app/einstellungen", "layout");
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -79,7 +79,7 @@ test("Turniertag mit 6 Teams: Anlegen, neuer Nutzer über Link, Bracket ohne Kli
   expect((await query("select 1 from tournament_matches where tournament_id = $1", [tid])).length).toBe(0);
   await fresh.reload();
   await fresh.waitForLoadState("networkidle");
-  await fresh.getByRole("button", { name: "Team ist vollzählig" }).click();
+  await fresh.getByRole("button", { name: "Team ist komplett" }).click();
   await expect.poll(async () => (await query("select 1 from tournament_matches where tournament_id = $1", [tid])).length, { timeout: 30_000 }).toBe(5);
   expect((await query<{ status: string }>("select status from tournaments where id = $1", [tid]))[0].status).toBe("running");
   await orgPage.goto(`/turniere/${tid}`);
