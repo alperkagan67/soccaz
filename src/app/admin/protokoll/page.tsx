@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { Pager } from "@/components/Pager";
 import { formatDateTime } from "@/lib/time";
 import { listAudit } from "@/server/admin";
+import { lookAn } from "@/server/look-schalter";
 import { requirePermission } from "@/server/session";
+import { ProtokollZeileLook } from "../AdminListenLook";
 
 export const metadata: Metadata = { title: "Admin: Protokoll" };
 
@@ -17,6 +19,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/prot
   const action = one(sp.action);
   const page = Number(one(sp.page)) || 1;
   const { rows, hasMore } = await listAudit({ q, entity, action, page });
+  const imLook = await lookAn(); // L9 Teil 2: Zeilen im Look (Schalter look_start_enabled, Standard AUS); bei AUS bleibt die Seite Zeichen für Zeichen die bisherige
 
   return (
     <div className="space-y-4">
@@ -44,7 +47,9 @@ export default async function AuditPage({ searchParams }: PageProps<"/admin/prot
         <p className="card text-muted">Keine Einträge.</p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((r) => (
+          {rows.map((r) => imLook ? (
+            <ProtokollZeileLook key={r.id} aktion={r.action} objekt={r.entity} kennung={r.entityId} wann={r.at} wer={r.actorName ?? "System"} vorher={r.before} nachher={r.after} />
+          ) : (
             <li key={r.id} className="card text-sm">
               <p>
                 <span className="font-semibold">{r.action}</span> <span className="text-muted">· {r.entity} {r.entityId.slice(0, 8)}</span>
