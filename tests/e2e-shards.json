@@ -105,6 +105,7 @@
       "turniere-liste.spec.ts",
       "uebersicht.spec.ts",
       "ui-form.spec.ts",
+      "datetime-390.spec.ts",
       "termin-felder.spec.ts",
       "einladung-auto-beitritt.spec.ts",
       "termin-felder-admin.spec.ts",
