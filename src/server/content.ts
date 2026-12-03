@@ -43,8 +43,10 @@ export async function postComment(userId: string, input: { targetType: CommentTa
   if (body.length > COMMENT_MAX) throw new DomainError(`Maximal ${COMMENT_MAX} Zeichen.`);
   const isVenue = input.targetType === "venue";
   if (isVenue && !(Number.isInteger(input.rating) && input.rating! >= 1 && input.rating! <= 5)) throw new DomainError("Bitte vergib 1 bis 5 Sterne.");
-  if (!/^[0-9a-f-]{36}$/i.test(input.targetId) || !(await targetExists(input.targetType, input.targetId, userId))) throw new DomainError("Das Ziel gibt es nicht.");
-  if (input.targetType === "player" && input.targetId === userId) throw new DomainError("Du kannst dein eigenes Profil nicht kommentieren.");
+  if (!/^[0-9a-f-]{36}$/i.test(input.targetId)) throw new DomainError("Das Ziel gibt es nicht.");
+  const zielId = input.targetId.toLowerCase(); // Kennungen stehen klein geschrieben in der Datenbank und in der Sitzung: Vergleich und Eintrag nur mit dieser Schreibweise
+  if (!(await targetExists(input.targetType, zielId, userId))) throw new DomainError("Das Ziel gibt es nicht.");
+  if (input.targetType === "player" && zielId === userId.toLowerCase()) throw new DomainError("Du kannst dein eigenes Profil nicht kommentieren.");
 
   const [author] = await db.select({ onboardedAt: users.onboardedAt, bannedAt: users.bannedAt }).from(users).where(eq(users.id, userId));
   if (!author?.onboardedAt || author.bannedAt) throw new DomainError("Du kannst gerade nicht kommentieren.");
@@ -61,7 +63,7 @@ export async function postComment(userId: string, input: { targetType: CommentTa
   if (isVenue) {
     const [row] = await db
       .insert(comments)
-      .values({ targetType: "venue", targetId: input.targetId, authorId: userId, body, rating: input.rating })
+      .values({ targetType: "venue", targetId: zielId, authorId: userId, body, rating: input.rating })
       .onConflictDoUpdate({
         target: [comments.targetId, comments.authorId],
         targetWhere: sql`${comments.targetType} = 'venue'`,
@@ -70,7 +72,7 @@ export async function postComment(userId: string, input: { targetType: CommentTa
       .returning({ id: comments.id });
     return row.id;
   }
-  const [row] = await db.insert(comments).values({ targetType: input.targetType, targetId: input.targetId, authorId: userId, body }).returning({ id: comments.id });
+  const [row] = await db.insert(comments).values({ targetType: input.targetType, targetId: zielId, authorId: userId, body }).returning({ id: comments.id });
   return row.id;
 }
 

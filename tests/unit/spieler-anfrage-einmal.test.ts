@@ -9,8 +9,12 @@ describe("requestPlayer", () => {
     const f = q.slice(i);
     expect(f.indexOf("Nur Captains können Spieler anfragen.")).toBeLessThan(f.indexOf("pg_advisory_xact_lock"));
     expect(f).toContain("Euer Team hat diesen Spieler schon angefragt.");
-    expect(f).toContain("}, tx);");
-    expect(f).toContain('{ after: { teamId } }, tx);');
-    expect(f).toContain("->>'teamId' = ${teamId}");
+    // die Mitteilung nutzt dieselbe Verbindung (kein zweiter Pool-Zugriff in der Transaktion): genau der Aufruf mit tx als drittem Argument
+    const zeile = f.split("\n").find((l) => l.includes("await notifyUsers([post.userId]"));
+    expect(zeile, "notifyUsers-Aufruf").toBeDefined();
+    expect(zeile!.trimEnd().endsWith("}, tx);")).toBe(true);
+    expect(f).toContain('post.id, { after: { teamId: row.id } }, tx);');
+    expect(f).toContain("->>'teamId' = ${row.id}"); // Kennung aus der Datenbank, nicht der Rohtext der Eingabe
+    expect(f).toContain("free-player-request:${post.id}:${row.id}");
   });
 });
