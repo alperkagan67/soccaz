@@ -916,3 +916,34 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
     await setPlatformSetting("look_start_enabled", true);
   }
 });
+
+test("Hallen im Look: /hallen und /hallen/[id] dunkel, höchstens eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
+  const [halle] = await query<{ id: string }>("insert into venues (name, city, source, verified, active, approval_status, is_partner) values ($1, 'Essen', 'manual', true, true, 'approved', true) returning id", [`Look-Halle ${run}`]);
+  const gemessen: Evaluated[] = [];
+  try {
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      for (const [pfad, name] of [["/hallen", "hallen"], [`/hallen/${halle.id}`, "hallen-detail"]] as const) {
+        await page.goto(pfad);
+        await expect(page.locator("[data-liste]")).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // Die Worker-DB hält die OSM-Hallenliste (weit über tausend Zeilen): Messung (axe, Kontrast) auf die ersten 15 Zeilen begrenzen, sonst läuft der Messprozess in den Speicher.
+        await page.addStyleTag({ content: "[data-liste] ul > li:nth-child(n+16){display:none!important}" }); // ausblenden statt entfernen: die Hydration setzt entfernte Knoten sonst zurück
+        expect(helligkeit(await hintergrund(page)), `${name}: dunkel`).toBeLessThan(DUNKEL);
+        const klein = await page.locator("[data-liste]").evaluate((m) => [...m.querySelectorAll("p, li, a, span, label, dt, dd")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+        expect(klein, `${name}: Kleintexte >= 14 px`).toEqual([]);
+        const niedrig = await page.locator("[data-liste]").evaluate((m) => [...m.querySelectorAll("button, a.btn, a.lk-karte, select")].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`));
+        expect(niedrig, `${name}: Tippflächen >= 44 px`).toEqual([]);
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `${name} ${breite}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: kein seitliches Scrollen`).toBe(true);
+        await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+        await kontrastMessen(page, name, breite, gemessen);
+        await bild(page, `hallen-${name}`, breite);
+      }
+    }
+    kontrastAuswerten(gemessen, "Hallen");
+  } finally {
+    await query("delete from venues where id = $1", [halle.id]);
+  }
+});
