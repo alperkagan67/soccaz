@@ -542,7 +542,7 @@ test("Team gründen im Look (L4a): Kopf, Karte mit dem bestehenden Formular, ein
     await imLook(page, `Einstellungen ${breite}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Einstellungen");
     for (const titel of ["Profil", "Benachrichtigungen", "Deine Daten"]) await expect(page.getByRole("heading", { level: 2, name: titel })).toBeVisible();
-    await expect(page.getByLabel("Anzeigename").first()).toBeVisible(); // das bestehende Profilformular
+    await expect(page.getByLabel("Name", { exact: true }).first()).toBeVisible(); // das bestehende Profilformular
     await expect(page.getByTestId("einstellungen-profil-link")).toHaveAttribute("href", /\/spieler\//);
     const loeschen = page.locator("details", { hasText: "Konto löschen" }).first();
     expect(await loeschen.evaluate((e) => (e as HTMLDetailsElement).open), "Konto löschen startet zugeklappt").toBe(false);
@@ -551,6 +551,11 @@ test("Team gründen im Look (L4a): Kopf, Karte mit dem bestehenden Formular, ein
     await kontrastMessen(page, `einstellungen-${breite}`, breite, gemessen);
     await axeMelden(page, test.info(), `look-seiten-einstellungen-${breite}`);
     await bild(page, "einstellungen-l4b", breite);
+    if (breite === 390) {
+      await clickReady(loeschen.locator("summary"));
+      expect(await loeschen.evaluate((e) => (e as HTMLDetailsElement).open), "Konto löschen klappt auf").toBe(true);
+      await bild(page, "einstellungen-konto-aufgeklappt-l4b", breite);
+    }
   }
   kontrastAuswerten(gemessen, "Einstellungen");
 });
