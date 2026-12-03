@@ -29,7 +29,7 @@ test("Captain legt an, Gegner-Captain nimmt an, die Lobby zeigt beide echten Tea
   expect(link).toContain("/spiel/");
   await expect(a.getByTestId("game-invite")).toContainText("Captain");
   // das Platzhalter-Team taucht nirgends als Team auf
-  expect((await query("select 1 from teams where kind = 'team' and name = 'Gegner offen'")).length).toBe(0);
+  expect((await query("select 1 from teams where kind = 'team' and name in ('Gegner offen', 'Gegner noch nicht dabei')")).length).toBe(0);
 
   // P2: Gegner-Captain mit eigenem vollständigem Team nimmt an
   const b = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();

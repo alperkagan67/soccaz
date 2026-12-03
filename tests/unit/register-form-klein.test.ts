@@ -62,3 +62,22 @@ describe("Wächter T5-Nachtrag", () => {
     expect(lies("src/app/turniere/[id]/page.tsx")).toContain('red: "Angemeldet", orange: "Team komplett"');
   });
 });
+
+describe("Nits aus der Prüfung von #643", () => {
+  it("RegisterForm wählt das erste Team vor, das schon anmelden darf (nicht ein zu kleines davor)", async () => {
+    const html = await zeige({ teams: [eins, voll] });
+    expect(html).toContain("Team anmelden"); // Karte „zu klein“ erscheint nicht: Team Zwei (4 Spieler) ist vorgewählt
+    expect(html).not.toContain('data-testid="team-zu-klein"');
+    expect(html).toMatch(/<option value="t2" selected/);
+    const nurKlein = await zeige({ teams: [eins] });
+    expect(nurKlein).toContain('data-testid="team-zu-klein"'); // kein volles Team: das erste
+  });
+  it("Privatspiel-Formular (Erfolgszweig) und Veranstalter-Meldung sagen 'Spieler' und 'komplett', nicht 'Mitglieder' und 'bereit'", () => {
+    const f = readFileSync("src/app/app/privatspiel/neu/PrivateGameForm.tsx", "utf8");
+    expect(f).not.toMatch(/\$\{team\.mitglieder\} Mitglieder|mindestens \$\{mindest\} Mitglieder/);
+    expect(f).toContain("Dein Team hat ${team.mitglieder} Spieler und kann das Spiel anlegen.");
+    const q = readFileSync("src/server/tournaments.ts", "utf8");
+    expect(q).toContain("${bereit} komplett.");
+    expect(q).not.toContain("${bereit} bereit.");
+  });
+});

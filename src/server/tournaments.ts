@@ -459,8 +459,8 @@ export async function closeWithJoinedTeams(userId: string, tournamentId: string)
 /** Meldung an den Veranstalter eines Gratis-Turniers (ohne Namen Dritter): Zahlen und die zwei Wege. */
 export function freeStatusText(name: string, angemeldet: number, bereit: number, kopf: string): string {
   return bereit >= MIN_TOURNAMENT_TEAMS
-    ? `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} bereit. Du kannst mit den kompletten Teams starten oder das Turnier absagen.`
-    : `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} bereit. Ab ${MIN_TOURNAMENT_TEAMS} kompletten Teams kannst du starten, sonst kannst du das Turnier absagen.`;
+    ? `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} komplett. Du kannst mit den kompletten Teams starten oder das Turnier absagen.`
+    : `${name}: ${kopf} ${angemeldet} Teams angemeldet, ${bereit} komplett. Ab ${MIN_TOURNAMENT_TEAMS} kompletten Teams kannst du starten, sonst kannst du das Turnier absagen.`;
 }
 
 /**
