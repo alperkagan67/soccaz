@@ -795,6 +795,12 @@ Gelten für alle Agenten, damit die Entwicklungsrechner nicht ausgelastet sind (
 
 ### 11.8 Push-Abo
 - Beim Speichern eines Web-Push-Abos (`savePushSubscriptionAction`, `src/server/actions.ts`; `savePushSubscription`, `src/server/notifications.ts`) bestimmt allein die Sitzung das Konto. Aus dem Objekt des Browsers werden nur die benannten Felder übernommen (Endpunkt, zwei Schlüssel, dazu die gekürzte Browser-Kennung); der Endpunkt muss mit `https://` beginnen (#650).
+- **Nur bekannte Push-Dienste** (`src/lib/push-adresse.ts`, #654): gespeichert und angeschrieben werden nur `https`-Adressen der Dienste von Google (FCM), Mozilla, Apple und Windows; geprüft beim Speichern und vor jedem Senden. Eine schon bekannte Adresse bekommt ein anderes Konto nur, wenn die Schlüssel zum gespeicherten Abo passen (dasselbe Gerät).
+
+### 11.9 Weitere Härtungen (#654, #655)
+- **Spieler-Anfrage nur einmal:** je Team und Eintrag höchstens eine Anfrage; Prüfung, Mitteilung und Protokoll laufen in einer Transaktion (`src/server/freeplayers.ts`).
+- **Bilder hochladen und löschen** (`/api/media`): nur Anfragen, die erkennbar von der eigenen Seite kommen; die Größe wird am tatsächlich gelesenen Inhalt geprüft (`src/server/anfrage-schutz.ts`).
+- **Sponsoren-Klicks** (`/api/sponsor/[id]`): gezählt werden höchstens 60 je Sponsor in 10 Minuten (im Speicher des Prozesses, ohne Angaben zum Besucher); darüber wird weitergeleitet, aber nicht gezählt.
 
 ---
 
