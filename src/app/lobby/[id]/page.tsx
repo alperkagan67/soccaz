@@ -14,6 +14,7 @@ import { db } from "@/db";
 import { getCurrentUser } from "@/server/session";
 import { CardLight, CardLightLegend, lightFor, LightLegend, PlayerLight } from "@/components/PlayerLight";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { kartenhinweisAus } from "@/lib/zahlungen-aus";
 import { fakeCardAllowed } from "@/server/payments/mode";
 import { getCoverView } from "@/server/payments/cover-view";
 import { MIN_CHARGE_CENTS } from "@/server/payments/charge-run";
@@ -367,7 +368,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {active && !open && (
         <MyActions
-          aus={zahlungenAusSeite}
+          aus={kartenhinweisAus(zahlungenAusSeite, cardOn)}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}

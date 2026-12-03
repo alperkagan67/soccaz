@@ -39,3 +39,6 @@ export function zahlungsWorte(text: string): string[] {
   const ohneHinweis = text.split(ZAHLUNGEN_AUS_HINWEIS).join(" ").split(ZAHLUNGEN_AUS_AGB_TEXT).join(" ").split(ZAHLUNGEN_AUS_DATENSCHUTZ_PUNKT).join(" ").split(ZAHLUNGEN_AUS_TATSACHE).join(" ").replace(FUSSBALL_KARTEN, " ");
   return ZAHLUNGSWORTE.filter((re) => re.test(ohneHinweis)).map((re) => re.source);
 }
+
+/** Kartenhinweis beim Beitreten ausblenden? Nur bei Zahlungen AUS UND Spiel ausserhalb des Kartenmodells: ein abrechnungsgebundenes Spiel (wallet.ts cardModeActive) braucht trotz AUS eine Karte. */
+export const kartenhinweisAus = (aus: boolean, cardOn: boolean): boolean => aus && !cardOn;

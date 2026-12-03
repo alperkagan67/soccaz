@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { kartenhinweisAus } from "@/lib/zahlungen-aus";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 
 // Backlog 435: Der Satz "Spielst du mit Bezahlung ..." steht bei Zahlungen AUS nirgends; bei Zahlungen AN wie bisher. Nur Anzeige, keine Zahlungslogik.
@@ -45,11 +46,20 @@ describe("Spiel beitreten", () => {
   }, 60_000);
 });
 
+describe("Spiel beitreten: Zahlungen AUS, aber Spiel abrechnungsgebunden (Review-Fund)", () => {
+  it("cardOn trotz AUS: der Hinweis bleibt; nur AUS ohne Kartenmodell blendet ihn aus", () => {
+    expect(kartenhinweisAus(true, true), "AUS, aber gebunden").toBe(false);
+    expect(kartenhinweisAus(true, false), "AUS, nicht gebunden").toBe(true);
+    expect(kartenhinweisAus(false, true), "AN, Kartenmodell").toBe(false);
+    expect(kartenhinweisAus(false, false), "AN, ohne Karte").toBe(false);
+  });
+});
+
 describe("Verdrahtung", () => {
   it("die Seiten reichen den einen Schalter weiter (src/server/zahlungen-aus.ts)", () => {
     expect(lies("src/app/suche/[id]/page.tsx")).toContain("aus={await zahlungenAus()}");
     expect(lies("src/app/halle/page.tsx")).toContain("aus={await zahlungenAus()}");
-    expect(lies("src/app/lobby/[id]/page.tsx")).toMatch(/<MyActions\s+aus=\{zahlungenAusSeite\}/);
+    expect(lies("src/app/lobby/[id]/page.tsx")).toMatch(/<MyActions\s+aus=\{kartenhinweisAus\(zahlungenAusSeite, cardOn\)\}/);
   });
   it("Turnierseite: der Kader-Hinweis steht weiter nur bei Turnieren mit Preis (neue Turniere bei Zahlungen AUS haben Preis 0)", () => {
     expect(lies("src/app/turniere/[id]/page.tsx")).toMatch(/inRegistration && !noMoney && v\?\.joinableTeamIds\.includes\(team\.teamId\) && \(\s*<p [^>]*data-testid="kader-hint"/);
