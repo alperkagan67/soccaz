@@ -813,6 +813,45 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
   }
 });
 
+test("Spiel suchen im Look (L7a): /suche und /suche/[id] als Gast und Captain; Kopf, Auswahlblock, Filter, eine gefüllte Fläche; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const teamA = await teamIdByName(nameA);
+  const [anfrage] = await query<{ id: string }>("insert into match_requests (team_id, city, starts_at) values ($1, 'Essen', now() + interval '2 day') returning id", [teamA]);
+  try {
+    for (const breite of [390, 1440]) {
+      const hoehe = breite === 390 ? 844 : 900;
+      const gast = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+      const captain = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+      await devLogin(captain, captainA, "Spieler lkseia");
+      await captain.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+      for (const [seite, rolle] of [[gast, "gast"], [captain, "captain"]] as [Page, string][]) {
+        for (const [pfad, name] of [["/suche", "suche"], [`/suche/${anfrage.id}`, "suche-detail"]] as [string, string][]) {
+          await seite.goto(pfad);
+          await expect(seite.locator("[data-suche]")).toBeVisible({ timeout: 60_000 });
+          await imLook(seite, `${name} ${rolle} ${breite}`);
+          if (name === "suche") {
+            await expect(seite.getByTestId("search-modes")).toBeVisible();
+            await expect(seite.getByTestId("search-mode-team")).toBeVisible();
+            await expect(seite.locator("#offen")).toBeVisible();
+            await expect(seite.getByRole("heading", { level: 1 })).toContainText("Offene Spiele");
+          }
+          const zuKlein = await seite.locator("[data-suche]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+          expect(zuKlein, `${name} ${rolle}: Kleintexte mindestens 14 px`).toEqual([]);
+          const gefuellt = await gefuellteFlaechen(seite);
+          expect(gefuellt, `${name} ${rolle} ${breite}: höchstens eine gefüllte Primärfläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+          expect(await seite.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: kein seitliches Scrollen`).toBe(true);
+          await kontrastMessen(seite, `${name}-${rolle}`, breite, gemessen);
+          await axeMelden(seite, test.info(), `look-seiten-${name}-${rolle}-${breite}`);
+          await bild(seite, `${name}-${rolle}-l7a`, breite);
+        }
+      }
+    }
+    kontrastAuswerten(gemessen, "Spiel suchen");
+  } finally {
+    await query("delete from match_requests where id = $1", [anfrage.id]);
+  }
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");

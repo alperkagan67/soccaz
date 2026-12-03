@@ -24,14 +24,17 @@ Nur Doku. Der Schalter bleibt AUS, bis alle Punkte erfüllt und vom Nutzer freig
 - Beobachtung 24 Stunden (Fehlerlog, Meldungen von Nutzern); Befunde ins Backlog.
 - `docs/design/look-inventur.md` mit dem tatsächlichen Stand fortschreiben.
 
-## Stand der Vorbedingungen (2026-12-03)
+## Stand der Vorbedingungen (2026-12-03, nach #633 und #638)
 | Vorbedingung | Stand | Fehlt noch |
 |---|---|---|
-| Pakete gemergt | A (#625), B (#628), Marker-Fix (#622), L9 Admin Teil 1 gemergt; **Paket C** (L6b, L7c, L7b, L8, L10) gepusht, wartet auf CI/Merge; Politur 1 ungepusht | Merge Paket C; L7a (Spiel suchen) nach 422 Schritt 2 und w4 Teil B; Hallen-Seiten (Entscheid: Look), Stufe 2 bis 5 laut Inventur (nicht alle blockierend) |
+| Pakete gemergt | Marker-Fix (#622), A (#625), B (#628), C (#633: Halle, Listen, Spiel-Detail/Spielerprofil, Mitteilungen/Lobby, Liga/Profi-Tag), Admin L9 Teil 1 und 2 (#627 und Folge) gemergt; Politur 1 bis 3 (#638) gepusht, CI | Merge #638; **L7a** Spiel suchen (Schritt 2 von w4 gemergt, #631; Einstiege Teil B und Look-Komposition von `/suche` offen); Look für `/hallen` (Entscheid: Look); Sonderseiten `/kontakt`, `/unter-16`, `/offline` (klein, nicht blockierend); Assistenten `/app/suche/neu`, `/app/privatspiel/neu` (w4-Gebiet) |
 | K21 (sessionStorage) | offen (Kanzlei-Frage, w2) | Antwort; bei „einwilligungspflichtig“ Umbau des Hinweises vor dem Einschalten |
-| Erstnutzer-Gesamtlauf | Plan konkretisiert (`look-erstnutzer-plan.md`), nicht ausgeführt | Seeds/Specs (Szenario 4, 7, 10, Liga/Profi-Tag), Lauf, frischer Prüfer |
-| Design-Stichprobe | A+B geprüft (Gesamt 80,5, je Seite JA, „knapp“); Befunde behoben | EIN gesammelter Prüferlauf für Paket C, L8, L10, Politur 1 (Wochenlimit) |
-| Messung | Kontrast je Block 0 Befunde; Aufblitzen im Produktionsbau gemessen (Weg 3: 0 helle Einträge) | Wiederholung der Aufblitz-Messung auf dem Endstand; Leistungsmessung (Meldemodus) auswerten |
-| Sicherheit/Datenschutz | security-Review A, B, C (L6b/L7c/L7b), L8 (Delta) OK | Review L10 (Liga/Profi-Tag, Gast-Sicht) und Politur (nur CSS: kein Review nötig); K11-Wächter grün |
-| Rollback | Wächter „AUS-DOM wortgleich“ je Paket, e2e „Schalter AUS“ vorhanden | Szenario 10 im Gesamtlauf (Sitzung während des Umschaltens) |
-| Folge von #630 (Hilfe DE/EN, Sprachumschalter nur auf `/hilfe`) | Fußzeilen-Regel angepasst (Politur 1) | Prüfen, dass `/hilfe` im Look beide Sprachen sauber zeigt (Lesetext-Haut) |
+| Erstnutzer-Gesamtlauf | Plan konkretisiert (`look-erstnutzer-plan.md`); Specs für Liga/Profi-Tag-Detail, Gast-Spielerprofil, Szenario 7 und 10 gebaut und im Trockenlauf grün (`tests/e2e/erstnutzer/`, `E2E_ERSTNUTZER=1`); Szenario 4 läuft in der CI | **Frischer Prüfer** führt Szenario 2, 3, 5, 6 ohne Vorwissen durch (Belegtabelle); Szenario 8 und 9 (Halle, Admin) nur ansehen und Bilder; Wiederholung nach L7a |
+| Design-Stichprobe | A+B: Gesamt 80,5 (alle Seiten JA, „knapp“); Paket C + Politur: Gesamt 80,9, Recheck v3: Gesamt 81, alle 8 geprüften Seiten JA | ein gesammelter Prüferlauf für L7a, /hallen und Politur 4; Wochenlimit beachten |
+| Messung | Kontrast je Look-Block 0 durchgefallen; Kleintexte, Tippflächen, „höchstens eine gefüllte Fläche je Bildschirm“ im Browser gemessen (Messhelfer in `look-seiten.spec.ts`); Aufblitzen im Produktionsbau gemessen (Weg 3: 0 helle Einträge) | Wiederholung der Aufblitz-Messung auf dem Endstand (Produktionsbau, `tests/e2e/messung/`); Leistungsmessung (Meldemodus, CI-Runner) auswerten |
+| Sicherheit/Datenschutz | security-Review A, B, C (L6b/L7c/L7b), L8 (Delta) OK; Politur nur CSS und Tests | Review L10 (Liga/Profi-Tag, Gast-Sicht) bestätigen, falls noch nicht gelaufen; Review L7a und /hallen |
+| Rollback | Wächter „AUS-DOM wortgleich“ je Paket; e2e „Schalter AUS“; Szenario 10 (Rollback in laufender Sitzung) grün; Übergang bis 4 s gemischt akzeptiert (Entscheid Task Manager) | nichts (beim Einschalten die Sofort-Stichprobe machen) |
+| Folge von #630 (Hilfe DE/EN) | Fußzeile angepasst (Politur 1 und 2), zwei Varianten bewusst: volle Fußzeile (Start, Hilfe) dreigruppig, kompakte (App) einzeilig | `/hilfe` im Look mit beiden Sprachen im Erstnutzer-Lauf ansehen |
+| Einstellungen-Unterseiten (T7, #632) | Look-Block „Einstellungen im Look“ läuft grün auf der Übersicht, Recheck JA (Übersicht 84, Profil 80, Konto löschen 82) | Unterseiten Benachrichtigungen/Karte (w3) im Look prüfen, sobald sie Formulare haben |
+
+**Aussage zum Einschalten:** Blocker vor dem Einschalten sind K21, der frische Erstnutzer-Prüfer und L7a (Kernweg „Spiel suchen“). Alles andere (Politur 4, Sonderseiten, Hilfe-Feinschliff) darf danach folgen.
