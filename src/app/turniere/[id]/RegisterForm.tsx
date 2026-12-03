@@ -11,7 +11,7 @@ import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
 /** aus = Zahlungen AUS und Turnier ohne Kartenfluss (zeigt den Hinweissatz); noMoney = keine Zahlungstexte (auch bei einem kostenlosen Turnier mit eingeschalteten Zahlungen). */
 export function RegisterForm({ tournamentId, teams, mindest, mitspielerWeg = true, aus = false, noMoney = aus, token = null }: { tournamentId: string; teams: { id: string; name: string; slug: string; spieler: number }[]; mindest: number; /** false in der Betriebsart nur Turniere (/mitspieler gesperrt): dann nur der Weg Einladungslink */ mitspielerWeg?: boolean; aus?: boolean; noMoney?: boolean; token?: string | null }) {
   const { state, pending, onSubmit, formAction } = useFormAction(registerTeamAction.bind(null, tournamentId));
-  const [gewaehlt, setGewaehlt] = useState(teams[0].id);
+  const [gewaehlt, setGewaehlt] = useState(teams[0].id); // fällt auf das erste Team zurück, falls sich die Liste ändert (Props-Wechsel nach dem Neuladen)
   const team = teams.find((t) => t.id === gewaehlt) ?? teams[0];
   const zuKlein = team.spieler < mindest; // Team-Pflicht: erst ab 4 Spielern; der Server prüft weiter (Rückfall: die Meldung unten)
   return (
@@ -21,7 +21,7 @@ export function RegisterForm({ tournamentId, teams, mindest, mitspielerWeg = tru
       {teams.length > 1 ? (
         <div>
           <label className="label" htmlFor="teamId">Team</label>
-          <select id="teamId" name="teamId" className="field" value={gewaehlt} onChange={(e) => setGewaehlt(e.target.value)}>
+          <select id="teamId" name="teamId" className="field" value={team.id} onChange={(e) => setGewaehlt(e.target.value)}>
             {teams.map((t) => (
               <option key={t.id} value={t.id}>{t.name} ({t.spieler} Spieler)</option>
             ))}

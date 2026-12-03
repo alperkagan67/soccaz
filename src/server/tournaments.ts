@@ -10,7 +10,7 @@ import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, NEUNMETER_MAX_T
 import { planFits, secureRandom, shuffle, finalSharePerPlayer, scheduleFromRows, koWinner, knockout, shareRange, standings, drawGroups, groupName, tournamentTotalCents, type Fixture, type Played } from "@/lib/tournament";
 import { TOKEN_UNGUELTIG_TEXT, tokenGueltig } from "@/lib/turnier-token";
 import { priceFor } from "./pricing";
-import { requireTeamVollstaendig } from "./team-pflicht";
+import { requireTeamVollstaendig, teamMitgliederZahl } from "./team-pflicht";
 import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
@@ -1147,7 +1147,9 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
 
   const open = registrationOpen(t) && !deadlinePassed(t);
   const adminTeams = memberTeams.filter((m) => m.role === "admin").map((m) => m.teamId);
-  const adminTeamRows = adminTeams.length ? await db.select({ id: teams.id, name: teams.name, slug: teams.slug, spieler: sql<number>`(select count(*)::int from team_members tm where tm.team_id = ${teams.id})` }).from(teams).where(and(inArray(teams.id, adminTeams), isNull(teams.archivedAt))) : [];
+  const adminTeamBasis = adminTeams.length ? await db.select({ id: teams.id, name: teams.name, slug: teams.slug }).from(teams).where(and(inArray(teams.id, adminTeams), isNull(teams.archivedAt))) : [];
+  // Spielerzahl mit DERSELBEN Funktion und Regel wie die Prüfung bei der Anmeldung (requireTeamVollstaendig): Dropdown und Server können nicht auseinanderlaufen
+  const adminTeamRows = await Promise.all(adminTeamBasis.map(async (x) => ({ ...x, spieler: await teamMitgliederZahl(x.id) })));
   const captainOf = viewer ? entries.find((e) => e.captainId === viewer.id) : undefined;
   const showToken = isOrganizer || inTournament;
   const canJoin = open;

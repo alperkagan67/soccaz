@@ -49,7 +49,8 @@ describe("Wächter T5-Nachtrag", () => {
   });
   it("registerableTeams: nur die eigenen Admin-Teams des Captains, mit Slug und Spielerzahl", () => {
     const q = lies("src/server/tournaments.ts");
-    expect(q).toContain("slug: teams.slug, spieler: sql<number>");
+    expect(q).toContain("slug: teams.slug }).from(teams)");
+    expect(q).toContain("spieler: await teamMitgliederZahl(x.id)"); // eine Zählfunktion für Dropdown und Prüfung
     expect(q).toMatch(/where\(and\(inArray\(teams\.id, adminTeams\), isNull\(teams\.archivedAt\)\)\)/);
   });
   it("Ampel auf der Turnierseite: eigene Worte, Standard der Spiele-Lobby unverändert", async () => {
