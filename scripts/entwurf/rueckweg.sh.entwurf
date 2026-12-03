@@ -1,0 +1,54 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/notfallblatt.md.
+# Zweck: zurueck auf den vor dem letzten Deploy gemerkten Stand, wie design/notaus.md Abschnitt 3 (massgeblich ist das Papier). Nur wenn dort VOR dem Deploy
+# der Stand und das Image gemerkt wurden. Kamen Datenbank-Aenderungen dazu, bricht das Skript ab: Migrationen laufen nur vorwaerts.
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel.
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail), im Ordner des Repositorys auf dem Server:
+#   bash rueckweg.sh                 # Standard: nur die Schritte zeigen
+#   DRY_RUN=0 bash rueckweg.sh       # ausfuehren
+#   STAGING=1 ...                    # nimmt sh scripts/staging-compose.sh statt docker compose
+set -euo pipefail
+set +x # nie Befehle mitschreiben
+
+DRY_RUN="${DRY_RUN:-1}"
+STAGING="${STAGING:-0}"
+STAND_DATEI="${STAND_DATEI:-$HOME/letzter-guter-stand}"
+if [ "$STAGING" = "1" ]; then COMPOSE="sh scripts/staging-compose.sh"; else COMPOSE="docker compose"; fi
+
+tu() { # einziger Weg fuer Befehle, die etwas aendern: im Trockenlauf nur nennen
+  if [ "$DRY_RUN" != "0" ]; then echo "[rueckweg] wuerde ausfuehren: $*"; else echo "[rueckweg] $*"; "$@"; fi
+}
+
+stand="<GEMERKTER_STAND>"
+image_da=1
+if [ "$DRY_RUN" = "0" ]; then
+  [ -s "$STAND_DATEI" ] || { echo "[rueckweg] Abbruch: kein gemerkter Stand (Datei fehlt oder ist leer): notaus.md, Abschnitt 3" >&2; exit 2; }
+  stand="$(tr -d '[:space:]' < "$STAND_DATEI")"
+  case "$stand" in ""|-*|*[!0-9a-f]*) echo "[rueckweg] Abbruch: der gemerkte Stand ist keine Commit-Kennung" >&2; exit 2 ;; esac
+  git cat-file -e "${stand}^{commit}" || { echo "[rueckweg] Abbruch: den gemerkten Stand gibt es hier nicht" >&2; exit 2; }
+  aenderungen="$(git status --porcelain --untracked-files=no)"
+  [ -z "$aenderungen" ] || { echo "[rueckweg] Abbruch: es gibt lokale Aenderungen an versionierten Dateien" >&2; exit 2; }
+  migrationen="$(git diff --name-only "$stand" HEAD -- drizzle)"
+  if [ -n "$migrationen" ]; then
+    echo "[rueckweg] Abbruch: seit dem gemerkten Stand kamen Datenbank-Aenderungen dazu. NICHT blind zuruecksetzen." >&2
+    echo "[rueckweg] Niemand zum Klaeren da: $COMPOSE stop app (Seite ist dann aus, Daten bleiben). Dann notaus.md, Abschnitt 3." >&2
+    exit 3
+  fi
+  docker image inspect socaz-app:vorher >/dev/null 2>&1 || image_da=0
+  echo "[rueckweg] jetzt: $(git rev-parse --short HEAD), Ziel: $stand"
+fi
+
+tu git switch --detach "$stand"
+if [ "$image_da" = "1" ]; then
+  tu docker image tag socaz-app:vorher socaz-app:latest
+  tu $COMPOSE up -d --no-build --no-deps --force-recreate app
+  tu $COMPOSE up -d --no-deps --force-recreate backup
+  tu $COMPOSE up -d --no-build --no-deps --force-recreate caddy
+else
+  echo "[rueckweg] gemerktes Image fehlt: Neubau aus dem gemerkten Stand"
+  tu $COMPOSE up -d --build
+  tu $COMPOSE up -d --force-recreate caddy
+  tu $COMPOSE up -d --force-recreate backup
+fi
+tu $COMPOSE ps app
+echo "[rueckweg] fertig; wenn app 'healthy' ist: Smoke-Test vom eigenen Rechner (notaus.md, Abschnitt 3). Vor dem naechsten Deploy zurueck auf main."
