@@ -4,6 +4,8 @@ import { db } from "@/db";
 import { auditLog, matchParticipants, matches, teamMembers, teams } from "@/db/schema";
 import { gameInvites } from "@/db/schema-matchmaking";
 import { createPrivateGame, PLATZHALTER_NAME, privatspielTeamWaehlen } from "@/server/privategame";
+import { listBoard } from "@/server/board";
+import { myCurrent } from "@/server/mygame";
 import { createTeam, MAX_TEAMS_CREATED_PER_USER } from "@/server/teams";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeTeam, makeUser } from "./helpers";
@@ -19,6 +21,20 @@ const days = (n: number) => new Date(Date.now() + n * 86_400_000);
 const basis = { city: "Essen", venueText: "Soccerhalle Test", startsAt: days(4), durationMin: 60, rentCents: 8_000 };
 
 describe("createPrivateGame mit Team", () => {
+  // Erstnutzer B4 Lauf 2, Befund 4: das eigene Privatspiel steht in „Meine aktuellen Spiele“, aber nie in der öffentlichen Liste „Offene Spiele“ (/suche) und für Fremde nirgends
+  it("Privatspiel mit echtem Team: nicht in der öffentlichen Liste (listBoard, auch nach Spielart), nur für Team und Teilnehmer in „Meine aktuellen Spiele“", async () => {
+    const cap = await makeUser("ptv1");
+    const { team } = await makeVollesTeam(cap.id, "Sichtbar", 4);
+    const { match } = await createPrivateGame(cap.id, { ...basis, teamId: team.id });
+    for (const filter of [{}, { kind: "match" as const }, { kind: "search" as const }, { city: "Essen" }]) {
+      const board = await listBoard(filter);
+      expect(board.some((e) => e.kind === "match" && e.id === match.id), JSON.stringify(filter)).toBe(false);
+    }
+    expect((await myCurrent(cap.id)).games.some((g) => g.id === match.id)).toBe(true); // der Veranstalter sieht es
+    const fremd = await makeUser("ptv2");
+    expect((await myCurrent(fremd.id)).games.some((g) => g.id === match.id)).toBe(false); // ein Fremder nicht
+  });
+
   it("legt Spiel, Platzhalter-Team und Einladung an: Heim = das echte Team, Gast = Platzhalter ohne Mitglieder, der Captain spielt im echten Team mit", async () => {
     const cap = await makeUser("ptc1");
     const { team } = await makeVollesTeam(cap.id, "Heim", 4);
