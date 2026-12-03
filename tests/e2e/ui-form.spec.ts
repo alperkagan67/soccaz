@@ -132,6 +132,8 @@ test.describe("Breite und Zielgrößen auf 390 px", () => {
         expect(box.height, `${label} Höhe`).toBeGreaterThanOrEqual(43.5);
         const size = await control.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
         expect(size, `${label} Schriftgröße`).toBeGreaterThanOrEqual(16);
+        // Backlog 419: der Wert (Datum UND Uhrzeit) steht vollständig im Feld, nichts wird abgeschnitten
+        if (label === "Anstoß") expect(await control.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${label}: Datum und Uhrzeit nicht abgeschnitten`).toBe(true);
       }
       const submit = (await demo(page).getByRole("button", { name: "Speichern" }).boundingBox())!;
       expect(submit.height).toBeGreaterThanOrEqual(43.5);
