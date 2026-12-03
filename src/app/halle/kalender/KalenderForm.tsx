@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { Form } from "@/components/ui/Form";
-import { montagZeiten, werktageUebernommen, WERKTAGE_HINWEIS, WERKTAGE_TASTE, WOCHENTAGE } from "@/lib/halle-kalender";
+import { istVorschlag, montagZeiten, VORSCHLAG_HINWEIS, werktageUebernommen, WERKTAGE_HINWEIS, WERKTAGE_TASTE, WOCHENTAGE } from "@/lib/halle-kalender";
 import type { ActionState } from "@/lib/validation";
 
 type Aktion = (prev: ActionState, formData: FormData) => Promise<ActionState>;
@@ -29,6 +29,7 @@ function TagZeile({ t, uid, onChange }: { t: Tag; uid: string; onChange: (neu: P
           </Field>
         </div>
       )}
+      {t.offen && istVorschlag(t.von, t.bis) && <p className="text-sm text-muted" data-testid={`vorschlag-${t.weekday}`}>{VORSCHLAG_HINWEIS}</p>}
     </fieldset>
   );
 }

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { KOMMT_BALD_TEXT, pfadGesperrt, turnierOnlyOn } from "@/lib/turnier-only";
 
 // Turnier 12.12.: TURNIER_ONLY=1 (ausdrückliches Opt-in, Standard AUS überall) sperrt die Spiel-Bereiche; Turniere, Teams, Profil, Hilfe und Rechtliches bleiben offen.
+vi.mock("@/server/suche-assistent", () => ({ sucheAssistentAn: async () => false })); // Schalter AUS: kein Datenbankzugriff im Unit-Test
 vi.mock("next/server", () => ({ connection: async () => {} })); // manifest() wertet zur Laufzeit aus
 
 describe("turnierOnlyOn: nur ausdrücklich '1' schaltet ein", () => {

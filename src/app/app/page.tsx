@@ -17,6 +17,8 @@ import { myChallenges } from "@/server/requests";
 import { requireUser } from "@/server/session";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { TurnierDashboard } from "./TurnierDashboard";
 import { LookSeite } from "@/components/look/LookSeite";
 import { lookAn } from "@/server/look-schalter";
@@ -35,6 +37,7 @@ export default async function DashboardPage() {
   if (await lookAn()) return <LookSeite>{gesperrtFuerNutzer(user) ? <TurnierDashboardLook user={user} /> : <MeineSpieleLook user={user} />}</LookSeite>;
   if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
   const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
+  const einstieg = sucheEinstieg(await sucheAssistentAn(), true);
   const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage auf /app (auch nicht zu alten Abbuchungen)
   const now = new Date();
   const stand = dashboardStand({ games: current.games, open: current.open, teamCount: myTeams.length, incoming: challenges.incoming.map((c) => ({ id: c.id, fromTeam: c.fromTeam, toTeam: c.toTeam, startsAt: c.startsAt, href: c.href, deadline: c.href ? c.startsAt : null })), now }, formatDateTime); // Frist: bei Lobby-Herausforderungen ist startsAt die Antwortfrist der wartenden Lobby (requests.ts: deadline ?? Anstoß), bei Spielsuchen der angefragte Anstoß und damit keine Antwortfrist
@@ -81,7 +84,7 @@ export default async function DashboardPage() {
           <ol className="space-y-2 text-sm text-muted">
             <li><strong className="text-ink">1. Team gründen</strong> oder den Einladungslink deines Teams öffnen.</li>
             <li><strong className="text-ink">2. Mitspieler einladen</strong> (Link per WhatsApp).</li>
-            <li><strong className="text-ink">3. Spiel anbieten</strong> und auf ein Team warten, das antritt.</li>
+            <li><strong className="text-ink">3. {einstieg.label}</strong> und auf ein Team warten, das antritt.</li>
           </ol>
           <LinkButton href="/hilfe">Wie funktioniert das?</LinkButton>
         </section>
@@ -158,7 +161,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <GameModes signedIn quiet aus={aus} />
+      <GameModes signedIn quiet aus={aus} einstieg={einstieg} />
 
       <nav aria-label="Schnellzugriff" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <Link href={`/spieler/${user.id}`} className="card flex min-h-11 items-center justify-center text-center hover:border-accent">Mein Profil</Link>

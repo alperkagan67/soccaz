@@ -74,3 +74,19 @@ describe("Seite und Aktionen", () => {
     expect(a).toContain('"use server"');
   });
 });
+
+describe("Vorbelegung ist ein Vorschlag (Backlog 353)", () => {
+  const lies = (f: string) => readFileSync(f, "utf8");
+  it("istVorschlag trifft nur genau 16:00 bis 22:00; der Hinweis nennt die Zeiten und bittet um Anpassung", async () => {
+    const { istVorschlag, VORSCHLAG_HINWEIS, STANDARD_VON, STANDARD_BIS } = await import("@/lib/halle-kalender");
+    expect(istVorschlag(STANDARD_VON, STANDARD_BIS)).toBe(true);
+    expect(istVorschlag("16:00", "21:45")).toBe(false);
+    expect(istVorschlag("", "")).toBe(false);
+    expect(VORSCHLAG_HINWEIS).toContain(`${STANDARD_VON} bis ${STANDARD_BIS}`);
+    expect(VORSCHLAG_HINWEIS).toContain("Vorschlag");
+  });
+  it("Kalender und Onboarding zeigen den Hinweis nur bei geöffnetem Tag mit genau den Vorbelegungszeiten", () => {
+    expect(lies("src/app/halle/kalender/KalenderForm.tsx")).toContain("t.offen && istVorschlag(t.von, t.bis)");
+    expect(lies("src/app/halle/anfragen/HalleOnboarding.tsx")).toContain('p.werte[`open-${n}`] === "on" && istVorschlag(');
+  });
+});
