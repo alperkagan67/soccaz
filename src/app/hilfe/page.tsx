@@ -25,7 +25,7 @@ export default async function HelpPage() {
   const e = (c: number | undefined) => (c === undefined ? "–" : formatEuro(c));
 
   return (
-    <div className="space-y-6">
+    <div data-lesetext className="space-y-6">
       <header className="space-y-1">
         <h1 className="text-3xl font-bold">Hilfe und Fragen</h1>
         <p className="text-muted">Alles in einfachen Worten. Fehlt etwas? Schreib uns über die <Link href="/kontakt" className="text-accent-fg underline">Kontaktseite</Link>.</p>

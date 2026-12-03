@@ -108,7 +108,7 @@ async function imLook(page: Page, was: string) {
 }
 
 for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
-  test(`Gast (helles System) bei ${breite} px: Teamliste, Teamseite, Spieleliste, Spielseite, Spielerliste im Look, axe`, async ({ browser }) => {
+  test(`Gast (helles System) bei ${breite} px: Teamliste, Teamseite, Spieleliste, Spielseite, Spielerliste, Hilfe und Rechtstexte im Look, axe`, async ({ browser }) => {
     const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
     const seiten: [string, string, string][] = [
       ["/teams", "Teamliste", "teamliste"],
@@ -123,6 +123,11 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       ["/suche", "Spielsuche", "suche"],
       ["/mitspieler", "Mitspieler gesucht", "mitspieler"],
       ["/profitag", "Profitag", "profitag"],
+      ["/hilfe", "Hilfe", "hilfe"],
+      ["/datenschutz", "Datenschutz", "datenschutz"],
+      ["/impressum", "Impressum", "impressum"],
+      ["/agb", "AGB", "agb"],
+      ["/hausordnung", "Hausordnung", "hausordnung"],
     ];
     const gemessen: Evaluated[] = [];
     for (const [pfad, was, name] of seiten) {
@@ -134,11 +139,21 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
         expect(feld?.width ?? 0, "Suchfeld der Teamliste hat die Breite der Zeile (Platzhalter lesbar)").toBeGreaterThanOrEqual(Math.min(300, breite - 48));
         expect(feld?.height ?? 0, "Suchfeld mindestens 44 px hoch").toBeGreaterThanOrEqual(43.5);
       }
-      const kleineLinks = await page.locator("main a.underline, main button.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 40)));
+      const kleineLinks = await page.locator("main a.underline, main button.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 40))); // Links im Fließtext bleiben Teil der Zeile (WCAG 2.5.8: Ausnahme „Inline“)
       expect(kleineLinks, `${was}: Textlinks mit mindestens 44 px Tippfläche`).toEqual([]);
       if (name === "rangliste") {
         const eng = await page.locator("table th, table td").evaluateAll((els) => els.filter((e) => parseFloat(getComputedStyle(e).paddingLeft) < 8).length);
         expect(eng, "Rangliste: Tabellenzellen mit Abstand (Spalten kleben nicht)").toBe(0);
+      }
+      if (["hilfe", "datenschutz", "impressum", "agb", "hausordnung"].includes(name)) {
+        // Lesetext: begrenzte Zeilenlänge, Zeilenabstand 1,55 bis 1,65, Links im Fließtext bleiben Inline (der Satz reißt nicht in Blöcke)
+        const breiteText = await page.locator("[data-lesetext]").first().evaluate((e) => e.getBoundingClientRect().width);
+        expect(breiteText, `${was}: Lesebreite höchstens ~68 Zeichen`).toBeLessThanOrEqual(760);
+        const zeile = await page.locator("[data-lesetext] p, [data-lesetext] li").first().evaluate((e) => parseFloat(getComputedStyle(e).lineHeight) / parseFloat(getComputedStyle(e).fontSize));
+        expect(zeile, `${was}: Zeilenabstand`).toBeGreaterThanOrEqual(1.55);
+        expect(zeile, `${was}: Zeilenabstand`).toBeLessThanOrEqual(1.65);
+        const anzeigen = await page.locator("[data-lesetext] p a, [data-lesetext] li a").evaluateAll((els) => els.map((e) => getComputedStyle(e).display));
+        for (const d of anzeigen) expect(d, `${was}: Links im Fließtext sind Inline`).toBe("inline");
       }
       await bild(page, name, breite);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
@@ -387,6 +402,36 @@ test("Angemeldeter Captain (390 und 1440 px): die /app-Unterseiten (Benachrichti
   } finally {
     await setPlatformSetting("look_start_enabled", true);
   }
+});
+
+test("Lobby im Look (L3): Kopf mit Titel, Status und Stand, genau eine Hauptaktion, Panels darunter unverändert; Gast und Captain, 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const gast = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await gast.goto(`/lobby/${matchId}`);
+    await expect(gast.getByTestId("lobby-kopf")).toBeVisible({ timeout: 60_000 });
+    await imLook(gast, `Lobby Gast ${breite}`);
+    await expect(gast.getByRole("heading", { level: 1 })).toHaveAttribute("aria-label", /gegen/);
+    await expect(gast.getByTestId("match-status")).toBeVisible();
+    await expect(gast.getByTestId("lobby-stand")).toBeVisible();
+    expect(await gast.locator("[data-testid='lobby-stand'] .lk-btn-haupt").count(), "Gast: höchstens eine Hauptaktion in Dein Stand").toBeLessThanOrEqual(1);
+    expect(await gast.locator("main .lk-btn-haupt:visible").count(), "genau eine Hauptaktion auf der Seite").toBeLessThanOrEqual(1);
+    await kontrastMessen(gast, "lobby-gast", breite, gemessen);
+    await bild(gast, "lobby-gast-l3", breite);
+  }
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await devLogin(page, captainA, "Spieler lkseia");
+  await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+  await page.goto(`/lobby/${matchId}`);
+  await expect(page.getByTestId("lobby-kopf")).toBeVisible({ timeout: 60_000 });
+  await imLook(page, "Lobby Captain");
+  expect(await page.locator("main .lk-btn-haupt:visible").count(), "Captain: höchstens eine Hauptaktion").toBeLessThanOrEqual(1);
+  const klein = await page.locator("main summary, main button, main a.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
+  expect(klein, "Lobby: Tippflächen mindestens 44 px").toEqual([]);
+  await kontrastMessen(page, "lobby-captain", 390, gemessen);
+  await axeMelden(page, test.info(), "look-seiten-lobby-captain-l3");
+  await bild(page, "lobby-captain-l3", 390);
+  kontrastAuswerten(gemessen, "Lobby");
 });
 
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
