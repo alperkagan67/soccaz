@@ -90,6 +90,8 @@ describe("Einträge sind vollständig", () => {
       "/datenschutz": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/hilfe": ["locale", "pricing", "zahlungen-aus"], // Sprache (Cookie, Texte Deutsch/Englisch), Preisliste und der Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/ligen": ["leagues"],
+      "/hilfe": ["pricing", "zahlungen-aus"], // Preisliste und der Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
+      "/ligen": ["leagues", "look-schalter"], // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (kein Personenbezug); Paket L7c
       "/ligen/[id]": ["leagues", "league-actions", "requests", "session"], // Tabelle mit Teamnamen; session/requests nur für die Beitrittsschaltfläche der Team-Admins
       "/profitag": ["pro-events"],
       "/profitag/[id]": ["pro-events", "league-actions", "requests", "session"], // bewerbende Teams; session/requests nur für die Bewerbung der Team-Admins

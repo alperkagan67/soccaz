@@ -8,6 +8,8 @@ import { CITIES } from "@/lib/validation";
 import { cityChallenge, pastChampions } from "@/server/city-challenge";
 import { leaderboards } from "@/server/profiles";
 import { getViewerSicht } from "@/server/viewer-sicht";
+import { lookAn } from "@/server/look-schalter";
+import { ListenKopf, ListenTitel } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Rangliste" };
 
@@ -19,10 +21,11 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
   const { sicht } = await getViewerSicht(); // AC-17: Spielernamen und Links nur für Angemeldete, sonst Initialen und Zahlen
   const [data, cities, champions] = await Promise.all([leaderboards({ city, monthStart: range.from, monthEnd: range.to }), cityChallenge(range.from, range.to), pastChampions(3)]);
 
+  const imLook = await lookAn(); // Neuer Look (Paket L7c, Schalter look_start_enabled, Standard AUS): nur der Kopf ändert sich, Inhalte und Formulare sind dieselben Elemente
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" {...(imLook ? { "data-liste": "" } : {})}>
       <header className="space-y-3">
-        <h1 className="text-3xl font-bold">Rangliste</h1>
+        {imLook ? <ListenTitel titel="Rangliste" /> : <h1 className="text-3xl font-bold">Rangliste</h1>}
         <form className="flex flex-wrap gap-2">
           <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto">
             <option value="">Ganz NRW</option>

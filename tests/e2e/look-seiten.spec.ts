@@ -619,6 +619,9 @@ test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Ka
     ["/spieler", "Spieler", "spieler"],
     ["/teams", "Teams", "teams"],
     ["/spiele", "Livescore", "livescore"],
+    ["/rangliste", "Rangliste", "rangliste"],
+    ["/mitspieler", "Mitspieler gesucht", "mitspieler"],
+    ["/ligen", "Ligen", "ligen"],
   ];
   for (const breite of [390, 1440]) {
     const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
@@ -629,11 +632,13 @@ test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Ka
       await expect(page.getByTestId("listen-kopf")).toBeVisible({ timeout: 60_000 });
       await imLook(page, `Liste ${name} ${breite}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titel);
-      if (name !== "livescore") await expect(page.getByRole("search")).toBeVisible(); // die bestehende Suche
-      const zeilen = page.locator("[data-liste] .lk-zeile");
-      expect(await zeilen.count(), `${name}: mindestens eine Zeile (Testdaten)`).toBeGreaterThan(0);
-      const niedrig = await zeilen.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 55.5).length);
-      expect(niedrig, `${name}: Zeilen mindestens 56 px (ganze Zeile tippbar)`).toBe(0);
+      if (["spieler", "teams", "mitspieler"].includes(name)) await expect(page.getByRole("search")).toBeVisible(); // die bestehende Suche
+      if (["spieler", "teams", "livescore"].includes(name)) {
+        const zeilen = page.locator("[data-liste] .lk-zeile");
+        expect(await zeilen.count(), `${name}: mindestens eine Zeile (Testdaten)`).toBeGreaterThan(0);
+        const niedrig = await zeilen.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 55.5).length);
+        expect(niedrig, `${name}: Zeilen mindestens 56 px (ganze Zeile tippbar)`).toBe(0);
+      }
       const zuKlein = await page.locator("[data-liste]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
       expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
       await kontrastMessen(page, `liste-${name}`, breite, gemessen);

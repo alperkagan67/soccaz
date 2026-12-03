@@ -40,3 +40,25 @@ describe("Listen im Look (L4c)", () => {
     expect(look).not.toMatch(/^"use client"/);
   });
 });
+
+// Paket L7c: Rangliste, Mitspieler, Ligen nach demselben Muster
+describe("Listen im Look (L7c)", () => {
+  const s = { rangliste: lesen("src/app/rangliste/page.tsx"), mitspieler: lesen("src/app/mitspieler/page.tsx"), ligen: lesen("src/app/ligen/page.tsx") };
+  it("je Seite genau EINE Weiche, Attribut nur bedingt, bisheriger Kopf wörtlich im AUS-Zweig", () => {
+    for (const [n, t] of Object.entries(s)) {
+      expect(zaehle(t, "await lookAn()"), n).toBe(1);
+      expect(t, n).toContain('{...(imLook ? { "data-liste": "" } : {})}');
+    }
+    expect(s.rangliste).toContain('<h1 className="text-3xl font-bold">Rangliste</h1>');
+    expect(s.mitspieler).toContain('<h1 className="text-3xl font-bold">Mitspieler gesucht</h1>');
+    expect(s.ligen).toContain('<h1 className="text-3xl font-bold">Ligen</h1>');
+    expect(s.ligen).toContain('"card flex items-center justify-between gap-3 hover:border-accent/50"');
+  });
+  it("Inhalte, Formulare und Personen-Darstellung je einmal vorhanden und unverändert", () => {
+    expect(zaehle(s.mitspieler, "<PostForm ")).toBe(1);
+    expect(zaehle(s.mitspieler, "<RequestPlayerButton")).toBe(1);
+    expect(zaehle(s.rangliste, "<PersonName")).toBe(2);
+    expect(s.rangliste).toContain("personRef(sicht, p.id, p.name, i, p.gastSichtbar)");
+    expect(s.mitspieler).toContain("personRef(sicht, p.userId, p.name, i)");
+  });
+});
