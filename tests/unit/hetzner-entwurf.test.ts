@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const lies = (f: string) => readFileSync(f, "utf8");
 const skript = (n: string) => lies(`scripts/entwurf/${n}.sh.entwurf`);
 const code = (t: string) => t.split("\n").filter((l) => !/^\s*#/.test(l));
-const ALLE = ["server-vorpruefung", "env-vollstaendig", "update-mit-pruefung"];
+const ALLE = ["server-vorpruefung", "env-vollstaendig", "update-mit-pruefung", "staging-pruefung"];
 
 describe("Server-Entwürfe: gemeinsame Regeln", () => {
   it.each(ALLE)("%s: Trockenlauf als Standard, set +x, keine Adressen, IPs, Konten, Termine oder Pfade eines Rechners", (n) => {
@@ -74,6 +74,27 @@ describe("update-mit-pruefung: Form der Adresse", () => {
     expect(j).toContain("-*|*[[:space:]]*)");
     expect(j).toContain('"${schema}://"?*)');
     expect(j.indexOf("unzulaessige Form")).toBeLessThan(j.indexOf("tu $COMPOSE exec"));
+  });
+});
+
+describe("staging-pruefung", () => {
+  const t = skript("staging-pruefung");
+  const c = code(t).join("\n");
+  it("ohne Zugangsdaten; nur Statuscodes und ein Antwortkopf, nie Inhalte", () => {
+    expect(c).not.toMatch(/\s(-u|--user)\s|BASIC_AUTH|Authorization|--cookie|\.netrc/);
+    expect(c).toContain("--output /dev/null");
+    expect(c).toContain("*@*");
+  });
+  it("erwartet Zugangsschutz, offene Zustandsabfrage, abgewiesenen Webhook, geschützten Altpfad und noindex", () => {
+    for (const s of ['401 "/"', '401 "/anmelden"', '200 "/api/health"', '400 "/api/stripe/webhook"', '401 "/api/webhooks/stripe"']) expect(c).toContain(s);
+    expect(c).toContain("noindex");
+  });
+  it("im Trockenlauf geht nichts ins Netz: jeder curl-Aufruf steht hinter dem Trockenlauf-Ausstieg", () => {
+    const funktion = c.slice(c.indexOf("erwarte() {"), c.indexOf('curl --silent'));
+    expect(funktion).toContain('if [ "$DRY_RUN" != "0" ]');
+    expect(funktion).toContain("return 0");
+    const kopfzeile = c.indexOf('kopf="$(curl');
+    expect(c.lastIndexOf("exit 0", kopfzeile)).toBeGreaterThan(c.lastIndexOf('if [ "$DRY_RUN" != "0" ]', kopfzeile));
   });
 });
 

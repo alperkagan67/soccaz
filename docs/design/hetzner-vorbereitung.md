@@ -12,6 +12,7 @@ Dieses Papier ersetzt keine Anleitung. Die Schritte stehen im [Einseiter für de
 | Start, Migration, Smoke-Test, Admin 1 | Runbook, Abschnitte 4 bis 6 |
 | Sicherung, zweite Kopie, Wiederherstellungsprobe | Runbook, Abschnitte 7, 12.3, 12.4 |
 | Verschlüsselung und Löschregel der zweiten Kopie (Entwurf) | [backup-verschluesselung.md](backup-verschluesselung.md) |
+| Testumgebung (Staging) aufbauen und prüfen | [pilot-staging-checkliste.md](pilot-staging-checkliste.md), Runbook Abschnitte 3a, 10, 10a |
 | Rückweg und Update | Runbook, Abschnitte 8 und 9, [notaus.md](notaus.md) |
 | Server-Protokolle | Runbook, Abschnitt 14 |
 
@@ -21,6 +22,7 @@ Alle haben den Trockenlauf als Standard (`DRY_RUN=1`) und enthalten keine Adress
 
 - `server-vorpruefung.sh.entwurf`: liest nur (Docker, Compose, Dateien vorhanden, freier Platz, Datenbank- und App-Port nicht nach außen offen, Bindungen nur auf den Rechner selbst zählen nicht).
 - `env-vollstaendig.sh.entwurf`: vergleicht die Namen der Vorlage mit der Konfiguration (fehlt, leer, Beispielwert). Gibt nie Werte aus; im Trockenlauf wird die Konfiguration nicht gelesen. Erkannt werden nur Zeilen der Form `NAME=…` am Zeilenanfang: `export NAME=…` wird nicht erkannt und als fehlend gemeldet.
+- `staging-pruefung.sh.entwurf`: prüft von außen, ohne Zugangsdaten, nur die Testumgebung: Startseite und Anmeldung gesperrt (401), Zustandsabfrage offen, Webhook ohne gültige Signatur abgewiesen (400, eine leere Testanfrage), alter Webhook-Pfad geschützt, Suchmaschinen ausgesperrt. Die Anmeldung mit Zugang und die Google-Rückleitung bleiben Handarbeit; die Umgebungsmarke prüft Runbook 3a.
 - `update-mit-pruefung.sh.entwurf`: die Update-Reihenfolge aus Abschnitt 9 mit Abbruch bei lokalen Änderungen oder falschem Zweig, Pull nur vorwärts, Gesundheitsprüfung.
 
 ## Was vor einer Verwendung noch fehlt
