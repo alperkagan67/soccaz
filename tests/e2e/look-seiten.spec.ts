@@ -510,6 +510,34 @@ test("Lobby im Look (L3): Kopf mit Titel, Status und Stand, genau eine Hauptakti
   kontrastAuswerten(gemessen, "Lobby");
 });
 
+test("Team gründen im Look (L4a): Kopf, Karte mit dem bestehenden Formular, eine Hauptaktion, Rückweg; echte Gründung; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    await page.goto("/app/teams/neu?next=%2Fapp");
+    await expect(page.getByTestId("team-gruenden-kopf")).toBeVisible({ timeout: 60_000 });
+    await imLook(page, `Team gründen ${breite}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Team gründen");
+    await expect(page.getByTestId("team-gruenden-zurueck")).toHaveAttribute("href", "/app");
+    await expect(page.getByTestId("team-gruenden-karte").getByLabel("Teamname")).toBeVisible();
+    expect(await page.locator("main .btn-primary:visible").count(), "genau eine gefüllte Hauptaktion (der Knopf im Formular)").toBe(1);
+    const klein = await page.locator("main summary, main button, main a, main select, main input").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? e.getAttribute("name") ?? "").trim().slice(0, 30)));
+    expect(klein, "Tippflächen mindestens 44 px").toEqual([]);
+    await kontrastMessen(page, `team-gruenden-${breite}`, breite, gemessen);
+    await axeMelden(page, test.info(), `look-seiten-team-gruenden-${breite}`);
+    await bild(page, "team-gruenden-l4a", breite);
+    if (breite === 390) {
+      await page.getByLabel("Teamname").fill(`Look Gruendung ${run}`);
+      await page.getByLabel("Stadt").selectOption("Essen");
+      await clickReady(page.getByTestId("team-gruenden-karte").getByRole("button", { name: "Team gründen" }));
+      await expect(page).not.toHaveURL(/\/app\/teams\/neu/,{ timeout: 60_000 });
+    }
+  }
+  kontrastAuswerten(gemessen, "Team gründen");
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");

@@ -668,3 +668,10 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-lobbyseite] .card { padding: 1rem; }
 /* Befund L3 (Kontrast 4,43 bis 4,48:1 beim Info-Zustand): Text und Symbol in der Textfarbe, Rand und Grund bleiben die Info-Farbe */
 .look .lk-status[data-status="info"] { color: var(--ink); font-weight: 700; background: rgba(255, 255, 255, 0.1); }
+
+/* Paket L4a: Team gründen im Look: das eingebettete Formular ohne eigene Karte, Beschriftungen und Hinweise lesbar, EINE gefüllte Hauptaktion (der Knopf im Formular) */
+.look .lk-formkarte { padding: 1.25rem; }
+.look [data-teamgruenden] form.card { padding: 0; border: 0; background: none; box-shadow: none; }
+.look [data-teamgruenden] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-teamgruenden] .text-xs { font-size: 0.875rem; color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-teamgruenden] .field:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
