@@ -917,3 +917,33 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
     await setPlatformSetting("look_start_enabled", true);
   }
 });
+
+test("Hilfe im Look auf Englisch und Deutsch (Sprachumschalter, Fußzeile): Lesebreite, Kleintexte, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
+  for (const sprache of ["en", "de"] as const) {
+    for (const breite of [390, 1440]) {
+      const context = await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" });
+      await context.addCookies([{ name: "socaz_locale", value: sprache, url: base }]);
+      const page = await context.newPage();
+      const was = `Hilfe ${sprache} ${breite} px`;
+      await page.goto("/hilfe");
+      await expect(page.locator("[data-lesetext]")).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator("html"), `${was}: Sprache gesetzt`).toHaveAttribute("lang", sprache);
+      expect(helligkeit(await hintergrund(page)), `${was}: dunkel`).toBeLessThan(DUNKEL);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${was}: kein seitliches Scrollen`).toBe(true);
+      expect(await page.locator("[data-lesetext]").first().evaluate((e) => e.getBoundingClientRect().width), `${was}: Lesebreite`).toBeLessThanOrEqual(760);
+      const klein = await page.locator("main").evaluate((m) => [...m.querySelectorAll("p, li, a, span, summary, dt, dd")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(klein, `${was}: Kleintexte >= 14 px`).toEqual([]);
+      const fuss = await page.locator("footer").first().evaluate((f) => ({ ragtRaus: f.scrollWidth > f.clientWidth + 1 }));
+      expect(fuss.ragtRaus, `${was}: Fußzeile ragt nicht heraus`).toBe(false);
+      const gefuellt = await gefuellteFlaechen(page);
+      expect(gefuellt, `${was}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+      await axeMelden(page, test.info(), `look-seiten-hilfe-${sprache}-${breite}`);
+      await kontrastMessen(page, `hilfe-${sprache}`, breite, gemessen);
+      await bild(page, `hilfe-${sprache}`, breite);
+      await context.close();
+    }
+  }
+  kontrastAuswerten(gemessen, "Hilfe de/en");
+});
