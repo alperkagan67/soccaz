@@ -22,7 +22,6 @@ const AUSNAHMEN = new Map<string, string>([
   ["server/tournament-card.ts#tournamentTeamCardsReady#teamId", "nur intern; Aufrufer geben teamId aus Datenbankzeilen (entry.teamId, released[0].teamId, e.teamId)"],
   ["server/profiles.ts#getTeamProfile#vsTeamId", "Aufrufer (teams/[slug]/page.tsx) gibt die ID eines eigenen Teams aus der Datenbank, keine Eingabe"],
   ["server/stats.ts#castMvpVote#candidateId", "die Wahl wird nur angenommen, wenn die Kennung zeichengenau einer Teilnehmerzeile aus der Datenbank entspricht; eine andere Schreibweise wird abgelehnt (fail-closed)"],
-  ["server/privategame.ts#acceptPrivateInvite#teamId", "die folgenden Prüfungen lesen die Captain-Rolle aus der Datenbank (Captain des Heim-Teams wird abgewiesen, sonst niemand Captain von teamId); fail-closed. Bei der nächsten Änderung dort normalisieren"],
 ]);
 
 function dateien(dir: string): string[] {
