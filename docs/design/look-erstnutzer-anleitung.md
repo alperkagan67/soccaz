@@ -17,6 +17,7 @@ Für den frischen Prüfer (nicht der Ersteller, nur lesend, schreibt keinen Code
 | `demo-a@soccav2.local`, `demo-b@soccav2.local` | `node --env-file=.env.local scripts/seed-demo.mjs` (zwei Teams mit je 5 Spielern; Aufräumen `--clean`) | Szenario 5 |
 | `orga1@test.local` | Dev-Login, dann der Task Manager setzt `is_organizer` (Veranstalter) oder nutzt die Admin-Maske | Szenario 6 |
 Danach, falls ein Turnier gefüllt werden soll: `npx tsx --env-file=.env.local scripts/seed-tournament.mts fill <turnierId>`; eine Lobby füllen: `npx tsx --env-file=.env.local scripts/seed-lobby.mts <matchId>` (nur lokal, Schutz auf `soccaz_w1` bis `soccaz_w4`).
+**Trockentest der Seeds (2026-12-03, Worker-DB `soccaz_w1`, ohne Browser):** `seed-demo.mjs` läuft in Sekunden und legt „Demo Alpha“/„Demo Bravo“ (je 5 Spieler, Admins `demo-a@soccav2.local`, `demo-b@soccav2.local`) an; `--clean` entfernt Spiele, Teams und Nutzer der Demo-Daten. **Achtung:** `seed-demo.mjs` schaltet dabei `payments_enabled` und `card_payments_enabled` EIN (lokales Kartenmodell), und `--clean` stellt sie NICHT zurück. Für den Erstnutzer-Lauf, der Produktion nachbilden soll (Zahlungen AUS), danach die beiden Schalter im Admin wieder ausschalten oder den Lauf bewusst im Kartenmodell fahren und das im Beleg vermerken. `seed-lobby.mts` braucht eine bestehende Lobby (erst S5 bis zur Lobby, dann füllen), `seed-tournament.mts fill` ein bestehendes Turnier (erst S6 bis zur Anmeldung). Beide haben denselben Datenbank-Schutz (nur `soccaz_w1` bis `soccaz_w4`, `soccav2`).
 Reihenfolge: Seeds und Schalter VOR dem Lauf; Szenario 2, dann 3 (neues Konto jeweils), dann 5, dann 6. Zwischen den Szenarien ausloggen (neuer Browser-Kontext).
 
 ## 3. Szenarien
@@ -32,5 +33,5 @@ Schwere: **Blocker** = Weg nicht fortsetzbar oder Hell-Dunkel-Bruch, **Stolpern*
 
 ## 5. Nach dem Lauf (Pflicht)
 1. Server beenden; Port-Beleg (`netstat -ano`, Listener des Ports = 0) und `tasklist | grep -ci headless` = 0.
-2. Schalter `look_start_enabled` wieder AUS (Worker-DB), Seeds aufräumen (`seed-demo.mjs --clean`).
+2. Schalter `look_start_enabled` wieder AUS (Worker-DB), Seeds aufräumen (`seed-demo.mjs --clean`) UND die Zahlungsschalter `payments_enabled` und `card_payments_enabled` wieder AUS (nur Worker-DB, im Admin oder per `setPlatformSetting`): `seed-demo.mjs` schaltet sie EIN, `--clean` stellt sie nicht zurück (Backlog-Zeile an w2). Stand 2026-12-03: nach dem Trockentest von w1 in `soccaz_w1` wieder AUS gestellt (vorher beide EIN, nachher beide AUS).
 3. Ergebnis (Belegtabelle, Bilder, Befunde nach Schwere) an den Task Manager; Blocker gehen vor dem Einschalten ins Backlog.

@@ -89,6 +89,17 @@ describe("acceptPrivateInvite: der Gegner-Captain nimmt an", () => {
     expect(await db.select().from(gameInvites).where(eq(gameInvites.matchId, s.match.id))).toHaveLength(1); // der Link bleibt gültig
   });
 
+  it("Team-Kennung in Großschreibung und mit Leerzeichen wirkt wie die aus der Datenbank", async () => {
+    const ROH = (id: string) => `  ${id.toUpperCase()} `;
+    const s = await neuesSpiel();
+    await expect(acceptPrivateInvite(s.capA.id, s.token, ROH(s.teamA.id))).rejects.toThrow(/Das ist das Team, das das Spiel angelegt hat/);
+    const g = await gegner();
+    await acceptPrivateInvite(g.capB.id, s.token, ROH(g.teamB.id));
+    expect((await spielZeile(s.match.id)).awayTeamId).toBe(g.teamB.id);
+    const [eintrag] = await db.select().from(auditLog).where(and(eq(auditLog.entityId, s.match.id), eq(auditLog.action, "private.accept")));
+    expect(eintrag.after).toMatchObject({ teamId: g.teamB.id });
+  });
+
   it("ungültig, unbekannt, abgelaufen, abgesagt, schon angenommen, begonnen, Altspiel: EINE Meldung (kein Orakel)", async () => {
     const meldungen = new Set<string>();
     const versuch = async (token: string, userId: string, teamId: string) => {
