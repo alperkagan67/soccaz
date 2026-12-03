@@ -1,6 +1,6 @@
 # Erstnutzer-Belegtabellen: gemessene Klickpfade (Übersicht)
 
-Status: **Übersicht aus den Meldungen des Task Managers, nur Doku.** Stand 2026-12-02. Die Belegtabellen der Erstnutzer-Tests liegen nicht als Dateien vor; die Zahlen stammen aus den Berichten der frischen Prüfer, die der Task Manager übermittelt hat (kein Dateiexport). Die Bilder liegen **außerhalb des Repos** im Ordner `Soccaz/abnahme/<Lauf>/` (öffentliches Repo: keine Bilder, keine lokalen Pfade; hier nur Ordnernamen).
+Status: **Übersicht aus den Meldungen des Task Managers, nur Doku.** Stand 2026-12-02, fortgeschrieben am 2026-12-04 (Abschnitt 3a). Die Belegtabellen der Erstnutzer-Tests liegen nicht als Dateien vor; die Zahlen stammen aus den Berichten der frischen Prüfer, die der Task Manager übermittelt hat (kein Dateiexport). Die Bilder liegen **außerhalb des Repos** im Ordner `Soccaz/abnahme/<Lauf>/` (öffentliches Repo: keine Bilder, keine lokalen Pfade; hier nur Ordnernamen).
 
 Zählweise (`docs/ux/erstnutzer-protokoll.md`): **echte Klicks**; Tippen wird getrennt geführt (E-Mail, Stadt, Datum in drei Feldern); Abhaken per Leertaste zählt 0. Ziel „bestanden“ = Ziel erreicht in höchstens X Aktionen, ohne Hilfe und ohne Sackgasse.
 
@@ -42,6 +42,18 @@ Wie die Zielwerte entstehen und was sie voraussetzen, steht im Konzept. Der Erst
 
 ## 3. Weitere Läufe mit Bildern (Zahlen nicht übermittelt)
 Die Ordner `look-app-erstnutzer` und `look-app-erstnutzer2` (Meine Spiele, 11:25 bis 11:49), `look-start-erstnutzer` (Startseite im Look, 05:40 bis 05:42), die Reihen der Halle (`erstnutzer-halle`, `erstnutzer-halle2`, `erstnutzer-halle3`, `erstnutzer-halle-final`) liegen vor; ihre Klickzahlen wurden mir nicht übermittelt und stehen hier nicht. Wer sie braucht, bittet den Task Manager um die Belegtabelle.
+
+## 3a. Läufe ab 2026-12-03 (aus Audit und Meldungen, nur Belegtes)
+Zuordnung zu den Zielen in `docs/ux/erstnutzer-ziele.md` (Orchestrator bestätigt): B1, B4, B5, B6 gehören zum Umbau „Spiel suchen“; B7 zu den Zielen D2 und D3. Die Zahl „höchstens X“ steht in den Plänen (`umbau-suche-assistent.md`, `umbau-suche-zusammenfuehrung.md`, `erstnutzer-b7-turnier-anmeldung.md`).
+| Lauf | Ziel / Satz des Prüfers | Ergebnis | Datum | Stand / Quelle |
+|---|---|---|---|---|
+| B1 | „Ich suche einen Gegner für mein Team am Samstagabend.“ (Captain mit Team, Start `/app`, Handy; Ziel B1, Soll höchstens 10 Aktionen) | bestanden, 6 Klicks für Spiel suchen (S1) | Anfang Dezember 2026 (genaues Datum im Protokoll des Task Managers) | Audit #608; Meldung w4 |
+| B4 Lauf 1 | Spiel suchen, Einstiege (a, b, c) | a und b bestanden, c (Mittelknopf) mit Fix in #640 und E2E | 2026-12-03 | Audit #640 |
+| B4 Lauf 2 | wie B4 | Soll erfüllt (Ziel B1); Funde als Backlog 437 bis 441 | 2026-12-03 | Stand `d0bf8590`; Meldung Task Manager, `umbau-suche-zusammenfuehrung.md` Abschnitt 6a |
+| B5 | „Mein altes Lesezeichen funktioniert“ (`/matchmaking` und `/matchmaking#offen` führen ohne Fehlerseite weiter) | bestanden | 2026-12-02/03 | Schritt 2 mit Schalter AN; Meldung w4 |
+| B6 | „Ich will meine offene Suche zurückziehen“ (vom Start `/app` höchstens 3 Aktionen bis „Suche abbrechen“) | bestanden; Auflage: nach „Lobby schließen“ zurück auf `/app` mit Hinweis (umgesetzt in #631) | 2026-12-02/03 | Meldung w4 |
+| B7 a, b, d | Turnier-Anmeldung als Captain / Mitglied (D2, D3) | a, b, d bestanden | 2026-12-03 | Audit #641; Plan `erstnutzer-b7-turnier-anmeldung.md` |
+| B7 c | Captain mit kleinem Team (Karte „Team zu klein“) | folgt mit #643 | offen | Audit #641 |
 
 ## 4. Grenzen
 - Die Zahlen der Zeilen „4c Willkommen“ und die Prozentwerte der Hüllen stammen aus den Meldungen des Task Managers; die Klickfolgen und die Beurteilung je Hülle habe ich nicht gesehen.
