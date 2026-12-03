@@ -9,7 +9,7 @@ import { myAdminTeams } from "@/server/requests";
 import { getViewerSicht } from "@/server/viewer-sicht";
 import { ClosePostButton, PostForm, RequestPlayerButton } from "./PostForm";
 import { lookAn } from "@/server/look-schalter";
-import { ListenKopf, ListenTitel } from "@/components/look/ListenLook";
+import { ListenKopf } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Mitspieler gesucht" };
 

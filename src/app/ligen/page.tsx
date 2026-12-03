@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { listLeagues } from "@/server/leagues";
 import { lookAn } from "@/server/look-schalter";
-import { ListenKopf, ListenTitel } from "@/components/look/ListenLook";
+import { ListenKopf } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Ligen" };
 

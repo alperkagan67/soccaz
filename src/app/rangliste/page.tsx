@@ -9,7 +9,7 @@ import { cityChallenge, pastChampions } from "@/server/city-challenge";
 import { leaderboards } from "@/server/profiles";
 import { getViewerSicht } from "@/server/viewer-sicht";
 import { lookAn } from "@/server/look-schalter";
-import { ListenKopf, ListenTitel } from "@/components/look/ListenLook";
+import { ListenTitel } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Rangliste" };
 
