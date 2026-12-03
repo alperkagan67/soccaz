@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CITIES } from "@/lib/validation";
 import { listPublicVenues } from "@/server/venues";
+import { lookAn } from "@/server/look-schalter";
+import { ListenTitel } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Hallen" };
 
@@ -9,13 +11,14 @@ export default async function VenuesPage({ searchParams }: PageProps<"/hallen">)
   const sp = await searchParams;
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
   const venues = await listPublicVenues(city);
+  const imLook = await lookAn(); // Neuer Look (Hallenliste, Schalter look_start_enabled, Standard AUS): nur Titel und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-5">
-      <h1 className="text-3xl font-bold">Hallen</h1>
+    <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
+      {imLook ? <ListenTitel titel="Hallen" /> : <h1 className="text-3xl font-bold">Hallen</h1>}
       <section className="card space-y-2" data-testid="halle-anfragen-link">
         <h2 className="font-semibold">Du betreibst eine Halle?</h2>
         <p className="text-sm text-muted">Melde deine Halle bei Socaz an. In wenigen Schritten trägst du Angaben, Öffnungszeiten und Preise ein; wir prüfen sie und schalten die Halle frei.</p>
-        <Link href="/halle/anfragen" className="btn btn-primary">Halle anmelden</Link>
+        <Link href="/halle/anfragen" className={imLook ? "btn btn-ghost" : "btn btn-primary"}>Halle anmelden</Link>
       </section>
       <form className="flex gap-2">
         <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto flex-1">
@@ -32,7 +35,7 @@ export default async function VenuesPage({ searchParams }: PageProps<"/hallen">)
         <ul className="space-y-2">
           {venues.map((v) => (
             <li key={v.id}>
-              <Link href={`/hallen/${v.id}`} className="card flex items-center justify-between gap-3 hover:border-accent/50">
+              <Link href={`/hallen/${v.id}`} className={imLook ? "lk-karte lk-zeile lk-karte-link flex items-center justify-between gap-3" : "card flex items-center justify-between gap-3 hover:border-accent/50"}>
                 <span>
                   <span className="font-semibold">{v.name}</span>
                   {v.is_partner && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-sm text-accent-fg">Partner</span>}
