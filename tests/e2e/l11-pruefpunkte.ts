@@ -65,19 +65,23 @@ export async function messeSeite(page: Page) {
       kleintexte,
       seitlich: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       dunkel: (r + g + b) / 3 < 150,
+      grund: getComputedStyle(document.body).backgroundColor,
     };
   });
 }
 
 /** Die gemeinsamen Prüfpunkte als weiche Erwartungen: ein Lauf zeigt alle Funde einer Seite, nicht nur den ersten. */
-export async function pruefeSeite(page: Page, name: string) {
+export async function pruefeSeite(page: Page, name: string, bekannteKleintexte: string[] = []) {
   await expect(page.locator("main").first(), `${name}: Hauptbereich`).toBeVisible({ timeout: 60_000 });
+  // Der Look kommt mit dem Seitenstrom nach: kurz auf den dunklen Grund warten, erst dann messen.
+  await expect.soft.poll(async () => (await messeSeite(page)).dunkel, { message: `${name}: dunkler Grund`, timeout: 15_000 }).toBe(true);
   const m = await messeSeite(page);
-  expect.soft(m.dunkel, `${name}: dunkler Grund`).toBe(true);
+  if (!m.dunkel) console.log(`${name}: Hintergrund ${m.grund}`);
   expect.soft(m.seitlich, `${name}: kein seitliches Scrollen`).toBe(false);
   expect.soft(m.gefuellt.length, `${name}: höchstens eine gefüllte Hauptaktion (${m.gefuellt.join(" | ")})`).toBeLessThanOrEqual(1);
   expect.soft(m.zuKlein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
-  expect.soft(m.kleintexte, `${name}: Text mindestens 14 px`).toEqual([]);
+  // Bekannte Funde stehen je in einem eigenen test.fail mit Backlog-Verweis und werden hier ausgenommen.
+  expect.soft(m.kleintexte.filter((k) => !bekannteKleintexte.includes(k)), `${name}: Text mindestens 14 px`).toEqual([]);
 }
 
 /** Zählt die Aktionen eines geskripteten Wegs (Klick, Eingabe, Auswahl je 1) gegen die Höchstzahl aus docs/ux/erstnutzer-ziele.md. */

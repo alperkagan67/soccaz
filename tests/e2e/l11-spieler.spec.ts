@@ -3,10 +3,9 @@ import { clickReady, waitHydrated } from "./flows";
 import { newUserLook } from "./helpers-look";
 import { closeContexts, closeTestDb, run } from "./helpers";
 import { setPlatformSetting } from "./helpers-db";
-import { aktionsZaehler, L11_FENSTER, pruefeSeite, sammleFehler, sammlerGegenprobe } from "./l11-pruefpunkte";
+import { aktionsZaehler, L11_FENSTER, messeSeite, pruefeSeite, sammleFehler, sammlerGegenprobe } from "./l11-pruefpunkte";
 
 // L11 Reihe 1 (Gast und neuer Spieler), Look AN: A1 Anmelden, E2 Mitteilung abstellen, E4 Position ändern. Höchstzahlen aus docs/ux/erstnutzer-ziele.md.
-test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
 
 test.beforeAll(async () => {
@@ -22,6 +21,9 @@ test.afterEach(async ({ browser }) => {
 
 const neueSeite = async (browser: Browser, f: (typeof L11_FENSTER)[number]) =>
   (await browser.newContext({ viewport: { width: f.width, height: f.height }, colorScheme: "light" })).newPage();
+
+// Bekannt rot (Backlog 473): drei Zusatzzeilen der Spielarten auf „Meine Spiele“ haben 13 px.
+const KLEIN_MEINE_SPIELE = ["2 Teams: 13px", "Freunde: 13px", "4 bis 16 Teams: 13px"];
 
 for (const f of L11_FENSTER) {
   test(`A1 Anmelden (${f.name})`, async ({ browser }) => {
@@ -40,11 +42,11 @@ for (const f of L11_FENSTER) {
     expect(fehler.liste().filter((x) => !x.includes("l11-gegenprobe"))).toEqual([]);
   });
 
-  test(`E2 Mitteilung abstellen und E4 Position ändern (${f.name})`, async ({ browser }) => {
+  test(`E2 Mitteilung abstellen, dazu die Seitenprüfung Profil (${f.name})`, async ({ browser }) => {
     const page = await neueSeite(browser, f);
     await newUserLook(page, `l11e${f.name}`);
     const fehler = sammleFehler(page);
-    await pruefeSeite(page, `Meine Spiele ${f.name}`);
+    await pruefeSeite(page, `Meine Spiele ${f.name}`, KLEIN_MEINE_SPIELE);
 
     const e2 = aktionsZaehler("E2", 4);
     await e2.tu("Einstellungen", () => clickReady(page.getByRole("main").getByRole("link", { name: "Einstellungen", exact: true }).first()));
@@ -60,19 +62,35 @@ for (const f of L11_FENSTER) {
     await expect(page.getByText("Gespeichert.").first()).toBeVisible();
     e2.pruefe();
 
-    await page.goto("/app");
+    await page.goto("/app/einstellungen/profil");
+    await pruefeSeite(page, `Profil ${f.name}`);
+    expect(fehler.liste()).toEqual([]);
+  });
+
+  // Bekannt rot (Backlog 472): „Position ändern“ braucht ab /app 4 Aktionen (Einstellungen, Profil, Position, Speichern), das Ziel erlaubt 3. Ablaufbefund, die Höchstzahl wird nicht angehoben.
+  // Nur Weg und Zählung stehen in diesem Test, damit test.fail keine anderen Fehler verdeckt. Wird der Weg gekürzt, meldet Playwright „unerwartet bestanden“: dann test.fail entfernen.
+  test(`E4 Position ändern in höchstens 3 Aktionen (${f.name})`, async ({ browser }) => {
+    const page = await neueSeite(browser, f);
+    await newUserLook(page, `l11v${f.name}`);
     const e4 = aktionsZaehler("E4", 3);
     await e4.tu("Einstellungen", () => clickReady(page.getByRole("main").getByRole("link", { name: "Einstellungen", exact: true }).first()));
     await e4.tu("Profil", () => clickReady(page.getByRole("main").getByRole("link", { name: /^Profil/ }).first()));
     await expect(page).toHaveURL(/\/app\/einstellungen\/profil$/);
-    await pruefeSeite(page, `Profil ${f.name}`);
-    const profil = page.getByRole("button", { name: "Profil speichern" });
-    await waitHydrated(profil);
+    const speichern = page.getByRole("button", { name: "Profil speichern" });
+    await waitHydrated(speichern);
     await e4.tu("Position wählen", () => page.getByLabel("Position").selectOption({ index: 0 }));
-    await e4.tu("Speichern", () => clickReady(profil));
+    await e4.tu("Speichern", () => clickReady(speichern));
     await expect(page.getByText("Gespeichert.").first()).toBeVisible();
-    // Nach Lesart des Codes sind es 4 Aktionen (Einstellungen, Profil, Position, Speichern) bei Höchstzahl 3: erst im Lauf bestätigen und dem Task Manager melden, die Zahl nicht anheben.
+    test.fail(true, "Backlog 472: E4 braucht 4 statt höchstens 3 Aktionen");
     e4.pruefe();
-    expect(fehler.liste()).toEqual([]);
+  });
+
+  test(`Meine Spiele: Spielarten mindestens 14 px (${f.name})`, async ({ browser }) => {
+    const page = await neueSeite(browser, f);
+    await newUserLook(page, `l11k${f.name}`);
+    await expect(page.getByText("4 bis 16 Teams").first()).toBeVisible({ timeout: 60_000 });
+    const { kleintexte } = await messeSeite(page);
+    test.fail(true, "Backlog 473: drei Spielarten-Zeilen mit 13 px");
+    expect(kleintexte.filter((k) => KLEIN_MEINE_SPIELE.includes(k))).toEqual([]);
   });
 }
