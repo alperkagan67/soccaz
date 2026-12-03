@@ -4,9 +4,14 @@ import { redirect } from "next/navigation";
 import { requireUser } from "@/server/session";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { earliestStartInput, myAdminTeams } from "@/server/requests";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { RequestForm } from "./RequestForm";
+import { SucheAssistent } from "./SucheAssistent";
 
-export const metadata: Metadata = { title: "Spiel mit festem Termin suchen" };
+// Mit dem Assistenten (Schalter) heißt die Seite neutral "Spiel suchen" (beide Wege), ohne ihn bleibt der bisherige Titel.
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: (await sucheAssistentAn()) ? "Spiel suchen" : "Spiel mit festem Termin suchen" };
+}
 
 export default async function NewRequestPage({ searchParams }: PageProps<"/app/suche/neu">) {
   const sp = await searchParams;
@@ -15,6 +20,15 @@ export default async function NewRequestPage({ searchParams }: PageProps<"/app/s
   const user = await requireUser("/app/suche/neu");
   const teams = await myAdminTeams(user.id);
   const min = earliestStartInput();
+
+  // Neue Seite als Assistent (Schalter suche_assistent_enabled, Standard AUS): ohne ihn bleibt alles wie bisher. Ohne Captain-Team zeigt auch der Assistent die bisherige Karte "Team gründen".
+  if (teams.length > 0 && (await sucheAssistentAn())) {
+    return (
+      <section className="mx-auto mt-4 max-w-md space-y-4">
+        <SucheAssistent teams={teams} min={min} minTag={min.slice(0, 10)} />
+      </section>
+    );
+  }
 
   return (
     <section className="mx-auto mt-4 max-w-md space-y-4">
