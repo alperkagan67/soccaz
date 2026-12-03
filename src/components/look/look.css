@@ -675,3 +675,17 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-teamgruenden] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
 .look [data-teamgruenden] .text-xs { font-size: 0.875rem; color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
 .look [data-teamgruenden] .field:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Paket L4b: Einstellungen im Look: Abschnitte als Karten, Formulare ohne eigene Karte, Speichern-Knöpfe als Umriss (mehrere Formulare: keine EINE Hauptaktion), Konto löschen als ruhige Zeile, Kleintexte lesbar */
+.look .lk-einst-abschnitt { padding: 1.25rem; }
+.look .lk-einst-profil { display: flex; align-items: center; gap: 1rem; }
+.look .lk-einst-profil-text { display: grid; gap: 0.25rem; }
+.look [data-einstellungen] form.card, .look [data-einstellungen] .card { padding: 0; border: 0; background: none; box-shadow: none; }
+.look [data-einstellungen] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-einstellungen] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-einstellungen] .text-xs, .look [data-einstellungen] .text-sm { font-size: 0.875rem; }
+.look [data-einstellungen] .text-xs.text-muted, .look [data-einstellungen] .text-sm.text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-einstellungen] details > summary { display: flex; min-height: 2.75rem; align-items: center; justify-content: space-between; gap: 0.75rem; cursor: pointer; font-weight: 600; }
+.look [data-einstellungen] details > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.875rem; }
+.look [data-einstellungen] details[open] > summary::after { content: "Zuklappen \25B4"; }
+.look [data-einstellungen] .field:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }

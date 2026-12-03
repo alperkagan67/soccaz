@@ -362,6 +362,7 @@ test("Angemeldeter Captain (390 und 1440 px): die /app-Unterseiten (Benachrichti
     ["/app/teams/neu", "team-gruenden"],
     ["/app/turniere/neu", "turnier-anlegen"],
   ];
+test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unverändert, Konto löschen aufklappbar; 390 und 1440 px", async ({ browser }) => {
   const gemessen: Evaluated[] = [];
   for (const breite of [390, 1440]) {
     const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
@@ -536,6 +537,22 @@ test("Team gründen im Look (L4a): Kopf, Karte mit dem bestehenden Formular, ein
     }
   }
   kontrastAuswerten(gemessen, "Team gründen");
+    await page.goto("/app/einstellungen");
+    await expect(page.getByTestId("einstellungen-kopf")).toBeVisible({ timeout: 60_000 });
+    await imLook(page, `Einstellungen ${breite}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Einstellungen");
+    for (const titel of ["Profil", "Benachrichtigungen", "Deine Daten"]) await expect(page.getByRole("heading", { level: 2, name: titel })).toBeVisible();
+    await expect(page.getByLabel("Anzeigename").first()).toBeVisible(); // das bestehende Profilformular
+    await expect(page.getByTestId("einstellungen-profil-link")).toHaveAttribute("href", /\/spieler\//);
+    const loeschen = page.locator("details", { hasText: "Konto löschen" }).first();
+    expect(await loeschen.evaluate((e) => (e as HTMLDetailsElement).open), "Konto löschen startet zugeklappt").toBe(false);
+    const klein = await page.locator("main summary, main button, main a.underline").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p, li") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
+    expect(klein, "Tippflächen mindestens 44 px").toEqual([]);
+    await kontrastMessen(page, `einstellungen-${breite}`, breite, gemessen);
+    await axeMelden(page, test.info(), `look-seiten-einstellungen-${breite}`);
+    await bild(page, "einstellungen-l4b", breite);
+  }
+  kontrastAuswerten(gemessen, "Einstellungen");
 });
 
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
