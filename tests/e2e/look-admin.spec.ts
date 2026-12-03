@@ -186,6 +186,11 @@ test("Lesbarkeit: keine Kleintexte unter 14 px, Tippflächen ab 44 px (Nutzer, M
         }
         return { klein, flach };
       });
+      if (pfad === "/admin/nutzer" && breite === 1440) {
+        // die Aktionen einer Person stehen in einer Reihe und sind gleich hoch (Pro-Badge, Veranstalter-Recht)
+        const hoehen = await owner.locator("li[data-testid^=\"user-\"]").nth(1).locator("button.btn").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+        expect(new Set(hoehen).size, `Aktionen gleich hoch (${hoehen.join(", ")})`).toBe(1);
+      }
       expect(befund.klein, `${pfad} bei ${breite}: Text kleiner als 14 px`).toEqual([]);
       expect(befund.flach, `${pfad} bei ${breite}: Tippfläche niedriger als 44 px`).toEqual([]);
     }

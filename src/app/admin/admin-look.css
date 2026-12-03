@@ -68,3 +68,16 @@
 }
 /* Auswahlfelder: die Utility-Klasse !min-h-9 (Tailwind-Schicht, wichtig) schlägt min-height aus dieser Datei; die Höhe selbst setzt sie nicht */
 [data-admin-look] select { height: 2.75rem; }
+
+/* Teil 1, letzter CSS-Durchgang (Design-Prüfer): Nutzer und Protokoll als Zeilen mit Trennlinie statt Einzelkästen, ruhigere Aktionen, gleich große Knöpfe in der Reihe, größere Mail- und Datumzeile. Nur Darstellung. */
+[data-admin-look] li.card[data-testid^="user-"], [data-admin-look] li.card.text-sm { background: transparent; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding-left: 0; padding-right: 0; }
+[data-admin-look] li.card[data-testid^="user-"] p.text-muted { font-size: 0.9375rem; color: color-mix(in srgb, var(--ink) 92%, var(--panel)); }
+/* alle Aktionen einer Person in einer Reihe, gleich hoch, mit gleicher Mindestbreite */
+[data-admin-look] li.card[data-testid^="user-"] > :not(:first-child) { flex: 1 1 auto; }
+[data-admin-look] li.card[data-testid^="user-"] > div .btn { flex: 1 1 auto; min-width: 9rem; }
+[data-admin-look] li.card[data-testid^="user-"] > span.inline-flex { min-width: 12rem; }
+[data-admin-look] li.card[data-testid^="user-"] > span.inline-flex > .btn { width: 100%; min-width: 12rem; }
+/* Sperren am Handy: dezenter roter Umriss statt flächigem Knopf (der Bestätigungsknopf im Dialog bleibt flächig, er liegt nicht in der Zeile) */
+@media (max-width: 1023px) {
+  [data-admin-look] li.card[data-testid^="user-"] .btn-danger { background: transparent; color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 60%, transparent); }
+}
