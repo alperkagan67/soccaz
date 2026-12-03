@@ -55,7 +55,7 @@ for (const f of L11_FENSTER) {
     await d1c.tu("So wirst du Veranstalter", () => clickReady(page.getByTestId("veranstalter-hinweis").getByRole("link", { name: "So wirst du Veranstalter" })));
     await expect(page).toHaveURL(/\/kontakt$/);
     d1c.pruefe();
-    await pruefeSeite(page, `Kontakt ${f.name}`, { dunkel: true, ohneHauptaktion: "Textseite mit Kontaktwegen" }); // Backlog 476
+    await pruefeSeite(page, `Kontakt ${f.name}`, { ohneHauptaktion: "Textseite mit Kontaktwegen" });
     expect(fehler.liste()).toEqual([]);
   });
 
@@ -82,14 +82,4 @@ for (const f of L11_FENSTER) {
       else expect(m.kleintexte).toEqual([]);
     });
   }
-
-  test(`Backlog 476 Kontaktseite im neuen Look dunkel (${f.name})`, async ({ browser }) => {
-    const page = await neueSeite(browser, f);
-    await page.goto("/kontakt");
-    await expect(page.getByRole("heading", { level: 1, name: "Kontakt" })).toBeVisible({ timeout: 60_000 });
-    await page.waitForLoadState("networkidle");
-    const m = await messeSeite(page);
-    test.fail(true, "Backlog 476: /kontakt bleibt hell");
-    expect(m.dunkel).toBe(true);
-  });
 }

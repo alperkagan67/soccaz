@@ -117,7 +117,6 @@ export async function messeFertig(page: Page) {
  * die absichtlich keine Hauptaktion haben (Begründung als Text).
  */
 export type BekannteFunde = {
-  dunkel?: boolean;
   ohneHauptaktion?: string;
   /** Bekannter Fund (Backlog-Nummer): die Hauptaktion fehlt. Geprüft wird weiter, dass es höchstens eine ist. */
   fehlendeHauptaktion?: string;
@@ -140,7 +139,7 @@ export const FARBFELDER = /: 28x44$/;
 export async function pruefeSeite(page: Page, name: string, bekannt: BekannteFunde = {}) {
   await expect(page.locator("main").first(), `${name}: Hauptbereich`).toBeVisible({ timeout: 60_000 });
   // Der Look kommt mit dem Seitenstrom nach: kurz auf den dunklen Grund warten, erst dann messen.
-  if (!bekannt.dunkel) await expect.soft.poll(async () => (await messeSeite(page)).dunkel, { message: `${name}: dunkler Grund`, timeout: 15_000 }).toBe(true);
+  await expect.soft.poll(async () => (await messeSeite(page)).dunkel, { message: `${name}: dunkler Grund`, timeout: 15_000 }).toBe(true);
   const m = await messeFertig(page);
   expect.soft(m.seitlich, `${name}: kein seitliches Scrollen`).toBe(false);
   const haupt = m.haupt.filter((x) => !bekannt.zusatzGefuellt?.test(x));
