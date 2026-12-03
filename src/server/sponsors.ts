@@ -4,7 +4,6 @@ import { db } from "@/db";
 import { sponsors, teamSponsors, type SponsorKind } from "@/db/schema-league";
 import { audit } from "./audit";
 import { DomainError } from "./teams";
-import { begrenzer } from "@/lib/abfrage-limit";
 
 const isDay = (s: string | null | undefined) => !s || (/^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)));
 
@@ -80,15 +79,30 @@ export async function removeJersey(actorId: string, teamId: string, sponsorId: s
 /** Höchstens so viele gezählte Klicks je Sponsor und Fenster (im Speicher dieses Prozesses); darüber wird weitergeleitet, aber nicht gezählt. Keine Kennung des Besuchers. */
 export const KLICKS_JE_FENSTER = 60;
 export const KLICK_FENSTER_MS = 10 * 60_000;
-const zuVieleKlicks = begrenzer(KLICKS_JE_FENSTER, KLICK_FENSTER_MS);
+/** Feste Obergrenze der gemerkten Sponsoren; darüber fällt der älteste Eintrag weg (kein Durchsuchen aller Einträge). */
+export const KLICK_SPEICHER_MAX = 500;
+const klickZeiten = new Map<string, number[]>();
 
-/** Zählt einen Klick (begrenzt) und liefert das Ziel. Nur für laufende Sponsoren. */
+/** Darf dieser Klick noch gezählt werden? Nur für Kennungen bestehender, laufender Sponsoren aufrufen. */
+function klickZaehlbar(id: string, jetzt: number): boolean {
+  const neu = (klickZeiten.get(id) ?? []).filter((t) => jetzt - t < KLICK_FENSTER_MS);
+  const zaehlbar = neu.length < KLICKS_JE_FENSTER;
+  if (zaehlbar) neu.push(jetzt);
+  klickZeiten.delete(id); // neu einfügen: die Reihenfolge der Map ist dann "zuletzt benutzt zuletzt"
+  klickZeiten.set(id, neu);
+  if (klickZeiten.size > KLICK_SPEICHER_MAX) klickZeiten.delete(klickZeiten.keys().next().value!);
+  return zaehlbar;
+}
+
+/** Zahl der gemerkten Sponsoren (für Tests). */
+export const klickSpeicherGroesse = () => klickZeiten.size;
+
+/** Zählt einen Klick (begrenzt) und liefert das Ziel. Nur für laufende Sponsoren; unbekannte Kennungen hinterlassen keinen Eintrag. */
 export async function registerClick(id: string, jetzt = Date.now()): Promise<string | null> {
-  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
-  if (zuVieleKlicks(id.toLowerCase(), jetzt)) {
-    const [ziel] = await db.select({ url: sponsors.url }).from(sponsors).where(and(eq(sponsors.id, id), running()));
-    return ziel?.url ?? null;
-  }
-  const [row] = await db.update(sponsors).set({ clicks: sql`${sponsors.clicks} + 1` }).where(and(eq(sponsors.id, id), running())).returning({ url: sponsors.url });
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) return null;
+  const [ziel] = await db.select({ id: sponsors.id, url: sponsors.url }).from(sponsors).where(and(eq(sponsors.id, id), running()));
+  if (!ziel) return null;
+  if (!klickZaehlbar(ziel.id, jetzt)) return ziel.url; // Kennung aus der Datenbank, nicht die Schreibweise der Anfrage
+  const [row] = await db.update(sponsors).set({ clicks: sql`${sponsors.clicks} + 1` }).where(and(eq(sponsors.id, ziel.id), running())).returning({ url: sponsors.url });
   return row?.url ?? null;
 }
