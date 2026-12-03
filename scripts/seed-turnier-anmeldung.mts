@@ -6,7 +6,7 @@
 //   anmeldung-klein@test.local     : Captain von "Anmeldung Klein" (nur 3 Mitglieder)              -> B7c
 //   anmeldung-mitglied@test.local  : Mitglied (Spieler) von "Anmeldung Team Eins"                  -> B7d
 //   anmeldung-veranstalter@test.local : freigeschalteter Veranstalter, legt die Turniere an
-// Turniere (Anmeldung läuft, Anmeldeschluss in 6 Tagen, Start in 8 Tagen, 8 Plätze, kostenlos): ein öffentliches (steht in /turniere) und ein privates mit Einladungslink.
+// Turniere (Anmeldung läuft, Anmeldeschluss in 5 Tagen, Start in 8 Tagen, 8 Plätze, kostenlos): ein öffentliches (steht in /turniere) und ein privates mit Einladungslink.
 // Jeder Lauf entfernt zuerst die eigenen Seed-Konten (anmeldung-*@test.local) mit ihren Daten und legt alles neu an. Keine Schalter werden geändert.
 import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
@@ -67,7 +67,8 @@ try {
   await team(captain2.id, "Anmeldung Zwei B", 3);
   await team(klein.id, "Anmeldung Klein", 2); // Captain + 2 = nur 3: für B7c
 
-  const gemeinsam = { city: "Essen", startsAt: new Date(Date.now() + 8 * TAG), registrationDeadline: new Date(Date.now() + 6 * TAG), maxTeams: 8, durationMin: 120, hourlyCents: 0 };
+  const jetzt = Date.now(); // EIN Zeitpunkt: der Anmeldeschluss liegt sicher vor Start minus 48 Stunden (Vorlauf-Regel in createTournament)
+  const gemeinsam = { city: "Essen", startsAt: new Date(jetzt + 8 * TAG), registrationDeadline: new Date(jetzt + 5 * TAG), maxTeams: 8, durationMin: 120, hourlyCents: 0 };
   const offen = await createTournament(veranstalter.id, { ...gemeinsam, name: "Anmeldung Hallenturnier Essen" });
   const privat = await createTournament(veranstalter.id, { ...gemeinsam, name: "Anmeldung Link-Turnier Essen", isPrivate: true });
   const [pt] = await db.select({ inviteToken: tournaments.inviteToken }).from(tournaments).where(eq(tournaments.id, privat.id));
