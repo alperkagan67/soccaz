@@ -822,11 +822,11 @@ body:has([data-look] [data-liste]):has(header a[href^="/anmelden"]) nav a.bg-acc
 .look [data-einstellungen] fieldset legend { padding: 0 0.5rem 0 0; font-size: 0.9375rem; font-weight: 800; color: var(--ink); }
 .look [data-einstellungen] label:has(input[type="checkbox"]) { border-bottom: 1px solid color-mix(in srgb, var(--line) 60%, transparent); }
 /* (4) Fußzeile am Handy: Rechtliches immer EINE Zeile, nie zerlegt (engerer Abstand), überall gleich */
-.look .lk-fuss .lk-liste { display: flex; flex-wrap: nowrap; columns: auto; column-gap: 0.25rem; overflow: hidden; }
-.look .lk-fuss .lk-liste li { flex: 0 1 auto; min-width: 0; }
-.look .lk-fuss .lk-fuss-link { padding: 0 0.5rem; margin-left: -0.5rem; white-space: nowrap; }
-.look .lk-fuss-gruppe:first-child .lk-liste { columns: auto; }
-@media (min-width: 640px) { .look .lk-fuss .lk-liste { column-gap: 0.75rem; } }
+.look .lk-fuss-kompakt .lk-liste { display: flex; flex-wrap: wrap; columns: auto; column-gap: 0.25rem; }
+.look .lk-fuss-kompakt .lk-liste li { flex: 0 1 auto; min-width: 0; }
+.look .lk-fuss-kompakt .lk-fuss-link { padding: 0 0.5rem; margin-left: -0.5rem; overflow-wrap: anywhere; }
+.look .lk-fuss-kompakt .lk-fuss-gruppe:first-child .lk-liste { columns: auto; }
+@media (min-width: 640px) { .look .lk-fuss-kompakt .lk-liste { column-gap: 0.75rem; } }
 /* (5) Halle Anfragen (Assistent): Schrittanzeiger mit Zustand, Abstand vor „Weiter“ */
 .look [data-halle] [data-testid="assistent"] > ol { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 0.375rem; margin: 0.25rem 0 0.5rem; padding: 0; list-style: none; font-size: 0.875rem; }
 .look [data-halle] [data-testid="assistent"] > ol > li { display: grid; gap: 0.25rem; padding-top: 0.5rem; border-top: 4px solid var(--line); border-radius: 2px; overflow-wrap: anywhere; color: var(--muted); }
