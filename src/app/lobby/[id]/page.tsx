@@ -367,6 +367,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {active && !open && (
         <MyActions
+          aus={zahlungenAusSeite}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
