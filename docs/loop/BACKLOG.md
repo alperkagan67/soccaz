@@ -483,3 +483,7 @@ Status: offen / in Arbeit / fertig.
 | 477 | **Links im Kopf am Desktop nur 20 px hoch** (Offene Spiele, Livescore, Rangliste; Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
 | 478 | **Farbfelder in den Profil-Einstellungen nur 28 px breit** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
 | 479 | **Benachrichtigungs-Einstellungen im neuen Look ohne gefüllte Hauptaktion.** Quelle: L11-Lauf 2026-12-03; vorher prüfen, ob das gewollt ist. | offen |
+| 480 | **Offenes Spiel: „Spiel annehmen“ ist im neuen Look nicht als Hauptaktion gefüllt.** Quelle: L11-Lauf 2026-12-03 (in der Spec festgehalten). | offen |
+| 481 | **Offenes Spiel: Namenslink nur 21 px hoch** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
+| 482 | **Lobby: „Ort / Halle“ mit 13,6 px** (Mindestmaß 14 px). Quelle: L11-Lauf 2026-12-03. | offen |
+| 483 | **Admin, Finanzen je Spiel: mehrere gefüllte Aktionen auf einer Seite.** Quelle: L11-Lauf 2026-12-03. | offen (niedrig) |
