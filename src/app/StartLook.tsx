@@ -86,7 +86,7 @@ async function OffeneLobbys({ t, einstieg }: { t: Translator; einstieg: SucheEin
           <span className="lk-leer-zahl lk-anzeige" aria-hidden>0</span>
           <div className="lk-leer-inhalt">
             <h3 className="lk-titel">Gerade ist keine Lobby offen</h3>
-            <p className="lk-text">{t("home.noRequests")}</p>
+            <p className="lk-text">{t(einstieg.label === EINSTIEG_ALT.label ? "home.noRequests" : "home.noRequestsSuche")}</p>
             <div className="lk-reihe">
               <Link href={einstieg.href} className="lk-btn lk-btn-leise">{einstieg.label}</Link>
             </div>

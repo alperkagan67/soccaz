@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { EINSTIEG_ALT, einstiegPfad, matchmakingZiel, sucheEinstieg } from "@/lib/suche-einstieg";
+import { EINSTIEG_ALT, einstiegPfad, findGameHref, matchmakingZiel, sucheEinstieg } from "@/lib/suche-einstieg";
 import { CITIES } from "@/lib/validation";
 
 // Backlog 422, Schritt 1: ein Helfer für Text und Ziel aller Einstiege. Schalter AUS = wie bisher.
@@ -65,5 +65,25 @@ describe("Backlog 422 Schritt 2: wohin /matchmaking führt (Schalter AN)", () =>
     expect(offen).toContain("Lobby schließen");
     expect(offen).toContain('thenGo={assistentAn ? "/app?lobby=geschlossen" : "/matchmaking"}'); // AUS unverändert, AN: Übersicht statt Assistent
     expect(readFileSync("src/app/app/page.tsx", "utf8")).toContain('sp.lobby === "geschlossen"');
+  });
+});
+
+describe("Mittelknopf Spiel suchen der unteren Leiste (Erstnutzer B4)", () => {
+  it("AUS: wie bisher die Liste /suche; AN: der Assistent, Gäste über die Anmeldung mit Rückkehr", () => {
+    expect(findGameHref(false, true)).toBe("/suche");
+    expect(findGameHref(false, false)).toBe("/suche");
+    expect(findGameHref(true, true)).toBe("/app/suche/neu");
+    expect(findGameHref(true, false)).toBe("/anmelden?next=%2Fapp%2Fsuche%2Fneu");
+  });
+  it("Wächter: die Leiste nimmt das Ziel als Prop (Standard /suche), das Layout reicht es durch; das Teamspiel-Ziel bleibt /matchmaking (Schritt 3)", () => {
+    const nav = readFileSync("src/components/BottomNav.tsx", "utf8");
+    expect(nav).toContain('findHref = "/suche"');
+    expect(nav).toContain("href={findHref}");
+    expect(nav).toContain('{ href: "/matchmaking", label: "teamGame"');
+    expect(readFileSync("src/app/layout.tsx", "utf8")).toContain("findHref={findGameHref(await sucheAssistentAn(), Boolean(user))}");
+  });
+  it("Startseite ohne offene Spiele: bei AN „ausschreibt“, bei AUS bleibt der bisherige Satz (de und en vorhanden)", () => {
+    expect(readFileSync("src/app/StartLook.tsx", "utf8")).toContain('einstieg.label === EINSTIEG_ALT.label ? "home.noRequests" : "home.noRequestsSuche"');
+    expect(readFileSync("src/lib/i18n.ts", "utf8").match(/"home.noRequestsSuche"/g)).toHaveLength(2);
   });
 });

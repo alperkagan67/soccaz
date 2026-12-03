@@ -148,6 +148,8 @@ test("422 Schritt 2: /matchmaking führt bei Schalter AN in den Assistenten bzw.
     await expect(page.getByRole("heading", { name: "Spiel anbieten", level: 1 })).toBeVisible();
   } finally {
     await setPlatformSetting("suche_assistent_enabled", true);
+  }
+});
 
 test("Einstieg Teil B (Look AN): Startseite, Spielarten-Karte und Fußzeile sagen 'Spiel suchen' und führen in den Assistenten (Erstnutzer B4: höchstens 3 Aktionen)", async ({ browser }) => {
   // Konto und Team zuerst (das Willkommen-Hilfsmittel kennt nur den bisherigen Ablauf), dann der Look
@@ -166,10 +168,14 @@ test("Einstieg Teil B (Look AN): Startseite, Spielarten-Karte und Fußzeile sage
     await expect(page.getByTestId("mode-team").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/app/suche/neu", { timeout: 60_000 });
     await clickReady(page.getByTestId("mode-team").getByRole("link", { name: "Spiel suchen" }));
     await expect(page.getByTestId("assistent")).toBeVisible({ timeout: 60_000 });
+    // Handy, untere Leiste: der Mittelknopf „Spiel suchen“ führt bei AN in den Assistenten (nicht in die Liste)
+    await page.goto("/");
+    await expect(page.locator("nav.fixed").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/app/suche/neu");
     // AUS bleibt der alte Text
     await setPlatformSetting("suche_assistent_enabled", false);
     await page.goto("/");
     await expect(page.getByTestId("mode-team").getByRole("link", { name: "Spiel anbieten" })).toHaveAttribute("href", "/matchmaking");
+    await expect(page.locator("nav.fixed").getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("href", "/suche");
   } finally {
     await setPlatformSetting("suche_assistent_enabled", true);
     await setPlatformSetting("look_start_enabled", false);
