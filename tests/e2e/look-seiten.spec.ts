@@ -939,6 +939,8 @@ test("Sonderseiten im Look (klein): /kontakt und /unter-16 dunkel, Kleintexte, T
     expect(helligkeit(await hintergrund(page)), "offline: bleibt hell").toBeGreaterThan(DUNKEL);
   }
   kontrastAuswerten(gemessen, "Sonderseiten");
+});
+
 test("Hallen im Look: /hallen und /hallen/[id] dunkel, höchstens eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
   const [halle] = await query<{ id: string }>("insert into venues (name, city, source, verified, active, approval_status, is_partner) values ($1, 'Essen', 'manual', true, true, 'approved', true) returning id", [`Look-Halle ${run}`]);
   const gemessen: Evaluated[] = [];
