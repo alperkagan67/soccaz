@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { SubmitButton } from "@/components/FormBits";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { beitretenMitAbsichtAction, einladungslinkEinfuegenAction, type EinladungslinkErgebnis } from "@/server/einladung-absicht-actions";
+import { merkeAktion } from "@/lib/install-hinweis";
 
 /**
  * Zweiter Weg ohne Team: den Einladungslink eines Teams einfügen. Schritt 1 (Server-Aktion): der Link wird geprüft und die Absicht gemerkt (kein Beitritt).
@@ -31,8 +32,10 @@ export function EinladungslinkFeld({ zurueck }: { zurueck: string }) {
             starten(async () => {
               setFehler(null);
               const r = await beitretenMitAbsichtAction(token);
-              if (r.ok) router.push(`/teams/${r.teamSlug}?beigetreten=1&zurueck=${encodeURIComponent(zurueck)}`);
-              else setFehler(r.error);
+              if (r.ok) {
+                merkeAktion(window.localStorage); // sinnvolle Aktion: danach darf der Installationshinweis kommen (Backlog 378)
+                router.push(`/teams/${r.teamSlug}?beigetreten=1&zurueck=${encodeURIComponent(zurueck)}`);
+              } else setFehler(r.error);
             })
           }
         >

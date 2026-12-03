@@ -21,7 +21,7 @@ function detect(): Env {
   if (readDismissed()) return "hidden";
   const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
   if (standalone) return "hidden";
-  if (!darfZeigen(window.localStorage, window.sessionStorage, window.location.search)) return "hidden"; // erst beim zweiten Besuch oder nach einer sinnvollen Aktion (Backlog 378)
+  if (!darfZeigen(window.localStorage, window.sessionStorage)) return "hidden"; // erst beim zweiten Besuch oder nach einer sinnvollen Aktion (Backlog 378)
   const ua = navigator.userAgent;
   return /iPad|iPhone|iPod/.test(ua) && !/CriOS|FxiOS/.test(ua) ? "ios" : "other";
 }

@@ -1,5 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { clickReady } from "./flows";
+import { createTeam, newUser, run, teamIdByName } from "./helpers";
+import { query } from "./helpers-db";
 
 // Backlog 378: der Installationshinweis kommt erst beim zweiten Besuch, liegt unten über der Navigation, nie in Anmelden/Willkommen; schließbar und gemerkt, Knöpfe mindestens 44 px.
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
@@ -41,6 +43,25 @@ test("iPhone: erst beim zweiten Besuch, unten über der Navigation, nicht beim A
   const danach = await besuch(context);
   await danach.waitForLoadState("networkidle");
   await expect(hinweis(danach)).toHaveCount(0);
+  await context.close();
+});
+
+test("nach dem Beitritt über das Einfüge-Feld kommt der Hinweis schon beim ersten Besuch", async ({ browser }) => {
+  const captain = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(captain, "ihcap");
+  await createTeam(captain, `Hinweis FC ${run}`);
+  const team = await teamIdByName(`Hinweis FC ${run}`);
+  const token = `ih${run}`.replace(/[^A-Za-z0-9_-]/g, "").padEnd(22, "x").slice(0, 22);
+  await query("insert into invites (token, team_id, created_by, expires_at) values ($1, $2, (select created_by from teams where id = $2), now() + interval '7 days')", [token, team]);
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: IPHONE });
+  const page = await context.newPage();
+  await newUser(page, "ihneu");
+  await page.goto("/app/privatspiel/neu");
+  await page.getByLabel("Einladungslink eines Teams einfügen").fill(`${new URL(page.url()).origin}/einladung/${token}`);
+  await clickReady(page.getByRole("button", { name: "Link prüfen" }));
+  await clickReady(page.getByRole("button", { name: "Beitreten" }));
+  await page.waitForURL((url) => url.searchParams.get("beigetreten") === "1", { timeout: 60_000 });
+  await expect(hinweis(page), "nach dem Beitritt sichtbar").toBeVisible({ timeout: 30_000 });
   await context.close();
 });
 

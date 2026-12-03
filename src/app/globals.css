@@ -180,10 +180,13 @@
 /* Backlog 378: der Installationshinweis liegt unten (über der unteren Leiste und über einer festen Hauptaktion) statt den Inhalt nach unten zu schieben; die Fußzeile lässt darunter Platz. */
 .install-hinweis { position: fixed; z-index: 25; left: 1rem; right: 1rem; max-width: 32rem; margin-inline: auto; bottom: 1rem; }
 body:has([data-install-hinweis]) footer { padding-bottom: 13rem; }
+html:has([data-install-hinweis]) { scroll-padding-bottom: 13rem; }
 @media (max-width: 639.98px) {
   .install-hinweis { bottom: calc(5rem + env(safe-area-inset-bottom)); }
   body:has([data-page-action]) .install-hinweis { bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
   body:has([data-install-hinweis]) footer { padding-bottom: calc(16rem + env(safe-area-inset-bottom)); }
+  /* WCAG 2.4.11: was per Tab, Anker oder scrollIntoView angesprungen wird, bleibt über dem Hinweis */
+  html:has([data-install-hinweis]) { scroll-padding-bottom: calc(16rem + env(safe-area-inset-bottom)); }
 }
 
 body {
