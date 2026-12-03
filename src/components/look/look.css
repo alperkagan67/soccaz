@@ -763,5 +763,5 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-spielseite] header p a, .look [data-spielseite] a.underline, .look [data-spielerseite] a.underline { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); }
 .look [data-spielseite] .text-accent-fg, .look [data-spielerseite] .text-accent-fg { color: var(--accent-text); }
 .look [data-spielseite] .label, .look [data-spielseite] label, .look [data-spielerseite] label { font-size: 0.9375rem; color: var(--ink); font-weight: 700; }
-.look [data-spielseite] .btn-primary:not(:only-of-type) { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-spielerseite] [data-testid="gamer-card"] h1 { font-size: clamp(1.75rem, 7vw, 2.5rem); font-weight: 800; }
+.look [data-spielseite] > :has(~ :has(button.bg-accent)) button.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }

@@ -710,6 +710,10 @@ test("Spiel-Detail und Spielerprofil im Look (L7b): Gestaltung per Attribut, Inh
       await imLook(page, `${name} ${breite}`);
       const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
       expect(zuKlein, `${klein(name)}: Kleintexte mindestens 14 px`).toEqual([]);
+      if (name === "spiel") {
+        const gefuellt = await page.locator("[data-spielseite] button.bg-accent").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)").length);
+        expect(gefuellt, "Spiel-Detail: höchstens eine gefüllte Hauptaktion").toBeLessThanOrEqual(1);
+      }
       await kontrastMessen(page, `${name}-captain`, breite, gemessen);
       await axeMelden(page, test.info(), `look-seiten-${name}-detail-${breite}`);
       await bild(page, `${name}-captain-l7b`, breite);
