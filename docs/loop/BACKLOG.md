@@ -491,7 +491,7 @@ Status: offen / in Arbeit / fertig.
 | 485 | **Härtung S3:** Entscheid getroffen. Einzelheiten nach dem Merge (öffentliches Repo). Quelle: Entscheid 2026-12-03. | in Arbeit (w3) |
 | 486 | **Härtung S5:** Entscheid getroffen, Umsetzung nach 451. Einzelheiten nach dem Merge (öffentliches Repo). Quelle: Entscheid 2026-12-03. | offen (nach 451) |
 | 487 | **Captain-Bestätigung wird beim Beitritt des Gegnerteams still zurückgesetzt:** Erklärung oder Mitteilung fehlt. Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
-| 488 | **„Privatspiel anlegen“ und „Spiel annehmen“ sind bei zu kleinem Team aktiv:** der Fehler kommt erst nach dem Klick; ein Knopf „Spieler einladen“ fehlt. Auch die Sperre „erst 1 von 2 Spielern, teile den Einladungslink“ nennt weder Link noch Weg zum Teamlink (Sackgasse; Erstnutzer-Test S3). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
+| 488 | **„Privatspiel anlegen“ und „Spiel annehmen“ sind bei zu kleinem Team aktiv:** der Fehler kommt erst nach dem Klick; ein Knopf „Spieler einladen“ fehlt. Auch die Sperre „erst 1 von 2 Spielern, teile den Einladungslink“ nennt weder Link noch Weg zum Teamlink (Sackgasse; Erstnutzer-Test S3). Quelle: Erstnutzer-Test zu 357 und zu #670 (2026-12-03). | offen |
 | 489 | **Nach der Annahme ist der Gegner-Captain nicht in der Lobby** (ein zusätzlicher Klick); „Meine Spiele“ weist ohne Team nicht auf die offene Spieleinladung hin. Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 490 | **Das Dashboard sagt „Bereit machen“, obwohl der erste Schritt „Dem Spiel beitreten“ ist.** Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 491 | **Willkommen fragt einen Captain, der über den Spiellink kommt, mehrdeutig** („eingeladen“ oder selbst Captain). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
@@ -505,3 +505,8 @@ Status: offen / in Arbeit / fertig.
 | 499 | **Härtung S1, S2, S4:** Listen und Annahme berücksichtigen den Stand von Konten und Teams einheitlich. Quelle: Entscheid 2026-12-03. | **erledigt** (#665 `21d2913c`, 2026-12-03) |
 | 500 | **„Team auflösen“ (Teamverwaltung) ist optisch kleiner als seine Tippfläche** (`!min-h-9`, die 44 px entstehen nur durch Strecken). Quelle: w1, 2026-12-03. | offen (niedrig) |
 | 501 | **Ältere Look-Regeln gelten auch für die versteckte Vorseite** (`look.css`, ohne `:not([data-look-ende])`): sie kann Mittelknopf oder Hauptaktion der neuen Seite verändern. Nach #670 nachziehen. Quelle: w1, 2026-12-03. | offen |
+| 502 | **Hallenliste: eine Seite hinter dem Ende ist leer**, „Zurück“ führt wieder auf eine leere Seite; Gesamtseitenzahl oder „zur letzten Seite“ fehlt. Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
+| 503 | **Kontaktseite ohne Adresse,** obwohl die Hallen- und die Hilfeseite dorthin verweisen. Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
+| 504 | **Look AUS: Fragezeilen der Hilfe nur 24 px hoch,** der Hinweis zur englischen Fassung 12 px. Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
+| 505 | **Sprachwahl Englisch: Teile bleiben deutsch** (Inhalt für unter 16, App-Banner, „Für Hallenbetreiber“). Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
+| 506 | **Die Hallenseite ist nur über die Fußzeile erreichbar** (nicht im Kopf und nicht in der unteren Leiste). Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
