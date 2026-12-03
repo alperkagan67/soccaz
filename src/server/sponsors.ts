@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { sponsors, teamSponsors, type SponsorKind } from "@/db/schema-league";
 import { audit } from "./audit";
 import { DomainError } from "./teams";
+import { begrenzer } from "@/lib/abfrage-limit";
 
 const isDay = (s: string | null | undefined) => !s || (/^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(`${s}T00:00:00Z`)));
 
@@ -76,9 +77,18 @@ export async function removeJersey(actorId: string, teamId: string, sponsorId: s
   await audit(actorId, "sponsor.remove_jersey", "team", teamId, { before: { sponsorId } });
 }
 
-/** Zählt einen Klick und liefert das Ziel. Nur für laufende Sponsoren. */
-export async function registerClick(id: string): Promise<string | null> {
+/** Höchstens so viele gezählte Klicks je Sponsor und Fenster (im Speicher dieses Prozesses); darüber wird weitergeleitet, aber nicht gezählt. Keine Kennung des Besuchers. */
+export const KLICKS_JE_FENSTER = 60;
+export const KLICK_FENSTER_MS = 10 * 60_000;
+const zuVieleKlicks = begrenzer(KLICKS_JE_FENSTER, KLICK_FENSTER_MS);
+
+/** Zählt einen Klick (begrenzt) und liefert das Ziel. Nur für laufende Sponsoren. */
+export async function registerClick(id: string, jetzt = Date.now()): Promise<string | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  if (zuVieleKlicks(id.toLowerCase(), jetzt)) {
+    const [ziel] = await db.select({ url: sponsors.url }).from(sponsors).where(and(eq(sponsors.id, id), running()));
+    return ziel?.url ?? null;
+  }
   const [row] = await db.update(sponsors).set({ clicks: sql`${sponsors.clicks} + 1` }).where(and(eq(sponsors.id, id), running())).returning({ url: sponsors.url });
   return row?.url ?? null;
 }
