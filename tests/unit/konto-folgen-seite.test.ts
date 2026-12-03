@@ -49,6 +49,12 @@ describe("Konto löschen: Folgen vorab", () => {
     for (const teil of ["Vorher noch zu erledigen", "Mach erst jemanden zum Admin.", "Zum Team", "Ohne Weg.", "Deine Teams", "wird aufgelöst, weil du das einzige Mitglied bist", 'href="/teams/beta"', 'data-testid="loeschen"']) expect(s, teil).toContain(teil);
     expect(s.indexOf("Vorher noch zu erledigen")).toBeLessThan(s.indexOf('data-testid="loeschen"'));
   });
+  it("je Team eine fließende Zeile: Name, Trennpunkt, Folge", () => {
+    const s = liste({ hindernisse: [], teams: [{ name: "Alpha", slug: "alpha", folge: "verlassen" }] });
+    const zeile = s.match(/<li>.*?<\/li>/)![0];
+    expect(zeile.replace(/<[^>]+>/g, "")).toBe("Alpha · du verlässt das Team, es bleibt bestehen");
+    expect(zeile).not.toMatch(/<(p|div)\b|inline-flex|class="[^"]*\bblock\b/); // nichts, was die Zeile umbricht
+  });
   it("Vorschau wirft: Hinweis und Formular, Protokoll ohne Fehlertext", async () => {
     m.kontoFolgen.mockRejectedValue(new Error("geheime Einzelheit zu ich"));
     const s = await html();

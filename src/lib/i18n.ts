@@ -12,6 +12,7 @@ export const LOCALE_NAMES: Record<Locale, string> = { de: "Deutsch", en: "Englis
 export const isLocale = (value: unknown): value is Locale => typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 
 const de = {
+  "settings.savePrefs": "Benachrichtigungen speichern",
   "nav.requests": "Offene Spiele",
   "nav.live": "Livescore",
   "nav.ranking": "Rangliste",
@@ -189,6 +190,7 @@ const de = {
 export type MessageKey = keyof typeof de;
 
 const en: Record<MessageKey, string> = {
+  "settings.savePrefs": "Save notifications",
   "nav.requests": "Open games",
   "nav.live": "Live scores",
   "nav.ranking": "Rankings",

@@ -116,7 +116,7 @@ describe("Push nur versprechen, wenn eingerichtet", () => {
   it("Einstellungen: ohne Push kein Häkchen, die gespeicherte Wahl bleibt als verstecktes Feld; mit Push wie bisher", async () => {
     vi.doMock("@/server/actions", () => ({ savePrefsAction: async () => ({}) }));
     const { PrefsForm } = await import("@/app/app/einstellungen/PrefsForm");
-    const html = (pushDa: boolean, push: boolean) => renderToStaticMarkup(createElement(PrefsForm, { push, email: true, disabledTypes: [], pushDa }));
+    const html = (pushDa: boolean, push: boolean) => renderToStaticMarkup(createElement(PrefsForm, { push, email: true, disabledTypes: [], pushDa, submitLabel: "Benachrichtigungen speichern" }));
     expect(html(false, true)).not.toContain("Push-Nachrichten");
     expect(html(false, true)).toMatch(/type="hidden" name="push" value="on"/);
     expect(html(false, false)).toMatch(/type="hidden" name="push" value="off"/);
