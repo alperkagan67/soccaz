@@ -490,3 +490,9 @@ Status: offen / in Arbeit / fertig.
 | 484 | **„Gegner finden“ mit Zeitfenster:** nur bei Bedarf bauen. Quelle: Entscheid 2026-12-03 (Matchmaking geht in der Ausschreibung auf). | aufgeschoben (nur bei Bedarf) |
 | 485 | **Härtung S3:** Entscheid getroffen. Einzelheiten nach dem Merge (öffentliches Repo). Quelle: Entscheid 2026-12-03. | in Arbeit (w3) |
 | 486 | **Härtung S5:** Entscheid getroffen, Umsetzung nach 451. Einzelheiten nach dem Merge (öffentliches Repo). Quelle: Entscheid 2026-12-03. | offen (nach 451) |
+| 487 | **Captain-Bestätigung wird beim Beitritt des Gegnerteams still zurückgesetzt:** Erklärung oder Mitteilung fehlt. Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
+| 488 | **„Privatspiel anlegen“ und „Spiel annehmen“ sind bei zu kleinem Team aktiv:** der Fehler kommt erst nach dem Klick; ein Knopf „Spieler einladen“ fehlt. Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
+| 489 | **Nach der Annahme ist der Gegner-Captain nicht in der Lobby** (ein zusätzlicher Klick); „Meine Spiele“ weist ohne Team nicht auf die offene Spieleinladung hin. Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
+| 490 | **Das Dashboard sagt „Bereit machen“, obwohl der erste Schritt „Dem Spiel beitreten“ ist.** Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
+| 491 | **Willkommen fragt einen Captain, der über den Spiellink kommt, mehrdeutig** („eingeladen“ oder selbst Captain). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
+| 492 | **Kader zeigt „Angriff · Admin“** (Position und Kennzeichen zusammen). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
