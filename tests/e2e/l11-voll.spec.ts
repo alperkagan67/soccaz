@@ -48,21 +48,25 @@ const ORT_HALLE = "Ort / Halle: 13.6px";
 /** Der Teilen-Link der Lobby-Zeilen in „Offene Spiele“ (steht nur da, wenn es Lobbys gibt). */
 const TEILEN = /^Teilen: \d+x44$/;
 
-async function aufAngebot(browser: Browser, f: (typeof L11_FENSTER)[number], key: string): Promise<Page> {
-  const gastgeber = await ausschreiben(browser, f, `${key}g`);
-  const b = await captain(browser, f, `l11b${key}`, `L11 ${key}b ${run}`);
+/** Ein gemeinsamer Aufbau für alle bekannten Funde: offenes Spiel ansehen, annehmen, dann die Liste mit der Lobby. Gemessen wird je Station einmal. */
+async function messeFunde(browser: Browser, f: (typeof L11_FENSTER)[number]) {
+  const gastgeber = await ausschreiben(browser, f, `Fund${f.name}g`);
+  const b = await captain(browser, f, `l11fund${f.name}`, `L11 Fund${f.name}b ${run}`);
   await b.goto("/suche");
   await clickReady(zeile(b, gastgeber));
   await expect(b).toHaveURL(/\/suche\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-  await waitHydrated(b.getByRole("button", { name: "Spiel annehmen" }), 60_000);
+  const annehmen = b.getByRole("button", { name: "Spiel annehmen" });
+  await waitHydrated(annehmen, 60_000);
   await expect.poll(async () => (await messeSeite(b)).dunkel).toBe(true);
-  return b;
-}
-
-async function inDerLobby(page: Page) {
-  await clickReady(page.getByRole("button", { name: "Spiel annehmen" }));
-  await expect(page).toHaveURL(/\/lobby\//, { timeout: 60_000 });
-  await expect(page.getByRole("heading", { name: "Dein Stand" })).toBeVisible({ timeout: 60_000 }); // sonst wird eine halb geladene Lobby gemessen
+  const angebot = await messeFertig(b);
+  await clickReady(annehmen);
+  await expect(b).toHaveURL(/\/lobby\//, { timeout: 60_000 });
+  await expect(b.getByRole("heading", { name: "Dein Stand" })).toBeVisible({ timeout: 60_000 }); // sonst wird eine halb geladene Lobby gemessen
+  const lobby = await messeFertig(b);
+  await b.goto("/suche");
+  await expect(b.getByRole("link", { name: "Teilen", exact: true }).first()).toBeVisible({ timeout: 60_000 });
+  const liste = await messeFertig(b);
+  return { angebot, lobby, liste };
 }
 
 for (const f of L11_FENSTER) {
@@ -89,35 +93,33 @@ for (const f of L11_FENSTER) {
   });
 
   // Bekannt rot. Wird ein Fund behoben, meldet Playwright „unerwartet bestanden“: dann das test.fail und die Ausnahme im Hauptablauf entfernen.
-  test(`Backlog 480 „Spiel annehmen“ ist die gefüllte Hauptaktion (${f.name})`, async ({ browser }) => {
-    const b = await aufAngebot(browser, f, `n480${f.name}`);
-    const m = await messeSeite(b);
-    test.fail(true, "Backlog 480");
-    expect(m.haupt).toHaveLength(1);
-  });
+  // Der Aufbau läuft einmal je Fenstergröße; jeder Fund bleibt ein eigener Test. Schlägt der Aufbau fehl, sind die Tests rot, nicht „erwartet rot“.
+  test.describe(`bekannte Funde (${f.name})`, () => {
+    let m: Awaited<ReturnType<typeof messeFunde>>;
+    test.beforeAll(async ({ browser }) => {
+      test.setTimeout(240_000);
+      m = await messeFunde(browser, f);
+      await closeContexts(browser);
+    });
 
-  test(`Backlog 481 Namenslink im offenen Spiel mindestens 44 px (${f.name})`, async ({ browser }) => {
-    const b = await aufAngebot(browser, f, `n481${f.name}`);
-    const m = await messeSeite(b);
-    test.fail(true, "Backlog 481");
-    expect(m.zuKlein.filter((x) => NAMENSLINK.test(x))).toEqual([]);
-  });
+    test(`Backlog 480 „Spiel annehmen“ ist die gefüllte Hauptaktion (${f.name})`, () => {
+      test.fail(true, "Backlog 480");
+      expect(m.angebot.haupt).toHaveLength(1);
+    });
 
-  test(`Backlog 482 „Ort / Halle“ in der Lobby mindestens 14 px (${f.name})`, async ({ browser }) => {
-    const b = await aufAngebot(browser, f, `n482${f.name}`);
-    await inDerLobby(b);
-    const m = await messeSeite(b);
-    test.fail(true, "Backlog 482");
-    expect(m.kleintexte).not.toContain(ORT_HALLE);
-  });
+    test(`Backlog 481 Namenslink im offenen Spiel mindestens 44 px (${f.name})`, () => {
+      test.fail(true, "Backlog 481");
+      expect(m.angebot.zuKlein.filter((x) => NAMENSLINK.test(x))).toEqual([]);
+    });
 
-  test(`Backlog 494 Teilen-Link in „Offene Spiele“ mindestens 44 px (${f.name})`, async ({ browser }) => {
-    const b = await aufAngebot(browser, f, `n494${f.name}`);
-    await inDerLobby(b);
-    await b.goto("/suche");
-    await expect(b.getByRole("link", { name: "Teilen", exact: true }).first()).toBeVisible({ timeout: 60_000 });
-    const m = await messeFertig(b);
-    test.fail(true, "Backlog 494");
-    expect(m.zuKlein.filter((x) => TEILEN.test(x))).toEqual([]);
+    test(`Backlog 482 „Ort / Halle“ in der Lobby mindestens 14 px (${f.name})`, () => {
+      test.fail(true, "Backlog 482");
+      expect(m.lobby.kleintexte).not.toContain(ORT_HALLE);
+    });
+
+    test(`Backlog 494 Teilen-Link in „Offene Spiele“ mindestens 44 px (${f.name})`, () => {
+      test.fail(true, "Backlog 494");
+      expect(m.liste.zuKlein.filter((x) => TEILEN.test(x))).toEqual([]);
+    });
   });
 }
