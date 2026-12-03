@@ -19,7 +19,7 @@ for (const breite of [390, 1440]) {
     // E2: Kachel "Einstellungen" (1), Benachrichtigungen (2), Häkchen (3), Speichern (4)
     await clickReady(page.getByRole("link", { name: "Einstellungen", exact: true }).first());
     await expect(page).toHaveURL(/\/app\/einstellungen$/);
-    await clickReady(page.getByRole("link", { name: /^Benachrichtigungen/ }));
+    await clickReady(page.getByRole("main").getByRole("link", { name: /^Benachrichtigungen/ })); // die Glocke in der Kopfzeile heißt ebenso
     await expect(page).toHaveURL(/\/app\/einstellungen\/benachrichtigungen$/);
     const haken = page.getByLabel("Neues Mitglied in deinem Team");
     await waitHydrated(page.getByRole("button", { name: "Speichern", exact: true }));
@@ -32,7 +32,7 @@ for (const breite of [390, 1440]) {
     // Rücklink zur Übersicht, E3: Konto löschen ist ein eigener Bereich, nichts ist vorausgefüllt
     await clickReady(page.getByTestId("einstellungen-zurueck"));
     await expect(page).toHaveURL(/\/app\/einstellungen$/);
-    await clickReady(page.getByRole("link", { name: /^Konto löschen/ }));
+    await clickReady(page.getByRole("main").getByRole("link", { name: /^Konto löschen/ }));
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Konto löschen");
     await expect(page.getByLabel(/Tippe LÖSCHEN/)).toHaveValue("");
 

@@ -555,7 +555,7 @@ test("Einstellungen im Look (L4b): Kopf, Abschnitte als Karten, Formulare unver�
     await imLook(page, `Einstellungen ${breite}`);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Einstellungen");
     // Übersicht: je Bereich ein Link; die Formulare liegen auf den Unterseiten (T7)
-    for (const titel of ["Profil", "Benachrichtigungen", "Meine Daten", "Konto löschen"]) await expect(page.getByRole("link", { name: new RegExp(`^${titel}`) })).toBeVisible();
+    for (const titel of ["Profil", "Benachrichtigungen", "Meine Daten", "Konto löschen"]) await expect(page.getByRole("main").getByRole("link", { name: new RegExp(`^${titel}`) })).toBeVisible();
     await bild(page, "einstellungen-uebersicht", breite);
     await page.goto("/app/einstellungen/profil");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Profil");
