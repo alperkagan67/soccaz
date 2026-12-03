@@ -45,6 +45,10 @@ import { tieBreakHinweis } from "@/lib/turnier-grenzen";
 import { KontoHinweis, kontoSatz } from "@/components/KontoHinweis";
 import { getLocale } from "@/server/locale";
 import { NoTeamHint } from "./NoTeamHint";
+import { lookAn } from "@/server/look-schalter";
+import { Spalte } from "@/app/teams/[slug]/TeamLook";
+import { LookMeldung } from "@/components/look/LookBausteine";
+import { STATUS_TON, TurnierKopf } from "./TurnierLook";
 
 export const metadata: Metadata = { title: "Turnier", robots: { index: false } };
 
@@ -91,68 +95,36 @@ export default async function TournamentPage({ params, searchParams }: PageProps
 
   const lightOf = (teamReady: boolean, paid: boolean): Light => (paid ? "green" : teamReady ? "orange" : "red");
 
-  return (
-    <LookHuelle>
-    <div className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-3xl font-bold" data-testid="tournament-name">{t.name}</h1>
-        <p className="text-muted">
-          {t.city}
-          {t.venueText ? ` · ${t.venueText}` : ""}
-          {t.startsAt ? ` · ${formatDateTime(t.startsAt)} Uhr` : ` · ${t.startsOn}`} · K.-o.-System
-        </p>
-        <p className="text-sm text-muted" data-testid="tournament-meta">
-          Veranstalter: {veranstalterLabel(data.organizerName, sicht)} · {STATUS[t.status]} · {teams.length}/{t.maxTeams} Teams · {free ? "kostenlos" : `Hallenkosten ${formatEuro(pricing.totalCents ?? 0)}, geteilt durch alle Spieler`}
-          {t.registrationDeadline ? ` · Anmeldeschluss ${formatDateTime(t.registrationDeadline)} Uhr` : ""}
-          {t.isPrivate ? " · privat" : ""}
-        </p>
-        {data.winner && (
-          <p className="text-accent-fg" data-testid="winner">
-            Turniersieger: <span className="font-semibold">{data.winner}</span>
-          </p>
-        )}
-      </header>
-
-      {t.status === "cancelled" && (
-        <p className="card text-sm" data-testid="cancelled-note">Dieses Turnier wurde abgesagt.</p>
-      )}
-      {inRegistration && data.deadlinePassed && (
-        <div className="card space-y-1 text-sm" data-testid="anmeldung-geschlossen">
-          <p className="font-semibold">{manage ? "Der Anmeldeschluss ist vorbei. Du kannst jetzt starten oder das Turnier absagen." : "Die Anmeldung ist geschlossen."}</p>
-          {!user && (
-            <p className="text-muted">
-              Du bist schon mit deinem Team im Turnier? <Link href={`/anmelden?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} className="inline-flex min-h-11 items-center text-accent-fg underline">Anmelden und zu deinem Team</Link>
-            </p>
-          )}
-        </div>
-      )}
-      {!user && (inRegistration || inPayment) && !(inRegistration && data.deadlinePassed) && (
-        <Link href={`/anmelden?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} className="btn btn-primary w-full">Anmelden und mitmachen</Link>
-      )}
-      {!user && <KontoHinweis />}
-      {linkUrl && (inRegistration || inPayment) && <CopyLink url={linkUrl} title={t.name} kontoSatz={kontoSatzText} />}
-      {declined && inPayment && manage && (
-        <section className="card space-y-3" data-testid="venue-declined">
-          <h2 className="font-semibold">Die Halle kann das Turnier nicht ausrichten</h2>
-          <p className="text-sm" data-testid="venue-declined-reason">
-            Grund: {DECLINE_LABELS[declinedCode!]}. Die Halle hat diese Anfrage abgelehnt; das bleibt so. Wähle eine andere Halle, frage dieselbe Halle neu an oder sage das Turnier ab.
-          </p>
-          <div className="flex flex-wrap items-start gap-2">
-            <ActionButton action={reopenRostersAction.bind(null, t.id)} label="Andere Halle wählen" confirm={ZP.hallDeclinedReopenConfirm} thenGo={`/turniere/${t.id}`} className="btn btn-primary !min-h-11 !px-4 text-sm" />
-            <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm={ZP.hallDeclinedCancelConfirm} className="btn btn-ghost !min-h-11 !px-4 text-sm" />
-          </div>
-          <p className="text-xs text-muted">{ZP.hallDeclinedCancelNote}</p>
-        </section>
-      )}
-      {declined && inPayment && !manage && v && (v.myTeamId || v.captainTeamId) && (
-        <p className="card text-sm" data-testid="venue-declined-team">Die Halle kann das Turnier nicht ausrichten. Der Veranstalter wählt eine andere Halle oder sagt das Turnier ab.</p>
-      )}
-      {venueOptions && <TournamentVenuePick tournamentId={t.id} options={venueOptions} declinedCode={declined && declinedCode ? DECLINE_LABELS[declinedCode] : null} />}
-      {v && v.registerableTeams.length > 0 && !data.deadlinePassed && <RegisterForm tournamentId={t.id} teams={v.registerableTeams} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} />}
-      {v && data.registrationOpen && !v.isOrganizer && !v.captainTeamId && !v.myTeamId && v.registerableTeams.length === 0 && v.joinableTeamIds.length === 0 && (
-        <NoTeamHint locale={await getLocale()} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} />
-      )}
-
+  // Neuer Look (Paket 5b-2a, Schalter look_start_enabled, Standard AUS): nur Kopf, Veranstalter-Bereich (zugeklappt) und leere Teamliste werden anders dargestellt; Daten, Aktionen und alle Texte sind dieselben
+  const imLook = await lookAn();
+  const anmeldenHref = `/anmelden?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`;
+  const zeigtAnmeldung = Boolean(v && v.registerableTeams.length > 0 && !data.deadlinePassed); // das Formular selbst ist dann die Hauptaktion
+  const zeigtTeamHinweis = Boolean(v && data.registrationOpen && !v.isOrganizer && !v.captainTeamId && !v.myTeamId && v.registerableTeams.length === 0 && v.joinableTeamIds.length === 0);
+  const lookAktion =
+    !user && (inRegistration || inPayment) && !(inRegistration && data.deadlinePassed)
+      ? { label: "Anmelden und mitmachen", href: anmeldenHref }
+      : manage && (inRegistration || inPayment || t.status === "running")
+        ? { label: "Turnier verwalten", href: "#veranstalter" }
+        : zeigtAnmeldung || zeigtTeamHinweis
+          ? undefined
+          : v?.captainTeamId && (inRegistration || inPayment)
+            ? { label: "Kader ansehen", href: "#teams" }
+            : data.bracketVisible
+              ? { label: "Spielplan ansehen", href: "#dashboard" }
+              : undefined;
+  const OrganizerBox = imLook ? "details" : "section";
+  const bracketProps = {
+    tournamentId: t.id,
+    stages: data.stages,
+    manage,
+    spielQuery: tokenQuery,
+    info: <BoardInfo blocks={data.schedule?.blocks ?? null} slotMinutes={data.schedule?.slotMinutes ?? 0} gapMinutes={data.schedule?.gapMinutes ?? 0} winner={data.winner} spielQuery={tokenQuery} />,
+  };
+  const locale = await getLocale();
+  const regFormular = zeigtAnmeldung && v ? <RegisterForm tournamentId={t.id} teams={v.registerableTeams} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} /> : null;
+  const teamHinweis = zeigtTeamHinweis ? <NoTeamHint locale={locale} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} /> : null;
+  const ablauf = (
+    <>
       {(inRegistration || inPayment) && free && (
         <section className="card space-y-1 text-sm" aria-label="Ablauf des Turniers" data-testid="free-flow">
           <h2 className="font-semibold">Ablauf des Turniers</h2>
@@ -189,9 +161,99 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         </section>
       )}
 
+    </>
+  );
+
+  return (
+    <LookHuelle>
+    <div className="space-y-5" data-turnierseite={imLook ? "" : undefined}>
+      <Spalte aktiv={imLook}>
+      {imLook ? (
+        <TurnierKopf
+          name={t.name}
+          zeile1={`${t.city}${t.venueText ? ` · ${t.venueText}` : ""}${t.startsAt ? ` · ${formatDateTime(t.startsAt)} Uhr` : ` · ${t.startsOn}`} · K.-o.-System`}
+          zeile2={`Veranstalter: ${veranstalterLabel(data.organizerName, sicht)} · ${teams.length}/${t.maxTeams} Teams · ${free ? "kostenlos" : `Hallenkosten ${formatEuro(pricing.totalCents ?? 0)}, geteilt durch alle Spieler`}${t.registrationDeadline ? ` · Anmeldeschluss ${formatDateTime(t.registrationDeadline)} Uhr` : ""}${t.isPrivate ? " · privat" : ""}`}
+          status={STATUS[t.status]}
+          statusTon={STATUS_TON[t.status]}
+          sieger={data.winner ? <>Turniersieger: <span className="font-semibold">{data.winner}</span></> : undefined}
+          abgesagt={t.status === "cancelled"}
+          aktion={lookAktion}
+          extra={regFormular || teamHinweis ? <>{regFormular}{teamHinweis}</> : undefined}
+        />
+      ) : (
+      <header className="space-y-1">
+        <h1 className="text-3xl font-bold" data-testid="tournament-name">{t.name}</h1>
+        <p className="text-muted">
+          {t.city}
+          {t.venueText ? ` · ${t.venueText}` : ""}
+          {t.startsAt ? ` · ${formatDateTime(t.startsAt)} Uhr` : ` · ${t.startsOn}`} · K.-o.-System
+        </p>
+        <p className="text-sm text-muted" data-testid="tournament-meta">
+          Veranstalter: {veranstalterLabel(data.organizerName, sicht)} · {STATUS[t.status]} · {teams.length}/{t.maxTeams} Teams · {free ? "kostenlos" : `Hallenkosten ${formatEuro(pricing.totalCents ?? 0)}, geteilt durch alle Spieler`}
+          {t.registrationDeadline ? ` · Anmeldeschluss ${formatDateTime(t.registrationDeadline)} Uhr` : ""}
+          {t.isPrivate ? " · privat" : ""}
+        </p>
+        {data.winner && (
+          <p className="text-accent-fg" data-testid="winner">
+            Turniersieger: <span className="font-semibold">{data.winner}</span>
+          </p>
+        )}
+      </header>
+      )}
+
+      {t.status === "cancelled" && !imLook && (
+        <p className="card text-sm" data-testid="cancelled-note">Dieses Turnier wurde abgesagt.</p>
+      )}
+      {inRegistration && data.deadlinePassed && (
+        <div className="card space-y-1 text-sm" data-testid="anmeldung-geschlossen">
+          <p className="font-semibold">{manage ? "Der Anmeldeschluss ist vorbei. Du kannst jetzt starten oder das Turnier absagen." : "Die Anmeldung ist geschlossen."}</p>
+          {!user && (
+            <p className="text-muted">
+              Du bist schon mit deinem Team im Turnier? <Link href={`/anmelden?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} className="inline-flex min-h-11 items-center text-accent-fg underline">Anmelden und zu deinem Team</Link>
+            </p>
+          )}
+        </div>
+      )}
+      {!imLook && (
+        <>
+      {!user && (inRegistration || inPayment) && !(inRegistration && data.deadlinePassed) && (
+        <Link href={`/anmelden?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} className="btn btn-primary w-full">Anmelden und mitmachen</Link>
+      )}
+        </>
+      )}
+      {!user && <KontoHinweis />}
+      {linkUrl && (inRegistration || inPayment) && <CopyLink url={linkUrl} title={t.name} kontoSatz={kontoSatzText} />}
+      {declined && inPayment && manage && (
+        <section className="card space-y-3" data-testid="venue-declined">
+          <h2 className="font-semibold">Die Halle kann das Turnier nicht ausrichten</h2>
+          <p className="text-sm" data-testid="venue-declined-reason">
+            Grund: {DECLINE_LABELS[declinedCode!]}. Die Halle hat diese Anfrage abgelehnt; das bleibt so. Wähle eine andere Halle, frage dieselbe Halle neu an oder sage das Turnier ab.
+          </p>
+          <div className="flex flex-wrap items-start gap-2">
+            <ActionButton action={reopenRostersAction.bind(null, t.id)} label="Andere Halle wählen" confirm={ZP.hallDeclinedReopenConfirm} thenGo={`/turniere/${t.id}`} className="btn btn-primary !min-h-11 !px-4 text-sm" />
+            <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm={ZP.hallDeclinedCancelConfirm} className="btn btn-ghost !min-h-11 !px-4 text-sm" />
+          </div>
+          <p className="text-xs text-muted">{ZP.hallDeclinedCancelNote}</p>
+        </section>
+      )}
+      {declined && inPayment && !manage && v && (v.myTeamId || v.captainTeamId) && (
+        <p className="card text-sm" data-testid="venue-declined-team">Die Halle kann das Turnier nicht ausrichten. Der Veranstalter wählt eine andere Halle oder sagt das Turnier ab.</p>
+      )}
+      {venueOptions && <TournamentVenuePick tournamentId={t.id} options={venueOptions} declinedCode={declined && declinedCode ? DECLINE_LABELS[declinedCode] : null} />}
+      {!imLook && (
+        <>
+      {v && v.registerableTeams.length > 0 && !data.deadlinePassed && <RegisterForm tournamentId={t.id} teams={v.registerableTeams} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} />}
+      {v && data.registrationOpen && !v.isOrganizer && !v.captainTeamId && !v.myTeamId && v.registerableTeams.length === 0 && v.joinableTeamIds.length === 0 && (
+        <NoTeamHint locale={await getLocale()} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} />
+      )}
+        </>
+      )}
+
+      {!imLook && ablauf}
+
       {manage && (inRegistration || inPayment || t.status === "running") && (
-        <section className="card space-y-2" data-testid="organizer-box">
-          <h2 className="font-semibold">Veranstalter</h2>
+        <OrganizerBox className="card space-y-2" data-testid="organizer-box" id={imLook ? "veranstalter" : undefined}>
+          {imLook ? <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Verwaltung</summary> : <h2 className="font-semibold">Veranstalter</h2>}
           <div className="flex flex-wrap gap-2">
             <Link href={`/turniere/${t.id}/druck${tokenQuery}`} target="_blank" rel="noopener noreferrer" className="btn btn-ghost !min-h-11 !px-4 text-sm" data-testid="druck-link">Spielplan drucken</Link>
             {inRegistration && free && teams.filter((x) => x.ready).length >= 4 && (teams.length < t.maxTeams || teams.some((x) => !x.ready)) && (
@@ -206,11 +268,13 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             {!(declined && inPayment) && <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm="Turnier absagen? Alle bezahlten Anteile werden vollständig erstattet." className="btn btn-danger !min-h-11 !px-4 text-sm" />}
           </div>
           <p className="text-xs text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Mit weniger Teams startest du über den Knopf „Anmeldung schließen“ (mindestens 4), oder du sagst das Turnier ab." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Kader wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
-        </section>
+        </OrganizerBox>
       )}
+      </Spalte>
+      <Spalte aktiv={imLook}>
 
       {(data.bracketVisible || t.status === "finished") && (
-        <section className="space-y-3" data-testid="dashboard">
+        <section className="space-y-3" data-testid="dashboard" id={imLook ? "dashboard" : undefined}>
           <h2 className="text-lg font-semibold">Turnier-Dashboard</h2>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
             {[
@@ -225,13 +289,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               </div>
             ))}
           </div>
-          <BracketView
-            tournamentId={t.id}
-            stages={data.stages}
-            manage={manage}
-            spielQuery={tokenQuery}
-            info={<BoardInfo blocks={data.schedule?.blocks ?? null} slotMinutes={data.schedule?.slotMinutes ?? 0} gapMinutes={data.schedule?.gapMinutes ?? 0} winner={data.winner} spielQuery={tokenQuery} />}
-          />
+          <BracketView {...bracketProps} />
           {data.schedule && (
             <div className="card space-y-2 text-sm" data-testid="schedule">
               <h3 className="font-semibold">Spielplan</h3>
@@ -264,7 +322,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         </section>
       )}
 
-      <section className="space-y-3" data-testid="tournament-lobby">
+      <section className="space-y-3" data-testid="tournament-lobby" id={imLook ? "teams" : undefined}>
         <h2 className="text-lg font-semibold">Turnier-Lobby ({teams.length} von {t.maxTeams} Teams)</h2>
         {/* Kartenmodell: Gaeste und Spieler ohne Bezug zum Turnier sehen nur die Anzahl und den Status (Entscheid t9) */}
         {data.paymentsPaused && !noMoney && <p className="text-sm text-muted" data-testid="payments-paused">Zahlungen sind gerade pausiert. Abgebucht wird erst, wenn sie wieder eingeschaltet sind.</p>}
@@ -277,7 +335,11 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           </p>
         )}
         {teams.length === 0 ? (
+          imLook ? (
+            <LookMeldung art="empty" titel="Noch kein Team angemeldet" grund="Sobald ein Team angemeldet ist, erscheint es hier." testId="leer-teams" />
+          ) : (
           <p className="card text-sm text-muted">Noch kein Team angemeldet.</p>
+          )
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             {teams.map((team) => {
@@ -365,6 +427,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       {!data.bracketVisible && (inRegistration || inPayment) && (
         <p className="card text-sm text-muted" data-testid="bracket-hidden">{noMoney ? "Der Spielplan erscheint, sobald alle Plätze belegt und alle Teams vollzählig sind. Sonst schließt der Veranstalter die Anmeldung und startet mit den bereiten Teams." : data.cardMode ? "Das Bracket erscheint, sobald alle Teams vollzählig sind, alle Spieler eine Karte hinterlegt haben, jeder Captain „Bereit“ gedrückt hat und der Anteil zur Frist abgebucht ist." : "Das Bracket erscheint, sobald alle Teams vollzählig sind, alle Spieler bezahlt haben und jeder Captain „Bereit“ gedrückt hat."}</p>
       )}
+      {imLook && ablauf}
+      </Spalte>
     </div>
     </LookHuelle>
   );

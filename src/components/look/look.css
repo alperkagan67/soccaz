@@ -576,3 +576,38 @@ body:has([data-look]:not([data-look-ende])):has([data-teamseite]) header a.btn-p
 .look [data-teamseite] [data-testid="team-settings"] > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
 .look [data-teamseite] [data-testid="team-settings"][open] > summary::after { content: "Zuklappen \25B4"; }
 body:has([data-look]:not([data-look-ende])):has(main h1.sr-only) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Paket 5b-2a: Turnierseite im Look: Zweispalter ab 1024 px, eine Primärfläche (Formulare und Karten-Knöpfe als Umriss), Veranstalter-Bereich zugeklappt mit Hinweis */
+body:has([data-look]:not([data-look-ende])) main:has([data-turnierseite]) { max-width: 68.75rem; }
+body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-turnierseite] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-turnierseite] .lk-sieger { color: var(--ok); font-weight: 700; }
+.look [data-turnierseite] [data-testid="organizer-box"] > summary { justify-content: space-between; gap: 0.75rem; }
+.look [data-turnierseite] [data-testid="organizer-box"] > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+.look [data-turnierseite] [data-testid="organizer-box"][open] > summary::after { content: "Zuklappen \25B4"; }
+.look [data-turnierseite] .truncate { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+@media (min-width: 1024px) {
+  .look [data-turnierseite] { display: grid; grid-template-columns: minmax(0, 24rem) minmax(0, 1fr); gap: 1.5rem 2rem; align-items: start; max-width: 68.75rem; margin-inline: auto; }
+  .look [data-turnierseite] > .lk-teamspalte { margin: 0; }
+}
+/* Befund 5b-2a (Kontrast 4,48:1 beim Info-Zustand): Text und Symbol in der Textfarbe, Rand und Grund bleiben die Info-Farbe */
+.look .lk-status[data-status="info"] { color: var(--ink); }
+
+/* Paket 5b-2b (Design-Prüfer): Formular im Kopf ohne zweite Karte, kein Eck-Dreieck auf Team- und Turnierseite, größere Kleintexte mit mehr Kontrast, Aufklappen größer, Info-Chip stärker, 44-px-Links bleiben */
+.look [data-turnierseite] .lk-stand .card, .look [data-teamseite] .lk-stand .card { padding: 0; border: 0; background: none; box-shadow: none; }
+.look [data-turnierseite] .lk-stand::after, .look [data-teamseite] .lk-stand::after { display: none; }
+.look [data-turnierseite] .text-xs, .look [data-turnierseite] .text-sm { font-size: 0.875rem; }
+.look [data-turnierseite] .text-xs.text-muted, .look [data-turnierseite] .text-sm.text-muted, .look [data-turnierseite] [data-testid="tournament-legend"] { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-turnierseite] [data-testid="organizer-box"] > summary::after { font-size: 0.9375rem; }
+.look [data-turnierseite] [data-testid="organizer-box"][open] > summary::after { font-size: 0.9375rem; }
+.look .lk-status[data-status="info"] { font-weight: 700; background: rgba(255, 255, 255, 0.1); }
+.look [data-turnierseite] .lk-stand:not(:has(.lk-btn-haupt)) .btn-primary { color: var(--accent-ink); border-color: rgba(255, 190, 140, 0.55); background: linear-gradient(180deg, #ff8d4d 0%, #ff6a1f 52%, #f05a0e 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), inset 0 -2px 0 rgba(120, 30, 0, 0.22), 0 10px 24px -10px rgba(255, 106, 31, 0.7); }
+
+/* Paket 5b-2 Restpunkte (Design-Prüfer): Kleintexte der Turnierseite in lesbarer Textfarbe, „So läuft es ab“ in voller Textfarbe, Überschrift mindestens 14 px, Fehlertext der Anmeldung als Grund direkt am Knopf (Knopf sichtbar zurückgenommen) */
+.look [data-turnierseite] .text-muted, .look [data-turnierseite] [data-testid="tournament-meta"] { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-turnierseite] [data-testid="pricing-box"] li, .look [data-turnierseite] [data-testid="free-flow"] li { color: var(--ink); }
+.look [data-turnierseite] [data-testid="pricing-box"] h2, .look [data-turnierseite] [data-testid="free-flow"] h2 { font-size: 1.0625rem; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"] { display: flex; flex-direction: column; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"] [role="alert"] { order: 2; margin-top: 0.5rem; padding: 0.625rem 0.75rem; border: 1.5px solid var(--danger); border-radius: 12px; background: var(--danger-soft); color: var(--ink); font-size: 0.9375rem; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"] [data-testid="register-hint"] { order: 3; }
+.look [data-turnierseite] .lk-stand form[data-testid="register-team"]:has([role="alert"]) button[type="submit"] { opacity: 0.55; filter: saturate(0.5); }
