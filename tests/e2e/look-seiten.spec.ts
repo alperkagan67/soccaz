@@ -158,6 +158,10 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       }
       await bild(page, name, breite);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      if (name === "lobby-offen") {
+        const gefuellt = await page.locator("[data-lobbyseite] button.btn-primary, [data-lobbyseite] button.bg-accent").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)").length);
+        expect(gefuellt, "Offene Lobby: höchstens eine gefüllte Hauptaktion").toBeLessThanOrEqual(1);
+      }
       await kontrastMessen(page, `${name}`, breite, gemessen);
     }
     kontrastAuswerten(gemessen, `Gast ${breite} px`);
@@ -724,12 +728,21 @@ test("Spiel-Detail und Spielerprofil im Look (L7b): Gestaltung per Attribut, Inh
 
 test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gestaltung per Attribut; 390 und 1440 px", async ({ browser }) => {
   const gemessen: Evaluated[] = [];
+  // offene Warteschlange des Teams A (Seed), am Ende gelöscht
+  const teamA = await teamIdByName(nameA);
+  const captainId = await userIdByEmail(captainA);
+  const von = new Date(Date.now() + 3 * 86_400_000);
+  von.setUTCHours(17, 0, 0, 0);
+  const bis = new Date(von.getTime() + 3 * 3_600_000);
+  const [queue] = await query<{ id: string }>("insert into matchmaking_queue (team_id, created_by, city, duration_min, windows, note, expires_at) values ($1, $2, 'Essen', 60, $3::jsonb, 'Look L8', now() + interval '2 days') returning id", [teamA, captainId, JSON.stringify([{ from: von.toISOString(), to: bis.toISOString() }])]);
+  try {
   for (const breite of [390, 1440]) {
     const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
     await devLogin(page, captainA, "Spieler lkseia");
     await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
     for (const [pfad, sel, name] of [
       ["/app/benachrichtigungen", "[data-liste]", "mitteilungen"],
+      [`/lobby/offen/${queue.id}`, "[data-lobbyseite]", "lobby-offen"],
       [`/lobby/${matchId}/uebersicht`, "[data-lobbyseite]", "lobby-uebersicht"],
     ] as [string, string, string][]) {
       await page.goto(pfad);
@@ -743,6 +756,9 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
     }
   }
   kontrastAuswerten(gemessen, "Mitteilungen und Lobby-Übersicht");
+  } finally {
+    await query("delete from matchmaking_queue where id = $1", [queue.id]);
+  }
 });
 
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
