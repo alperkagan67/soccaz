@@ -127,7 +127,8 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   }
   const me = viewer ? (participants.find((p) => p.userId === viewer.id) ?? null) : null;
   const platformAdmin = viewer?.role === "admin";
-  const phase = lobbyPhase(match.status, match.startsAt, new Date(match.dbJetzt));
+  const { dbJetzt, ...matchOhneUhr } = match; // die Datenbankuhr ist nur Rechengröße: nicht im zurückgegebenen match (geht sonst an Client-Komponenten)
+  const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));
   const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
 
@@ -165,7 +166,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   };
 
   return {
-    match,
+    match: matchOhneUhr,
     payments,
     roster,
     strength,

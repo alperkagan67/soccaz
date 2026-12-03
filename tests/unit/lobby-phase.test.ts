@@ -57,9 +57,13 @@ describe("Wächter: eine Wahrheit, Datenbankuhr", () => {
   it("getLobby leitet active aus der Phase ab und nimmt die Datenbankuhr, nicht Date.now()", () => {
     const s = lies("src/server/lobby.ts");
     expect(s).toContain("dbJetzt: sql<string>`now()`");
-    expect(s).toContain("const phase = lobbyPhase(match.status, match.startsAt, new Date(match.dbJetzt));");
+    expect(s).toContain("const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));");
     expect(s).toContain("const active = phaseAktiv(phase);");
     expect(s).not.toMatch(/match\.startsAt\.getTime\(\) > Date\.now\(\)/);
+    // Restpunkt aus dem security-Review: die Rechengröße dbJetzt verlässt getLobby nicht im match-Objekt (sonst erreichbar für Client-Komponenten)
+    expect(s).toContain("const { dbJetzt, ...matchOhneUhr } = match;");
+    expect(s).toContain("match: matchOhneUhr,");
+    expect(s).not.toMatch(/\n    match,\n/);
   });
   it("der Kopf der Lobby-Seite nimmt das Wort und den Ton aus der Phase, nicht aus dem Rohstatus", () => {
     const p = lies("src/app/lobby/[id]/page.tsx");
