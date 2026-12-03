@@ -57,3 +57,17 @@ Verfahren: `tests/e2e/messung/look-flackern-prod.spec.ts` (nur mit `E2E_PROD=1`,
 | 3 Weiterleitung `/app` → `/willkommen` (Hartaufruf) | Fast 3G | 2 | 510 bis 543 ms |
 
 Befund: Wechsel zwischen Look-Seiten (Weg 1 und 2) zeigen im Produktionsbau höchstens ein bis zwei helle Bildaufbauten unter 60 ms (nicht wahrnehmbar). Die Weiterleitung eines Hartaufrufs (Weg 3) bleibt bei langsamer CPU oder langsamem Netz sichtbar (200 bis 540 ms hell). Die Lücke ist also KEIN reines Dev-Artefakt; sie betrifft vor allem Hartaufrufe mit Weiterleitung unter Last. Entscheid: eigener Fix-Task (Optionen B/C oben) mit Vertrag, nicht in diesem Auftrag.
+
+### Messung MIT dem Look-Hinweis (Fix, Produktionsbau, gleicher Stapel plus Fix)
+
+Der Hinweis (`src/lib/look-hinweis.ts`, statisches Skript im `<head>`, Abbau nach Marker oder nach einer Gnadenfrist von 4 s) schließt die Lücke bei Hartaufrufen mit Weiterleitung. Weg 3 wird mit vorherigem Look-Besuch im Tab gemessen (der Hinweis wird beim ersten Look-Seitenbesuch gesetzt).
+
+| Weg | Bedingung | vorher (ohne Fix) | mit Fix |
+|---|---|---|---|
+| 3 Weiterleitung `/app` → `/willkommen` | normal | 45 bis 54 ms | 0 helle Einträge |
+| 3 | CPU 4x | 194 bis 203 ms | 0 helle Einträge |
+| 3 | Fast 3G | 510 bis 543 ms | 0 helle Einträge |
+| 1 Start → Anmelden → Willkommen → App | alle | höchstens 32 ms | 0, einmal 21 ms (erster Lauf nach dem Start) |
+| 2 Wechsel zwischen Look-Seiten | alle | höchstens 60 ms | 0, einmal 37 ms (erster Lauf nach dem Start) |
+
+Lehre aus dem ersten Fix-Stand: der Abbau direkt beim `load`-Ereignis war zu früh (Weiterleitung per Client kommt unter CPU-Drosselung erst ca. 1,2 s nach `load`; gemessen 205 bis 286 ms hell); darum die Gnadenfrist. Folge bei Schalter AUS: ein veralteter Hinweis macht höchstens den ersten Frame eines Hartaufrufs dunkel und wird nach der Frist samt Speicher-Bit abgebaut.
