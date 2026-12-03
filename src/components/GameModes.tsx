@@ -23,7 +23,7 @@ export function GameModes({ signedIn, aus, quiet = false, nurTurnier = false, t 
         </div>
         <div className={card} data-testid="mode-private">
           <h3 className="font-bold">Privatspiel</h3>
-          <p className="flex-1 text-sm text-muted">Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Du teilst die Spieler in zwei Teams ein.</p>
+          <p className="flex-1 text-sm text-muted">Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Dein Team spielt gegen ein anderes Team, die Spieler tragen sich in der Lobby ein.</p>
           <Link href={signedIn ? "/app/privatspiel/neu" : "/anmelden?next=/app/privatspiel/neu"} className={main}>Privatspiel anlegen</Link>
         </div>
           </>
