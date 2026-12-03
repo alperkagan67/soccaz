@@ -1,10 +1,10 @@
 # Erstnutzer B7: „Turnier-Anmeldung als Captain“ (Plan)
 
-Status: Plan, nur Doku. Lauf nach dem Push von T5 (Texte der Turnier-Seiten) und der Server-Meldungen; Protokollvorlage: `docs/ux/erstnutzer-protokoll.md`.
+Status: Plan, nur Doku. **Korrektur nach dem Lauf (2026-12-03):** Turniere sind immer privat (`createTournament`); sie stehen nicht in `/turniere`. Der Start ist der Einladungslink des Veranstalters, den der Seed ausgibt (Link A und Link B); die Ziele „von der Turnierliste“ unten lesen sich als „vom geöffneten Link“. Lauf nach dem Push von T5 (Texte der Turnier-Seiten) und der Server-Meldungen; Protokollvorlage: `docs/ux/erstnutzer-protokoll.md`.
 
 ## Ziel in Nutzersprache (das bekommt der Test-Agent)
 
-„Ich bin Captain eines Teams und möchte mein Team bei einem Turnier anmelden.“ Der Agent bekommt nur dieses Ziel, die Startadresse (`/turniere`) und ein Testkonto, nicht die Soll-Zahl.
+„Ich bin Captain eines Teams und möchte mein Team bei einem Turnier anmelden.“ Der Agent bekommt nur dieses Ziel, die Startadresse (der Einladungslink; ursprünglich geplant `/turniere`) und ein Testkonto, nicht die Soll-Zahl.
 
 ## Soll (X, vom Task Manager gehalten)
 
@@ -33,7 +33,7 @@ Neues Skript `scripts/seed-turnier-anmeldung.mts` nach dem Muster von `seed-vera
 - `anmeldung-captain2@test.local` (Captain von zwei vollständigen Teams) → B7b.
 - `anmeldung-klein@test.local` (Captain von „Test-Team Klein“ mit 3 Mitgliedern) → B7c.
 - `anmeldung-mitglied@test.local` (Mitglied von „Test-Team Eins“, kein Captain) → B7d.
-- Ein öffentliches Turnier im Status Anmeldung (Veranstalterkonto `anmeldung-veranstalter@test.local`, Anmeldeschluss in der Zukunft, 8 Plätze, Gratis-Turnier damit die Zahlung nicht stört) und ein Link-Turnier (privat, Token) für den Weg per Einladungslink.
+- Zwei Turniere (beide privat, mit Einladungslink) im Status Anmeldung (Veranstalterkonto `anmeldung-veranstalter@test.local`, Anmeldeschluss in der Zukunft, 8 Plätze, Gratis-Turnier damit die Zahlung nicht stört) und ein Link-Turnier (privat, Token) für den Weg per Einladungslink.
 - Ausgabe des Skripts: Startadresse `/turniere` und das Testkonto je Szenario.
 
 ## Umgebung

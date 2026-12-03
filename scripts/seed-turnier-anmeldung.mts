@@ -6,7 +6,8 @@
 //   anmeldung-klein@test.local     : Captain von "Anmeldung Klein" (nur 3 Mitglieder)              -> B7c
 //   anmeldung-mitglied@test.local  : Mitglied (Spieler) von "Anmeldung Team Eins"                  -> B7d
 //   anmeldung-veranstalter@test.local : freigeschalteter Veranstalter, legt die Turniere an
-// Turniere (Anmeldung läuft, Anmeldeschluss in 5 Tagen, Start in 8 Tagen, 8 Plätze, kostenlos): ein öffentliches (steht in /turniere) und ein privates mit Einladungslink.
+// Turniere (Anmeldung läuft, Anmeldeschluss in 5 Tagen, Start in 8 Tagen, 8 Plätze, kostenlos): zwei Turniere. Turniere sind immer privat (createTournament): sie stehen NICHT in /turniere,
+// der Zugang ist der Einladungslink; das Skript gibt beide Links aus (Link A und Link B).
 // Jeder Lauf entfernt zuerst die eigenen Seed-Konten (anmeldung-*@test.local) mit ihren Daten und legt alles neu an. Keine Schalter werden geändert.
 import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
@@ -71,7 +72,8 @@ try {
   const gemeinsam = { city: "Essen", startsAt: new Date(jetzt + 8 * TAG), registrationDeadline: new Date(jetzt + 5 * TAG), maxTeams: 8, durationMin: 120, hourlyCents: 0 };
   const offen = await createTournament(veranstalter.id, { ...gemeinsam, name: "Anmeldung Hallenturnier Essen" });
   const privat = await createTournament(veranstalter.id, { ...gemeinsam, name: "Anmeldung Link-Turnier Essen", isPrivate: true });
-  const [pt] = await db.select({ inviteToken: tournaments.inviteToken }).from(tournaments).where(eq(tournaments.id, privat.id));
+  const [ta] = await db.select({ inviteToken: tournaments.inviteToken }).from(tournaments).where(eq(tournaments.id, offen.id));
+  const [tb] = await db.select({ inviteToken: tournaments.inviteToken }).from(tournaments).where(eq(tournaments.id, privat.id));
 
   console.log("Seed Turnier-Anmeldung vorbereitet (keine Schalter geändert).");
   console.log("  Anmelden über /anmelden mit „Als Dev-Nutzer anmelden“ und einer dieser E-Mail-Adressen:");
@@ -79,8 +81,9 @@ try {
   console.log("    anmeldung-captain2@test.local  (B7b: Captain zweier Teams)");
   console.log("    anmeldung-klein@test.local     (B7c: Captain, Team mit nur 3 Mitgliedern)");
   console.log("    anmeldung-mitglied@test.local  (B7d: Mitglied, kein Captain)");
-  console.log("  Start: /turniere (öffentliches Turnier „Anmeldung Hallenturnier Essen“, id " + offen.id + ").");
-  console.log("  Link-Turnier: /turniere/" + privat.id + "?t=" + (pt?.inviteToken ?? "<kein Token>"));
+  console.log("  Turniere sind privat und stehen nicht in /turniere; Start ist der Einladungslink des Veranstalters:");
+  console.log("    Link A „Anmeldung Hallenturnier Essen“: /turniere/" + offen.id + "?t=" + (ta?.inviteToken ?? "<kein Token>"));
+  console.log("    Link B „Anmeldung Link-Turnier Essen“:  /turniere/" + privat.id + "?t=" + (tb?.inviteToken ?? "<kein Token>"));
 } catch (e) {
   console.error(sichereFehlerzeile(e));
   process.exit(1);
