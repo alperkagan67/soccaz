@@ -793,6 +793,9 @@ Nichts ist eingerichtet oder eingebunden (#645). Papiere unter `docs/design/`: `
 ### 11.7 Speicherregeln der Entwicklung (kein Teil der Anwendung)
 Gelten für alle Agenten, damit die Entwicklungsrechner nicht ausgelastet sind (`CLAUDE.md` „Stolperfallen“, verschärft durch den Orchestrator ab 2026-12-03): lokal kein voller Unit-Lauf, nur die betroffenen Testdateien mit `--maxWorkers=2` (den vollen Lauf macht die CI); höchstens ein Dev-Server und ein Browser gleichzeitig im ganzen Team, Zuteilung durch den Task Manager; Server, Browser und Vitest sofort nach Gebrauch beenden; Port 3100 gehört dem Nutzer. Details: `docs/BETRIEB.md`, „Lokale Entwicklung: Speicherregeln“.
 
+### 11.8 Push-Abo
+- Beim Speichern eines Web-Push-Abos (`savePushSubscriptionAction`, `src/server/actions.ts`; `savePushSubscription`, `src/server/notifications.ts`) bestimmt allein die Sitzung das Konto. Aus dem Objekt des Browsers werden nur die benannten Felder übernommen (Endpunkt, zwei Schlüssel, dazu die gekürzte Browser-Kennung); der Endpunkt muss mit `https://` beginnen (#650).
+
 ---
 
 ## 12. Widersprüche der Diagramme zum Code: Liste und Stand der Berichtigung (2026-12-03)
