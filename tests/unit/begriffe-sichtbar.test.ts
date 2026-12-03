@@ -47,7 +47,7 @@ describe("Oberfläche sagt Captain, nicht Team-Admin", () => {
 });
 
 describe("Turnier-Seiten: Wörter (Umbau T5, docs/ux/umbau-t5-turnier-texte.md)", () => {
-  const verboten = [/Turnier-Lobby/, /Turnier-Kader/, /[Vv]ollzählig/, /Kader füllen/, /Kader offen/, /Anmeldung offen/]; // auch groß geschrieben (Karten-Chip „Vollzählig“, Fund A7-Prüfer)
+  const verboten = [/Turnier-Lobby/, /Turnier-Kader/, /[Vv]ollzählig/, /Kader füllen/, /Kader offen/, /Anmeldung offen/, /bereiten Teams/]; // auch groß geschrieben (Karten-Chip „Vollzählig“, Fund A7-Prüfer)
   const treffer = ["src/app", "src/components", "src/lib"]
     .flatMap(dateien)
     .filter((rel) => !AUSNAHMEN.some((a) => a.test(rel)))

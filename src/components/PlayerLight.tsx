@@ -21,8 +21,9 @@ export function lightLabel(light: Light, paymentsOn: boolean): string {
   return "In der Lobby";
 }
 
-export function PlayerLight({ light, paymentsOn = true, showLabel = false }: { light: Light; paymentsOn?: boolean; showLabel?: boolean }) {
-  const label = lightLabel(light, paymentsOn);
+/** `labels`: eigene Worte je Farbe (Turnierseite: Angemeldet, Team komplett, Bereit); ohne sie bleiben die Worte der Spiele-Lobby. */
+export function PlayerLight({ light, paymentsOn = true, showLabel = false, labels }: { light: Light; paymentsOn?: boolean; showLabel?: boolean; labels?: Record<Light, string> }) {
+  const label = labels?.[light] ?? lightLabel(light, paymentsOn);
   return (
     <span className="inline-flex items-center gap-1.5" title={label} data-light={light}>
       {/* Leuchtpunkt dezent (Look-Entscheid t2q, Richtung F: Leucht-Effekte erwünscht): 4 px, 33 % Deckkraft; Träger der Aussage sind die Wörter */}

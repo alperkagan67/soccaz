@@ -185,7 +185,7 @@ describe("Matrix: mittelbare Knoepfe zeigen eine neutrale Hinweiszeile statt Kno
     const { RegisterForm } = await import("../../src/app/turniere/[id]/RegisterForm");
     const { AcceptForm } = await import("../../src/app/suche/[id]/AcceptForm");
     const teams = [{ id: "t1", name: "Team 1" }];
-    const reg = renderToStaticMarkup(createElement(RegisterForm, { tournamentId: "t", teams }));
+    const reg = renderToStaticMarkup(createElement(RegisterForm, { tournamentId: "t", teams: teams.map((t) => ({ ...t, slug: "team-1", spieler: 4 })), mindest: 4 }));
     const acc = renderToStaticMarkup(createElement(AcceptForm, { requestId: "r", teams }));
     for (const m of [reg, acc]) {
       expect(m).toContain(ZP.hintLater);

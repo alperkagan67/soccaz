@@ -25,18 +25,18 @@ describe("Anmeldeschluss-Vorschlag", () => {
 });
 
 describe("Texte", () => {
-  it("Ablauf eines kostenlosen Turniers: kein 'Bereit' mehr, Spielplan sofort oder Veranstalter startet mit den bereiten Teams", () => {
+  it("Ablauf eines kostenlosen Turniers: kein 'Bereit' mehr, Spielplan sofort oder Veranstalter startet mit den kompletten Teams", () => {
     const steps = ZP.tournamentFreeSteps.join(" ");
     expect(steps).not.toMatch(/Bereit/);
     expect(steps).toMatch(/erscheint der Spielplan sofort/);
-    expect(steps).toMatch(/mit den bereiten Teams/);
+    expect(steps).toMatch(/mit den kompletten Teams/);
   });
   it("Erinnerung: Zahlen und zwei Wege, ohne Namen und ohne Zahlungswörter", () => {
     const ab4 = freeStatusText("Cup", 14, 12, "Die Anmeldung ist geschlossen.");
-    expect(ab4).toBe("Cup: Die Anmeldung ist geschlossen. 14 Teams angemeldet, 12 bereit. Du kannst mit den bereiten Teams starten oder das Turnier absagen.");
+    expect(ab4).toBe("Cup: Die Anmeldung ist geschlossen. 14 Teams angemeldet, 12 bereit. Du kannst mit den kompletten Teams starten oder das Turnier absagen.");
     const unter4 = freeStatusText("Cup", 5, 3, "In etwa 24 Stunden geht es los.");
     expect(unter4).toContain("5 Teams angemeldet, 3 bereit");
-    expect(unter4).toMatch(/Ab 4 bereiten Teams kannst du starten, sonst kannst du das Turnier absagen/);
+    expect(unter4).toMatch(/Ab 4 kompletten Teams kannst du starten, sonst kannst du das Turnier absagen/);
     for (const t of [ab4, unter4]) expect(t).not.toMatch(/Karte|bezahl|abgebucht|Preis/i);
   });
 });
@@ -51,7 +51,7 @@ describe("Quelltext-Pins (Verhalten in den Integrationstests)", () => {
     expect(f).toContain("if (!free || !deadlineRef.current || deadlineRef.current.value) return;");
     expect(f).toContain('data-testid="deadline-hint"');
   });
-  it("Turnierseite: Knopf 'Anmeldung schließen und mit den N bereiten Teams starten' nur bei Gratis, der bezahlte Knopf bleibt", () => {
+  it("Turnierseite: Knopf 'Anmeldung schließen und mit den N kompletten Teams starten' nur bei Gratis, der bezahlte Knopf bleibt", () => {
     const p = src("src/app/turniere/[id]/page.tsx");
     expect(p).toMatch(/inRegistration && free && teams\.filter\(\(x\) => x\.ready\)\.length >= 4/);
     expect(p).toContain("inRegistration && !free && data.deadlinePassed");
