@@ -7,6 +7,7 @@ import { mindestJeTeam } from "@/lib/lobby-rules";
 import { getGameInvitePreview, joinPrivateGame } from "@/server/privategame";
 import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
+import { lookAn } from "@/server/look-schalter";
 import { EinladungslinkFeld } from "@/app/einladung/EinladungslinkFeld";
 import { GegnerAnnehmen } from "./GegnerAnnehmen";
 import { DomainError } from "@/server/teams";
@@ -16,6 +17,7 @@ export const metadata: Metadata = { title: "Einladung zum Spiel", robots: { inde
 /** Einladungslink zu einem Privatspiel (AC-17, Entscheid t2q 2026-11-24: Gäste sehen den Veranstalter nur als "Vorname + Initial", nie Nachname, Link oder Foto; Angemeldete werden direkt ins Spiel geleitet und sehen diese Seite nicht): Angemeldete landen direkt im Spiel, Gäste melden sich an oder registrieren sich und kommen danach hierher zurück. */
 export default async function GameInvitePage({ params }: PageProps<"/spiel/[token]">) {
   const { token } = await params;
+  const imLook = await lookAn(); // Neuer Look (Schalter look_start_enabled, Standard AUS): nur Gestaltung per Attribut, Inhalt, Links und Aktionen sind unverändert; der Token landet in keinem Attribut
   const [preview, user] = await Promise.all([getGameInvitePreview(token), getCurrentUser()]);
   if (user && !user.onboardedAt) redirect(`/willkommen?next=${encodeURIComponent(`/spiel/${token}`)}`);
 
@@ -31,7 +33,7 @@ export default async function GameInvitePage({ params }: PageProps<"/spiel/[toke
     const mindest = mindestJeTeam({ kind: "private", maxPlayers: game.maxPlayers });
     const meine = user ? await myAdminTeams(user.id) : [];
     return (
-      <section className="mx-auto mt-8 max-w-sm space-y-4 text-center" data-testid="game-invite-page">
+      <section className="mx-auto mt-8 max-w-sm space-y-4 text-center" data-testid="game-invite-page" {...(imLook ? { "data-einladungsseite": "" } : {})}>
         <p className="text-sm text-muted" data-testid="game-organizer">{preview.heimTeam} sucht einen Gegner für ein Privatspiel</p>
         <h1 className="text-3xl font-bold">Spiel #{game.number}</h1>
         <p className="text-muted">
@@ -64,7 +66,7 @@ export default async function GameInvitePage({ params }: PageProps<"/spiel/[toke
   }
 
   return (
-    <section className="mx-auto mt-8 max-w-sm space-y-4 text-center" data-testid="game-invite-page">
+    <section className="mx-auto mt-8 max-w-sm space-y-4 text-center" data-testid="game-invite-page" {...(imLook ? { "data-einladungsseite": "" } : {})}>
       <p className="text-sm text-muted" data-testid="game-organizer">{vornameInitial(game.organizer)} lädt dich ein zu einem Privatspiel</p>
       <h1 className="text-3xl font-bold">Spiel #{game.number}</h1>
       <p className="text-muted">
