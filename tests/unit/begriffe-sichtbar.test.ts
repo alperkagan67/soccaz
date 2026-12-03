@@ -46,6 +46,24 @@ describe("Oberfläche sagt Captain, nicht Team-Admin", () => {
   });
 });
 
+describe("Turnier-Seiten: Wörter (Umbau T5, docs/ux/umbau-t5-turnier-texte.md)", () => {
+  const verboten = [/Turnier-Lobby/, /Turnier-Kader/, /vollzählig/, /Kader füllen/, /Anmeldung offen/];
+  const treffer = ["src/app", "src/components", "src/lib"]
+    .flatMap(dateien)
+    .filter((rel) => !AUSNAHMEN.some((a) => a.test(rel)))
+    .flatMap((rel) => {
+      const q = ohneKommentare(readFileSync(path.join(root, rel), "utf8"));
+      return verboten.filter((re) => re.test(q)).map((re) => `${rel}: ${re.source}`);
+    });
+  it("kein sichtbarer Text mit Turnier-Lobby, Turnier-Kader, vollzählig, Kader füllen oder Anmeldung offen (richtig: Angemeldete Teams, Team komplett, Anmeldung läuft)", () => {
+    expect(treffer).toEqual([]);
+  });
+  it("die neuen Wörter stehen auf der Turnierseite", () => {
+    const q = readFileSync(path.join(root, "src/app/turniere/[id]/page.tsx"), "utf8");
+    for (const w of ["Angemeldete Teams (", "mitspielen", "Anmeldung läuft", "Team ist komplett"]) expect(q, w).toContain(w);
+  });
+});
+
 describe("Weitere Wortentscheide der Oberfläche", () => {
   const lesen = (rel: string) => ohneKommentare(readFileSync(path.join(root, rel), "utf8"));
 

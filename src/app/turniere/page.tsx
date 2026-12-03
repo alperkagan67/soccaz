@@ -12,7 +12,7 @@ import { isCaptainOfAnyTeam, listTournaments } from "@/server/tournaments";
 export const metadata: Metadata = { title: "Turniere" };
 
 const FORMAT = { round_robin: "Jeder gegen jeden", knockout: "K.-o.-System", groups_ko: "Gruppen und K.-o.-Runde" } as const;
-const STATUS_BASIS = { registration: "Anmeldung offen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
+const STATUS_BASIS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 
 // 013 M3 PR 2: Turnierliste als einfache Zeilen in EINER Karte (AC-30 c), keine Hauptaktion in den Zeilen (AC-30 b), Größen 3xl, base, sm (AC-30 e).
 // "Team anmelden" zeigt nur, wer Captain ist und wo die Anmeldung offen und nicht voll ist; angemeldet wird auf der Turnierseite, und `registerTeam` prüft Team-Admin und offene Anmeldung am SERVER (nicht diese Seite).

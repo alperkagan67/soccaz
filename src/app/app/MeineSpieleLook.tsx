@@ -17,7 +17,7 @@ import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { EinladungslinkFeld } from "./EinladungslinkFeld";
 
-const TURNIER_STATUS = { registration: "Anmeldung offen", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
+const TURNIER_STATUS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 const TURNIER_TON: Record<keyof typeof TURNIER_STATUS, LookStatusTon> = { registration: "info", payment: "info", running: "ok", finished: "neutral", cancelled: "neutral" };
 const tagKurz = (iso: string): string => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(`${iso}T12:00:00Z`));
 

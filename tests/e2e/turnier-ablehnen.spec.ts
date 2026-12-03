@@ -103,7 +103,7 @@ test("Halle lehnt ab (Hinweis endgueltig), Veranstalter sieht nur die Kategorie 
   await expect(box).toContainText("nichts abgebucht");
   // der Veranstalter-Kasten bietet die beiden Wege nicht noch einmal an
   await expect(org.getByRole("button", { name: "Turnier absagen" })).toHaveCount(1);
-  await expect(org.getByRole("button", { name: "Kader wieder öffnen" })).toHaveCount(0);
+  await expect(org.getByRole("button", { name: "Spieleranmeldung wieder öffnen" })).toHaveCount(0);
 
   // --- Weg 1: Kader oeffnen, dieselbe Halle erneut waehlen (neue Anfrage) ---
   await org.waitForLoadState("networkidle");

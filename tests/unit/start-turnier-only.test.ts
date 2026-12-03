@@ -120,7 +120,7 @@ describe("So funktioniert Socaz", () => {
     for (const aus of [true, false]) {
       stand.aus = aus;
       const h = await html(true);
-      for (const s of ["Team gründen", "Zum Turnier anmelden", "Kader vollzählig melden", "Spielen"]) expect(h).toContain(s);
+      for (const s of ["Team gründen", "Zum Turnier anmelden", "Team komplett melden", "Spielen"]) expect(h).toContain(s);
       expect(h).not.toContain("platform-stats");
       expect(text(h)).not.toMatch(/Lobby|bannen|bannt|streichen|streicht|Rangliste|Gegner|Hallenmiete|Eintritt/);
       if (aus) expect(zahlungsWorte(text(h))).toEqual([]);

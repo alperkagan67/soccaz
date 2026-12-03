@@ -138,7 +138,7 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
   const p1 = await ctxPage(browser);
   await devLogin(p1, p1email, "Spieler Eins", tournamentPath);
   await p1.waitForLoadState("networkidle");
-  await p1.getByTestId("tournament-team").filter({ hasText: t1.team }).getByRole("button", { name: "Dem Turnier-Kader beitreten" }).click();
+  await p1.getByTestId("tournament-team").filter({ hasText: t1.team }).getByRole("button", { name: /^Für .+ mitspielen$/ }).click();
   await expect.poll(async () => (await query("select 1 from tournament_players where tournament_id = $1 and user_id = $2", [tid, p1id])).length).toBe(1);
   for (const c of caps) {
     for (const uid of players.get(c.team)!.slice(c === t1 ? 2 : 1)) {
@@ -158,7 +158,7 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
     await c.page.goto(tournamentPath);
     await c.page.waitForLoadState("networkidle");
     await expect(c.page.getByTestId("bracket-hidden")).toBeVisible();
-    await c.page.getByRole("button", { name: "Team ist vollzählig" }).click({ timeout: 10_000 }).catch(() => {});
+    await c.page.getByRole("button", { name: "Team ist komplett" }).click({ timeout: 10_000 }).catch(() => {});
     await expect(c.page.getByTestId("tournament-team").filter({ hasText: c.team })).toHaveAttribute("data-ready", "true", { timeout: 25_000 });
   }
   await expect.poll(async () => (await query<{ status: string }>("select status from tournaments where id = $1", [tid]))[0].status).toBe("payment");
