@@ -379,6 +379,15 @@ Wer ändert: `AGENTS-SETUP.md` (Abschnitt 2.3, Reviewer-Prompt; Rolle Writer: Te
 
 **Status:** offen (Sammelkandidat, noch kein Regel-PR; Entscheid t2q: Kandidat 31).
 
+## 32. Doku bündeln: im Code-PR oder in einem Tages-Sammel-PR; main-CI nach Code-Merges; Wartezeit füllen
+
+Anlass: CI-Engpass (Nutzerweisung 2026-12-03): Viele kleine Doku-PRs (Audit, Backlog, Retro, Konzept) belegen die CI-Läufe, die für Code-PRs gebraucht werden, und jeder Doku-PR verlangt `update-branch`, Lauf und Einzel-Merge.
+
+Vorschlag: (a) Doku-Änderungen gehören in den Code-PR, zu dem sie gehören (Audit-Zeile, Backlog-Status, `docs/BETRIEB.md`), oder in EINEN gesammelten Doku-PR pro Tag (`docs/w2-sammel-<datum>`); Einzel-Doku-PRs nur, wenn etwas anderes davon abhängt. (b) Nach einer Merge-Serie prüft der Task Manager die CI von `main` und pusht erst bei grüner main-CI (steht dem Sinn nach schon in CLAUDE.md, Merge-Regel; hier nur als Verweis). (c) Wartezeit füllen: Ein Worker, dessen PR auf CI oder Merge wartet, arbeitet lokal am nächsten Auftrag weiter (steht in HERZSCHLAG.md). (d) Der Doku-Worker meldet den Sammelbranch einmal pro Tag mit SHA und PR-Text-Datei.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Doku-Worker, Abschnitt 3a/3b) und `CLAUDE.md` (Merge-Regel, ein Halbsatz „Doku gebündelt“); Regel-PR (Nutzer mergt). `docs/loop/HERZSCHLAG.md` ist bereits ergänzt (Sammel-PR vom 2026-12-03).
+
+**Status:** offen (Entwurf, noch kein Regel-PR; kein Beschluss).
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
