@@ -17,3 +17,6 @@ export const gastSichtbarWhere = () => and(eq(users.profilePublic, true), eq(use
 export async function profilIndexierungAn(): Promise<boolean> {
   return (await getSetting<boolean>("profile_index_enabled", false)) === true;
 }
+
+/** "Öffentlich sichtbarer Spieler" für angemeldete Betrachter: Profil öffentlich, nicht gesperrt, eingerichtet. Eine Bedingung für Listen und Anfragen. */
+export const oeffentlichSichtbarWhere = () => and(eq(users.profilePublic, true), isNull(users.bannedAt), isNotNull(users.onboardedAt));
