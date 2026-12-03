@@ -7,6 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const stand = vi.hoisted(() => ({ gesperrt: false, zusagen: 1, anfragenGelesen: 0, aufAnfrage: false }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/halle", redirect: () => {}, notFound: () => {} }));
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Paket L6b: die Seite fragt den Look-Schalter; hier gilt die bisherige Darstellung
 vi.mock("@/server/venue-session", () => ({ requireVenueManager: async () => ({ id: "b1" }) }));
 vi.mock("@/server/turnier-only", () => ({ bereichGesperrt: async () => stand.gesperrt }));
 vi.mock("@/server/venue-approval", () => ({ myPendingVenues: async () => [{ id: "v9", name: "Halle Neu", status: "rejected", reason: "Adresse fehlt" }] }));

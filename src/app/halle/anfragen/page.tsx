@@ -7,6 +7,8 @@ import { requireUser } from "@/server/session";
 import { requestVenueAction, resubmitVenueAction } from "@/server/venue-request-actions";
 import { rejectedVenueForm } from "@/server/venue-resubmit-data";
 import { HalleOnboarding } from "./HalleOnboarding";
+import { lookAn } from "@/server/look-schalter";
+import { HalleKopf } from "@/app/halle/HalleLook";
 
 export const metadata: Metadata = { title: "Halle anmelden", robots: { index: false } };
 
@@ -23,9 +25,11 @@ export default async function HallRequestPage({ searchParams }: PageProps<"/hall
   const rejected = again ? await rejectedVenueForm(user.id, again) : null; // nur die eigene abgelehnte Halle, sonst die normale Anfrage
   const commission = await defaultCommissionPercent();
 
+  const imLook = await lookAn(); // Neuer Look (Paket L6b, Schalter look_start_enabled, Standard AUS): nur der Kopf ändert sich, Inhalte und Formulare sind dieselben Elemente
+  const titel = rejected ? `Halle erneut anmelden: ${rejected.name}` : "Halle anmelden";
   return (
-    <section className="mx-auto mt-4 max-w-2xl space-y-4">
-      <h1 className="text-2xl font-bold">{rejected ? `Halle erneut anmelden: ${rejected.name}` : "Halle anmelden"}</h1>
+    <section className="mx-auto mt-4 max-w-2xl space-y-4" {...(imLook ? { "data-halle": "" } : {})}>
+      {imLook ? <HalleKopf titel={titel} /> : <h1 className="text-2xl font-bold">{titel}</h1>}
       <p className="text-sm text-muted">
         Du betreibst eine Halle und möchtest Spiele und Turniere über Socaz anbieten? In sechs kurzen Schritten sendest du uns die Angaben. Wir prüfen sie und schalten die Halle frei; bis dahin ist sie nicht sichtbar und nicht buchbar.
       </p>

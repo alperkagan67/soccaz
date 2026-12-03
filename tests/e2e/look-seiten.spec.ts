@@ -644,6 +644,42 @@ test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Ka
   kontrastAuswerten(gemessen, "Listen");
 });
 
+test("Halle Übersicht, Mitarbeiter und Anfragen im Look (L6b): Kopf, Inhalte unverändert, Kleintexte, Tippflächen; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const bossId = await seedUser("lkhalle2", "Spieler lkhalle2");
+  const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, false) returning id", [`E2E Look Halle ${run}`]);
+  await query("insert into venue_access (venue_id, user_id, status, assigned_at) values ($1, $2, 'active', now())", [v.id, bossId]);
+  const seitenListe: [string, string, string][] = [
+    ["/halle", "Meine Halle", "uebersicht"],
+    ["/halle/mitarbeiter", "Mitarbeiter", "mitarbeiter"],
+    ["/halle/anfragen", "Halle anmelden", "anfragen"],
+  ];
+  try {
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      await devLogin(page, `lkhalle2-${run}@test.local`, "Spieler lkhalle2");
+      await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+      for (const [pfad, titel, name] of seitenListe) {
+        await page.goto(pfad);
+        await expect(page.getByTestId("halle-kopf")).toBeVisible({ timeout: 60_000 });
+        await imLook(page, `Halle ${name} ${breite}`);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(titel);
+        const zuKlein = await page.locator("[data-halle]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, legend")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+        expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
+        const klein = await page.locator("[data-halle] a.underline, [data-halle] summary, [data-halle] button").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p:not(.flex)") && e.getBoundingClientRect().height < 43.5).map((e) => (e.textContent ?? "").trim().slice(0, 30)));
+        expect(klein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
+        await kontrastMessen(page, `halle-${name}`, breite, gemessen);
+        await axeMelden(page, test.info(), `look-seiten-halle-${name}-${breite}`);
+        await bild(page, `halle-${name}-l6b`, breite);
+      }
+    }
+    kontrastAuswerten(gemessen, "Halle Seiten");
+  } finally {
+    await query("delete from venue_access where venue_id = $1", [v.id]);
+    await query("delete from venues where id = $1", [v.id]);
+  }
+});
+
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {
   const spieler = welt?.players.spieler;
   const seite = welt?.pages.find((p) => p.id === "spieler-spiel-gespielt");

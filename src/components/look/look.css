@@ -729,3 +729,14 @@ body:has([data-look]:not([data-look-ende])):has([data-turnierseite]) header a.bt
 .look [data-lobbyseite] [data-testid="win-chance"] { font-size: 0.875rem; line-height: 1.5; color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
 .look [data-lobbyseite] p, .look [data-lobbyseite] li, .look [data-lobbyseite] label { line-height: 1.5; }
 .look [data-lobbyseite] [class*="text-["] { font-size: 0.875rem; }
+/* Paket L6b (Halle: Übersicht, Mitarbeiter, Anfragen) im Look: Karten ruhig, Kleintexte >= 14 px, Tippflächen 44 px, Textlinks gut tippbar, Formular-Knöpfe als Umriss; die Zusage (Dialog) bleibt die EINE gefüllte Aktion */
+.look [data-halle] .text-sm, .look [data-halle] .text-xs { font-size: 0.875rem; line-height: 1.5; }
+.look [data-halle] .text-muted { color: color-mix(in srgb, var(--ink) 86%, var(--panel)); }
+.look [data-halle] a.underline { display: inline-flex; min-height: 2.75rem; align-items: center; color: var(--accent-text); font-weight: 600; }
+.look [data-halle] p a.underline { min-height: 2.75rem; }
+.look [data-halle] .card { border-radius: 16px; }
+.look [data-halle] .label { color: var(--ink); font-size: 0.9375rem; font-weight: 700; }
+.look [data-halle] .field { min-height: 2.75rem; font-size: 1rem; }
+.look [data-halle] details > summary { min-height: 2.75rem; }
+.look [data-halle] .btn-primary:not([data-zusage]) { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+.look [data-halle] label:has(input[type="checkbox"]), .look [data-halle] label:has(input[type="radio"]) { display: flex; min-height: 2.75rem; align-items: center; gap: 0.75rem; }
