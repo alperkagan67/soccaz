@@ -15,6 +15,15 @@ export function ListenKopf({ titel, lead, extra }: { titel: string; lead?: strin
   );
 }
 
+/** Nur der Seitentitel (für Seiten, deren Kopf noch ein Formular enthält). */
+export function ListenTitel({ titel }: { titel: string }) {
+  return (
+    <h1 className="lk-seitentitel lk-anzeige" data-testid="listen-kopf">
+      {titel}
+    </h1>
+  );
+}
+
 /** Eine Listenzeile als Karte; mit `href` als Link (ganze Zeile tippbar), sonst als Block. */
 export function ListenZeile({ href, children }: { href?: string | null; children: ReactNode }) {
   const klasse = "lk-karte lk-zeile flex items-center justify-between gap-3";

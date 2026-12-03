@@ -158,6 +158,10 @@ for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
       }
       await bild(page, name, breite);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      if (name === "lobby-offen") {
+        const gefuellt = await page.locator("[data-lobbyseite] button.btn-primary, [data-lobbyseite] button.bg-accent").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)").length);
+        expect(gefuellt, "Offene Lobby: höchstens eine gefüllte Hauptaktion").toBeLessThanOrEqual(1);
+      }
       await kontrastMessen(page, `${name}`, breite, gemessen);
     }
     kontrastAuswerten(gemessen, `Gast ${breite} px`);
@@ -622,6 +626,10 @@ test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Ka
     ["/spieler", "Spieler", "spieler"],
     ["/teams", "Teams", "teams"],
     ["/spiele", "Livescore", "livescore"],
+    ["/rangliste", "Rangliste", "rangliste"],
+    ["/mitspieler", "Mitspieler gesucht", "mitspieler"],
+    ["/ligen", "Ligen", "ligen"],
+    ["/profitag", "Profi-Tag", "profitag"],
   ];
   for (const breite of [390, 1440]) {
     const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
@@ -632,11 +640,13 @@ test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Ka
       await expect(page.getByTestId("listen-kopf")).toBeVisible({ timeout: 60_000 });
       await imLook(page, `Liste ${name} ${breite}`);
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(titel);
-      if (name !== "livescore") await expect(page.getByRole("search")).toBeVisible(); // die bestehende Suche
-      const zeilen = page.locator("[data-liste] .lk-zeile");
-      expect(await zeilen.count(), `${name}: mindestens eine Zeile (Testdaten)`).toBeGreaterThan(0);
-      const niedrig = await zeilen.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 55.5).length);
-      expect(niedrig, `${name}: Zeilen mindestens 56 px (ganze Zeile tippbar)`).toBe(0);
+      if (["spieler", "teams", "mitspieler"].includes(name)) await expect(page.getByRole("search")).toBeVisible(); // die bestehende Suche
+      if (["spieler", "teams", "livescore"].includes(name)) {
+        const zeilen = page.locator("[data-liste] .lk-zeile");
+        expect(await zeilen.count(), `${name}: mindestens eine Zeile (Testdaten)`).toBeGreaterThan(0);
+        const niedrig = await zeilen.evaluateAll((els) => els.filter((e) => e.getBoundingClientRect().height < 55.5).length);
+        expect(niedrig, `${name}: Zeilen mindestens 56 px (ganze Zeile tippbar)`).toBe(0);
+      }
       const zuKlein = await page.locator("[data-liste]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
       expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
       await kontrastMessen(page, `liste-${name}`, breite, gemessen);
@@ -645,6 +655,115 @@ test("Listen im Look (L4c): Spieler, Teams und Livescore mit Kopf, Zeilen als Ka
     }
   }
   kontrastAuswerten(gemessen, "Listen");
+});
+
+test("Halle Übersicht, Mitarbeiter und Anfragen im Look (L6b): Kopf, Inhalte unverändert, Kleintexte, Tippflächen; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const bossId = await seedUser("lkhalle2", "Spieler lkhalle2");
+  const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active) values ($1, 'Essen', true, false) returning id", [`E2E Look Halle ${run}`]);
+  await query("insert into venue_access (venue_id, user_id, status, assigned_at) values ($1, $2, 'active', now())", [v.id, bossId]);
+  const seitenListe: [string, string, string][] = [
+    ["/halle", "Meine Halle", "uebersicht"],
+    ["/halle/mitarbeiter", "Mitarbeiter", "mitarbeiter"],
+    ["/halle/anfragen", "Halle anmelden", "anfragen"],
+  ];
+  try {
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      await devLogin(page, `lkhalle2-${run}@test.local`, "Spieler lkhalle2");
+      await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+      for (const [pfad, titel, name] of seitenListe) {
+        await page.goto(pfad);
+        await expect(page.getByTestId("halle-kopf")).toBeVisible({ timeout: 60_000 });
+        await imLook(page, `Halle ${name} ${breite}`);
+        await expect(page.getByRole("heading", { level: 1 })).toHaveText(titel);
+        const zuKlein = await page.locator("[data-halle]").evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, legend")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+        expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
+        const klein = await page.locator("[data-halle] a.underline, [data-halle] summary, [data-halle] button").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && !e.closest("p:not(.flex)") && !(e.tagName === "A" && e.closest("p, span")) && e.getBoundingClientRect().height < 43.5).map((e) => `${e.tagName.toLowerCase()} "${(e.textContent ?? "").trim().slice(0, 30)}" ${Math.round(e.getBoundingClientRect().height)}px in ${(e.parentElement?.tagName ?? "").toLowerCase()}.${(e.parentElement?.className ?? "").toString().slice(0, 40)}`));
+        // Textlinks mitten im Satz (in p oder span) sind nach WCAG 2.5.8 vom Mindestmaß ausgenommen (Satzlink); alle Knöpfe, Aufklapper und freistehenden Links bleiben bei 44 px. Die Fundstelle steht im Fehlertext (Tag, Text, Höhe, Elternelement).
+        expect(klein, `${name}: Tippflächen mindestens 44 px`).toEqual([]);
+        await kontrastMessen(page, `halle-${name}`, breite, gemessen);
+        await axeMelden(page, test.info(), `look-seiten-halle-${name}-${breite}`);
+        await bild(page, `halle-${name}-l6b`, breite);
+      }
+    }
+    kontrastAuswerten(gemessen, "Halle Seiten");
+  } finally {
+    await query("delete from venue_access where venue_id = $1", [v.id]);
+    await query("delete from venues where id = $1", [v.id]);
+  }
+});
+
+test("Spiel-Detail und Spielerprofil im Look (L7b): Gestaltung per Attribut, Inhalt unverändert; Captain und Gast, 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const captainId = await userIdByEmail(captainA);
+  const klein = (sel: string) => `${sel}`;
+  for (const breite of [390, 1440]) {
+    const hoehe = breite === 390 ? 844 : 900;
+    const gast = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    await gast.goto(`/spiele/${matchId}`);
+    await expect(gast.locator("[data-spielseite]")).toBeVisible({ timeout: 60_000 });
+    await imLook(gast, `Spiel Gast ${breite}`);
+    await expect(gast.getByRole("heading", { level: 1 })).toHaveText(/gegen/);
+    await kontrastMessen(gast, "spiel-gast", breite, gemessen);
+    await bild(gast, "spiel-gast-l7b", breite);
+    const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    for (const [pfad, sel, name] of [
+      [`/spiele/${matchId}`, "[data-spielseite]", "spiel"],
+      [`/spieler/${captainId}`, "[data-spielerseite]", "spieler"],
+    ] as [string, string, string][]) {
+      await page.goto(pfad);
+      await expect(page.locator(sel)).toBeVisible({ timeout: 60_000 });
+      await imLook(page, `${name} ${breite}`);
+      const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(zuKlein, `${klein(name)}: Kleintexte mindestens 14 px`).toEqual([]);
+      if (name === "spiel") {
+        const gefuellt = await page.locator("[data-spielseite] button.bg-accent").evaluateAll((els) => els.filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)").length);
+        expect(gefuellt, "Spiel-Detail: höchstens eine gefüllte Hauptaktion").toBeLessThanOrEqual(1);
+      }
+      await kontrastMessen(page, `${name}-captain`, breite, gemessen);
+      await axeMelden(page, test.info(), `look-seiten-${name}-detail-${breite}`);
+      await bild(page, `${name}-captain-l7b`, breite);
+    }
+  }
+  kontrastAuswerten(gemessen, "Spiel-Detail und Spielerprofil");
+});
+
+test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gestaltung per Attribut; 390 und 1440 px", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  // offene Warteschlange des Teams A (Seed), am Ende gelöscht
+  const teamA = await teamIdByName(nameA);
+  const captainId = await userIdByEmail(captainA);
+  const von = new Date(Date.now() + 3 * 86_400_000);
+  von.setUTCHours(17, 0, 0, 0);
+  const bis = new Date(von.getTime() + 3 * 3_600_000);
+  const [queue] = await query<{ id: string }>("insert into matchmaking_queue (team_id, created_by, city, duration_min, windows, note, expires_at) values ($1, $2, 'Essen', 60, $3::jsonb, 'Look L8', now() + interval '2 days') returning id", [teamA, captainId, JSON.stringify([{ from: von.toISOString(), to: bis.toISOString() }])]);
+  try {
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    await devLogin(page, captainA, "Spieler lkseia");
+    await page.waitForURL((url) => !url.pathname.startsWith("/anmelden"), { timeout: 60_000 });
+    for (const [pfad, sel, name] of [
+      ["/app/benachrichtigungen", "[data-liste]", "mitteilungen"],
+      [`/lobby/offen/${queue.id}`, "[data-lobbyseite]", "lobby-offen"],
+      [`/lobby/${matchId}/uebersicht`, "[data-lobbyseite]", "lobby-uebersicht"],
+    ] as [string, string, string][]) {
+      await page.goto(pfad);
+      await expect(page.locator(sel)).toBeVisible({ timeout: 60_000 });
+      await imLook(page, `${name} ${breite}`);
+      const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
+      await kontrastMessen(page, `${name}`, breite, gemessen);
+      await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      await bild(page, `${name}-l8`, breite);
+    }
+  }
+  kontrastAuswerten(gemessen, "Mitteilungen und Lobby-Übersicht");
+  } finally {
+    await query("delete from matchmaking_queue where id = $1", [queue.id]);
+  }
 });
 
 test("Reiche Daten als angemeldeter Spieler (390 px): Teamseite mit Kader, Kommentaren und Aktionen im Look", async ({ browser }) => {

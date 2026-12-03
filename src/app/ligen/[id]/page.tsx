@@ -7,6 +7,8 @@ import { getLeague } from "@/server/leagues";
 import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
 import { turnierOnlyOn } from "@/lib/turnier-only";
+import { lookAn } from "@/server/look-schalter";
+import { ListenTitel } from "@/components/look/ListenLook";
 
 export async function generateMetadata({ params }: PageProps<"/ligen/[id]">): Promise<Metadata> {
   if (turnierOnlyOn()) return { title: "Kommt bald", robots: { index: false, follow: false } }; // TURNIER_ONLY: keine Daten des gesperrten Bereichs im Titel, keine Abfrage
@@ -25,11 +27,11 @@ export default async function LeaguePage({ params }: PageProps<"/ligen/[id]">) {
   const inLeague = new Set(table.map((r) => r.team_id));
   const joinable = league.status === "active" && league.openJoin ? mine.filter((t) => !inLeague.has(t.id) && (!league.city || t.city === league.city)) : [];
   const leavable = league.status === "active" ? mine.filter((t) => inLeague.has(t.id)) : [];
-
+  const imLook = await lookAn(); // Neuer Look (Paket L10, Schalter look_start_enabled, Standard AUS): nur Titel und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">{league.name}</h1>
+        {imLook ? <ListenTitel titel={league.name} /> : <h1 className="text-3xl font-bold">{league.name}</h1>}
         <p className="text-muted">
           {league.city ?? "Ganz NRW"} · {league.startsOn} bis {league.endsOn} · {league.status === "finished" ? "beendet" : "läuft"}
         </p>

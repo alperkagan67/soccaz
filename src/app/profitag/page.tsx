@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDateTime } from "@/lib/time";
 import { listProEvents } from "@/server/pro-events";
+import { lookAn } from "@/server/look-schalter";
+import { ListenTitel } from "@/components/look/ListenLook";
 
 export const metadata: Metadata = { title: "Profi-Tag" };
 
@@ -9,10 +11,11 @@ const STATUS = { open: "Bewerbung offen", drawn: "Ausgelost", cancelled: "Abgesa
 
 export default async function ProDayPage() {
   const events = await listProEvents();
+  const imLook = await lookAn(); // Neuer Look (Paket L10, Schalter look_start_enabled, Standard AUS): nur Titel und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">Profi-Tag</h1>
+        {imLook ? <ListenTitel titel="Profi-Tag" /> : <h1 className="text-3xl font-bold">Profi-Tag</h1>}
         <p className="text-muted">Ein verifiziertes Profi-Team spielt gegen Amateur-Teams. Bewirb dich mit deinem Team, wir losen die Gegner aus.</p>
       </header>
       {events.length === 0 ? (
@@ -21,7 +24,7 @@ export default async function ProDayPage() {
         <ul className="space-y-2">
           {events.map((e) => (
             <li key={e.id}>
-              <Link href={`/profitag/${e.id}`} className="card flex items-center justify-between gap-3 hover:border-accent/50">
+              <Link href={`/profitag/${e.id}`} className={imLook ? "lk-karte lk-zeile lk-karte-link flex items-center justify-between gap-3" : "card flex items-center justify-between gap-3 hover:border-accent/50"}>
                 <span>
                   <span className="font-semibold">{e.title}</span>
                   <span className="block text-sm text-muted">
