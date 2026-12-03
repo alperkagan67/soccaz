@@ -35,12 +35,15 @@ describe("FinalConfirm", () => {
   it("Seite und Aktion nutzen dieselben Sperren; „komplett“ kommt vom Server, nicht aus nachgebauter Logik", () => {
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
     const server = readFileSync("src/server/lobby.ts", "utf8");
-    for (const f of ["spielSperre", "teamSperre", "teamComplete"]) expect(seite, f).toContain(`await ${f}(lesend, `);
+    expect(seite).toContain("await bestaetigungsStand(match.id, myFinalTeamId)");
+    expect(server).toContain("return { komplett: await teamComplete(lesend, matchId, teamId), sperre: (await spielSperre(lesend, match)) ?? (await teamSperre(lesend, match, teamId)) };");
     expect(server).toContain("const amSpiel = await spielSperre(tx, match);");
     expect(server).toContain("const amTeam = await teamSperre(tx, match, admin.teamId);");
     expect(seite).toContain("complete: t.id === myFinalTeamId && teamKomplett");
     expect(seite).not.toContain("ready === list.length && (cardOn");
     expect(seite.match(/sperre=\{sperrText\}/g)).toHaveLength(2);
     expect(seite.match(/lobbyPause\(/g)).toHaveLength(1);
+    expect(seite, "im Kartenmodell wird die fehlende Karte genannt wie in der Aktion").toContain('cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""');
+    expect(seite).not.toContain('" und bezahlt" : ""}.`');
   });
 });

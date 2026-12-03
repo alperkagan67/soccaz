@@ -2,15 +2,13 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants } from "@/db/schema";
-import { finalConfirm, setReady, spielSperre, teamSperre } from "@/server/lobby";
+import { bestaetigungsStand, finalConfirm, setReady } from "@/server/lobby";
 import { setSetting } from "@/server/settings";
-import type { Tx } from "@/server/tx";
 import { BEZAHLUNG_NICHT_MOEGLICH } from "@/server/wallet";
 import { addPlayer, cleanup, makeMatch, reloadMatch } from "./helpers";
 
 // Backlog 357/364: Seite und Aktion nutzen dieselben Sperren (spielSperre, teamSperre). Wichtigster Fall: ein kostenloses Spiel (Preis 0)
 // lässt sich auch mit eingeschalteten Zahlungen bestätigen (die Seite darf es nicht sperren).
-const lesend = db as unknown as Tx;
 beforeEach(async () => {
   await setSetting(null, "payments_enabled", true);
   await setSetting(null, "card_payments_enabled", true);
@@ -27,10 +25,7 @@ async function spiel(priceCents: number) {
   while (alle.length < 10) alle.push(await addPlayer(m.match.id, alle.length % 2 === 0 ? m.home.id : m.away.id));
   return { ...m, alle };
 }
-const sperre = async (matchId: string, teamId: string) => {
-  const m = await reloadMatch(matchId);
-  return (await spielSperre(lesend, m)) ?? (await teamSperre(lesend, m, teamId));
-};
+const sperre = async (matchId: string, teamId: string) => (await bestaetigungsStand(matchId, teamId)).sperre; // genau der Weg der Seite
 
 describe("Sperren der letzten Bestätigung", () => {
   for (const karte of [true, false]) {

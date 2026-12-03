@@ -36,8 +36,7 @@ import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
-import { canViewLobby, getLobby, spielSperre, teamComplete, teamSperre } from "@/server/lobby";
-import type { Tx } from "@/server/tx";
+import { bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
 import { ChallengePanel } from "./ChallengePanel";
@@ -194,10 +193,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const hallOperator = mayBeHall && user ? await isVenueManager(user.id) : false;
   const sicht = lobbySicht({ userId: user?.id ?? null, hallOperator, participant: Boolean(v.participant), teamAdmin: v.adminOf.length > 0, platformAdmin: v.platformAdmin });
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
-  const lesend = db as unknown as Tx;
-  const teamKomplett = myFinalTeamId ? await teamComplete(lesend, match.id, myFinalTeamId) : false;
-  const sperre = myFinalTeamId ? ((await spielSperre(lesend, match)) ?? (await teamSperre(lesend, match, myFinalTeamId))) : null;
-  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${payments.enabled && !cardOn && payments.priceCents !== 0 ? " und bezahlt" : ""}.` : sperre.text;
+  const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
+  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : sperre.text;
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
     { id: match.awayId, name: match.awayName, final: match.awayFinalAt },

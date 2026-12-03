@@ -352,6 +352,14 @@ export async function teamSperre(tx: Tx, match: MatchRow, teamId: string): Promi
   return null;
 }
 
+/** Für die Anzeige: dieselben Prüfungen wie `finalConfirm`, auf der vollständigen Spielzeile (nur lesend). */
+export async function bestaetigungsStand(matchId: string, teamId: string): Promise<{ komplett: boolean; sperre: BestaetigungsSperre | null }> {
+  const lesend = db as unknown as Tx;
+  const [match] = await lesend.select().from(matches).where(eq(matches.id, matchId));
+  if (!match) return { komplett: false, sperre: null };
+  return { komplett: await teamComplete(lesend, matchId, teamId), sperre: (await spielSperre(lesend, match)) ?? (await teamSperre(lesend, match, teamId)) };
+}
+
 /** Der Captain bestätigt zum Schluss: Alle in meinem Team sind bereit und haben bezahlt. Bestätigen beide Captains, steht das Spiel endgültig. */
 export async function finalConfirm(userId: string, matchId: string) {
   let bothConfirmed = false;
