@@ -402,6 +402,8 @@ test("Angemeldeter Captain (390 und 1440 px): die /app-Unterseiten (Benachrichti
   } finally {
     await setPlatformSetting("look_start_enabled", true);
   }
+});
+
 test("Lobby im Look (L3): Kopf mit Titel, Status und Stand, genau eine Hauptaktion, Panels darunter unverändert; Gast und Captain, 390 und 1440 px", async ({ browser }) => {
   const gemessen: Evaluated[] = [];
   for (const breite of [390, 1440]) {
