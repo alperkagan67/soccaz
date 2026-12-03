@@ -35,3 +35,34 @@
   [data-admin-look] > .lk-admin-nav .lk-admin-link[aria-current="page"] { box-shadow: inset 3px 0 0 var(--accent); }
   .lk-admin-zahlen { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
+
+/* Abnahme-Fixes (Design-Prüfer): lesbare Kleintexte, Tippflächen ab 44 px, kompakte Zeilen, Überschriften wie in der Übersicht. Nur Darstellung unter dem Admin-Marker; die Seiten selbst bleiben unverändert. */
+/* 1. Kleintexte mindestens 14 px und ein höherer Kontrast für gedämpften Text (Mischung aus Tinte und Fläche, keine feste Farbe) */
+[data-admin-look] .text-xs { font-size: 0.875rem; line-height: 1.35; }
+[data-admin-look] .text-muted { color: color-mix(in srgb, var(--ink) 82%, var(--panel)); }
+[data-admin-look] .lk-admin-link { color: color-mix(in srgb, var(--ink) 82%, var(--panel)); }
+[data-admin-look] .lk-admin-link:hover, [data-admin-look] .lk-admin-link[aria-current="page"] { color: var(--ink); }
+
+/* 2. Tippflächen ab 44 px (Knöpfe, Auswahlfelder, Eingaben, Zusammenfassung, Beschriftung der Kästchen) */
+[data-admin-look] .btn, [data-admin-look] button, [data-admin-look] select.field, [data-admin-look] input.field, [data-admin-look] summary { min-height: 2.75rem !important; }
+[data-admin-look] summary { display: flex; align-items: center; }
+[data-admin-look] label.flex { min-height: 2.75rem; align-items: center; }
+[data-admin-look] .btn { display: inline-flex; align-items: center; justify-content: center; }
+
+/* Nutzer: Name, Aktionen und „Veranstalter freischalten“ in einer Reihe, die bei Platzmangel umbricht (kein Extrazeilen-Knopf je Person) */
+[data-admin-look] li.card[data-testid^="user-"] { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
+[data-admin-look] li.card[data-testid^="user-"] > :first-child { flex: 1 1 100%; }
+[data-admin-look] li.card[data-testid^="user-"].space-y-2 > * { margin-top: 0; }
+
+/* Protokoll: kompaktere Einträge */
+[data-admin-look] li.card.text-sm { padding: 0.625rem 0.875rem; }
+[data-admin-look] li.card.text-sm > p { margin: 0; }
+
+/* 3. Überschriften der Seiten wie in der Übersicht (Anzeigeschrift, Strich darunter) */
+[data-admin-look] h1.text-2xl { font-family: var(--font-anzeige), var(--font-heading); font-size: clamp(1.875rem, 4vw, 2.5rem); line-height: 1.05; font-weight: 800; }
+[data-admin-look] h1.text-2xl::after { content: ""; display: block; width: 3rem; height: 4px; margin-top: 0.5rem; border-radius: 2px; background: var(--accent); }
+
+/* Fußzeile: ab 1024 px so breit wie der Inhalt des Admin-Bereichs (die Fußzeile steht hinter dem Block) */
+@media (min-width: 1024px) {
+  [data-admin-look] ~ .lk-fuss { width: min(72rem, calc(100vw - 4rem)); margin-left: calc((100% - min(72rem, calc(100vw - 4rem))) / 2); }
+}

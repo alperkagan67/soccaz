@@ -154,6 +154,44 @@ test("Sperren mit Grund bleibt im Look bedienbar (Rückfrage, Pflichtfeld)", asy
   await expect(zeile.getByRole("button", { name: "Sperren" })).toBeVisible(); // nichts geändert
 });
 
+test("Lesbarkeit: keine Kleintexte unter 14 px, Tippflächen ab 44 px (Nutzer, Moderation, Protokoll, Übersicht; Desktop und Handy)", async ({ browser }) => {
+  await setPlatformSetting("look_start_enabled", true);
+  const owner = await konto(browser, "ladles", "owner");
+  for (const breite of [1440, 390]) {
+    await owner.setViewportSize({ width: breite, height: 900 });
+    for (const pfad of ["/admin", "/admin/nutzer", "/admin/moderation", "/admin/protokoll"]) {
+      await owner.goto(pfad);
+      await expect(owner.getByRole("navigation", { name: "Admin-Bereich" })).toBeVisible({ timeout: 60_000 });
+      const befund = await owner.evaluate(() => {
+        const wurzel = document.querySelector("[data-admin-look]");
+        if (!wurzel) return { klein: ["kein Admin-Marker"], flach: [] as string[] };
+        const sichtbar = (el: Element) => {
+          const r = el.getBoundingClientRect();
+          const s = getComputedStyle(el);
+          return r.width > 0 && r.height > 0 && s.visibility !== "hidden" && s.display !== "none";
+        };
+        const klein: string[] = [];
+        const walker = document.createTreeWalker(wurzel, NodeFilter.SHOW_TEXT);
+        for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+          const el = n.parentElement;
+          if (!el || !(n.textContent ?? "").trim() || !sichtbar(el) || el.closest(".sr-only, option, script, style, pre")) continue;
+          const px = parseFloat(getComputedStyle(el).fontSize);
+          if (px < 14) klein.push(`${px}px: ${(n.textContent ?? "").trim().slice(0, 40)}`);
+        }
+        const flach: string[] = [];
+        for (const el of wurzel.querySelectorAll("a[href], button, select, summary, input:not([type=hidden]):not([type=checkbox]):not([type=radio])")) {
+          if (!sichtbar(el) || el.closest(".sr-only")) continue;
+          const h = el.getBoundingClientRect().height;
+          if (h < 43.5) flach.push(`${Math.round(h)}px: ${(el.textContent ?? el.getAttribute("name") ?? "").trim().slice(0, 40)}`);
+        }
+        return { klein, flach };
+      });
+      expect(befund.klein, `${pfad} bei ${breite}: Text kleiner als 14 px`).toEqual([]);
+      expect(befund.flach, `${pfad} bei ${breite}: Tippfläche niedriger als 44 px`).toEqual([]);
+    }
+  }
+});
+
 // Bilder für die Abnahme (nur mit BILDER_ZIEL=<Ordner>; sonst übersprungen): Desktop Übersicht, Nutzer, Moderation, Protokoll; Handy Übersicht.
 test("Bilder für die Abnahme (nur mit BILDER_ZIEL)", async ({ browser }) => {
   const ziel = process.env.BILDER_ZIEL;
