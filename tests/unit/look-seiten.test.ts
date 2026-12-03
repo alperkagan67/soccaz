@@ -56,7 +56,7 @@ describe("Segment-Layouts", () => {
       expect(l, b).toContain("<LookHuelle>{children}</LookHuelle>");
       expect(l, b).toContain('from "@/components/look/LookHuelle"');
     }
-    for (const seite of ["src/app/teams/page.tsx", "src/app/spiele/page.tsx", "src/app/spiele/[id]/page.tsx", "src/app/spieler/page.tsx", "src/app/spieler/[id]/page.tsx"]) {
+    for (const seite of ["src/app/spiele/[id]/page.tsx", "src/app/spieler/[id]/page.tsx"] /* die Listen /teams, /spiele, /spieler tragen seit Paket L4c die Weiche (Pin in look-listen.test.ts) */) {
       expect(lesen(seite), seite).not.toMatch(/components\/look|data-look|look-schalter/);
     }
   });
@@ -64,8 +64,8 @@ describe("Segment-Layouts", () => {
     const h = lesen("src/components/look/LookHuelle.tsx");
     expect(h).not.toMatch(/className|style=|@\/server\/(?!look-schalter)/);
   });
-  it("ausgeschlossene Bereiche sind nicht angefasst: Halle, Hallen, Druckseite, Wurzel-Layout (Admin: eigener Look-Block, Paket L9, tests/unit/look-admin.test.ts)", () => {
-    for (const f of ["src/app/halle/layout.tsx", "src/app/hallen/layout.tsx", "src/app/layout.tsx"]) expect(lesen(f), f).not.toContain("LookHuelle");
+  it("ausgeschlossene Bereiche sind nicht angefasst: Hallen, Druckseite, Wurzel-Layout (Halle: seit Paket L6 mit Hülle, Pin in look-halle-kalender.test.ts; Admin: eigener Look-Block, Paket L9, tests/unit/look-admin.test.ts)", () => {
+    for (const f of ["src/app/hallen/layout.tsx", "src/app/layout.tsx"]) expect(lesen(f), f).not.toContain("LookHuelle");
     expect(lesen("src/app/turniere/[id]/druck/page.tsx")).not.toContain("LookHuelle");
   });
 });

@@ -27,6 +27,7 @@ import { getCurrentUser } from "@/server/session";
 import { getTournament } from "@/server/tournaments";
 import { BoardInfo } from "./BoardInfo";
 import { BracketView } from "./BracketView";
+import { BracketLook } from "./BracketLook";
 import { PersonName } from "@/components/PersonName";
 import { autorLabel, personRef, veranstalterLabel } from "@/lib/lobby-namen";
 import { getViewerSicht } from "@/server/viewer-sicht";
@@ -120,6 +121,59 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     spielQuery: tokenQuery,
     info: <BoardInfo blocks={data.schedule?.blocks ?? null} slotMinutes={data.schedule?.slotMinutes ?? 0} gapMinutes={data.schedule?.gapMinutes ?? 0} winner={data.winner} spielQuery={tokenQuery} />,
   };
+  const dashboard = (
+    <>
+      {(data.bracketVisible || t.status === "finished") && (
+        <section className="space-y-3" data-testid="dashboard" id={imLook ? "dashboard" : undefined}>
+          <h2 className="text-lg font-semibold">Turnier-Dashboard</h2>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            {[
+              { label: "Teams", value: teams.length },
+              { label: "Spieler", value: pricing.players },
+              { label: "Spiele gespielt", value: `${played} von ${totalGames}` },
+              { label: "Status", value: STATUS[t.status] },
+            ].map((c) => (
+              <div key={c.label} className="card text-center">
+                <p className="text-xs text-muted">{c.label}</p>
+                <p className="font-heading text-lg font-bold">{c.value}</p>
+              </div>
+            ))}
+          </div>
+          {imLook ? <BracketLook {...bracketProps} /> : <BracketView {...bracketProps} />}
+          {data.schedule && (
+            <div className="card space-y-2 text-sm" data-testid="schedule">
+              <h3 className="font-semibold">Spielplan</h3>
+              <p className="text-xs text-muted">
+                Zwei Plätze, Beginn {formatDateTime(new Date(data.schedule.blocks[0].startIso))}, Ende des Plans {new Date(data.schedule.endIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr.
+                {" "}Jedes Spiel dauert {data.schedule.slotMinutes} Minuten, danach {data.schedule.gapMinutes} Minuten Puffer zum Einwechseln. {tieBreakHinweis(data.schedule.gapMinutes)} Im Finale bleibt ein Platz frei: Dort spielen die Verlierer der Halbfinals nur zum Spaß.
+              </p>
+              {manage && data.schedule.overMinutes > 0 && (
+                <p className="text-sm font-semibold" data-testid="schedule-over">Hinweis: Der Plan dauert {data.schedule.totalMinutes} Minuten, die gebuchte Hallenzeit ist {data.schedule.overMinutes} Minuten kürzer. Bitte mehr Hallenzeit buchen oder Spielzeit und Puffer verkürzen.</p>
+              )}
+              <ol className="space-y-1.5">
+                {data.schedule.blocks.map((b, i) => (
+                  <li key={i} className="rounded-lg border border-line p-2">
+                    <p className="text-xs font-semibold">
+                      {new Date(b.startIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} bis {new Date(b.endIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr · {b.label}{(data.schedule?.gapMinutes ?? 0) > 0 ? ` · Puffer ${data.schedule?.gapMinutes} Min` : ""}
+                    </p>
+                    <ul className="text-xs text-muted">
+                      {b.games.map((g) => (
+                        <li key={g.court}>
+                          Platz {g.court}: {g.fun ? "Spaßspiel, " : ""}
+                          {g.nameA && g.nameB ? `${g.nameA} – ${g.nameB}` : g.fun ? "Verlierer der Halbfinals" : "noch offen"}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
+        </section>
+      )}
+
+    </>
+  );
   const locale = await getLocale();
   const regFormular = zeigtAnmeldung && v ? <RegisterForm tournamentId={t.id} teams={v.registerableTeams} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} /> : null;
   const teamHinweis = zeigtTeamHinweis ? <NoTeamHint locale={locale} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} /> : null;
@@ -273,54 +327,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       </Spalte>
       <Spalte aktiv={imLook}>
 
-      {(data.bracketVisible || t.status === "finished") && (
-        <section className="space-y-3" data-testid="dashboard" id={imLook ? "dashboard" : undefined}>
-          <h2 className="text-lg font-semibold">Turnier-Dashboard</h2>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {[
-              { label: "Teams", value: teams.length },
-              { label: "Spieler", value: pricing.players },
-              { label: "Spiele gespielt", value: `${played} von ${totalGames}` },
-              { label: "Status", value: STATUS[t.status] },
-            ].map((c) => (
-              <div key={c.label} className="card text-center">
-                <p className="text-xs text-muted">{c.label}</p>
-                <p className="font-heading text-lg font-bold">{c.value}</p>
-              </div>
-            ))}
-          </div>
-          <BracketView {...bracketProps} />
-          {data.schedule && (
-            <div className="card space-y-2 text-sm" data-testid="schedule">
-              <h3 className="font-semibold">Spielplan</h3>
-              <p className="text-xs text-muted">
-                Zwei Plätze, Beginn {formatDateTime(new Date(data.schedule.blocks[0].startIso))}, Ende des Plans {new Date(data.schedule.endIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr.
-                {" "}Jedes Spiel dauert {data.schedule.slotMinutes} Minuten, danach {data.schedule.gapMinutes} Minuten Puffer zum Einwechseln. {tieBreakHinweis(data.schedule.gapMinutes)} Im Finale bleibt ein Platz frei: Dort spielen die Verlierer der Halbfinals nur zum Spaß.
-              </p>
-              {manage && data.schedule.overMinutes > 0 && (
-                <p className="text-sm font-semibold" data-testid="schedule-over">Hinweis: Der Plan dauert {data.schedule.totalMinutes} Minuten, die gebuchte Hallenzeit ist {data.schedule.overMinutes} Minuten kürzer. Bitte mehr Hallenzeit buchen oder Spielzeit und Puffer verkürzen.</p>
-              )}
-              <ol className="space-y-1.5">
-                {data.schedule.blocks.map((b, i) => (
-                  <li key={i} className="rounded-lg border border-line p-2">
-                    <p className="text-xs font-semibold">
-                      {new Date(b.startIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} bis {new Date(b.endIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr · {b.label}{(data.schedule?.gapMinutes ?? 0) > 0 ? ` · Puffer ${data.schedule?.gapMinutes} Min` : ""}
-                    </p>
-                    <ul className="text-xs text-muted">
-                      {b.games.map((g) => (
-                        <li key={g.court}>
-                          Platz {g.court}: {g.fun ? "Spaßspiel, " : ""}
-                          {g.nameA && g.nameB ? `${g.nameA} – ${g.nameB}` : g.fun ? "Verlierer der Halbfinals" : "noch offen"}
-                        </li>
-                      ))}
-                    </ul>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-        </section>
-      )}
+      {!imLook && dashboard}
 
       <section className="space-y-3" data-testid="tournament-lobby" id={imLook ? "teams" : undefined}>
         <h2 className="text-lg font-semibold">Turnier-Lobby ({teams.length} von {t.maxTeams} Teams)</h2>
@@ -429,6 +436,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       )}
       {imLook && ablauf}
       </Spalte>
+      {imLook && <div className="lk-teamvoll">{dashboard}</div>}
     </div>
     </LookHuelle>
   );
