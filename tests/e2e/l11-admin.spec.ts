@@ -46,7 +46,7 @@ test("G1 absagen und erstatten in höchstens 6 Aktionen; Admin 2 sieht weder Fin
   await expect(adm.getByTestId("cancel-with-refund")).toBeVisible({ timeout: 60_000 });
   await pruefeSeite(adm, "Admin Finanzen je Spiel", { gefuellt: true });
   // Bekannter Fund, festgehalten: schlägt die Zeile fehl, ist er behoben und die Ausnahme oben muss weg.
-  expect.soft((await messeSeite(adm)).gefuellt.length, "Backlog 484: mehrere gefüllte Aktionen").toBeGreaterThan(1);
+  expect.soft((await messeSeite(adm)).gefuellt.length, "Backlog 483: mehrere gefüllte Aktionen").toBeGreaterThan(1);
   await g1.tu("Spiel absagen und erstatten", () => clickReady(adm.getByTestId("cancel-with-refund").getByRole("button", { name: "Spiel absagen und erstatten" })));
   const dlg = adm.getByRole("dialog", { name: "Spiel absagen und erstatten?" });
   await g1.tu("Grund eintragen", () => dlg.getByLabel("Grund der Absage").fill("Halle gesperrt"));
