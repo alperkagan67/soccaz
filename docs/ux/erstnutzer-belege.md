@@ -1,6 +1,6 @@
 # Erstnutzer-Belegtabellen: gemessene Klickpfade (Übersicht)
 
-Status: **Übersicht aus den Meldungen des Task Managers, nur Doku.** Stand 2026-12-02, fortgeschrieben am 2026-12-04 (Abschnitt 3a). Die Belegtabellen der Erstnutzer-Tests liegen nicht als Dateien vor; die Zahlen stammen aus den Berichten der frischen Prüfer, die der Task Manager übermittelt hat (kein Dateiexport). Die Bilder liegen **außerhalb des Repos** im Ordner `Soccaz/abnahme/<Lauf>/` (öffentliches Repo: keine Bilder, keine lokalen Pfade; hier nur Ordnernamen).
+Status: **Übersicht aus den Meldungen des Task Managers, nur Doku.** Stand 2026-12-02, fortgeschrieben am 2026-12-03 (Abschnitt 3a). Die Belegtabellen der Erstnutzer-Tests liegen nicht als Dateien vor; die Zahlen stammen aus den Berichten der frischen Prüfer, die der Task Manager übermittelt hat (kein Dateiexport). Die Bilder liegen **außerhalb des Repos** im Ordner `Soccaz/abnahme/<Lauf>/` (öffentliches Repo: keine Bilder, keine lokalen Pfade; hier nur Ordnernamen).
 
 Zählweise (`docs/ux/erstnutzer-protokoll.md`): **echte Klicks**; Tippen wird getrennt geführt (E-Mail, Stadt, Datum in drei Feldern); Abhaken per Leertaste zählt 0. Ziel „bestanden“ = Ziel erreicht in höchstens X Aktionen, ohne Hilfe und ohne Sackgasse.
 

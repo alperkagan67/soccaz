@@ -5,7 +5,7 @@
 //   halleneu-zweit@test.local   : zweites Konto ohne Halle (für einen zweiten Lauf, ohne neu zu seeden)
 // Das Formular füllt der Tester selbst aus; der Seed legt bewusst keine Anfrage an (Zustand VOR dem Absenden). Keine Schalter, keine Einstellungen.
 // Der Server braucht TURNIER_ONLY=0 (im Turnier-Betrieb ist das Hallen-Onboarding gesperrt). Start: / (Fußzeile) oder /halle/anfragen.
-// Jeder Lauf entfernt zuerst die eigenen Seed-Konten (halleneu-*@test.local) mit ihren Daten und legt sie neu an.
+// Jeder Lauf entfernt zuerst die eigenen Seed-Konten (halleneu-*@test.local) und die Daten, die an den Konten hängen, und legt die Konten neu an. Eine vom Tester angelegte Halle samt Anfrage bleibt liegen (sie hängt nicht am Konto und wird nicht gelöscht); bei einem zweiten Lauf stehen die alten Einträge noch in der Hallenliste.
 import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import pg from "pg";
