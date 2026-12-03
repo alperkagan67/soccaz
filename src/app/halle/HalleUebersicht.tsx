@@ -34,10 +34,12 @@ export function monatsName(monat: string): string {
 const zeitraum = (monat: string | null, standard: string[]) => (monat ? monatsName(monat) : standard.map(monatsName).reverse().join(" und "));
 const anzahl = (n: number, label: VenueBooking["countLabel"]) => `${n} ${label === "Teams" && n === 1 ? "Team" : label}`;
 
-export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: ReportView<VenueBooking>; auszahlungen: Awaited<ReturnType<typeof listVenuePayouts>> }) {
+export function HalleUebersicht({ buchungen, auszahlungen, aus = false }: { buchungen: ReportView<VenueBooking>; auszahlungen: Awaited<ReturnType<typeof listVenuePayouts>>; /** Zahlungen AUS */ aus?: boolean }) {
   if (buchungen.venues.length === 0) return null;
   const mehrere = buchungen.venues.length > 1;
   const wann = zeitraum(buchungen.monat, buchungen.standard);
+  // Zahlungen AUS (Backlog 434): ohne vorgemerktes Geld kein Abschnitt; vorhandene Posten (Altbestand) werden nie versteckt
+  const mitDurchlaufgeld = !aus || auszahlungen.rows.length > 0;
   return (
     <div className="space-y-6" data-testid="halle-uebersicht">
       <form method="get" className="flex flex-wrap items-end gap-2">
@@ -82,6 +84,7 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
         )}
       </section>
 
+      {mitDurchlaufgeld && (
       <section className="space-y-3" aria-labelledby="halle-durchlaufgeld">
         <h2 id="halle-durchlaufgeld" className="text-lg font-semibold">Durchlaufgeld (vorgemerkt)</h2>
         <p className="text-sm text-pretty text-muted">Für deine Halle eingezogene Anteile abzüglich Provision, Bonus und Erstattungen: {wann}. Vorgemerkt heißt: noch nicht ausgezahlt.</p>
@@ -115,6 +118,7 @@ export function HalleUebersicht({ buchungen, auszahlungen }: { buchungen: Report
           </>
         )}
       </section>
+      )}
     </div>
   );
 }
