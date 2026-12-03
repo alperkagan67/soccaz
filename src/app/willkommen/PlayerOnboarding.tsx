@@ -11,7 +11,7 @@ import { Assistent, type AssistentSchritt, type SchrittProps } from "@/component
 import { DateParts } from "@/components/ui/DateParts";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { teileAusIso, unterSechzehn } from "@/lib/date-parts";
-import { EINLADUNGSLINK_FEHLER, PLAYER_ONBOARDING_ID, PLAYER_ONBOARDING_STEPS, ROLLEN, ROLLE_FEHLER, validatePlayerStep, type PlayerStepId } from "@/lib/player-onboarding";
+import { EINLADUNGSLINK_FEHLER, PLAYER_ONBOARDING_ID, PLAYER_ONBOARDING_STEPS, ROLLEN, ROLLE_FEHLER, validatePlayerStep, type PlayerStepId, zielTurnierAnlegen } from "@/lib/player-onboarding";
 import { CITIES, POSITIONS } from "@/lib/validation";
 import { GastProfilGruppe } from "./GastProfilGruppe";
 import { PositionGruppe, positionBeschriftung } from "./PositionGruppe";
@@ -71,6 +71,11 @@ export function buildPlayerSteps(look = false, hatEinladung = false): readonly A
       pruefe: (w) => validatePlayerStep("spieler", w),
       render: (p) => (
         <>
+          {zielTurnierAnlegen(p.werte.nextBasis) ? (
+            <p className={look ? "lk-text" : "text-sm text-muted"} data-testid="zurueck-zum-turnier">
+              Danach geht es zurück zum Turnier.
+            </p>
+          ) : null}
           <Field name="name" label="Anzeigename" required error={p.fehler.name}>
             <input className={FIELD_CONTROL} maxLength={40} autoComplete="nickname" {...p.feld("name")} />
           </Field>
