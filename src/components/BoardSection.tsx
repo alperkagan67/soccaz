@@ -26,9 +26,9 @@ export async function BoardSection({ filter = {}, limit }: { filter?: BoardFilte
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
   const cut = limit ? all.slice(0, limit) : all;
   const shown = user ? cut : guestBoardEntries(cut); // Gäste: nur Initialen, schon auf dem Server (nicht erst im Browser)
-  // Leere Liste (Erstnutzer B4, Befund 5): bei eingeschaltetem Assistenten eine Aktion „Spiel suchen“; Schalter AUS bleibt der Text wie bisher
+  // Leere Liste (Erstnutzer B4, Befund 5): bei eingeschaltetem Assistenten eine Aktion „Spiel suchen“, nur auf /suche (ohne limit); die Startseite (limit 6) hat die Karte „Teamspiel“ mit demselben Knopf; Schalter AUS bleibt der Text wie bisher
   const einstieg = sucheEinstieg(await sucheAssistentAn(), Boolean(user));
-  const leerAktion = einstieg.label === EINSTIEG_ALT.label ? null : einstieg;
+  const leerAktion = limit || einstieg.label === EINSTIEG_ALT.label ? null : einstieg;
   return (
     <>
       <LobbyBoard entries={shown} mine={mine} myWaitingTeamIds={myWaiting} loggedIn={Boolean(user)} shareBase={process.env.APP_URL ?? `${proto}://${host}`} paymentsOn={payOn} leerAktion={leerAktion} />

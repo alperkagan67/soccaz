@@ -1,6 +1,6 @@
 # Erstnutzer B7: „Turnier-Anmeldung als Captain“ (Plan)
 
-Status: Plan, nur Doku. **Korrektur nach dem Lauf (2026-12-03):** Turniere sind immer privat (`createTournament`); sie stehen nicht in `/turniere`. Der Start ist der Einladungslink des Veranstalters, den der Seed ausgibt (Link A und Link B); die Ziele „von der Turnierliste“ unten lesen sich als „vom geöffneten Link“. Lauf nach dem Push von T5 (Texte der Turnier-Seiten) und der Server-Meldungen; Protokollvorlage: `docs/ux/erstnutzer-protokoll.md`.
+Status: Plan, nur Doku. **Korrektur nach dem Lauf (2026-12-03):** Der Seed legt die Turniere **privat** an (Standard von `createTournament`; öffentlich nur mit dem Haken „öffentlich“ im Assistenten, `tournament-actions.ts`); private Turniere stehen nicht in `/turniere`. Der Start ist der Einladungslink des Veranstalters, den der Seed ausgibt (Link A und Link B); die Ziele „von der Turnierliste“ unten lesen sich als „vom geöffneten Link“. Lauf nach dem Push von T5 (Texte der Turnier-Seiten) und der Server-Meldungen; Protokollvorlage: `docs/ux/erstnutzer-protokoll.md`.
 
 ## Ziel in Nutzersprache (das bekommt der Test-Agent)
 

@@ -6,7 +6,7 @@
 //   anmeldung-klein@test.local     : Captain von "Anmeldung Klein" (nur 3 Mitglieder)              -> B7c
 //   anmeldung-mitglied@test.local  : Mitglied (Spieler) von "Anmeldung Team Eins"                  -> B7d
 //   anmeldung-veranstalter@test.local : freigeschalteter Veranstalter, legt die Turniere an
-// Turniere (Anmeldung läuft, Anmeldeschluss in 5 Tagen, Start in 8 Tagen, 8 Plätze, kostenlos): zwei Turniere. Turniere sind immer privat (createTournament): sie stehen NICHT in /turniere,
+// Turniere (Anmeldung läuft, Anmeldeschluss in 5 Tagen, Start in 8 Tagen, 8 Plätze, kostenlos): zwei Turniere. Der Seed legt beide Turniere PRIVAT an (Standard von createTournament; öffentlich nur mit dem Haken „öffentlich“ im Assistenten, tournament-actions.ts): sie stehen nicht in /turniere,
 // der Zugang ist der Einladungslink; das Skript gibt beide Links aus (Link A und Link B).
 // Jeder Lauf entfernt zuerst die eigenen Seed-Konten (anmeldung-*@test.local) mit ihren Daten und legt alles neu an. Keine Schalter werden geändert.
 import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
@@ -81,7 +81,7 @@ try {
   console.log("    anmeldung-captain2@test.local  (B7b: Captain zweier Teams)");
   console.log("    anmeldung-klein@test.local     (B7c: Captain, Team mit nur 3 Mitgliedern)");
   console.log("    anmeldung-mitglied@test.local  (B7d: Mitglied, kein Captain)");
-  console.log("  Turniere sind privat und stehen nicht in /turniere; Start ist der Einladungslink des Veranstalters:");
+  console.log("  Der Seed legt private Turniere an (nicht in /turniere); Start ist der Einladungslink des Veranstalters:");
   console.log("    Link A „Anmeldung Hallenturnier Essen“: /turniere/" + offen.id + "?t=" + (ta?.inviteToken ?? "<kein Token>"));
   console.log("    Link B „Anmeldung Link-Turnier Essen“:  /turniere/" + privat.id + "?t=" + (tb?.inviteToken ?? "<kein Token>"));
 } catch (e) {

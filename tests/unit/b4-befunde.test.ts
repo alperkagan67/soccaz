@@ -28,7 +28,7 @@ describe("Befund 5: leere Liste auf /suche", () => {
   });
   it("BoardSection reicht die Aktion nur bei eingeschaltetem Assistenten weiter", () => {
     const q = lies("src/components/BoardSection.tsx");
-    expect(q).toContain("const leerAktion = einstieg.label === EINSTIEG_ALT.label ? null : einstieg;");
+    expect(q).toContain("const leerAktion = limit || einstieg.label === EINSTIEG_ALT.label ? null : einstieg;"); // nicht auf der Startseite (limit): dort steht der Knopf schon in der Karte Teamspiel
     expect(q).toContain("leerAktion={leerAktion}");
   });
 });
