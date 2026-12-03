@@ -57,10 +57,62 @@ test("in Ketten, Schleifen und Unterbefehlen", () => {
   blockiert("timeout 600 sleep 100".replace("timeout 600 ", "exec "));
 });
 
-test("kurze sleeps in Warteschleifen sind erlaubt (die empfohlene Schleife)", () => {
-  erlaubt("until curl -s http://127.0.0.1:3104/anmelden; do sleep 2; done");
+// Verschaerft: until/while mit sleep wartet auf ein fremdes Ereignis ohne Ende; nur im Hintergrund. Zaehlschleifen (for) bleiben erlaubt.
+test("until/while-Schleifen mit sleep sind im Vordergrund blockiert, im Hintergrund erlaubt", () => {
+  for (const c of [
+    "until curl -s http://127.0.0.1:3104/anmelden; do sleep 2; done",
+    "while ! test -f ready; do sleep 5; done",
+    "until gh pr view 12 --json state | grep -q MERGED\ndo\n  sleep 20\ndone",
+    "cd x && while true; do date; sleep 1; done",
+  ]) {
+    blockiert(c);
+    assert.equal(hook({ command: c, run_in_background: true }).code, 0, `im Hintergrund blockiert: ${c}`);
+  }
+  blockiert("while (-not (Test-Path ready)) { Start-Sleep -Seconds 2 }", { tool: "PowerShell" });
+  blockiert("do { Start-Sleep 5 } until (Test-Path ready)", { tool: "PowerShell" });
+  erlaubt("until curl -s http://x; do sleep 2; done &");
   erlaubt("for i in $(seq 1 45); do sleep 2; c=$(curl -s -o /dev/null -w \"%{http_code}\" http://x); [ \"$c\" = 200 ] && break; done");
-  erlaubt("while ! test -f ready; do sleep 5; done");
+  erlaubt("while read -r zeile; do echo \"$zeile\"; done < datei");
+  erlaubt("while read -r z; do echo \"$z\"; done < datei; sleep 3");
+});
+
+// Je Befehl: im Vordergrund blockiert, im Hintergrund erlaubt.
+for (const [name, befehle] of [
+  ["gh pr checks --watch", ["gh pr checks 12 --watch", "gh pr checks --watch", "gh pr checks 12 --fail-fast --watch --interval 10", "cd x && gh pr checks 12 --watch", "GH_PAGER= gh pr checks 12 --watch", "timeout 600 gh pr checks 12 --watch"]],
+  ["gh run watch", ["gh run watch", "gh run watch 123 --exit-status", "gh pr view 12; gh run watch 123"]],
+  ["wait-on", ["npx wait-on http://127.0.0.1:3104", "npx --yes wait-on tcp:3104", "wait-on file:ready"]],
+  ["tail -f", ["tail -f dev.log", "tail -F dev.log", "tail -fn 20 dev.log", "tail -n 20 -f dev.log", "tail --follow dev.log", "echo x; tail -f dev.log | grep Fehler"]],
+  ["hc wait", ["hc wait t38", "hc wait --output fertig t38", "hc wait t38 --timeout 600", "hc wait --children any", "hc.exe wait t38"]],
+]) {
+  test(`${name}: im Vordergrund blockiert, im Hintergrund erlaubt`, () => {
+    for (const c of befehle) {
+      blockiert(c);
+      assert.equal(hook({ command: c, run_in_background: true }).code, 0, `im Hintergrund blockiert: ${c}`);
+    }
+  });
+}
+
+test("aehnliche harmlose Befehle bleiben erlaubt", () => {
+  for (const c of [
+    "gh pr checks 12",
+    "gh pr checks 12 --web",
+    "gh pr merge 12 --auto --squash --delete-branch",
+    "gh run view 123",
+    "gh run view 123 --exit-status",
+    "gh run list --limit 5",
+    "tail -n 20 dev.log",
+    "tail -20 datei-f",
+    "cat -f x | tail -5",
+    "hc wait t38 --timeout 30",
+    "hc wait t38 --timeout=10",
+    "hc wait --help",
+    "hc send t2s 'nie gh run watch im Vordergrund, auch nicht tail -f'",
+    "hc read t38",
+    "git commit -m 'Hook sperrt gh pr checks --watch'",
+    "grep -n 'wait-on' package.json",
+    "gh run watch 123 &",
+    "tail -f dev.log > kopie.log &",
+  ]) erlaubt(c);
 });
 
 test("Windows und PowerShell: Start-Sleep, sleep -Seconds, timeout /t, ping", () => {

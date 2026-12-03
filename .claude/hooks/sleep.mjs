@@ -7,6 +7,11 @@
 //   Start-Sleep / sleep mit -Seconds, -s, -Milliseconds, -ms, Positionswert; timeout /t N (N ueber 30 oder -1); ping -n N (Schlafersatz, N ueber 31).
 // Nicht pruefbare Dauer (sleep $N, sleep "$x") wird blockiert. Erlaubt: run_in_background = true, ein "&" direkt hinter dem sleep, sleeps bis 30 s.
 //
+// Ebenso im Vordergrund blockiert (Anlass: "gh pr checks --watch" hielt die Rolle an): gh pr checks --watch, gh run watch, wait-on, tail -f/--follow,
+// hc wait ohne --timeout bis 30 s, und until/while-Schleifen mit sleep (auch kurzem). "gh pr merge --auto" und "gh run view --exit-status" warten selbst
+// nicht und bleiben erlaubt; eine Warteschleife darum faellt unter die Schleifenregel. Nicht erkannt: hc run (ohne --bg), hc events, Get-Content -Wait,
+// for-Schleifen mit vielen kurzen sleeps.
+//
 // Blockieren geht NUR mit EXIT-CODE 2 (Grund auf stderr). Leere oder defekte Eingabe: Exit 0. Interner Fehler: Exit 0 (ein Warte-Hook darf nie die Arbeit sperren).
 //
 // Bekannte Grenzen (Textsuche, kein Parser): "sleep" nur an Befehlsstelle (nach Zeilenanfang, ; & | ( ) { oder do/then/else/exec/nohup/time/sudo/command/xargs);
@@ -50,8 +55,47 @@ function sekunden(args) {
   return summe;
 }
 
+// Befehle, die selbst warten oder folgen (ohne Ende oder bis zu einem fremden Ereignis). Davor erlaubt: Umgebungszuweisungen und "timeout N".
+const VORSPANN = String.raw`(?:[A-Za-z_]\w*=[^\s;&|]*\s+)*(?:timeout\s+(?:-\S+\s+)*\d+[smhd]?\s+)?`;
+const WARTEBEFEHLE = [
+  { name: "gh pr checks --watch", befehl: String.raw`gh\s+pr\s+checks`, nur: (a) => /(^|\s)--watch(?![\w-])/.test(a) },
+  { name: "gh run watch", befehl: String.raw`gh\s+run\s+watch` },
+  { name: "wait-on", befehl: String.raw`(?:npx\s+(?:(?:-y|--yes)\s+)?)?wait-on` },
+  { name: "tail -f", befehl: "tail", nur: (a) => /(^|\s)(--follow\b|-[A-Za-z0-9]*[fF])/.test(a) },
+  // hc wait wartet ohne --timeout 180 s; nur eine kurze Frist bis zur Grenze ist erlaubt
+  { name: "hc wait", befehl: String.raw`hc(?:\.exe)?\s+wait`, nur: (a) => !(Number(/--timeout[=\s]+(\d+)(?!\S)/.exec(a)?.[1] ?? Infinity) <= GRENZE) && !/(^|\s)(--help|-h)(?!\S)/.test(a) },
+];
+
+function wartebefehl(text) {
+  for (const w of WARTEBEFEHLE) {
+    const re = new RegExp(`${BEFEHLSSTELLE}${VORSPANN}${w.befehl}(?![\\w./-])([^;&|)\\n]*)(?=([;&|)\\n]?)(.?))`, "g");
+    for (const m of text.matchAll(re)) {
+      const umleitung = /[<>]\s*$/.test(m[1] ?? "") || m[3] === ">";
+      if (m[2] === "&" && m[3] !== "&" && !umleitung) continue; // im Hintergrund der Shell
+      const args = (m[1] ?? "").replace(/(^|\s)#.*$/s, "");
+      if (!w.nur || w.nur(args)) return w.name;
+    }
+  }
+  return null;
+}
+
+/** Warteschleifen: until/while mit einem sleep darin (Bash und PowerShell). Zaehlschleifen (for) bleiben erlaubt. */
+function warteschleife(text) {
+  const schlaf = new RegExp(`${BEFEHLSSTELLE}(?:sleep|start-sleep)(?![\\w./-])`, "i");
+  // Bash: von "until|while" an Befehlsstelle bis zum naechsten "done"; "done &" laeuft im Hintergrund
+  for (const m of text.matchAll(/(?:^|[;&|(){\n]|\b(?:do|then|else|time|nohup)\s)\s*(?:until|while)\b(?!\s*\()([\s\S]*?)(?:^|[;&\n])\s*done\b([^;&|\n]*(?:&(?!&))?)/g)) {
+    if (/(?<![<>])&\s*$/.test(m[2])) continue;
+    if (schlaf.test(m[1])) return true;
+  }
+  // PowerShell: while (...) { ... Start-Sleep ... } und do { ... Start-Sleep ... } while|until
+  return /(?:^|[;{}\n])\s*while\s*\([^\n{]*\)\s*\{[^}]*\b(?:start-sleep|sleep)\b/i.test(text) || /(?:^|[;{}\n])\s*do\s*\{[^}]*\bstart-sleep\b[^}]*\}\s*(?:while|until)\b/i.test(text);
+}
+
 function pruefe(command) {
   const text = command.replace(/\r/g, "");
+  const wb = wartebefehl(text);
+  if (wb) return `${wb} wartet im Vordergrund. ${HINWEIS}`;
+  if (warteschleife(text)) return `Warteschleife (until/while mit sleep) im Vordergrund. ${HINWEIS}`;
   // sleep an Befehlsstelle, Start-Sleep ueberall (auch in powershell -Command "..."); die Argumente reichen bis zum naechsten ; & | ) oder Zeilenende
   const re = new RegExp(`(?:${BEFEHLSSTELLE}sleep|(?<![\\w-])start-sleep)(?![\\w./-])([^;&|)\\n]*)(?=([;&|)\\n]?)(.?))`, "gi"); // Trennzeichen und Folgezeichen nur VORAUSSCHAUEN: der naechste sleep in einer Kette braucht sie als Befehlsstelle
   for (const m of text.matchAll(re)) {
