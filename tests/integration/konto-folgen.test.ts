@@ -52,6 +52,17 @@ describe("kontoFolgen stimmt mit deleteAccount überein", () => {
     expect([await aufgeloest(a.id), await aufgeloest(b.id)]).toEqual([false, false]);
   });
 
+  it("einziges Mitglied ohne Admin-Rolle: man verlässt das Team, es wird nicht aufgelöst", async () => {
+    const gruender = await makeUser("kf9g");
+    const t = await makeTeam(gruender.id, "Folgen ohne Rolle");
+    const u = await makeUser("kf9u");
+    await db.delete(teamMembers).where(and(eq(teamMembers.teamId, t.id), eq(teamMembers.userId, gruender.id)));
+    await db.insert(teamMembers).values({ teamId: t.id, userId: u.id, role: "player" });
+    const f = await stimmtUeberein(u.id);
+    expect(f.teams).toEqual([{ name: t.name, slug: t.slug, folge: "verlassen" }]);
+    expect(await aufgeloest(t.id)).toBe(false);
+  });
+
   it("einziger Admin mit Mitgliedern: erst übergeben; nennt keine anderen Personen", async () => {
     const u = await makeUser("kf4");
     const t = await makeTeam(u.id, "Folgen Captain");

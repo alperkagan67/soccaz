@@ -96,7 +96,9 @@ export async function kontoFolgen(userId: string, jetzt: Date = new Date()): Pro
       .select({ alle: sql<number>`count(*)::int`, admins: sql<number>`count(*) filter (where ${teamMembers.role} = 'admin')::int` })
       .from(teamMembers)
       .where(and(eq(teamMembers.teamId, m.teamId), sql`${teamMembers.userId} <> ${userId}`));
-    const folge: TeamFolge = andere.alle === 0 ? "aufgeloest" : andere.admins === 0 && (await isTeamAdmin(userId, m.teamId)) ? "erst-uebergeben" : "verlassen";
+    // Wie deleteAccount: nur Teams, in denen das Konto Admin ist, werden aufgelöst oder halten die Löschung auf
+    const einzigerAdmin = andere.admins === 0 && (await isTeamAdmin(userId, m.teamId));
+    const folge: TeamFolge = !einzigerAdmin ? "verlassen" : andere.alle === 0 ? "aufgeloest" : "erst-uebergeben";
     if (folge === "erst-uebergeben") uebergeben = true; // zählt auch für Teams, die hier nicht angezeigt werden (wie deleteAccount)
     // Spiel-Platzhalter und aufgelöste Teams sind keine Teams, die die Person kennt
     if (m.kind === "team" && !m.archivedAt) {
