@@ -1,6 +1,6 @@
 # Betreiber-Anleitung für Admin 1 (Entwurf)
 
-Status: **Entwurf, nur Doku.** Stand 03.12.2026. Dieselbe Quelle erzeugt die Mappe, Dokument 05 (PDF, außerhalb des Repos). Angaben nur aus gemergtem Code und den Entwürfen; **KOMMT MIT CODE-PR** kennzeichnet Punkte, die erst mit einem noch nicht gemergten PR gelten (derzeit nur: Entsperren mit Grund, Backlog 281). Keine Rechts- oder Steuerberatung.
+Status: **Entwurf, nur Doku.** Stand 03.12.2026. Dieselbe Quelle erzeugt die Mappe, Dokument 05 (PDF, außerhalb des Repos). Angaben nur aus gemergtem Code und den Entwürfen; **KOMMT MIT CODE-PR** kennzeichnet Punkte, die erst mit einem noch nicht gemergten PR gelten (derzeit keine). Keine Rechts- oder Steuerberatung.
 
 Aufbau: Schritt für Schritt, für Laien, ohne Fachbegriffe. Die Seitennamen sind die Namen im Admin-Bereich (Menüpunkte „Nutzer“, „Hallen“, „Protokoll“, „Einstellungen“).
 
@@ -44,7 +44,7 @@ Wenn sich jemand nicht an die Hausordnung hält, kannst Du das Konto sperren. Di
 4. Es erscheint ein Fenster „Grund für die Sperre (wird protokolliert)“. Schreibe einen kurzen, sachlichen Grund (mindestens 3 Zeichen) und bestätige.
 5. Die Zeile zeigt jetzt „Entsperren“ statt „Sperren“.
 
-**Zurück / rückgängig:** Zum Entsperren öffnest Du dieselbe Zeile und wählst „Entsperren“. Heute geht das ohne Grund; mit dem Code-PR zu Backlog 281 verlangt die Seite auch dafür einen Grund (3 bis 200 Zeichen, KOMMT MIT CODE-PR).
+**Zurück / rückgängig:** Zum Entsperren öffnest Du dieselbe Zeile und wählst „Entsperren“. Die Seite verlangt dafür wie beim Sperren einen Grund (3 bis 200 Zeichen); er wird protokolliert (gebaut mit #618).
 
 **Gut zu wissen:**
 - Du kannst Dich nicht selbst sperren, und Admins lassen sich nicht sperren (zuerst die Rolle ändern).
@@ -104,5 +104,5 @@ Alle wichtigen Änderungen stehen im Änderungsprotokoll: wer, wann, was.
 - Das Protokoll wird nicht von selbst gelöscht und enthält keine Passwörter. Bei Sperren steht der Grund im Protokoll; bei Hallenzugängen stehen nur Kennungen, nie die E-Mail-Adressen.
 
 ## Offene Punkte
-- Das Entsperren mit Grund (Backlog 281) ist noch nicht gemergt; die Anleitung wird nach dem Merge auf Ist umgestellt. Look-Schalter, Einspringer, Privatspiele und der Gäste-Umfang sind gebaut (#598, #585, #594, #597).
+- Keine Funktion der Anleitung wartet auf einen Code-PR. Gebaut: Look-Schalter (#598), Einspringer (#585), Privatspiele (#594), Gäste-Umfang (#597), Entsperren mit Grund (#618). Der neue Look wird erst nach Freigabe und nach Klärung der Kanzlei-Frage K21 eingeschaltet.
 - Rechts- und Steuerfragen beantwortet diese Anleitung nicht; sie stehen als Fragen in `docs/loop/KANZLEI-FRAGEN.md`.
