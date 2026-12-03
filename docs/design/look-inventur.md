@@ -39,7 +39,8 @@ Stand: Stapel Paket B (`feat/look-paket-b-v3`) + Paket C (L6b, L7c, L7b), Datum 
 | `/admin/einstellungen` | enthält den Schalter selbst (Rückfall muss immer funktionieren) |
 | `/hallen`, `/hallen/[id]` | öffentliche Hallenliste, bewusst ausgeschlossen (Wächter `look-seiten.test`) |
 | `/turniere/[id]/druck`, `/overlay/[id]` | Druck und Stream-Overlay: eigene Darstellung |
-| `/kontakt`, `/offline`, `/unter-16` | kleine Sonderseiten, hell; Reihenfolge nach Bedarf |
+| `/kontakt`, `/unter-16` | Look klein: nur die Hülle per Layout (wie `/hilfe`), Seiten unverändert (Wächter `look-sonderseiten.test`) |
+| `/offline` | bleibt hell: statischer Rückfall ohne Schalter-Zugriff |
 | `/dev/komponenten` | Entwickleransicht |
 
 ## Reihenfolge der Lücken
