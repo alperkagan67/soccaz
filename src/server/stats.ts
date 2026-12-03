@@ -12,6 +12,8 @@ import { istBefangen } from "./eigenspiel";
 import { tournamentMatches } from "@/db/schema-league";
 import type { Tx } from "./tx";
 
+const UUID_KENNUNG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const MVP_WINDOW_HOURS = 24;
 export const NO_SHOW_WINDOW_DAYS = 7;
 
@@ -150,6 +152,7 @@ export async function recordLateCancel(tx: Tx, userId: string, matchId: string) 
 
 /** Team-Admin oder Plattform-Admin markiert, wer nicht erschienen ist (bis 7 Tage nach dem Spiel). */
 export async function markNoShow(actorId: string, matchId: string, userId: string, value: boolean) {
+  if (typeof matchId !== "string" || typeof userId !== "string" || !UUID_KENNUNG.test(matchId) || !UUID_KENNUNG.test(userId)) throw new DomainError("Dieser Spieler stand nicht auf der Liste.");
   await db.transaction(async (tx) => {
     const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
     if (!match || match.status !== "played") throw new DomainError("Nur bei gespielten Spielen möglich.");
@@ -166,16 +169,17 @@ export async function markNoShow(actorId: string, matchId: string, userId: strin
       if (tm && (await istBefangen(tx, actorId, tm.tournamentId, [tm.teamA, tm.teamB]))) alsAdmin = false;
     }
     if (!alsAdmin && isAdminOfTeam.rows.length === 0) throw new DomainError("Nur Captains können das markieren.");
-    if (actorId === userId) throw new DomainError("Du kannst dich nicht selbst als nicht erschienen markieren.");
+    // Vergleich mit der Kennung AUS DER DATENBANK (part.userId), nie mit der Schreibweise der Eingabe (Großschreibung umginge sonst den Selbstschutz)
+    if (part.userId === actorId) throw new DomainError("Du kannst dich nicht selbst als nicht erschienen markieren.");
     if (part.noShow === value) return;
 
-    await tx.update(matchParticipants).set({ noShow: value }).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, userId)));
-    await tx.insert(userReliability).values({ userId }).onConflictDoNothing();
+    await tx.update(matchParticipants).set({ noShow: value }).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.userId, part.userId)));
+    await tx.insert(userReliability).values({ userId: part.userId }).onConflictDoNothing();
     await tx
       .update(userReliability)
       .set(value ? { attended: sql`greatest(${userReliability.attended} - 1, 0)`, noShows: sql`${userReliability.noShows} + 1` } : { attended: sql`${userReliability.attended} + 1`, noShows: sql`greatest(${userReliability.noShows} - 1, 0)` })
-      .where(eq(userReliability.userId, userId));
-    await audit(actorId, value ? "reliability.no_show" : "reliability.no_show_undo", "match", matchId, { after: { userId } }, tx);
+      .where(eq(userReliability.userId, part.userId));
+    await audit(actorId, value ? "reliability.no_show" : "reliability.no_show_undo", "match", match.id, { after: { userId: part.userId } }, tx);
   });
 }
 

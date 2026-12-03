@@ -22,3 +22,15 @@ describe("Nicht erschienen: Schaltflächen für Plattform-Admins", () => {
     expect(r).toContain("const schiedsAdmin = platformAdmin && !eigenspiel;");
   });
 });
+
+describe("Nicht erschienen: Selbstschutz mit der Kennung aus der Datenbank", () => {
+  it("markNoShow vergleicht part.userId mit der Sitzung und schreibt nur Kennungen aus der Datenbank", () => {
+    const st = lies("src/server/stats.ts");
+    const f = st.slice(st.indexOf("export async function markNoShow"));
+    expect(f).toContain("if (part.userId === actorId)");
+    expect(f).not.toContain("actorId === userId");
+    expect(f).toContain("eq(matchParticipants.userId, part.userId)");
+    expect(f).toContain('"match", match.id, { after: { userId: part.userId } }, tx);');
+    expect(f).toContain("UUID_KENNUNG.test(userId)");
+  });
+});
