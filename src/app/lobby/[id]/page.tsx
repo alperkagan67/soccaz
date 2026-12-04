@@ -69,6 +69,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const user = await getCurrentUser(); // Öffentliche Lobbys kann jeder ansehen
   const view = await getLobby(id, user ? { id: user.id, role: user.role } : null);
   if (!view) notFound();
+  // Turnierspiele haben keine eigene Lobby (Ergebnis auf der Spielseite, Überblick im Turnier). Vor der Zugangsprüfung: sie sind immer privat, wer sie sehen darf, entscheidet die Spielseite
+  if (view.match.kind === "tournament") redirect(`/spiele/${view.match.id}`);
   if (!canViewLobby(view)) {
     if (!user) redirect(`/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
     return <KeinZugang />; // Backlog 524: Erklärung unter derselben Adresse, ohne Spieldaten
@@ -83,7 +85,6 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const gegnerOffen = neuPrivat && match.awayKind === "private";
   const mindest = mindestJeTeam(match); // Mindestzahl bereiter Spieler je Team für dieses Spielformat
   const v = view.viewer ?? { id: "", platformAdmin: false, membershipTeamId: null, adminOf: [] as string[], participant: null, canManage: false, canJoin: false, teamFull: false, canJoinAsSubstitute: false };
-  if (match.kind === "tournament") redirect(`/spiele/${match.id}`); // Turnierspiele haben keine eigene Lobby: Ergebnis auf der Spielseite, Überblick im Turnier
   const confirmed = match.status === "confirmed";
   const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false; // nach der ersten Abbuchung gibt es kein Absage-Formular mehr (nur Admin 1, Finanzbereich)
   // Kartenmodell (Vertrag 012): Schalter card_payments_enabled, Standard AUS = Spiele ohne Kartenpflicht
