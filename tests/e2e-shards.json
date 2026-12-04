@@ -70,7 +70,8 @@
       "privatspiel-kostenlos-aus.spec.ts",
       "turnier-tiebreak.spec.ts",
       "halle-formular.spec.ts",
-      "willkommen-turnier.spec.ts"
+      "willkommen-turnier.spec.ts",
+      "nicht-gefunden.spec.ts"
     ],
     "4": [
       "halle-turnier.spec.ts",
