@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, it, vi } from "vitest";
 import type { ReactElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { renderToReadableStream } from "react-dom/server";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeUser } from "./helpers";
 import { makeVollesTeam } from "./helpers-team";
@@ -10,6 +10,7 @@ let currentUserId = "";
 vi.mock("@/auth", () => ({ auth: async () => (currentUserId ? { user: { id: currentUserId } } : null), signOut: async () => {} }));
 vi.mock("next/navigation", () => ({ redirect: (url: string) => { throw new Error(`REDIRECT:${url}`); }, notFound: () => { throw new Error("NOTFOUND"); }, useRouter: () => ({ refresh() {}, push() {}, replace() {} }), usePathname: () => "/lobby", useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
+vi.mock("next/headers", () => ({ headers: async () => new Headers(), cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false }) }));
 vi.mock("next/server", async (original) => ({ ...(await original<typeof import("next/server")>()), connection: async () => {} }));
 
 const { createPrivateGame } = await import("@/server/privategame");
@@ -32,7 +33,9 @@ async function lobbyHtml(rentCents: number) {
   await joinLobby(cap.id, match.id).catch((e: Error) => { if (!/schon|bereits/i.test(e.message)) throw e; });
   currentUserId = cap.id;
   const seite = await Lobby({ params: Promise.resolve({ id: match.id }), searchParams: Promise.resolve({}) } as Parameters<typeof Lobby>[0]);
-  return renderToStaticMarkup(seite as ReactElement);
+  const strom = await renderToReadableStream(seite as ReactElement); // die Seite hat asynchrone Teile
+  await strom.allReady;
+  return (await new Response(strom).text()).replace(/<!-- -->/g, "");
 }
 
 describe("Lobby: Karte hinterlegen", () => {
