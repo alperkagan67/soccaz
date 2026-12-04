@@ -54,6 +54,8 @@ import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
 import { lookAn } from "@/server/look-schalter";
 import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
+import { LobbyAktionsleiste } from "./LobbyAktionsleiste";
+import { lobbyLeiste } from "@/lib/lobby-hauptaktion";
 import { PHASE_LABEL } from "@/lib/lobby-phase";
 import { AbsageNachAbbuchung } from "./AbsageNachAbbuchung";
 import { isOwner } from "@/lib/roles";
@@ -250,6 +252,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     beideBestaetigt: finalTeams.every((t) => t.confirmed),
   });
 
+  const leiste = lobbyLeiste(stand.aktion);
   const imLook = await lookAn();
   // Begriffsverzeichnis 7.1: Kurzsatz einmal am Ort der ersten Begegnung, einklappbar (eine Quelle für beide Darstellungen)
   const erklaerung = (
@@ -314,7 +317,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </div>
         {/* Begriffsverzeichnis 7.1: Kurzsatz einmal am Ort der ersten Begegnung, einklappbar */}
         {erklaerung}
-        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-2xl font-bold sm:text-3xl" aria-label={`${match.homeName} gegen ${match.awayName}`}>
+        <h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold sm:text-3xl" aria-label={`${match.homeName} gegen ${match.awayName}`}>
           <span>{match.homeName}</span>
           <span className="rounded-md bg-accent px-2 py-0.5 font-heading text-lg font-extrabold text-accent-ink" aria-hidden>VS.</span>
           <span>{match.awayName}</span>
@@ -627,6 +630,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       )}
 
       {active && v.canManage && (abgebucht ? <AbsageNachAbbuchung matchId={match.id} istAdmin1={isOwner(user)} /> : <CancelForm matchId={match.id} />)}
+
+      {/* Handy: führt zum Hauptknopf, solange er nicht zu sehen ist. Am ENDE der Seite im DOM, damit Tab die Leiste erreicht (direkt vor dem Knopf verschwände sie beim Heranrücken) */}
+      {leiste && <LobbyAktionsleiste leiste={leiste} />}
     </div>
   );
 }
