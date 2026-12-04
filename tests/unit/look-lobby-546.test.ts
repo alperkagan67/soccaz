@@ -1,0 +1,39 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { LobbyHinweise, LobbyKopf } from "@/app/lobby/[id]/LobbyLook";
+
+// Backlog 546: kompakter Lobbykopf im Look; Spielstärke und „Was ist das?“ stehen unter dem Handlungsbereich.
+const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8").replace(/\r\n/g, "\n");
+const css = readFileSync("src/components/look/look.css", "utf8").replace(/\r\n/g, "\n");
+
+describe("Lobby im Look: kompakter Kopf (546)", () => {
+  it("der Kopf zeigt Status und Termin, aber weder Spielstärke noch Erklärung", () => {
+    const html = renderToStaticMarkup(createElement(LobbyKopf, { nummer: "Spiel #1", live: null, heim: "A", gast: "B", meta: "90 Minuten", status: "Offen", statusTon: "info" }));
+    expect(html).toContain("90 Minuten");
+    expect(html).not.toContain("win-chance");
+    expect(html).not.toContain("lobby-erklaerung");
+  });
+  it("die Hinweise zeigen beides; ohne Spielstärke (Privatspiel) nur die Erklärung", () => {
+    const erklaerung = createElement("details", { "data-testid": "lobby-erklaerung" });
+    const mit = renderToStaticMarkup(createElement(LobbyHinweise, { chance: "Siegchance 50 % zu 50 %", erklaerung }));
+    expect(mit).toContain('data-testid="win-chance"');
+    expect(mit).toContain("lobby-erklaerung");
+    expect(renderToStaticMarkup(createElement(LobbyHinweise, { erklaerung }))).not.toContain("win-chance");
+  });
+  it("die Hinweise stehen nur im Look und erst nach „Dein Stand“ und den Handlungs-Panels", () => {
+    const ort = seite.indexOf("<LobbyHinweise");
+    expect(seite).toContain("{imLook && (\n        <LobbyHinweise");
+    for (const davor of ["<LobbyStand", "<ChallengePanel", "<SchedulingPanel", "{!open && fristHinweis}"]) expect(seite.indexOf(davor), davor).toBeLessThan(ort);
+    expect(ort).toBeLessThan(seite.indexOf("<LobbyCaptainBarFor"));
+    expect(seite.split("<LobbyHinweise")).toHaveLength(2);
+  });
+  it("der Block für die Verdichtung gilt nur am Handy und nur für die Lobby im Look", () => {
+    const block = css.slice(css.indexOf("/* Backlog 546"));
+    expect(block).toContain("@media (max-width: 639px) {");
+    const regeln = block.split("\n").filter((z) => z.includes("{") && !z.startsWith("@media") && !z.startsWith("/*"));
+    expect(regeln.length).toBeGreaterThan(0);
+    for (const z of regeln) expect(z.trim()).toMatch(/^\.look \[data-lobbyseite\]/);
+  });
+});
