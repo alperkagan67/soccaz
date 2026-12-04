@@ -62,6 +62,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - Diese Next.js-Version hat Breaking Changes: vor Code die Doku in `node_modules/next/dist/docs/` lesen (siehe AGENTS.md).
 - Cache Components: `new Date()` o. Ä. in Seiten braucht `await connection()` (Muster: `src/app/teams/page.tsx`).
 - Öffentliches Repo: keine Secrets, keine lokalen Pfade, keine privaten E-Mail-Adressen committen.
+- Offene Sicherheitsfunde: bis der Fix gemergt ist, stehen Einzelheiten und Fundstellen nur außerhalb des Repos, im Repo höchstens eine neutrale Zeile mit Nummer. Ist doch etwas committet, wird der Branch nie gepusht, sondern neu von `origin/main` aufgebaut.
 - `.env*` nicht lesen und nicht ausgeben (Deny-Regeln `Read(./.env*)` und `Read(**/.env.local)` in `.claude/settings.json`). `TASKS.md` ist lokal und nicht versioniert.
 - Pfade enthalten ein Leerzeichen („Neuer Ordner“): immer quoten.
 - Der Hook-Guard (`.claude/hooks/guard.mjs`) und die Deny-Regeln (`.claude/settings.json`) blockieren u. a. Force-Push (auch `--force-with-lease`), Push auf `main`, `rm -rf`, `git reset --hard`. Amend + Force-Push braucht eine bewusste Handlung des Nutzers im eigenen Terminal.
