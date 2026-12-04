@@ -128,6 +128,12 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
     expect(mit({ ...ohne, participant: false, canJoin: true }).aktion).toBe("beitreten");
     expect(mit({ ...ohne, hasTeam: false }).zeile).toBe("Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.");
   });
+  it("Seite: ohne Halle behaupten Preiszeile und Ansetz-Hinweis keine Halle, das Kartenfeld erfährt davon", () => {
+    const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+    expect(seite).toContain('{match.venueName || match.venueText ? "Halle" : "Preis für"} {match.durationMin} Minuten:');
+    expect(seite).toContain('Das Spiel ist angesetzt{match.venueName || match.venueText ? " und die Halle wird gebucht" : ""}, sobald');
+    expect(seite).toContain("halleFehlt={!match.venueName && !match.venueText}");
+  });
   it("Seite: dieselbe Hallen-Regel wie die Schrittanzeige, Karte nur aus istZahlungspflichtig, Knopf führt zum Spielort-Feld (beide Ansichten)", () => {
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
     expect(seite).toContain("halleFehlt: active && !open && !match.venueName && !match.venueText,");

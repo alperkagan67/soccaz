@@ -56,6 +56,8 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
 type MyActionsProps = {
   /** Zahlungen AUS: kein Kartenhinweis beim Beitreten */
   aus?: boolean;
+  /** Noch keine Halle: die Karte ist dann nicht der nächste Schritt, nur schon möglich. */
+  halleFehlt?: boolean;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
@@ -72,7 +74,7 @@ type MyActionsProps = {
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, halleFehlt = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
@@ -125,7 +127,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
               {card && !card.ready && !card.failure && (
                 <>
                   <p className="text-sm text-muted" data-testid="card-hint">
-                    {payable ? <>Schritt 1: Karte hinterlegen. {betragszeile(card.estimateCents != null ? formatEuro(card.estimateCents) : null, card.estimateFixed)} Bis dahin wird nichts abgebucht.</> : card.priceCents === 0 ? ZP.gameFree : ZP.priceUnknown}
+                    {payable ? <>{halleFehlt ? "Schon jetzt möglich: " : ""}Karte hinterlegen. {betragszeile(card.estimateCents != null ? formatEuro(card.estimateCents) : null, card.estimateFixed)} Bis dahin wird nichts abgebucht.</> : card.priceCents === 0 ? ZP.gameFree : ZP.priceUnknown}
                   </p>
                   <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet={main !== "karte"} showMinHint={payable} />
                 </>

@@ -33,7 +33,10 @@ test("Kartenmodell: ohne Karte rot mit Wort, Testkarte hinterlegen, grün mit Wo
   const main = a.locator("main");
 
   // ohne Karte: Hinweis, Formular mit Mandatstext, Ampel rot mit Wort, Bereit gesperrt
-  await expect(a.getByTestId("card-hint")).toContainText("Karte hinterlegen");
+  await expect(a.getByTestId("card-hint")).toContainText("Schon jetzt möglich: Karte hinterlegen."); // dieses Spiel hat noch keine Halle
+  await expect(a.getByTestId("card-hint")).not.toContainText("Schritt 1");
+  await expect(a.getByTestId("card-costs")).toContainText(/Preis für d+ Minuten/);
+  await expect(a.getByTestId("card-costs")).not.toContainText(/Halle d+ Minuten/);
   await expect(a.getByTestId("card-mandate")).toContainText("Ich erlaube Soccaz");
   await expect(a.getByTestId("card-min-hint")).toContainText("auf 0,50 EUR angehoben"); // Backlog 43: Anzeige-Hinweis, nicht Teil des Mandats
   await expect(a.getByTestId("card-light-legend")).toContainText("Keine Karte");
