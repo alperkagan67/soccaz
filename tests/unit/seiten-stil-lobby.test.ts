@@ -47,9 +47,10 @@ describe("AC-30 e / AC-3: Lobby-Bausteine", () => {
 });
 
 describe("AC-30 b: eine Hauptaktion je Zustand", () => {
-  it("Seite: btn-primary nur im Stand-Block (Anmelden, Zur Spielseite: sich ausschließende Aktionen), Bausteine bekommen die Hauptaktion durchgereicht", () => {
+  it("Seite: btn-primary nur im Stand-Block (Anmelden, Zur Spielseite, Spielort festlegen: sich ausschließende Aktionen), Bausteine bekommen die Hauptaktion durchgereicht", () => {
     const s = src(`${dir}/page.tsx`);
-    expect(s.match(/\bbtn-primary\b/g)?.length).toBe(2);
+    expect(s.match(/\bbtn-primary\b/g)?.length).toBe(3);
+    expect(s).toContain('stand.aktion === "spielort"');
     expect(s).toContain('stand.aktion === "anmelden"');
     expect(s).toContain('stand.aktion === "spielseite"');
     expect(s).toContain("main={stand.aktion}");

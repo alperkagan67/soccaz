@@ -236,6 +236,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     cardOn: kartenAnzeige,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
+    halleFehlt: active && !open && !match.venueName && !match.venueText,
+    darfOrtSetzen: v.canManage,
+    karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
     minReady: mindest,
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
@@ -327,6 +330,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <p className="text-sm" data-testid="lobby-stand-text">{stand.zeile}</p>
         {fristKurz}
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
+        {stand.aktion === "spielort" && <a href="#spielort" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">Spielort festlegen</a>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
         </>
@@ -403,6 +407,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {active && !open && (
         <MyActions
           aus={ohnePreis || kartenhinweisAus(zahlungenAusSeite, cardOn)}
+          halleFehlt={!match.venueName && !match.venueText}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
@@ -445,7 +450,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -466,7 +471,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {match.status === "lobby" && active && !open && (
         <p className="card text-sm text-muted">
-          Das Spiel ist angesetzt und die Halle wird gebucht, sobald in beiden Teams mindestens {mindest} bereit sind.
+          Das Spiel ist angesetzt{match.venueName || match.venueText ? " und die Halle wird gebucht" : ""}, sobald in beiden Teams mindestens {mindest} bereit sind.
         </p>
       )}
 
@@ -474,12 +479,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
       {!open && !match.venueName && active && v.canManage && (
-        <section className="card space-y-2">
+        <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
           <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p className="card text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
+      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">
@@ -491,7 +496,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="card-costs">
           <h2 className="font-semibold">Kosten</h2>
           <p>
-            Halle {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
+            {match.venueName || match.venueText ? "Halle" : "Preis für"} {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
           </p>
           <p className="text-muted">
             {v.participant?.teamId && estimateCents !== null ? <>{estimateFixed ? "Dein Anteil" : "Dein Anteil aktuell"}: <strong className="text-ink">{formatEuro(estimateCents)}</strong> (Miete geteilt durch die eingeteilten Spieler, mindestens {formatEuro(MIN_CHARGE_CENTS)} je Abbuchung). </> : null}
