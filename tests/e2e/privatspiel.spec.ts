@@ -148,13 +148,13 @@ test("Privatspiel: Fremde und Anonyme bekommen überall dieselbe Fehlerseite wie
   for (const [who, page] of [["anonym", anon], ["fremd", stranger]] as const) {
     // Spielseite: dieselbe Fehlerseite wie bei einem nicht vorhandenen Spiel (die App liefert sie gestreamt mit gleichem Status), keine Umleitung, keine Namen oder Orte
     const miss = await page.goto(`/spiele/${missingId}`);
-    await expect(page.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Spiel nicht gefunden" })).toBeVisible();
     await page.waitForLoadState("networkidle");
     const missText = await page.locator("body").innerText();
     const res = await page.goto(`/spiele/${matchId}`);
     await expect(page, `Seite ${who}`).toHaveURL(new RegExp(`/spiele/${matchId}$`)); // keine Umleitung auf Login oder /app
     expect(res?.status()).toBe(miss?.status());
-    await expect(page.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Spiel nicht gefunden" })).toBeVisible();
     await page.waitForLoadState("networkidle");
     const text = await page.locator("body").innerText();
     expect(text).toBe(missText);
@@ -188,7 +188,7 @@ test("Privatspiel: Fremde und Anonyme bekommen überall dieselbe Fehlerseite wie
   for (const [who, other] of [["anonym", anon], ["fremd", stranger]] as const) {
     await other.goto(`/spiele/${matchId}`);
     await expect(other, `Teamspiel ${who}`).toHaveURL(new RegExp(`/spiele/${matchId}$`));
-    await expect(other.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible();
+    await expect(other.getByRole("heading", { name: "Spiel nicht gefunden" })).toBeVisible();
   }
   // Team-Vorschaubild der unsichtbaren Spiel-Teams: neutrale Karte wie bei einem nicht vorhandenen Team
   await query("update matches set kind = 'private' where id = $1", [matchId]);

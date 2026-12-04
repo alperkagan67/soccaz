@@ -18,7 +18,7 @@ export function StreamEmbed({ provider, embedUrl }: { provider: keyof typeof NAM
             <button className="btn btn-primary" onClick={() => setLoaded(true)}>
               Stream von {name} laden
             </button>
-            <p className="max-w-xs text-xs text-muted">Beim Laden werden Daten (z. B. deine IP-Adresse) an {name} übertragen.</p>
+            <p className="max-w-xs text-sm text-muted">Beim Laden werden Daten (z. B. deine IP-Adresse) an {name} übertragen.</p>
           </div>
         )}
       </div>
