@@ -62,7 +62,7 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
           Teams im {range.label}
         </h2>
         {data.monthly.length === 0 ? (
-          <div className="space-y-3">
+          <div className="space-y-3" data-leer-weiter="">
             <p className="text-sm text-muted">In diesem Monat wurden noch keine Spiele gewertet.</p>
             <Link href="/suche" className="btn btn-primary">Offene Spiele ansehen</Link>
           </div>

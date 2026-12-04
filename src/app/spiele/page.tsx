@@ -41,7 +41,7 @@ function Section({ title, rows, showScore, empty, imLook, weiter = false }: { ti
         <ul className="space-y-2">{rows.map((m) => <MatchRow key={m.id} m={m} showScore={showScore} imLook={imLook} />)}</ul>
       ) : weiter ? (
         // Leerzustand mit Weg weiter (Backlog 601): genau eine Hauptaktion je Seite
-        <div className="card space-y-3">
+        <div className="card space-y-3" data-leer-weiter="">
           <p className="text-sm text-muted">{empty}</p>
           <Link href="/suche" className="btn btn-primary">Offene Spiele ansehen</Link>
         </div>

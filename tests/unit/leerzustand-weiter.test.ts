@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -32,6 +33,18 @@ const team = { id: "t1", slug: "t1", name: "Elf", city: "Essen", played: 1, wins
 beforeEach(() => {
   stand.board = { live: [], upcoming: [], finished: [] };
   stand.monthly = [];
+});
+
+describe("Look: „Anmelden“ im Kopf tritt zurück", () => {
+  it("die Regel hängt am Marker, den beide Seiten nur im Leerzustand setzen", async () => {
+    expect(readFileSync("src/components/look/look.css", "utf8")).toContain('body:has([data-look] [data-leer-weiter]) header a[href^="/anmelden"] { background: transparent;');
+    expect(await livescore()).toContain("data-leer-weiter");
+    expect(await rangliste()).toContain("data-leer-weiter");
+    stand.board = { live: [spiel], upcoming: [], finished: [] };
+    stand.monthly = [team];
+    expect(await livescore()).not.toContain("data-leer-weiter");
+    expect(await rangliste()).not.toContain("data-leer-weiter");
+  });
 });
 
 describe.each([false, true])("Look %s", (look) => {
