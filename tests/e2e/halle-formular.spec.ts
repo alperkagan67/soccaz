@@ -224,3 +224,53 @@ test("Antwort nach Fristende: neutraler Text, Zeile bleibt, genau ein late_attem
   const [n] = await query<{ n: string }>("select count(*)::text as n from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'late_attempt'", [matchId, venueId]);
   expect(n.n).toBe("1");
 });
+
+// Backlog 157 (am Spiel): die Seite ist veraltet, während der Betreiber noch den alten Stand sieht. In jedem Fall: nichts geändert.
+// Fund: nur bei „veraltet“ bleibt die Meldung stehen; bei „schon beantwortet“ und entzogenem Zugang lädt die Seite neu und die Karte samt Meldung verschwindet.
+const statusOf = async (matchId: string, venueId: string) => (await query<{ status: string }>("select status from match_hall_requests where match_id = $1 and venue_id = $2", [matchId, venueId]))[0]?.status;
+
+test("Veraltete Anfrage (neuer Termin): die alte Seite ändert nichts, die neue Anfrage bleibt offen", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "9");
+  await boss.goto("/halle");
+  const inquiry = inquiryOf(boss, "9");
+  await boss.waitForLoadState("networkidle");
+  // neue Runde wie bei einem neuen Termin: die Anfragezeile entsteht neu
+  await query("delete from match_hall_requests where match_id = $1", [matchId]);
+  await query("insert into match_hall_requests (match_id, venue_id, position, status) values ($1, $2, 0, 'pending')", [matchId, venueId]);
+  await clickReady(inquiry.getByRole("button", { name: "Halle ist frei" }));
+  await expect(boss.getByText("Diese Anfrage hat sich geändert").first()).toBeVisible();
+  expect(await statusOf(matchId, venueId)).toBe("pending");
+});
+
+test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "10");
+  // eine zweite Halle steht davor und ist noch offen: so bleibt die Prüfung nach der ersten Antwort offen
+  names.push(hall("10 davor"));
+  const [vor] = await query<{ id: string }>("insert into venues (name, city) values ($1, 'Gelsenkirchen') returning id", [hall("10 davor")]);
+  await query("update match_hall_requests set position = 1 where match_id = $1", [matchId]);
+  await query("insert into match_hall_requests (match_id, venue_id, position, status) values ($1, $2, 0, 'pending')", [matchId, vor.id]);
+  const zweites = await boss.context().newPage();
+  for (const p of [boss, zweites]) {
+    await p.goto("/halle");
+    await p.waitForLoadState("networkidle");
+  }
+  await clickReady(inquiryOf(zweites, "10").getByRole("button", { name: "Halle ist frei" }));
+  await expect.poll(() => statusOf(matchId, venueId)).toBe("confirmed");
+  await clickReady(inquiryOf(boss, "10").getByText("Halle ist belegt (Grund angeben)"));
+  await inquiryOf(boss, "10").getByRole("radio", { name: "Belegt" }).check();
+  await clickReady(inquiryOf(boss, "10").getByRole("button", { name: "Ablehnung senden" }));
+  await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // die alte Karte ist nach der Antwort weg
+  expect(await statusOf(matchId, venueId)).toBe("confirmed");
+  expect(await query("select 1 from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId])).toHaveLength(0);
+});
+
+test("Zugang zwischen Anzeige und Klick entzogen: nichts geändert, die Seite ist danach nicht mehr erreichbar", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "11");
+  await boss.goto("/halle");
+  const inquiry = inquiryOf(boss, "11");
+  await boss.waitForLoadState("networkidle");
+  await query("update venue_access set status = 'revoked', revoked_at = now() where venue_id = $1", [venueId]);
+  await clickReady(inquiry.getByRole("button", { name: "Halle ist frei" }));
+  await expect(boss.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible(); // ohne weitere Halle gibt es /halle nicht mehr
+  expect(await statusOf(matchId, venueId)).toBe("pending");
+});
