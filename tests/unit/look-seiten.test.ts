@@ -47,7 +47,9 @@ describe("LookHuelle: Weiche des Schalters", () => {
     expect(gefunden).toContain("LookFuss");
     const huelle = lesen("src/components/look/LookHuelle.tsx");
     expect(huelle).toContain("<LookFuss kompakt />");
-    expect(huelle).not.toMatch(/<Suspense|import {[^}]*Suspense/); // Backlog 633: eine eigene Ladegrenze um die Fußzeile blieb nach schnellem Seitenwechsel versteckt
+    // Backlog 633: die Kinder sind eingeklammert, damit Reacts Verstecken eines Activity-Abschnitts nicht auf die Fußzeile übergreift; die Klammer erzeugt keinen Kasten
+    expect(huelle).toContain("<div data-look-inhalt>{children}</div>");
+    expect(lesen("src/components/look/look.css")).toContain(".look > [data-look-inhalt] { display: contents; }");
   });
 });
 
