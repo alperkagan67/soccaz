@@ -3,10 +3,10 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { matches, matchParticipants } from "@/db/schema";
 import { priceRules, venues } from "@/db/schema-finance";
-import { bereitSperre, getLobby, joinLobby, teamComplete, teamSperre } from "@/server/lobby";
+import { bereitSperre, getLobby, joinLobby, setReady, teamComplete, teamSperre } from "@/server/lobby";
 import { createPrivateGame } from "@/server/privategame";
 import { setSetting } from "@/server/settings";
-import { cleanup, makeUser } from "./helpers";
+import { cleanup, makeMatch, makeUser } from "./helpers";
 import { makeVollesTeam } from "./helpers-team";
 
 // Backlog 541/559: ist am Spiel noch kein Preis gespeichert und ergibt die Preisregel 0, verlangt der Server weder Karte noch Bezahlung (die Seite zeigt „kostenlos“).
@@ -20,6 +20,7 @@ const DAUER_OHNE_REGEL = 80;
 const DAUER_HALLE_TEUER = 81;
 const DAUER_HALLE_FREI = 82;
 const DAUER_NUR_HALLE = 83;
+const DAUER_HALLENWAHL = 76;
 const regeln: string[] = [];
 const hallen: string[] = [];
 
@@ -82,6 +83,32 @@ describe("Preis aus der Preisregel 0, am Spiel noch nichts gespeichert", () => {
       await schalter(true, karte);
       expect(await stand(s), `Karte ${karte}`).toEqual({ bereit: code, komplett: false });
     }
+  });
+
+  it("Teamspiel während der Hallenwahl: Standardregel 0, eine Halle kostet etwas: nie kostenlos, ohne Karte nicht bereit", async () => {
+    const [halle] = await db.insert(venues).values({ name: `E2E Wahlhalle ${Date.now()}`, city: "Essen", active: true }).returning();
+    hallen.push(halle.id);
+    await regel(DAUER_HALLENWAHL, 0);
+    await regel(DAUER_HALLENWAHL, 6000, halle.id);
+    const m = await makeMatch({ hoursAhead: 72, durationMin: DAUER_HALLENWAHL, priceCents: null, costCents: null });
+    const setzen = (werte: Partial<typeof matches.$inferInsert>) => db.update(matches).set(werte).where(eq(matches.id, m.match.id));
+    for (const vetoStatus of ["halls", "running"] as const) {
+      await setzen({ vetoStatus, venueId: null });
+      for (const karte of [true, false]) {
+        await schalter(true, karte);
+        await expect(setReady(m.adminA.id, m.match.id, true), `${vetoStatus}, Karte ${karte}`).rejects.toThrow("Erst müssen Uhrzeit und Halle feststehen.");
+      }
+    }
+    await db.update(matchParticipants).set({ readyAt: new Date() }).where(eq(matchParticipants.matchId, m.match.id));
+    await schalter(true, true);
+    expect(await teamComplete(db as never, m.match.id, m.home.id), "nie komplett ohne Karte, solange die Halle offen ist").toBe(false);
+    // Halle steht fest und kostet etwas: jetzt gilt die Kartenpflicht
+    await setzen({ vetoStatus: "done", venueId: halle.id });
+    await expect(setReady(m.adminA.id, m.match.id, true)).rejects.toThrow("Karte");
+    // Zahlungen AUS: unverändert, auch während der Hallenwahl
+    await setzen({ vetoStatus: "running", venueId: null });
+    await schalter(false, false);
+    await setReady(m.adminA.id, m.match.id, true);
   });
 });
 

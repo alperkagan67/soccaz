@@ -297,8 +297,13 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
   });
 }
 
-/** Kostenlos? Nach demselben Preis, den die Seite zeigt und die Fixierung nimmt (`displayPriceCents`, Backlog 541/559/586). Unbekannter Preis ist nicht kostenlos. */
-const spielKostenlos = async (tx: Tx, match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId">): Promise<boolean> => (await displayPriceCents(tx, match)) === 0;
+/** Die Teams wählen noch die Halle: der spätere Preis ist offen. */
+const hallenwahlOffen = (m: Pick<MatchRow, "venueId" | "vetoStatus">) => !m.venueId && (m.vetoStatus === "halls" || m.vetoStatus === "running");
+const HALLE_OFFEN_TEXT = "Erst müssen Uhrzeit und Halle feststehen.";
+
+/** Kostenlos? Nach demselben Preis, den die Seite zeigt und die Fixierung nimmt (`displayPriceCents`, Backlog 541/559/586). Unbekannter Preis ist nicht kostenlos, offene Hallenwahl auch nicht. */
+const spielKostenlos = async (tx: Tx, match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId" | "vetoStatus">): Promise<boolean> =>
+  (match.priceCents !== null || !hallenwahlOffen(match)) && (await displayPriceCents(tx, match)) === 0;
 
 /**
  * Ist das Team komplett? Mindestens so viele Spieler wie nötig, alle bereit und (bei eingeschalteten Zahlungen) alle bezahlt.
@@ -309,7 +314,7 @@ export async function teamComplete(tx: Tx, matchId: string, teamId: string): Pro
     .select({ userId: matchParticipants.userId, ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
     .from(matchParticipants)
     .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.teamId, teamId)));
-  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, durationMin: matches.durationMin, venueId: matches.venueId, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
+  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, durationMin: matches.durationMin, venueId: matches.venueId, vetoStatus: matches.vetoStatus, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
   const mindest = m ? mindestJeTeam(m) : MIN_READY_PER_TEAM; // nur die Mindestzahl hängt vom Spielformat ab, die Zahlungs- und Bereitprüfung bleibt
   const free = m ? await spielKostenlos(tx, m) : false; // kostenlos (0 €): keine Zahlungspflicht
   if (m && (await cardModeActive(tx, m))) {
@@ -340,7 +345,7 @@ export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bez
 
 /** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel. */
 export async function spielSperre(tx: Tx, match: MatchRow): Promise<BestaetigungsSperre | null> {
-  if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: "Erst müssen Uhrzeit und Halle feststehen." };
+  if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: HALLE_OFFEN_TEXT };
   if (await legacyMoneyBlocked(tx, match)) return { code: "altgeld", text: LEGACY_STILLGELEGT }; // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
   return null;
 }
@@ -500,7 +505,10 @@ export function leaveLobby(userId: string, matchId: string) {
 /** Warum jemand gerade nicht „bereit“ werden kann; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 363, Muster wie spielSperre). */
 export async function bereitSperre(tx: Tx, match: MatchRow, me: { paidCents: number; cardStatus: string | null }, userId: string): Promise<{ code: "planung" | "karte" | "bezahlung"; text: string } | null> {
   if (match.schedulingOpen) return { code: "planung", text: "Erst müssen die Teams Termin und Ort gemeinsam wählen." };
-  if (await cardModeActive(tx, match)) {
+  const karte = await cardModeActive(tx, match);
+  // Während der Hallenwahl sieht ein Spiel nach 0 € aus, wenn nur die Standardregel 0 ist: bei Zahlungen AN erst „bereit“, wenn die Halle feststeht (sonst Zusage ohne Karte)
+  if (match.priceCents === null && hallenwahlOffen(match) && (karte || (await paymentsEnabled(tx))) && (await displayPriceCents(tx, match)) === 0) return { code: "planung", text: HALLE_OFFEN_TEXT };
+  if (karte) {
     // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
     // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
     if (!(await spielKostenlos(tx, match)) && me.cardStatus !== "card_ready" && !(await validCovers(tx, match.id)).has(userId)) return { code: "karte", text: "Bitte hinterlege zuerst eine Karte." };
