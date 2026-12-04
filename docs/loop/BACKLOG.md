@@ -632,3 +632,6 @@ Status: offen / in Arbeit / fertig.
 | 627 | **Willkommen: Die feste Leiste mit „Zurück“ und „Weiter“ überdeckt den Erklärsatz** zu „Erst mal umschauen“. Quelle: Kombilauf A (2026-12-04). | offen |
 | 628 | **Willkommen: Die Fortschrittsliste ist 13 px groß, der Pflichtfeld-Hinweis 12 px** (Mindestmaß 14 px). Quelle: Kombilauf A (2026-12-04). | offen |
 | 629 | **Lobby: Der Teamname-Link ist 37 px breit, der Spielername 23 px hoch** (Mindestmaß 44 px). Quelle: Kombilauf A (2026-12-04). | offen |
+| 630 | **Hallenbewertung: Das Formular wird angeboten, obwohl man nicht bewerten darf;** der Grund erscheint erst nach dem Senden, und der eingegebene Text geht verloren. Quelle: Erstnutzer-Test 619 (2026-12-04). | offen |
+| 631 | **Privatspiel-Einladung nach eigenem Annehmen und „Zurück“: Der Text sagt, die Einladung sei ungültig oder zurückgezogen und man solle den Veranstalter fragen.** Das führt in die Irre, ein Weg zur Lobby fehlt. Quelle: Erstnutzer-Test 611 (2026-12-04). | offen |
+| 632 | **Benachrichtigungen: Posteingang und Einstellungen tragen dieselbe Überschrift.** Quelle: Erstnutzer-Test 620 (2026-12-04). | offen (niedrig) |
