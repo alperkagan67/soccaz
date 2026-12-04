@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 describe("Installationshinweis: Tippflächen", () => {
   const f = readFileSync("src/components/InstallHint.tsx", "utf8");
   it("„Installieren“ nutzt die Standardhöhe von .btn (44 px), keine kleinere Mindesthöhe", () => {
-    expect(f).toContain('className="btn btn-primary"');
+    expect(f).toContain('className="btn btn-ghost"'); // ruhig, nicht gefüllt (Backlog 582)
     expect(f).not.toMatch(/min-h-(?:[0-9]|10)\b/);
     expect(readFileSync("src/app/globals.css", "utf8")).toMatch(/\.btn \{[^}]*min-height: 44px;/);
   });

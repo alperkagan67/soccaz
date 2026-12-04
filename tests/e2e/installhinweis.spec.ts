@@ -77,5 +77,14 @@ test("Android: „Installieren“ und Schließen sind groß genug", async ({ bro
     .toBe(1);
   await gross(page, "Installieren");
   await gross(page, "Hinweis schließen");
+  // Backlog 582: im Hinweis ist nichts gefüllt, sonst stünde neben der Hauptaktion der Seite eine zweite
+  const gefuellt = await hinweis(page).evaluate((karte) => {
+    const probe = document.body.appendChild(document.createElement("div"));
+    probe.style.background = "var(--accent)";
+    const akzent = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return [...karte.querySelectorAll("button, a")].filter((e) => getComputedStyle(e).backgroundColor === akzent).map((e) => (e.textContent ?? "").trim());
+  });
+  expect(gefuellt).toEqual([]);
   await context.close();
 });
