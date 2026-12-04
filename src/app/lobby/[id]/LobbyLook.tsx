@@ -54,7 +54,7 @@ export function LobbyKopf({
 /** „Dein Stand“: Stand-Text und höchstens EINE Hauptaktion (Anmelden oder Zur Spielseite); die Aktionen der Panels stehen darunter wie bisher. */
 export function LobbyStand({ aktion, text, anmeldenHref, spielHref, uebersichtHref }: { aktion: string | null; text: string; anmeldenHref: string; spielHref: string; uebersichtHref?: string }) {
   const haupt =
-    aktion === "anmelden" ? { label: "Anmelden", href: anmeldenHref, testId: "lobby-stand-anmelden" } : aktion === "spielort" ? { label: "Spielort festlegen", href: "#spielort", testId: "lobby-stand-spielort" } : aktion === "spielseite" ? { label: "Zur Spielseite", href: spielHref, testId: undefined } : null;
+    aktion === "anmelden" ? { label: "Anmelden", href: anmeldenHref, testId: "lobby-stand-anmelden" } : aktion === "spielort" ? { label: "Spielort festlegen", href: "#venue", testId: "lobby-stand-spielort" } : aktion === "spielseite" ? { label: "Zur Spielseite", href: spielHref, testId: undefined } : null;
   // Sprungziel auf derselben Seite: gewöhnlicher Link, denn nur der setzt auch den Fokus (Next-Link scrollt nur, Backlog 583)
   const HauptZiel = haupt?.href.startsWith("#") ? "a" : Link;
   return (

@@ -181,8 +181,8 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
     expect(seite).toContain("halleOffen={!match.venueName && !match.venueText}");
     expect(seite).toContain("darfOrtSetzen: v.canManage,");
     expect(seite).toContain("karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),");
-    expect(seite).toContain('<a href="#spielort" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">');
-    expect(readFileSync("src/app/lobby/[id]/LobbyLook.tsx", "utf8")).toContain('aktion === "spielort" ? { label: "Spielort festlegen", href: "#spielort"');
+    expect(seite).toContain('<a href="#venue" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">');
+    expect(readFileSync("src/app/lobby/[id]/LobbyLook.tsx", "utf8")).toContain('aktion === "spielort" ? { label: "Spielort festlegen", href: "#venue"');
   });
 });
 

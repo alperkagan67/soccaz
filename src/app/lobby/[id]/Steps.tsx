@@ -5,7 +5,7 @@ export type StepDecision = { teamId: string; teamName: string; text: string; don
 const STEPS = ["Uhrzeit", "Halle", "Bezahlen"];
 const STEPS_AUS = ["Uhrzeit", "Halle", ZP.tournamentReadyFree]; // Zahlungen AUS: kein Bezahl-Text
 
-export function Steps({ current, decisions, title, aus = false, halleOffen = false }: { current: 1 | 2 | 3 | 4; decisions: StepDecision[]; title: string; aus?: boolean; halleOffen?: boolean }) {
+export function Steps({ current, decisions, title, aus = false, halleOffen = false, ortFeld = false }: { current: 1 | 2 | 3 | 4; decisions: StepDecision[]; title: string; aus?: boolean; halleOffen?: boolean; ortFeld?: boolean }) {
   // Backlog 542: der aktuelle Schritt liegt nie hinter einem offenen. Ist nach der Uhrzeit noch keine Halle gewählt, ist „Halle“ dran; data-step bleibt die Phase des Spiels.
   const halleNachholen = halleOffen && current > 2;
   return (
@@ -26,7 +26,7 @@ export function Steps({ current, decisions, title, aus = false, halleOffen = fal
           return (
             <li key={label} data-state={state} aria-current={state === "current" ? "step" : undefined} className={`rounded-lg border px-2 py-2 ${state === "current" ? "border-accent bg-accent-soft font-semibold text-accent-fg" : state === "done" ? "border-accent/40 text-accent-fg" : "border-line text-muted"}`}>
               {halleNachholen && n === 2 ? (
-                <a href="#spielort" className="-my-2 flex min-h-11 items-center justify-center underline">
+                <a href={ortFeld ? "#venue" : "#spielort"} className="-my-2 flex min-h-11 items-center justify-center underline">
                   {inhalt}
                   <span className="sr-only">, zum Spielort</span>
                 </a>

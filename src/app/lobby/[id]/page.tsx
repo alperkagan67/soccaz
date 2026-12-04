@@ -339,7 +339,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <p className="text-sm" data-testid="lobby-stand-text">{stand.zeile}</p>
         {fristKurz}
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
-        {stand.aktion === "spielort" && <a href="#spielort" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">Spielort festlegen</a>}
+        {stand.aktion === "spielort" && <a href="#venue" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">Spielort festlegen</a>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
         </>
@@ -462,7 +462,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} ortFeld={!open && !match.venueName && active && v.canManage} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -490,10 +490,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {match.status === "cancelled" && <p className="card text-sm text-ink">Dieses Spiel wurde abgesagt.</p>}
 
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
-      {/* tabIndex -1: wer „Spielort festlegen“ oder „zum Spielort“ folgt, bekommt auch den Fokus hierher (Backlog 583) */}
       {!open && !match.venueName && active && v.canManage && (
-        <section id="spielort" tabIndex={-1} aria-labelledby="spielort-titel" className="scroll-mt-20 card space-y-2">
-          <h2 id="spielort-titel" className="font-semibold">Spielort</h2>
+        <section id="spielort" className="scroll-mt-20 card space-y-2">
+          <h2 className="font-semibold">Spielort</h2>
           <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
         </section>
       )}
