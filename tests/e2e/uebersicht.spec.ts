@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { LOBBY_PAUSE_KURZ } from "../../src/lib/lobby-pause";
 import { clickWhenReady, setupLobby, clickReady } from "./flows";
 import { addParticipant, addTeamMember, closeContexts, closeTestDb, run, seedUser, teamIdByName } from "./helpers";
 import { query, setPlatformSetting } from "./helpers-db";
@@ -108,7 +109,8 @@ test("Bezahlung pausiert (Zahlungen AN, Kartenzahlung AUS, Spiel mit Preis): „
     await a.reload();
     const feld = a.getByTestId("final-confirm");
     await expect(feld.getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled({ timeout: 60_000 });
-    await expect(feld).toContainText("Bezahlung ist gerade nicht möglich");
+    await expect(feld).toContainText(LOBBY_PAUSE_KURZ);
+    await expect(a.getByTestId("lobby-pause-hinweis")).toBeVisible(); // der ganze Satz steht oben
     await expect(feld).not.toContainText("Noch nicht möglich"); // genau ein Grund (Backlog 364)
   } finally {
     await setPlatformSetting("payments_enabled", false);
