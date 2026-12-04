@@ -60,9 +60,10 @@ export function InstallHint({ push }: { push: boolean }) {
           <p className="text-muted">Tippe in Safari auf „Teilen“ und dann auf „Zum Home-Bildschirm“. {push ? "Nur so bekommst du auf dem iPhone Push-Nachrichten." : "So startest du Socaz wie eine App."}</p>
         ) : (
           <>
+            {/* ruhiger Knopf: Installieren ist nie die Hauptaktion einer Seite (Backlog 582) */}
             <p className="text-muted">Installiere Socaz auf deinem Startbildschirm für schnellen Zugriff{push ? " und Push-Nachrichten" : ""}.</p>
             <button
-              className="btn btn-primary !min-h-9"
+              className="btn btn-ghost"
               onClick={async () => {
                 await deferred?.prompt();
                 await deferred?.userChoice;
