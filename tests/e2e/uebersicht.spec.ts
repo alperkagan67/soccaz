@@ -127,7 +127,10 @@ test("Zu wenige Spieler in der Lobby: eigener Grund mit „Spieler einladen“, 
   await expect(feld.getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled({ timeout: 60_000 });
   await expect(feld).toContainText(/Noch nicht möglich\. Erst 1 von 4 Spielern in der Lobby/);
   await expect(feld.getByTestId("final-team").first()).toContainText("0 von 4 bereit"); // eine Zählweise: nie „0 von 0“ oder „1 von 1“ neben der Sperre
-  await expect(a.getByTestId("lobby-frist")).toContainText("Frist: Bis ");
+  // Die Frist steht einmal (598): die Zeit in der Kurzzeile, die Bedingungen darunter ohne Wiederholung
+  await expect(a.getByTestId("lobby-frist-kurz")).toHaveText(/^Frist: Bis .+ Uhr/);
+  await expect(a.getByTestId("lobby-frist")).toHaveText(/^Bis dahin (müssen alle bereit sein|muss eine Halle zugesagt haben)/);
+  await expect(a.locator("main").getByText("Frist: Bis ")).toHaveCount(1);
   await clickReady(feld.getByTestId("final-confirm-einladen"));
   await expect(a.locator("#spieler-einladen")).toBeInViewport();
   expect(await a.locator("#spieler-einladen").count()).toBe(1);

@@ -277,11 +277,11 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   // „Spieler einladen“ springt zum vorhandenen Einladen-Block (nur ein Anker auf der Seite, kein Link mit Token)
   const einladenImCaptainBlock = !isPrivate || neuPrivat;
   const einladenHref = sperre?.code === "zuwenig" && (einladenImCaptainBlock ? Boolean(myFinalTeamId && v.adminOf.includes(myFinalTeamId)) : Boolean(inviteUrl)) ? "#spieler-einladen" : null;
-  // Während der Planung steht die Frist oben. Sobald es eine Hauptaktion gibt: in „Dein Stand“ nur der Zeitpunkt (eine Zeile), der ganze Satz unter der Aktion; so stehen am Handy Frist und Hauptaktion in der ersten Ansicht
-  const fristKurz = frist && !open && <p className="text-sm font-semibold leading-5" data-testid="lobby-frist-kurz">Frist: Bis {formatDateTime(frist.frist)} Uhr</p>;
+  // Die Frist steht einmal (598): während der Planung ganz oben als Satz mit Zeit. Sonst nennt nur die Kurzzeile in „Dein Stand“ die Zeit (erste Ansicht am Handy, neben der Hauptaktion), der Satz darunter nennt die Bedingungen („Bis dahin …“)
+  const fristKurz = frist && !open && <p className="text-sm font-semibold leading-5" data-testid="lobby-frist-kurz">Frist: Bis {fristText(frist.frist, match.startsAt)}</p>;
   const fristHinweis = frist && (
     <p className="card text-sm" data-testid="lobby-frist">
-      Frist: Bis {fristText(frist.frist, match.startsAt)} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
+      {open ? `Frist: Bis ${fristText(frist.frist, match.startsAt)}` : "Bis dahin"} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
       {frist.beitrittEndet ? " Danach kann auch niemand mehr beitreten." : ""}
       {frist.austrittBis ? ` Austreten geht nur bis ${fristText(frist.austrittBis, match.startsAt)}.` : ""}
     </p>
