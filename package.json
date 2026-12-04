@@ -27,7 +27,7 @@
     "test:integration:commission": "node scripts/test-commission.mjs"
   },
   "dependencies": {
-    "@react-pdf/renderer": "^4.9.0",
+    "@react-pdf/renderer": "^4.9.2",
     "@sentry/node": "^10.78.0",
     "@stripe/react-stripe-js": "7.1.0",
     "@stripe/stripe-js": "10.4.0",
