@@ -81,13 +81,26 @@ async function fristSichtbar(page: import("@playwright/test").Page) {
 }
 
 // Impeccable Lauf 2 (P1-1, P1-2): Hauptaktion in der ersten Ansicht auf 390 px (im Fluss), keine Karte in der Karte, kein Überlauf, an LANGEN Namen gemessen (Seed-Namen, nicht nur Zahlen).
-async function ersteAnsicht(page: import("@playwright/test").Page, knopfOben = true) {
+async function ersteAnsicht(page: import("@playwright/test").Page) {
   await page.setViewportSize({ width: 390, height: 844 });
   const primary = page.locator("main .btn-primary").first();
   await expect(primary).toBeVisible({ timeout: 60_000 });
-  const box = await primary.boundingBox();
-  expect(box, "Hauptknopf hat eine Position").not.toBeNull();
-  if (knopfOben) expect(box!.y + box!.height, "Hauptknopf liegt in der ersten Ansicht (390x844)").toBeLessThanOrEqual(844);
+  // Backlog 546: ohne Scrollen sichtbar UND nicht von der festen unteren Leiste verdeckt (Höhe aus dem DOM; der Mittelknopf ragt über sie hinaus, deshalb zwei Trefferpunkte)
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  const lage = await primary.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const leisten = [...document.querySelectorAll("nav")].filter((n) => getComputedStyle(n).position === "fixed" && n.getClientRects().length > 0 && n.getBoundingClientRect().bottom >= innerHeight - 1);
+    // auch die Nachfahren zählen: der Mittelknopf ragt über die Oberkante der Leiste hinaus
+    const teile = leisten.flatMap((n) => [n, ...n.querySelectorAll("*")]).filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height > 1);
+    const frei = teile.length ? Math.min(...teile.map((e) => e.getBoundingClientRect().top)) : innerHeight;
+    const trifft = (y: number) => el.contains(document.elementFromPoint(r.left + r.width / 2, y));
+    return { leisten: leisten.length, unterkante: Math.round(r.bottom), frei: Math.round(frei), mitte: trifft(r.top + r.height / 2), unten: trifft(r.bottom - 4) };
+  });
+  console.log(`[546] ${JSON.stringify(lage)}`);
+  expect(lage.leisten, "die untere Leiste ist da").toBe(1);
+  expect(lage.unterkante, "Hauptknopf liegt über der unteren Leiste (390x844)").toBeLessThanOrEqual(lage.frei);
+  expect({ mitte: lage.mitte, unten: lage.unten }, "Hauptknopf ist nicht verdeckt").toEqual({ mitte: true, unten: true });
   expect(await page.locator("main .card .card").count(), "keine Karte in der Karte").toBe(0);
   expect(await page.locator("main .card div.rounded-lg.border").count(), "kein Rahmen um Zeilen in der Karte").toBe(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "kein seitliches Scrollen").toBe(true);
@@ -119,9 +132,7 @@ test(`Handy 390 mit langen Namen${look ? " (neuer Look)" : ""}: Bereit machen un
   await query("update match_participants set ready_at = now() where match_id = $1 and ready_at is null", [matchId]);
   await a.reload();
   await expect(a.getByTestId("lobby-stand")).toHaveAttribute("data-aktion", "final", { timeout: 60_000 });
-  // Backlog 546: im neuen Look liegt der Hauptknopf im Zustand final bei langen Namen schon auf main unter der ersten Ansicht (856 > 844, grosser Lobby-Kopf).
-  // Bis zum Fix wird dort nur die Frist geprueft; mit 546 wieder voll: Knopf sichtbar UND nicht von der unteren Leiste verdeckt.
-  await ersteAnsicht(a, !look);
+  await ersteAnsicht(a);
   await fristSichtbar(a);
   await expect(a.locator("main .btn-primary").first()).toContainText(/bestätigen|zusagen|Bestätigung/i);
   await expect(a.locator("[data-lobbyseite]")).toHaveCount(look ? 1 : 0);

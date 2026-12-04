@@ -889,3 +889,9 @@ body:has([data-look] [data-einladungsseite]) header a[href^="/anmelden"] { backg
 /* Zustand „angemeldet ohne Team“: nur „Eigenes Team gründen“ ist gefüllt; der Zweitweg („Link prüfen“, danach „Beitreten“) ist ein Umriss */
 .look [data-einladungsseite] [data-testid="gegner-kein-team"] form .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-einladungsseite] [data-testid="einladungslink-bestaetigen"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* Backlog 546: Lobby am Handy, kompakter Kopf: die Hauptaktion bleibt in der ersten Ansicht über der unteren Leiste */
+@media (max-width: 639px) {
+  .look [data-lobbyseite] .lk-lobby-titel { gap: 0.125rem 0.5rem; font-size: 1.375rem; line-height: 1.15; }
+  .look [data-lobbyseite] .lk-stand { padding: 0.875rem; }
+}
