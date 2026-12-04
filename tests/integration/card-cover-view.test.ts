@@ -65,6 +65,12 @@ describe("getCoverView: vor der Übernahme", () => {
     expect(await as(g, null)).toEqual({ canCover: [], covering: null, releasable: false, covered: false, pairs: [] }); // Gast: nichts
   });
 
+  it("Preis 0: nirgends ein Knopf (Backlog 520)", async () => {
+    const g = await game();
+    await db.update(matches).set({ priceCents: 0 }).where(eq(matches.id, g.match.id));
+    expect(await as(g, g.b)).toEqual({ canCover: [], covering: null, releasable: false, covered: false, pairs: [] });
+  });
+
   it("Kartenmodell AUS: nirgends ein Knopf", async () => {
     const g = await game();
     await setSetting(null, "card_payments_enabled", false);

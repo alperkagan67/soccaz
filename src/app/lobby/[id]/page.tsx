@@ -388,7 +388,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {active && !open && (
         <MyActions
-          aus={kartenhinweisAus(zahlungenAusSeite, cardOn)}
+          aus={ohnePreis || kartenhinweisAus(zahlungenAusSeite, cardOn)}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
@@ -429,7 +429,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
