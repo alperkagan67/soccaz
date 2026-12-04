@@ -41,6 +41,7 @@ test("iPhone: erst beim zweiten Besuch, nach dem Inhalt, nicht beim Anmelden; Sc
   await gross(page, "Hinweis schließen");
   await clickReady(hinweis(page).getByRole("button", { name: "Hinweis schließen" }));
   await expect(hinweis(page)).toHaveCount(0);
+  expect(await page.evaluate(() => document.activeElement !== document.body && Boolean(document.activeElement?.closest("main"))), "der Fokus geht nach dem Schließen nicht verloren").toBe(true);
 
   const danach = await besuch(context);
   await danach.waitForLoadState("networkidle");

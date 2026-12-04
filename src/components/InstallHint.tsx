@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { darfZeigen, imAblauf } from "@/lib/install-hinweis";
 
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
@@ -28,12 +28,25 @@ function detect(): Env {
 
 const subscribe = () => () => {};
 
+/** Der Hinweis verschwindet samt seinem Knopf: der Fokus geht auf das letzte sichtbare Bedienelement davor (sonst auf main), ohne zu scrollen. */
+function fokusWeitergeben(karte: HTMLElement | null) {
+  const main = karte?.closest("main");
+  if (!karte || !main) return;
+  const davor = [...main.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([type="hidden"]):not([disabled]), select:not([disabled]), textarea:not([disabled])')].filter(
+    (el) => !karte.contains(el) && el.getClientRects().length > 0 && Boolean(el.compareDocumentPosition(karte) & Node.DOCUMENT_POSITION_FOLLOWING),
+  );
+  const ziel = davor.at(-1) ?? main;
+  if (ziel === main) main.setAttribute("tabindex", "-1");
+  ziel.focus({ preventScroll: true });
+}
+
 /** Zeigt auf dem Handy einen Hinweis zum Installieren: Android per Knopf, iPhone mit Anleitung (Push geht dort nur installiert). push = Web-Push ist eingerichtet; ohne wird nichts versprochen. */
 export function InstallHint({ push }: { push: boolean }) {
   const env = useSyncExternalStore(subscribe, detect, (): Env => "server");
   const pfad = usePathname();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [closed, setClosed] = useState(false);
+  const karte = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const onPrompt = (e: Event) => {
@@ -53,11 +66,12 @@ export function InstallHint({ push }: { push: boolean }) {
     } catch {
       /* ohne Speicher bleibt der Hinweis nur für diese Sitzung geschlossen */
     }
+    fokusWeitergeben(karte.current);
     setClosed(true);
   };
 
   return (
-    <aside className="print-hide card flex items-start gap-3 border-accent" data-install-hinweis="" aria-label="App installieren">
+    <aside ref={karte} className="print-hide card flex items-start gap-3 border-accent" data-install-hinweis="" aria-label="App installieren">
       <div className="flex-1 space-y-1 text-sm">
         <p className="font-semibold">Socaz als App nutzen</p>
         {env === "ios" ? (

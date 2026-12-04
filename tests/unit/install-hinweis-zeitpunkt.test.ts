@@ -48,6 +48,14 @@ describe("imAblauf", () => {
 });
 
 describe("Verdrahtung und Platz", () => {
+  it("beim Schließen wird der Fokus weitergegeben, bevor der Hinweis verschwindet", () => {
+    const f = readFileSync("src/components/InstallHint.tsx", "utf8").replace(/\r\n/g, "\n");
+    expect(f.indexOf("fokusWeitergeben(karte.current);")).toBeGreaterThan(0);
+    expect(f.indexOf("fokusWeitergeben(karte.current);")).toBeLessThan(f.indexOf("setClosed(true);"));
+    expect(f).toContain("const ziel = davor.at(-1) ?? main;");
+    expect(f).toContain("ziel.focus({ preventScroll: true });");
+    expect(f).toContain("<aside ref={karte} ");
+  });
   it("neuer Look: der Platz für die untere Leiste steht hinter dem Hinweis, nicht davor", () => {
     const look = readFileSync("src/components/look/look.css", "utf8");
     expect(look).toContain("[data-look-fuss]) [data-install-hinweis] { margin-bottom: calc(6rem + env(safe-area-inset-bottom)); }");
