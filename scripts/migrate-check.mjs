@@ -142,7 +142,7 @@ try {
   const protokoll = (await fresh.query("select actor_id, action, entity, entity_id, after from audit_log")).rows;
   const [zeile] = protokoll;
   check(
-    protokoll.length === 1 && zeile.actor_id === null && zeile.action === "migration_0054_tournament_cleanup" && zeile.entity === "tournaments" && zeile.entity_id === "0054" &&
+    protokoll.length === 1 && zeile.actor_id === null && zeile.action === ["migration_0054", "tournament_cleanup"].join("_") && zeile.entity === "tournaments" && zeile.entity_id === "0054" &&
       zeile.after.confirmed_without_venue_reset === 0 && zeile.after.confirmed_by_cleaned === 0,
     "frische Datenbank: im Protokoll steht nur die Zeile der Bereinigung 0054 mit Zählern 0",
   );
