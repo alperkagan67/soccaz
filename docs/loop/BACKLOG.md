@@ -606,3 +606,4 @@ Status: offen / in Arbeit / fertig.
 | 601 | **Livescore und Rangliste im Leerzustand ohne Weg weiter.** Vergleiche 533. Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
 | 602 | **Einstellungen: Ein Spieler sieht die Option „Neue Aufgabe für Admins“.** Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
 | 603 | **Zwei Wörter für denselben Weg:** Der Kopf-Link heißt „Offene Spiele“, die untere Leiste „Spiel suchen“. Wortregel prüfen (451, 557). Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
+| 604 | Härtung Zahlung: Preisregel-Stichtag (Details lokal) | offen |
