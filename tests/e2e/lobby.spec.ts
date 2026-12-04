@@ -120,11 +120,16 @@ test("Lobby: Teammitglied tritt bei, Team voll, Einspringer von außen tritt aut
 });
 
 test("Lobby: private Lobby ist für Fremde gesperrt", async ({ browser }) => {
-  const { matchId } = await setupLobby(browser, "l3", "private");
+  const { matchId, nameA, nameB } = await setupLobby(browser, "l3", "private");
   const stranger = await (await browser.newContext()).newPage();
   await newUser(stranger, "l3x");
   await stranger.goto(`/lobby/${matchId}`);
-  await expect(stranger).toHaveURL(/\/app$/);
+  // Backlog 524: Erklärung unter derselben Adresse statt Umleitung, ohne Spieldaten
+  await expect(stranger.getByRole("heading", { name: "Diese Lobby ist nicht für dich freigegeben" })).toBeVisible();
+  await expect(stranger).toHaveURL(new RegExp(`/lobby/${matchId}$`));
+  await expect(stranger.getByRole("link", { name: "Zu meinen Spielen" })).toHaveAttribute("href", "/app");
+  const inhalt = await stranger.content();
+  for (const name of [nameA, nameB]) expect(inhalt).not.toContain(name);
   // auch der Live-Kanal ist gesperrt
   const status = await stranger.evaluate(async (id) => (await fetch(`/api/lobby/${id}/events`)).status, matchId);
   expect(status).toBe(404);
