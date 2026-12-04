@@ -6,9 +6,10 @@
 // Zustand gerendert (kein verstecktes Menü im DOM, keine toten Tab-Stopps; Test-IDs und Rollen wie bisher). Mindestversionen: siehe DESIGN.md (Popover-API).
 import Link from "next/link";
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useFormStatus } from "react-dom";
 import { buttonClasses } from "./ui/button-styles";
 
-export type MenuLabels = { games: string; profile: string; venue: string; venueSignup?: string; settings: string; notifications: string; admin: string; signOut: string; help: string; account: string; unread: string };
+export type MenuLabels = { games: string; profile: string; venue: string; venueSignup?: string; settings: string; notifications: string; admin: string; signOut: string; signingOut: string; help: string; account: string; unread: string };
 
 const ITEM = "ui-focus flex min-h-[var(--tap)] w-full items-center rounded-md px-3 text-left text-sm text-ink no-underline hover:bg-panel2";
 const SEPARATOR = "my-1 border-t border-line";
@@ -27,8 +28,25 @@ export type UserMenuProps = {
   signOutAction: () => Promise<void>;
 };
 
+/**
+ * Abmelden mit Rückmeldung (Backlog 573): solange die Antwort aussteht, ist der Eintrag beschriftet und nimmt keinen zweiten Klick an. Ohne Anzeige navigierte man weg,
+ * bevor das Sitzungs-Cookie gelöscht war, und blieb angemeldet. `aria-disabled` statt `disabled`: der Fokus bleibt im Menü.
+ */
+function SignOutItem({ label, pendingLabel, pending, onPending }: { label: string; pendingLabel: string; pending: boolean; onPending?: (pending: boolean) => void }) {
+  const status = useFormStatus();
+  useEffect(() => {
+    onPending?.(status.pending);
+  }, [status.pending, onPending]);
+  const busy = pending || status.pending;
+  return (
+    <button role="menuitem" type="submit" className={`${ITEM}${busy ? " opacity-60" : ""}`} aria-disabled={busy || undefined} onClick={busy ? (e) => e.preventDefault() : undefined}>
+      {busy ? pendingLabel : label}
+    </button>
+  );
+}
+
 /** Der Inhalt des Menüs (eigene Komponente, damit er ohne Browser als statisches Markup geprüft werden kann). */
-export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, showVenueSignup = false, labels, signOutAction, onNavigate }: Omit<UserMenuProps, "avatarUrl"> & { onNavigate?: () => void }) {
+export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, showVenueSignup = false, labels, signOutAction, onNavigate, signOutPending = false, onSignOutPending }: Omit<UserMenuProps, "avatarUrl"> & { onNavigate?: () => void; signOutPending?: boolean; onSignOutPending?: (pending: boolean) => void }) {
   const titleId = useId();
   return (
     <div data-testid="user-menu" className="space-y-1">
@@ -36,6 +54,7 @@ export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, sh
       <p id={titleId} className="truncate border-b border-line px-3 pb-2 pt-1 font-semibold" data-testid="user-menu-name">
         {name}
       </p>
+      <div>
       <div role="menu" aria-labelledby={titleId} className="space-y-1">
         {/* Gruppe 1: wohin der Nutzer meistens will (Textentscheid t9): Meine Spiele, Mein Profil, bei Betreibern Meine Halle, bei Admins Admin */}
         <Link role="menuitem" href="/app" className={ITEM} onClick={onNavigate}>
@@ -84,10 +103,11 @@ export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, sh
         <div role="separator" className={SEPARATOR} />
         {/* Abmelden ist nur das Abmelden vom Konto (Logout, begriffe.md) */}
         <form action={signOutAction} role="none">
-          <button role="menuitem" type="submit" className={ITEM}>
-            {labels.signOut}
-          </button>
+          <SignOutItem label={labels.signOut} pendingLabel={labels.signingOut} pending={signOutPending} onPending={onSignOutPending} />
         </form>
+      </div>
+      {/* Ansage für Screenreader: steht leer bereit und außerhalb von role=menu (dort sind nur Einträge und Trenner erlaubt) */}
+      <span role="status" className={signOutPending ? "sr-only" : "absolute"}>{signOutPending ? labels.signingOut : null}</span>
       </div>
     </div>
   );
@@ -102,6 +122,7 @@ export function UserMenu(props: UserMenuProps) {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
 
   // Position unter dem Knopf, rechtsbündig (CSS-Anker gibt es noch nicht überall), und so hoch wie der Platz es erlaubt (niedrige Fenster, Zoom).
   // `beforetoggle` läuft vor dem Anzeigen: kein Springen.
@@ -189,7 +210,8 @@ export function UserMenu(props: UserMenuProps) {
         onKeyDown={onKeyDown}
         className="fixed inset-auto m-0 w-[min(18rem,calc(100vw-1rem))] overflow-y-auto overscroll-contain rounded-xl border border-rim bg-panel p-2 text-sm text-ink shadow-2xl not-supports-[selector(:popover-open)]:hidden"
       >
-        {(open || !mounted) && <UserMenuContent {...props} onNavigate={close} />}
+        {/* während des Abmeldens bleibt der Inhalt auch bei geschlossenem Menü bestehen, damit die Anzeige beim Wiederöffnen noch stimmt */}
+        {(open || !mounted || signingOut) && <UserMenuContent {...props} onNavigate={close} signOutPending={signingOut} onSignOutPending={setSigningOut} />}
       </div>
     </>
   );

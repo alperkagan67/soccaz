@@ -4,10 +4,10 @@ import { describe, expect, it } from "vitest";
 import { UserMenu, UserMenuContent, type UserMenuProps } from "@/components/UserMenu";
 
 // M2-4a: Struktur des Konto-Menüs als statisches Markup (vitest läuft ohne DOM; Tastatur, Fokus und Schließen: tests/e2e/user-menu.spec.ts).
-const labels = { games: "Meine Spiele", profile: "Mein Profil", venue: "Meine Halle", settings: "Konto und Einstellungen", notifications: "Benachrichtigungen", admin: "Admin", signOut: "Abmelden", help: "Hilfe", account: "Konto", unread: "ungelesen" };
+const labels = { games: "Meine Spiele", profile: "Mein Profil", venue: "Meine Halle", settings: "Konto und Einstellungen", notifications: "Benachrichtigungen", admin: "Admin", signOut: "Abmelden", signingOut: "Wird abgemeldet …", help: "Hilfe", account: "Konto", unread: "ungelesen" };
 const base: UserMenuProps = { name: "Alex Beispiel", userId: "u-1", avatarUrl: null, unread: 0, showAdmin: false, showVenue: false, labels, signOutAction: async () => {} };
 const menu = (p: Partial<UserMenuProps> = {}) => renderToStaticMarkup(createElement(UserMenu, { ...base, ...p }));
-const content = (p: Partial<UserMenuProps> = {}) => renderToStaticMarkup(createElement(UserMenuContent, { ...base, ...p }));
+const content = (p: Partial<UserMenuProps> & { signOutPending?: boolean } = {}) => renderToStaticMarkup(createElement(UserMenuContent, { ...base, ...p }));
 
 describe("UserMenu (M2-4a)", () => {
   it("Anfangsbuchstabe im Kreis steht nicht als Text, sondern als CSS-Inhalt (axe label-content-name-mismatch, Backlog 292)", () => {
@@ -150,5 +150,18 @@ describe("UserMenuContent (M2-4a)", () => {
 
   it("Abmelden ist ein Absenden-Knopf im Formular (funktioniert auch ohne Skript), Rolle menuitem", () => {
     expect(content()).toMatch(/<form[^>]*role="none"[^>]*><button role="menuitem" type="submit"/);
+  });
+
+  it("Backlog 573: während des Abmeldens beschriftet und für einen zweiten Klick gesperrt, ohne den Fokus zu verlieren", () => {
+    const c = content({ signOutPending: true });
+    expect(c).toMatch(/<button role="menuitem" type="submit"[^>]*aria-disabled="true"[^>]*>Wird abgemeldet …<\/button>/);
+    expect(c).not.toMatch(/<button[^>]*\sdisabled(=|\s|>)/); // aria-disabled statt disabled: der Fokus bleibt
+    expect(content()).not.toContain('aria-disabled="true"');
+    expect(content()).not.toContain("Wird abgemeldet");
+  });
+
+  it("Backlog 573: die Ansage steht schon vorher leer bereit und außerhalb von role=menu", () => {
+    expect(content()).toMatch(/<\/form><\/div><span role="status"[^>]*><\/span>/);
+    expect(content({ signOutPending: true })).toMatch(/<\/form><\/div><span role="status" class="sr-only">Wird abgemeldet …<\/span>/);
   });
 });
