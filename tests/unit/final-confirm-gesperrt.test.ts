@@ -29,6 +29,8 @@ describe("FinalConfirm", () => {
       expect(knopf(m)).toContain('disabled=""');
       expect(knopf(m)).toContain('aria-describedby="final-confirm-grund"');
       expect(knopf(m)).not.toContain("btn-primary");
+      for (const klasse of ["disabled:!bg-transparent", "disabled:!text-muted", "disabled:!border-dashed", "disabled:!cursor-not-allowed"]) expect(knopf(m)).toContain(klasse); // sieht gesperrt aus, nicht nur blasser
+      expect(knopf(m)).not.toContain("opacity");
       expect(m).toContain(`id="final-confirm-grund" class="text-sm text-muted">${grund}<`);
       expect(m.match(/final-confirm-grund"/g)).toHaveLength(2); // aria-describedby und die eine Zeile
     }

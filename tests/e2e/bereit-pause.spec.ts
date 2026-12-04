@@ -29,7 +29,9 @@ test("Pause: Bereit gesperrt mit Grund und ohne Hauptaktion; bei Preis 0 wieder 
   await expect(a.getByTestId("bereit-grund")).toHaveText(LOBBY_PAUSE_KURZ); // der ganze Satz steht oben im Hinweis
   await expect(a.getByTestId("lobby-stand-text")).toHaveText("Du bist dabei, aber noch nicht bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.");
   await expect(a.getByTestId("lobby-stand")).toHaveAttribute("data-aktion", "keine");
-  await pruefeGesperrt(a, [["Bereit (Pause)", knopf]]);
+  const bestaetigen = a.getByTestId("final-confirm").getByRole("button", { name: /(Preis|Spiel) bestätigen/ });
+  await expect(bestaetigen).toBeDisabled();
+  await pruefeGesperrt(a, [["Bereit (Pause)", knopf], ["Bestätigung des Captains (Pause)", bestaetigen]]);
 
   await query("update matches set price_cents = 0, cost_cents = 0 where id = $1", [matchId]);
   await a.goto(`/lobby/${matchId}`);

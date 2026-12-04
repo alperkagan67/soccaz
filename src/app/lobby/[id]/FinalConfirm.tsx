@@ -4,13 +4,16 @@ import { ActionButton } from "@/components/ActionButton";
 import { finalConfirmAction } from "@/server/actions";
 import { ZP, finalConfirmHinweis } from "@/lib/zahlungspflicht-texte";
 
+// Gesperrt sieht gesperrt aus; gleiche Klassen wie beim Bereit-Knopf (LobbyClient) und in CardForm.
+const GESPERRT = "disabled:!bg-transparent disabled:!text-muted disabled:!border-dashed disabled:!border-[var(--control-line)] disabled:!cursor-not-allowed disabled:!filter-none";
+
 export type FinalTeam = { id: string; name: string; confirmed: boolean; ready: number; paid: number; total: number; complete: boolean };
 /** Zum Schluss bestätigt jeder Captain, dass sein Team komplett bereit und bezahlt ist; bestätigen beide, öffnet sich die Spielübersicht. Die Hauptaktion steht oben, Team-Zeilen und Erklärung darunter (Impeccable Lauf 2, P1-2). */
 export function FinalConfirm({ matchId, teams, myTeamId, paymentsOn, minPlayers, payable, amountText, primary = false, priceOpen = false, sperre = null, einladenHref = null }: { primary?: boolean; priceOpen?: boolean; /** Grund, warum die Aktion ablehnen würde (server/lobby.ts), sonst null. */ sperre?: string | null; /** Anker zum Einladen-Block, wenn zu wenige Spieler in der Lobby sind */ einladenHref?: string | null; matchId: string; teams: FinalTeam[]; myTeamId: string | null; paymentsOn: boolean; minPlayers: number; payable: boolean; amountText: string | null }) {
   const mine = teams.find((t) => t.id === myTeamId);
   // Backlog 357/364: würde der Server ablehnen, ist der Knopf gesperrt und nennt genau EINEN Grund (die Entscheidung trifft server/lobby.ts, nicht diese Komponente)
   const grund = sperre;
-  const knopfKlasse = `btn ${primary && !grund ? "btn-primary" : "btn-ghost"} w-full disabled:opacity-60`;
+  const knopfKlasse = `btn ${primary && !grund ? "btn-primary" : "btn-ghost"} w-full ${grund ? GESPERRT : "disabled:opacity-60"}`; // ohne Grund ist der Knopf nur beim Absenden kurz gesperrt
   return (
     <section className="card space-y-3 border-accent/60" aria-label={payable ? ZP.finalHeading : ZP.finalHeadingFree} data-testid="final-confirm">
       <div>
