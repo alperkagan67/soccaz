@@ -8,7 +8,6 @@ import { matchParticipants, matches, paymentCharges, teamMembers, teams, users }
 import { venues } from "@/db/schema-finance";
 import { EINSPRINGER_MIN_MITGLIEDER, MIN_READY_PER_TEAM, hasFreeSlot, mindestJeTeam, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
 import type { Role } from "@/lib/roles";
-import { priceFor } from "./pricing";
 import { audit } from "./audit";
 import { reverseCommission } from "./commission";
 import { teamName, userName } from "./names";
@@ -53,6 +52,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       startsAt: matches.startsAt,
       durationMin: matches.durationMin,
       venueText: matches.venueText,
+      venueId: matches.venueId, // nur für den Preis (Regel der Halle), wird vor der Rückgabe entfernt
       venueName: venues.name,
       venueAddress: venues.address,
       venueContact: venues.contact,
@@ -131,6 +131,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   const me = viewer ? (participants.find((p) => p.userId === viewer.id) ?? null) : null;
   const platformAdmin = viewer?.role === "admin";
   const { dbJetzt, ...matchOhneUhr } = match; // die Datenbankuhr ist nur Rechengröße: nicht im zurückgegebenen match (geht sonst an Client-Komponenten)
+  delete (matchOhneUhr as { venueId?: string | null }).venueId; // die Halle-Kennung bleibt serverseitig
   const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));
   const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
@@ -296,14 +297,8 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
   });
 }
 
-/**
- * Kostenlos? Gespeicherter Preis 0, oder noch keiner gespeichert und sowohl der angezeigte als auch der später fixierte Preis (Regel der Halle des Spiels,
- * wie in `ensurePrice`) sind 0 (Backlog 541/559). Im Zweifel nicht kostenlos: sonst entfiele eine Karte oder Zahlung, die später gebraucht wird.
- */
-async function spielKostenlos(tx: Tx, match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId">): Promise<boolean> {
-  if (match.priceCents !== null) return match.priceCents === 0;
-  return (await displayPriceCents(tx, match)) === 0 && (await priceFor(tx, match.venueId, match.durationMin))?.priceCents === 0;
-}
+/** Kostenlos? Nach demselben Preis, den die Seite zeigt und die Fixierung nimmt (`displayPriceCents`, Backlog 541/559/586). Unbekannter Preis ist nicht kostenlos. */
+const spielKostenlos = async (tx: Tx, match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId">): Promise<boolean> => (await displayPriceCents(tx, match)) === 0;
 
 /**
  * Ist das Team komplett? Mindestens so viele Spieler wie nötig, alle bereit und (bei eingeschalteten Zahlungen) alle bezahlt.

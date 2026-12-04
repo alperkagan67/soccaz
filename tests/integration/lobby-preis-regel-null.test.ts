@@ -3,7 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { matches, matchParticipants } from "@/db/schema";
 import { priceRules, venues } from "@/db/schema-finance";
-import { bereitSperre, joinLobby, teamComplete } from "@/server/lobby";
+import { bereitSperre, getLobby, joinLobby, teamComplete, teamSperre } from "@/server/lobby";
 import { createPrivateGame } from "@/server/privategame";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeUser } from "./helpers";
@@ -17,6 +17,9 @@ const DAUER_NULL = 77;
 const DAUER_PREIS = 78;
 const DAUER_HALLE = 79;
 const DAUER_OHNE_REGEL = 80;
+const DAUER_HALLE_TEUER = 81;
+const DAUER_HALLE_FREI = 82;
+const DAUER_NUR_HALLE = 83;
 const regeln: string[] = [];
 const hallen: string[] = [];
 
@@ -79,5 +82,51 @@ describe("Preis aus der Preisregel 0, am Spiel noch nichts gespeichert", () => {
       await schalter(true, karte);
       expect(await stand(s), `Karte ${karte}`).toEqual({ bereit: code, komplett: false });
     }
+  });
+});
+
+// Backlog 586: Anzeige und Sperren lesen dieselbe Preisregel wie die Fixierung (die der Halle des Spiels vor der Standardregel).
+describe("Preis laut Halle des Spiels: Anzeige und Sperren", () => {
+  async function halle() {
+    const [h] = await db.insert(venues).values({ name: `E2E Regelhalle ${Date.now()}-${hallen.length}`, city: "Essen", active: true }).returning();
+    hallen.push(h.id);
+    return h.id;
+  }
+  const angezeigt = async (id: string) => (await getLobby(id))!.payments.priceCents;
+  const letzte = async (s: Awaited<ReturnType<typeof spiel>>) => (await teamSperre(db as never, s.row, s.teamId))?.code ?? null;
+
+  it("Halle teurer als Standard 0: angezeigt wird der Hallenpreis, die letzte Bestätigung verlangt, was er verlangt", async () => {
+    const h = await halle();
+    await regel(DAUER_HALLE_TEUER, 0);
+    await regel(DAUER_HALLE_TEUER, 6000, h);
+    const s = await spiel(DAUER_HALLE_TEUER, h);
+    expect(await angezeigt(s.row.id)).toBe(6000);
+    expect((await getLobby(s.row.id))!.match).not.toHaveProperty("venueId"); // bleibt serverseitig
+    await schalter(true, false);
+    expect(await letzte(s)).toBe("bezahlung");
+    await schalter(true, true);
+    expect(await letzte(s)).toBe("team"); // ohne Karten nicht komplett
+  });
+
+  it("Halle 0 bei teurem Standard: kostenlos in Anzeige, Bereit und Bestätigung", async () => {
+    const h = await halle();
+    await regel(DAUER_HALLE_FREI, 6000);
+    await regel(DAUER_HALLE_FREI, 0, h);
+    const s = await spiel(DAUER_HALLE_FREI, h);
+    expect(await angezeigt(s.row.id)).toBe(0);
+    for (const karte of [true, false]) {
+      await schalter(true, karte);
+      expect(await stand(s), `Karte ${karte}`).toEqual({ bereit: null, komplett: true });
+      expect(await letzte(s), `Karte ${karte}`).toBeNull();
+    }
+  });
+
+  it("nur eine Hallenregel, keine Standardregel: der Preis ist nicht „offen“", async () => {
+    const h = await halle();
+    await regel(DAUER_NUR_HALLE, 4000, h);
+    const s = await spiel(DAUER_NUR_HALLE, h);
+    expect(await angezeigt(s.row.id)).toBe(4000);
+    await schalter(true, true);
+    expect(await letzte(s)).toBe("team");
   });
 });

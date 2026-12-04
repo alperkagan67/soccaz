@@ -153,9 +153,9 @@ export async function leaveClosed(tx: Pick<Tx, "select">, match: DeadlineFields,
   return privateListLocked(match);
 }
 
-/** Preis, den die Lobby-Seite zeigt UND den die letzte Bestaetigung prueft (Backlog 233): der am Spiel gespeicherte, sonst der Standardpreis der Preisregeln, sonst null (unbekannt). */
-export async function displayPriceCents(exec: Parameters<typeof priceFor>[0], match: Pick<MatchRow, "priceCents" | "durationMin">): Promise<number | null> {
-  return match.priceCents ?? (await priceFor(exec, null, match.durationMin))?.priceCents ?? null;
+/** Preis, den die Lobby-Seite zeigt UND den die Sperren pruefen (Backlog 233): der am Spiel gespeicherte, sonst der Preis der Regel, die `ensurePrice` fixiert (Halle des Spiels vor Standard, Backlog 586), sonst null (unbekannt). */
+export async function displayPriceCents(exec: Parameters<typeof priceFor>[0], match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId">): Promise<number | null> {
+  return match.priceCents ?? (await priceFor(exec, match.venueId, match.durationMin))?.priceCents ?? null;
 }
 
 /** Preis des Spiels, falls noch nicht festgelegt aus den Preisregeln (Halle oder Standard) ermitteln und am Spiel speichern. */
