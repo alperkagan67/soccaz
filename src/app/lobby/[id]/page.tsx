@@ -86,6 +86,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const zahlungenAusSeite = await zahlungenAus(); // Zahlungen AUS: kein Bezahl-Text auf der Seite
   const cardSwitchOn = await cardPaymentsEnabled(); // Schalter der Kartenzahlung (nicht das Kartenmodell dieses Spiels), nur für den Pausen-Hinweis
   const cardOn = await cardModeActive(db, match); // pro Spiel: Schalter EIN, Frist-Regel-Spiel und keine bezahlten Plätze aus dem Altmodell
+  const kartenAnzeige = karteGefragt(cardOn, payments.priceCents); // Backlog 520: bei 0 € weder Karten-Schritt noch Karten-Anzeigen
+  const ohnePreis = payments.priceCents === 0;
   // Sichtbarkeit je Betrachter wird HIER auf dem Server entschieden (Vertrag 012, AC-12/AC-20): Gäste sehen keinen Status je Person, Mitspieler nur die neutrale
   // rote Ampel ohne Grund, nur der Betroffene und der Captain/Veranstalter den echten Status. Der Rohstatus erreicht die Seite nie.
   // "Gast" für Namen = nicht angemeldet; "Gast" für den Zahlstatus je Person = keine Teilnahme (siehe audienceFor in card-visibility.ts)
@@ -162,7 +164,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           : step === 3 || step === 4
             ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome, da: counts.home }, { id: match.awayId, name: match.awayName, ready: counts.readyAway, da: counts.away }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= bereitSoll(t.da, mindest), text: `${t.ready} von ${bereitSoll(t.da, mindest)} Spielern bereit` }))
             : [];
-  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen.") : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
+  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen.") : (kartenAnzeige ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite || ohnePreis ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
   const slots = scheduling ? windowSlots(scheduling.windows, match.durationMin, new Date()).map((d) => ({ value: toBerlinInputValue(d), label: `${formatTime(d)} Uhr` })) : [];
   const dayText = scheduling && scheduling.windows.length ? scheduling.windows.map((w) => new Date(w.from).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit" })).filter((d, i, a) => a.indexOf(d) === i).join(" oder ") : null;
   const myAdminTeam = [match.homeId, match.awayId].find((id) => v.adminOf.includes(id)) ?? null;
@@ -226,7 +228,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     canJoin: v.canJoin,
     canJoinAsSubstitute: v.canJoinAsSubstitute,
     teamFull: v.teamFull,
-    cardOn: karteGefragt(cardOn, payments.priceCents),
+    cardOn: kartenAnzeige,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
@@ -392,13 +394,13 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           ready={v.participant?.ready ?? false}
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
-          card={karteGefragt(cardOn, payments.priceCents) && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
+          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}
 
       <LobbyCaptainBarFor
         role={{ active, canManage: v.canManage, adminTeams: v.adminOf.length, platformAdmin: v.platformAdmin }}
-          teams={teamsView.filter((t) => canAdminTeam(t.id)).map((t) => ({ id: t.id, name: t.name, count: bereitSoll(t.count, mindest), ready: t.ready, cardsReady: cardOn ? teamCardsReady[t.id] === true : null }))}
+          teams={teamsView.filter((t) => canAdminTeam(t.id)).map((t) => ({ id: t.id, name: t.name, count: bereitSoll(t.count, mindest), ready: t.ready, cardsReady: kartenAnzeige ? teamCardsReady[t.id] === true : null }))}
           failures={failedForManager.map((f) => ({
             ...f,
             step: cover.canCover.includes(f.userId) ? <CoverButton matchId={match.id} targetUserId={f.userId} targetName={f.name} amounts={coverAmounts} mandateText={coverMandate} /> : null,
@@ -523,7 +525,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </section>
       )}
 
-      {canSeeLights && (cardOn ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled} />)}
+      {canSeeLights && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis} />)}
       <div className="grid gap-3 sm:grid-cols-2">
         {teamsView.map((t) => (
           <section key={t.id} className="card space-y-2">
@@ -543,7 +545,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
                     {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
                   </span>
                   <span className="flex items-center gap-2">
-                    {cardOn ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled} showLabel /> : null}
+                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis} showLabel /> : null}
                     {cover.canCover.includes(p.userId) && <CoverButton matchId={match.id} targetUserId={p.userId} targetName={p.name} amounts={coverAmounts} mandateText={coverMandate} />}
                     {active && p.userId !== user?.id && canAdminTeam(t.id) && (
                       <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={[]} canUnassign={altPrivat && !p.ready && !p.paid} />

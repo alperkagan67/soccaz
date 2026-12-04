@@ -26,6 +26,10 @@ afterAll(async () => {
   await cleanup();
 });
 
+// Karten-Legende und Ampelwörter des Kartenmodells (components/PlayerLight, lib/card-view)
+const KARTENLEGENDE = 'data-testid="card-light-legend"';
+const KARTEN_ANZEIGEN = [KARTENLEGENDE, "Keine Karte", "Zahlung ausstehend", "Karte hinterlegt", "Karten hinterlegt", "Bereit und bezahlt"];
+
 async function lobbyHtml(rentCents: number) {
   const cap = await makeUser("kpn");
   const { team } = await makeVollesTeam(cap.id, "Heim", 4);
@@ -41,16 +45,21 @@ async function lobbyHtml(rentCents: number) {
 describe("Lobby: Karte hinterlegen", () => {
   it("Zahlungen AN und Preis: der Schritt erscheint (Gegenprobe)", async () => {
     await schalter(true, true);
-    expect(await lobbyHtml(4000)).toContain("Karte hinterlegen");
+    const html = await lobbyHtml(4000);
+    expect(html).toContain("Karte hinterlegen");
+    expect(html).toContain(KARTENLEGENDE);
   });
   it("Zahlungen AN und 0 €: nie", async () => {
     await schalter(true, true);
     const html = await lobbyHtml(0);
     expect(html).not.toContain("Karte hinterlegen");
     expect(html).toContain("bereit machen");
+    for (const wort of KARTEN_ANZEIGEN) expect(html, wort).not.toContain(wort);
   });
-  it("Zahlungen AUS: nie", async () => {
+  it("Zahlungen AUS, auch mit Preis: nie", async () => {
     await schalter(false, true);
-    expect(await lobbyHtml(0)).not.toContain("Karte hinterlegen");
+    const html = await lobbyHtml(4000);
+    expect(html).not.toContain("Karte hinterlegen");
+    for (const wort of KARTEN_ANZEIGEN) expect(html, wort).not.toContain(wort);
   });
 });
