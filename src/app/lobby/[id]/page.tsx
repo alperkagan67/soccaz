@@ -258,6 +258,15 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   // „Spieler einladen“ springt zum vorhandenen Einladen-Block (nur ein Anker auf der Seite, kein Link mit Token)
   const einladenImCaptainBlock = !isPrivate || neuPrivat;
   const einladenHref = sperre?.code === "zuwenig" && (einladenImCaptainBlock ? Boolean(myFinalTeamId && v.adminOf.includes(myFinalTeamId)) : Boolean(inviteUrl)) ? "#spieler-einladen" : null;
+  // Während der Planung steht die Frist oben; sobald es eine Hauptaktion gibt, direkt darunter, damit diese am Handy in der ersten Ansicht bleibt
+  const fristHinweis = frist && (
+    <p className="card text-sm" data-testid="lobby-frist">
+      Frist: Bis {fristText(frist.frist, match.startsAt)} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
+      {frist.beitrittEndet ? " Danach kann auch niemand mehr beitreten." : ""}
+      {frist.austrittBis ? ` Austreten geht nur bis ${fristText(frist.austrittBis, match.startsAt)}.` : ""}
+    </p>
+  );
+
   return (
     <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
       {imLook ? (
@@ -317,13 +326,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </p>
       )}
 
-      {frist && (
-        <p className="card text-sm" data-testid="lobby-frist">
-          Frist: Bis {fristText(frist.frist, match.startsAt)} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
-          {frist.beitrittEndet ? " Danach kann auch niemand mehr beitreten." : ""}
-          {frist.austrittBis ? ` Austreten geht nur bis ${fristText(frist.austrittBis, match.startsAt)}.` : ""}
-        </p>
-      )}
+      {open && fristHinweis}
 
       {/* Handlungsbereich: die Hauptaktion steht direkt unter Dein Stand (Impeccable Lauf 2, P1-2), im Fluss, keine feste Leiste */}
 
@@ -395,6 +398,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           card={cardOn && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}
+
+      {!open && fristHinweis}
 
       <LobbyCaptainBarFor
         role={{ active, canManage: v.canManage, adminTeams: v.adminOf.length, platformAdmin: v.platformAdmin }}
