@@ -53,7 +53,9 @@ import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
 import { lookAn } from "@/server/look-schalter";
-import { LobbyHinweise, LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
+import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
+import { LobbyAktionsleiste } from "./LobbyAktionsleiste";
+import { lobbyLeiste } from "@/lib/lobby-hauptaktion";
 import { PHASE_LABEL } from "@/lib/lobby-phase";
 import { AbsageNachAbbuchung } from "./AbsageNachAbbuchung";
 import { isOwner } from "@/lib/roles";
@@ -247,6 +249,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
   });
 
+  const leiste = lobbyLeiste(stand.aktion);
   const imLook = await lookAn();
   // Begriffsverzeichnis 7.1: Kurzsatz einmal am Ort der ersten Begegnung, einklappbar (eine Quelle für beide Darstellungen)
   const erklaerung = (
@@ -288,11 +291,13 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           <LobbyKopf
             nummer={`${isPrivate ? "Privatspiel" : "Spiel"} #${match.number} · ${isPrivate ? "nicht öffentlich, nur per Einladungslink" : "Lobby"}`}
             live={<LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />}
+            erklaerung={erklaerung}
             heim={match.homeName}
             gast={match.awayName}
             meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}</>}
             status={status.label}
             statusTon={STATUS_TON_LOBBY[view.phase] ?? "info"}
+            chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
           />
           {/* Frist dicht unter der Karte: am Handy bleibt die Hauptaktion in der ersten Ansicht */}
           <div className="space-y-1">
@@ -336,6 +341,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       </section>
         </>
       )}
+
+      {/* Handy: führt zum Hauptknopf, solange er nicht zu sehen ist; Platz im DOM direkt nach „Dein Stand“ (Tab-Reihenfolge) */}
+      {leiste && <LobbyAktionsleiste leiste={leiste} />}
 
       {pausiert && (
         <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">
@@ -421,13 +429,6 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       )}
 
       {!open && fristHinweis}
-
-      {imLook && (
-        <LobbyHinweise
-          chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
-          erklaerung={erklaerung}
-        />
-      )}
 
       <LobbyCaptainBarFor
         role={{ active, canManage: v.canManage, adminTeams: v.adminOf.length, platformAdmin: v.platformAdmin }}

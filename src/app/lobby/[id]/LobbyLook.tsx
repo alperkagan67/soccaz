@@ -10,19 +10,23 @@ export const STATUS_TON_LOBBY: Record<string, LookStatusTon> = { offen: "info", 
 export function LobbyKopf({
   nummer,
   live,
+  erklaerung,
   heim,
   gast,
   meta,
   status,
   statusTon,
+  chance,
 }: {
   nummer: string;
   live: ReactNode;
+  erklaerung: ReactNode;
   heim: string;
   gast: string;
   meta: ReactNode;
   status: string;
   statusTon: LookStatusTon;
+  chance?: string;
 }) {
   return (
     <header className="lk-kopf space-y-3" data-testid="lobby-kopf">
@@ -40,18 +44,10 @@ export function LobbyKopf({
           <span data-testid="match-status"><LookStatus ton={statusTon} label={status} /></span>
         </div>
         <p className="lk-text lk-lobby-meta">{meta}</p>
+        {chance ? <p className="lk-text" data-testid="win-chance">{chance}</p> : null}
+        {erklaerung}
       </section>
     </header>
-  );
-}
-
-/** Backlog 546: Spielstärke und „Was ist das?“ stehen im Look unter dem Handlungsbereich, damit die Hauptaktion am Handy über der unteren Leiste bleibt. */
-export function LobbyHinweise({ chance, erklaerung }: { chance?: string; erklaerung: ReactNode }) {
-  return (
-    <div className="space-y-1" data-testid="lobby-hinweise">
-      {chance ? <p className="lk-text" data-testid="win-chance">{chance}</p> : null}
-      {erklaerung}
-    </div>
   );
 }
 
