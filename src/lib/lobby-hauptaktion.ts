@@ -36,7 +36,8 @@ export function lobbyLeiste(aktion: LobbyAktion): LobbyLeiste | null {
   if (!aktion) return null;
   // Spielort: der Knopf in „Dein Stand“ ist selbst ein Verweis; die Leiste führt gleich zum Feld und bleibt weg, solange einer von beiden zu sehen ist
   const spielort = aktion === "spielort";
-  return { aktion, text: TEXTE[aktion], ziel: spielort ? "#spielort" : HAUPTKNOPF, sichtbar: spielort ? `${HAUPTKNOPF}, #spielort` : HAUPTKNOPF, alsLink: aktion === "anmelden" || aktion === "spielseite" };
+  // das Ortsfeld zählt auch allein: rutscht die Überschrift des Abschnitts unter die Kopfzeile, ist das Ziel trotzdem frei zu bedienen
+  return { aktion, text: TEXTE[aktion], ziel: spielort ? "#spielort" : HAUPTKNOPF, sichtbar: spielort ? `${HAUPTKNOPF}, #spielort, #spielort input` : HAUPTKNOPF, alsLink: aktion === "anmelden" || aktion === "spielseite" };
 }
 
 /** Leiste nur, wenn es GENAU EINEN Hauptknopf gibt (sonst wäre das Ziel geraten) und weder er noch das Ziel ganz zu sehen ist. Hat die Leiste den Fokus, bleibt sie trotz sichtbarem Ziel. */

@@ -98,7 +98,7 @@ const lage = (page: Page, spielort: boolean) =>
       return r.top >= oben - 1 && r.bottom <= unten + 1 && trifft(el, r.top + r.height / 2) && trifft(el, r.bottom - 4);
     };
     const knoepfe = da("main .lk-btn-haupt, main .btn-primary").filter((e) => !e.closest('aside[aria-label="App installieren"]'));
-    const ziele = ort ? [...knoepfe, ...da("#spielort")] : knoepfe;
+    const ziele = ort ? [...knoepfe, ...da("#spielort, #spielort input")] : knoepfe;
     const leiste = document.querySelector("[data-lobby-leiste] > *");
     const r = leiste?.getBoundingClientRect();
     return {
@@ -377,3 +377,24 @@ test(`Leiste${look ? " (neuer Look)" : ""}: Tab erreicht sie, Enter führt zum K
   }
 });
 }
+
+// Erstnutzer: die Überschrift des Abschnitts lag schon unter der Kopfzeile, das Ortsfeld darunter war frei, und die Leiste stand trotzdem da
+test("Leiste, Spielort: steht das Ortsfeld frei unter der Kopfzeile, ist die Leiste weg", async ({ browser }) => {
+  await setPlatformSetting("payments_enabled", false);
+  const { a, matchId } = await setupLobby(browser, "llo");
+  await a.setViewportSize({ width: 360, height: 740 });
+  await a.goto(`/lobby/${matchId}`);
+  await a.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await expect(a.getByTestId("lobby-leiste-marke")).toHaveAttribute("data-hauptknoepfe", "1", { timeout: 60_000 });
+  const leiste = a.locator("[data-lobby-leiste]");
+  await a.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(leiste).toHaveCount(1);
+  const lage = await a.evaluate(() => {
+    const kopf = document.querySelector("body header.sticky")!.getBoundingClientRect().bottom;
+    window.scrollBy({ top: document.querySelector("#spielort input")!.getBoundingClientRect().top - kopf - 4, behavior: "instant" });
+    return { abschnitt: document.querySelector("#spielort")!.getBoundingClientRect().top - kopf, feld: document.querySelector("#spielort input")!.getBoundingClientRect().top - kopf };
+  });
+  expect(lage.abschnitt, "Aufbau des Falls: der Abschnitt beginnt über der Kopfzeile").toBeLessThan(0);
+  expect(lage.feld, "Aufbau des Falls: das Feld steht frei darunter").toBeGreaterThanOrEqual(0);
+  await expect(leiste).toHaveCount(0);
+});
