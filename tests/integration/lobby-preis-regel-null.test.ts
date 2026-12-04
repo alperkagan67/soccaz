@@ -15,6 +15,8 @@ import { makeVollesTeam } from "./helpers-team";
 // Eigene Spieldauern, damit die Testregeln keine anderen Spiele treffen
 const DAUER_NULL = 77;
 const DAUER_PREIS = 78;
+const DAUER_HALLE = 79;
+const DAUER_OHNE_REGEL = 80;
 const regeln: string[] = [];
 const hallen: string[] = [];
 
@@ -62,9 +64,20 @@ describe("Preis aus der Preisregel 0, am Spiel noch nichts gespeichert", () => {
   it("die Halle des Spiels kostet laut eigener Regel: Pflicht bleibt, auch wenn die Standardregel 0 ist", async () => {
     const [halle] = await db.insert(venues).values({ name: `E2E Regelhalle ${Date.now()}`, city: "Essen", active: true }).returning();
     hallen.push(halle.id);
-    await regel(DAUER_NULL, 6000, halle.id);
-    const s = await spiel(DAUER_NULL, halle.id);
-    await schalter(true, true);
-    expect(await stand(s)).toEqual({ bereit: "karte", komplett: false });
+    await regel(DAUER_HALLE, 0); // die Standardregel legt der Fall selbst an: sonst liefe er allein auch ohne die Hallen-Bedingung grün
+    await regel(DAUER_HALLE, 6000, halle.id);
+    const s = await spiel(DAUER_HALLE, halle.id);
+    for (const [karte, code] of [[true, "karte"], [false, "bezahlung"]] as const) {
+      await schalter(true, karte);
+      expect(await stand(s), `Karte ${karte}`).toEqual({ bereit: code, komplett: false });
+    }
+  });
+
+  it("offen (kein Preis am Spiel, keine Preisregel): nicht kostenlos", async () => {
+    const s = await spiel(DAUER_OHNE_REGEL);
+    for (const [karte, code] of [[true, "karte"], [false, "bezahlung"]] as const) {
+      await schalter(true, karte);
+      expect(await stand(s), `Karte ${karte}`).toEqual({ bereit: code, komplett: false });
+    }
   });
 });
