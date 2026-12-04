@@ -93,6 +93,8 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     if (s.priceOpen) return { zeile: `Dein Team ist komplett bereit. ${ZP.finalPriceOpen}`, aktion: null }; // keine Hauptaktion, solange der Server die Bestätigung abweist
     return { zeile: "Dein Team ist komplett bereit. Nächster Schritt: die Letzte Bestätigung.", aktion: "final" };
   }
+  // Fehlt die Halle, ist der Ort der nächste Schritt dessen, der ihn festlegen darf, auch ohne eigenen Platz oder Team; nur die eigene fehlgeschlagene Abbuchung geht vor
+  if (s.halleFehlt && s.darfOrtSetzen && !(s.participant && s.hasTeam && s.chargeFailure)) return { zeile: "Nächster Schritt: Spielort festlegen.", aktion: "spielort" };
   if (!s.participant) {
     if (s.canJoin) return { zeile: "Du bist noch nicht dabei. Nächster Schritt: dem Spiel beitreten.", aktion: "beitreten" };
     if (s.teamFull) return { zeile: "Für dein Team ist kein Platz mehr frei.", aktion: null };
@@ -103,9 +105,8 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
   if (s.chargeFailure === "abgelaufen") return { zeile: "Deine Abbuchung ist fehlgeschlagen und das Zeitfenster ist abgelaufen.", aktion: null };
   if (s.chargeFailure === "freigabe") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Zahlung freigeben.", aktion: "freigeben" };
   if (s.chargeFailure === "karte") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Karte ändern.", aktion: "karte" };
-  // Fehlt die Halle, folgt „Dein Stand“ der Schrittanzeige: wer den Ort festlegen darf, hat das als nächsten Schritt; alle anderen erfahren, wer ihn festlegt
+  // Fehlt die Halle, folgt „Dein Stand“ der Schrittanzeige: alle ohne Ortsrecht erfahren, wer ihn festlegt
   if (s.halleFehlt) {
-    if (s.darfOrtSetzen) return { zeile: "Nächster Schritt: Spielort festlegen.", aktion: "spielort" };
     const gesperrt = Boolean(s.pausiert || s.bereitGesperrt); // Backlog 361/363: dann auch hier keine Hauptaktion und kein Kartensatz
     const zeile = s.karteVorab && !s.cardReady && !gesperrt ? "Die Captains legen den Spielort fest. Du kannst schon deine Karte hinterlegen." : "Die Captains legen den Spielort fest.";
     return { zeile, aktion: s.ready || gesperrt ? null : s.cardOn && !s.cardReady ? "karte" : "bereit" };
