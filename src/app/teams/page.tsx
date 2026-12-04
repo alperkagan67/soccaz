@@ -43,11 +43,11 @@ export default async function TeamsPage({ searchParams }: PageProps<"/teams">) {
   return (
     <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
       {imLook ? (
-        <ListenKopf titel="Teams" lead="Alle Teams auf Socaz. Schau dir Kader und Bilanz an und fordere sie heraus." />
+        <ListenKopf titel="Teams" lead="Alle Teams auf Socaz. Schau dir Spieler und Bilanz an und fordere sie heraus." />
       ) : (
       <header className="space-y-1">
         <h1 className="text-3xl font-bold">Teams</h1>
-        <p className="text-muted">Alle Teams auf Socaz. Schau dir Kader und Bilanz an und fordere sie heraus.</p>
+        <p className="text-muted">Alle Teams auf Socaz. Schau dir Spieler und Bilanz an und fordere sie heraus.</p>
       </header>
       )}
       <form className="flex flex-wrap gap-2" role="search">

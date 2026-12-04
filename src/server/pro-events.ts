@@ -56,7 +56,7 @@ export async function getProEvent(id: string) {
     .select({ teamId: teams.id, name: teams.name, slug: teams.slug, selected: proApplications.selected, matchId: proApplications.matchId })
     .from(proApplications)
     .innerJoin(teams, eq(teams.id, proApplications.teamId))
-    .where(eq(proApplications.eventId, id))
+    .where(and(eq(proApplications.eventId, id), eq(teams.kind, "team")))
     .orderBy(desc(proApplications.selected), asc(proApplications.createdAt));
   return { event: { ...event, applyOpen: event.status === "open" && event.applyUntil.getTime() > Date.now() }, applicants };
 }
@@ -72,6 +72,8 @@ export async function applyToProEvent(userId: string, eventId: string, eingabeTe
     if (teamId === event.proTeamId) throw new DomainError("Das Profi-Team kann sich nicht bewerben.");
     const [m] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
     if (m?.role !== "admin") throw new DomainError("Nur Captains können sich bewerben.");
+    const [team] = await tx.select({ kind: teams.kind }).from(teams).where(eq(teams.id, teamId));
+    if (team?.kind !== "team") throw new DomainError("Team nicht gefunden.");
     const [{ n }] = await tx.select({ n: count() }).from(proApplications).where(eq(proApplications.eventId, eventId));
     if (n >= 200) throw new DomainError("Es gibt schon zu viele Bewerbungen.");
     const [added] = await tx.insert(proApplications).values({ eventId, teamId, appliedBy: userId }).onConflictDoNothing().returning();
@@ -107,7 +109,7 @@ export async function drawProEvent(actorId: string, eventId: string, rand: (max:
     const [event] = await tx.select().from(proEvents).where(eq(proEvents.id, eventId)).for("update");
     if (!event) throw new DomainError("Profi-Tag nicht gefunden.");
     if (event.status !== "open") throw new DomainError("Es wurde schon gelost oder der Tag ist abgesagt.");
-    const applicants = await tx.select({ teamId: proApplications.teamId }).from(proApplications).where(eq(proApplications.eventId, eventId));
+    const applicants = await tx.select({ teamId: proApplications.teamId }).from(proApplications).innerJoin(teams, eq(teams.id, proApplications.teamId)).where(and(eq(proApplications.eventId, eventId), eq(teams.kind, "team")));
     if (applicants.length === 0) throw new DomainError("Es gibt noch keine Bewerbungen.");
 
     const winners = shuffle(applicants.map((a) => a.teamId), rand).slice(0, event.slots);

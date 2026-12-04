@@ -277,8 +277,8 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await expect(form).toHaveAttribute("data-schritt", "3");
 
   // Position (Schritt „Dein Start“): fünf Knöpfe, nichts vorausgewählt, Pflicht
-  await expect(form.locator("label.ak-pos", { has: page.getByRole("radio", { name: /^(Tor|Abwehr|Mittelfeld|Sturm|Flexibel)$/ }) })).toHaveCount(5);
-  for (const name of ["Tor", "Abwehr", "Mittelfeld", "Sturm", "Flexibel"]) await expect(form.getByRole("radio", { name, exact: true }), name).not.toBeChecked();
+  await expect(form.locator("label.ak-pos", { has: page.getByRole("radio", { name: /^(Torwart|Abwehr|Mittelfeld|Sturm|Flexibel)$/ }) })).toHaveCount(5);
+  for (const name of ["Torwart", "Abwehr", "Mittelfeld", "Sturm", "Flexibel"]) await expect(form.getByRole("radio", { name, exact: true }), name).not.toBeChecked();
   await clickReady(weiter);
   await expect(page.getByTestId("error-position")).toBeVisible();
   await bild(page, "willkommen-position-fehler", 390);
@@ -293,7 +293,7 @@ test("Willkommen im Look bei 390 px: Position als fünf Knöpfe (nichts vorausge
   await axeMelden(page, test.info(), "look-neuling-willkommen-position-390");
   await bild(page, "willkommen-position-gewaehlt", 390);
   // Tastatur: Pfeile wechseln die Auswahl innerhalb der Gruppe
-  await form.getByRole("radio", { name: "Tor", exact: true }).focus();
+  await form.getByRole("radio", { name: "Torwart", exact: true }).focus();
   await page.keyboard.press("ArrowRight");
   await expect(form.getByRole("radio", { name: "Abwehr", exact: true })).toBeChecked();
 });
@@ -322,7 +322,7 @@ test("Willkommen im Look: echte Tastenanschläge filtern die Städte, Pfeil runt
   // ohne Wahl: Fehler, der Fokus geht auf das erste fehlerhafte Feld (die Position), nicht auf Weiter
   await clickReady(weiter);
   await expect(page.getByTestId("error-position")).toBeVisible();
-  await expect(form.getByRole("radio", { name: "Tor", exact: true })).toBeFocused();
+  await expect(form.getByRole("radio", { name: "Torwart", exact: true })).toBeFocused();
   // Position gewählt, Gäste-Wahl fehlt: der Fokus geht auf die Gäste-Wahl
   await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
   await clickReady(weiter);
