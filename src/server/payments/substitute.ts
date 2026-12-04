@@ -161,8 +161,8 @@ async function processMatch(matchId: string, now: Date, allowed: Set<string>): P
       await audit(null, "charge.substitute", "match", matchId, { after: { userId: next.user_id, slot: slot.id } }, tx);
       const label = `${await teamName(tx, game.homeTeamId)} gegen ${await teamName(tx, game.awayTeamId)}`;
       await notifyUsers([next.user_id], { type: "payment", title: "Du bist nachgerückt", body: `${label}: Du bist nachgerückt. Dein Anteil von ${formatEuro(slot.amountCents)} wird jetzt von deiner Karte abgebucht.`, url: `/lobby/${matchId}` }, tx);
-      // Dritte (Captain des Teams): nur die neutrale Kaderaenderung, kein Name, kein Grund
-      await notifyUsers(await teamAdminIds(tx, teamId), { type: "payment", title: "Kader geändert", body: `${label}: Ein Platz wurde neu besetzt.`, url: `/lobby/${matchId}` }, tx, next.user_id);
+      // Dritte (Captain des Teams): nur die neutrale Meldung zum neu besetzten Platz, kein Name, kein Grund
+      await notifyUsers(await teamAdminIds(tx, teamId), { type: "payment", title: "Platz neu besetzt", body: `${label}: Ein Platz wurde neu besetzt.`, url: `/lobby/${matchId}` }, tx, next.user_id);
     }
     return out;
   });

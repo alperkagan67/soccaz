@@ -59,7 +59,7 @@ for (const f of L11_FENSTER) {
     await pruefeSeite(page, `Benachrichtigungen ${f.name}`, { fehlendeHauptaktion: "Backlog 479" });
     const speichern = page.getByRole("button", { name: "Benachrichtigungen speichern", exact: true });
     await waitHydrated(speichern);
-    await e2.tu("Häkchen weg", () => page.getByLabel("Neues Mitglied in deinem Team").uncheck());
+    await e2.tu("Häkchen weg", () => page.getByLabel("Neuer Spieler in deinem Team").uncheck());
     await e2.tu("Speichern", () => clickReady(speichern));
     await expect(page.getByText("Gespeichert.").first()).toBeVisible();
     e2.pruefe();

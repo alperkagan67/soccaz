@@ -14,6 +14,7 @@ import { AcceptForm } from "./AcceptForm";
 import { CancelButton } from "./CancelButton";
 import { lookAn } from "@/server/look-schalter";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 export const metadata: Metadata = { title: "Spielsuche" };
 
@@ -72,9 +73,9 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
         {request.note && <div className="col-span-2"><dt className="text-muted">Hinweis</dt><dd>{request.note}</dd></div>}
       </dl>
 
-      <section className="card space-y-2" aria-label="Kader des suchenden Teams" data-testid="request-roster">
+      <section className="card space-y-2" aria-label="Spieler des suchenden Teams" data-testid="request-roster">
         <div className="flex items-baseline justify-between">
-          <h2 className="font-semibold">Kader von {request.teamName}</h2>
+          <h2 className="font-semibold">Spieler von {request.teamName}</h2>
           <span className="text-xs text-muted">Elo {strength.elo}{strength.matches === 0 ? " (geschätzt)" : ""}</span>
         </div>
         {user ? (
@@ -82,7 +83,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
             {roster.map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-2">
                 <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link>
-                <span className="text-xs text-muted">{[m.position, m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
+                <span className="text-xs text-muted">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
           </ul>
@@ -117,7 +118,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
 function GuestRoster({ view }: { view: { count: number; initials: string[] } }) {
   return (
     <div className="space-y-2 text-sm" data-testid="request-roster-guest">
-      <p className="text-muted">{view.count} Spieler im Kader. Namen siehst du nach der Anmeldung.</p>
+      <p className="text-muted">{view.count} Spieler. Namen siehst du nach der Anmeldung.</p>
       <ul className="flex flex-wrap gap-2" aria-label="Initialen der Spieler">
         {view.initials.map((i, n) => (
           <li key={n} className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{i}</li>
