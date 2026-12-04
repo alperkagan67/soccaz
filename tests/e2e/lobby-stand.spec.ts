@@ -27,6 +27,7 @@ test("Ohne Spielort: Captain wird zum Spielort-Feld geführt, die Zeile widerspr
   await expect(a.locator('[data-testid="steps"] li[aria-current="step"]')).toContainText("Halle");
   await clickReady(a.getByTestId("lobby-stand-spielort"));
   await expect(a.locator("#spielort")).toBeInViewport();
+  await expect(a.locator("#spielort")).toBeFocused(); // Backlog 583: der Link setzt auch den Fokus
 });
 
 test("Gast: Dein Stand führt zur Anmeldung, genau eine Hauptaktion", async ({ browser }) => {

@@ -490,13 +490,14 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {match.status === "cancelled" && <p className="card text-sm text-ink">Dieses Spiel wurde abgesagt.</p>}
 
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
+      {/* tabIndex -1: wer „Spielort festlegen“ oder „zum Spielort“ folgt, bekommt auch den Fokus hierher (Backlog 583) */}
       {!open && !match.venueName && active && v.canManage && (
-        <section id="spielort" className="scroll-mt-20 card space-y-2">
-          <h2 className="font-semibold">Spielort</h2>
+        <section id="spielort" tabIndex={-1} aria-labelledby="spielort-titel" className="scroll-mt-20 card space-y-2">
+          <h2 id="spielort-titel" className="font-semibold">Spielort</h2>
           <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
+      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" tabIndex={-1} className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">
