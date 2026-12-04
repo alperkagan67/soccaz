@@ -438,8 +438,8 @@ Das Hauptbuch (`ledger_entries`), `match_commissions`, `invoices`, `invoice_line
 ## Beweisprotokoll weitergeben (Datenschutz, Backlog 163)
 Vor jeder Weitergabe an Externe (Anwalt, Prüfer, Halle) beachten:
 - **PDF je Spiel** (`/api/beweis/<Spiel>`): enthält den Freitext der Begründung, soweit er noch nicht gelöscht ist, und den Namen der Person, die für die Halle gehandelt hat. Der Freitext kann weitere Namen oder andere Personenangaben enthalten. Vor dem Weitergeben lesen und der Empfängerseite sagen, dass personenbezogene Angaben enthalten sein können.
-- **Gesamtketten-Export** (NDJSON, `/api/beweis/kette`): keine Personenfelder, aber Kennungen von Spiel, Turnier, Halle und Job. Freitext steht darin nur bei Altzeilen (Version 1), weil er dort in den Hash eingeht; solche Zeilen mit demselben Hinweis weitergeben (Ansicht `evidence_legacy_plaintext`).
-- **Den Export nicht bearbeiten oder schwärzen:** jede Änderung an einer Zeile lässt die Prüfung der Kette scheitern. Kann ein Altzeilen-Text nicht weitergegeben werden, den Export nicht verschicken, sondern die Frage klären.
+- **Gesamtketten-Export** (NDJSON, `/api/beweis/kette`): keine Personenfelder im Klartext; Prüfwerte zur handelnden Person und zum Freitext (gesalzen, nur Soccaz kann sie zuordnen), dazu Kennungen von Spiel, Turnier, Halle und Job. Freitext steht darin nur bei Altzeilen (Version 1), weil er dort in den Hash eingeht; solche Zeilen mit demselben Hinweis weitergeben (Ansicht `evidence_legacy_plaintext`).
+- **Den Export nicht bearbeiten oder schwärzen:** eine Änderung am Freitext einer Altzeile lässt die Prüfung der Kette scheitern. Kann ein Altzeilen-Text nicht weitergegeben werden, den Export nicht verschicken, sondern die Frage klären.
 - Weitergegebene Dateien erreicht das spätere Löschen von Klartext nicht. Rechtliche Bewertung und Aufbewahrungsdauer sind offen (Frage R3, Anwalt).
 
 ## Sperrreihenfolge (Backlog 144, 012-Rest PR C)
