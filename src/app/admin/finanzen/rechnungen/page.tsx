@@ -26,7 +26,7 @@ export default async function InvoicesPage() {
                   Netto {formatEuro(r.netCents)}, USt {formatEuro(r.vatCents)}, brutto {formatEuro(r.grossCents)} · ausgestellt {formatDate(r.issuedAt)}
                 </span>
               </span>
-              <a className="btn btn-ghost !min-h-9 !px-3 text-sm" href={`/api/rechnungen/${r.id}`}>PDF</a>
+              <a className="btn btn-ghost !px-3 text-sm" href={`/api/rechnungen/${r.id}`}>PDF</a>
             </li>
           ))}
         </ul>

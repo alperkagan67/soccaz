@@ -69,8 +69,8 @@ export default async function AdminProDayPage() {
             </span>
             {e.status === "open" && (
               <span className="flex gap-2">
-                <ActionButton action={drawProEventAction.bind(null, e.id)} label="Jetzt auslosen" confirm="Jetzt auslosen? Die Spiele werden sofort angelegt." className="btn btn-primary !min-h-9 !px-3 text-xs" />
-                <ActionButton action={cancelProEventAction.bind(null, e.id)} label="Absagen" confirm="Profi-Tag absagen?" className="btn btn-danger !min-h-9 !px-3 text-xs" />
+                <ActionButton action={drawProEventAction.bind(null, e.id)} label="Jetzt auslosen" confirm="Jetzt auslosen? Die Spiele werden sofort angelegt." className="btn btn-primary !px-3 text-xs" />
+                <ActionButton action={cancelProEventAction.bind(null, e.id)} label="Absagen" confirm="Profi-Tag absagen?" className="btn btn-danger !px-3 text-xs" />
               </span>
             )}
           </div>
