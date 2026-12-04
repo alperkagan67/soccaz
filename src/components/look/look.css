@@ -865,9 +865,6 @@ body:has([data-look] [data-suche]) header a[href^="/anmelden"] { background: tra
 
 /* Backlog 546: Lobby am Handy, kompakter Kopf: die Hauptaktion bleibt in der ersten Ansicht über der unteren Leiste */
 @media (max-width: 639px) {
-  .look [data-lobbyseite] > * + * { margin-top: 0.75rem; }
-  .look [data-lobbyseite] .lk-kopf > * + * { margin-top: 0.5rem; }
   .look [data-lobbyseite] .lk-lobby-titel { gap: 0.125rem 0.5rem; font-size: 1.375rem; line-height: 1.15; }
   .look [data-lobbyseite] .lk-stand { padding: 0.875rem; }
-  .look [data-lobbyseite] .lk-stand > * + * { margin-top: 0.5rem; }
 }

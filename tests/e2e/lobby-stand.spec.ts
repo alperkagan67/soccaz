@@ -74,7 +74,9 @@ async function ersteAnsicht(page: import("@playwright/test").Page) {
   const lage = await primary.evaluate((el) => {
     const r = el.getBoundingClientRect();
     const leisten = [...document.querySelectorAll("nav")].filter((n) => getComputedStyle(n).position === "fixed" && n.getClientRects().length > 0 && n.getBoundingClientRect().bottom >= innerHeight - 1);
-    const frei = leisten.length ? Math.min(...leisten.map((n) => n.getBoundingClientRect().top)) : innerHeight;
+    // auch die Nachfahren zählen: der Mittelknopf ragt über die Oberkante der Leiste hinaus
+    const teile = leisten.flatMap((n) => [n, ...n.querySelectorAll("*")]).filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height > 1);
+    const frei = teile.length ? Math.min(...teile.map((e) => e.getBoundingClientRect().top)) : innerHeight;
     const trifft = (y: number) => el.contains(document.elementFromPoint(r.left + r.width / 2, y));
     return { leisten: leisten.length, unterkante: Math.round(r.bottom), frei: Math.round(frei), mitte: trifft(r.top + r.height / 2), unten: trifft(r.bottom - 4) };
   });

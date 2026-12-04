@@ -2,18 +2,21 @@ import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { LobbyHinweise, LobbyKopf } from "@/app/lobby/[id]/LobbyLook";
+import { LobbyHinweise } from "@/app/lobby/[id]/LobbyLook";
 
 // Backlog 546: kompakter Lobbykopf im Look; Spielstärke und „Was ist das?“ stehen unter dem Handlungsbereich.
 const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8").replace(/\r\n/g, "\n");
 const css = readFileSync("src/components/look/look.css", "utf8").replace(/\r\n/g, "\n");
 
 describe("Lobby im Look: kompakter Kopf (546)", () => {
-  it("der Kopf zeigt Status und Termin, aber weder Spielstärke noch Erklärung", () => {
-    const html = renderToStaticMarkup(createElement(LobbyKopf, { nummer: "Spiel #1", live: null, heim: "A", gast: "B", meta: "90 Minuten", status: "Offen", statusTon: "info" }));
-    expect(html).toContain("90 Minuten");
-    expect(html).not.toContain("win-chance");
-    expect(html).not.toContain("lobby-erklaerung");
+  it("die Seite gibt dem Kopf weder Spielstärke noch Erklärung mit, und der Kopf zeigt beides nicht selbst", () => {
+    const aufruf = seite.slice(seite.indexOf("<LobbyKopf"), seite.indexOf("<LobbyStand"));
+    expect(aufruf).toContain("heim={match.homeName}");
+    expect(aufruf).not.toMatch(/(chance|erklaerung)=/);
+    const bausteine = readFileSync("src/app/lobby/[id]/LobbyLook.tsx", "utf8");
+    const kopf = bausteine.slice(bausteine.indexOf("export function LobbyKopf"), bausteine.indexOf("export function LobbyHinweise"));
+    expect(kopf).toContain("lobby-kopf-stand");
+    expect(kopf).not.toMatch(/win-chance|erklaerung|chance/);
   });
   it("die Hinweise zeigen beides; ohne Spielstärke (Privatspiel) nur die Erklärung", () => {
     const erklaerung = createElement("details", { "data-testid": "lobby-erklaerung" });
