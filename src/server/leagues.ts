@@ -33,8 +33,8 @@ async function activeLeague(id: string) {
 
 export async function addTeamToLeague(actorId: string, leagueId: string, teamId: string) {
   const l = await activeLeague(leagueId);
-  const [t] = await db.select({ id: teams.id, city: teams.city, archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, teamId));
-  if (!t || t.archivedAt) throw new DomainError("Team nicht gefunden.");
+  const [t] = await db.select({ id: teams.id, city: teams.city, archivedAt: teams.archivedAt, kind: teams.kind }).from(teams).where(eq(teams.id, teamId));
+  if (!t || t.archivedAt || t.kind !== "team") throw new DomainError("Team nicht gefunden.");
   if (l.city && t.city !== l.city) throw new DomainError(`Diese Liga ist für Teams aus ${l.city}.`);
   const [inserted] = await db.insert(leagueTeams).values({ leagueId, teamId }).onConflictDoNothing().returning();
   if (inserted) await audit(actorId, "league.add_team", "league", leagueId, { after: { teamId } });
@@ -94,7 +94,7 @@ export async function leagueTable(leagueId: string): Promise<LeagueRow[]> {
         coalesce(sum(p.gf - p.ga), 0)::int as gd,
         coalesce(sum(case when p.gf > p.ga then 3 when p.gf = p.ga then 1 else 0 end), 0)::int as points
       from league_teams lt join teams t on t.id = lt.team_id left join played p on p.team_id = t.id
-      where lt.league_id = ${leagueId}
+      where lt.league_id = ${leagueId} and t.kind = 'team'
       group by t.id, t.name, t.slug
       order by points desc, gd desc, gf desc, t.name asc`),
   );
@@ -105,7 +105,7 @@ export async function listLeagues(filter: { includeFinished?: boolean } = {}) {
   return rows<{ id: string; name: string; city: string | null; starts_on: string; ends_on: string; status: string; open_join: boolean; champion: string | null; teams: number }>(
     await db.execute(sql`
       select l.id, l.name, l.city, l.starts_on::text, l.ends_on::text, l.status, l.open_join, ct.name as champion,
-        (select count(*)::int from league_teams x where x.league_id = l.id) as teams
+        (select count(*)::int from league_teams x join teams xt on xt.id = x.team_id where x.league_id = l.id and xt.kind = 'team') as teams
       from leagues l left join teams ct on ct.id = l.champion_team_id
       ${filter.includeFinished ? sql`` : sql`where l.status <> 'finished'`}
       order by l.status = 'finished', l.starts_on desc limit 50`),
