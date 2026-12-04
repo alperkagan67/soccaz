@@ -226,7 +226,7 @@ test("Antwort nach Fristende: neutraler Text, Zeile bleibt, genau ein late_attem
 });
 
 // Backlog 157 (am Spiel): die Seite ist veraltet, während der Betreiber noch den alten Stand sieht. In jedem Fall: nichts geändert.
-// Fund: nur bei „veraltet“ bleibt die Meldung stehen; bei „schon beantwortet“ und entzogenem Zugang lädt die Seite neu und die Karte samt Meldung verschwindet.
+// In jedem Fall steht die Meldung an der Karte (Backlog 577): bei „schon beantwortet“ und entzogenem Zugang lädt die Seite deshalb nicht von selbst neu.
 const statusOf = async (matchId: string, venueId: string) => (await query<{ status: string }>("select status from match_hall_requests where match_id = $1 and venue_id = $2", [matchId, venueId]))[0]?.status;
 
 test("Veraltete Anfrage (neuer Termin): die alte Seite ändert nichts, die neue Anfrage bleibt offen", async ({ browser }) => {
@@ -261,11 +261,10 @@ test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", a
   expect(await statusOf(matchId, vor.id)).toBe("pending");
   await clickReady(inquiryOf(boss, "10").getByText("Halle ist belegt (Grund angeben)"));
   await inquiryOf(boss, "10").getByRole("radio", { name: "Belegt" }).check();
-  // die Meldung ist auf der Seite nicht zu sehen (Fund oben), darum an der Antwort der Aktion geprüft
-  const antwort = boss.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/halle");
   await clickReady(inquiryOf(boss, "10").getByRole("button", { name: "Ablehnung senden" }));
-  expect(await (await antwort).text()).toContain("Diese Anfrage ist schon beantwortet.");
-  await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // die alte Karte ist nach der Antwort weg
+  await expect(inquiryOf(boss, "10").getByText("Diese Anfrage ist schon beantwortet.").first()).toBeVisible(); // die Meldung steht an der Karte
+  await boss.reload();
+  await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // nach dem Neuladen ist die alte Karte weg
   expect(await statusOf(matchId, venueId)).toBe("confirmed");
   expect(await query("select 1 from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId])).toHaveLength(0);
 });
@@ -277,6 +276,8 @@ test("Zugang zwischen Anzeige und Klick entzogen: nichts geändert, die Seite is
   await boss.waitForLoadState("networkidle");
   await query("update venue_access set status = 'revoked', revoked_at = now() where venue_id = $1", [venueId]);
   await clickReady(inquiry.getByRole("button", { name: "Halle ist frei" }));
-  await expect(boss.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible(); // ohne weitere Halle gibt es /halle nicht mehr
+  await expect(inquiry.getByText("Für diese Halle ist dein Zugang nicht mehr gültig.")).toBeVisible();
   expect(await statusOf(matchId, venueId)).toBe("pending");
+  await boss.reload();
+  await expect(boss.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible(); // ohne weitere Halle gibt es /halle nicht mehr
 });
