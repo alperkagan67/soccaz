@@ -612,7 +612,7 @@ Status: offen / in Arbeit / fertig.
 | 607 | **Zahlungen im Testmodus: Das Kartenformular lädt Stripe.js, wenn der öffentliche Schlüssel gesetzt ist,** auch bei `PAYMENTS_FAKE=1` (nur der öffentliche Schlüssel, keine Kunden oder Abbuchungen). Ziel: im Testmodus nicht laden. Nur Test- und Dev-Server. | erledigt (#714, `37c51b8e`) |
 | 608 | **Lobby: `sperrText` und `cardDisplays`/`myFailure` lesen `cardOn`** statt der einen Quelle `kartenAnzeige` (`src/app/lobby/[id]/page.tsx`); vereinheitlichen. | offen (niedrig) |
 | 609 | Gesuchseite: Weiterleitung bei Herausforderungen wie 597 nur für Mitglieder (Härtung; Details lokal). | offen (niedrig) |
-| 610 | **Datenbank: Index auf `matches.request_id`** (eigener Migrations-Task). | offen (niedrig) |
+| 610 | **Datenbank: Index auf `matches.request_id`** (eigener Migrations-Task). | erledigt (#715, `d4e60088`, Migration 0067) |
 | 611 | **Gesuchseite: Nach der Annahme zeigt die Zurück-Taste die alte Seite mit „Spiel annehmen“** (Browser-Cache); erst Neuladen zeigt „Zur Lobby“. Quelle: Erstnutzer-Kurzlauf (2026-12-04). | offen |
 | 612 | **Gesuchseite: Gäste und neue Konten haben nach einer Annahme keinen Weg weiter** (z. B. „Offene Spiele ansehen“). Quelle: Erstnutzer-Kurzlauf (2026-12-04). | offen (niedrig) |
 | 613 | **Kartenformular: Ein beim Anzeigen gescheitertes Laden des Zahlungsskripts bleibt gemerkt,** es gibt keinen neuen Versuch (wie bei 607 in der Freigabe lösen). | offen (niedrig) |
