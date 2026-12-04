@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { setupLobby } from "./flows";
-import { closeContexts, closeTestDb } from "./helpers";
+import { closeContexts, closeTestDb, newUser } from "./helpers";
 import { query } from "./helpers-db";
 
 // Backlog 529 (Entscheid A): unbekannte Kennungen antworten wegen Streaming mit 200 ("weiches 404"). Geprüft wird, was zählt:
@@ -40,6 +40,9 @@ test("Ein verborgenes Spiel verrät sich auch im Titel nicht; wer es sehen darf,
   await query("update matches set visibility = 'private' where id = $1", [matchId]);
   const anon = await (await browser.newContext()).newPage();
   await istNichtGefunden(anon, `/spiele/${matchId}`, "Spiel nicht gefunden · Socaz");
+  const fremd = await (await browser.newContext()).newPage(); // angemeldet, aber ohne Zugriff auf dieses Spiel
+  await newUser(fremd, "ngf");
+  await istNichtGefunden(fremd, `/spiele/${matchId}`, "Spiel nicht gefunden · Socaz");
   await a.goto(`/spiele/${matchId}`);
   await expect(a).toHaveTitle("Spiel · Socaz", { timeout: 60_000 });
 });
