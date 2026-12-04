@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LobbyAktionsleiste } from "@/app/lobby/[id]/LobbyAktionsleiste";
-import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, lobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, lobbyLeiste, scrollWeg } from "@/lib/lobby-hauptaktion";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 
 // Feste Aktionsleiste der Lobby am Handy: eine Funktion je Zustand, die Leiste führt nur hin.
@@ -57,6 +57,21 @@ describe("Wächter: genau ein Hauptknopf", () => {
   });
 });
 
+describe("scrollWeg: Fokus und Knopf zwischen Kopfzeile (57) und Navigation (668)", () => {
+  const nach = (top: number, bottom: number) => {
+    const weg = scrollWeg(top, bottom, 57, 668);
+    return [top - weg, bottom - weg];
+  };
+  it("passt beides hinein, steht es mittig und ganz im freien Bereich", () => {
+    const [t, b] = nach(900, 1200);
+    expect(t - 57).toBe(668 - b);
+    expect(t).toBeGreaterThan(57);
+  });
+  it("ist es höher als der freie Bereich, steht der obere Teil knapp unter der Kopfzeile, nie darüber", () => {
+    for (const [von, bis] of [[-2, 900], [500, 1110], [1000, 1600]]) expect(nach(von, bis)[0]).toBe(65);
+  });
+});
+
 describe("istSichtbar", () => {
   const rects = (length: number) => () => ({ length });
   it("mit checkVisibility gilt dessen Antwort, auch wenn das Element Maße hat (eingeklappt)", () => {
@@ -98,6 +113,10 @@ describe("Leiste", () => {
     expect(quelle).toContain('aria-label="Nächster Schritt"');
     expect(quelle).toContain("sm:hidden");
     expect(quelle).toContain("env(safe-area-inset-bottom)");
+  });
+  it("auch die Look-Fußzeile bekommt den Platz, nur am Handy und nur mit Leiste", () => {
+    const regel = "body:has([data-look]:not([data-look-ende]):not([style*=\"display: none\"]) [data-look-fuss])[data-lobbyleiste] [data-look-fuss] { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }";
+    expect(lesen("src/components/look/look.css").replace(/\r\n/g, "\n")).toContain(`@media (max-width: 639.98px) {\n  ${regel}\n}`);
   });
   it("Platz unten und zurücktretender Installationshinweis nur am Handy und nur mit Leiste", () => {
     const css = lesen("src/app/globals.css");

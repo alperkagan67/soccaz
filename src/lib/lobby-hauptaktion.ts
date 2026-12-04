@@ -49,6 +49,15 @@ export function istSichtbar(e: { checkVisibility?: () => boolean; getClientRects
   return typeof e.checkVisibility === "function" ? e.checkVisibility() : e.getClientRects().length > 0;
 }
 
+/**
+ * Um wie viel gescrollt wird, damit Fokus und Knopf zusammen zwischen Kopfzeile (oben) und Navigation (unten) stehen.
+ * Passen beide hinein, kommen sie in die Mitte; sonst steht der obere (das fokussierte Häkchen) knapp unter der Kopfzeile, nie darunter.
+ */
+export function scrollWeg(top: number, bottom: number, oben: number, unten: number): number {
+  const luft = unten - oben - (bottom - top);
+  return top - oben - (luft >= 16 ? luft / 2 : 8);
+}
+
 /** Ganz im freien Bereich zwischen Kopfzeile und unterer Navigation (die Leiste selbst zählt nicht: sie ist nur da, wenn nichts hier steht). */
 export function ganzSichtbar(r: { top: number; bottom: number; height: number }, oben: number, unten: number): boolean {
   // sehr hohe Ziele (das Spielort-Feld) gelten als sichtbar, wenn ihr Anfang im freien Bereich steht

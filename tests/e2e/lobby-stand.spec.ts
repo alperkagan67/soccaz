@@ -142,6 +142,9 @@ async function pruefeLeiste(page: Page, url: string, aktion: string) {
         return Boolean(a && ziel && a !== document.body && (ziel.contains(a) || a === ziel || ziel.closest("form, section, .card")?.contains(a)));
       }, spielort);
       expect(fokus, `${fall}: Fokus beim echten Knopf`).toBe(true);
+      // das fokussierte Element steht unterhalb der festen Kopfzeile und über der Navigation (Erstnutzer: Häkchen lag unter dem Logo)
+      const ziel = await page.evaluate(() => ({ top: document.activeElement!.getBoundingClientRect().top, kopf: document.querySelector("body header.sticky")?.getBoundingClientRect().bottom ?? 0 }));
+      expect(ziel.top, `${fall}: Ziel unterhalb der Kopfzeile`).toBeGreaterThanOrEqual(ziel.kopf);
     }
   }
 }
@@ -326,10 +329,13 @@ test("Leiste, Privatspiel des Veranstalters: Spielort und Bereit haben genau ein
 });
 
 // Befunde aus dem Erstnutzer-Test: die Leiste ist mit Tab erreichbar und auslösbar, und am Seitenende verdeckt sie keinen Link der Fußzeile
-test("Leiste: Tab erreicht sie, Enter führt zum Knopf; am Seitenende bleiben die Fußzeilen-Links frei", async ({ browser }) => {
+for (const look of [false, true]) {
+test(`Leiste${look ? " (neuer Look)" : ""}: Tab erreicht sie, Enter führt zum Knopf; am Seitenende bleiben die Fußzeilen-Links frei`, async ({ browser }) => {
   await setPlatformSetting("payments_enabled", false);
-  const { a, matchId } = await setupLobby(browser, "llt");
+  const { a, matchId } = await setupLobby(browser, look ? "llu" : "llt");
   await halleSetzen(matchId);
+  await setPlatformSetting("look_start_enabled", look);
+  try {
   await a.setViewportSize(HANDYS[1]);
   await a.goto(`/lobby/${matchId}`);
   await a.addStyleTag({ content: "nextjs-portal{display:none!important}" });
@@ -339,7 +345,7 @@ test("Leiste: Tab erreicht sie, Enter führt zum Knopf; am Seitenende bleiben di
   await expect(a.locator("[data-lobby-leiste]")).toBeVisible();
   const verdeckt = await a.evaluate(() => {
     const oben = document.querySelector("[data-lobby-leiste]")!.getBoundingClientRect().top;
-    return [...document.querySelectorAll("footer a")].filter((l) => l.getClientRects().length > 0 && l.getBoundingClientRect().bottom > oben + 1).map((l) => l.textContent);
+    return [...document.querySelectorAll("footer a, [data-look-fuss] a")].filter((l) => l.getClientRects().length > 0 && l.getBoundingClientRect().bottom > oben + 1).map((l) => l.textContent);
   });
   expect(verdeckt, "Fußzeilen-Links unter der Leiste").toEqual([]);
 
@@ -357,4 +363,8 @@ test("Leiste: Tab erreicht sie, Enter führt zum Knopf; am Seitenende bleiben di
   await a.keyboard.press("Enter");
   await expect.poll(() => a.evaluate(() => document.activeElement?.textContent ?? "")).toContain("Ich bin bereit");
   await expect(a.locator("[data-lobby-leiste]")).toHaveCount(0);
+  } finally {
+    await setPlatformSetting("look_start_enabled", false);
+  }
 });
+}

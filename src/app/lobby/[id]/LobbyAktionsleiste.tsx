@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, scrollWeg, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
 
 const FOKUSSIERBAR = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])";
 
@@ -76,7 +76,10 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
     const fokus = abschnitt ? (abschnitt.querySelector<HTMLElement>(FOKUSSIERBAR) ?? el) : el;
     if (!fokus.matches(FOKUSSIERBAR)) fokus.tabIndex = -1;
     fokus.focus({ preventScroll: true });
-    el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    // nicht scrollIntoView(el): bei langem Mandatstext landete das fokussierte Häkchen sonst unter der festen Kopfzeile
+    const [a, b] = [fokus.getBoundingClientRect(), el.getBoundingClientRect()];
+    const top = scrollWeg(Math.min(a.top, b.top), Math.max(a.bottom, b.bottom), obereGrenze(), untereGrenze());
+    window.scrollBy({ top, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   };
 
   return (
