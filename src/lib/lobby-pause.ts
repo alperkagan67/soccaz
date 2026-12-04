@@ -19,3 +19,6 @@ export function lobbyPause(p: {
 }): boolean {
   return p.active && p.paymentsOn && !p.cardSwitchOn && p.deadlineModel && !p.hasLegacyMoney && p.priceCents !== 0;
 }
+
+/** Fehlermeldung des Servers (Backlog 361): bei pausierter Kartenzahlung derselbe Text wie der Hinweis in der Lobby, sonst `neutral` (Altgeld, Altspiel: dort kommt nichts „wieder“). */
+export const pauseOderNeutral = (p: Parameters<typeof lobbyPause>[0], neutral: string): string => (lobbyPause(p) ? LOBBY_PAUSE_TEXT : neutral);

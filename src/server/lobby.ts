@@ -20,11 +20,12 @@ import type { Tx } from "./tx";
 import { createBookingJob, withdrawBookingJob } from "./booking";
 import { validCovers } from "./payments/cover";
 import { recordLateCancel } from "./stats";
-import { paymentsEnabled } from "./settings";
+import { cardPaymentsEnabled, paymentsEnabled } from "./settings";
 import { startChargesInBackground } from "./payments/charge-trigger";
 import { chargeAmount } from "./payments/charge-run";
 import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
+import { pauseOderNeutral } from "@/lib/lobby-pause";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
@@ -338,13 +339,19 @@ export async function spielSperre(tx: Tx, match: MatchRow): Promise<Bestaetigung
   return null;
 }
 
+/** Meldung, wenn bei Zahlungen AN nicht bezahlt werden kann (nur dort aufrufen: Zahlungen AN, kein Kartenfluss, Preis nicht 0). Dieselbe Bedingung wie der Hinweis in der Lobby. */
+async function bezahlSperrText(tx: Tx, match: MatchRow): Promise<string> {
+  const lage = { paymentsOn: true, cardSwitchOn: await cardPaymentsEnabled(tx), deadlineModel: isDeadlineModel(match), hasLegacyMoney: (await legacyMoney(tx, match.id)).rows > 0, priceCents: await displayPriceCents(tx, match), active: true };
+  return pauseOderNeutral(lage, BEZAHLUNG_NICHT_MOEGLICH);
+}
+
 /** Sperren für das Team des Captains: Preis offen (Kartenmodell), Bezahlung nicht möglich, Team nicht komplett. */
 export async function teamSperre(tx: Tx, match: MatchRow, teamId: string): Promise<BestaetigungsSperre | null> {
   const card = await cardModeActive(tx, match);
   // Backlog 233 (R-T365d): im Kartenmodell nie bestaetigen (= zahlungspflichtig zusagen), solange der Preis unbekannt ist; der Preis, den die Seite zeigt, ist derselbe (displayPriceCents)
   if (preisZustand(card, await displayPriceCents(tx, match)) === "offen") return { code: "preis", text: ZP.finalPriceOpen };
   // Zahlungen AN ohne Kartenfluss (Notschalter, Altgeld) und ein Preis: Bezahlen ist gerade nicht möglich, also auch keine Zusage (Backlog 209)
-  if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) return { code: "bezahlung", text: BEZAHLUNG_NICHT_MOEGLICH };
+  if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) return { code: "bezahlung", text: await bezahlSperrText(tx, match) };
   if (!(await teamComplete(tx, match.id, teamId))) {
     const mindest = mindestJeTeam(match);
     const inLobby = (await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.teamId, teamId)))).length;
@@ -481,7 +488,7 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
       // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
       // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
       if (match.priceCents !== 0 && me.cardStatus !== "card_ready" && !(await validCovers(tx, matchId)).has(userId)) throw new DomainError("Bitte hinterlege zuerst eine Karte.");
-    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
+    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError(await bezahlSperrText(tx, match));
     await tx
       .update(matchParticipants)
       .set({ readyAt: ready ? new Date() : null })
