@@ -39,6 +39,11 @@ export function lobbyLeiste(aktion: LobbyAktion): LobbyLeiste | null {
   return { aktion, text: TEXTE[aktion], ziel: spielort ? "#spielort" : HAUPTKNOPF, sichtbar: spielort ? `${HAUPTKNOPF}, #spielort` : HAUPTKNOPF, alsLink: aktion === "anmelden" || aktion === "spielseite" };
 }
 
+/** Leiste nur, wenn es GENAU EINEN Hauptknopf gibt (sonst wäre das Ziel geraten) und weder er noch das Ziel ganz zu sehen ist. */
+export function leisteZeigen(hauptknoepfe: number, einesSichtbar: boolean): boolean {
+  return hauptknoepfe === 1 && !einesSichtbar;
+}
+
 /** Ganz im freien Bereich zwischen Kopfzeile und unterer Navigation (die Leiste selbst zählt nicht: sie ist nur da, wenn nichts hier steht). */
 export function ganzSichtbar(r: { top: number; bottom: number; height: number }, oben: number, unten: number): boolean {
   // sehr hohe Ziele (das Spielort-Feld) gelten als sichtbar, wenn ihr Anfang im freien Bereich steht

@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LobbyAktionsleiste } from "@/app/lobby/[id]/LobbyAktionsleiste";
-import { ganzSichtbar, HAUPTKNOPF, lobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, leisteZeigen, lobbyLeiste } from "@/lib/lobby-hauptaktion";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 
 // Feste Aktionsleiste der Lobby am Handy: eine Funktion je Zustand, die Leiste führt nur hin.
@@ -42,6 +42,15 @@ describe("lobbyLeiste: je Zustand", () => {
   });
 });
 
+describe("Wächter: genau ein Hauptknopf", () => {
+  it("bei keinem oder mehreren Hauptknöpfen gibt es keine Leiste; bei genau einem nur, wenn er nicht zu sehen ist", () => {
+    expect(leisteZeigen(0, false)).toBe(false);
+    expect(leisteZeigen(2, false)).toBe(false);
+    expect(leisteZeigen(1, true)).toBe(false);
+    expect(leisteZeigen(1, false)).toBe(true);
+  });
+});
+
 describe("ganzSichtbar", () => {
   const r = (top: number, hoehe: number) => ({ top, bottom: top + hoehe, height: hoehe });
   it("nur ganz zwischen Kopfzeile und Navigation", () => {
@@ -60,7 +69,7 @@ describe("Leiste", () => {
   const quelle = lesen("src/app/lobby/[id]/LobbyAktionsleiste.tsx");
   it("ohne JavaScript steht keine Leiste im HTML", () => {
     const html = renderToStaticMarkup(createElement(LobbyAktionsleiste, { leiste: lobbyLeiste("bereit")! }));
-    expect(html).toBe('<span hidden=""></span>');
+    expect(html).toBe('<span hidden="" data-testid="lobby-leiste-marke"></span>');
   });
   it("sendet nichts ab, trägt eine eigene Klasse, nur am Handy, mit Namen für Screenreader", () => {
     expect(quelle).not.toMatch(/@\/server\/|action=|type="submit"|<form/);

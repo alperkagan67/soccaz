@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ganzSichtbar, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, leisteZeigen, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
 
 const FOKUSSIERBAR = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])";
 
@@ -28,17 +28,22 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
   const { sichtbar, ziel } = leiste;
 
   useEffect(() => {
-    const wurzel = marke.current?.parentElement;
-    if (!wurzel) return;
+    const anker = marke.current;
+    const wurzel = anker?.parentElement;
+    if (!anker || !wurzel) return;
     document.body.dataset.lobbyleiste = ""; // Platz unten und Installationshinweis (globals.css); beim Verstecken der Seite räumt der Effekt wieder auf
     let bild = 0;
     const pruefe = () => {
       bild = 0;
-      const ziele = [...wurzel.querySelectorAll<HTMLElement>(sichtbar)].filter((e) => !e.closest("[data-lobby-leiste]") && e.getClientRects().length > 0);
+      const da = (auswahl: string) => [...wurzel.querySelectorAll<HTMLElement>(auswahl)].filter((e) => !e.closest("[data-lobby-leiste]") && e.getClientRects().length > 0);
+      const knoepfe = da(HAUPTKNOPF);
+      // Wächter für die Tests (je Zustand genau 1); nur bei Änderung setzen, sonst löst das Attribut die Beobachtung endlos aus
+      if (anker.dataset.hauptknoepfe !== String(knoepfe.length)) anker.dataset.hauptknoepfe = String(knoepfe.length);
+      const ziele = da(sichtbar);
       const oben = obereGrenze();
       const unten = untereGrenze();
-      setHref(ziele[0]?.getAttribute("href") ?? null);
-      setZeigen(ziele.length > 0 && !ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten)));
+      setHref(knoepfe[0]?.getAttribute("href") ?? null);
+      setZeigen(leisteZeigen(knoepfe.length, ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten))));
     };
     const spaeter = () => {
       if (!bild) bild = requestAnimationFrame(pruefe);
@@ -71,7 +76,7 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
 
   return (
     <>
-      <span ref={marke} hidden />
+      <span ref={marke} hidden data-testid="lobby-leiste-marke" />
       {zeigen && (
         <nav aria-label="Nächster Schritt" data-lobby-leiste data-aktion={leiste.aktion} className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg px-4 py-2 sm:hidden">
           {/* eigene Klasse statt btn-primary oder bg-accent: Look-Regeln und Tests zählen damit weiter genau den echten Hauptknopf */}
