@@ -468,6 +468,16 @@ Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer merg
 
 **Status:** offen (Kandidat, Orchestrator einverstanden).
 
+## 41. Port-Prüfung nicht über das Zustandswort filtern
+
+Anlass: 2026-12-04, eine Messung lief auf einem belegten Port; der Filter auf „LISTENING“ trifft auf deutschem Windows nie („ABHÖREN“), frühere „frei“-Belege waren damit wertlos.
+
+Vorschlag: `netstat -ano` wird nicht nach „LISTENING“ gefiltert, sondern nach der leeren Gegenstelle der Zeile, für IPv4 UND IPv6: `grep -E ":<port> +(0.0.0.0|[::]):0 "`. Nur IPv4 zu prüfen reicht nicht, ein Server kann allein auf `[::]` lauschen. Ergänzt Kandidat 38.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
