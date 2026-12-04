@@ -23,7 +23,7 @@ async function Wege() {
 
 export default function SpielNichtGefunden() {
   return (
-    <section className="mx-auto mt-10 max-w-sm space-y-3 text-center">
+    <section className="mx-auto mt-10 max-w-sm space-y-3 text-center" data-fehlerseite>
       <h1 className="text-2xl font-bold">Spiel nicht gefunden</h1>
       <p className="text-muted">Den Link gibt es nicht oder nicht mehr, oder das Spiel ist privat. Frag den Veranstalter nach einem neuen Link.</p>
       <Suspense>
