@@ -33,7 +33,7 @@ test.afterEach(async ({ browser }) => {
 /** Alles, was die geprüften Regeln verändern: Kopf-Knopf, Mitte der unteren Leiste, Breite, Fußzeilen, Installationshinweis. */
 const stand = (page: Page) =>
   page.evaluate(() => {
-    const sichtbar = (s: string) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[style*="display: none"]'));
+    const sichtbar = (s: string) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[style*="display: none"], [hidden]')); // [hidden]: Reste vom Streamen
     const stil = (s: string, eigenschaft: string) => sichtbar(s).map((e) => getComputedStyle(e).getPropertyValue(eigenschaft));
     return {
       anmelden: stil('header a[href^="/anmelden"]', "background-color"),
@@ -49,10 +49,13 @@ async function geladen(page: Page, pfad: string) {
   await expect(page.locator("h1:visible").first()).toBeVisible({ timeout: 60_000 });
 }
 
+// iPhone-Kennung: nur so erscheint ohne Browser-Ereignis der Installationshinweis, den die Fehlerseite ausblendet
+const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
+
 const faelle = [
   { name: "Teamseite nach Teams", von: () => teamPfad, nach: "/teams", rest: "[data-teamseite]" },
   { name: "Spielseite nach Livescore", von: () => spielPfad, nach: "/spiele", rest: "h1.sr-only" },
-  { name: "Fehlerseite nach Start", von: () => "/teams/gibt-es-nicht", nach: "/", rest: "[data-fehlerseite]" },
+  { name: "Fehlerseite nach Start", von: () => "/teams/gibt-es-nicht", nach: "/", rest: "[data-fehlerseite]", kennung: IPHONE },
 ];
 const fenster = [
   { name: "390", viewport: { width: 390, height: 844 } },
@@ -63,22 +66,25 @@ for (const fall of faelle) {
   test(`${fall.name}: nach dem Wechsel im Browser wie frisch geladen`, async ({ browser }) => {
     test.setTimeout(240_000);
     for (const f of fenster) {
-      const context = await browser.newContext({ viewport: f.viewport });
+      const context = await browser.newContext({ viewport: f.viewport, userAgent: fall.kennung });
       const frisch = await context.newPage();
       await frisch.goto(fall.nach);
       await geladen(frisch, fall.nach);
       await frisch.waitForLoadState("load");
+      if (fall.kennung) await expect(frisch.locator('aside[aria-label="App installieren"]')).toBeVisible();
       const soll = await stand(frisch);
 
       const page = await context.newPage();
       await page.goto(fall.von());
       await expect(page.locator(fall.rest).first()).toBeAttached({ timeout: 60_000 });
       await page.waitForLoadState("load");
+      await page.waitForTimeout(3000); // wie ein Mensch: erst wenn die Seite fertig und bedienbar ist
       await page.evaluate((ziel) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(ziel), fall.nach); // Wechsel ohne Neuladen
       await geladen(page, fall.nach);
       await expect.poll(() => stand(page), `${fall.name} ${f.name}`).toEqual(soll);
-      test.info().annotations.push({ type: "hinweis", description: `${fall.name} ${f.name}: vorige Seite noch im Dokument: ${await page.locator(fall.rest).count()}` });
-      console.log(`REST ${fall.name} ${f.name}: ${await page.locator(fall.rest).count()}`);
+      // Voraussetzung des Falls: die vorige Seite steht noch (versteckt) im Dokument, sonst würde hier nichts geprüft
+      await expect(page.locator(fall.rest).first()).toBeAttached();
+      await expect(page.locator(fall.rest).first()).toBeHidden();
     }
   });
 }
