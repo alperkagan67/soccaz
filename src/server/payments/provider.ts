@@ -1,6 +1,7 @@
 // Zahlungsanbieter hinter einer Schnittstelle (Vertrag 012, ADR 0001). M1a: Kunde, SetupIntent, Zahlungsmittel lesen/lösen, Webhook prüfen.
 // Die Abbuchung (PaymentIntent mit off_session) kommt mit M2 hinzu. Nie Kartennummer, Ablaufdatum oder CVC serverseitig: die Karte gibt der Nutzer
 // ausschließlich in Stripe Elements im Browser ein (M1b), hier laufen nur Stripe-IDs.
+import { LIVE_SCHLUESSEL_MELDUNG, liveSchluesselVerboten } from "@/lib/startsperre";
 import { DomainError } from "../teams";
 
 /** created = Zeitpunkt des Ereignisses bei Stripe (Unix-Sekunden), fuer die Reihenfolge von Streit-Ereignissen */
@@ -110,19 +111,20 @@ export function setPaymentProviderForTests(provider: PaymentProvider | null) {
 }
 
 /**
- * Der aktive Anbieter. Mit STRIPE_SECRET_KEY: Stripe. Ohne Schlüssel nur mit ausdrücklichem PAYMENTS_FAKE=1 (Tests, CI, lokale Entwicklung): der
- * FakeProvider mit dem bekannten Fake-Geheimnis. Sonst überall (auch auf Staging) PaymentsUnavailableError. Die Umgebungsvariablen werden erst hier gelesen, nie beim Import.
+ * Der aktive Anbieter. PAYMENTS_FAKE=1 (Tests, CI, lokale Entwicklung) geht immer vor: der FakeProvider mit dem bekannten Fake-Geheimnis, auch wenn ein STRIPE_SECRET_KEY gesetzt ist.
+ * Sonst mit STRIPE_SECRET_KEY: Stripe (ein Live-Schlüssel nur in Produktion). Sonst überall (auch auf Staging) PaymentsUnavailableError. Die Umgebungsvariablen werden erst hier gelesen, nie beim Import.
  */
 export async function getPaymentProvider(): Promise<PaymentProvider> {
   assertNoFakeInProduction();
   if (override) return override;
   if (cached) return cached;
-  if (process.env.STRIPE_SECRET_KEY) {
-    const { StripeProvider } = await import("./stripe");
-    cached = new StripeProvider();
-  } else if (process.env.PAYMENTS_FAKE === "1") {
+  if (process.env.PAYMENTS_FAKE === "1") {
     const { FakeProvider } = await import("./fake");
     cached = new FakeProvider();
+  } else if (process.env.STRIPE_SECRET_KEY) {
+    if (liveSchluesselVerboten()) throw new Error(LIVE_SCHLUESSEL_MELDUNG); // zweite Sicherung hinter der Startprüfung
+    const { StripeProvider } = await import("./stripe");
+    cached = new StripeProvider();
   } else {
     throw new PaymentsUnavailableError();
   }
