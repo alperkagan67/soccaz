@@ -48,8 +48,8 @@ test("iPhone: erst beim zweiten Besuch, nach dem Inhalt, nicht beim Anmelden; Sc
   await context.close();
 });
 
-// Erstnutzer-Test: der fest liegende Hinweis verdeckte bei 390 px die Hauptaktion im ersten Bild. Er darf kein Bedienelement der Seite verdecken.
-test("der Hinweis verdeckt auf Gesuchseite und Turnierliste kein Bedienelement (390 x 844)", async ({ browser }) => {
+// Erstnutzer-Test: der fest liegende Hinweis verdeckte bei 390 px die Hauptaktion im ersten Bild. Er darf weder Text noch Bedienelemente der Seite verdecken.
+test("der Hinweis verdeckt auf Gesuchseite und Turnierliste keinen Inhalt (390 px, mehrere Höhen)", async ({ browser }) => {
   const captain = await (await browser.newContext()).newPage();
   await newUser(captain, "ihverd");
   await createTeam(captain, `Verdeckt FC ${run}`);
@@ -60,20 +60,23 @@ test("der Hinweis verdeckt auf Gesuchseite und Turnierliste kein Bedienelement (
   for (const pfad of [`/suche/${anfrage.id}`, "/turniere"]) {
     const page = await besuch(context, pfad);
     await expect(hinweis(page), pfad).toBeVisible({ timeout: 60_000 });
-    if (pfad.startsWith("/suche/")) await expect(page.getByRole("main").getByRole("link", { name: "Anmelden und Spiel annehmen" })).toBeVisible();
-    const verdeckt = await hinweis(page).evaluate((karte) => {
-      const k = karte.getBoundingClientRect();
-      return [...document.querySelectorAll("main a, main button, main input, main select")]
-        .filter((e) => !karte.contains(e) && e.getClientRects().length > 0)
-        .filter((e) => {
-          const r = e.getBoundingClientRect();
-          const mitte = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          const ueberlappt = r.bottom > k.top && r.top < k.bottom && r.right > k.left && r.left < k.right;
-          return ueberlappt || Boolean(mitte && karte.contains(mitte));
-        })
-        .map((e) => (e.textContent ?? "").trim().slice(0, 40));
-    });
-    expect(verdeckt, pfad).toEqual([]);
+    if (pfad.startsWith("/suche/")) await expect(page.getByRole("main").getByRole("link", { name: /Anmelden und .*annehmen/ })).toBeVisible();
+    // mehrere Höhen: auf kurzen Seiten träfe ein fest liegender Hinweis sonst zufällig keinen Inhalt
+    for (const hoehe of [844, 667, 568, 480, 400]) {
+      await page.setViewportSize({ width: 390, height: hoehe });
+      const verdeckt = await hinweis(page).evaluate((karte) => {
+        window.scrollTo(0, 0);
+        const k = karte.getBoundingClientRect();
+        return [...document.querySelectorAll("main h1, main p, main a, main button, main input, main select")]
+          .filter((e) => !karte.contains(e) && e.getClientRects().length > 0)
+          .filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.bottom > k.top + 1 && r.top < k.bottom - 1 && r.right > k.left && r.left < k.right;
+          })
+          .map((e) => (e.textContent ?? "").trim().slice(0, 40));
+      });
+      expect(verdeckt, `${pfad} bei 390 x ${hoehe}`).toEqual([]);
+    }
     await page.close();
   }
   await context.close();
