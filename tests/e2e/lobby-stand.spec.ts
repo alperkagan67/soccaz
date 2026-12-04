@@ -142,6 +142,8 @@ async function pruefeLeiste(page: Page, url: string, aktion: string) {
         return Boolean(a && ziel && a !== document.body && (ziel.contains(a) || a === ziel || ziel.closest("form, section, .card")?.contains(a)));
       }, spielort);
       expect(fokus, `${fall}: Fokus beim echten Knopf`).toBe(true);
+      // „Anstoß“ ist noch leer: der Fokus gehört ins Feld, nicht auf „Vorschlag machen“
+      if (aktion === "vorschlagen") await expect(page.locator("#opt-start"), `${fall}: Fokus im leeren Pflichtfeld`).toBeFocused();
       // das fokussierte Element steht unterhalb der festen Kopfzeile und über der Navigation (Erstnutzer: Häkchen lag unter dem Logo)
       const grenzen = () =>
         page.evaluate(() => {

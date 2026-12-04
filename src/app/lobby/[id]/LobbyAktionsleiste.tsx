@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, scrollWeg, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leeresPflichtfeld, leisteZeigen, scrollWeg, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
 
 const FOKUSSIERBAR = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])";
 
@@ -73,7 +73,9 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
     if (!el) return;
     // ein gesperrter Knopf (z. B. „Karte“ vor dem Häkchen) nimmt keinen Fokus an: dann das erste bedienbare Feld desselben Abschnitts
     const abschnitt = el.matches(FOKUSSIERBAR) ? null : (el.closest("form, section, .card") ?? el);
-    const fokus = abschnitt ? (abschnitt.querySelector<HTMLElement>(FOKUSSIERBAR) ?? el) : el;
+    // im Formular des Hauptknopfs zuerst zum leeren Pflichtfeld (z. B. „Anstoß“ vor „Vorschlag machen“)
+    const leer = leeresPflichtfeld([...(el.closest("form")?.querySelectorAll<HTMLInputElement>(FOKUSSIERBAR) ?? [])]);
+    const fokus = leer ?? (abschnitt ? (abschnitt.querySelector<HTMLElement>(FOKUSSIERBAR) ?? el) : el);
     if (!fokus.matches(FOKUSSIERBAR)) fokus.tabIndex = -1;
     fokus.focus({ preventScroll: true });
     // nicht scrollIntoView(el): bei langem Mandatstext landete das fokussierte Häkchen sonst unter der festen Kopfzeile

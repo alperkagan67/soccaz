@@ -59,6 +59,11 @@ export function scrollWeg(top: number, bottom: number, oben: number, unten: numb
   return top - oben - (luft >= 16 ? luft / 2 : 8);
 }
 
+/** Das erste sichtbare, noch leere Pflichtfeld (auch ein offenes Häkchen oder eine Auswahl ohne Wahl): dorthin gehört der Fokus, nicht auf den Knopf darunter. */
+export function leeresPflichtfeld<T extends Parameters<typeof istSichtbar>[0] & { validity?: { valueMissing: boolean } }>(felder: T[]): T | undefined {
+  return felder.find((f) => f.validity?.valueMissing === true && istSichtbar(f));
+}
+
 /** Ganz im freien Bereich zwischen Kopfzeile und unterer Navigation (die Leiste selbst zählt nicht: sie ist nur da, wenn nichts hier steht). */
 export function ganzSichtbar(r: { top: number; bottom: number; height: number }, oben: number, unten: number): boolean {
   // sehr hohe Ziele (das Spielort-Feld) gelten als sichtbar, wenn ihr Anfang im freien Bereich steht

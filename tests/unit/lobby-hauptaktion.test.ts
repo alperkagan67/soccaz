@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LobbyAktionsleiste } from "@/app/lobby/[id]/LobbyAktionsleiste";
-import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, lobbyLeiste, scrollWeg } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leeresPflichtfeld, leisteZeigen, lobbyLeiste, scrollWeg } from "@/lib/lobby-hauptaktion";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 
 // Feste Aktionsleiste der Lobby am Handy: eine Funktion je Zustand, die Leiste führt nur hin.
@@ -69,6 +69,20 @@ describe("scrollWeg: Fokus und Knopf zwischen Kopfzeile (57) und Navigation (668
   });
   it("ist es höher als der freie Bereich, steht der obere Teil knapp unter der Kopfzeile, nie darüber", () => {
     for (const [von, bis] of [[-2, 900], [500, 1110], [1000, 1600]]) expect(nach(von, bis)[0]).toBe(65);
+  });
+});
+
+describe("leeresPflichtfeld", () => {
+  const feld = (name: string, valueMissing: boolean, sichtbar = true) => ({ name, validity: { valueMissing }, checkVisibility: () => sichtbar, getClientRects: () => ({ length: 1 }) });
+  it("nimmt das erste sichtbare leere Pflichtfeld", () => {
+    expect(leeresPflichtfeld([feld("a", false), feld("verborgen", true, false), feld("anstoss", true), feld("c", true)])?.name).toBe("anstoss");
+  });
+  it("ohne leeres Pflichtfeld bleibt es beim Knopf (auch bei Elementen ohne validity wie Links)", () => {
+    expect(leeresPflichtfeld([feld("a", false), { name: "link", getClientRects: () => ({ length: 1 }) } as unknown as ReturnType<typeof feld>])).toBeUndefined();
+    expect(leeresPflichtfeld([])).toBeUndefined();
+  });
+  it("die Leiste fragt dafür das Formular des Hauptknopfs", () => {
+    expect(lesen("src/app/lobby/[id]/LobbyAktionsleiste.tsx")).toContain('leeresPflichtfeld([...(el.closest("form")');
   });
 });
 
