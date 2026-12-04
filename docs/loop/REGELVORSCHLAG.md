@@ -472,7 +472,7 @@ Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer merg
 
 Anlass: 2026-12-04, eine Messung lief auf einem belegten Port; der Filter auf „LISTENING“ trifft auf deutschem Windows nie („ABHÖREN“), frühere „frei“-Belege waren damit wertlos.
 
-Vorschlag: `netstat -ano` wird nicht nach „LISTENING“ gefiltert, sondern nach der leeren Gegenstelle der Zeile, für IPv4 UND IPv6: `grep -E ":<port> +(0.0.0.0|[::]):0 "`. Nur IPv4 zu prüfen reicht nicht, ein Server kann allein auf `[::]` lauschen. Ergänzt Kandidat 38.
+Vorschlag: Der Port wird nie über das Zustandswort „LISTENING“ geprüft, sondern über die leere Gegenstelle, für IPv4 UND IPv6: `netstat -ano | grep -E ':<port> .*(0\.0\.0\.0:0|\[::\]:0)'` (keine Ausgabe = frei). Nur IPv4 zu prüfen reicht nicht, ein Server kann allein auf `[::]` lauschen. Ergänzt Kandidat 38.
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
 
