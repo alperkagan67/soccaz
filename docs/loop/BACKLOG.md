@@ -602,9 +602,9 @@ Status: offen / in Arbeit / fertig.
 | 597 | **Nach der Annahme kein Weg zur Lobby:** Die Gesuchseite verlinkt nicht zur eigenen Lobby. Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
 | 598 | **Lobby: Die Frist steht doppelt.** Quelle: Erstnutzer-Test L11 (2026-12-04). | offen (niedrig) |
 | 599 | **Gesuch-Überschrift: Der Team-Link ist nur 30 px hoch** (Mindestmaß 44 px). Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
-| 600 | **Teamseite: „Spiel anbieten“ bleibt gefüllt, obwohl das Team schon in einer Lobby ist;** das laufende Spiel fehlt dort. Stand ohne „ein Weg zum Gegner“; nach dessen Merge neu prüfen. Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
+| 600 | **Teamseite: „Spiel anbieten“ bleibt gefüllt, obwohl das Team schon in einer Lobby ist;** das laufende Spiel fehlt dort. Stand ohne „ein Weg zum Gegner“; nach dessen Merge neu prüfen. Quelle: Erstnutzer-Test L11 (2026-12-04). | gebaut in `fix/teamseite-laufende-lobby-600`, geprüft, Erstnutzer bestanden; Merge nach 531 |
 | 601 | **Livescore und Rangliste im Leerzustand ohne Weg weiter.** Vergleiche 533. Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
-| 602 | **Einstellungen: Ein Spieler sieht die Option „Neue Aufgabe für Admins“.** Quelle: Erstnutzer-Test L11 (2026-12-04). | gebaut in `fix/einstellungen-admin-option-602`, Review offen |
+| 602 | **Einstellungen: Ein Spieler sieht die Option „Neue Aufgabe für Admins“.** Quelle: Erstnutzer-Test L11 (2026-12-04). | gebaut in `fix/einstellungen-admin-option-602`, geprüft, Erstnutzer bestanden; Merge nach L11 |
 | 603 | **Zwei Wörter für denselben Weg:** Der Kopf-Link heißt „Offene Spiele“, die untere Leiste „Spiel suchen“. Wortregel prüfen (451, 557). Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
 | 604 | Härtung Zahlung: Preisregel-Stichtag (Details lokal) | offen |
 | 605 | **Admin, Finanzseite eines Spiels am Handy (390 px):** In der Zeile je Anteil sind „Betrag“ (46 px, „10,00“ abgeschnitten) und „Grund“ (42 px) zu schmal, weil der Knopf „Ausnahme-Erstattung buchen“ (206 px, zweizeilig) die Zeile füllt. Auf `main` gleich wie mit 483. Vorschlag: unter 640 px Felder untereinander, Knopf in voller Breite. Vergleiche 483. Quelle: Erstnutzer-Test L11 (2026-12-04). | erledigt mit `fix/admin-finanzen-zeile-605` (nach 483), noch nicht in `main` |
