@@ -31,7 +31,7 @@ export const NOTIFICATION_TYPES: Record<NotificationType, { label: string; email
   "match.found": { label: "Ein Team ist deiner Lobby beigetreten", email: true, optional: false },
   "match.scheduled": { label: "Termin und Ort stehen fest", email: true, optional: false },
   "request.challenge": { label: "Dein Team wurde herausgefordert", email: true, optional: true },
-  "team.joined": { label: "Neues Mitglied in deinem Team", email: false, optional: true },
+  "team.joined": { label: "Neuer Spieler in deinem Team", email: false, optional: true },
   "team.complete": { label: "Dein Team ist vollständig", email: false, optional: true },
   "lobby.joined": { label: "Spieler tritt der Lobby bei", email: false, optional: true },
   "lobby.substitute": { label: "Einspringer tritt deinem Team bei", email: false, optional: true },

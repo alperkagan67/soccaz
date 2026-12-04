@@ -326,3 +326,18 @@ describe("M5-3: Kartenmodell im Turnier", () => {
   });
 });
 
+
+const ROH = (id: string) => `  ${id.toUpperCase()} `; // Großschreibung und Leerzeichen
+describe("Kennungen aus der Eingabe", () => {
+  it("Beitritt, Austritt und Übernahme mit Großschreibung und Leerzeichen wie klein geschrieben", async () => {
+    const o = await organizer();
+    const turnier = await createTournament(o.id, { ...base, venueId: hall });
+    const s = await squad(turnier.id);
+    await expect(joinAsPlayer(s.players[1].id, turnier.id, ROH(s.team.id))).rejects.toThrow("schon angemeldet");
+    await expect(leavePlayer(s.captain.id, turnier.id, ROH(s.captain.id))).rejects.toThrow("Captain kann nicht austreten");
+    await expect(takeOverTournamentShare(s.captain.id, turnier.id, ROH(s.captain.id), true)).rejects.toThrow(/nicht übernehmen/);
+    await leavePlayer(s.captain.id, turnier.id, ROH(s.players[3].id));
+    const rest = await db.select().from(tournamentPlayers).where(eq(tournamentPlayers.tournamentId, turnier.id));
+    expect(rest.map((r) => r.userId)).not.toContain(s.players[3].id);
+  });
+});

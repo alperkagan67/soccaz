@@ -84,7 +84,7 @@ test("Liga und Profi-Tag (Detailseiten) im Look als Gast: Titel, Tabelle/Bewerbu
 });
 
 test("Gast sieht ein gast-sichtbares Spielerprofil im Look: Karte, Zahlen, keine Spiele (K11), eine gefüllte Fläche", async ({ browser }) => {
-  const id = await seedUser("lkgastprofil", "Spieler lkgastprofil");
+  const id = await seedUser("lkgastprofil", BILDER ? "Mehmet Kaya" : "Spieler lkgastprofil");
   await query("update users set profile_public = true, profile_guest_visible = true, profile_guest_decided_at = now() where id = $1", [id]);
   try {
     for (const breite of [390, 1440]) {

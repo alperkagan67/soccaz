@@ -89,7 +89,7 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
             {lobby.viewer.joined ? (
               <ActionButton action={openLobbyJoinAction.bind(null, lobby.id, false)} label="Lobby verlassen" />
             ) : (
-              <ActionButton action={openLobbyJoinAction.bind(null, lobby.id, true)} label="Der Lobby beitreten" className="btn btn-primary !min-h-9 !px-4 text-sm" />
+              <ActionButton action={openLobbyJoinAction.bind(null, lobby.id, true)} label="Der Lobby beitreten" className="btn btn-primary !px-4 text-sm" />
             )}
           </div>
         )}
