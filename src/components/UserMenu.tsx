@@ -39,7 +39,7 @@ function SignOutItem({ label, pendingLabel, pending, onPending }: { label: strin
   }, [status.pending, onPending]);
   const busy = pending || status.pending;
   return (
-    <button role="menuitem" type="submit" className={`${ITEM}${busy ? " opacity-60" : ""}`} aria-disabled={busy || undefined} onClick={busy ? (e) => e.preventDefault() : undefined}>
+    <button role="menuitem" type="submit" className={`${ITEM}${busy ? " cursor-not-allowed opacity-60" : ""}`} aria-disabled={busy || undefined} onClick={busy ? (e) => e.preventDefault() : undefined}>
       {busy ? pendingLabel : label}
     </button>
   );
@@ -50,7 +50,7 @@ export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, sh
   const titleId = useId();
   // Während des Abmeldens führt kein Eintrag weg: wer vorher wegnavigiert, bleibt angemeldet (Backlog 573)
   const ziel = signOutPending
-    ? { className: `${ITEM} opacity-60`, "aria-disabled": true, onClick: (e: MouseEvent) => e.preventDefault() }
+    ? { className: `${ITEM} cursor-not-allowed opacity-60`, "aria-disabled": true, onClick: (e: MouseEvent) => e.preventDefault() }
     : { className: ITEM, onClick: onNavigate };
   return (
     <div data-testid="user-menu" className="space-y-1">
