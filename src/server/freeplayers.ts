@@ -1,15 +1,17 @@
-import { and, asc, count, eq, gte, isNull } from "drizzle-orm";
+import { and, asc, count, eq, gte, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { teamMembers, teams, users } from "@/db/schema";
+import { auditLog, teamMembers, teams, users } from "@/db/schema";
 import { freePlayerPosts } from "@/db/schema-content";
 import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
 import { notifyUsers } from "./notifications";
+import { oeffentlichSichtbarWhere } from "./profil-sicht";
 import { DomainError } from "./teams";
 
 export const MAX_OPEN_POSTS = 3;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_DAYS_AHEAD = 60;
 const today = () => toBerlinInputValue(new Date()).slice(0, 10);
 
@@ -40,21 +42,36 @@ export async function listPosts(filter: { city?: string }) {
     .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: freePlayerPosts.city, day: freePlayerPosts.day, note: freePlayerPosts.note })
     .from(freePlayerPosts)
     .innerJoin(users, eq(users.id, freePlayerPosts.userId))
-    .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), eq(users.profilePublic, true), filter.city ? eq(freePlayerPosts.city, filter.city) : undefined))
+    .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), oeffentlichSichtbarWhere(), filter.city ? eq(freePlayerPosts.city, filter.city) : undefined))
     .orderBy(asc(freePlayerPosts.day), asc(freePlayerPosts.createdAt))
     .limit(60);
 }
 
 /** Team-Admin fragt einen eingetragenen Spieler an. Der Spieler bekommt eine Nachricht mit dem Teamlink. */
 export async function requestPlayer(adminId: string, postId: string, teamId: string) {
+  if (typeof postId !== "string" || typeof teamId !== "string" || !UUID.test(postId) || !UUID.test(teamId)) throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
   const [post] = await db.select().from(freePlayerPosts).where(eq(freePlayerPosts.id, postId));
   if (!post || post.status !== "open") throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
   const [row] = await db
-    .select({ name: teams.name, slug: teams.slug })
+    .select({ id: teams.id, name: teams.name, slug: teams.slug })
     .from(teamMembers)
     .innerJoin(teams, eq(teams.id, teamMembers.teamId))
     .where(and(eq(teamMembers.userId, adminId), eq(teamMembers.teamId, teamId), eq(teamMembers.role, "admin"), isNull(teams.archivedAt)));
   if (!row) throw new DomainError("Nur Captains können Spieler anfragen.");
-  await notifyUsers([post.userId], { type: "player.request", title: "Ein Team sucht dich", body: `${row.name} würde dich am ${post.day} gern mitspielen lassen. Schau dir das Team an.`, url: `/teams/${row.slug}` });
-  await audit(adminId, "free_player.request", "free_player_post", postId, { after: { teamId } });
+  // Backlog 449: je Team und Eintrag nur EINE Anfrage (sonst ließe sich ein Spieler mit Mitteilungen überhäufen). Gezählt wird das Protokoll der Anfragen; Sperre je Eintrag und Team gegen gleichzeitige Klicks.
+  // Sperre, Suche und Protokoll nutzen die Kennungen AUS DER DATENBANK (post.id, row.id), nie die Schreibweise der Eingabe (Großschreibung der UUID umginge sonst die Begrenzung).
+  await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`free-player-request:${post.id}:${row.id}`}))`);
+    // Anfragbar ist nur, wer auch in der Liste steht; die Zeile bleibt bis zum Ende der Transaktion unverändert
+    const [wer] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, post.userId), oeffentlichSichtbarWhere())).for("share");
+    if (!wer) throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
+    const [schon] = await tx
+      .select({ id: auditLog.id })
+      .from(auditLog)
+      .where(and(eq(auditLog.action, "free_player.request"), eq(auditLog.entityId, post.id), sql`${auditLog.after}->>'teamId' = ${row.id}`))
+      .limit(1);
+    if (schon) throw new DomainError("Euer Team hat diesen Spieler schon angefragt.");
+    await notifyUsers([post.userId], { type: "player.request", title: "Ein Team sucht dich", body: `${row.name} würde dich am ${post.day} gern mitspielen lassen. Schau dir das Team an.`, url: `/teams/${row.slug}` }, tx);
+    await audit(adminId, "free_player.request", "free_player_post", post.id, { after: { teamId: row.id } }, tx);
+  });
 }

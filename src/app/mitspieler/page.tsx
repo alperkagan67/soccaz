@@ -10,6 +10,7 @@ import { getViewerSicht } from "@/server/viewer-sicht";
 import { ClosePostButton, PostForm, RequestPlayerButton } from "./PostForm";
 import { lookAn } from "@/server/look-schalter";
 import { ListenKopf } from "@/components/look/ListenLook";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 export const metadata: Metadata = { title: "Mitspieler gesucht" };
 
@@ -59,7 +60,7 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
               <div className="flex items-center justify-between gap-2">
                 <span>
                   <PersonName person={personRef(sicht, p.userId, p.name, i)} className="font-semibold" />
-                  <span className="block text-sm text-muted">{[sicht === "member" ? p.position : null, p.city].filter(Boolean).join(" · ")}</span>
+                  <span className="block text-sm text-muted">{[sicht === "member" ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="text-right text-sm">{formatDate(new Date(`${p.day}T12:00:00Z`))}</span>
               </div>

@@ -328,7 +328,7 @@ describe("Offene Lobby: Übersicht und Beitritt", () => {
     expect(view.members.filter((x) => x.joined).map((x) => x.userId)).toEqual([t.a.id]);
     expect(view.viewer).toMatchObject({ isMember: true, isAdmin: false, joined: false });
 
-    await expect(setOpenLobbyJoined(t.b.id, entry.id, true)).rejects.toThrow(/Mitglieder des Teams/);
+    await expect(setOpenLobbyJoined(t.b.id, entry.id, true)).rejects.toThrow(/Spieler des Teams/);
     await setOpenLobbyJoined(member.id, entry.id, true);
     view = (await getOpenLobby(entry.id, member.id))!;
     expect(view.members.filter((x) => x.joined)).toHaveLength(2);

@@ -153,7 +153,7 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
 
   it("Gast sieht: Name, Stadt, Position, Spiele, Siege mit Unentschieden und Niederlagen, Tore, Spielstärke (Elo), Abzeichen, Teams", async () => {
     const m = await html(false);
-    for (const t of [NAME, "Essen · Angriff", ">12<", ">Spiele<", ">7<", ">Siege<", "1 Remis · 4 Niederlagen", ">9<", ">Tore<", "1111", "Spielstärke (Elo)", "Abzeichen", "Teamname"]) expect(m, t).toContain(t);
+    for (const t of [NAME, "Essen · Sturm", ">12<", ">Spiele<", ">7<", ">Siege<", "1 Remis · 4 Niederlagen", ">9<", ">Tore<", "1111", "Spielstärke (Elo)", "Abzeichen", "Teamname"]) expect(m, t).toContain(t);
   });
 
   it.each([
@@ -201,7 +201,7 @@ describe("Profilseite für Gäste: nur das, was die Wahl verspricht", () => {
 
   it("die Wahl-Texte nennen genau diese Sicht (eine Quelle: GAST_SICHT_TEXT in Einstellungen und Hinweis, im Willkommen kommt sie mit Paket 4c)", async () => {
     const { GAST_SICHT_TEXT } = await import("@/lib/profil-gast");
-    expect(GAST_SICHT_TEXT).toBe("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore), Spielstärke (Elo), Abzeichen und Teams");
+    expect(GAST_SICHT_TEXT).toBe("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore, Rang in der Stadt), Spielstärke (Elo), Abzeichen (auch das Profi-Kennzeichen) und Teams"); // Backlog 452
     for (const f of ["src/app/app/einstellungen/ProfileForm.tsx", "src/app/spieler/[id]/GastProfilHinweis.tsx"]) expect(read(f), f).toContain("{GAST_SICHT_TEXT}"); // der Willkommen-Schritt (w1, Paket 4c) nimmt dieselbe Konstante
   });
 });

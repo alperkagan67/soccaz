@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run } from "./helpers";
+import { oeffneHallenSeiteMit } from "./helpers-hallen";
 import { clickReady } from "./flows";
 import { query, seedAdmin, userIdByEmail } from "./helpers-db";
 
@@ -167,8 +168,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     expect(await query("select weekday, opens_min, closes_min from venue_opening_hours where venue_id = $1", [v.id])).toEqual([1, 2, 3, 4, 5].map((weekday) => ({ weekday, opens_min: 960, closes_min: 1320 })));
 
     // Die Halle ist öffentlich nicht sichtbar; der Betreiber sieht den Stand auf /halle
-    await page.goto("/hallen");
-    await expect(page.getByText(hall(n))).toHaveCount(0);
+    expect(await oeffneHallenSeiteMit(page, hall(n)), "auf keiner Seite der Liste").toBe(false);
     await page.goto("/halle");
     await expect(page.getByTestId("venue-requested")).toContainText(hall(n));
   });
