@@ -59,7 +59,7 @@ export function CommentActions({ commentId, path, mine }: { commentId: string; p
   if (message === "ok") return <span className="text-xs text-muted">Danke, wir schauen es uns an.</span>;
   return reporting ? (
     <span className="flex items-center gap-2">
-      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Grund" aria-label="Grund der Meldung" maxLength={200} className="field !min-h-8 !w-40 !py-1 text-xs" />
+      <input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Grund" aria-label="Grund der Meldung" maxLength={200} className="field !w-40 !py-1 text-xs" />
       <button
         className="text-xs text-ink underline"
         disabled={pending}

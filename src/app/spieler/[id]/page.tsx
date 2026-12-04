@@ -149,7 +149,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
         {p.isSelf && !user.profilePublic && <p className="text-sm text-accent-fg">Dein Profil ist privat – nur du siehst diese Seite.</p>}
         {p.isSelf && user.profilePublic && <GastProfilHinweis entschieden={Boolean(user.profileGuestDecidedAt)} />}
         {p.isSelf && (
-          <Link href="/app/einstellungen/profil" className="btn btn-ghost !min-h-9 !px-3 text-sm">
+          <Link href="/app/einstellungen/profil" className="btn btn-ghost !px-3 text-sm">
             Profil bearbeiten
           </Link>
         )}
@@ -213,7 +213,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
         {(page > 1 || schedule.hasMorePast) && (
           <div className="flex items-center justify-between text-sm">
             {page > 1 ? (
-              <Link href={`/spieler/${user.id}?seite=${page - 1}`} className="btn btn-ghost !min-h-9">
+              <Link href={`/spieler/${user.id}?seite=${page - 1}`} className="btn btn-ghost">
                 Neuere
               </Link>
             ) : (
@@ -221,7 +221,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
             )}
             <span className="text-muted">Seite {page}</span>
             {schedule.hasMorePast ? (
-              <Link href={`/spieler/${user.id}?seite=${page + 1}`} className="btn btn-ghost !min-h-9">
+              <Link href={`/spieler/${user.id}?seite=${page + 1}`} className="btn btn-ghost">
                 Ältere
               </Link>
             ) : (
