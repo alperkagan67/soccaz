@@ -1,0 +1,77 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { LobbyAktionsleiste } from "@/app/lobby/[id]/LobbyAktionsleiste";
+import { ganzSichtbar, HAUPTKNOPF, lobbyLeiste } from "@/lib/lobby-hauptaktion";
+import type { LobbyAktion } from "@/lib/lobby-stand";
+
+// Feste Aktionsleiste der Lobby am Handy: eine Funktion je Zustand, die Leiste führt nur hin.
+const lesen = (p: string) => readFileSync(p, "utf8").replace(/\r\n/g, "\n");
+
+describe("lobbyLeiste: je Zustand", () => {
+  const faelle: [Exclude<LobbyAktion, null>, string][] = [
+    ["anmelden", "Anmelden"],
+    ["annehmen", "Herausforderung annehmen"],
+    ["beitreten", "Dem Spiel beitreten"],
+    ["ersatz", "Als Einspringer beitreten"],
+    ["karte", "Zur Karte"],
+    ["freigeben", "Zur Freigabe der Zahlung"],
+    ["abstimmen", "Über die Uhrzeit abstimmen"],
+    ["vorschlagen", "Uhrzeit vorschlagen"],
+    ["bereit", "Bereit machen"],
+    ["final", "Zur Bestätigung"],
+    ["spielort", "Spielort festlegen"],
+    ["spielseite", "Zur Spielseite"],
+  ];
+  it("jede Aktion aus lobbyStand hat genau eine Beschriftung (die Liste deckt den Typ ab)", () => {
+    const typ = lesen("src/lib/lobby-stand.ts").match(/export type LobbyAktion = ([^;]+);/)![1];
+    expect([...typ.matchAll(/"([a-z]+)"/g)].map((m) => m[1]).sort()).toEqual(faelle.map(([a]) => a).sort());
+    for (const [aktion, text] of faelle) expect(lobbyLeiste(aktion)?.text, aktion).toBe(text);
+  });
+  it("ohne Hauptaktion (Veto, Halle muss zusagen, Warten, abgesagt) keine Leiste", () => {
+    expect(lobbyLeiste(null)).toBeNull();
+  });
+  it("nur Anmelden und Spielseite sind Links; alles andere führt zum echten Hauptknopf", () => {
+    for (const [aktion] of faelle) {
+      const l = lobbyLeiste(aktion)!;
+      expect(l.alsLink, aktion).toBe(aktion === "anmelden" || aktion === "spielseite");
+      if (aktion !== "spielort") expect(l).toMatchObject({ ziel: HAUPTKNOPF, sichtbar: HAUPTKNOPF });
+    }
+    expect(lobbyLeiste("spielort")).toMatchObject({ ziel: "#spielort", sichtbar: `${HAUPTKNOPF}, #spielort` });
+  });
+});
+
+describe("ganzSichtbar", () => {
+  const r = (top: number, hoehe: number) => ({ top, bottom: top + hoehe, height: hoehe });
+  it("nur ganz zwischen Kopfzeile und Navigation", () => {
+    expect(ganzSichtbar(r(100, 44), 57, 772)).toBe(true);
+    expect(ganzSichtbar(r(750, 44), 57, 772)).toBe(false); // unter dem Mittelknopf
+    expect(ganzSichtbar(r(30, 44), 57, 772)).toBe(false); // unter der Kopfzeile
+    expect(ganzSichtbar(r(100, 0), 57, 772)).toBe(false);
+  });
+  it("ein Abschnitt, höher als der freie Bereich, gilt mit seinem Anfang in der oberen Hälfte", () => {
+    expect(ganzSichtbar(r(100, 900), 57, 772)).toBe(true);
+    expect(ganzSichtbar(r(600, 900), 57, 772)).toBe(false);
+  });
+});
+
+describe("Leiste", () => {
+  const quelle = lesen("src/app/lobby/[id]/LobbyAktionsleiste.tsx");
+  it("ohne JavaScript steht keine Leiste im HTML", () => {
+    const html = renderToStaticMarkup(createElement(LobbyAktionsleiste, { leiste: lobbyLeiste("bereit")! }));
+    expect(html).toBe('<span hidden=""></span>');
+  });
+  it("sendet nichts ab, trägt eine eigene Klasse, nur am Handy, mit Namen für Screenreader", () => {
+    expect(quelle).not.toMatch(/@\/server\/|action=|type="submit"|<form/);
+    expect(quelle).not.toMatch(/className="[^"]*\b(btn-primary|bg-accent)\b/);
+    expect(quelle).toContain('aria-label="Nächster Schritt"');
+    expect(quelle).toContain("sm:hidden");
+    expect(quelle).toContain("env(safe-area-inset-bottom)");
+  });
+  it("Platz unten und zurücktretender Installationshinweis nur am Handy und nur mit Leiste", () => {
+    const css = lesen("src/app/globals.css");
+    const block = css.slice(css.indexOf(".lobby-leiste-knopf"));
+    expect(block).toContain('@media (max-width: 639.98px) {\n  body[data-lobbyleiste] main { padding-bottom: 5rem; }\n  body[data-lobbyleiste] aside[aria-label="App installieren"] { display: none; }');
+  });
+});

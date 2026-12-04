@@ -1,0 +1,91 @@
+"use client";
+
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import { ganzSichtbar, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
+
+const FOKUSSIERBAR = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])";
+
+/** Oberkante der unteren Navigation samt herausragendem Mittelknopf; ohne Navigation das Fensterende. */
+function untereGrenze(): number {
+  const teile = [...document.querySelectorAll("nav")]
+    .filter((n) => getComputedStyle(n).position === "fixed" && n.getClientRects().length > 0 && n.getBoundingClientRect().bottom >= window.innerHeight - 1 && !n.hasAttribute("data-lobby-leiste"))
+    .flatMap((n) => [n, ...n.querySelectorAll("*")])
+    .filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height > 1);
+  return teile.length ? Math.min(...teile.map((e) => e.getBoundingClientRect().top)) : window.innerHeight;
+}
+
+const obereGrenze = (): number => document.querySelector("body header.sticky")?.getBoundingClientRect().bottom ?? 0;
+
+/**
+ * Nur am Handy: führt zum echten Hauptknopf, solange er nicht ganz zu sehen ist. Sendet selbst nichts ab. Ohne JavaScript gibt es keine Leiste (die Seite bleibt wie bisher).
+ * Sie steht im DOM direkt nach „Dein Stand“ (Tab-Reihenfolge); die Lobbyseite ist ihr Elternelement, darin werden Ziel und Knopf gesucht.
+ */
+export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
+  const marke = useRef<HTMLSpanElement>(null);
+  const [zeigen, setZeigen] = useState(false);
+  const [href, setHref] = useState<string | null>(null);
+  const { sichtbar, ziel } = leiste;
+
+  useEffect(() => {
+    const wurzel = marke.current?.parentElement;
+    if (!wurzel) return;
+    document.body.dataset.lobbyleiste = ""; // Platz unten und Installationshinweis (globals.css); beim Verstecken der Seite räumt der Effekt wieder auf
+    let bild = 0;
+    const pruefe = () => {
+      bild = 0;
+      const ziele = [...wurzel.querySelectorAll<HTMLElement>(sichtbar)].filter((e) => !e.closest("[data-lobby-leiste]") && e.getClientRects().length > 0);
+      const oben = obereGrenze();
+      const unten = untereGrenze();
+      setHref(ziele[0]?.getAttribute("href") ?? null);
+      setZeigen(ziele.length > 0 && !ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten)));
+    };
+    const spaeter = () => {
+      if (!bild) bild = requestAnimationFrame(pruefe);
+    };
+    pruefe();
+    window.addEventListener("scroll", spaeter, { passive: true });
+    window.addEventListener("resize", spaeter);
+    const aenderung = new MutationObserver(spaeter); // die Lobby lädt live nach: Knöpfe kommen und gehen
+    aenderung.observe(wurzel, { childList: true, subtree: true, attributes: true });
+    return () => {
+      delete document.body.dataset.lobbyleiste;
+      cancelAnimationFrame(bild);
+      window.removeEventListener("scroll", spaeter);
+      window.removeEventListener("resize", spaeter);
+      aenderung.disconnect();
+    };
+  }, [sichtbar]);
+
+  const hinfuehren = () => {
+    const wurzel = marke.current?.parentElement;
+    const el = [...(wurzel?.querySelectorAll<HTMLElement>(ziel) ?? [])].find((e) => !e.closest("[data-lobby-leiste]") && e.getClientRects().length > 0);
+    if (!el) return;
+    // ein gesperrter Knopf (z. B. „Karte“ vor dem Häkchen) nimmt keinen Fokus an: dann das erste bedienbare Feld desselben Abschnitts
+    const abschnitt = el.matches(FOKUSSIERBAR) ? null : (el.closest("form, section, .card") ?? el);
+    const fokus = abschnitt ? (abschnitt.querySelector<HTMLElement>(FOKUSSIERBAR) ?? el) : el;
+    if (!fokus.matches(FOKUSSIERBAR)) fokus.tabIndex = -1;
+    fokus.focus({ preventScroll: true });
+    el.scrollIntoView({ block: "center", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  };
+
+  return (
+    <>
+      <span ref={marke} hidden />
+      {zeigen && (
+        <nav aria-label="Nächster Schritt" data-lobby-leiste data-aktion={leiste.aktion} className="fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg px-4 py-2 sm:hidden">
+          {/* eigene Klasse statt btn-primary oder bg-accent: Look-Regeln und Tests zählen damit weiter genau den echten Hauptknopf */}
+          {leiste.alsLink && href ? (
+            <Link href={href} className="btn lobby-leiste-knopf w-full">
+              {leiste.text}
+            </Link>
+          ) : (
+            <button type="button" className="btn lobby-leiste-knopf w-full" onClick={hinfuehren}>
+              {leiste.text}
+            </button>
+          )}
+        </nav>
+      )}
+    </>
+  );
+}
