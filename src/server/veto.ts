@@ -159,9 +159,9 @@ export async function answerHallRequest(userId: string, matchId: string, venueId
   if (decline && !decline.ok) throw new DomainError(Object.values(decline.fieldErrors)[0]);
   const result = await db.transaction(async (tx): Promise<HallAnswerResult> => {
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
-    if (!m || m.status !== "lobby") throw new HallClosedError(HALL_TEXTS.notOpen);
     // Zugang in der Transaktion prüfen (Snapshot-Lesen nach der Spielsperre, Sperrreihenfolge unverändert; ein Entzug wirkt, sobald er vor dem Lesen committet)
     if (!(await hasVenueAccess(venueId, userId, tx))) throw new HallClosedError(HALL_TEXTS.noAccess);
+    if (!m || m.status !== "lobby") throw new HallClosedError(HALL_TEXTS.notOpen);
     const [r] = await tx.select().from(matchHallRequests).where(and(eq(matchHallRequests.matchId, matchId), eq(matchHallRequests.venueId, venueId)));
     // Der Ablauf-Job war schneller: Zeile „declined“ ohne Antwortzeit (= abgelaufen) → zu spät (wird als late_attempt festgehalten), nicht „schon beantwortet“
     if (r && r.status === "declined" && !r.answeredAt) return { status: "late" };

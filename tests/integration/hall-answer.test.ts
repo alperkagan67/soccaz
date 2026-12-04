@@ -241,6 +241,21 @@ describe("Antwort des Betreibers (011 M2a-2)", () => {
     expect((await evidenceOf(d.id, d.v[0].id)).filter((e) => e.kind === "late_attempt")).toHaveLength(0);
   });
 
+  it("Reihenfolge: ohne Zugang zur Halle ist die Antwort immer dieselbe, gleich in welchem Stand das Spiel ist (Backlog 581)", async () => {
+    const d = await duel();
+    const round = await currentRoundOf(db, d.id);
+    const versuch = (matchId: string) => answerHall(d.other.id, matchId, d.v[0].id, true, { round });
+    const zugang = /Zugang nicht mehr gültig/;
+    await expect(versuch(d.id)).rejects.toThrow(zugang); // Spiel offen
+    await db.update(matches).set({ status: "cancelled" }).where(eq(matches.id, d.id));
+    await expect(versuch(d.id)).rejects.toThrow(zugang); // Spiel nicht mehr offen
+    await expect(versuch("00000000-0000-4000-8000-000000000000")).rejects.toThrow(zugang); // Spiel gibt es nicht
+    await expect(versuch(d.id)).rejects.toBeInstanceOf(HallClosedError);
+    expect(await statusOf(d.id, d.v[0].id)).toBe("pending");
+    // mit Zugang bleibt es bei „nicht mehr offen“
+    await expect(answerHall(d.manager.id, d.id, d.v[0].id, true, { round })).rejects.toThrow(/nicht mehr offen/);
+  });
+
   it("Gleichheitsfall der Frist: genau transaction_timestamp() = nicht abgelaufen, eine Mikrosekunde früher = abgelaufen", async () => {
     const d = await duel();
     const check = (shift: string) =>
