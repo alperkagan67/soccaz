@@ -4,7 +4,7 @@
 import type { LobbyFehlerFall } from "./lobby-fehler";
 import { ZP } from "./zahlungspflicht-texte";
 
-export type LobbyAktion = "anmelden" | "annehmen" | "beitreten" | "ersatz" | "karte" | "freigeben" | "abstimmen" | "vorschlagen" | "bereit" | "final" | "spielseite" | null;
+export type LobbyAktion = "anmelden" | "annehmen" | "beitreten" | "ersatz" | "karte" | "freigeben" | "abstimmen" | "vorschlagen" | "bereit" | "final" | "spielort" | "spielseite" | null;
 
 export type LobbyStandInput = {
   signedIn: boolean;
@@ -31,6 +31,12 @@ export type LobbyStandInput = {
   /** Kartenmodell und Preis unbekannt (preisZustand = offen, src/lib/zahlungspflicht.ts): die Letzte Bestätigung ist noch nicht möglich, Dein Stand nennt den Grund statt einer Hauptaktion (Backlog 233, R-T409). */
   priceOpen?: boolean;
   cardReady: boolean;
+  /** Uhrzeit steht, aber weder Halle noch Ortstext: dieselbe Regel wie der offene Hallenschritt der Schrittanzeige (Backlog 542). */
+  halleFehlt?: boolean;
+  /** Der Betrachter sieht das Spielort-Feld (Captain bzw. Veranstalter). */
+  darfOrtSetzen?: boolean;
+  /** Zahlungen AN und Preis über 0 (istZahlungspflichtig): nur dann darf die Zeile ohne Halle die Karte erwähnen. */
+  karteVorab?: boolean;
   chargeFailure: LobbyFehlerFall | null; // eigene Abbuchung fehlgeschlagen: Fall (lobby-fehler.ts), sonst null
   minReady: number;
   /** Team, für das der Betrachter die Letzte Bestätigung geben darf (Captain), sonst null. */
@@ -92,6 +98,12 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
   if (s.chargeFailure === "abgelaufen") return { zeile: "Deine Abbuchung ist fehlgeschlagen und das Zeitfenster ist abgelaufen.", aktion: null };
   if (s.chargeFailure === "freigabe") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Zahlung freigeben.", aktion: "freigeben" };
   if (s.chargeFailure === "karte") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Karte ändern.", aktion: "karte" };
+  // Fehlt die Halle, folgt „Dein Stand“ der Schrittanzeige: wer den Ort festlegen darf, hat das als nächsten Schritt; alle anderen erfahren, wer ihn festlegt
+  if (s.halleFehlt) {
+    if (s.darfOrtSetzen) return { zeile: "Nächster Schritt: Spielort festlegen.", aktion: "spielort" };
+    const zeile = s.karteVorab && !s.cardReady ? "Die Captains legen den Spielort fest. Du kannst schon deine Karte hinterlegen." : "Die Captains legen den Spielort fest.";
+    return { zeile, aktion: s.ready ? null : s.cardOn && !s.cardReady ? "karte" : "bereit" };
+  }
   if (!s.ready) {
     return s.cardOn && !s.cardReady
       ? { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: Karte hinterlegen.", aktion: "karte" }
