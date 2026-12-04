@@ -70,20 +70,21 @@ export async function leagueTable(leagueId: string): Promise<LeagueRow[]> {
   return rows<LeagueRow>(
     await db.execute(sql`
       with l as (select starts_on, ends_on from leagues where id = ${leagueId}),
+      mit as (select lt.team_id from league_teams lt join teams t on t.id = lt.team_id where lt.league_id = ${leagueId} and t.kind = 'team'),
       played as (
         select m.home_team_id as team_id, r.home_score as gf, r.away_score as ga
         from matches m join match_results r on r.match_id = m.id, l
         where m.status = 'played' and m.visibility = 'public'
           and (m.starts_at at time zone 'Europe/Berlin')::date between l.starts_on and l.ends_on
-          and m.home_team_id in (select team_id from league_teams where league_id = ${leagueId})
-          and m.away_team_id in (select team_id from league_teams where league_id = ${leagueId})
+          and m.home_team_id in (select team_id from mit)
+          and m.away_team_id in (select team_id from mit)
         union all
         select m.away_team_id, r.away_score, r.home_score
         from matches m join match_results r on r.match_id = m.id, l
         where m.status = 'played' and m.visibility = 'public'
           and (m.starts_at at time zone 'Europe/Berlin')::date between l.starts_on and l.ends_on
-          and m.home_team_id in (select team_id from league_teams where league_id = ${leagueId})
-          and m.away_team_id in (select team_id from league_teams where league_id = ${leagueId})
+          and m.home_team_id in (select team_id from mit)
+          and m.away_team_id in (select team_id from mit)
       )
       select t.id as team_id, t.name, t.slug,
         count(p.team_id)::int as played,

@@ -1,8 +1,8 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/db";
 import { matches, teams } from "@/db/schema";
-import { proApplications } from "@/db/schema-league";
+import { leagues, proApplications, proEvents } from "@/db/schema-league";
 import { acceptChallenge, challengeTeam } from "@/server/challenges";
 import { addTeamToLeague, createLeague, joinLeague, leagueTable, listLeagues } from "@/server/leagues";
 import { applyToProEvent, createProEvent, drawProEvent, getProEvent } from "@/server/pro-events";
@@ -10,7 +10,11 @@ import { cleanup, makeTeam, makeUser } from "./helpers";
 
 // Backlog 402: Teams mit kind "private" (Platzhalter und Spiel-Teams von Privatspielen) nehmen nicht teil und erscheinen nicht.
 
-afterAll(cleanup);
+afterAll(async () => {
+  await db.delete(leagues).where(sql`${leagues.name} like 'E2E PH %'`);
+  await db.delete(proEvents).where(sql`${proEvents.title} like 'E2E PH %'`);
+  await cleanup();
+});
 
 const tage = (n: number) => new Date(Date.now() + n * 86_400_000);
 const tag = (n: number) => tage(n).toISOString().slice(0, 10);
@@ -64,6 +68,24 @@ describe("Liga", () => {
     await zuPlatzhalter(alt.id);
     expect((await leagueTable(liga.id)).map((r) => r.team_id)).toEqual([echt.id]);
     expect((await listLeagues()).find((l) => l.id === liga.id)?.teams).toBe(1);
+  });
+});
+
+describe("Liga: Spiele in der Tabelle", () => {
+  it("ein Spiel gegen ein Spiel-Team zählt auch für das echte Team nicht", async () => {
+    const [a, b, c] = [await makeUser("ph"), await makeUser("ph"), await makeUser("ph")];
+    const [eins, zwei, alt] = [await makeTeam(a.id, "PH Eins"), await makeTeam(b.id, "PH Zwei"), await makeTeam(c.id, "PH Drei")];
+    const admin = await makeUser("phadm", "admin");
+    const liga = await createLeague(admin.id, { name: "E2E PH Spiele", city: "Essen", startsOn: tag(-5), endsOn: tag(20), openJoin: true });
+    for (const [u, t] of [[a, eins], [b, zwei], [c, alt]] as const) await joinLeague(u.id, liga.id, t.id);
+    const gestern = tage(-1);
+    for (const [heim, gast] of [[eins, zwei], [eins, alt], [alt, zwei]]) {
+      const [m] = await db.insert(matches).values({ homeTeamId: heim.id, awayTeamId: gast.id, startsAt: gestern, durationMin: 60, status: "played", visibility: "public", finalizedAt: gestern }).returning();
+      await db.execute(sql`insert into match_results (match_id, home_score, away_score, confirmed_home, confirmed_away) values (${m.id}, 3, 1, true, true)`);
+    }
+    await zuPlatzhalter(alt.id);
+    const zeilen = Object.fromEntries((await leagueTable(liga.id)).map((r) => [r.team_id, [r.played, r.points, r.gf, r.ga]]));
+    expect(zeilen).toEqual({ [eins.id]: [1, 3, 3, 1], [zwei.id]: [1, 0, 1, 3] });
   });
 });
 
