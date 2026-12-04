@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, inArray, sql } from "drizzle-orm";
+import { HallClosedError } from "@/server/hall-answer-error";
 import { db } from "@/db";
 import { matches, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
@@ -236,6 +237,7 @@ describe("Antwort des Betreibers (011 M2a-2)", () => {
     const round = await currentRoundOf(db, d.id);
     await db.delete(matchHallRequests).where(eq(matchHallRequests.matchId, d.id));
     await expect(answerHall(d.manager.id, d.id, d.v[0].id, true, { round })).rejects.toThrow(/nicht mehr offen/);
+    await expect(answerHall(d.manager.id, d.id, d.v[0].id, true, { round })).rejects.toBeInstanceOf(HallClosedError);
     expect((await evidenceOf(d.id, d.v[0].id)).filter((e) => e.kind === "late_attempt")).toHaveLength(0);
   });
 
