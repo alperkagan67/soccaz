@@ -5,13 +5,14 @@ export type StepDecision = { teamId: string; teamName: string; text: string; don
 const STEPS = ["Uhrzeit", "Halle", "Bezahlen"];
 const STEPS_AUS = ["Uhrzeit", "Halle", ZP.tournamentReadyFree]; // Zahlungen AUS: kein Bezahl-Text
 
-export function Steps({ current, decisions, title, aus = false }: { current: 1 | 2 | 3 | 4; decisions: StepDecision[]; title: string; aus?: boolean }) {
+export function Steps({ current, decisions, title, aus = false, halleOffen = false }: { current: 1 | 2 | 3 | 4; decisions: StepDecision[]; title: string; aus?: boolean; halleOffen?: boolean }) {
   return (
     <section className="card space-y-3" aria-label="Ablauf" data-testid="steps" data-step={current}>
       <ol className="grid grid-cols-3 gap-2 text-center text-sm">
         {(aus ? STEPS_AUS : STEPS).map((label, i) => {
           const n = i + 1;
-          const state = current > n ? "done" : current === n ? "current" : "todo";
+          // Backlog 510: ein durchlaufener Hallenschritt ohne gewählte Halle ist nicht erledigt (Nummer statt Haken)
+          const state = current > n && !(n === 2 && halleOffen) ? "done" : current === n ? "current" : "todo";
           return (
             <li key={label} data-state={state} className={`rounded-lg border px-2 py-2 ${state === "current" ? "border-accent bg-accent-soft font-semibold text-accent-fg" : state === "done" ? "border-accent/40 text-accent-fg" : "border-line text-muted"}`}>
               <span className="mr-1">{state === "done" ? "✓" : n}</span>
