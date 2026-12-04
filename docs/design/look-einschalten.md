@@ -4,6 +4,7 @@ Nur Doku. Der Schalter bleibt AUS, bis alle Punkte erfüllt und vom Nutzer freig
 
 ## Vorbedingungen
 - [ ] **Pakete gemergt:** Look-Pakete A (#625), B, C und alle weiteren aus `docs/design/look-inventur.md` bis Stufe 1 (L7a) liegen in `main`; CI von `main` grün.
+- [ ] **Backlog 546, Hauptknopf der Lobby am Handy** behoben und in `main`: im Zustand „final“ (390 × 844, lange Namen) liegt der Hauptknopf in der ersten Ansicht und wird nicht von der unteren Leiste verdeckt; `tests/e2e/lobby-stand.spec.ts` prüft beides.
 - [ ] **Kanzlei-Frage K21** (sessionStorage-Hinweis, TDDDG § 25) beantwortet; bei „einwilligungspflichtig“ vorher Umbau des Marker-Fixes (kein Look-Einschalten vor Klärung).
 - [ ] **Erstnutzer-Gesamtlauf** (Regel R2): Start → Anmelden → Willkommen → App → Team gründen oder Spiel suchen → Lobby, je als Gast, neuer Spieler und Captain; bei 390 px (Handy) und 1440 px; keine Hell-Dunkel-Sprünge, keine abgeschnittenen Felder.
 - [ ] **Design-Stichprobe:** je Bereich eine Seite im Look gegen das Zielbild (Bilder in `abnahme/`), ein gesammelter Prüferlauf; Kleintexte >= 14 px, Tippflächen >= 44 px, genau eine gefüllte Hauptaktion je Bildschirm.
