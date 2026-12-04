@@ -38,6 +38,7 @@ import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
 import { bereitStand, bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
+import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
 import { ChallengePanel } from "./ChallengePanel";
@@ -68,7 +69,10 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const user = await getCurrentUser(); // Öffentliche Lobbys kann jeder ansehen
   const view = await getLobby(id, user ? { id: user.id, role: user.role } : null);
   if (!view) notFound();
-  if (!canViewLobby(view)) redirect(user ? "/app" : `/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+  if (!canViewLobby(view)) {
+    if (!user) redirect(`/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+    return <KeinZugang />; // Backlog 524: Erklärung unter derselben Adresse, ohne Spieldaten
+  }
 
   const { match, payments, participants, counts, pendingStrangers, active, roster, strength, capacity } = view;
   const isPrivate = match.kind === "private";
@@ -234,6 +238,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     pausiert,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered || bereit?.karteFehlt === false, // verlangt der Server keine Karte (Preis 0), ist der nächste Schritt „bereit machen“
+    halleFehlt: active && !open && !match.venueName && !match.venueText,
+    darfOrtSetzen: v.canManage,
+    karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
     bereitGesperrt: Boolean(bereitGrund),
     minReady: mindest,
@@ -326,6 +333,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <p className="text-sm" data-testid="lobby-stand-text">{stand.zeile}</p>
         {fristKurz}
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
+        {stand.aktion === "spielort" && <a href="#spielort" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">Spielort festlegen</a>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
         </>
@@ -446,7 +454,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -475,12 +483,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
       {!open && !match.venueName && active && v.canManage && (
-        <section className="card space-y-2">
+        <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
           <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p className="card text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
+      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">

@@ -4,7 +4,7 @@
 import type { LobbyFehlerFall } from "./lobby-fehler";
 import { ZP } from "./zahlungspflicht-texte";
 
-export type LobbyAktion = "anmelden" | "annehmen" | "beitreten" | "ersatz" | "karte" | "freigeben" | "abstimmen" | "vorschlagen" | "bereit" | "final" | "spielseite" | null;
+export type LobbyAktion = "anmelden" | "annehmen" | "beitreten" | "ersatz" | "karte" | "freigeben" | "abstimmen" | "vorschlagen" | "bereit" | "final" | "spielort" | "spielseite" | null;
 
 export type LobbyStandInput = {
   signedIn: boolean;
@@ -35,6 +35,12 @@ export type LobbyStandInput = {
   pausiert?: boolean;
   /** Der Server würde „Bereit“ gerade ablehnen (server/lobby.ts, bereitStand): keine Hauptaktion, den Grund nennt der gesperrte Knopf (Backlog 363). */
   bereitGesperrt?: boolean;
+  /** Uhrzeit steht, aber weder Halle noch Ortstext: dieselbe Regel wie der offene Hallenschritt der Schrittanzeige (Backlog 542). */
+  halleFehlt?: boolean;
+  /** Der Betrachter sieht das Spielort-Feld (Captain bzw. Veranstalter). */
+  darfOrtSetzen?: boolean;
+  /** Zahlungen AN und Preis über 0 (istZahlungspflichtig): nur dann darf die Zeile ohne Halle die Karte erwähnen. */
+  karteVorab?: boolean;
   chargeFailure: LobbyFehlerFall | null; // eigene Abbuchung fehlgeschlagen: Fall (lobby-fehler.ts), sonst null
   minReady: number;
   /** Team, für das der Betrachter die Letzte Bestätigung geben darf (Captain), sonst null. */
@@ -97,6 +103,13 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
   if (s.chargeFailure === "abgelaufen") return { zeile: "Deine Abbuchung ist fehlgeschlagen und das Zeitfenster ist abgelaufen.", aktion: null };
   if (s.chargeFailure === "freigabe") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Zahlung freigeben.", aktion: "freigeben" };
   if (s.chargeFailure === "karte") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Karte ändern.", aktion: "karte" };
+  // Fehlt die Halle, folgt „Dein Stand“ der Schrittanzeige: wer den Ort festlegen darf, hat das als nächsten Schritt; alle anderen erfahren, wer ihn festlegt
+  if (s.halleFehlt) {
+    if (s.darfOrtSetzen) return { zeile: "Nächster Schritt: Spielort festlegen.", aktion: "spielort" };
+    const gesperrt = Boolean(s.pausiert || s.bereitGesperrt); // Backlog 361/363: dann auch hier keine Hauptaktion und kein Kartensatz
+    const zeile = s.karteVorab && !s.cardReady && !gesperrt ? "Die Captains legen den Spielort fest. Du kannst schon deine Karte hinterlegen." : "Die Captains legen den Spielort fest.";
+    return { zeile, aktion: s.ready || gesperrt ? null : s.cardOn && !s.cardReady ? "karte" : "bereit" };
+  }
   if (!s.ready) {
     if (s.pausiert) return { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null };
     if (s.bereitGesperrt) return { zeile: "Du bist dabei, aber noch nicht bereit. Bereit machen geht gerade nicht.", aktion: null };
