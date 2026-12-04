@@ -22,7 +22,7 @@ import { MIN_CHARGE_CENTS } from "@/server/payments/charge-run";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { cardModeActive, hasChargeRows, isDeadlineModel } from "@/server/wallet";
 import { cardPaymentsEnabled } from "@/server/settings";
-import { cardView } from "@/lib/card-view";
+import { cardView, karteGefragt } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
 import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
 import { hasOpenAuthorization } from "@/server/payments/authorize";
@@ -226,7 +226,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     canJoin: v.canJoin,
     canJoinAsSubstitute: v.canJoinAsSubstitute,
     teamFull: v.teamFull,
-    cardOn,
+    cardOn: karteGefragt(cardOn, payments.priceCents),
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
@@ -392,7 +392,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           ready={v.participant?.ready ?? false}
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
-          card={cardOn && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
+          card={karteGefragt(cardOn, payments.priceCents) && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}
 
