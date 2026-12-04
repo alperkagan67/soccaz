@@ -79,6 +79,7 @@ Deine Rolle:
 - Arbeite nach Abschnitt 3a (Worktrees) und nach docs/loop/LOOP-SPEC.md (Zerlegung, Integration, Retro); Meldungsformate siehe Abschnitt 3b.
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (nächster Backlog-Eintrag ohne offene Produktfrage, lokale Vorbereitung, Plan oder Doku); Herzschlag-Prompt: docs/loop/HERZSCHLAG.md.
 - Merge-Ablauf, Belegpflicht für Merge-/Schließmeldungen und Dependabot-Regeln: CLAUDE.md, Merge-Regel (nicht hier kopieren).
+- Nach jedem Merge mit Test- oder Wortänderungen ziehen offene PRs sofort main nach (`gh pr update-branch`); ihre Wörter gegen die neuen Tests suchen (Anlass: ein umbenanntes Label und ein neuer Browser-Test machten die CI rot).
 - Worktree erst entfernen, wenn der Worker ihn mit "Worktree frei" freigegeben hat (Abschnitt 3a).
 - PR-Text per `gh api` setzen, wenn `gh pr edit` scheitert: Abschnitt 3a.
 - PR-Text-Überschriften: CLAUDE.md, Stolperfallen. In jeder DONE-Meldung prüfst du die Zeilen "Vorgaben" und "Degradiert"; ein PR ohne Belege wird nicht gemergt.
@@ -117,6 +118,8 @@ Deine Rolle:
 
 **Reviewer-Hinweis (gilt für jeden, der einen Task als Reviewer bekommt):** Reviewer ist immer ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle). Er prüft in der Reihenfolge der Spec (Phase 6): Kriterien und Tests, Umfang, Code-Review (Subagent `code-reviewer`), bei Auth/Zahlung/Eingaben/Datenzugriff zusätzlich Security-Review (Subagent `security-reviewer`), dann typecheck, lint, npm test und die betroffenen E2E-Tests. Gemeldet werden nur Funde zu Korrektheit, Sicherheit oder Vertragskriterien. Ergebnis: `REVIEW-OK` oder `REVIEW-CHANGES` (max. 2 Runden, danach Eskalation an den Orchestrator). Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager. Ist der Prüfer ein Subagent, startet der Task Manager `code-reviewer` und `security-reviewer` als eigene Subagents; die Pflicht bleibt. Nur lesend heißt: keine Änderung an versionierten Dateien, Testläufe erlaubt; der Task Manager nennt Worktree, Port und DB.
 
+**Prüfer-Kopien:** Eine Kopie gehört genau einem Prüfer, mit eigenem `npm ci`. `node_modules` wird nie aus einer Kopie verschoben, die gerade genutzt wird; `mv` nur aus fertig gemeldeten Kopien (Anlass: ein Verschieben gefährdete den Lauf eines anderen Prüfers). Ergänzt die Regel in CLAUDE.md, Stolperfallen.
+
 **Zusatz zum Prompt (nicht Teil des Originaltexts):**
 
 - Regel von heute: Nichts löschen, verschieben oder überschreiben, was nicht ausdrücklich im Task steht; bei Unsicherheit erst fragen.
@@ -135,6 +138,7 @@ Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `doc
 - **Plattform-Schalter (23, 25):** ein Test setzt einen Schalter (`payments_enabled`, `card_payments_enabled`) im Test selbst, nie in `beforeAll`, und stellt in `afterEach` oder `finally` den Ausgangswert wieder her; wer die Bedeutung eines Schalters ändert, sucht vorher per `git grep` über `src`, `tests/integration`, `tests/e2e` und `scripts` jede Stelle, listet sie im PR-Text (Datei, Stelle, Entscheid) und führt alle betroffenen Tests aus (Anlass: 8 Specs und 15 Integrationstests kippten erst in der CI).
 - **Hintergrundläufe (24):** ein Wettlauf mit einem Hintergrundlauf (`void`-Aufruf, Job, Webhook) wird nie durch Abwarten, Wiederholen oder Glück gelöst, sondern durch den Zustand (Lauf tut bestimmt nichts) oder einen awaitbaren Testhook.
 - **Skript-/CLI-Tests (26):** sie laufen ohne `.env.local` (Umgebung ausdrücklich weitergeben, kein `--env-file`); die Einheit von Testhilfen prüfen (`futureLocal(6)` sind 6 Tage, nicht Stunden).
+- **Lobby-Layout:** eine Änderung am Layout der Lobby wird mit `tests/e2e/lobby-stand.spec.ts` belegt, bevor jemand darauf stapelt (Anlass: ein Knopf rutschte am Handy aus der ersten Ansicht und fiel erst in einem höheren Zweig auf).
 - **Abhängigkeiten (20, 21):** Siehe `docs/loop/LOOP-SPEC.md`, Abschnitt 14 (stille Standardversionen pinnen, Lockfile nur Zielpakete).
 
 ## 3. Regeln
