@@ -163,8 +163,10 @@ export async function ensurePrice(tx: Tx, match: MatchRow): Promise<{ priceCents
   if (match.priceCents !== null && match.costCents !== null) return { priceCents: match.priceCents, costCents: match.costCents, match };
   const price = await priceFor(tx, match.venueId, match.durationMin);
   if (!price) throw new DomainError("Für diese Spieldauer ist noch kein Preis hinterlegt. Bitte wende dich an die Admins.");
-  const [updated] = await tx.update(matches).set({ priceCents: price.priceCents, costCents: price.costCents }).where(eq(matches.id, match.id)).returning();
-  return { ...price, match: updated };
+  // Ein schon gespeicherter Preis bleibt (Härtung Backlog 591): fehlt nur der Kostenwert, wird nur dieser nachgetragen
+  const priceCents = match.priceCents ?? price.priceCents;
+  const [updated] = await tx.update(matches).set({ priceCents, costCents: price.costCents }).where(eq(matches.id, match.id)).returning();
+  return { priceCents, costCents: price.costCents, match: updated };
 }
 
 /** Betrag, den ein Spieler jetzt zahlt: vor der Abrechnung die Reservierung (höchster Anteil), danach der endgültige Anteil. */
