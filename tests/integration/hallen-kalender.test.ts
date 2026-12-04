@@ -114,8 +114,11 @@ describe("Hallenwahl im Veto", () => {
     await db.update(matches).set({ startsAt: um("18:00"), durationMin: 60, venueId: null }).where(eq(matches.id, g.match.id));
     const [m] = await db.select().from(matches).where(eq(matches.id, g.match.id));
     await db.transaction((tx) => startHallCheck(tx, m, city, new Date()));
-    const ids = (await db.select().from(matchHallRequests).where(eq(matchHallRequests.matchId, m.id))).map((r) => r.venueId).sort();
-    expect(ids).toEqual([offen.v.id, anfrage.v.id].sort());
+    const ids = (await db.select().from(matchHallRequests).where(eq(matchHallRequests.matchId, m.id))).map((r) => r.venueId);
+    // Backlog 551: buildPool füllt die freien Plätze (VETO_POOL_SIZE) mit Hallen ANDERER Städte auf; ob es solche gibt, hängt von der Datenbank ab. Geprüft werden alle Hallen der Teststadt, genau.
+    const hier = new Set((await db.select({ id: venues.id }).from(venues).where(eq(venues.city, city))).map((v) => v.id));
+    expect(hier.size).toBe(5);
+    expect(ids.filter((id) => hier.has(id)).sort()).toEqual([offen.v.id, anfrage.v.id].sort());
   });
 });
 
