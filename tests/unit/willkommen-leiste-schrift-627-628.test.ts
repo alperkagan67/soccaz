@@ -13,7 +13,7 @@ describe("Willkommen: Leiste und kleine Schrift (Backlog 627, 628)", () => {
     const regeln = [...css.matchAll(/^(\.ak-willkommen[^{]*(?:ak-punkt|span)[^{]*)\{([^}]*)\}/gm)];
     expect(regeln.length).toBeGreaterThanOrEqual(4);
     for (const [, wahl, inhalt] of regeln) for (const m of inhalt.matchAll(/font-size: ([\d.]+)rem/g)) expect(Number(m[1]), wahl).toBeGreaterThanOrEqual(0.875);
-    expect(lesen("src/app/globals.css")).toContain("[data-willkommen] .text-xs { font-size: 0.875rem; }");
+    expect(lesen("src/app/globals.css")).toContain("[data-willkommen] .text-xs, [data-willkommen] .label { font-size: 0.875rem; }");
     expect(lesen("src/app/willkommen/page.tsx")).toContain('data-willkommen=""');
   });
 });
