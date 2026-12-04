@@ -143,8 +143,17 @@ async function pruefeLeiste(page: Page, url: string, aktion: string) {
       }, spielort);
       expect(fokus, `${fall}: Fokus beim echten Knopf`).toBe(true);
       // das fokussierte Element steht unterhalb der festen Kopfzeile und über der Navigation (Erstnutzer: Häkchen lag unter dem Logo)
-      const ziel = await page.evaluate(() => ({ top: document.activeElement!.getBoundingClientRect().top, kopf: document.querySelector("body header.sticky")?.getBoundingClientRect().bottom ?? 0 }));
-      expect(ziel.top, `${fall}: Ziel unterhalb der Kopfzeile`).toBeGreaterThanOrEqual(ziel.kopf);
+      const grenzen = () =>
+        page.evaluate(() => {
+          const r = document.activeElement!.getBoundingClientRect();
+          // untere Navigation samt ihrem erhöhten Mittelknopf
+          const navi = [...document.querySelectorAll("nav")].filter((n) => getComputedStyle(n).position === "fixed" && n.getClientRects().length > 0 && n.getBoundingClientRect().bottom >= window.innerHeight - 1 && !n.hasAttribute("data-lobby-leiste"));
+          const kanten = navi.flatMap((n) => [n, ...n.querySelectorAll("*")]).filter((x) => x.getBoundingClientRect().height > 1).map((x) => x.getBoundingClientRect().top);
+          return { obenFrei: r.top - (document.querySelector("body header.sticky")?.getBoundingClientRect().bottom ?? 0), untenFrei: Math.min(window.innerHeight, ...kanten) - r.bottom };
+        });
+      // gepollt: das Hinführen scrollt weich
+      await expect.poll(async () => (await grenzen()).obenFrei, { message: `${fall}: Ziel unterhalb der Kopfzeile` }).toBeGreaterThanOrEqual(0);
+      await expect.poll(async () => (await grenzen()).untenFrei, { message: `${fall}: Ziel über der unteren Navigation` }).toBeGreaterThanOrEqual(0);
     }
   }
 }

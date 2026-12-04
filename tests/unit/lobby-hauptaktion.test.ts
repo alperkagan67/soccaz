@@ -115,7 +115,7 @@ describe("Leiste", () => {
     expect(quelle).toContain("env(safe-area-inset-bottom)");
   });
   it("auch die Look-Fußzeile bekommt den Platz, nur am Handy und nur mit Leiste", () => {
-    const regel = "body:has([data-look]:not([data-look-ende]):not([style*=\"display: none\"]) [data-look-fuss])[data-lobbyleiste] [data-look-fuss] { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }";
+    const regel = "body:has([data-look]:not([data-look-ende]):not([style*=\"display: none\"]) [data-look-fuss])[data-lobbyleiste] [data-look-fuss] { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }";
     expect(lesen("src/components/look/look.css").replace(/\r\n/g, "\n")).toContain(`@media (max-width: 639.98px) {\n  ${regel}\n}`);
   });
   it("Platz unten und zurücktretender Installationshinweis nur am Handy und nur mit Leiste", () => {
