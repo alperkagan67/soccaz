@@ -37,7 +37,7 @@ export function FinalConfirm({ matchId, teams, myTeamId, paymentsOn, minPlayers,
           {einladenHref && <a href={einladenHref} className={`btn ${primary ? "btn-primary" : "btn-ghost"} w-full`} data-testid="final-confirm-einladen">Spieler einladen</a>}
         </div>
       )}
-      {mine?.confirmed && <p className="text-sm text-accent-fg">Du hast bestätigt. Wir warten auf den Captain des anderen Teams.</p>}
+      {mine?.confirmed && <p className="text-sm text-accent-fg">{teams.every((t) => t.confirmed) ? "Beide Captains haben bestätigt. Wir warten auf den Abschluss." : "Du hast bestätigt. Wir warten auf den Captain des anderen Teams."}</p>}
       <div className="grid gap-x-4 divide-y divide-line sm:grid-cols-2 sm:divide-y-0">
         {teams.map((t) => (
           <div key={t.id} className="py-2 text-sm" data-testid="final-team" data-confirmed={t.confirmed}>
