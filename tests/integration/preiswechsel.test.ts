@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { db } from "@/db";
 import { matches, matchParticipants, notifications, paymentCharges } from "@/db/schema";
@@ -97,14 +97,58 @@ describe("Hallenwechsel beim Buchen", () => {
     expect(await stand(m.match.id)).toMatchObject({ bereit: 0, heim: false });
   });
 
-  it("gespeicherter Preis oder fixierter Anteil: nichts zurückgesetzt", async () => {
-    const gespeichert = await spiel({ price: 2000 });
-    await buche(gespeichert.match.id, teuer);
-    expect(await stand(gespeichert.match.id)).toEqual(UNVERAENDERT);
-    const fixiert = await spiel();
-    await db.update(matches).set({ finalShareCents: 200 }).where(eq(matches.id, fixiert.match.id));
-    await buche(fixiert.match.id, teuer);
-    expect(await stand(fixiert.match.id)).toEqual(UNVERAENDERT);
+  it("gespeicherter Preis, fixierter Anteil, Altgeld oder Abbuchungszeile: nichts zurückgesetzt, eine Logzeile ohne Personendaten", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const faelle: Record<string, (m: Awaited<ReturnType<typeof spiel>>) => Promise<unknown>> = {
+      gespeichert: (m) => db.update(matches).set({ priceCents: 2000, costCents: 2000 }).where(eq(matches.id, m.match.id)),
+      fixiert: (m) => db.update(matches).set({ finalShareCents: 200 }).where(eq(matches.id, m.match.id)),
+      altgeld: (m) => db.update(matchParticipants).set({ paidCents: 100 }).where(and(eq(matchParticipants.matchId, m.match.id), eq(matchParticipants.userId, m.adminA.id))),
+      abbuchung: (m) => db.insert(paymentCharges).values({ matchId: m.match.id, userId: m.adminA.id, amountCents: 200, idempotencyKey: `pw:${m.match.id}` }),
+    };
+    for (const [name, vorbereiten] of Object.entries(faelle)) {
+      const m = await spiel();
+      await vorbereiten(m);
+      log.mockClear();
+      // der Wechsel hebt den Preis wirklich an (auch den gespeicherten, wie am Ende eines Vetos): erst so erreicht jeder Fall die Prüfung
+      await db.transaction((tx) => mitPreisPruefung(tx, m.match.id, null, () => tx.update(matches).set({ venueId: teuer, ...(name === "gespeichert" ? { priceCents: 6000 } : {}) }).where(eq(matches.id, m.match.id))));
+      expect(await stand(m.match.id), name).toEqual(UNVERAENDERT);
+      expect(log.mock.calls.map((c) => String(c[0])), name).toEqual([expect.stringContaining("nicht zurückgesetzt")]);
+      expect(log.mock.calls[0].slice(1), name).toEqual([m.match.id]);
+    }
+    log.mockRestore();
+  });
+
+  it("Kartenpause (Zahlungen AN, Karte AUS): zurückgesetzt mit Mitteilung wie im Normalfall", async () => {
+    const m = await spiel();
+    await setSetting(null, "card_payments_enabled", false);
+    try {
+      await buche(m.match.id, teuer);
+    } finally {
+      await setSetting(null, "card_payments_enabled", true);
+    }
+    const s = await stand(m.match.id);
+    expect(s).toMatchObject({ bereit: 0, heim: false, status: "lobby" });
+    expect(s.meldungen).toBeGreaterThanOrEqual(12);
+  });
+
+  it("Zahlungen AUS und Altmodell: nichts zurückgesetzt, keine Mitteilung", async () => {
+    const lagen: [string, boolean, boolean, boolean][] = [
+      ["Zahlungen AUS", false, true, false],
+      ["Altmodell", true, true, true],
+    ];
+    try {
+      for (const [name, zahlungen, karte, altmodell] of lagen) {
+        const m = await spiel();
+        if (altmodell) await db.update(matches).set({ legacyShareModel: true }).where(eq(matches.id, m.match.id));
+        await setSetting(null, "payments_enabled", zahlungen);
+        await setSetting(null, "card_payments_enabled", karte);
+        await buche(m.match.id, teuer);
+        expect(await stand(m.match.id), name).toEqual(UNVERAENDERT);
+      }
+    } finally {
+      await setSetting(null, "payments_enabled", true);
+      await setSetting(null, "card_payments_enabled", true);
+    }
   });
 
   it("Wettlauf: die zweite Bestätigung während des Wechsels wartet und scheitert dann; nichts wird zum neuen Preis zugesagt", async () => {
