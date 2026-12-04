@@ -480,13 +480,13 @@ Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer merg
 
 ## 42. Testserver mit leerem Stripe-Schlüssel starten
 
-Anlass: 2026-12-04, ein Browser-Fall zur Erstattung schlug lokal fehl, in der CI nicht. In dem Worktree war `STRIPE_SECRET_KEY` gesetzt; ein gesetzter Schlüssel hat Vorrang vor `PAYMENTS_FAKE=1` (`src/server/payments/provider.ts`), der Testserver sprach also mit Stripe statt mit dem Fake-Anbieter. Mit leerer Variable beim Start liefen die Fälle grün.
+Anlass: 2026-12-04, ein Browser-Fall zur Erstattung schlug lokal fehl, in der CI nicht. In dem Worktree war `STRIPE_SECRET_KEY` gesetzt; ein gesetzter Schlüssel hatte damals Vorrang vor `PAYMENTS_FAKE=1` (`src/server/payments/provider.ts`), der Testserver sprach also mit Stripe statt mit dem Fake-Anbieter. Mit leerer Variable beim Start liefen die Fälle grün.
 
 Vorschlag: Lokale Test- und Dev-Server sowie Playwright-Läufe in Worktrees werden immer mit `STRIPE_SECRET_KEY= PAYMENTS_FAKE=1 …` gestartet; kein Lauf mit Zahlungen AN ohne diese Leerung. `.env*` wird dafür weder gelesen noch geprüft. Ausnahme nur für einen ausdrücklich beauftragten Test gegen die Stripe-Testumgebung.
 
 Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt). Der Task Manager hat die Vorgabe schon als Arbeitsweise angeordnet.
 
-**Status:** Praxis seit 2026-12-04; die Regel wartet auf den Nutzer; ein Code-Fix ist in Arbeit.
+**Status:** offen als zweite Sicherung. Seit #712 wird mit `PAYMENTS_FAKE=1` nie der echte Anbieter benutzt; die Regel bleibt als doppelte Absicherung sinnvoll (Praxis seit 2026-12-04, Regel wartet auf den Nutzer).
 
 ## Nicht Teil dieser Datei
 
