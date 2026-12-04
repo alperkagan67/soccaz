@@ -477,10 +477,10 @@ Status: offen / in Arbeit / fertig.
 | 471 | **Privatspiel: die Fristen in der Lobby sichtbar machen.** Quelle: Entscheid Orchestrator 2026-12-03. | **in Arbeit** (w1) |
 | 472 | **E4 „Position ändern“ ist zu lang:** ab `/app` 4 Aktionen (Einstellungen, Profil, Position wählen, Speichern), das Erstnutzer-Ziel erlaubt 3. Quelle: L11-Lauf 2026-12-03 (`tests/e2e/l11-spieler.spec.ts`, als bekannt rot markiert). | offen |
 | 473 | **„Meine Spiele“ im neuen Look: drei Zusatzzeilen der Spielarten haben 13 px** (Mindestmaß im Erstnutzer-Plan: 14 px). Quelle: L11-Lauf 2026-12-03, Handy und Desktop (als bekannt rot markiert). | **gebaut, noch nicht gemergt** (w1, `fix/look-spielart-marke-473`) |
-| 474 | **Am Handy zwei gefüllte Flächen:** der Mittelknopf „Spiel suchen“ der unteren Leiste ist neben der Hauptaktion der Seite gefüllt (gemessen auf „Meine Spiele“, Turnierliste, „Turnier anlegen“, Anmeldeseite, Turnierseite). Quelle: L11-Lauf 2026-12-03 (als bekannt rot markiert). | offen |
+| 474 | **Am Handy zwei gefüllte Flächen:** der Mittelknopf „Spiel suchen“ der unteren Leiste ist neben der Hauptaktion der Seite gefüllt (gemessen auf „Meine Spiele“, Turnierliste, „Turnier anlegen“, Anmeldeseite, Turnierseite). Quelle: L11-Lauf 2026-12-03 (als bekannt rot markiert). Nachtrag 2026-12-04 (Kombilauf A): auch auf `/app` und `/anmelden`; Fix im Zweig `fix/look-turnier-474-475-w3` (`2e7541cf`), noch nicht gemergt. | offen |
 | 475 | **„Turnier anlegen“: Beschriftungen und Hinweise unter 14 px** (13,6 und 12 px). Quelle: L11-Lauf 2026-12-03. Die Texte mit 12 bis 13 px im Turnier-Assistenten (neuer Look des Assistenten) sind getrennt in Arbeit. | in Arbeit (Fix im Review) |
 | 476 | **Kontaktseite bleibt bei eingeschaltetem neuen Look hell.** Quelle: L11-Lauf 2026-12-03, Handy und Desktop. | **erledigt** (#670 `614e5261`, 2026-12-03) |
-| 477 | **Links im Kopf am Desktop nur 20 px hoch** (Offene Spiele, Livescore, Rangliste; Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
+| 477 | **Links im Kopf am Desktop nur 20 px hoch** (Offene Spiele, Livescore, Rangliste; Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. Nachtrag 2026-12-04 (Kombilauf A): bei 1440 px erneut gesehen; Fix liegt in `fix/kopf-links-477`, noch nicht gemergt. | offen |
 | 478 | **Farbfelder in den Profil-Einstellungen nur 28 px breit** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
 | 479 | **Benachrichtigungs-Einstellungen im neuen Look ohne gefüllte Hauptaktion.** Quelle: L11-Lauf 2026-12-03; vorher prüfen, ob das gewollt ist. | **Entscheid A** (2026-12-03), Umsetzung im Look-Fix (w1) |
 | 480 | **Offenes Spiel: „Spiel annehmen“ ist im neuen Look nicht als Hauptaktion gefüllt.** Quelle: L11-Lauf 2026-12-03 (in der Spec festgehalten). | offen |
@@ -497,7 +497,7 @@ Status: offen / in Arbeit / fertig.
 | 491 | **Willkommen fragt einen Captain, der über den Spiellink kommt, mehrdeutig** („eingeladen“ oder selbst Captain). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 492 | **Kader zeigt „Angriff · Admin“** (Position und Kennzeichen zusammen). Quelle: Erstnutzer-Test zu 357 (2026-12-03). | offen |
 | 493 | **L11-Tests messen den ersten gezeichneten Frame nicht** (Hell-Dunkel-Sprung); dafür gibt es bisher nur die Messung gegen den Produktions-Build. Quelle: Prüfung des L11-Test-PR (2026-12-03). | offen (niedrig) |
-| 494 | **„Offene Spiele“: der Teilen-Link der Lobby-Zeilen ist 38 px breit** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. | offen |
+| 494 | **„Offene Spiele“: der Teilen-Link der Lobby-Zeilen ist 38 px breit** (Mindestmaß 44 px). Quelle: L11-Lauf 2026-12-03. Nachtrag 2026-12-04 (Kombilauf A): auf `/suche` erneut gesehen. | offen |
 | 495 | **Integrationstest „Tagesjob evidence-head“ prüft die ganze Datenbank:** er erwartet beim ersten Lauf Erfolg und wird in Worker-Datenbanken mit Resten anderer Läufe rot (Test-Isolation, kein Produktfehler erkennbar). Härtung: auf eigene Daten eingrenzen oder vorher den Grundzustand messen. **Erledigt (2026-12-04):** in `main` mit #674 (`7ce36ab0`). | erledigt |
 | 496 | **Willkommen mit Spiel-Link:** „Ich wurde eingeladen“ lehnt genau diesen Spiel-Link als ungültig ab. Quelle: Erstnutzer-Test S3 (2026-12-03). Ebenso: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
 | 497 | **Nach dem Teambeitritt zeigt „Zurück zum Spiel“ den alten Stand** bis zum Neuladen. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
@@ -624,6 +624,11 @@ Status: offen / in Arbeit / fertig.
 | 619 | **Teamseite: „Senden“ beim Kommentar ist gefüllt** und steht damit neben der Hauptaktion der Seite. Quelle: Erstnutzer-Test 600 (2026-12-04). | offen (niedrig) |
 | 620 | **Der Menüpunkt „Benachrichtigungen“ führt erst zum Posteingang,** nicht zu den Einstellungen der Benachrichtigungen. Quelle: Erstnutzer-Test 600/602 (2026-12-04). | offen (niedrig) |
 | 621 | **`migrate-check` läuft nicht in der CI** (die Aufnahme ändert `.github/`, also NEEDS-USER). | offen (Nutzerentscheid) |
-| 622 | **„Zurück“ nach dem Anlegen: Team-Einladung annehmen, Team anlegen, Gesuch anlegen, Privatspiel anlegen, Turnier anlegen und Matchmaking leiten ohne `revalidatePath` weiter** (wie 611). Prüfen, wo „Zurück“ sichtbar Altes zeigt. | offen (niedrig) |
+| 622 | **„Zurück“ nach dem Anlegen: Team-Einladung annehmen, Team anlegen, Gesuch anlegen, Privatspiel anlegen, Turnier anlegen leiten ohne `revalidatePath` weiter** (wie 611; Matchmaking revalidiert bereits). Wächter liegt in `test/redirect-revalidate-622`. Prüfen, wo „Zurück“ sichtbar Altes zeigt. | offen (niedrig) |
 | 623 | **Gesuchseite abgelaufen: Die Überschrift lautet nur „Ausschreibung“,** uneinheitlich zum zurückgezogenen Gesuch. Quelle: Kombilauf B (2026-12-04). | offen (niedrig) |
 | 624 | **Herausforderung: Ein Gast sieht „Anmelden“ und „Spiel annehmen“ ohne Hinweis,** dass nur das herausgeforderte Team annehmen kann. Quelle: Kombilauf B (2026-12-04). | offen (niedrig) |
+| 625 | **Ein neues Konto, das sich mit `next=` anmeldet, landet direkt auf dem Ziel,** ohne Willkommen. Prüfen, ob das gewollt ist. Quelle: Kombilauf A (2026-12-04). | offen (prüfen) |
+| 626 | **Willkommen: Das Tippen von „Essen“ filtert die Stadtliste nicht.** Quelle: Kombilauf A (2026-12-04). Vergleiche 570. | offen |
+| 627 | **Willkommen: Die feste Leiste mit „Zurück“ und „Weiter“ überdeckt den Erklärsatz** zu „Erst mal umschauen“. Quelle: Kombilauf A (2026-12-04). | offen |
+| 628 | **Willkommen: Die Fortschrittsliste ist 13 px groß, der Pflichtfeld-Hinweis 12 px** (Mindestmaß 14 px). Quelle: Kombilauf A (2026-12-04). | offen |
+| 629 | **Lobby: Der Teamname-Link ist 37 px breit, der Spielername 23 px hoch** (Mindestmaß 44 px). Quelle: Kombilauf A (2026-12-04). | offen |
