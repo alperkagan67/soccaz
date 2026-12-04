@@ -179,6 +179,28 @@ describe("Gruppierung, Zusammenfassung, Modus, Protokoll", () => {
   });
 });
 
+describe("Protokoll: knappe Stellen (Backlog 236)", () => {
+  const meta = { commit: "c", date: "d", mode: "enforce" as const };
+  // Weiß auf diesen Grautönen: 4,54 (Faktor 1,01) und 5,74 (1,28) sind knapp, 6,32 (1,40) nicht; 3,95 fällt durch.
+  const punkt = (page: string, grund: string) => evaluate({ ...stack("rgb(255, 255, 255)", grund), page });
+  const list = [punkt("weiter", "#666666"), punkt("eng", "#767676"), punkt("frei", "#606060"), punkt("rot", "#808080")];
+  const abschnitt = (md: string) => md.split("## Knapp (Reserve unter 1,3-fach)")[1]?.split("## ")[0] ?? "";
+
+  it("nur bestandene Stellen unter dem 1,3-fachen, die engste zuerst", () => {
+    expect(list.map((e) => e.status)).toEqual(["ok", "ok", "ok", "fail"]);
+    const zeilen = abschnitt(renderProtocol(list, meta)).split("\n").filter((z) => /^\| (eng|weiter|frei|rot) /.test(z));
+    expect(zeilen.map((z) => z.split(" ")[1])).toEqual(["eng", "weiter"]);
+  });
+
+  it("ohne knappe Stelle gibt es den Abschnitt nicht; das Ergebnis des Laufs ändert er nie", () => {
+    expect(renderProtocol([punkt("frei", "#606060")], meta)).not.toContain("## Knapp");
+    const nurKnapp = [punkt("eng", "#767676")];
+    expect(renderProtocol(nurKnapp, meta)).toContain("## Knapp");
+    expect(renderProtocol(nurKnapp, meta)).not.toContain("## Verstöße");
+    expect(auditPasses(nurKnapp, "enforce")).toBe(true);
+  });
+});
+
 describe("große Messflächen (R-T343 A): kein RangeError", () => {
   // 200.000 Pixel (r,g,b): 190.000 dunkel, 10.000 hell (5 %): Weiß auf der dunklen Mehrheit besteht, der helle Teil liegt genau im 5. Perzentil
   const N = 200_000;
