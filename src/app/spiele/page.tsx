@@ -33,11 +33,21 @@ function MatchRow({ m, showScore, imLook }: { m: Row; showScore: boolean; imLook
   );
 }
 
-function Section({ title, rows, showScore, empty, imLook }: { title: string; rows: Row[]; showScore: boolean; empty: string; imLook: boolean }) {
+function Section({ title, rows, showScore, empty, imLook, weiter = false }: { title: string; rows: Row[]; showScore: boolean; empty: string; imLook: boolean; weiter?: boolean }) {
   return (
     <section className="space-y-2">
       <h2 className="text-lg font-semibold">{title}</h2>
-      {rows.length === 0 ? <p className="card text-sm text-muted">{empty}</p> : <ul className="space-y-2">{rows.map((m) => <MatchRow key={m.id} m={m} showScore={showScore} imLook={imLook} />)}</ul>}
+      {rows.length > 0 ? (
+        <ul className="space-y-2">{rows.map((m) => <MatchRow key={m.id} m={m} showScore={showScore} imLook={imLook} />)}</ul>
+      ) : weiter ? (
+        // Leerzustand mit Weg weiter (Backlog 601): genau eine Hauptaktion je Seite
+        <div className="card space-y-3">
+          <p className="text-sm text-muted">{empty}</p>
+          <Link href="/suche" className="btn btn-primary">Offene Spiele ansehen</Link>
+        </div>
+      ) : (
+        <p className="card text-sm text-muted">{empty}</p>
+      )}
     </section>
   );
 }
@@ -56,7 +66,7 @@ export default async function ScoreboardPage() {
         <LiveIndicator eventsUrl="/api/spiele/stream" />
       </div>
       )}
-      <Section imLook={imLook} title="Läuft gerade" rows={live} showScore empty="Gerade läuft kein Spiel." />
+      <Section imLook={imLook} title="Läuft gerade" rows={live} showScore empty="Gerade läuft kein Spiel." weiter />
       <Section imLook={imLook} title="Als Nächstes" rows={upcoming} showScore={false} empty="Keine bestätigten Spiele in den nächsten 14 Tagen." />
       <Section imLook={imLook} title="Ergebnisse" rows={finished} showScore empty="Noch keine beendeten Spiele." />
     </div>
