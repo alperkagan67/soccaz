@@ -62,6 +62,8 @@ type MyActionsProps = {
   karteNoetig?: boolean;
   /** Kartenzahlung pausiert (lobbyPause): Wer zurücknimmt, kann erst danach wieder bereit werden. */
   pausiert?: boolean;
+  /** Noch keine Halle: die Karte ist dann nicht der nächste Schritt, nur schon möglich. */
+  halleFehlt?: boolean;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
@@ -81,7 +83,7 @@ const GESPERRT = "disabled:!bg-transparent disabled:!text-muted disabled:!border
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, sperre = null, karteNoetig = true, pausiert = false }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, halleFehlt = false, sperre = null, karteNoetig = true, pausiert = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
   // Backlog 363: Knopf gesperrt, ruhig, mit genau einem Grund (Serverregel; fehlt nur die Karte, der Verweis auf das Formular darüber)
@@ -136,7 +138,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
               {card && !card.ready && !card.failure && (
                 <>
                   <p className="text-sm text-muted" data-testid="card-hint">
-                    {payable ? <>Schritt 1: Karte hinterlegen. {betragszeile(card.estimateCents != null ? formatEuro(card.estimateCents) : null, card.estimateFixed)} Bis dahin wird nichts abgebucht.</> : card.priceCents === 0 ? ZP.gameFree : ZP.priceUnknown}
+                    {payable ? <>{halleFehlt ? "Schon jetzt möglich: " : ""}Karte hinterlegen. {betragszeile(card.estimateCents != null ? formatEuro(card.estimateCents) : null, card.estimateFixed)} Bis dahin wird nichts abgebucht.</> : card.priceCents === 0 ? ZP.gameFree : ZP.priceUnknown}
                   </p>
                   <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet={main !== "karte"} showMinHint={payable} />
                 </>

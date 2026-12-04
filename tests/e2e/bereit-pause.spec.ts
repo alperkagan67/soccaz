@@ -20,7 +20,7 @@ test("Pause: Bereit gesperrt mit Grund und ohne Hauptaktion; bei Preis 0 wieder 
   const { a, matchId } = await setupLobby(browser, "bp");
   await setPlatformSetting("card_payments_enabled", false);
   await setPlatformSetting("payments_enabled", true);
-  await query("update matches set price_cents = 8000, cost_cents = 8000 where id = $1", [matchId]);
+  await query("update matches set price_cents = 8000, cost_cents = 8000, venue_text = 'E2E Pausenhalle' where id = $1", [matchId]);
   await a.goto(`/lobby/${matchId}`);
 
   const knopf = a.getByRole("button", { name: "Ich bin bereit" });
@@ -88,7 +88,7 @@ test("Karte fehlt: Grund am Knopf, gesperrte Knöpfe sehen gesperrt aus und blei
   const { a, matchId } = await setupLobby(browser, "bk");
   await setPlatformSetting("payments_enabled", true);
   await setPlatformSetting("card_payments_enabled", true);
-  await query("update matches set price_cents = 8000, cost_cents = 8000 where id = $1", [matchId]);
+  await query("update matches set price_cents = 8000, cost_cents = 8000, venue_text = 'E2E Pausenhalle' where id = $1", [matchId]);
   await a.goto(`/lobby/${matchId}`);
 
   const bereit = a.getByRole("button", { name: /^Ich bin bereit/ });

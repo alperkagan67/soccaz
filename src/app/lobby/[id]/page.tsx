@@ -418,6 +418,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {active && !open && (
         <MyActions
           aus={ohnePreis || kartenhinweisAus(zahlungenAusSeite, cardOn)}
+          halleFehlt={!match.venueName && !match.venueText}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
@@ -484,7 +485,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {match.status === "lobby" && active && !open && (
         <p className="card text-sm text-muted">
-          Das Spiel ist angesetzt und die Halle wird gebucht, sobald in beiden Teams mindestens {mindest} bereit sind.
+          Das Spiel ist angesetzt{match.venueName || match.venueText ? " und die Halle wird gebucht" : ""}, sobald in beiden Teams mindestens {mindest} bereit sind.
         </p>
       )}
 
@@ -509,7 +510,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="card-costs">
           <h2 className="font-semibold">Kosten</h2>
           <p>
-            Halle {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
+            {match.venueName || match.venueText ? "Halle" : "Preis für"} {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
           </p>
           <p className="text-muted">
             {v.participant?.teamId && estimateCents !== null ? <>{estimateFixed ? "Dein Anteil" : "Dein Anteil aktuell"}: <strong className="text-ink">{formatEuro(estimateCents)}</strong> (Miete geteilt durch die eingeteilten Spieler, mindestens {formatEuro(MIN_CHARGE_CENTS)} je Abbuchung). </> : null}

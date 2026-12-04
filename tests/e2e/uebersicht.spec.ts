@@ -102,7 +102,7 @@ test("Letzte Bestätigung beider Captains öffnet die Spielübersicht mit Ort, N
 
 test("Bezahlung pausiert (Zahlungen AN, Kartenzahlung AUS, Spiel mit Preis): „Spiel bestätigen“ ist gesperrt und nennt die Bezahlung", async ({ browser }) => {
   const { a, matchId } = await setupLobby(browser, "uep");
-  await query("update matches set price_cents = 8000, cost_cents = 8000 where id = $1", [matchId]);
+  await query("update matches set price_cents = 8000, cost_cents = 8000, venue_text = 'E2E Pausenhalle' where id = $1", [matchId]);
   await setPlatformSetting("card_payments_enabled", false);
   await setPlatformSetting("payments_enabled", true);
   try {
