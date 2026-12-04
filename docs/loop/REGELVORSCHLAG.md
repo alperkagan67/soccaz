@@ -448,6 +448,16 @@ Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer merg
 
 **Status:** offen (Kandidat, kein Beschluss).
 
+## 39. Browser-Sperre gilt für die ganze Worker-Datenbank
+
+Anlass: 2026-12-04, ein Integrationslauf in einem zweiten Worktree desselben Workers löschte die Testnutzer eines laufenden Erstnutzer-Tests.
+
+Vorschlag: Eine Erstnutzer- oder Browser-Sperre gilt für die ganze Worker-Datenbank, also für alle Worktrees dieses Workers; bis zum „frei“ laufen in keinem davon Datenbank-Tests. Die Sperrmeldung des Task Managers nennt die Datenbank, nicht den Worktree.
+
+Wer ändert: `AGENTS-SETUP.md` (Rollen Task Manager und Writer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden, für den nächsten gesammelten Regel-PR).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
