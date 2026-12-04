@@ -7,14 +7,16 @@ import { Steps } from "@/app/lobby/[id]/Steps";
 // Backlog 510: Die Schrittanzeige hakt „Halle“ nicht ab, solange keine Halle gewählt ist.
 const schritte = (current: 1 | 2 | 3 | 4, halleOffen?: boolean) => {
   const html = renderToStaticMarkup(createElement(Steps, { current, decisions: [], title: "", halleOffen }));
-  return [...html.matchAll(/<li data-state="(\w+)"[^>]*><span[^>]*>([^<]*)<\/span>([^<]*)<\/li>/g)].map((m) => `${m[1]} ${m[2]} ${m[3]}`);
+  // Zustand und sichtbarer Text je Schritt (nur für Screenreader Gedachtes zählt nicht mit)
+  return [...html.matchAll(/<li data-state="(\w+)"[^>]*>(.*?)<\/li>/g)].map((m) => `${m[1]} ${m[2].replace(/<span class="sr-only">[^<]*<\/span>/g, "").replace(/<span class="mr-1"[^>]*>([^<]*)<\/span>/, "$1 ").replace(/<[^>]+>/g, "")}`);
 };
 
 describe("Schrittanzeige ohne Halle", () => {
-  it.each([3, 4] as const)("Schritt %i ohne Halle: Nummer statt Haken, nur beim Hallenschritt", (current) => {
+  it.each([3, 4] as const)("Schritt %i ohne Halle: Nummer statt Haken, der Hallenschritt ist dran", (current) => {
     const [uhrzeit, halle] = schritte(current, true);
     expect(uhrzeit).toBe("done ✓ Uhrzeit");
-    expect(halle).toBe("todo 2 Halle");
+    expect(halle).toBe("current 2 Halle"); // Backlog 542: die offene Halle ist der aktuelle Schritt
+    expect(halle).not.toContain("✓"); // 510 bleibt: kein Haken, solange die Halle offen ist
   });
 
   it("mit Halle (oder ohne Angabe) wie bisher abgehakt", () => {
