@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from "@playwright/test";
 import { clickReady } from "./flows";
 import { createTeam, newUser, run, teamIdByName } from "./helpers";
-import { query } from "./helpers-db";
+import { query, setPlatformSetting } from "./helpers-db";
 
 // Backlog 378: der Installationshinweis kommt erst beim zweiten Besuch, steht nach dem Seiteninhalt (verdeckt nichts), nie in Anmelden/Willkommen; schließbar und gemerkt, Knöpfe mindestens 44 px.
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
@@ -81,6 +81,42 @@ test("der Hinweis verdeckt auf Gesuchseite und Turnierliste keinen Inhalt (390 p
   }
   await context.close();
 });
+
+// Kombi-Lauf 2: am Seitenende lag der Hinweis im neuen Look zum Teil hinter der festen unteren Leiste (der freigehaltene Platz stand davor)
+for (const look of [false, true]) {
+  test(`ganz nach unten gescrollt liegt nichts über dem Hinweis (${look ? "neuer" : "alter"} Look)`, async ({ browser }) => {
+    await setPlatformSetting("look_start_enabled", look);
+    try {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, userAgent: IPHONE });
+      await besuch(context);
+      for (const pfad of ["/turniere", "/suche"]) {
+        const page = await besuch(context, pfad);
+        await expect(hinweis(page), pfad).toBeVisible({ timeout: 60_000 });
+        for (const hoehe of [844, 667]) {
+          await page.setViewportSize({ width: 390, height: hoehe });
+          await expect
+            .poll(
+              () =>
+                hinweis(page).evaluate((karte) => {
+                  window.scrollTo(0, document.documentElement.scrollHeight);
+                  const k = karte.getBoundingClientRect();
+                  return [[k.left + 8, k.top + 8], [k.right - 8, k.top + 8], [k.left + 8, k.bottom - 8], [k.right - 8, k.bottom - 8], [k.left + k.width / 2, k.bottom - 4]]
+                    .map(([x, y]) => document.elementFromPoint(x, y))
+                    .filter((el) => !el || !karte.contains(el))
+                    .map((el) => el?.tagName ?? "außerhalb");
+                }),
+              { message: `${pfad} bei 390 x ${hoehe}` },
+            )
+            .toEqual([]);
+        }
+        await page.close();
+      }
+      await context.close();
+    } finally {
+      await setPlatformSetting("look_start_enabled", false);
+    }
+  });
+}
 
 test("nach dem Beitritt über das Einfüge-Feld kommt der Hinweis schon beim ersten Besuch", async ({ browser }) => {
   const captain = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
