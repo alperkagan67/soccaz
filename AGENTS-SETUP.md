@@ -80,6 +80,10 @@ Deine Rolle:
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (nächster Backlog-Eintrag ohne offene Produktfrage, lokale Vorbereitung, Plan oder Doku); Herzschlag-Prompt: docs/loop/HERZSCHLAG.md.
 - Merge-Ablauf, Belegpflicht für Merge-/Schließmeldungen und Dependabot-Regeln: CLAUDE.md, Merge-Regel (nicht hier kopieren).
 - Nach jedem Merge mit Test- oder Wortänderungen ziehen offene PRs sofort main nach (`gh pr update-branch`); ihre Wörter gegen die neuen Tests suchen (Anlass: ein umbenanntes Label und ein neuer Browser-Test machten die CI rot).
+- Doku gehört in den Code-PR, zu dem sie gehört, sonst in EINEN gesammelten Doku-PR pro Tag; der Doku-Worker meldet den Sammelbranch mit SHA und PR-Text-Datei.
+- PR-Titel, PR-Text und Commit-Texte mit Sicherheitsbezug prüfst du vor dem Push: Anlass neutral (Härtung mit Backlog-Nummer), Änderung nur so weit, wie der Diff sie zeigt, kein Satz dazu, was vorher möglich war.
+- Branches löschst du nur nach einer unmittelbar vorher erzeugten Liste: Inhalt steht in origin/main, in keinem Worktree ausgecheckt, Spitzen-Commit nicht von heute.
+- Läufe mit Aufräumen (Integration, Browser-Tests, Erstnutzer-Test) nie gleichzeitig in derselben Datenbank: du nennst die Datenbank im Auftrag oder legst die Läufe nacheinander.
 - Worktree erst entfernen, wenn der Worker ihn mit "Worktree frei" freigegeben hat (Abschnitt 3a).
 - PR-Text per `gh api` setzen, wenn `gh pr edit` scheitert: Abschnitt 3a.
 - PR-Text-Überschriften: CLAUDE.md, Stolperfallen. In jeder DONE-Meldung prüfst du die Zeilen "Vorgaben" und "Degradiert"; ein PR ohne Belege wird nicht gemergt.
@@ -131,7 +135,7 @@ Label `role=planer`. Der Planer ist die Planungs-Schnittstelle des Nutzers: Er p
 
 ### 2.5 Writer- und Reviewer-Regeln für Tests und Zahlungsfluss
 
-Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `docs/loop/REGELVORSCHLAG.md` (Kandidaten 18 bis 26).
+Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `docs/loop/REGELVORSCHLAG.md` (Kandidaten 18 bis 26, 28 und 31 bis 38).
 
 - **Entfernte oder geänderte Texte/Bedienelemente (18):** vor dem Push `git grep` über das ganze `tests/` (E2E, Integration, Unit) nach jedem geänderten Wort; Trefferliste in den PR-Text; bei neuen oder geänderten Specs `node scripts/e2e-shards.mjs check` (Anlass: drei CI-Runden zu je rund 10 Minuten, E2E läuft lokal nicht).
 - **Zahlungs-Vorbedingungen (22):** wer eine Vorbedingungs- oder Schutzfunktion der Zahlung (`cardModeActive`, Doppelbelastungs-, Idempotenz-, Sperrprüfung) ändert oder entfernt, führt vor dem Push ALLE Integrationsdateien `card-*`, `lobby*`, `tournament-*` und `payments*` einzeln aus (Befehl und Ergebnis im PR-Text); der Reviewer prüft sie ebenso (Anlass: beide Reviews übersahen eine Doppelbelastungs-Lücke, erst die CI fand sie).
@@ -139,6 +143,10 @@ Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `doc
 - **Hintergrundläufe (24):** ein Wettlauf mit einem Hintergrundlauf (`void`-Aufruf, Job, Webhook) wird nie durch Abwarten, Wiederholen oder Glück gelöst, sondern durch den Zustand (Lauf tut bestimmt nichts) oder einen awaitbaren Testhook.
 - **Skript-/CLI-Tests (26):** sie laufen ohne `.env.local` (Umgebung ausdrücklich weitergeben, kein `--env-file`); die Einheit von Testhilfen prüfen (`futureLocal(6)` sind 6 Tage, nicht Stunden).
 - **Lobby-Layout:** eine Änderung am Layout der Lobby wird mit `tests/e2e/lobby-stand.spec.ts` belegt, bevor jemand darauf stapelt (Anlass: ein Knopf rutschte am Handy aus der ersten Ansicht und fiel erst in einem höheren Zweig auf).
+- **Server (28, 38):** ein Server wird nur mit Beendigung gestartet (im selben Befehl oder per `run_in_background` und `TaskStop`). Vor dem Start wird der zugeteilte Port geprüft; danach zählt nur die Bereit-Zeile im eigenen Serverlog. Bei `EADDRINUSE` abbrechen und melden, nie gegen einen fremden Server testen.
+- **Formulare (28):** neue Formulare bekommen zusätzlich `action` (Server-Aktion), damit ein Klick vor der Hydration weder verloren geht noch per GET sendet; Test: vor der Hydration absenden.
+- **Texte mit Rechtsfolge (31):** Zahlungspflicht, Abbuchung, Betrag und Frist erscheinen nur, wenn wirklich abgebucht wird; die Bedingung kommt aus einer Quelle. Tests nutzen die Werte, die die Seite wirklich liefert, und decken Gratis (Preis 0), Preis unbekannt, Zahlungen AUS, Pause, Altmodell und Dritte ab; ohne die Bedingung muss ein Test rot werden. Der Reviewer prüft diese Zustände.
+- **Typecheck-Beleg (36):** ein Prüfbericht nennt für `npm run typecheck` Befehl, Exit-Code und wörtliche Ausgabe (bei Erfolg die letzten Zeilen); sonst gilt er als nicht geprüft.
 - **Abhängigkeiten (20, 21):** Siehe `docs/loop/LOOP-SPEC.md`, Abschnitt 14 (stille Standardversionen pinnen, Lockfile nur Zielpakete).
 
 ## 3. Regeln
