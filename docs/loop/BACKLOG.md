@@ -513,3 +513,6 @@ Status: offen / in Arbeit / fertig.
 | 507 | **Ein Gast, der den eigenen verbrauchten Spiellink ohne Anmeldung öffnet, liest „ungültig“ ohne Angebot zur Anmeldung.** Vorschlag: allen Gästen einen Anmelde-Hinweis zeigen (er verrät nichts). Quelle: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
 | 508 | **„Team gründen“ mit wartendem Spiel erwähnt das Spiel nicht.** Quelle: Erstnutzer-Test S3, Wiederholung 2026-12-04. | offen |
 | 510 | **Die Lobby zeigt in der Schrittanzeige „✓ Halle“, obwohl keine Halle gewählt ist.** Quelle: Erstnutzer-Test B4 (2026-12-04). | offen |
+| 542 | **Klein: Lobby-Schrittanzeige, als aktueller Schritt gilt „3 Bezahlen“, obwohl „2 Halle“ offen ist;** es fehlt ein Verweis auf das Spielort-Feld weiter unten. Mit 510 und 515 zusammen ansehen. Quelle: Erstnutzer-Test (2026-12-04). | offen |
+| 543 | **Klein, Recht beachten: Der Einwilligungstext in der Lobby/Karte nennt „Soccaz“, die sichtbare Marke ist „Socaz“.** Mandatstext, rechtlich relevant: Änderung nur mit Freigabe durch den Nutzer. Gleicher Fund wie 519, dort weiterführen. Quelle: Erstnutzer-Test (2026-12-04). | Doppel zu 519 |
+| 544 | **Sehr klein: Die Schrittanzeige hat kein `aria-current`;** der Zustand ist nur über `data-state` und Farbe erkennbar. Quelle: Erstnutzer-Test (2026-12-04). | offen |
