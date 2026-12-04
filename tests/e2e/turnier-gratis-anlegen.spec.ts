@@ -56,4 +56,23 @@ test("Veranstalter legt ein kostenloses Turnier an: Gratis-Hinweis statt Preisfe
   await expect(org.getByTestId("pricing-box")).toHaveCount(0);
   const [t] = await query<{ total_cents: number; hourly_cents: number; venue_id: string | null }>("select total_cents, hourly_cents, venue_id from tournaments where name = $1", [`Gratis-Cup ${run}`]);
   expect(t).toEqual({ total_cents: 0, hourly_cents: 0, venue_id: null });
+
+  // Backlog 538: ein Plattform-Admin verwaltet das Turnier zwar, hat es aber nicht angelegt; ein anderes Konto erst recht nicht
+  const turnierUrl = new URL(org.url()).pathname;
+  const admin = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(admin, "gtadm");
+  await query("update users set role = 'admin' where id = $1", [await userIdByEmail(`gtadm-${run}@test.local`)]);
+  await admin.goto(turnierUrl);
+  await expect(admin.getByTestId("organizer-box")).toBeVisible();
+  await expect(admin.getByTestId("turnier-neu")).toHaveCount(0);
+  const fremd = await (await browser.newContext()).newPage();
+  await newUser(fremd, "gtfremd");
+  await fremd.goto(turnierUrl);
+  await expect(fremd.getByTestId("tournament-name")).toBeVisible();
+  await expect(fremd.getByTestId("turnier-neu")).toHaveCount(0);
+  // älter als zehn Minuten: auch wer angelegt hat, sieht sie nicht mehr
+  await query("update tournaments set created_at = now() - interval '11 minutes' where name = $1", [`Gratis-Cup ${run}`]);
+  await org.reload();
+  await expect(org.getByTestId("organizer-box")).toBeVisible();
+  await expect(org.getByTestId("turnier-neu")).toHaveCount(0);
 });

@@ -117,7 +117,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               ? { label: "Spielplan ansehen", href: "#dashboard" }
               : undefined;
   const OrganizerBox = imLook ? "details" : "section";
-  const neuAngelegt = manage && inRegistration && (await turnierFrischAngelegt(t.createdAt));
+  // nur wer angelegt hat: `manage` schließt auch Plattform-Admins ein, die fremde Turniere sehen
+  const neuAngelegt = user?.id === t.organizerId && inRegistration && (await turnierFrischAngelegt(t.createdAt));
   const bracketProps = {
     tournamentId: t.id,
     stages: data.stages,
