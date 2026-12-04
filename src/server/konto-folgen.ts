@@ -106,7 +106,7 @@ export async function kontoFolgen(userId: string, jetzt: Date = new Date()): Pro
       if (folge === "erst-uebergeben") uebergabeTeam ??= m.slug;
     }
   }
-  if (uebergeben) nennen("Du bist der einzige Admin eines Teams mit Mitgliedern. Bitte mache zuerst jemanden zum Admin.", uebergabeTeam ? { href: `/teams/${uebergabeTeam}`, label: "Zum Team" } : undefined);
+  if (uebergeben) nennen("Du bist der einzige Admin eines Teams mit weiteren Spielern. Bitte mache zuerst jemanden zum Admin.", uebergabeTeam ? { href: `/teams/${uebergabeTeam}`, label: "Zum Team" } : undefined);
 
   return { hindernisse, teams: folgen };
 }

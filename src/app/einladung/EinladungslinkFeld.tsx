@@ -22,7 +22,7 @@ export function EinladungslinkFeld({ zurueck }: { zurueck: string }) {
     return (
       <div className="space-y-2" data-testid="einladungslink-bestaetigen">
         <p className="text-sm" data-testid="einladungslink-team">{translate(DEFAULT_LOCALE, "team.einladung.trittBei", { team: teamName })}</p>
-        <p className="text-sm text-muted">{city} · {members} Mitglieder</p>
+        <p className="text-sm text-muted">{city} · {members} Spieler</p>
         <button
           type="button"
           className="btn btn-primary w-full"

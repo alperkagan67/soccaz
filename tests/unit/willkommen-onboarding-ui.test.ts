@@ -120,7 +120,7 @@ describe("Inhalt der Schritte", () => {
     const kurz = markup(stepsEinladung, 3);
     expect(kurz).toContain("Alex");
     expect(kurz).toContain("Essen");
-    expect(kurz).toContain("Angriff");
+    expect(kurz).toContain("Sturm"); // Anzeigewort, auch ohne Look (eine Quelle)
     expect(kurz).toContain("Geburtsdatum eingegeben");
     expect(kurz).toContain('data-testid="onboarding-aendern"');
     expect(kurz).not.toContain("1995");
