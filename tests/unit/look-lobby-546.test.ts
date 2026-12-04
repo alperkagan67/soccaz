@@ -37,3 +37,10 @@ describe("Lobby im Look: kompakter Kopf (546)", () => {
     for (const z of regeln) expect(z.trim()).toMatch(/^\.look \[data-lobbyseite\]/);
   });
 });
+
+describe("alter Kopf (546): Titel am Handy kleiner, ab sm unverändert", () => {
+  it("h1 ist text-xl mit sm:text-3xl", () => {
+    expect(seite).toContain('<h1 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xl font-bold sm:text-3xl" aria-label=');
+    expect(seite).not.toContain("text-2xl font-bold sm:text-3xl");
+  });
+});
