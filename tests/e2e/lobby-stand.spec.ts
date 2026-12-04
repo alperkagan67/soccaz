@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { setupLobby } from "./flows";
+import { clickReady, setupLobby } from "./flows";
 import { addParticipant, addTeamMember, closeContexts, closeTestDb, newUser, run, seedUser, teamIdByName } from "./helpers";
 import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
@@ -11,6 +11,22 @@ test.afterEach(async ({ browser }) => {
 test.afterAll(async () => {
   await query("delete from venue_access where venue_id in (select id from venues where name like $1)", [`Stand-Halle %${run}`]);
   await closeTestDb();
+});
+
+// Ohne Ort ist „Spielort festlegen“ der nächste Schritt des Captains; Fälle zum Bereit-Knopf brauchen darum einen Ort
+const halleSetzen = (matchId: string) => query("update matches set venue_text = 'Testhalle' where id = $1", [matchId]);
+
+test("Ohne Spielort: Captain wird zum Spielort-Feld geführt, die Zeile widerspricht den Schritten nicht", async ({ browser }) => {
+  const { a, matchId } = await setupLobby(browser, "lso");
+  await a.setViewportSize({ width: 390, height: 844 });
+  await a.goto(`/lobby/${matchId}`);
+  const stand = a.getByTestId("lobby-stand");
+  await expect(stand).toHaveAttribute("data-aktion", "spielort", { timeout: 60_000 });
+  await expect(a.getByTestId("lobby-stand-text")).toHaveText("Nächster Schritt: Spielort festlegen.");
+  await expect(a.locator("main .btn-primary")).toHaveCount(1);
+  await expect(a.locator('[data-testid="steps"] li[aria-current="step"]')).toContainText("Halle");
+  await clickReady(a.getByTestId("lobby-stand-spielort"));
+  await expect(a.locator("#spielort")).toBeInViewport();
 });
 
 test("Gast: Dein Stand führt zur Anmeldung, genau eine Hauptaktion", async ({ browser }) => {
@@ -26,6 +42,7 @@ test("Gast: Dein Stand führt zur Anmeldung, genau eine Hauptaktion", async ({ b
 
 test("Captain (schon eingeteilt): Bereit machen ist die einzige Hauptaktion, danach keine", async ({ browser }) => {
   const { a, matchId } = await setupLobby(browser, "lsc");
+  await halleSetzen(matchId);
   await a.goto(`/lobby/${matchId}`);
   const stand = a.getByTestId("lobby-stand");
   await expect(stand).toHaveAttribute("data-aktion", "bereit", { timeout: 60_000 });
@@ -85,6 +102,7 @@ test(`Handy 390 mit langen Namen${look ? " (neuer Look)" : ""}: Bereit machen un
   const [teamA, teamB] = [await teamIdByName(nameA), await teamIdByName(nameB)];
   // lange Teamnamen wie in den Seed-Daten des Impeccable-Laufs (Kontrast Heim ... mit Laufnummer)
   await query("update teams set name = name || ' Sehr Langer Vereinsname Fuer Den Handytest' where id = any($1)", [[teamA, teamB]]);
+  await halleSetzen(matchId);
   await a.goto(`/lobby/${matchId}`);
   await expect(a.getByTestId("lobby-stand")).toHaveAttribute("data-aktion", "bereit", { timeout: 60_000 });
   await ersteAnsicht(a);
