@@ -345,9 +345,6 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </>
       )}
 
-      {/* Handy: führt zum Hauptknopf, solange er nicht zu sehen ist; Platz im DOM direkt nach „Dein Stand“ (Tab-Reihenfolge) */}
-      {leiste && <LobbyAktionsleiste leiste={leiste} />}
-
       {pausiert && (
         <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">
           <span aria-hidden>■ </span>
@@ -633,6 +630,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       )}
 
       {active && v.canManage && (abgebucht ? <AbsageNachAbbuchung matchId={match.id} istAdmin1={isOwner(user)} /> : <CancelForm matchId={match.id} />)}
+
+      {/* Handy: führt zum Hauptknopf, solange er nicht zu sehen ist. Am ENDE der Seite im DOM, damit Tab die Leiste erreicht (direkt vor dem Knopf verschwände sie beim Heranrücken) */}
+      {leiste && <LobbyAktionsleiste leiste={leiste} />}
     </div>
   );
 }

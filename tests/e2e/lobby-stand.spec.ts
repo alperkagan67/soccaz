@@ -324,3 +324,37 @@ test("Leiste, Privatspiel des Veranstalters: Spielort und Bereit haben genau ein
   await halleSetzen(matchId);
   await beideAnsichten(a, url, "bereit");
 });
+
+// Befunde aus dem Erstnutzer-Test: die Leiste ist mit Tab erreichbar und auslösbar, und am Seitenende verdeckt sie keinen Link der Fußzeile
+test("Leiste: Tab erreicht sie, Enter führt zum Knopf; am Seitenende bleiben die Fußzeilen-Links frei", async ({ browser }) => {
+  await setPlatformSetting("payments_enabled", false);
+  const { a, matchId } = await setupLobby(browser, "llt");
+  await halleSetzen(matchId);
+  await a.setViewportSize(HANDYS[1]);
+  await a.goto(`/lobby/${matchId}`);
+  await a.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await expect(a.getByTestId("lobby-leiste-marke")).toHaveAttribute("data-hauptknoepfe", "1", { timeout: 60_000 });
+
+  await a.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+  await expect(a.locator("[data-lobby-leiste]")).toBeVisible();
+  const verdeckt = await a.evaluate(() => {
+    const oben = document.querySelector("[data-lobby-leiste]")!.getBoundingClientRect().top;
+    return [...document.querySelectorAll("footer a")].filter((l) => l.getClientRects().length > 0 && l.getBoundingClientRect().bottom > oben + 1).map((l) => l.textContent);
+  });
+  expect(verdeckt, "Fußzeilen-Links unter der Leiste").toEqual([]);
+
+  await a.evaluate(() => window.scrollTo(0, 0));
+  const aufLeiste = () => a.evaluate(() => Boolean(document.activeElement?.closest("[data-lobby-leiste]")));
+  let erreicht = false;
+  for (let i = 0; i < 80 && !erreicht; i++) {
+    await a.keyboard.press("Tab");
+    await a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // die Leiste prüft je Bild
+    erreicht = await aufLeiste();
+  }
+  expect(erreicht, "Tab erreicht die Leiste").toBe(true);
+  await a.waitForTimeout(500);
+  expect(await aufLeiste(), "die Leiste verschwindet nicht unter dem Fokus").toBe(true);
+  await a.keyboard.press("Enter");
+  await expect.poll(() => a.evaluate(() => document.activeElement?.textContent ?? "")).toContain("Ich bin bereit");
+  await expect(a.locator("[data-lobby-leiste]")).toHaveCount(0);
+});

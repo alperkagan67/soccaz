@@ -44,6 +44,11 @@ export function leisteZeigen(hauptknoepfe: number, einesSichtbar: boolean): bool
   return hauptknoepfe === 1 && !einesSichtbar;
 }
 
+/** Ist das Element zu sehen? checkVisibility erkennt auch eingeklappte Blöcke; Safari kennt es erst ab 17.4 (Next zielt auf 16.4), dort zählen die Maße. */
+export function istSichtbar(e: { checkVisibility?: () => boolean; getClientRects: () => { length: number } }): boolean {
+  return typeof e.checkVisibility === "function" ? e.checkVisibility() : e.getClientRects().length > 0;
+}
+
 /** Ganz im freien Bereich zwischen Kopfzeile und unterer Navigation (die Leiste selbst zählt nicht: sie ist nur da, wenn nichts hier steht). */
 export function ganzSichtbar(r: { top: number; bottom: number; height: number }, oben: number, unten: number): boolean {
   // sehr hohe Ziele (das Spielort-Feld) gelten als sichtbar, wenn ihr Anfang im freien Bereich steht

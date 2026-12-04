@@ -12,11 +12,11 @@ describe("Lobby: Kopf", () => {
     expect(aufruf).toContain("chance={!isPrivate ?");
     expect(seite).not.toContain("LobbyHinweise");
   });
-  it("die Aktionsleiste steht genau einmal, nach „Dein Stand“ und vor den Handlungs-Panels", () => {
+  it("die Aktionsleiste steht genau einmal, am Ende der Seite (per Tab erreichbar)", () => {
     expect(seite.split("<LobbyAktionsleiste")).toHaveLength(2);
     const ort = seite.indexOf("<LobbyAktionsleiste");
-    for (const davor of ["<LobbyStand", 'data-testid="lobby-stand"']) expect(seite.indexOf(davor), davor).toBeLessThan(ort);
-    for (const danach of ["<ChallengePanel", "<SchedulingPanel", "<MyActions"]) expect(seite.indexOf(danach), danach).toBeGreaterThan(ort);
+    for (const davor of ["<LobbyStand", "<ChallengePanel", "<SchedulingPanel", "<MyActions", "<CancelForm"]) expect(seite.indexOf(davor), davor).toBeLessThan(ort);
+    expect(seite.slice(ort)).toMatch(/^<LobbyAktionsleiste leiste=\{leiste\} \/>\}\n {4}<\/div>\n {2}\);\n\}/);
   });
   it("der Block für die Verdichtung gilt nur am Handy und nur für die Lobby im Look", () => {
     const block = css.slice(css.indexOf("/* Backlog 546"));

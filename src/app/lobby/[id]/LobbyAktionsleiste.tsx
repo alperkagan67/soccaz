@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ganzSichtbar, HAUPTKNOPF, leisteZeigen, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
 
 const FOKUSSIERBAR = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])";
 
@@ -19,7 +19,7 @@ const obereGrenze = (): number => document.querySelector("body header.sticky")?.
 
 /**
  * Nur am Handy: führt zum echten Hauptknopf, solange er nicht ganz zu sehen ist. Sendet selbst nichts ab. Ohne JavaScript gibt es keine Leiste (die Seite bleibt wie bisher).
- * Sie steht im DOM direkt nach „Dein Stand“ (Tab-Reihenfolge); die Lobbyseite ist ihr Elternelement, darin werden Ziel und Knopf gesucht.
+ * Sie steht im DOM am Ende der Lobbyseite (per Tab erreichbar) und bleibt, solange sie selbst den Fokus hat; die Lobbyseite ist ihr Elternelement, darin werden Ziel und Knopf gesucht.
  */
 export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
   const marke = useRef<HTMLSpanElement>(null);
@@ -35,8 +35,8 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
     let bild = 0;
     const pruefe = () => {
       bild = 0;
-      // checkVisibility: Knöpfe in eingeklappten Blöcken (details) zählen nicht mit
-      const da = (auswahl: string) => [...wurzel.querySelectorAll<HTMLElement>(auswahl)].filter((e) => !e.closest("[data-lobby-leiste]") && e.checkVisibility());
+      // Knöpfe in eingeklappten Blöcken (details) zählen nicht mit
+      const da = (auswahl: string) => [...wurzel.querySelectorAll<HTMLElement>(auswahl)].filter((e) => !e.closest("[data-lobby-leiste]") && istSichtbar(e));
       const knoepfe = da(HAUPTKNOPF);
       // Wächter für die Tests (je Zustand genau 1); nur bei Änderung setzen, sonst löst das Attribut die Beobachtung endlos aus
       if (anker.dataset.hauptknoepfe !== String(knoepfe.length)) anker.dataset.hauptknoepfe = String(knoepfe.length);
@@ -44,7 +44,9 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
       const oben = obereGrenze();
       const unten = untereGrenze();
       setHref(knoepfe[0]?.getAttribute("href") ?? null);
-      setZeigen(leisteZeigen(knoepfe.length, ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten))));
+      // nie unter dem Fokus wegnehmen: wer mit der Tastatur auf der Leiste steht, muss sie auslösen können
+      const fokussiert = Boolean(document.activeElement?.closest("[data-lobby-leiste]"));
+      setZeigen(fokussiert || leisteZeigen(knoepfe.length, ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten))));
     };
     const spaeter = () => {
       if (!bild) bild = requestAnimationFrame(pruefe);
@@ -52,6 +54,7 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
     pruefe();
     window.addEventListener("scroll", spaeter, { passive: true });
     window.addEventListener("resize", spaeter);
+    document.addEventListener("focusout", spaeter);
     const aenderung = new MutationObserver(spaeter); // die Lobby lädt live nach: Knöpfe kommen und gehen
     aenderung.observe(wurzel, { childList: true, subtree: true, attributes: true });
     return () => {
@@ -59,13 +62,14 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
       cancelAnimationFrame(bild);
       window.removeEventListener("scroll", spaeter);
       window.removeEventListener("resize", spaeter);
+      document.removeEventListener("focusout", spaeter);
       aenderung.disconnect();
     };
   }, [sichtbar]);
 
   const hinfuehren = () => {
     const wurzel = marke.current?.parentElement;
-    const el = [...(wurzel?.querySelectorAll<HTMLElement>(ziel) ?? [])].find((e) => !e.closest("[data-lobby-leiste]") && e.checkVisibility());
+    const el = [...(wurzel?.querySelectorAll<HTMLElement>(ziel) ?? [])].find((e) => !e.closest("[data-lobby-leiste]") && istSichtbar(e));
     if (!el) return;
     // ein gesperrter Knopf (z. B. „Karte“ vor dem Häkchen) nimmt keinen Fokus an: dann das erste bedienbare Feld desselben Abschnitts
     const abschnitt = el.matches(FOKUSSIERBAR) ? null : (el.closest("form, section, .card") ?? el);

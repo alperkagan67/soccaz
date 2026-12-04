@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LobbyAktionsleiste } from "@/app/lobby/[id]/LobbyAktionsleiste";
-import { ganzSichtbar, HAUPTKNOPF, leisteZeigen, lobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leisteZeigen, lobbyLeiste } from "@/lib/lobby-hauptaktion";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 
 // Feste Aktionsleiste der Lobby am Handy: eine Funktion je Zustand, die Leiste führt nur hin.
@@ -51,6 +51,21 @@ describe("Wächter: genau ein Hauptknopf", () => {
   });
 });
 
+describe("istSichtbar", () => {
+  const rects = (length: number) => () => ({ length });
+  it("mit checkVisibility gilt dessen Antwort, auch wenn das Element Maße hat (eingeklappt)", () => {
+    expect(istSichtbar({ checkVisibility: () => false, getClientRects: rects(1) })).toBe(false);
+    expect(istSichtbar({ checkVisibility: () => true, getClientRects: rects(1) })).toBe(true);
+  });
+  it("ohne checkVisibility (Safari vor 17.4) zählen die Maße, ohne Fehler", () => {
+    expect(istSichtbar({ getClientRects: rects(1) })).toBe(true);
+    expect(istSichtbar({ getClientRects: rects(0) })).toBe(false);
+  });
+  it("die Leiste ruft checkVisibility nirgends direkt auf", () => {
+    expect(lesen("src/app/lobby/[id]/LobbyAktionsleiste.tsx")).not.toContain("checkVisibility(");
+  });
+});
+
 describe("ganzSichtbar", () => {
   const r = (top: number, hoehe: number) => ({ top, bottom: top + hoehe, height: hoehe });
   it("nur ganz zwischen Kopfzeile und Navigation", () => {
@@ -81,6 +96,6 @@ describe("Leiste", () => {
   it("Platz unten und zurücktretender Installationshinweis nur am Handy und nur mit Leiste", () => {
     const css = lesen("src/app/globals.css");
     const block = css.slice(css.indexOf(".lobby-leiste-knopf"));
-    expect(block).toContain('@media (max-width: 639.98px) {\n  body[data-lobbyleiste] main { padding-bottom: 5rem; }\n  body[data-lobbyleiste] aside[aria-label="App installieren"] { display: none; }');
+    expect(block).toContain('@media (max-width: 639.98px) {\n  body[data-lobbyleiste] footer { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }\n  body[data-lobbyleiste] aside[aria-label="App installieren"] { display: none; }');
   });
 });
