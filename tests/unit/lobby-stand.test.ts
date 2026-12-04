@@ -151,8 +151,8 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
     expect(mit({ ...ohne, cardReady: true })).toEqual({ zeile: "Die Captains legen den Spielort fest.", aktion: "bereit" });
     expect(mit({ ...ohne, karteVorab: false })).toEqual({ zeile: "Die Captains legen den Spielort fest.", aktion: "karte" });
   });
-  it("Vorrang bleibt: Letzte Bestätigung, fehlgeschlagene Abbuchung, nicht eingeteilt; mit Halle alles wie bisher", () => {
-    expect(mit({ ...ohne, darfOrtSetzen: true, ready: true, cardReady: true, finalTeam: { confirmed: false, complete: true } }).aktion).toBe("final");
+  it("Vorrang: Spielort vor der Letzten Bestätigung (569); fehlgeschlagene Abbuchung, nicht eingeteilt; mit Halle alles wie bisher", () => {
+    expect(mit({ ...ohne, darfOrtSetzen: true, ready: true, cardReady: true, finalTeam: { confirmed: false, complete: true } }).aktion).toBe("spielort");
     expect(mit({ ...ohne, darfOrtSetzen: true, chargeFailure: "karte" }).aktion).toBe("karte");
     expect(mit({ ...ohne, halleFehlt: false, darfOrtSetzen: true }).zeile).toBe("Du bist dabei, aber noch nicht bereit. Nächster Schritt: Karte hinterlegen.");
   });
@@ -215,7 +215,8 @@ describe("lobbyStand: Vorrang des Spielorts, einzeln je Bedingung (Review 361)",
     expect(mit({ ...komplett, priceOpen: true, halleFehlt: true, darfOrtSetzen: true })).toEqual(ORT);
     for (const rest of [{ halleFehlt: true }, { darfOrtSetzen: true }]) expect(mit({ ...komplett, priceOpen: true, ...rest }).zeile).toContain("Dein Team ist komplett bereit. ");
   });
-  it("ohne Pause und mit Preis bleibt die Letzte Bestätigung vor dem Spielort", () => {
-    expect(mit({ ...komplett, halleFehlt: true, darfOrtSetzen: true }).aktion).toBe("final");
+  it("auch ohne Pause und mit Preis: ohne Spielort keine Letzte Bestätigung, der Server lehnt sie ab (569)", () => {
+    expect(mit({ ...komplett, halleFehlt: true, darfOrtSetzen: true })).toEqual(ORT);
+    expect(mit({ ...komplett, halleFehlt: false, darfOrtSetzen: true }).aktion).toBe("final");
   });
 });

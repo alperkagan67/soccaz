@@ -26,6 +26,7 @@ import { chargeAmount } from "./payments/charge-run";
 import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { pauseOderNeutral } from "@/lib/lobby-pause";
+import { hatSpielort, SPIELORT_FEHLT, SPIELORT_FEST } from "@/lib/spielort";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
@@ -145,22 +146,24 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   const payEnabled = await paymentsEnabled();
   const minPaid = await minPaidPlayers();
   const priceCents = await displayPriceCents(db, match);
+  // Backlog 635: Solange die Teams die Halle wählen, ist eine 0 aus der Standardregel nicht „kostenlos“, sondern noch offen
+  const anzeigePreis = priceCents === 0 && match.priceCents === null && hallenwahlOffen(match) ? null : priceCents;
   // Privatspiel und neues Teamspiel: Anteil = Preis ÷ eingeteilte Spieler (bzw. der feste Anteil); Altspiel: Reservierung mit Mindestzahl
   const newModel = usesFixedShareModel(match);
-  const privateShare = match.kind === "private" && priceCents ? await privateShareNow(db, match, priceCents) : null;
-  const currentShare = priceCents ? await shareToCharge(db, match, priceCents) : null;
+  const privateShare = match.kind === "private" && anzeigePreis ? await privateShareNow(db, match, anzeigePreis) : null;
+  const currentShare = anzeigePreis ? await shareToCharge(db, match, anzeigePreis) : null;
   const payments = {
     enabled: payEnabled,
-    priceCents,
+    priceCents: anzeigePreis,
     minPaid,
     reservationCents: currentShare,
-    lowestShareCents: priceCents ? (privateShare ?? (newModel ? shareCents(priceCents, teamCapacity(match) * 2) : shareFor(priceCents, 12))) : null,
+    lowestShareCents: anzeigePreis ? (privateShare ?? (newModel ? shareCents(anzeigePreis, teamCapacity(match) * 2) : shareFor(anzeigePreis, 12))) : null,
     finalShareCents: match.finalShareCents,
     // Kartenmodell: Betrag, der tatsächlich abgebucht wird (Anteil, mindestens 0,50 EUR; kostenlos: null) und ob er wegen des Mindestbetrags angehoben wurde. Nur Zahlen, keine Personendaten.
-    chargeCents: chargeAmount(priceCents, match.finalShareCents ?? currentShare),
+    chargeCents: chargeAmount(anzeigePreis, match.finalShareCents ?? currentShare),
     minChargeApplied: (() => {
       const base = match.finalShareCents ?? currentShare;
-      const c = chargeAmount(priceCents, base);
+      const c = chargeAmount(anzeigePreis, base);
       return c !== null && base !== null && c > base;
     })(),
     // Privatspiel und neues Teamspiel: so viel muss die angemeldete Person noch zahlen (Anteil gestiegen oder noch nichts gezahlt)
@@ -341,12 +344,13 @@ export async function revalidateFinal(tx: Tx, matchId: string) {
 }
 
 /** Warum die letzte Bestätigung gerade nicht geht; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 357/364). */
-export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bezahlung" | "zuwenig" | "team"; text: string };
+export type BestaetigungsSperre = { code: "planung" | "altgeld" | "ort" | "preis" | "bezahlung" | "zuwenig" | "team"; text: string };
 
-/** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel. */
+/** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel, kein Spielort (569). */
 export async function spielSperre(tx: Tx, match: MatchRow): Promise<BestaetigungsSperre | null> {
   if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: HALLE_OFFEN_TEXT };
   if (await legacyMoneyBlocked(tx, match)) return { code: "altgeld", text: LEGACY_STILLGELEGT }; // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
+  if (!hatSpielort(match)) return { code: "ort", text: SPIELORT_FEHLT };
   return null;
 }
 
@@ -552,6 +556,8 @@ export function setVenue(userId: string, matchId: string, venue: string) {
     await assertNoCharges(tx, matchId); // die Spieler zahlen für die ursprüngliche Halle: nach der Abbuchung ändert niemand den Ort
     if (match.schedulingOpen) throw new DomainError("Termin und Ort wählen die Teams gemeinsam (Vorschläge unten).");
     if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Captains können den Ort festlegen.");
+    // 569: Wer bestätigt hat, hat diesem Ort zugesagt: danach weder leeren noch ändern. Fehlt der Ort noch ganz (Altbestand), darf er einmal eingetragen werden.
+    if ((match.homeFinalAt || match.awayFinalAt) && hatSpielort(match) && (text || null) !== (match.venueText ?? null)) throw new DomainError(SPIELORT_FEST);
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
   });

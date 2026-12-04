@@ -48,6 +48,7 @@ async function scenario(browser: import("@playwright/test").Browser, model: Mode
   await seedOwner(`${k}adm`); // Admin 1: Finanzbereich und Preisregeln (Vertrag 009 AC-1); vor der Bestätigung, sonst bekommt er die Benachrichtigung nicht
   const { a, b, matchId, nameA, nameB } = await setupLobby(browser, k);
   ctx.matchId = matchId;
+  await query("update matches set venue_text = 'E2E Testhalle' where id = $1", [matchId]); // 569: ohne Spielort keine Bestätigung
   // Ausgangszustand HART prüfen (CI #202 Lauf 4: ein falscher Ausgangszustand soll sofort mit klarer Meldung scheitern, nicht später an einer anderen Stelle)
   if (model === "legacy") await setLedgerModelLegacy(matchId); // Wartungsausnahme (nur Test): Spiel ohne Provision
   const start = await query<{ ledger_model: string; status: string }>("select ledger_model, status from matches where id = $1", [matchId]);
@@ -94,6 +95,8 @@ async function scenario(browser: import("@playwright/test").Browser, model: Mode
   expect(await seedCharged(matchId, [adminA, adminB, ...seeded], share), "seedCharged: alle zehn Plätze auf charged gesetzt").toBe(10);
   // genau eine Anteilszeile je Spieler (auch wenn nach dem zweiten Bereit eine echte Sofortabbuchung über den FakeProvider gelaufen wäre: seedCharged bucht dann nicht doppelt)
   expect((await query<{ n: number }>("select count(*)::int as n from ledger_entries where match_id = $1 and kind = 'match_share'", [matchId]))[0].n).toBe(10);
+
+  await query("update matches set venue_text = null where id = $1", [matchId]); // der Test-Ort war nur für die Bestätigung (569); unten wird geprüft, dass die Buchung die Halle einträgt
 
   // --- Admin: Buchung
   const adm = await (await browser.newContext()).newPage();

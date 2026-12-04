@@ -52,6 +52,7 @@ import { SchedulingPanel } from "./SchedulingPanel";
 import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
+import { SPIELORT_FEST } from "@/lib/spielort";
 import { lookAn } from "@/server/look-schalter";
 import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
 import { LobbyAktionsleiste } from "./LobbyAktionsleiste";
@@ -204,7 +205,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const sicht = lobbySicht({ userId: user?.id ?? null, hallOperator, participant: Boolean(v.participant), teamAdmin: v.adminOf.length > 0, platformAdmin: v.platformAdmin });
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
-  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
+  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
     { id: match.awayId, name: match.awayName, final: match.awayFinalAt },
@@ -493,7 +494,14 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {!open && !match.venueName && active && v.canManage && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
-          <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
+          {(match.homeFinalAt || match.awayFinalAt) && match.venueText ? (
+            <>
+              <p data-testid="spielort-fest">{match.venueText}</p>
+              <p className="text-sm text-muted">{SPIELORT_FEST}</p>
+            </>
+          ) : (
+            <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
+          )}
         </section>
       )}
       {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" tabIndex={-1} className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
