@@ -46,18 +46,18 @@ async function alsAdmin1(page: Page, key: string, ziel: string) {
 const AUSNAHME_ERSTATTUNG = /^Ausnahme-Erstattung buchen$/;
 
 test("G1 absagen und erstatten in höchstens 6 Aktionen; Admin 2 sieht weder Finanzen noch Einstellungen", async ({ browser }) => {
-  const matchId = await spielMitAbbuchungen(browser, "lg");
-  await seedUserRole("lgzwei", "admin", "Admin lgzwei");
+  const matchId = await spielMitAbbuchungen(browser, "l11ag");
+  await seedUserRole("l11agzwei", "admin", "Admin l11agzwei");
 
   const adm = await neueAdminSeite(browser);
   const fehler = sammleFehler(adm); // vor dem ersten Aufruf: die Anmeldung zählt mit
-  await alsAdmin1(adm, "lg", "/admin/spiele");
+  await alsAdmin1(adm, "l11ag", "/admin/spiele");
   await pruefeSeite(adm, "Admin Spiele");
 
   const g1 = aktionsZaehler("G1", 6);
-  await g1.tu("Team eintragen", () => adm.getByLabel("Team").fill(`LG-Heim ${run}`));
+  await g1.tu("Team eintragen", () => adm.getByLabel("Team").fill(`L11AG-Heim ${run}`));
   await g1.tu("Filtern", () => clickReady(adm.getByRole("button", { name: "Filtern" })));
-  const zeile = adm.locator("li", { hasText: `LG-Heim ${run}` }).first();
+  const zeile = adm.locator("li", { hasText: `L11AG-Heim ${run}` }).first();
   await g1.tu("Finanzen öffnen", () => clickReady(zeile.getByTestId("finanzen-link")));
   await expect(adm.getByTestId("cancel-with-refund")).toBeVisible({ timeout: 60_000 });
   await pruefeSeite(adm, "Admin Finanzen je Spiel", { zusatzGefuellt: AUSNAHME_ERSTATTUNG }); // Backlog 483
@@ -71,7 +71,7 @@ test("G1 absagen und erstatten in höchstens 6 Aktionen; Admin 2 sieht weder Fin
   expect(fehler.liste()).toEqual([]);
 
   const zwei = await neueAdminSeite(browser);
-  await devLogin(zwei, `lgzwei-${run}@test.local`, "Admin lgzwei", "/admin");
+  await devLogin(zwei, `l11agzwei-${run}@test.local`, "Admin l11agzwei", "/admin");
   await zwei.waitForURL((u) => u.pathname === "/admin", { timeout: 90_000 });
   await pruefeSeite(zwei, "Admin 2 Übersicht", { ohneHauptaktion: "Übersicht mit Zahlen und Aufgaben" });
   await expect(zwei.locator('a[href^="/admin/finanzen"]')).toHaveCount(0);
@@ -83,9 +83,9 @@ test("G1 absagen und erstatten in höchstens 6 Aktionen; Admin 2 sieht weder Fin
 
 // Bekannt rot. Wird der Fund behoben, meldet Playwright „unerwartet bestanden“: dann diesen Test und AUSNAHME_ERSTATTUNG entfernen.
 test("Backlog 483 Finanzen je Spiel hat genau eine Hauptaktion", async ({ browser }) => {
-  const matchId = await spielMitAbbuchungen(browser, "ln");
+  const matchId = await spielMitAbbuchungen(browser, "l11an");
   const adm = await neueAdminSeite(browser);
-  await alsAdmin1(adm, "ln", `/admin/finanzen/spiel/${matchId}`);
+  await alsAdmin1(adm, "l11an", `/admin/finanzen/spiel/${matchId}`);
   await expect(adm.getByTestId("cancel-with-refund")).toBeVisible({ timeout: 60_000 });
   await expect.poll(async () => (await messeSeite(adm)).dunkel).toBe(true);
   const m = await messeSeite(adm);
