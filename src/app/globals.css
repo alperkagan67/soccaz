@@ -184,6 +184,9 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Backlog 552: auf Fehlerseiten (data-fehlerseite) tritt der Installationshinweis zurück, die Meldung geht vor. Gleicher Weg wie im Assistenten: Regel auf aside[aria-label]. */
+body:has([data-fehlerseite]) aside[aria-label="App installieren"] { display: none; }
+
 ::selection {
   background: var(--accent);
   color: var(--accent-ink);
