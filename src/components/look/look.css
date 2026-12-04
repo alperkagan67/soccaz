@@ -788,6 +788,8 @@ body:has([data-look] [data-lesetext]):has(header a[href^="/anmelden"]) nav a.bg-
 .look [data-liste] dl.card { padding: 1rem; }
 .look [data-liste] dt { font-size: 0.875rem; }
 .look [data-liste] .btn.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+/* Ausnahme (Backlog 601): im Leerzustand ist der Weg weiter die eine gefüllte Hauptaktion der Seite */
+.look [data-liste] [data-leer-weiter] .btn.btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 
 /* Look-Politur 1 (Backlog 427, look-restpunkte): Fußzeile kompakt als Zeile statt Liste, Untertitel-Abstand im Kopf, Abstand Haken und Beschriftung, Team gründen ohne Leerraum */
 .look .lk-fuss-kompakt .lk-liste { display: flex; flex-wrap: wrap; columns: auto; column-gap: 1.5rem; }
