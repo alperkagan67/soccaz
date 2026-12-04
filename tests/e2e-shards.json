@@ -76,7 +76,8 @@
       "l11-spieler.spec.ts",
       "l11-veranstalter.spec.ts",
       "l11-captain.spec.ts",
-      "bereit-pause.spec.ts"
+      "bereit-pause.spec.ts",
+      "nicht-gefunden.spec.ts"
     ],
     "4": [
       "halle-turnier.spec.ts",
