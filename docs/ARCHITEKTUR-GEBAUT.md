@@ -216,7 +216,6 @@ flowchart LR
     TN["/app/teams/neu"]:::usr
     SN["/app/suche/neu<br/>Wiederholen, Herausfordern"]:::usr
     LB["/lobby/[id] live"]:::usr
-    GU["/app/guthaben"]:::usr
     BN["/app/benachrichtigungen"]:::usr
     ES["/app/einstellungen<br/>Profil, Bild, Export, Konto loeschen"]:::usr
     TT["/app/turniere/neu"]:::usr
@@ -243,7 +242,6 @@ flowchart LR
   H --> RK
   T --> SN
   AP --> LB
-  LB --> GU
 ```
 
 ## Matchmaking und gemeinsame Terminwahl (gebaut)

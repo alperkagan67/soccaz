@@ -30,7 +30,7 @@ describe("PlayerRow je Rolle (Rohtext des HTML)", () => {
   it("Mitglied: Name, Position (Kürzel und Wort), Wertung als Zahl und genau EIN Stufen-Chip mit Wort", () => {
     const out = row(viewers.mitglied);
     expect(out).toContain("Zorro Quasimodo");
-    expect(out).toContain("AN · Angriff");
+    expect(out).toContain("ST · Sturm"); // Kurzcode und Anzeigewort aus position-anzeige.ts (gespeichert: Angriff)
     expect(out).toContain('data-testid="player-row-rating"');
     expect(out).toContain(">80<");
     expect(out.match(/data-testid="player-card-tier"/g)).toHaveLength(1);
@@ -43,7 +43,7 @@ describe("PlayerRow je Rolle (Rohtext des HTML)", () => {
     for (const verboten of ["Zorro", "Quasimodo", "ZQ"]) expect(out, verboten).not.toContain(verboten);
     expect(out).toContain("Spieler");
     expect(out).toContain("Pokal");
-    expect(out).toContain("Angriff");
+    expect(out).toContain("Sturm");
   });
 
   it("kaputte oder untypisierte Objekte: nur Initialen (oder Fragezeichen), nie Wertung, Stufe, Position oder Name", () => {

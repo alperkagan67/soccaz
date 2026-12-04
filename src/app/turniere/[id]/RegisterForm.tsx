@@ -9,7 +9,7 @@ import { ZP } from "@/lib/zahlungspflicht-texte";
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
 
 /** aus = Zahlungen AUS und Turnier ohne Kartenfluss (zeigt den Hinweissatz); noMoney = keine Zahlungstexte (auch bei einem kostenlosen Turnier mit eingeschalteten Zahlungen). */
-export function RegisterForm({ tournamentId, teams, mindest, mitspielerWeg = true, aus = false, noMoney = aus, token = null }: { tournamentId: string; teams: { id: string; name: string; slug: string; spieler: number }[]; mindest: number; /** false in der Betriebsart nur Turniere (/mitspieler gesperrt): dann nur der Weg Einladungslink */ mitspielerWeg?: boolean; aus?: boolean; noMoney?: boolean; token?: string | null }) {
+export function RegisterForm({ tournamentId, teams, mindest, aus = false, noMoney = aus, token = null }: { tournamentId: string; teams: { id: string; name: string; slug: string; spieler: number }[]; mindest: number; aus?: boolean; noMoney?: boolean; token?: string | null }) {
   const { state, pending, onSubmit, formAction } = useFormAction(registerTeamAction.bind(null, tournamentId));
   const ersteVolle = (teams.find((t) => t.spieler >= mindest) ?? teams[0]).id; // vorgewählt: das erste Team, das schon anmelden darf (sonst das erste)
   const [gewaehlt, setGewaehlt] = useState(ersteVolle); // fällt auf das erste Team zurück, falls sich die Liste ändert (Props-Wechsel nach dem Neuladen)
@@ -34,16 +34,14 @@ export function RegisterForm({ tournamentId, teams, mindest, mitspielerWeg = tru
           <p className="text-sm text-muted">Dein Team: {teams[0].name} ({teams[0].spieler} Spieler)</p>
         </>
       )}
-      <p className="text-xs text-muted" data-testid="paymode-info">Du wirst Captain dieses Teams im Turnier. Danach laden die Spieler sich über die Teamfunktion ein.{noMoney ? "" : " Bezahlen kann jeder Spieler für sich, oder du als Captain für das ganze Team oder für einzelne Spieler."}</p>
+      <p className="text-xs text-muted" data-testid="paymode-info">Du meldest dein Team an. Deine Spieler treten danach auf der Turnierseite selbst bei.{noMoney ? "" : " Bezahlen kann jeder Spieler für sich, oder du als Captain für das ganze Team oder für einzelne Spieler."}</p>
       {zuKlein ? (
         <div className="card space-y-2" data-testid="team-zu-klein" role="status">
           <p className="font-semibold">Dein Team hat erst {team.spieler} von {mindest} Spielern.</p>
           <p className="text-sm text-muted">Zum Anmelden braucht ein Team mindestens {mindest} Spieler. So kommst du weiter:</p>
           <div className="flex flex-wrap gap-2">
             <Link href={`/teams/${team.slug}`} className="btn btn-primary" data-testid="team-zu-klein-einladen">Einladungslink deines Teams teilen</Link>
-            {mitspielerWeg ? <Link href="/mitspieler" className="btn btn-ghost" data-testid="team-zu-klein-mitspieler">Mitspieler finden</Link> : null}
           </div>
-          {!mitspielerWeg && <p className="text-sm text-muted" data-testid="team-zu-klein-hinweis">Bitte lade weitere Spieler ein.</p>}
         </div>
       ) : (
         <SubmitButton pending={pending}>Team anmelden</SubmitButton>

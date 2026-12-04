@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { REVEAL_STORAGE_KEY, decideMotion, type TierStorage } from "@/lib/reveal-motion";
+import { REVEAL_STORAGE_KEY, decideMotion, revealStarten, type RevealElement, type TierStorage } from "@/lib/reveal-motion";
 
 // Vertrag 013 v3, AC-20: "bei Aufstieg einmalige Aufstiegs-Animation, danach nicht mehr"; Merker nur im Browser, kein Serverzustand, nie ein Fehler.
 const memory = (initial?: string): TierStorage & { value: string | null; writes: number } => {
@@ -75,5 +75,57 @@ describe("decideMotion (Merker soccaz.maxTier)", () => {
     decideMotion(st, "legende", "up");
     expect(st.value).toBe("legende");
     expect(REVEAL_STORAGE_KEY).toBe("soccaz.maxTier");
+  });
+});
+
+function karte() {
+  const klassen = new Set<string>();
+  const hoerer = new Map<string, Set<() => void>>();
+  const el: RevealElement = {
+    dataset: {},
+    classList: { add: (n) => void klassen.add(n), remove: (n) => void klassen.delete(n) },
+    addEventListener: (t, l) => void (hoerer.get(t) ?? hoerer.set(t, new Set()).get(t)!).add(l),
+    removeEventListener: (t, l) => void hoerer.get(t)?.delete(l),
+  };
+  const ende = () => [...(hoerer.get("animationend") ?? [])].forEach((l) => l());
+  const angemeldet = () => [...hoerer.values()].reduce((n, s) => n + s.size, 0);
+  return { el, klassen, ende, angemeldet };
+}
+
+describe("revealStarten (Backlog 212)", () => {
+  it("bei der Feier fällt is-animating erst nach beiden Animationen, bei reduzierter Bewegung nach einer", () => {
+    const a = karte();
+    revealStarten(a.el, true, false);
+    a.ende();
+    expect(a.klassen.has("is-animating")).toBe(true);
+    a.ende();
+    expect(a.klassen.has("is-animating")).toBe(false);
+    expect(a.angemeldet()).toBe(0);
+    const b = karte();
+    revealStarten(b.el, true, true);
+    b.ende();
+    expect(b.klassen.has("is-animating")).toBe(false);
+  });
+  it("das Aufräumen nimmt Attribut, Klasse und Hörer zurück; ein zweiter Start sieht aus wie der erste", () => {
+    const a = karte();
+    const weg = revealStarten(a.el, true, false);
+    weg();
+    expect(a.el.dataset.celebrate).toBeUndefined();
+    expect(a.klassen.size).toBe(0);
+    expect(a.angemeldet()).toBe(0);
+    revealStarten(a.el, true, false);
+    expect(a.el.dataset.celebrate).toBe("true");
+    expect(a.angemeldet()).toBe(2);
+  });
+});
+
+describe("Merker bei reduzierter Bewegung (Backlog 212)", () => {
+  it("die Entscheidung kennt reduzierte Bewegung nicht: die Stufe gilt auch dann als gezeigt (einmalig je neuem Höchststand)", () => {
+    const werte = new Map<string, string>();
+    const st: TierStorage = { getItem: (k) => werte.get(k) ?? null, setItem: (k, v) => void werte.set(k, v) };
+    const { celebrate } = decideMotion(st, "rasen", "up");
+    revealStarten(karte().el, celebrate, true);
+    expect(werte.get(REVEAL_STORAGE_KEY)).toBe("rasen");
+    expect(decideMotion(st, "rasen", "up")).toEqual({ celebrate: false });
   });
 });

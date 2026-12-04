@@ -7,6 +7,7 @@ import { listPlayers } from "@/server/profiles";
 import { getViewerSicht } from "@/server/viewer-sicht";
 import { lookAn } from "@/server/look-schalter";
 import { ListenKopf, ListenZeile } from "@/components/look/ListenLook";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 export const metadata: Metadata = { title: "Spieler" };
 
@@ -45,7 +46,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
                 <span>
                   <span className="font-semibold" data-testid="person-name">{person.label}</span>
                   {p.isVerifiedPro && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs text-accent-fg">Profi</span>}
-                  <span className="block text-sm text-muted">{[p.city, member ? p.position : null].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
+                  <span className="block text-sm text-muted">{[p.city, member ? positionAnzeige(p.position) : null].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
                 </span>
                 <span className="text-right text-sm text-muted">
                   {p.matches ?? 0} Spiele · {p.goals ?? 0} Tore
