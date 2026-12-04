@@ -42,7 +42,7 @@ test("Team gründen, Link erzeugen, zweiter Spieler tritt bei", async ({ browser
   await expect(b).toHaveURL(/\/teams\/fc-test-[a-z0-9-]*\?beigetreten=1/, { timeout: 60_000 });
   await expect(b.getByTestId("team-beigetreten")).toContainText("Du bist jetzt im Team");
   await expect(b.getByText("Spieler Ben")).toBeVisible();
-  await expect(b.getByText("Kader (2)")).toBeVisible();
+  await expect(b.getByText("Spieler (2)")).toBeVisible();
 
   // Nicht-Admin sieht keinen Einladungsbereich
   await expect(b.getByRole("button", { name: "Einladungslink erstellen" })).toHaveCount(0);

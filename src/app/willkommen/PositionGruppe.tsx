@@ -3,17 +3,18 @@
 // Position im Willkommen (Look): fünf Knöpfe statt Auswahlfeld, nichts vorausgewählt, ein Klick, Pflichtfeld (Nutzerentscheid 302). Technisch eine Gruppe echter Radio-Eingaben (Pfeiltasten, Screenreader:
 // „Position, Gruppe, Tor, 1 von 5“). Gespeichert werden die vorhandenen Werte (POSITIONS in src/lib/validation.ts); „Tor“ und „Sturm“ sind nur die Beschriftung von Torwart und Angriff.
 import type { SchrittProps } from "@/components/ui/Assistent";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 const OPTIONEN = [
-  ["Torwart", "Tor"],
-  ["Abwehr", "Abwehr"],
-  ["Mittelfeld", "Mittelfeld"],
-  ["Angriff", "Sturm"],
-  ["Flexibel", "Flexibel"],
+  ["Torwart", positionAnzeige("Torwart")],
+  ["Abwehr", positionAnzeige("Abwehr")],
+  ["Mittelfeld", positionAnzeige("Mittelfeld")],
+  ["Angriff", positionAnzeige("Angriff")],
+  ["Flexibel", positionAnzeige("Flexibel")],
 ] as const;
 
 /** Anzeigebeschriftung zum gespeicherten Wert (nur Anzeige: gespeichert wird weiter Torwart/Angriff). */
-export const positionBeschriftung = (wert: string): string => OPTIONEN.find(([w]) => w === wert)?.[1] ?? wert;
+export const positionBeschriftung = (wert: string): string => positionAnzeige(wert);
 
 export function PositionGruppe({ p }: { p: SchrittProps }) {
   const gewaehlt = p.werte.position ?? "";

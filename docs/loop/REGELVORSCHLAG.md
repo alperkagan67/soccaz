@@ -388,6 +388,96 @@ Vorschlag: (a) Doku-Änderungen gehören in den Code-PR, zu dem sie gehören (Au
 Wer ändert: `AGENTS-SETUP.md` (Rolle Doku-Worker, Abschnitt 3a/3b) und `CLAUDE.md` (Merge-Regel, ein Halbsatz „Doku gebündelt“); Regel-PR (Nutzer mergt). `docs/loop/HERZSCHLAG.md` ist bereits ergänzt (Sammel-PR vom 2026-12-03).
 
 **Status:** offen (Entwurf, noch kein Regel-PR; kein Beschluss).
+## 33. Texte von Sicherheits-PRs vor dem Push auf Zustandsbeschreibungen prüfen
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 4); das Repo ist öffentlich.
+
+Vorschlag: Bei PRs mit Sicherheitsbezug prüft der Task Manager vor dem Push den PR-Text: „## Anlass“ bleibt neutral (Härtung mit Backlog-Nummer), „## Änderung“ beschreibt nur den Fix, so weit ihn der öffentliche Diff zeigt; keine Sätze dazu, was vorher möglich war. Dasselbe gilt für Titel und Commit-Texte.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Rolle Writer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 34. Angaben zu offenen Sicherheitsfunden nie in Commits, die gepusht werden können
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 5). Ein späteres Herausnehmen genügt nicht, weil der Verlauf des Branches mit veröffentlicht würde.
+
+Vorschlag: Bis ein Fix gemergt ist, stehen Einzelheiten und Fundstellen nur außerhalb des Repos; im Repo steht höchstens eine neutrale Zeile mit Nummer. Ist doch etwas committet, wird der Branch nie gepusht, sondern die öffentliche Fassung auf einem neuen Branch von `origin/main` aufgebaut.
+
+Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 35. Löschlisten für Branches immer unmittelbar vor dem Löschen berechnen
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 3).
+
+Vorschlag: Gelöscht wird nur nach einer frisch erzeugten Liste; ein Branch kommt nur hinein, wenn sein Inhalt in `origin/main` steht, er in keinem Worktree ausgecheckt ist und sein Spitzen-Commit nicht von heute ist.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Aufräumen); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss). Zu den übrigen Lehren des Tages ist kein neuer Kandidat nötig: Warten im Vordergrund (Hook, #653) und Ende-Beleg (Browser-Regel in `CLAUDE.md`) sind schon geregelt.
+
+## 36. Typecheck in Prüfberichten nur mit Exit-Code und Ausgabe
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 1).
+
+Vorschlag: Ein Prüfauftrag verlangt für `npm run typecheck` den Befehl, den Exit-Code und die wörtliche Ausgabe (bei Erfolg die letzten Zeilen). Ein Bericht ohne diese Angaben gilt als nicht geprüft.
+
+Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 6); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 37. Gleichzeitige Testläufe nie in derselben Datenbank
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 2).
+
+Vorschlag: Läufe mit Aufräumen (Integration, Browser-Tests, Erstnutzer-Test) teilen sich nie gleichzeitig eine Datenbank; der Task Manager nennt die Datenbank im Auftrag oder legt die Läufe nacheinander.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 38. Port vor dem Serverstart prüfen
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 3).
+
+Vorschlag: Vor jedem Serverstart wird der zugeteilte Port mit `netstat -ano` geprüft (Zustand „LISTENING“ oder „ABHÖREN“); danach zählt nur die Bereit-Zeile aus dem eigenen Serverlog. Bei `EADDRINUSE` wird abgebrochen und gemeldet, nie gegen den fremden Server getestet.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 39. Browser-Sperre gilt für die ganze Worker-Datenbank
+
+Anlass: 2026-12-04, ein Integrationslauf in einem zweiten Worktree desselben Workers löschte die Testnutzer eines laufenden Erstnutzer-Tests.
+
+Vorschlag: Eine Erstnutzer- oder Browser-Sperre gilt für die ganze Worker-Datenbank, also für alle Worktrees dieses Workers; bis zum „frei“ laufen in keinem davon Datenbank-Tests. Die Sperrmeldung des Task Managers nennt die Datenbank, nicht den Worktree.
+
+Wer ändert: `AGENTS-SETUP.md` (Rollen Task Manager und Writer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden, für den nächsten gesammelten Regel-PR).
+
+## 40. Nach einem abgebrochenen Integrationslauf die Schalter prüfen
+
+Anlass: 2026-12-04, ein abgebrochener Lauf ließ Zahlungen AN; der folgende Erstnutzer-Test sah „Karte hinterlegen“.
+
+Vorschlag: Nach dem Abbruch eines Integrationslaufs prüft der Worker die Schalter seiner Worker-Datenbank (Zahlungen, Karte und weitere) und setzt sie auf den Ausgangsstand zurück, bevor ein Erstnutzer- oder Browserlauf darauf startet.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden).
+
+## 41. Port-Prüfung nicht über das Zustandswort filtern
+
+Anlass: 2026-12-04, eine Messung lief auf einem belegten Port; der Filter auf „LISTENING“ trifft auf deutschem Windows nie („ABHÖREN“), frühere „frei“-Belege waren damit wertlos.
+
+Vorschlag: Der Port wird nie über das Zustandswort „LISTENING“ geprüft, sondern über die leere Gegenstelle, für IPv4 UND IPv6: `netstat -ano | grep -E ':<port> .*(0\.0\.0\.0:0|\[::\]:0)'` (keine Ausgabe = frei). Nur IPv4 zu prüfen reicht nicht, ein Server kann allein auf `[::]` lauschen. Ergänzt Kandidat 38.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.

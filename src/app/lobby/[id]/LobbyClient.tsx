@@ -191,7 +191,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
       )}
       {mode === "substitute" && (
         <>
-          <p className="text-sm text-muted">Dir fehlt ein Team? Spring ein: Du wirst Mitglied des Teams, das noch Platz hat (der Captain kann dich wieder entfernen). Geht das gerade nicht, wartest du, bis ein Captain dich zuweist.</p>
+          <p className="text-sm text-muted">Dir fehlt ein Team? Spring ein: Du wirst Spieler des Teams, das noch Platz hat (der Captain kann dich wieder entfernen). Geht das gerade nicht, wartest du, bis ein Captain dich zuweist.</p>
           <button className={`btn ${main === "ersatz" ? "btn-primary" : "btn-ghost"} w-full ${busy}`} disabled={pending} onClick={() => run(() => joinAsSubstituteAction(matchId))}>
             Als Einspringer beitreten
           </button>

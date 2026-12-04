@@ -7,6 +7,7 @@ import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { EinladungslinkFeld } from "./EinladungslinkFeld";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 const STATUS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 const TON: Record<keyof typeof STATUS, LookStatusTon> = { registration: "info", payment: "info", running: "ok", finished: "neutral", cancelled: "neutral" };
@@ -27,7 +28,7 @@ export async function TurnierDashboardLook({ user }: { user: { id: string; name:
     <div className="space-y-6">
       <LookKopf
         titel={`Hey ${firstName}`}
-        meta={[user.position, user.city].filter(Boolean).join(" · ")}
+        meta={[positionAnzeige(user.position), user.city].filter(Boolean).join(" · ")}
         aktion={{ label: "Zu den Turnieren", href: "/turniere" }}
         stand={
           <p className="lk-stand-zeile" data-testid="turnier-stand">

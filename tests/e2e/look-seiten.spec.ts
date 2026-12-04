@@ -917,3 +917,157 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
     await setPlatformSetting("look_start_enabled", true);
   }
 });
+
+test("Hilfe im Look auf Englisch und Deutsch (Sprachumschalter, Fußzeile): Lesebreite, Kleintexte, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
+  for (const sprache of ["en", "de"] as const) {
+    for (const breite of [390, 1440]) {
+      const context = await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" });
+      await context.addCookies([{ name: "socaz_locale", value: sprache, url: base }]);
+      const page = await context.newPage();
+      const was = `Hilfe ${sprache} ${breite} px`;
+      await page.goto("/hilfe");
+      await expect(page.locator("[data-lesetext]")).toBeVisible({ timeout: 60_000 });
+      await expect(page.locator("html"), `${was}: Sprache gesetzt`).toHaveAttribute("lang", sprache);
+      expect(helligkeit(await hintergrund(page)), `${was}: dunkel`).toBeLessThan(DUNKEL);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${was}: kein seitliches Scrollen`).toBe(true);
+      expect(await page.locator("[data-lesetext]").first().evaluate((e) => e.getBoundingClientRect().width), `${was}: Lesebreite`).toBeLessThanOrEqual(760);
+      const klein = await page.locator("main").evaluate((m) => [...m.querySelectorAll("p, li, a, span, summary, dt, dd")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(klein, `${was}: Kleintexte >= 14 px`).toEqual([]);
+      const fuss = await page.locator("footer").first().evaluate((f) => ({ ragtRaus: f.scrollWidth > f.clientWidth + 1 }));
+      expect(fuss.ragtRaus, `${was}: Fußzeile ragt nicht heraus`).toBe(false);
+      const gefuellt = await gefuellteFlaechen(page);
+      expect(gefuellt, `${was}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+      await axeMelden(page, test.info(), `look-seiten-hilfe-${sprache}-${breite}`);
+      await kontrastMessen(page, `hilfe-${sprache}`, breite, gemessen);
+      await bild(page, `hilfe-${sprache}`, breite);
+      await context.close();
+    }
+  }
+  kontrastAuswerten(gemessen, "Hilfe de/en");
+});
+
+test("Sonderseiten im Look (klein): /kontakt und /unter-16 dunkel, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast; /offline bleibt hell", async ({ browser }) => {
+  const gemessen: Evaluated[] = [];
+  for (const breite of [390, 1440]) {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+    for (const [pfad, name] of [["/kontakt", "kontakt"], ["/unter-16", "unter-16"]] as const) {
+      await page.goto(pfad);
+      await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      expect(helligkeit(await hintergrund(page)), `${name}: dunkel`).toBeLessThan(DUNKEL);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: kein seitliches Scrollen`).toBe(true);
+      const klein = await page.locator("main").evaluate((m) => [...m.querySelectorAll("p, li, a, span, h2")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+      expect(klein, `${name}: Kleintexte >= 14 px`).toEqual([]);
+      await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+      await kontrastMessen(page, name, breite, gemessen);
+      await bild(page, `sonder-${name}`, breite);
+    }
+    await page.goto("/offline");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
+    await expect(page.locator("html"), "Look-Hinweis aus der Vorseite nach der Gnadenfrist abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 }); // vorher steht der dunkle Hinweis noch (Marker-Fix, bis 4 s)
+    expect(helligkeit(await hintergrund(page)), "offline: bleibt hell").toBeGreaterThan(DUNKEL);
+  }
+  kontrastAuswerten(gemessen, "Sonderseiten");
+});
+
+test("Hallen im Look: /hallen und /hallen/[id] dunkel, höchstens eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
+  const [halle] = await query<{ id: string }>("insert into venues (name, city, source, verified, active, approval_status, is_partner) values ($1, 'Essen', 'manual', true, true, 'approved', true) returning id", [`Look-Halle ${run}`]);
+  const gemessen: Evaluated[] = [];
+  try {
+    for (const breite of [390, 1440]) {
+      const page = await (await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" })).newPage();
+      for (const [pfad, name] of [["/hallen", "hallen"], [`/hallen/${halle.id}`, "hallen-detail"]] as const) {
+        await page.goto(pfad);
+        await expect(page.locator("[data-liste]")).toBeVisible({ timeout: 60_000 });
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        // Die Worker-DB hält die OSM-Hallenliste (weit über tausend Zeilen): Messung (axe, Kontrast) auf die ersten 15 Zeilen begrenzen, sonst läuft der Messprozess in den Speicher.
+        await page.addStyleTag({ content: "[data-liste] ul > li:nth-child(n+16){display:none!important}" }); // ausblenden statt entfernen: die Hydration setzt entfernte Knoten sonst zurück
+        expect(helligkeit(await hintergrund(page)), `${name}: dunkel`).toBeLessThan(DUNKEL);
+        const klein = await page.locator("[data-liste]").evaluate((m) => [...m.querySelectorAll("p, li, a, span, label, dt, dd")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+        expect(klein, `${name}: Kleintexte >= 14 px`).toEqual([]);
+        const niedrig = await page.locator("[data-liste]").evaluate((m) => [...m.querySelectorAll("button, a.btn, a.lk-karte, select")].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`));
+        expect(niedrig, `${name}: Tippflächen >= 44 px`).toEqual([]);
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `${name} ${breite}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${name}: kein seitliches Scrollen`).toBe(true);
+        await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
+        await kontrastMessen(page, name, breite, gemessen);
+        await bild(page, `hallen-${name}`, breite);
+      }
+    }
+    kontrastAuswerten(gemessen, "Hallen");
+  } finally {
+    await query("delete from venues where id = $1", [halle.id]);
+  }
+});
+
+test("Einladung zum Privatspiel (/spiel/[token]) im Look: Gast (neues Spiel, Altspiel) und angemeldet ohne Team; dunkel, höchstens eine gefüllte Fläche, Kleintexte, Tippflächen, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
+  const orgId = await seedUser("lkeinl", "Veranstalter lkeinl");
+  const teams: string[] = [];
+  const spiele: string[] = [];
+  const tokens: string[] = [];
+  const neuesTeam = async (name: string, kind: "team" | "private") => {
+    const [t] = await query<{ id: string }>("insert into teams (name, slug, city, created_by, kind) values ($1, $2, 'Essen', $3, $4) returning id", [name, `lkeinl-${run}-${teams.length}`.toLowerCase(), orgId, kind]);
+    teams.push(t.id);
+    return t.id;
+  };
+  const einladung = async (heimKind: "team" | "private", schluessel: string) => {
+    const heim = await neuesTeam(`Einladung ${schluessel} ${run}`, heimKind);
+    const gast = await neuesTeam(`Gegner ${schluessel}`, "private"); // Platzhalter-Gegner: der Link geht an den Captain des Gegners (art gegnerOffen), bei heimKind private ist es ein Altspiel (art alt)
+    const [spiel] = await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status, kind, visibility) values ($1, $2, now() + interval '3 days', 60, 'lobby', 'private', 'private') returning id", [heim, gast]);
+    spiele.push(spiel.id);
+    const token = `lkeinl-${schluessel}-${run}`;
+    tokens.push(token);
+    await query("insert into game_invites (token, match_id, created_by, expires_at) values ($1, $2, $3, now() + interval '7 days')", [token, spiel.id, orgId]);
+    return token;
+  };
+  const gemessen: Evaluated[] = [];
+  try {
+    const neu = await einladung("team", "neu");
+    const alt = await einladung("private", "alt");
+    for (const breite of [390, 1440]) {
+      const hoehe = breite === 390 ? 844 : 900;
+      const gastPage = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+      const userPage = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+      await newUserLook(userPage, `lkeinlu${breite}`); // angemeldet, ohne Team
+      for (const [page, token, name, zustand] of [[gastPage, neu, "neu-gast", null], [gastPage, alt, "alt-gast", null], [userPage, neu, "neu-ohne-team", "gegner-kein-team"]] as const) {
+        const was = `${name} ${breite}`;
+        await page.goto(`/spiel/${token}`);
+        await expect(page.locator("[data-einladungsseite]"), was).toBeVisible({ timeout: 60_000 });
+        if (zustand) await expect(page.getByTestId(zustand), `${was}: Zustand angemeldet ohne Team`).toBeVisible();
+        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        expect(helligkeit(await hintergrund(page)), `${was}: dunkel`).toBeLessThan(DUNKEL);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), `${was}: kein seitliches Scrollen`).toBe(true);
+        const klein = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("p, li, a, span, label")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
+        expect(klein, `${was}: Kleintexte >= 14 px`).toEqual([]);
+        const niedrig = await page.locator("[data-einladungsseite]").evaluate((m) => [...m.querySelectorAll("button, a.btn, select, input")].filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height < 43.5).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`));
+        expect(niedrig, `${was}: Tippflächen >= 44 px`).toEqual([]);
+        const gefuellt = await gefuellteFlaechen(page);
+        expect(gefuellt, `${was}: höchstens eine gefüllte Fläche: ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
+        expect(await page.locator("[data-einladungsseite]").evaluate((e) => Object.values(e.dataset).join("|")), `${was}: der Token steht in keinem data-Attribut`).not.toContain(token);
+        await axeMelden(page, test.info(), `look-seiten-einladung-${name}-${breite}`);
+        await kontrastMessen(page, `einladung-${name}`, breite, gemessen);
+        await bild(page, `einladung-${name}`, breite);
+      }
+      // Zweitweg im Zustand „ohne Team“: „Link prüfen“ ist ein Umriss, nur „Eigenes Team gründen“ ist gefüllt
+      const zweit = await userPage.getByRole("button", { name: "Link prüfen" }).evaluate((e) => getComputedStyle(e).backgroundColor);
+      const akzent = await userPage.evaluate(() => {
+        const probe = document.createElement("div");
+        probe.style.background = "var(--accent)"; // aufgelöste Akzentfarbe als rgb(...), vergleichbar mit getComputedStyle
+        document.body.appendChild(probe);
+        const farbe = getComputedStyle(probe).backgroundColor;
+        probe.remove();
+        return farbe;
+      });
+      expect(akzent, `${breite}: Akzentfarbe aufgelöst`).toMatch(/^rgb/);
+      expect(zweit, `Link prüfen ${breite}: nicht gefüllt (Umriss)`).not.toBe(akzent);
+    }
+    kontrastAuswerten(gemessen, "Einladung zum Privatspiel");
+  } finally {
+    for (const t of tokens) await query("delete from game_invites where token = $1", [t]);
+    for (const m of spiele) await query("delete from matches where id = $1", [m]);
+    for (const t of teams) await query("delete from teams where id = $1", [t]);
+  }
+});

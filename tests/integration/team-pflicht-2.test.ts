@@ -361,7 +361,7 @@ describe("Mitteilung 'Dein Team ist vollständig' (genau beim Erreichen der 4)",
     expect(await mitteilungen(m.adminA.id, "team.complete")).toBe(1);
     const [n] = await db.select().from(notifications).where(and(eq(notifications.userId, m.adminA.id), eq(notifications.type, "team.complete")));
     expect(n.title).toBe("Dein Team ist vollständig");
-    expect(n.body).toContain("4 Mitglieder");
+    expect(n.body).toContain("4 Spieler");
     expect(n.url).toMatch(/^\/teams\//);
     // weitere Beitritte lösen keine zweite Mitteilung aus
     const s4 = await makeUser("t2m5");

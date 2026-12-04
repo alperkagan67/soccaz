@@ -37,7 +37,7 @@ export default async function EvidencePage() {
         </p>
         <p className="text-sm text-muted" data-testid="evidence-checked-at">Prüfstand vom {formatDateTime(report.checkedAt)} (wird höchstens einmal pro Minute neu berechnet; der Tagesjob rechnet immer frisch).</p>
         <p className="text-sm text-muted">Maßgeblich ist die extern abgelegte Kopie des Kopf-Hashs (täglicher Job, Benachrichtigung); die Datenbank allein ist kein Beweis gegen eine Änderung durch Administratoren.</p>
-        <a className="btn btn-ghost !min-h-9 !px-3 text-sm" href={EXPORT_URL} download>Gesamtketten-Export (NDJSON)</a>
+        <a className="btn btn-ghost !px-3 text-sm" href={EXPORT_URL} download>Gesamtketten-Export (NDJSON)</a>
       </div>
 
       <div className="card space-y-3" data-testid="evidence-switch">
@@ -75,7 +75,7 @@ export default async function EvidencePage() {
                 <span className="font-semibold">Spiel {r.number ?? "ohne Nummer"}</span> · {r.entries} Einträge
                 <span className="block text-sm text-muted">zuletzt {formatDateTime(r.lastAt)}</span>
               </span>
-              <a className="btn btn-ghost !min-h-9 !px-3 text-sm" href={`/api/beweis/${r.matchId}`}>PDF</a>
+              <a className="btn btn-ghost !px-3 text-sm" href={`/api/beweis/${r.matchId}`}>PDF</a>
             </li>
           ))}
         </ul>

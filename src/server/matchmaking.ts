@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, inArray, lt, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
@@ -15,6 +15,7 @@ import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { insertOptions } from "./scheduling";
 import { DomainError } from "./teams";
+import { kennung } from "@/lib/kennung";
 import type { Tx } from "./tx";
 
 const DAY = 86_400_000;
@@ -181,7 +182,8 @@ export async function queueOverview(userId: string | null) {
   const waiting = await db
     .select({ city: matchmakingQueue.city, n: count() })
     .from(matchmakingQueue)
-    .where(and(eq(matchmakingQueue.status, "waiting"), sql`${matchmakingQueue.expiresAt} >= now()`))
+    .innerJoin(teams, eq(teams.id, matchmakingQueue.teamId))
+    .where(and(eq(matchmakingQueue.status, "waiting"), isNull(teams.archivedAt), sql`${matchmakingQueue.expiresAt} >= now()`))
     .groupBy(matchmakingQueue.city)
     .orderBy(asc(matchmakingQueue.city));
   const mine = userId
@@ -245,7 +247,7 @@ export async function listOpenSearches(filter: { city?: string; durationMin?: nu
     .from(matchmakingQueue)
     .innerJoin(teams, eq(teams.id, matchmakingQueue.teamId))
     .leftJoin(teamStats, eq(teamStats.teamId, teams.id))
-    .where(and(eq(matchmakingQueue.status, "waiting"), sql`${matchmakingQueue.expiresAt} >= now()`, filter.city ? eq(matchmakingQueue.city, filter.city) : undefined, filter.durationMin ? eq(matchmakingQueue.durationMin, filter.durationMin) : undefined))
+    .where(and(eq(matchmakingQueue.status, "waiting"), isNull(teams.archivedAt), sql`${matchmakingQueue.expiresAt} >= now()`, filter.city ? eq(matchmakingQueue.city, filter.city) : undefined, filter.durationMin ? eq(matchmakingQueue.durationMin, filter.durationMin) : undefined))
     .orderBy(asc(matchmakingQueue.createdAt))
     .limit(100);
   return rows.map((r) => ({ ...r, elo: r.elo ?? initialTeamElo(r.strength), playedMatches: r.playedMatches ?? 0 }));
@@ -255,12 +257,16 @@ export async function listOpenSearches(filter: { city?: string; durationMin?: nu
  * Ein Team nimmt eine offene Suche direkt an (ohne auf die automatische Paarung zu warten). Es verpflichtet sich auf die Zeitfenster der Suche.
  * Der Wunsch zur Spielstärke gilt auch hier. Eine eigene Suche des annehmenden Teams endet damit.
  */
-export async function acceptSearch(userId: string, entryId: string, teamId: string) {
+export async function acceptSearch(userId: string, entryId: string, eingabeTeamId: string) {
+  const teamId = kennung(eingabeTeamId); // Vergleich mit entry.teamId nur in der Schreibweise der Datenbank
+  if (!teamId || !kennung(entryId)) throw new DomainError("Diese Suche ist nicht mehr offen. Jemand war schneller.");
   const now = new Date();
   return db.transaction(async (tx) => {
     const [entry] = await tx.select().from(matchmakingQueue).where(eq(matchmakingQueue.id, entryId)).for("update");
     if (!entry || entry.status !== "waiting" || entry.expiresAt < now) throw new DomainError("Diese Suche ist nicht mehr offen. Jemand war schneller.");
     if (entry.teamId === teamId) throw new DomainError("Du kannst deine eigene Suche nicht annehmen.");
+    const [gegner] = await tx.select({ archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, entry.teamId));
+    if (!gegner || gegner.archivedAt) throw new DomainError("Diese Suche ist nicht mehr offen.");
     const [m] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
     if (m?.role !== "admin") throw new DomainError("Nur Captains können Suchen annehmen.");
     const [mine] = await tx.select({ strength: teams.strength, archivedAt: teams.archivedAt }).from(teams).where(eq(teams.id, teamId));
@@ -343,7 +349,7 @@ export async function setOpenLobbyJoined(userId: string, entryId: string, join: 
   const [e] = await db.select().from(matchmakingQueue).where(eq(matchmakingQueue.id, entryId));
   if (!e || e.status !== "waiting") throw new DomainError("Diese Lobby ist nicht mehr offen.");
   const [m] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, e.teamId), eq(teamMembers.userId, userId)));
-  if (!m) throw new DomainError("Nur Mitglieder des Teams können der Lobby beitreten.");
+  if (!m) throw new DomainError("Nur Spieler des Teams können der Lobby beitreten.");
   if (!join) {
     await db.delete(queueParticipants).where(and(eq(queueParticipants.queueId, entryId), eq(queueParticipants.userId, userId)));
     return;

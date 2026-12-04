@@ -81,7 +81,7 @@ export default async function LeaguePage({ params }: PageProps<"/ligen/[id]">) {
           {joinable.map((t) => (
             <div key={t.id} className="flex items-center justify-between gap-2 text-sm">
               <span>{t.name}</span>
-              <ActionButton action={joinLeagueAction.bind(null, league.id, t.id)} label="Anmelden" className="btn btn-primary !min-h-9 !px-3 text-xs" />
+              <ActionButton action={joinLeagueAction.bind(null, league.id, t.id)} label="Anmelden" className="btn btn-primary !px-3 text-xs" />
             </div>
           ))}
           {leavable.map((t) => (
