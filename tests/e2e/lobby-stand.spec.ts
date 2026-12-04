@@ -55,6 +55,14 @@ test("Hallenbetreiber sieht die Teilnehmer namenfrei, Mitspieler sehen Namen", a
   await expect(boss.locator("main")).not.toContainText("Spieler lsb");
 });
 
+/** Die Frist ist handlungsrelevant: ihr Zeitpunkt steht ohne Scrollen auf dem ersten Bildschirm (357). */
+async function fristSichtbar(page: import("@playwright/test").Page) {
+  const box = await page.getByTestId("lobby-frist-kurz").boundingBox();
+  expect(box, "Kurzzeile der Frist ist da").not.toBeNull();
+  expect(box!.y + box!.height, "Frist liegt in der ersten Ansicht (390x844)").toBeLessThanOrEqual(844);
+  await expect(page.getByTestId("lobby-frist-kurz")).toContainText("Frist: Bis ");
+}
+
 // Impeccable Lauf 2 (P1-1, P1-2): Hauptaktion in der ersten Ansicht auf 390 px (im Fluss), keine Karte in der Karte, kein Überlauf, an LANGEN Namen gemessen (Seed-Namen, nicht nur Zahlen).
 async function ersteAnsicht(page: import("@playwright/test").Page) {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -76,6 +84,7 @@ test("Handy 390 mit langen Namen: Bereit machen und Letzte Bestätigung stehen i
   await a.goto(`/lobby/${matchId}`);
   await expect(a.getByTestId("lobby-stand")).toHaveAttribute("data-aktion", "bereit", { timeout: 60_000 });
   await ersteAnsicht(a);
+  await fristSichtbar(a);
 
   // beide Teams komplett bereit (je 4): der Captain bestätigt, die Hauptaktion ist die Letzte Bestätigung und steht ebenfalls oben
   for (const [team, tag] of [[teamA, "fa"], [teamB, "fb"]] as const) {
@@ -89,5 +98,6 @@ test("Handy 390 mit langen Namen: Bereit machen und Letzte Bestätigung stehen i
   await a.reload();
   await expect(a.getByTestId("lobby-stand")).toHaveAttribute("data-aktion", "final", { timeout: 60_000 });
   await ersteAnsicht(a);
+  await fristSichtbar(a);
   await expect(a.locator("main .btn-primary").first()).toContainText(/bestätigen|zusagen|Bestätigung/i);
 });
