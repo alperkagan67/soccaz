@@ -37,7 +37,7 @@ describe("Teamseite im Look (5b-1a)", () => {
     expect(seite).toContain('rolle === "captain"');
     expect(seite).toContain("einstieg.label"); // Hauptaktion des Captains aus dem Helfer (Schalter AUS: "Spiel anbieten", siehe suche-einstieg.test.ts)
     expect(seite).toContain("Nächstes Spiel ansehen");
-    expect(seite).toContain("Kader ansehen"); // Mitglied ohne Spiel: eine ruhige Aktion, kein leerer Bereich
+    expect(seite).toContain("Spieler ansehen"); // Spieler ohne Spiel (Wortlaut: begriffe.md, Kader nur im Turnier): eine ruhige Aktion, kein leerer Bereich
     expect(seite).toContain("Anmelden, um dieses Team herauszufordern");
   });
   it("die Teamfarbe ist nur ein Randakzent aus der geprüften Palette (colorByKey), nie ein roher Wert", () => {

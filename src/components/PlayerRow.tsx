@@ -2,11 +2,12 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { TierChip } from "@/components/TierChip";
 import { ratedCard, type PlayerCardData } from "@/lib/player-card";
+import { POSITION_KURZCODE, positionAnzeige } from "@/lib/position-anzeige";
 
 // Spielerzeile für Listen (Vertrag 013 v3, AC-30; DESIGN.md "Listen zeigen einfache Zeilen statt Vollkarten"): KEIN eigener Kartenrahmen (keine Karte in Karte), eine Zeile je Person mit Initialen,
 // Name, Position, Wertung als Zahl und genau einem Stufen-Chip. Wie PlayerCard bekommt sie NUR das schon gefilterte Objekt aus playerCardFor und entscheidet nichts nach Rolle;
 // alles ohne gültige Wertungs-Sicht (neutral, leer, kaputt) erscheint nur mit Initialen.
-const POSITION_SHORT: Record<string, string> = { Torwart: "TW", Abwehr: "AB", Mittelfeld: "MF", Angriff: "AN", Flexibel: "FX" };
+const POSITION_SHORT = POSITION_KURZCODE; // eine Quelle: src/lib/position-anzeige.ts (Sturm = ST)
 
 export function PlayerRow({ data, href, badges, trailing, className = "" }: { data: PlayerCardData; href?: string; badges?: ReactNode; trailing?: ReactNode; className?: string }) {
   const rated = ratedCard(data);
@@ -27,7 +28,7 @@ export function PlayerRow({ data, href, badges, trailing, className = "" }: { da
         </span>
         {rated ? (
           <span data-testid="player-row-position" className="block text-sm text-muted">
-            {rated.position ? `${POSITION_SHORT[rated.position] ? `${POSITION_SHORT[rated.position]} · ` : ""}${rated.position}` : "Position offen"}
+            {rated.position ? `${POSITION_SHORT[rated.position] ? `${POSITION_SHORT[rated.position]} · ` : ""}${positionAnzeige(rated.position)}` : "Position offen"}
           </span>
         ) : null}
       </span>

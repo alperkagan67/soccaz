@@ -51,7 +51,7 @@ export default async function InvitePage({ params }: PageProps<"/einladung/[toke
     <section className="mx-auto mt-8 max-w-sm space-y-4 text-center">
       <p className="text-sm text-muted">Du wurdest eingeladen zu</p>
       <h1 className="text-3xl font-bold">{team.teamName}</h1>
-      <p className="text-muted">{team.city} · {members} {members === 1 ? "Spieler" : "Spieler"} im Kader</p>
+      <p className="text-muted">{team.city} · {members} Spieler</p>
       {user ? (
         <JoinForm token={token} />
       ) : (

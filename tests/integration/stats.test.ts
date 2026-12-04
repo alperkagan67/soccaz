@@ -87,6 +87,9 @@ describe("Statistik nach dem Spiel", () => {
     // rival gehört zum Gast-Team, dessen Admin ist adminB
     await expect(markNoShow(m.adminA.id, m.match.id, m.rival.id, true)).rejects.toThrow(/Captains/);
     await expect(markNoShow(m.adminB.id, m.match.id, m.adminB.id, true)).rejects.toThrow(/selbst/);
+    // Review 447-450: groß geschriebene Kennungen umgehen den Selbstschutz nicht, ungültige Kennungen bekommen die neutrale Meldung (kein Datenbankfehler)
+    await expect(markNoShow(m.adminB.id, m.match.id.toUpperCase(), m.adminB.id.toUpperCase(), true)).rejects.toThrow(/selbst/);
+    await expect(markNoShow(m.adminB.id, m.match.id, "kein-uuid", true)).rejects.toThrow(/nicht auf der Liste/);
     await markNoShow(m.adminB.id, m.match.id, m.rival.id, true);
     expect(await reliabilityOf(m.rival.id)).toMatchObject({ attended: 0, noShows: 1 });
     expect((await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, m.match.id), eq(matchParticipants.userId, m.rival.id))))[0].noShow).toBe(true);

@@ -1,6 +1,7 @@
 import webpush from "web-push";
 import type { SendResult } from "./email";
 import { pushSchluessel } from "@/lib/push-eingerichtet";
+import { erlaubtePushAdresse } from "@/lib/push-adresse";
 
 let configured: boolean | undefined;
 
@@ -21,6 +22,8 @@ export async function sendPush(
   payload: { title: string; body: string; url?: string; tag?: string },
 ): Promise<SendResult & { gone?: boolean }> {
   if (!isPushConfigured()) return { status: "skipped", detail: "Web-Push nicht konfiguriert (VAPID-Schlüssel fehlen)." };
+  // Backlog 447, auch für den Altbestand: nie an fremde Hosts senden. Das Abo bleibt liegen (kein stilles Löschen); die Meldung nennt die Adresse nicht.
+  if (!erlaubtePushAdresse(target.endpoint)) return { status: "failed", detail: "Push-Adresse nicht erlaubt." };
   try {
     await webpush.sendNotification(
       { endpoint: target.endpoint, keys: { p256dh: target.p256dh, auth: target.auth } },

@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { matchResults, matches, teamMembers } from "@/db/schema";
+import { matchParticipants, matchResults, matches, teamMembers } from "@/db/schema";
+import { markNoShow } from "@/server/stats";
 import { tournamentMatches, tournamentPlayers, tournamentTeams, tournaments } from "@/db/schema-league";
 import { EIGENSPIEL_TEXT } from "@/lib/eigenspiel";
 import { confirmResult, decideResult, disputeResult, endMatch, getMatchPage, recordEvent, submitResult, submitScore, undoLastEvent } from "@/server/results";
@@ -166,5 +167,23 @@ describe("Eigenspiel-Sperre: außerhalb von Turnieren unverändert", () => {
     await db.insert(teamMembers).values({ teamId: match.homeTeamId, userId: admin.id, role: "player" });
     await decideResult(admin.id, match.id, 1, 0, "Test Entscheidung");
     expect((await db.select().from(matches).where(eq(matches.id, match.id)))[0].status).toBe("played");
+  });
+});
+
+describe("Eigenspiel-Sperre auch bei „nicht erschienen“ (Rechte-Inventur R5)", () => {
+  it("Plattform-Admin mit Bezug zu einem Team darf nicht markieren, ein Admin ohne Bezug darf", async () => {
+    const ctx = await turnier();
+    const [eigen] = await halbfinale(ctx.t.id);
+    await beteiligen(ctx.admin.id, ctx.t.id, eigen.teamA!, "mitglied");
+    const neutral = await makeUser("es-neutral", "admin");
+    await endMatch(neutral.id, eigen.matchId!);
+    await db.update(matches).set({ status: "played", startsAt: new Date(Date.now() - DAY) }).where(eq(matches.id, eigen.matchId!));
+    const [m] = await db.select({ away: matches.awayTeamId }).from(matches).where(eq(matches.id, eigen.matchId!));
+    const spieler = await makeUser("es-ns");
+    await db.insert(matchParticipants).values({ matchId: eigen.matchId!, userId: spieler.id, teamId: m.away });
+    await expect(markNoShow(ctx.admin.id, eigen.matchId!, spieler.id, true)).rejects.toThrow("Nur Captains können das markieren.");
+    await markNoShow(neutral.id, eigen.matchId!, spieler.id, true);
+    const [p] = await db.select({ noShow: matchParticipants.noShow }).from(matchParticipants).where(and(eq(matchParticipants.matchId, eigen.matchId!), eq(matchParticipants.userId, spieler.id)));
+    expect(p.noShow).toBe(true);
   });
 });

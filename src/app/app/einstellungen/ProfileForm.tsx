@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { positionAnzeige } from "@/lib/position-anzeige";
 import { FieldError, SubmitButton } from "@/components/FormBits";
 import { useFormAction } from "@/components/useFormAction";
 import { ACCENTS, FEET, type AccentKey } from "@/lib/profile-options";
@@ -35,7 +36,7 @@ export function ProfileForm({ name, city, position, profilePublic, gastSichtbar,
           <label className="label" htmlFor="position">Position</label>
           <select id="position" name="position" defaultValue={position ?? "Flexibel"} className="field">
             {POSITIONS.map((p) => (
-              <option key={p}>{p}</option>
+              <option key={p} value={p}>{positionAnzeige(p)}</option>
             ))}
           </select>
         </div>

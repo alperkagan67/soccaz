@@ -237,6 +237,13 @@ h1, h2, h3 {
 /* Orange als Schrift auf der Tönung --accent-soft (Plaketten, Zähler, Kopf der aktuellen Spiele): --accent-text, mindestens 4,5:1 (AC-27). Ohne TSX-Änderung für Element UND Nachfahren. */
 .bg-accent-soft.text-accent-fg, .bg-accent-soft .text-accent-fg { color: var(--accent-text); }
 .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Backlog 419: Datum und Uhrzeit (datetime-local) auf 390 px. Das native Feld hat eine eigene Mindestbreite und läuft in Flex-/Grid-Spalten über den Rand; dann wird die Uhrzeit abgeschnitten. Darum: schrumpfbar, nie breiter als der Container, Wert linksbündig und mit kleinerem Innenabstand, Teile (Tag, Monat, Jahr, Stunde, Minute) bleiben in einer Zeile. */
+input[type="datetime-local"].field { min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; padding-inline: 0.65rem; }
+input[type="datetime-local"].field::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+input[type="datetime-local"].field::-webkit-datetime-edit { padding: 0; white-space: nowrap; }
+input[type="datetime-local"].field::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+/* Ursache von Backlog 419 (Privatspiel anlegen, 390 px): das Feld stand in einem Zwei-Spalten-Raster und war nur ~156 px breit; die Uhrzeit passt dort nicht hinein. Ein Raster, das ein Datum-Uhrzeit-Feld enthält, ist auf schmalen Bildschirmen einspaltig (ohne Änderung der Formulare). */
+@media (max-width: 479px) { .grid:has(> [data-field] input[type="datetime-local"]) { grid-template-columns: minmax(0, 1fr); } }
 
 .label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
 /* Fehler: keine eigene Farbe, sondern kräftiger Strich und Gewicht in Tinte (Vertrag 007) */

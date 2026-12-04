@@ -108,4 +108,10 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 - **Sperre jetzt:** keine allgemeine.
 - **Geplante Sperre:** Regelvorschlag 31 (offen).
 
+### Pakete im Hauptrepo beschädigt durch Prüfer-Kopien (2026-12-03)
+- **Ereignis:** Im Hauptrepo war `node_modules` beschädigt (53 statt 403 Einträge, `react` und `next` fehlten), festgestellt gegen 23:41 Uhr Ortszeit. Der Dev-Server des Nutzers stand ohne Pakete da. Die laufenden Prüfer wurden gestoppt und alle alten Junctions in den Hilfsordnern nur als Verknüpfung entfernt. Reparatur (`npm ci` im Hauptrepo): **steht aus (Nutzer)**.
+- **Ursache:** Beobachtet: Kopien für Prüfer banden `node_modules` per Junction (Verzeichnisverknüpfung) an das Hauptrepo. In einer Kopie fehlte ein Paket; `npx next typegen` installierte daraufhin selbst per npm. Die Junction war danach entfernt, das Ziel der Verknüpfung unvollständig. Genauer Ablauf (wie das Ziel geleert wurde): **Fakten fehlen**.
+- **Sperre jetzt:** nur Regeltext in den Prüfaufträgen: keine Junction auf `node_modules`, eigenes `npm ci` in der Kopie, kein `npx` mit selbsttätiger Installation.
+- **Geplante Sperre:** keine festgelegt.
+
 Weitere Lehren ohne eigenen Eintrag stehen in `docs/retros/`.

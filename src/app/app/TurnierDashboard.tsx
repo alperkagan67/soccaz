@@ -7,6 +7,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 const STATUS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
 const TONE = { registration: "info", payment: "info", running: "ok", finished: "neutral", cancelled: "neutral" } as const;
@@ -24,7 +25,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
     <PageShell width="narrow">
       <PageHeader
         title={`Hey ${firstName}`}
-        meta={[user.position, user.city].filter(Boolean).join(" · ")}
+        meta={[positionAnzeige(user.position), user.city].filter(Boolean).join(" · ")}
         stand={
           <p className="font-semibold" data-testid="turnier-stand">
             {turniere.length === 0 ? "Du bist noch in keinem Turnier." : offen > 0 ? `Du bist in ${offen} laufenden oder kommenden Turnier${offen === 1 ? "" : "en"}.` : "Deine Turniere sind beendet."}

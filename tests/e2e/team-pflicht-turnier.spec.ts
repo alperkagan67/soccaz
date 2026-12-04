@@ -32,7 +32,7 @@ test("Captain mit zu kleinem Team: Meldung mit Ist/Soll und Einladungslink-Weg, 
   const karte = form.getByTestId("team-zu-klein");
   await expect(karte).toContainText("Dein Team hat erst 1 von 4 Spielern.", { timeout: 60_000 });
   await expect(karte.getByTestId("team-zu-klein-einladen")).toContainText("Einladungslink deines Teams teilen");
-  await expect(karte.getByTestId("team-zu-klein-mitspieler")).toHaveAttribute("href", "/mitspieler");
+  await expect(karte.getByTestId("team-zu-klein-mitspieler")).toHaveCount(0); // Entscheid Orchestrator (B7c): Captain bekommt "Spieler einladen", nicht "Mitspieler finden"
   await expect(anmelden).toHaveCount(0);
   await expect(page.getByTestId("tournament-team").filter({ hasText: team })).toHaveCount(0); // nicht angemeldet
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1), "kein seitliches Scrollen").toBe(true);

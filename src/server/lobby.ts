@@ -32,6 +32,7 @@ import { lobbyPhase, phaseAktiv } from "@/lib/lobby-phase";
 import { secureRandom, shuffle } from "@/lib/tournament";
 import { teamRoster, teamStrength, type RosterMember } from "./roster";
 import { walletBalance } from "./ledger";
+import { kennung } from "@/lib/kennung";
 
 type MatchRow = typeof matches.$inferSelect;
 
@@ -432,14 +433,14 @@ export function joinLobby(userId: string, matchId: string) {
       .select({ teamId: teamMembers.teamId })
       .from(teamMembers)
       .where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
-    if (mine.length === 0) throw new DomainError("Nur Mitglieder der beiden Teams können beitreten.");
+    if (mine.length === 0) throw new DomainError("Nur Spieler der beiden Teams können beitreten.");
     if (await findParticipant(tx, matchId, userId)) throw new DomainError("Du bist schon in der Lobby.");
     const teamId = mine.find((m) => m.teamId === match.homeTeamId)?.teamId ?? mine[0].teamId;
     // Mitgliedschaft unter der Teamsperre NEU lesen (Backlog 413): ohne Sperre konnte leaveTeam/removeMember gleichzeitig durchlaufen, und die Person stand ohne Mitgliedschaft in der Lobby.
     // FOR SHARE ohne Warten (Spiel ist schon gesperrt, mergeTeams sperrt Team -> Spiele); ein aufgelöstes Team liefert null und zählt wie keine Mitgliedschaft.
     const gesperrt = await teamZeileSperrenOhneWarten(tx, teamId, "werfen", "share");
     const [nochMitglied] = await tx.select({ teamId: teamMembers.teamId }).from(teamMembers).where(and(eq(teamMembers.userId, userId), eq(teamMembers.teamId, teamId)));
-    if (!gesperrt || !nochMitglied) throw new DomainError("Nur Mitglieder der beiden Teams können beitreten.");
+    if (!gesperrt || !nochMitglied) throw new DomainError("Nur Spieler der beiden Teams können beitreten.");
     if (!hasFreeSlot(await teamCount(tx, matchId, teamId), teamCapacity(match))) throw new DomainError("Dein Team ist voll.");
     await tx.insert(matchParticipants).values({ matchId, userId, teamId });
     await audit(userId, "lobby.join", "match", matchId, { after: { teamId } }, tx);
@@ -573,7 +574,10 @@ export function joinAsSubstitute(userId: string, matchId: string) {
   });
 }
 
-export function assignSubstitute(actorId: string, matchId: string, targetUserId: string, teamId: string) {
+export function assignSubstitute(actorId: string, matchId: string, eingabeTargetUserId: string, eingabeTeamId: string) {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId || !teamId) throw new DomainError("Ungültiges Team.");
   return mutateLobby(actorId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (await joinClosed(tx, match, now)) throw new DomainError("Die Teilnehmerliste ist gesperrt (ab 48 Stunden vor Anstoß oder nach der Buchung): Niemand kann mehr beitreten. Ersatz regelt ihr selbst."); // die Einteilung gehört zur Liste: nach der Frist gesperrt
@@ -636,7 +640,9 @@ export function randomSplit(actorId: string, matchId: string, reshuffle = false,
 }
 
 /** Privatspiel: Ein eingeteilter Spieler (noch nicht bereit, nicht bezahlt) geht zurück in den Pool der Nichteingeteilten. */
-export function unassignParticipant(actorId: string, matchId: string, targetUserId: string) {
+export function unassignParticipant(actorId: string, matchId: string, eingabeTargetUserId: string) {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId) throw new DomainError("Dieser Spieler ist keinem Team zugeteilt.");
   return mutateLobby(actorId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (await leaveClosed(tx, match, now)) throw new DomainError(LIST_LOCKED); // wie removeParticipant
@@ -652,7 +658,9 @@ export function unassignParticipant(actorId: string, matchId: string, targetUser
   });
 }
 
-export function removeParticipant(actorId: string, matchId: string, targetUserId: string) {
+export function removeParticipant(actorId: string, matchId: string, eingabeTargetUserId: string) {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId) throw new DomainError("Spieler nicht gefunden.");
   return mutateLobby(actorId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (actorId === targetUserId) throw new DomainError("Zum Verlassen nutze „Abmelden“.");
