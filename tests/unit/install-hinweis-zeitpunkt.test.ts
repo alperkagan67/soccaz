@@ -48,14 +48,13 @@ describe("imAblauf", () => {
 });
 
 describe("Verdrahtung und Platz", () => {
-  it("der Hinweis nutzt beide Regeln und liegt fest unten", () => {
+  it("der Hinweis nutzt beide Regeln und steht im Fluss nach dem Seiteninhalt, nie fest darüber", () => {
     const f = readFileSync("src/components/InstallHint.tsx", "utf8");
     expect(f).toContain("!imAblauf(pfad ?? \"\")");
     expect(f).toContain("darfZeigen(window.localStorage, window.sessionStorage)");
-    const css = readFileSync("src/app/globals.css", "utf8");
-    expect(css).toContain(".install-hinweis { position: fixed;");
-    expect(css.match(/html:has\(\[data-install-hinweis\]\) \{ scroll-padding-bottom:/g)).toHaveLength(2);
-    expect(css).toContain("body:has([data-install-hinweis]) footer { padding-bottom:");
-    expect(css).toContain("body:has([data-page-action]) .install-hinweis { bottom:");
+    expect(f).not.toMatch(/\bfixed\b|\bsticky\b|install-hinweis /);
+    const layout = readFileSync("src/app/layout.tsx", "utf8").replace(/\r\n/g, "\n");
+    expect(layout.indexOf("<InstallHintMitStand />"), "nach {children}").toBeGreaterThan(layout.indexOf("{children}\n"));
+    expect(readFileSync("src/app/globals.css", "utf8")).not.toMatch(/\.install-hinweis|data-install-hinweis/);
   });
 });

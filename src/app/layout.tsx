@@ -80,10 +80,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Suspense fallback={<p data-laedt className="mx-auto max-w-3xl p-6 text-muted">Lädt…</p>}>
           <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-6 pt-4 sm:px-6">
+            {children}
+            {/* nach dem Inhalt, im Fluss: der Hinweis verdeckt keine Hauptaktion und schiebt oben nichts weg (Backlog 378) */}
             <Suspense fallback={null}>
               <InstallHintMitStand />
             </Suspense>
-            {children}
           </main>
         </Suspense>
         <Suspense fallback={null}>

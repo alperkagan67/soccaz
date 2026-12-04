@@ -57,7 +57,7 @@ export function InstallHint({ push }: { push: boolean }) {
   };
 
   return (
-    <aside className="print-hide card install-hinweis flex items-start gap-3 border-accent" data-install-hinweis="" aria-label="App installieren">
+    <aside className="print-hide card flex items-start gap-3 border-accent" data-install-hinweis="" aria-label="App installieren">
       <div className="flex-1 space-y-1 text-sm">
         <p className="font-semibold">Socaz als App nutzen</p>
         {env === "ios" ? (
