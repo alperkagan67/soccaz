@@ -638,3 +638,4 @@ Status: offen / in Arbeit / fertig.
 | 633 | **Look: Bei einem Seitenwechsel direkt nach dem Laden war zweimal die neue Fußzeile versteckt und die alte sichtbar.** Ursache offen. Quelle: Look-Lauf von worker-3 (2026-12-04). Vergleiche 501. | offen, prüfen |
 | 634 | **Alter Look, Kommentare: Der Namenslink ist 18 px hoch, „Löschen“ 49 mal 16 px, das Datum 12 px.** Quelle: Erstnutzer-Test 619 (2026-12-04). | offen |
 | 635 | **Lobby: Während der Hallenwahl steht bei der Standardregel 0 Euro „kostenlos“,** obwohl die später gewählte Halle einen Preis haben kann („Bereit“ ist seit dem Fix zu 541 gesperrt: erst müssen Uhrzeit und Halle feststehen). Anzeige auf „Preis folgt nach Hallenwahl“ umstellen. Quelle: Review 541 (2026-12-04). | offen (niedrig) |
+| 636 | **Abgelaufene Sitzung auf `/willkommen` führt nach `/anmelden` ohne `next`,** das Ziel geht verloren (`src/server/session.ts`, Zeile 35). Quelle: Security-Review zu 625 (2026-12-04). | offen (niedrig) |
