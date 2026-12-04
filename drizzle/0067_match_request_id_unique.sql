@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "matches_request_id_unique" ON "matches" USING btree ("request_id");
