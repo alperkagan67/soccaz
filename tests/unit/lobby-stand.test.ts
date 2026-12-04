@@ -164,3 +164,12 @@ describe("lobbyStand: Halle fehlt UND Bezahlung pausiert oder Bereit gesperrt (M
     expect(mit({ ...ohne, darfOrtSetzen: true, pausiert: true }).aktion).toBe("spielort");
   });
 });
+
+describe("lobbyStand: schon bereit, wer bestätigt (Erstnutzer 361/363)", () => {
+  it("Captain: du bestätigst das Spiel", () => {
+    expect(mit({ ready: true, finalTeam: { confirmed: false, complete: false } }).zeile).toBe("Du bist bereit. Du bestätigst das Spiel, sobald dein Team komplett bereit ist (mindestens 4 Spieler).");
+  });
+  it("Spieler: dein Captain bestätigt das Spiel", () => {
+    expect(mit({ ready: true }).zeile).toBe("Du bist bereit. Dein Captain bestätigt das Spiel, sobald dein Team komplett bereit ist (mindestens 4 Spieler).");
+  });
+});

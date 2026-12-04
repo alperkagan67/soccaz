@@ -60,6 +60,8 @@ type MyActionsProps = {
   sperre?: string | null;
   /** Verlangt der Server vor „Bereit“ eine Karte? (bereitStand; bei Preis 0 nicht). */
   karteNoetig?: boolean;
+  /** Kartenzahlung pausiert (lobbyPause): Wer zurücknimmt, kann erst danach wieder bereit werden. */
+  pausiert?: boolean;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
@@ -72,14 +74,18 @@ type MyActionsProps = {
   card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; waitlist?: boolean; canLeave?: boolean; gedeckt?: boolean; freigabeNoetig?: boolean; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
 };
 
+// Gesperrt sieht gesperrt aus: ohne Füllung, gedämpfte Schrift, gestrichelter Rand (Schrift ≥ 4,5:1; reine Deckkraft reichte dafür nicht). Gleiche Klassen in CardForm.
+const GESPERRT = "disabled:!bg-transparent disabled:!text-muted disabled:!border-dashed disabled:!border-[var(--control-line)] disabled:!cursor-not-allowed disabled:!filter-none";
+
 /** ENTWURF, Rechtsprüfung (Anwalt): was beim Nachrücken passiert. Der Mandatstext selbst ist unverändert. */
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, sperre = null, karteNoetig = true }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, sperre = null, karteNoetig = true, pausiert = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
-  const grund = ready ? null : sperre; // Backlog 363: Knopf gesperrt, ruhig, mit genau einem Grund
+  // Backlog 363: Knopf gesperrt, ruhig, mit genau einem Grund (Serverregel; fehlt nur die Karte, der Verweis auf das Formular darüber)
+  const grund = ready ? null : (sperre ?? (karteNoetig && card && !card.ready ? "Erst Karte hinterlegen, siehe oben." : null));
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
   const payable = Boolean(card) && card?.priceCents != null && card.priceCents > 0; // Zahlungspflicht nur im Kartenmodell UND bei einem Preis > 0: kostenlos (0) und noch kein Preis (null) bekommen den schlichten Text, nie die Formel
 
@@ -147,14 +153,15 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
               {!card?.failure && (
                 <>
                 <button
-                  className={`btn w-full ${!ready && !grund && main === "bereit" ? "btn-primary" : "btn-ghost"} ${grund ? "disabled:opacity-60" : ""} ${busy}`}
-                  disabled={pending || Boolean(grund) || (!ready && karteNoetig && Boolean(card && !card.ready))}
-                  aria-describedby={grund ? "bereit-grund" : undefined}
+                  className={`btn w-full ${!ready && !grund && main === "bereit" ? "btn-primary" : "btn-ghost"} ${grund ? GESPERRT : ""} ${busy}`}
+                  disabled={pending || Boolean(grund)}
+                  aria-describedby={grund ? "bereit-grund" : ready && pausiert ? "ruecknahme-hinweis" : undefined}
                   onClick={() => run(() => setReadyAction(matchId, !ready))}
                 >
                   {ready ? ZP.gameNotReady : payable ? ZP.gameReady : ZP.gameReadyFree}
                 </button>
                 {grund && <p id="bereit-grund" className="text-sm text-muted" data-testid="bereit-grund">{grund}</p>}
+                {ready && pausiert && <p id="ruecknahme-hinweis" className="text-sm text-muted" data-testid="ruecknahme-hinweis">Wenn du zurücknimmst, kannst du erst wieder bereit werden, wenn die Bezahlung wieder läuft.</p>}
                 {!ready && payable && <p className="text-sm text-muted" data-testid="ready-amount">{betragszeile(card?.estimateCents != null ? formatEuro(card.estimateCents) : null, Boolean(card?.estimateFixed))}</p>}
                 </>
               )}
