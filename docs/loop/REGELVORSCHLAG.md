@@ -448,6 +448,36 @@ Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer merg
 
 **Status:** offen (Kandidat, kein Beschluss).
 
+## 39. Browser-Sperre gilt für die ganze Worker-Datenbank
+
+Anlass: 2026-12-04, ein Integrationslauf in einem zweiten Worktree desselben Workers löschte die Testnutzer eines laufenden Erstnutzer-Tests.
+
+Vorschlag: Eine Erstnutzer- oder Browser-Sperre gilt für die ganze Worker-Datenbank, also für alle Worktrees dieses Workers; bis zum „frei“ laufen in keinem davon Datenbank-Tests. Die Sperrmeldung des Task Managers nennt die Datenbank, nicht den Worktree.
+
+Wer ändert: `AGENTS-SETUP.md` (Rollen Task Manager und Writer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden, für den nächsten gesammelten Regel-PR).
+
+## 40. Nach einem abgebrochenen Integrationslauf die Schalter prüfen
+
+Anlass: 2026-12-04, ein abgebrochener Lauf ließ Zahlungen AN; der folgende Erstnutzer-Test sah „Karte hinterlegen“.
+
+Vorschlag: Nach dem Abbruch eines Integrationslaufs prüft der Worker die Schalter seiner Worker-Datenbank (Zahlungen, Karte und weitere) und setzt sie auf den Ausgangsstand zurück, bevor ein Erstnutzer- oder Browserlauf darauf startet.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden).
+
+## 41. Port-Prüfung nicht über das Zustandswort filtern
+
+Anlass: 2026-12-04, eine Messung lief auf einem belegten Port; der Filter auf „LISTENING“ trifft auf deutschem Windows nie („ABHÖREN“), frühere „frei“-Belege waren damit wertlos.
+
+Vorschlag: Der Port wird nie über das Zustandswort „LISTENING“ geprüft, sondern über die leere Gegenstelle, für IPv4 UND IPv6: `netstat -ano | grep -E ':<port> .*(0\.0\.0\.0:0|\[::\]:0)'` (keine Ausgabe = frei). Nur IPv4 zu prüfen reicht nicht, ein Server kann allein auf `[::]` lauschen. Ergänzt Kandidat 38.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
