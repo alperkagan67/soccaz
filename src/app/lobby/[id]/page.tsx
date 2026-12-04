@@ -408,6 +408,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
           sperre={bereitGrund}
+          pausiert={pausiert}
           karteNoetig={bereit ? bereit.karteFehlt : true}
           card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
@@ -542,7 +543,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </section>
       )}
 
-      {canSeeLights && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis} />)}
+      {canSeeLights && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis && participants.some((p) => p.paid)} />)}
       <div className="grid gap-3 sm:grid-cols-2">
         {teamsView.map((t) => (
           <section key={t.id} className="card space-y-2">
@@ -562,7 +563,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
                     {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
                   </span>
                   <span className="flex items-center gap-2">
-                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis} showLabel /> : null}
+                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis && p.paid} showLabel /> : null}
                     {cover.canCover.includes(p.userId) && <CoverButton matchId={match.id} targetUserId={p.userId} targetName={p.name} amounts={coverAmounts} mandateText={coverMandate} />}
                     {active && p.userId !== user?.id && canAdminTeam(t.id) && (
                       <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={[]} canUnassign={altPrivat && !p.ready && !p.paid} />

@@ -9,6 +9,9 @@ import { fakeCardReadyAction } from "@/server/payments/fake-card-actions";
 import { activateStoredCard } from "./stored-card";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 
+// Gesperrt (ohne Häkchen) sieht gesperrt aus; gleiche Klassen wie beim Bereit-Knopf (LobbyClient).
+const GESPERRT = "disabled:!bg-transparent disabled:!text-muted disabled:!border-dashed disabled:!border-[var(--control-line)] disabled:!cursor-not-allowed disabled:!filter-none";
+
 let stripePromise: Promise<Stripe | null> | null = null;
 /** Der öffentliche Schlüssel kommt nur aus NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (nie im Code). Ohne Schlüssel gibt es kein Formular. */
 function getStripe(): Promise<Stripe | null> | null {
@@ -160,7 +163,7 @@ export function CardForm({ matchId, mandateText, fake, stored, change = false, o
             <span data-testid="card-mandate">{mandateText}</span>
           </label>
           {showMinHint && <p className="text-sm text-muted" data-testid="card-min-hint">{ZP.cardMinHint}</p>}
-          <button className={`btn ${quiet ? "btn-ghost" : "btn-primary"} w-full`} disabled={busy || !accepted} onClick={start} data-testid={fake ? "card-fake" : "card-start"}>
+          <button className={`btn ${quiet ? "btn-ghost" : "btn-primary"} w-full ${accepted ? "" : GESPERRT}`} disabled={busy || !accepted} onClick={start} data-testid={fake ? "card-fake" : "card-start"}>
             {busy ? "Bitte warten…" : fake ? (change ? "Testkarte ändern" : "Testkarte hinterlegen") : change ? ZP.cardChange : ZP.cardSave}
           </button>
         </>

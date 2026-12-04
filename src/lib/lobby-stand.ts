@@ -105,8 +105,8 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
       : { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: bereit machen.", aktion: "bereit" };
   }
   if (s.finalTeam && !s.finalTeam.confirmed) {
-    return { zeile: `Du bist bereit. Die Letzte Bestätigung geht, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null };
+    return { zeile: `Du bist bereit. Du bestätigst das Spiel, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null }; // dieser Zweig sieht nur der Captain
   }
   if (s.finalTeam?.confirmed) return { zeile: "Deine Bestätigung liegt vor. Wir warten auf den Captain des anderen Teams.", aktion: null };
-  return { zeile: "Du bist bereit. Wir warten auf die anderen.", aktion: null };
+  return { zeile: `Du bist bereit. Dein Captain bestätigt das Spiel, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null };
 }
