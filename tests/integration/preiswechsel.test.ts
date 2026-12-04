@@ -6,7 +6,7 @@ import { bookingJobs, priceRules, venues } from "@/db/schema-finance";
 import { matchVetoHalls } from "@/db/schema-matchmaking";
 import { updateBookingJob } from "@/server/booking";
 import { finalConfirm } from "@/server/lobby";
-import { mitPreisPruefung } from "@/server/preiswechsel";
+import { mitPreisPruefung, PREIS_MITTEILUNG } from "@/server/preiswechsel";
 import { setSetting } from "@/server/settings";
 import { banHall } from "@/server/veto";
 import { ensurePrice } from "@/server/wallet";
@@ -59,7 +59,7 @@ async function spiel(opts: { price?: number | null } = {}) {
 async function stand(matchId: string) {
   const m = await reloadMatch(matchId);
   const bereit = await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), isNotNull(matchParticipants.readyAt)));
-  const meldungen = await db.select().from(notifications).where(and(eq(notifications.url, `/lobby/${matchId}`), eq(notifications.title, "Preis geändert")));
+  const meldungen = await db.select().from(notifications).where(and(eq(notifications.url, `/lobby/${matchId}`), eq(notifications.title, PREIS_MITTEILUNG.title)));
   return { bereit: bereit.length, heim: Boolean(m.homeFinalAt), status: m.status, meldungen: meldungen.length };
 }
 const UNVERAENDERT = { bereit: 12, heim: true, status: "confirmed", meldungen: 0 };
@@ -71,15 +71,15 @@ async function buche(matchId: string, venueId: string) {
 }
 
 describe("Hallenwechsel beim Buchen", () => {
-  it("Preis steigt: Bereit und Bestätigung zurückgesetzt, Mitteilung mit neuem Betrag an alle", async () => {
+  it("Preis steigt: Bereit und Bestätigung zurückgesetzt, Mitteilung ohne Betrag an alle", async () => {
     const m = await spiel();
     await buche(m.match.id, teuer);
     const s = await stand(m.match.id);
     expect(s).toMatchObject({ bereit: 0, heim: false, status: "lobby" });
     expect(s.meldungen).toBeGreaterThanOrEqual(12);
-    const [n] = await db.select().from(notifications).where(and(eq(notifications.url, `/lobby/${m.match.id}`), eq(notifications.title, "Preis geändert")));
-    expect(n.body).toContain("Der Preis hat sich geändert, bitte erneut bestätigen.");
-    expect(n.body).toContain("60,00");
+    const [n] = await db.select().from(notifications).where(and(eq(notifications.url, `/lobby/${m.match.id}`), eq(notifications.title, PREIS_MITTEILUNG.title)));
+    expect({ title: n.title, body: n.body }).toEqual(PREIS_MITTEILUNG);
+    expect(`${PREIS_MITTEILUNG.title} ${PREIS_MITTEILUNG.body}`).not.toMatch(/€|EUR|\d+,\d{2}/);
   });
 
   it("Preis gleich oder niedriger: unverändert", async () => {
@@ -97,10 +97,11 @@ describe("Hallenwechsel beim Buchen", () => {
     expect(await stand(m.match.id)).toMatchObject({ bereit: 0, heim: false });
   });
 
-  it("gespeicherter Preis, fixierter Anteil, Altgeld oder Abbuchungszeile: nichts zurückgesetzt, eine Logzeile ohne Personendaten", async () => {
+  it("gespeicherter Preis, abgerechnet, fixierter Anteil, Altgeld oder Abbuchungszeile: nichts zurückgesetzt, eine Logzeile ohne Personendaten", async () => {
     const log = vi.spyOn(console, "warn").mockImplementation(() => {});
     const faelle: Record<string, (m: Awaited<ReturnType<typeof spiel>>) => Promise<unknown>> = {
       gespeichert: (m) => db.update(matches).set({ priceCents: 2000, costCents: 2000 }).where(eq(matches.id, m.match.id)),
+      abgerechnet: (m) => db.update(matches).set({ settledAt: new Date() }).where(eq(matches.id, m.match.id)),
       fixiert: (m) => db.update(matches).set({ finalShareCents: 200 }).where(eq(matches.id, m.match.id)),
       altgeld: (m) => db.update(matchParticipants).set({ paidCents: 100 }).where(and(eq(matchParticipants.matchId, m.match.id), eq(matchParticipants.userId, m.adminA.id))),
       abbuchung: (m) => db.insert(paymentCharges).values({ matchId: m.match.id, userId: m.adminA.id, amountCents: 200, idempotencyKey: `pw:${m.match.id}` }),

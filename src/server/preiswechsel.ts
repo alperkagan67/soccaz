@@ -1,12 +1,17 @@
 import { and, eq, isNotNull } from "drizzle-orm";
 import { matches, matchParticipants } from "@/db/schema";
-import { formatEuro } from "@/lib/money";
 import { audit } from "./audit";
 import { geldGebunden } from "./geld-gebunden";
 import { matchAdminIds, matchParticipantIds, notifyUsers } from "./notifications";
 import type { Tx } from "./tx";
 import { paymentsEnabled } from "./settings";
 import { displayPriceCents, isDeadlineModel } from "./wallet";
+
+// Ohne Betrag und ohne Aufforderung (Regel 31): abgebucht wird hier nichts, und in der Kartenpause ist eine neue Bestätigung noch nicht möglich
+export const PREIS_MITTEILUNG = {
+  title: "Preis geändert",
+  body: "Der Preis für dieses Spiel hat sich geändert. „Bereit“ und die Bestätigungen gelten deshalb nicht mehr. Den neuen Preis und den nächsten Schritt siehst du in der Lobby.",
+};
 
 /**
  * Härtung Backlog 590: Ändert sich die Halle eines Spiels ohne gespeicherten Preis, kann der angezeigte Preis steigen.
@@ -39,7 +44,7 @@ export async function mitPreisPruefung(tx: Tx, matchId: string, actorId: string 
   // ENTWURF, Rechtsprüfung (Rechtsliste): Wortlaut der Mitteilung
   await notifyUsers(
     [...new Set([...(await matchParticipantIds(tx, matchId)), ...(await matchAdminIds(tx, matchId))])],
-    { type: "match.found", title: "Preis geändert", body: `Der Preis hat sich geändert, bitte erneut bestätigen. Neuer Preis für das Spiel: ${formatEuro(neu)}.`, url: `/lobby/${matchId}` },
+    { type: "match.found", title: PREIS_MITTEILUNG.title, body: PREIS_MITTEILUNG.body, url: `/lobby/${matchId}` },
     tx,
   );
 }
