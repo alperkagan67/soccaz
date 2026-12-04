@@ -2,7 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import type { Stripe } from "@stripe/stripe-js";
+// "/pure": der Standard-Import lädt js.stripe.com schon beim Import (auch im Testmodus); so erst beim ersten Aufruf von loadStripe (Backlog 607)
+import { loadStripe } from "@stripe/stripe-js/pure";
 import { createAuthorizationAction, createTournamentAuthorizationAction } from "@/server/payments/authorize-actions";
 import { fakeAuthorizeAction, fakeAuthorizeTournamentAction } from "@/server/payments/fake-card-actions";
 import { ZP } from "@/lib/zahlungspflicht-texte";
@@ -29,6 +31,10 @@ export function AuthorizeButton({ matchId, target, fake, quiet = false }: ({ mat
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // Stripe.js schon beim Anzeigen laden, damit die Freigabe der Bank beim Klick nicht wartet; im Testmodus nie
+  useEffect(() => {
+    if (!fake) void getStripe()?.catch(() => {}); // ein Ladefehler zeigt sich beim Klick
+  }, [fake]);
 
   const refreshSoon = () => {
     router.refresh();

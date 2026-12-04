@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import type { Stripe } from "@stripe/stripe-js";
+// "/pure": der Standard-Import lädt js.stripe.com schon beim Import (auch im Testmodus); so erst beim ersten Aufruf von loadStripe (Backlog 607)
+import { loadStripe } from "@stripe/stripe-js/pure";
 import { createCardSetupAction } from "@/server/payments/card-actions";
 import { fakeCardReadyAction } from "@/server/payments/fake-card-actions";
 import { activateStoredCard } from "./stored-card";
@@ -66,7 +68,7 @@ export function CardForm({ matchId, mandateText, fake, stored, change = false, o
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const stripe = getStripe();
+  const stripe = fake ? null : getStripe(); // im Testmodus nie Stripe.js laden; sonst wie bisher schon beim Anzeigen
 
   async function start() {
     setBusy(true);
