@@ -607,3 +607,5 @@ Status: offen / in Arbeit / fertig.
 | 602 | **Einstellungen: Ein Spieler sieht die Option „Neue Aufgabe für Admins“.** Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
 | 603 | **Zwei Wörter für denselben Weg:** Der Kopf-Link heißt „Offene Spiele“, die untere Leiste „Spiel suchen“. Wortregel prüfen (451, 557). Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
 | 604 | Härtung Zahlung: Preisregel-Stichtag (Details lokal) | offen |
+| 605 | **Admin, Finanzseite eines Spiels am Handy (390 px):** In der Zeile je Anteil sind „Betrag“ (46 px, „10,00“ abgeschnitten) und „Grund“ (42 px) zu schmal, weil der Knopf „Ausnahme-Erstattung buchen“ (206 px, zweizeilig) die Zeile füllt. Auf `main` gleich wie mit 483. Vorschlag: unter 640 px Felder untereinander, Knopf in voller Breite. Vergleiche 483. Quelle: Erstnutzer-Test L11 (2026-12-04). | offen |
+| 606 | **Admin-Navigation: Die Zähler stehen mit 12 px** (Mindestmaß 14 px). Vergleiche 527, 534. Quelle: Erstnutzer-Test L11 (2026-12-04). | offen (niedrig) |
