@@ -458,6 +458,16 @@ Wer ändert: `AGENTS-SETUP.md` (Rollen Task Manager und Writer); Regel-PR (Nutze
 
 **Status:** offen (Kandidat, Orchestrator einverstanden, für den nächsten gesammelten Regel-PR).
 
+## 40. Nach einem abgebrochenen Integrationslauf die Schalter prüfen
+
+Anlass: 2026-12-04, ein abgebrochener Lauf ließ Zahlungen AN; der folgende Erstnutzer-Test sah „Karte hinterlegen“.
+
+Vorschlag: Nach dem Abbruch eines Integrationslaufs prüft der Worker die Schalter seiner Worker-Datenbank (Zahlungen, Karte und weitere) und setzt sie auf den Ausgangsstand zurück, bevor ein Erstnutzer- oder Browserlauf darauf startet.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
