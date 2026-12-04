@@ -21,6 +21,7 @@ export function PrivateHallPanel({
   min,
   hallen,
   aktuelleHalleId = null,
+  frist = null,
 }: {
   matchId: string;
   zustand: PrivateHallZustand;
@@ -29,12 +30,14 @@ export function PrivateHallPanel({
   min: string;
   hallen: PrivateHallOption[];
   aktuelleHalleId?: string | null;
+  /** Fertig formatierte Frist (fristText): angefragt = Antwortfrist der Halle, abgesagt = Frist für die neue Wahl. */
+  frist?: string | null;
 }) {
   const { state, pending, onSubmit, formAction } = useFormAction(aenderePrivatspielAction.bind(null, matchId));
   const [venueId, setVenueId] = useState(aktuelleHalleId ?? "");
   const gewaehlt = hallen.find((h) => h.id === venueId);
   const formular = (
-    <form action={formAction} onSubmit={onSubmit} className="space-y-3" data-testid="private-hall-form">
+    <form action={formAction} onSubmit={onSubmit} id="halle-termin" className="space-y-3" data-testid="private-hall-form">
       <div>
         <label className="label" htmlFor="phVenueId">Halle</label>
         <select id="phVenueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
@@ -72,6 +75,12 @@ export function PrivateHallPanel({
           <p className="text-sm" data-testid="private-hall-status">
             {halleName} muss noch zusagen. Bis die Halle antwortet, ist Bezahlen und „Bereit“ gesperrt. Du kannst Halle oder Termin ändern.
           </p>
+          {frist && (
+            <div className="mt-2 space-y-2" data-testid="private-hall-frist">
+              <p className="text-sm font-semibold">Die Halle antwortet bis {frist}.</p>
+              <a href="#halle-termin" className="btn btn-ghost w-full">Halle oder Termin ändern</a>
+            </div>
+          )}
         </div>
       )}
       {zustand === "abgesagt" && (
@@ -80,6 +89,12 @@ export function PrivateHallPanel({
           <p className="text-sm font-semibold" role="note" data-testid="private-hall-status">
             Die Halle hat nicht zugesagt. Wähle hier eine andere Halle oder einen anderen Termin; danach macht sich dein Team wieder bereit (das „Bereit“ wurde zurückgesetzt). Wählst du nichts Neues, fällt das Spiel aus, es wird nichts abgebucht.
           </p>
+          {frist && (
+            <div className="mt-2 space-y-2" data-testid="private-hall-frist">
+              <p className="text-sm font-semibold">Neuen Termin wählen bis {frist}.</p>
+              <a href="#halle-termin" className="btn btn-ghost w-full">Neuen Termin wählen</a>
+            </div>
+          )}
         </div>
       )}
       {zustand === "steht" ? (

@@ -39,6 +39,9 @@ export function teamCapacity(match: { kind: string; maxPlayers: number | null })
  * die Plätze je Team. Sonst wäre ein Spiel mit weniger Plätzen als der Mindestzahl nie bestätigbar. EINE Stelle für Server, Anzeige und Meldungen.
  * Turniere nutzen weiter MIN_PLAYERS_PER_TEAM (= MIN_READY_PER_TEAM).
  */
+/** Wie viele eines Teams bereit sein müssen: alle, die in der Lobby sind, mindestens die Mindestzahl. Eine Zählweise für alle Anzeigen. */
+export const bereitSoll = (inLobby: number, mindest: number): number => Math.max(inLobby, mindest);
+
 export function mindestJeTeam(match: { kind: string; maxPlayers: number | null }): number {
   return Math.min(MIN_READY_PER_TEAM, teamCapacity(match));
 }
