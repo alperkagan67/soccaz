@@ -635,3 +635,5 @@ Status: offen / in Arbeit / fertig.
 | 630 | **Hallenbewertung: Das Formular wird angeboten, obwohl man nicht bewerten darf;** der Grund erscheint erst nach dem Senden, und der eingegebene Text geht verloren. Quelle: Erstnutzer-Test 619 (2026-12-04). | offen |
 | 631 | **Privatspiel-Einladung nach eigenem Annehmen und „Zurück“: Der Text sagt, die Einladung sei ungültig oder zurückgezogen und man solle den Veranstalter fragen.** Das führt in die Irre, ein Weg zur Lobby fehlt. Quelle: Erstnutzer-Test 611 (2026-12-04). | offen |
 | 632 | **Benachrichtigungen: Posteingang und Einstellungen tragen dieselbe Überschrift.** Quelle: Erstnutzer-Test 620 (2026-12-04). | offen (niedrig) |
+| 633 | **Admin-Layout: Der Zähler der offenen Hallen-Anfragen ist 12 px groß (`text-xs`).** Der Fall G1 in `l11-admin` wird rot, sobald offene Anfragen in der Datenbank liegen. Quelle: Look-Lauf von worker-3 (2026-12-04). | offen |
+| 634 | **Look: Bei einem Seitenwechsel direkt nach dem Laden war zweimal die neue Fußzeile versteckt und die alte sichtbar.** Ursache offen. Quelle: Look-Lauf von worker-3 (2026-12-04). Vergleiche 501. | offen, prüfen |
