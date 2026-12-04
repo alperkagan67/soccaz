@@ -43,3 +43,8 @@ export function cardView(status: CardViewStatus): CardView {
 
 /** Alle Status in Anzeigereihenfolge der Legende. */
 export const CARD_LEGEND: CardViewStatus[] = ["card_ready", "covered", "none", "charge_pending", "open"]; // "failed" steht nie in der Legende: das Wort sehen nur Betroffene und Captain an ihrer Zeile
+
+/** Wird in der Lobby nach einer Karte gefragt (Backlog 520)? Nur im Kartenmodell und nie bei 0 €; ein noch offener Preis (null) zählt nicht als 0. */
+export function karteGefragt(cardOn: boolean, priceCents: number | null | undefined): boolean {
+  return cardOn && priceCents !== 0;
+}

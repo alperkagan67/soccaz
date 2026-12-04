@@ -83,7 +83,7 @@ function EinladungslinkPruefen({ p, look }: { p: SchrittProps; look: boolean }) 
       </div>
       {ergebnis?.ok ? (
         <p role="status" className="text-sm font-semibold" data-testid="einladung-vorschau">
-          Du trittst {ergebnis.teamName} ({ergebnis.city}) bei · {ergebnis.members} {ergebnis.members === 1 ? "Spieler" : "Spieler"} im Kader. Nach dem Einrichten geht es direkt dorthin.
+          Du trittst {ergebnis.teamName} ({ergebnis.city}) bei · {ergebnis.members} Spieler. Nach dem Einrichten geht es direkt dorthin.
         </p>
       ) : null}
       {fehler ? (

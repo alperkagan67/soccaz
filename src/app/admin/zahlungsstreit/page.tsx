@@ -28,8 +28,8 @@ export default async function DisputesPage({ searchParams }: PageProps<"/admin/z
       </header>
 
       <nav aria-label="Filter" className="flex gap-2 text-sm">
-        <Link href="/admin/zahlungsstreit" className={`btn ${all ? "btn-ghost" : "btn-primary"} !min-h-9`} aria-current={all ? undefined : "page"}>Offene</Link>
-        <Link href="/admin/zahlungsstreit?alle=1" className={`btn ${all ? "btn-primary" : "btn-ghost"} !min-h-9`} aria-current={all ? "page" : undefined}>Alle</Link>
+        <Link href="/admin/zahlungsstreit" className={`btn ${all ? "btn-ghost" : "btn-primary"}`} aria-current={all ? undefined : "page"}>Offene</Link>
+        <Link href="/admin/zahlungsstreit?alle=1" className={`btn ${all ? "btn-primary" : "btn-ghost"}`} aria-current={all ? "page" : undefined}>Alle</Link>
       </nav>
 
       {rows.length === 0 ? (

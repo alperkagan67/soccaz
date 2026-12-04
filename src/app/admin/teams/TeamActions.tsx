@@ -17,17 +17,17 @@ export function TeamActions({ teamId, name, verified, others }: { teamId: string
   return (
     <div className="space-y-2 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <button className="btn btn-ghost !min-h-9" disabled={pending} onClick={() => run(() => setTeamVerifiedAction(teamId, !verified))}>
+        <button className="btn btn-ghost" disabled={pending} onClick={() => run(() => setTeamVerifiedAction(teamId, !verified))}>
           {verified ? "Verifizierung entziehen" : "Verifizieren"}
         </button>
         <label className="sr-only" htmlFor={`merge-${teamId}`}>Zusammenführen mit</label>
-        <select id={`merge-${teamId}`} className="field !min-h-9 !w-auto" value={target} onChange={(e) => setTarget(e.target.value)}>
+        <select id={`merge-${teamId}`} className="field !w-auto" value={target} onChange={(e) => setTarget(e.target.value)}>
           <option value="">In anderes Team überführen…</option>
           {others.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </select>
         {target && (
           <button
-            className="btn btn-danger !min-h-9"
+            className="btn btn-danger"
             disabled={pending}
             onClick={() => {
               const t = others.find((o) => o.id === target);

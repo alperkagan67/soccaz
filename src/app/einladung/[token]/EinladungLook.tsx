@@ -26,7 +26,7 @@ export function EinladungLook({ vorschau, token, angemeldet }: { vorschau: Vorsc
           <p className="lk-text">Du wurdest eingeladen zu</p>
         </div>
         <h1 className="lk-seitentitel lk-anzeige">{team.teamName}</h1>
-        <p className="lk-text">{team.city} · {members} {members === 1 ? "Spieler" : "Spieler"} im Kader</p>
+        <p className="lk-text">{team.city} · {members} Spieler</p>
         {angemeldet ? (
           <JoinForm token={token} knopfClassName="lk-btn lk-btn-haupt" fehlerClassName="lk-fehler" />
         ) : (

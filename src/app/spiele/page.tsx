@@ -19,7 +19,7 @@ function MatchRow({ m, showScore, imLook }: { m: Row; showScore: boolean; imLook
         <span className="min-w-0">
           <span className="block break-words font-semibold">{m.homeName}</span>
           <span className="block break-words font-semibold">{m.awayName}</span>
-          <span className="block text-xs text-muted">{formatDateTime(m.startsAt)} Uhr</span>
+          <span className="block text-sm text-muted">{formatDateTime(m.startsAt)} Uhr</span>
         </span>
         {showScore && (
           <span className="font-heading text-2xl font-extrabold tabular-nums">
