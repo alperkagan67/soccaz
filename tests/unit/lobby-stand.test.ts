@@ -89,3 +89,19 @@ describe("lobbyStand: Privatspiel mit Halle (Vertrag 011 AC-16, AC-19)", () => {
     expect(lobbyStand({ ...basis, planning: true, isCaptain: true, planningPhase: "hallen" }).zeile).toBe("Die Hallen werden angefragt. Danach streicht ihr abwechselnd Hallen.");
   });
 });
+
+describe("lobbyStand: Bezahlung pausiert (Backlog 361)", () => {
+  it("nicht bereit: kein „bereit machen“, sondern warten, und keine Hauptaktion", () => {
+    expect(mit({ pausiert: true })).toEqual({ zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null });
+    expect(mit({ pausiert: true, cardOn: true, cardReady: false }).aktion).toBeNull();
+  });
+  it("Captain mit komplett bereitem Team: keine Letzte Bestätigung ankündigen", () => {
+    const komplett = { ready: true, finalTeam: { confirmed: false, complete: true } };
+    expect(mit(komplett).aktion).toBe("final");
+    expect(mit({ ...komplett, pausiert: true })).toEqual({ zeile: "Dein Team ist komplett bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null });
+  });
+  it("schon bereit oder nicht dabei: wie ohne Pause", () => {
+    expect(mit({ pausiert: true, ready: true })).toEqual(mit({ ready: true }));
+    expect(mit({ pausiert: true, participant: false, canJoin: true })).toEqual(mit({ participant: false, canJoin: true }));
+  });
+});

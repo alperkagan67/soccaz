@@ -21,6 +21,7 @@ import { AuthorizeButton } from "./AuthorizeButton";
 import { CardForm } from "./CardForm";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 import { lobbyFehlerFall } from "@/lib/lobby-fehler";
+import { LOBBY_PAUSE_KURZ } from "@/lib/lobby-pause";
 
 type Result = { error?: string; needsTopupCents?: number } | undefined;
 
@@ -62,6 +63,8 @@ type MyActionsProps = {
   hasTeam: boolean;
   /** Die EINE Hauptaktion der Lobby (lobbyStand): nur ihr Knopf ist btn-primary, alle anderen sind ruhig (AC-30). */
   main?: LobbyAktion;
+  /** Kartenzahlung pausiert (lobbyPause): Der Server weist „Bereit“ ab, der Knopf ist gesperrt. */
+  pausiert?: boolean;
   /** Nur gesetzt, wenn Zahlungen eingeschaltet sind. */
   /** Wie viele Spieler des eigenen Teams haben schon bezahlt? Bereit geht erst, wenn alle bezahlt haben. */
   /** Nur im Kartenmodell (Schalter card_payments_enabled EIN): Karte hinterlegen, Vertrag 012. */
@@ -72,7 +75,7 @@ type MyActionsProps = {
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, pausiert = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
@@ -143,11 +146,12 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                 <>
                 <button
                   className={`btn w-full ${!ready && main === "bereit" ? "btn-primary" : "btn-ghost"} ${busy}`}
-                  disabled={pending || (!ready && Boolean(card && !card.ready))}
+                  disabled={pending || (!ready && (pausiert || Boolean(card && !card.ready)))}
                   onClick={() => run(() => setReadyAction(matchId, !ready))}
                 >
                   {ready ? ZP.gameNotReady : payable ? ZP.gameReady : ZP.gameReadyFree}
                 </button>
+                {!ready && pausiert && <p className="text-sm text-muted" data-testid="ready-pause">{LOBBY_PAUSE_KURZ}</p>}
                 {!ready && payable && <p className="text-sm text-muted" data-testid="ready-amount">{betragszeile(card?.estimateCents != null ? formatEuro(card.estimateCents) : null, Boolean(card?.estimateFixed))}</p>}
                 </>
               )}

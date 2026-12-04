@@ -229,6 +229,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     canJoinAsSubstitute: v.canJoinAsSubstitute,
     teamFull: v.teamFull,
     cardOn: kartenAnzeige,
+    pausiert,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
@@ -394,6 +395,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           ready={v.participant?.ready ?? false}
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
+          pausiert={pausiert}
           card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}
