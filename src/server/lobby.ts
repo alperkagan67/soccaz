@@ -400,11 +400,25 @@ export async function finalConfirm(userId: string, matchId: string) {
     }
     await audit(userId, "lobby.final", "match", matchId, { after: { teamId: admin.teamId } }, tx);
     const [fresh] = await tx.select().from(matches).where(eq(matches.id, matchId));
-    const bothDone = Boolean(fresh.homeFinalAt && fresh.awayFinalAt);
+    // Härtung Backlog 587: Mit der zweiten Bestätigung müssen JETZT beide Teams komplett sein. Sonst wird nichts fixiert, und revalidateFinal (danach in mutateLobby) hebt die
+    // überholte Bestätigung auf. Dieselben Ausnahmen wie dort: mit Abbuchungszeilen und im fixierten Privatspiel bleiben die Bestätigungen.
+    const beide = Boolean(fresh.homeFinalAt && fresh.awayFinalAt);
+    const bleibt = (await hasChargeRows(tx, matchId)) || (fresh.kind === "private" && fresh.finalShareCents !== null);
+    const ueberholt = beide && !bleibt && !((await teamComplete(tx, matchId, fresh.homeTeamId)) && (await teamComplete(tx, matchId, fresh.awayTeamId)));
+    const bothDone = beide && !ueberholt;
     bothConfirmed = bothDone;
     // Privatspiel und neues Teamspiel: mit dem zweiten Bereit steht die Spielerzahl fest, der Anteil wird fixiert (genau einmal; zu wenig bezahlt -> Fehler, nichts wird bestätigt)
     if (bothDone) {
       await fixShare(tx, fresh);
+    }
+    if (ueberholt) {
+      await notifyUsers(
+        await teamAdminIds(tx, admin.teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId),
+        { type: "match.found", title: "Bitte bestätigt noch einmal", body: `${await teamName(tx, admin.teamId)} hat bestätigt, aber euer Team ist nicht mehr komplett. Prüft die Lobby und bestätigt dann erneut.`, url: `/lobby/${matchId}` },
+        tx,
+        userId,
+      );
+      return;
     }
     await notifyUsers(
       [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
