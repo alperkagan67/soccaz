@@ -347,7 +347,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {pausiert && (
         <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">
-          <span aria-hidden>■ </span>
+          <span aria-hidden>▲ </span>
           {LOBBY_PAUSE_TEXT}
         </p>
       )}
