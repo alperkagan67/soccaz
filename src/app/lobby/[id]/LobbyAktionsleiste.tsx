@@ -35,7 +35,8 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
     let bild = 0;
     const pruefe = () => {
       bild = 0;
-      const da = (auswahl: string) => [...wurzel.querySelectorAll<HTMLElement>(auswahl)].filter((e) => !e.closest("[data-lobby-leiste]") && e.getClientRects().length > 0);
+      // checkVisibility: Knöpfe in eingeklappten Blöcken (details) zählen nicht mit
+      const da = (auswahl: string) => [...wurzel.querySelectorAll<HTMLElement>(auswahl)].filter((e) => !e.closest("[data-lobby-leiste]") && e.checkVisibility());
       const knoepfe = da(HAUPTKNOPF);
       // Wächter für die Tests (je Zustand genau 1); nur bei Änderung setzen, sonst löst das Attribut die Beobachtung endlos aus
       if (anker.dataset.hauptknoepfe !== String(knoepfe.length)) anker.dataset.hauptknoepfe = String(knoepfe.length);
@@ -64,7 +65,7 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
 
   const hinfuehren = () => {
     const wurzel = marke.current?.parentElement;
-    const el = [...(wurzel?.querySelectorAll<HTMLElement>(ziel) ?? [])].find((e) => !e.closest("[data-lobby-leiste]") && e.getClientRects().length > 0);
+    const el = [...(wurzel?.querySelectorAll<HTMLElement>(ziel) ?? [])].find((e) => !e.closest("[data-lobby-leiste]") && e.checkVisibility());
     if (!el) return;
     // ein gesperrter Knopf (z. B. „Karte“ vor dem Häkchen) nimmt keinen Fokus an: dann das erste bedienbare Feld desselben Abschnitts
     const abschnitt = el.matches(FOKUSSIERBAR) ? null : (el.closest("form, section, .card") ?? el);

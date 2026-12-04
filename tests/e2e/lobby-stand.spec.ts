@@ -90,7 +90,7 @@ const lage = (page: Page, spielort: boolean) =>
     const teile = nav.flatMap((n) => [n, ...n.querySelectorAll("*")]).filter((e) => e.getClientRects().length > 0 && e.getBoundingClientRect().height > 1);
     const unten = Math.min(innerHeight, ...teile.map((e) => e.getBoundingClientRect().top));
     const oben = document.querySelector("body header.sticky")?.getBoundingClientRect().bottom ?? 0;
-    const da = (auswahl: string) => [...document.querySelectorAll<HTMLElement>(auswahl)].filter((e) => !e.closest("[data-lobby-leiste]") && e.getClientRects().length > 0);
+    const da = (auswahl: string) => [...document.querySelectorAll<HTMLElement>(auswahl)].filter((e) => !e.closest("[data-lobby-leiste]") && e.checkVisibility());
     const trifft = (el: Element, y: number) => el.contains(document.elementFromPoint(el.getBoundingClientRect().left + el.getBoundingClientRect().width / 2, y));
     const frei = (el: Element) => {
       const r = el.getBoundingClientRect();
@@ -309,4 +309,18 @@ test("Leiste, Zahlungen AN: Karte, Bereit und Letzte Bestätigung", async ({ bro
     await setPlatformSetting("payments_enabled", false);
     await setPlatformSetting("card_payments_enabled", false);
   }
+});
+
+// Privatspiel: der Veranstalter sieht zusätzlich das Feld „Halle und Termin“; sein Speichern-Knopf darf die Hauptaktion nicht verdoppeln (sonst bliebe die Leiste weg)
+test("Leiste, Privatspiel des Veranstalters: Spielort und Bereit haben genau einen Hauptknopf", async ({ browser }) => {
+  test.setTimeout(600_000);
+  await setPlatformSetting("payments_enabled", false);
+  const { a, matchId } = await setupLobby(browser, "llv");
+  const url = `/lobby/${matchId}`;
+  await query("update matches set kind = 'private' where id = $1", [matchId]);
+  await a.goto(url);
+  await expect(a.getByTestId("private-hall")).toHaveAttribute("data-zustand", "steht", { timeout: 60_000 });
+  await beideAnsichten(a, url, "spielort");
+  await halleSetzen(matchId);
+  await beideAnsichten(a, url, "bereit");
 });
