@@ -67,7 +67,9 @@ test("Veranstalter legt ein kostenloses Turnier an: Gratis-Hinweis statt Preisfe
   await expect(admin.getByTestId("turnier-neu")).toHaveCount(0);
   const fremd = await (await browser.newContext()).newPage();
   await newUser(fremd, "gtfremd");
-  await fremd.goto(turnierUrl);
+  // privates Turnier: ohne den Einladungslink sähe das fremde Konto gar keine Turnierseite
+  const [{ invite_token: token }] = await query<{ invite_token: string }>("select invite_token from tournaments where name = $1", [`Gratis-Cup ${run}`]);
+  await fremd.goto(`${turnierUrl}?t=${token}`);
   await expect(fremd.getByTestId("tournament-name")).toBeVisible();
   await expect(fremd.getByTestId("turnier-neu")).toHaveCount(0);
   // älter als zehn Minuten: auch wer angelegt hat, sieht sie nicht mehr
