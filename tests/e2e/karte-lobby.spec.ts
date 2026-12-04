@@ -63,7 +63,10 @@ test("Backlog 43: bei einem kostenlosen Spiel (Preis 0) steht kein Hinweis auf d
   await expect(a.getByTestId("card-min-hint")).toBeVisible(); // Spiel mit Preis
   await query("update matches set price_cents = 0, cost_cents = 0 where id = $1", [matchId]);
   await a.goto(`/lobby/${matchId}`);
-  await expect(a.getByTestId("card-hint")).toContainText("Dieses Spiel ist kostenlos");
+  // Backlog 520: bei 0 Euro keine Karten-Anzeigen; der Satz steht im Kosten-Block
+  await expect(a.getByTestId("free-game")).toContainText("Dieses Spiel ist kostenlos");
+  await expect(a.getByTestId("card-hint")).toHaveCount(0);
+  await expect(a.getByTestId("card-form")).toHaveCount(0);
   await expect(a.getByTestId("card-min-hint")).toHaveCount(0); // kein Widerspruch zu: es wird nichts abgebucht
 });
 

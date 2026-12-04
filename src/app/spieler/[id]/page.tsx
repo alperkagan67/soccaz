@@ -14,6 +14,7 @@ import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { profilIndexierungAn } from "@/server/profil-sicht";
 import { GastProfilHinweis } from "./GastProfilHinweis";
 import { getCurrentUser } from "@/server/session";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 // Entscheid t2q (Variante B, ersetzt AC-17 vom 2026-11-24 für gast-sichtbare Profile): Gäste sehen NUR Profile, die die Person für Gäste sichtbar gemacht hat; alle anderen leiten zur Anmeldung (kein Name im HTML, kein Orakel). Suchmaschinen: standardmäßig nie (noindex); `index` nur mit dem Schalter profile_index_enabled UND gast-sichtbarem Profil. Der Name steht im Titel für Angemeldete und für gast-sichtbare Profile; (alt: nie im Head für Gäste oder Suchmaschinen).
 export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): Promise<Metadata> {
@@ -123,7 +124,7 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
               </p>
             )}
             <p className="text-sm text-muted">
-              {[user.city, user.position].filter(Boolean).join(" · ") || "Keine Angaben"}
+              {[user.city, positionAnzeige(user.position)].filter(Boolean).join(" · ") || "Keine Angaben"}
               {!gast && user.createdAt && ` · dabei seit ${formatDate(user.createdAt)}`}
             </p>
           </div>

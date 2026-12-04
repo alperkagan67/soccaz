@@ -26,7 +26,7 @@ const EMPTY: CoverView = { canCover: [], covering: null, releasable: false, cove
 export async function getCoverView(matchId: string, viewer: CoverViewer, now: Date = new Date()): Promise<CoverView> {
   if (!viewer.userId && !viewer.platformAdmin && viewer.adminOf.length === 0) return EMPTY;
   const [match] = await db.select().from(matches).where(eq(matches.id, matchId));
-  if (!match || !(await cardModeActive(db, match))) return EMPTY;
+  if (!match || match.priceCents === 0 || !(await cardModeActive(db, match))) return EMPTY; // Backlog 520: bei 0 € gibt es keinen Anteil zu übernehmen
   const seats = await db
     .select({ userId: matchParticipants.userId, teamId: matchParticipants.teamId, cardStatus: matchParticipants.cardStatus, coveredByUserId: matchParticipants.coveredByUserId })
     .from(matchParticipants)

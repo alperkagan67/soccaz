@@ -26,7 +26,7 @@ describe("PlayerCard je Rolle (AC-17), Rohtext des HTML und der Props, nicht nur
   it("Gast: weder Name noch Wertung noch Stufe noch Position, nur Initialen und Hinweis", () => {
     for (const key of ["rating", "tier", "position", "name", "elo"]) expect(props(viewers.gast), `Schlüssel ${key}`).not.toContain(`"${key}"`);
     for (const out of [html(viewers.gast), props(viewers.gast)]) {
-      for (const verboten of ["Zorro", "Quasimodo", "Angriff", "Pokal", "pokal", "1236", "player-card-rating", "player-card-name", "player-card-tier", "player-card-position", "data-tier", "border-rim px-2.5"]) {
+      for (const verboten of ["Zorro", "Quasimodo", "Angriff", "Sturm", "Pokal", "pokal", "1236", "player-card-rating", "player-card-name", "player-card-tier", "player-card-position", "data-tier", "border-rim px-2.5"]) {
         expect(out, verboten).not.toContain(verboten);
       }
       expect(out).not.toMatch(/\bAN\b/); // das Positionskürzel
@@ -41,8 +41,8 @@ describe("PlayerCard je Rolle (AC-17), Rohtext des HTML und der Props, nicht nur
     expect(out).toContain("Zorro Quasimodo");
     expect(out).toMatch(/data-testid="player-card-rating"[^>]*>80</);
     expect(out).toContain("Pokal");
-    expect(out).toMatch(/\bAN\b/);
-    expect(out).toContain("Angriff");
+    expect(out).toMatch(/\bST\b/); // Kurzcode Sturm (eine Quelle: position-anzeige.ts)
+    expect(out).toContain("Sturm");
     expect(out).toContain('data-kind="full"');
   });
 
@@ -54,7 +54,7 @@ describe("PlayerCard je Rolle (AC-17), Rohtext des HTML und der Props, nicht nur
     expect(out).toContain('data-kind="nameless"');
     expect(out).toMatch(/data-testid="player-card-rating"[^>]*>80</);
     expect(out).toContain("Pokal");
-    expect(out).toContain("Angriff");
+    expect(out).toContain("Sturm");
   });
 
   it("Überlappung Hallenbetreiber und Mitspieler: der Mitspieler gewinnt, der Name ist sichtbar", () => {
@@ -86,14 +86,14 @@ describe("PlayerCard je Rolle (AC-17), Rohtext des HTML und der Props, nicht nur
     for (const d of kaputt) {
       const out = renderToStaticMarkup(createElement(PlayerCard, { data: d as never }));
       expect(out).toContain('data-kind="neutral"');
-      for (const verboten of ["Zorro", "Quasimodo", "Angriff", "Pokal", "undefined", "NaN", "player-card-rating", "player-card-name", "player-card-tier", "player-card-position", "data-tier"]) expect(out, verboten).not.toContain(verboten);
+      for (const verboten of ["Zorro", "Quasimodo", "Angriff", "Sturm", "Pokal", "undefined", "NaN", "player-card-rating", "player-card-name", "player-card-tier", "player-card-position", "data-tier"]) expect(out, verboten).not.toContain(verboten);
       expect(out).not.toMatch(/Wertung\s*\d/);
     }
   });
 
   it("jede Karte hat eine Textfassung (aria-label) mit Wertung und Stufe, wo sie sichtbar sind; Stufe steht nie nur als Farbe", () => {
-    expect(html(viewers.mitspieler)).toContain('aria-label="Zorro Quasimodo, Wertung 80, Stufe Pokal, Position Angriff"');
-    expect(html(viewers.hallenbetreiber)).toContain('aria-label="Spieler, Wertung 80, Stufe Pokal, Position Angriff"');
+    expect(html(viewers.mitspieler)).toContain('aria-label="Zorro Quasimodo, Wertung 80, Stufe Pokal, Position Sturm"');
+    expect(html(viewers.hallenbetreiber)).toContain('aria-label="Spieler, Wertung 80, Stufe Pokal, Position Sturm"');
     expect(html(viewers.gast)).not.toMatch(/Wertung \d/);
   });
 });

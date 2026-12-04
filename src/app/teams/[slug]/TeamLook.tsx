@@ -69,7 +69,7 @@ export function TeamKopf({
       >
         <div className="lk-reihe">
           <span className="lk-pille" data-testid="team-rolle">{ROLLE_TEXT[rolle]}</span>
-          <span className="lk-pille">{anzahl} {anzahl === 1 ? "Spieler" : "Spieler"} im Kader</span>
+          <span className="lk-pille">{anzahl} Spieler</span>
           {team.isVerified ? <LookStatus ton="info" label="Verifiziert" /> : null}
         </div>
         {team.bio ? <p className="lk-text whitespace-pre-line" data-testid="bio">{team.bio}</p> : null}
@@ -134,9 +134,9 @@ export function Torjaeger({ scorers, sichtbar }: { scorers: { id: string; name: 
   );
 }
 
-const POSITION_KURZ: Record<string, string> = { Torwart: "Tor", Abwehr: "Abwehr", Mittelfeld: "Mittelfeld", Angriff: "Sturm", Flexibel: "Flexibel" };
-/** Anzeigebeschriftung wie im Willkommen (Tor/Sturm); gespeichert bleibt Torwart/Angriff. */
-export const positionAnzeige = (wert: string): string => POSITION_KURZ[wert] ?? wert;
+/** Anzeigebeschriftung aus der einen Quelle (src/lib/position-anzeige.ts); gespeichert bleibt Torwart/Angriff. */
+import { positionAnzeige } from "@/lib/position-anzeige";
+export { positionAnzeige };
 
 /** Kaderzeile im Look: bekommt NUR das schon gefilterte Kartenobjekt (`playerCardFor`) und entscheidet nichts nach Rolle, wie `PlayerRow`. */
 export function KaderZeile({ data, href, profi, captain, kontrolle }: { data: PlayerCardData; href?: string; profi?: boolean; captain?: boolean; kontrolle?: ReactNode }) {

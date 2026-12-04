@@ -61,7 +61,19 @@ describe("Look-Hinweis: Einbau", () => {
     expect(layout).toMatch(/<Suspense fallback=\{null\}>\s*<LadenStil \/>\s*<\/Suspense>/);
     expect(layout).toContain('<body className="min-h-dvh">');
   });
-  it("LookSeite setzt den Hinweis (nur ein Bit, in try/catch); sonst setzt ihn niemand", () => {
+  it("Willkommen im Look setzt den Hinweis wie LookSeite, nur hinter dem Start-Schalter; der Assistent selbst setzt ihn nicht (Backlog 518)", () => {
+    const merker = lesen("src/components/look/LookMerker.tsx");
+    expect(merker).toMatch(/try \{\s*sessionStorage\.setItem\(LOOK_HINWEIS_SCHLUESSEL, "1"\)/);
+    expect(merker).toContain("removeAttribute(LOOK_HINWEIS_ATTRIBUT)");
+    expect(lesen("src/app/willkommen/page.tsx")).toContain("if (await lookAn()) return <><LookMerker /><PlayerOnboarding ");
+    expect(lesen("src/app/willkommen/page.tsx").match(/<LookMerker/g)).toHaveLength(1);
+    expect(lesen("src/components/ui/Assistent.tsx")).not.toContain("LOOK_HINWEIS");
+  });
+  it("der Abbau erkennt auch den Fokus-Abschnitt als Marker, nicht den body (Backlog 518)", () => {
+    expect(lesen("src/components/HinweisAbbau.tsx")).toContain('"[data-look]:not([data-look-ende]), section[data-fokus-layout]:not([data-fokus-ende])"');
+    expect(lesen("src/components/ui/Assistent.tsx")).toMatch(/<section [^>]*data-fokus-layout/);
+  });
+  it("LookSeite setzt den Hinweis (nur ein Bit, in try/catch)", () => {
     const seite = lesen("src/components/look/LookSeite.tsx");
     expect(seite).toContain('sessionStorage.setItem(LOOK_HINWEIS_SCHLUESSEL, "1")');
     expect(seite).toMatch(/try \{\s*sessionStorage\.setItem/);

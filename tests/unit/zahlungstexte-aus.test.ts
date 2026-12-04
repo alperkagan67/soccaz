@@ -59,7 +59,7 @@ describe("Verdrahtung", () => {
   it("die Seiten reichen den einen Schalter weiter (src/server/zahlungen-aus.ts)", () => {
     expect(lies("src/app/suche/[id]/page.tsx")).toContain("aus={await zahlungenAus()}");
     expect(lies("src/app/halle/page.tsx")).toContain("aus={await zahlungenAus()}");
-    expect(lies("src/app/lobby/[id]/page.tsx")).toMatch(/<MyActions\s+aus=\{kartenhinweisAus\(zahlungenAusSeite, cardOn\)\}/);
+    expect(lies("src/app/lobby/[id]/page.tsx")).toMatch(/<MyActions\s+aus=\{ohnePreis \|\| kartenhinweisAus\(zahlungenAusSeite, cardOn\)\}/);
   });
   it("Turnierseite: der Kader-Hinweis steht weiter nur bei Turnieren mit Preis (neue Turniere bei Zahlungen AUS haben Preis 0)", () => {
     expect(lies("src/app/turniere/[id]/page.tsx")).toMatch(/inRegistration && !noMoney && v\?\.joinableTeamIds\.includes\(team\.teamId\) && \(\s*<p [^>]*data-testid="kader-hint"/);
