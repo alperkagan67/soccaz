@@ -8,6 +8,7 @@ import { venues } from "@/db/schema-finance";
 import { matchHallRequests, matchOptions, matchVetoHalls } from "@/db/schema-matchmaking";
 import { EVIDENCE_CLOCK } from "@/lib/evidence-clock";
 import { HALL_TEXTS } from "@/lib/hall-answer-errors";
+import { HallClosedError } from "./hall-answer-error";
 import { hallReplyDeadline } from "@/lib/hall-deadline";
 import { validateDecline, type DeclineCode } from "@/lib/hall-decline";
 import { buildPool, VETO_TURN_MS, type PoolVenue } from "@/lib/veto";
@@ -153,23 +154,23 @@ export type HallAnswerOpts = { reasonCode?: DeclineCode | string | null; reason?
  */
 export async function answerHallRequest(userId: string, matchId: string, venueId: string, accept: boolean, opts: HallAnswerOpts): Promise<HallAnswerResult> {
   // Runde Pflicht (R-T257 N1): ohne die Runde der gesehenen Anfrage wird nicht geantwortet (sonst umgeht ein Aufruf ohne Runde die Veraltet-Prüfung)
-  if (typeof opts.round !== "number") throw new DomainError("Diese Anfrage hat sich geändert, zum Beispiel durch einen neuen Termin. Bitte lade die Seite neu.");
+  if (typeof opts.round !== "number") throw new DomainError(HALL_TEXTS.stale);
   const decline = accept ? null : validateDecline({ code: opts.reasonCode ?? "", text: opts.reason ?? "" });
   if (decline && !decline.ok) throw new DomainError(Object.values(decline.fieldErrors)[0]);
   const result = await db.transaction(async (tx): Promise<HallAnswerResult> => {
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
-    if (!m || m.status !== "lobby") throw new DomainError(HALL_TEXTS.notOpen);
+    if (!m || m.status !== "lobby") throw new HallClosedError(HALL_TEXTS.notOpen);
     // Zugang in der Transaktion prüfen (Snapshot-Lesen nach der Spielsperre, Sperrreihenfolge unverändert; ein Entzug wirkt, sobald er vor dem Lesen committet)
-    if (!(await hasVenueAccess(venueId, userId, tx))) throw new DomainError(HALL_TEXTS.noAccess);
+    if (!(await hasVenueAccess(venueId, userId, tx))) throw new HallClosedError(HALL_TEXTS.noAccess);
     const [r] = await tx.select().from(matchHallRequests).where(and(eq(matchHallRequests.matchId, matchId), eq(matchHallRequests.venueId, venueId)));
     // Der Ablauf-Job war schneller: Zeile „declined“ ohne Antwortzeit (= abgelaufen) → zu spät (wird als late_attempt festgehalten), nicht „schon beantwortet“
     if (r && r.status === "declined" && !r.answeredAt) return { status: "late" };
-    if (m.vetoStatus !== "halls") throw new DomainError(HALL_TEXTS.notOpen);
-    if (!r) throw new DomainError(HALL_TEXTS.notOpen); // z. B. „keine Halle frei“ hat alle Zeilen gelöscht (kein late_attempt möglich)
-    if (r.status !== "pending") throw new DomainError(HALL_TEXTS.alreadyAnswered);
+    if (m.vetoStatus !== "halls") throw new HallClosedError(HALL_TEXTS.notOpen);
+    if (!r) throw new HallClosedError(HALL_TEXTS.notOpen); // z. B. „keine Halle frei“ hat alle Zeilen gelöscht (kein late_attempt möglich)
+    if (r.status !== "pending") throw new HallClosedError(HALL_TEXTS.alreadyAnswered);
     // veraltete Seite (neue Runde durch neuen Termin): nichts ändern
     if (opts.round !== (await currentRoundOf(tx, matchId))) {
-      throw new DomainError("Diese Anfrage hat sich geändert, zum Beispiel durch einen neuen Termin. Bitte lade die Seite neu.");
+      throw new DomainError(HALL_TEXTS.stale);
     }
     // Fristgrenze mit der Datenbankzeit derselben Transaktion (Plan 3.2): strikt überschritten = zu spät, genau am Fristende noch zulässig
     const late = await tx.execute(sql`select (veto_turn_deadline is not null and transaction_timestamp() > veto_turn_deadline) as late from matches where id = ${matchId}`);

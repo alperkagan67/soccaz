@@ -144,7 +144,7 @@ describe("Antwort des Betreibers (011 M2a-2)", () => {
     expect(await answerHall(d.manager.id, d.id, d.v[0].id, true)).toEqual({ status: "answered" });
     const d2 = await duel();
     await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d2.id));
-    await expect(answerHall(d2.other.id, d2.id, d2.v[0].id, true)).rejects.toThrow(/nicht zu deinem Konto/);
+    await expect(answerHall(d2.other.id, d2.id, d2.v[0].id, true)).rejects.toThrow(/Zugang nicht mehr gültig/);
     expect((await evidenceOf(d2.id, d2.v[0].id)).filter((e) => e.kind === "late_attempt")).toHaveLength(0);
   });
 

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { HALL_TEXTS } from "@/lib/hall-answer-errors";
+import { HallClosedError } from "@/server/hall-answer-error";
 import { DomainError } from "@/server/teams";
 
 // Backlog 577: Ist die Anfrage schon beantwortet, nicht mehr offen oder der Zugang weg, wird die Seite NICHT neu geladen. Sonst verschwindet die Karte samt Meldung.
@@ -29,9 +30,9 @@ describe("Hallenantwort: die Meldung bleibt sichtbar", () => {
   });
 
   const faelle = [
-    ["schon beantwortet", new DomainError(HALL_TEXTS.alreadyAnswered), HALL_TEXTS.alreadyAnswered],
-    ["nicht mehr offen", new DomainError(HALL_TEXTS.notOpen), HALL_TEXTS.notOpen],
-    ["Zugang entzogen (Prüfung der Anwendung)", new DomainError(HALL_TEXTS.noAccess), HALL_TEXTS.noAccess],
+    ["schon beantwortet", new HallClosedError(HALL_TEXTS.alreadyAnswered), HALL_TEXTS.alreadyAnswered],
+    ["nicht mehr offen", new HallClosedError(HALL_TEXTS.notOpen), HALL_TEXTS.notOpen],
+    ["Zugang entzogen (Prüfung der Anwendung)", new HallClosedError(HALL_TEXTS.noAccess), HALL_TEXTS.noAccess],
     ["Zugang entzogen (Datenbank, EV004)", { code: "EV004", message: "geheim" }, HALL_TEXTS.noAccess],
   ] as const;
 

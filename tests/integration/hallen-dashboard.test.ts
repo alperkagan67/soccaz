@@ -253,7 +253,7 @@ describe("Rechte und Mandantentrennung (AC-1, AC-4, AC-7, M1-E, M1-F, M1-K)", ()
       expect((await pendingHallInquiries(mine.id)).map((q) => q.venueId)).toEqual([own.id]); // nur die eigene Halle
       expect((await pendingHallInquiries(mine.id))[0]).toHaveProperty("players");
       expect(JSON.stringify(await pendingHallInquiries(mine.id))).not.toContain(a.name); // keine Spielernamen (AC-5)
-      await expect(answerHall(mine.id, id, foreign.id, true)).rejects.toThrow(/nicht zu deinem Konto/); // fremde Halle
+      await expect(answerHall(mine.id, id, foreign.id, true)).rejects.toThrow(/Zugang nicht mehr gültig/); // fremde Halle
       await answerHall(theirs.id, id, foreign.id, true);
       // Entzug des Zugangs von „own“, während die Anfrage offen ist: wird „unmanaged“ (nicht abgelehnt), das Veto beginnt
       await revokeVenueAccess(owner.id, own.id, "Entzug im Test");

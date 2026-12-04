@@ -5,6 +5,7 @@ import type { ActionState } from "@/lib/validation";
 import { parseBerlinLocal } from "@/lib/time";
 import { MAX_WINDOWS } from "@/lib/matchmaking";
 import { redirect } from "next/navigation";
+import { HallClosedError } from "./hall-answer-error";
 import { acceptSearch, joinQueue, leaveQueue, setOpenLobbyJoined } from "./matchmaking";
 import { db } from "@/db";
 import { and, desc, eq } from "drizzle-orm";
@@ -12,7 +13,7 @@ import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { proposeOption, voteOption, withdrawOption } from "./scheduling";
 import { requireUser } from "./session";
 import { answerHallRequest, banHall, type HallAnswerResult } from "./veto";
-import { HALL_TEXTS, describeHallDbFailure, meldungBleibt, pgCodeOf } from "@/lib/hall-answer-errors";
+import { HALL_TEXTS, describeHallDbFailure, pgCodeOf } from "@/lib/hall-answer-errors";
 import { acceptChallenge, challengeTeam, declineChallenge } from "./challenges";
 import { DomainError } from "./teams";
 import { planDecline } from "@/lib/hall-decline";
@@ -155,23 +156,26 @@ export async function declineChallengeAction(matchId: string): Promise<ActionSta
  * Antwort des Betreibers in einen Text für die Seite übersetzen (Plan 011 M2, 12.4): zu spät → neutraler Text; DomainError (veraltet, schon beantwortet, Zugang, Eingabe) → sein Text;
  * Datenbankfehler (EV001 bis EV004) → neutraler Text, nie die Datenbankmeldung (kann Freitext enthalten).
  */
-async function hallAnswer(fn: () => Promise<HallAnswerResult>): Promise<ActionState> {
+async function hallAnswer(fn: () => Promise<HallAnswerResult>): Promise<{ state: ActionState; bleibt: boolean }> {
   try {
     const r = await fn();
-    if (r.status === "late") return { error: HALL_TEXTS.late };
+    if (r.status === "late") return { state: { error: HALL_TEXTS.late }, bleibt: false };
   } catch (error) {
-    if (error instanceof DomainError) return { error: error.message };
+    if (error instanceof DomainError) return { state: { error: error.message }, bleibt: error instanceof HallClosedError };
     console.error("hallAnswer:", pgCodeOf(error) ?? "Fehler"); // nur der Fehlercode, nie Meldung oder Freitext
-    return { error: describeHallDbFailure(error).text };
+    const failure = describeHallDbFailure(error);
+    return { state: { error: failure.text }, bleibt: failure.kind === "no-access" };
   }
-  return { ok: true };
+  return { state: { ok: true }, bleibt: false };
 }
 
 /** Seiten neu laden, außer wenn dabei die Meldung mit der Karte verschwinden würde. */
-function neuLaden(matchId: string, result: ActionState): void {
-  if (meldungBleibt(result?.error)) return;
-  revalidatePath("/halle");
-  revalidatePath(`/lobby/${matchId}`);
+function antwortAbschliessen(matchId: string, { state, bleibt }: { state: ActionState; bleibt: boolean }): ActionState {
+  if (!bleibt) {
+    revalidatePath("/halle");
+    revalidatePath(`/lobby/${matchId}`);
+  }
+  return state;
 }
 
 /** Hallenbetreiber: Anfrage bestätigen (frei). `round` ist die Runde, die der Betreiber gesehen hat (veraltete Seiten werden abgelehnt). */
@@ -179,8 +183,7 @@ export async function answerHallAction(matchId: string, venueId: string, accept:
   await assertBereichOffen(); // TURNIER_ONLY: gesperrter Bereich
   const user = await requireUser("/halle");
   const result = await hallAnswer(() => answerHallRequest(user.id, matchId, venueId, accept, { round: round ?? undefined }));
-  neuLaden(matchId, result);
-  return result;
+  return antwortAbschliessen(matchId, result);
 }
 
 /**
@@ -194,8 +197,7 @@ export async function declineHallAction(matchId: string, venueId: string, round:
   if (plan.kind === "invalid") return { fieldErrors: plan.fieldErrors }; // nur am Feld: `Form` zeigt dazu den Hinweis, ein zweiter Alarm würde doppelt vorgelesen
   if (plan.kind === "not-wired") return { error: plan.error };
   const result = await hallAnswer(() => answerHallRequest(user.id, matchId, venueId, false, { reasonCode: plan.code, reason: plan.text, round: round ?? undefined }));
-  neuLaden(matchId, result);
-  return result;
+  return antwortAbschliessen(matchId, result);
 }
 
 /** Teammitglied tritt der offenen Lobby bei oder verlässt sie. */

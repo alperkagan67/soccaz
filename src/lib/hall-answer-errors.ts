@@ -14,11 +14,6 @@ export const HALL_TEXTS = {
 export type HallFailureKind = "late" | "form" | "no-access" | "technical";
 export type HallFailure = { kind: HallFailureKind; text: string };
 
-/**
- * Fälle, in denen ein Neuladen die Karte (oder die ganze Seite) entfernen würde: dann lädt die Aktion nicht neu, damit die Meldung stehen bleibt (Backlog 577).
- */
-export const meldungBleibt = (fehler: string | undefined): boolean => fehler === HALL_TEXTS.alreadyAnswered || fehler === HALL_TEXTS.notOpen || fehler === HALL_TEXTS.noAccess;
-
 /** pg-Fehlercode, auch wenn der Treiber (drizzle) den Fehler als `cause` einpackt. */
 export function pgCodeOf(error: unknown): string | null {
   let e: unknown = error;
