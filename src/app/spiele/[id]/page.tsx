@@ -113,12 +113,12 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/sp
           </p>
         )}
         {user && match.kind !== "tournament" && (
-          <p className="text-center text-xs">
+          <p className="text-center text-sm">
             <Link href={`/lobby/${match.id}`} className="text-muted underline">Zur Lobby</Link>
           </p>
         )}
         {canUser(user, "finance") && (match.status === "lobby" || match.status === "confirmed") && (
-          <p className="text-center text-xs">
+          <p className="text-center text-sm">
             <Link href={`/admin/finanzen/spiel/${match.id}`} className="text-muted underline" data-testid="finanzen-absage-link">Finanzen und Absage mit Erstattung</Link>
           </p>
         )}

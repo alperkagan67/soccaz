@@ -68,8 +68,8 @@ export function Recorder({ matchId, home, away, players, hasEvents }: { matchId:
         ))}
         {[home, away].map((t) => (
           <div key={`c-${t.id}`} className="grid grid-cols-2 gap-1">
-            <button className="btn btn-ghost !px-1 text-xs" disabled={pending} onClick={() => setPicker({ type: "yellow_card", team: t })}>Gelb</button>
-            <button className="btn btn-ghost !px-1 text-xs" disabled={pending} onClick={() => setPicker({ type: "red_card", team: t })}>Rot</button>
+            <button className="btn btn-ghost !px-1 text-sm" disabled={pending} onClick={() => setPicker({ type: "yellow_card", team: t })}>Gelb</button>
+            <button className="btn btn-ghost !px-1 text-sm" disabled={pending} onClick={() => setPicker({ type: "red_card", team: t })}>Rot</button>
           </div>
         ))}
       </div>
@@ -140,7 +140,7 @@ export function SubmitResultForm({ matchId, home, away, homeScore, awayScore, fi
       </div>
       {final ? (
         <>
-          <p className="text-xs text-muted">Als Veranstalter oder Admin trägst du das Endergebnis direkt ein: Es gilt sofort und lässt sich nicht ändern.</p>
+          <p className="text-sm text-muted">Als Veranstalter oder Admin trägst du das Endergebnis direkt ein: Es gilt sofort und lässt sich nicht ändern.</p>
           <ConfirmDialog
             trigger={{ label: "Endergebnis eintragen", variant: quiet ? "secondary" : "primary" }}
             title="Endergebnis eintragen?"
@@ -154,7 +154,7 @@ export function SubmitResultForm({ matchId, home, away, homeScore, awayScore, fi
         </>
       ) : (
         <>
-          <p className="text-xs text-muted">Das andere Team bestätigt das Ergebnis. Antwortet es 48 Stunden nicht, gilt es automatisch.</p>
+          <p className="text-sm text-muted">Das andere Team bestätigt das Ergebnis. Antwortet es 48 Stunden nicht, gilt es automatisch.</p>
           <button className={`btn ${quiet ? "btn-ghost" : "btn-primary"} w-full ${pending ? "disabled:opacity-60" : ""}`} disabled={pending || !hydrated} data-testid="result-submit">{pending ? "Bitte warten…" : "Ergebnis melden"}</button>
         </>
       )}
@@ -172,7 +172,7 @@ export function ConfirmPanel({ matchId, summary, deadlineText }: { matchId: stri
     <section className="card space-y-3">
       <h2 className="font-semibold">Ergebnis bestätigen</h2>
       <p>Das andere Team meldet: <strong>{summary}</strong></p>
-      <p className="text-xs text-muted">{deadlineText}</p>
+      <p className="text-sm text-muted">{deadlineText}</p>
       {!disputing ? (
         <div className="grid grid-cols-2 gap-2">
           <button className="btn btn-primary disabled:opacity-60" disabled={pending} onClick={() => run(() => confirmResultAction(matchId))}>Bestätigen</button>
@@ -252,7 +252,7 @@ export function MvpPanel({ matchId, candidates, myVote, closesText }: { matchId:
     <section className="card space-y-3" aria-label="Spieler des Spiels">
       <div>
         <h2 className="font-semibold">Wer war Spieler des Spiels?</h2>
-        <p className="text-xs text-muted">{closesText} Du kannst nicht für dich selbst stimmen.</p>
+        <p className="text-sm text-muted">{closesText} Du kannst nicht für dich selbst stimmen.</p>
       </div>
       <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {candidates.map((c) => (
@@ -283,12 +283,12 @@ export function NoShowList({ matchId, players, selfId }: { matchId: string; play
   return (
     <details className="card space-y-2">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Nicht erschienen markieren</summary>
-      <p className="mt-2 text-xs text-muted">Nur sichtbar für Captains. Das fließt in die private Zuverlässigkeit ein und lässt sich innerhalb von 7 Tagen zurücknehmen.</p>
+      <p className="mt-2 text-sm text-muted">Nur sichtbar für Captains. Das fließt in die private Zuverlässigkeit ein und lässt sich innerhalb von 7 Tagen zurücknehmen.</p>
       <ul className="space-y-2">
         {players.filter((p) => p.userId !== selfId).map((p) => (
           <li key={p.userId} className="flex items-center justify-between gap-2 text-sm">
             <span className={p.noShow ? "text-ink line-through" : ""}>{p.name}</span>
-            <button className="btn btn-ghost !min-h-11 !px-3 text-xs" disabled={pending} onClick={() => run(() => markNoShowAction(matchId, p.userId, !p.noShow))}>
+            <button className="btn btn-ghost !min-h-11 !px-3 text-sm" disabled={pending} onClick={() => run(() => markNoShowAction(matchId, p.userId, !p.noShow))}>
               {p.noShow ? "Doch da" : "Nicht erschienen"}
             </button>
           </li>
