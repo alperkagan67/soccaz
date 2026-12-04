@@ -44,6 +44,13 @@ test("Veranstalter legt ein kostenloses Turnier an: Gratis-Hinweis statt Preisfe
   await expect(org).toHaveURL(/\/turniere\/[0-9a-f-]{36}/, { timeout: 60_000 });
   const flow = org.getByTestId("free-flow");
   await expect(flow).toBeVisible();
+  // Backlog 538: direkt nach dem Anlegen sagt die Seite, dass es geklappt hat und was als Nächstes kommt; der Hinweis nennt keinen unsichtbaren Knopf
+  const neu = org.getByTestId("turnier-neu");
+  await expect(neu).toContainText("Dein Turnier ist angelegt.");
+  await expect(neu).toContainText("Nächster Schritt:");
+  await expect(neu).toHaveAttribute("role", "status");
+  await expect(org.getByTestId("organizer-box")).toContainText("Sobald mindestens 4 Teams komplett sind, erscheint hier der Knopf zum Starten.");
+  await expect(org.getByTestId("organizer-box")).not.toContainText("den Knopf „Anmeldung schließen“");
   await expect(flow).toContainText("Teams melden sich über den Einladungslink an");
   await expect(flow).toContainText("Die Teilnahmegebühr regelt der Veranstalter außerhalb von Socaz.");
   await expect(org.getByTestId("pricing-box")).toHaveCount(0);
