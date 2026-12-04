@@ -10,7 +10,8 @@ export function HinweisAbbau() {
     return hinweisAbbauen({
       hatAttribut: () => html.hasAttribute(LOOK_HINWEIS_ATTRIBUT),
       entferneAttribut: () => html.removeAttribute(LOOK_HINWEIS_ATTRIBUT),
-      lookMarkerDa: () => document.querySelector("[data-look]:not([data-look-ende])") !== null,
+      // auch der Fokus-Abschnitt der Assistenten ist dunkel (Backlog 518); `section`, weil der body dasselbe Attribut trägt
+      lookMarkerDa: () => document.querySelector("[data-look]:not([data-look-ende]), section[data-fokus-layout]:not([data-fokus-ende])") !== null,
       loescheHinweis: () => {
         try {
           sessionStorage.removeItem(LOOK_HINWEIS_SCHLUESSEL);
