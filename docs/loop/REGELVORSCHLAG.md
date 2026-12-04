@@ -486,7 +486,7 @@ Vorschlag: Lokale Test- und Dev-Server sowie Playwright-Läufe in Worktrees werd
 
 Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt). Der Task Manager hat die Vorgabe schon als Arbeitsweise angeordnet.
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** Praxis seit 2026-12-04; die Regel wartet auf den Nutzer; ein Code-Fix ist in Arbeit.
 
 ## Nicht Teil dieser Datei
 
