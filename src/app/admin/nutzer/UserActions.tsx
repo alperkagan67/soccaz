@@ -20,14 +20,14 @@ export function UserActions({ userId, role, banned, pro, isSelf, canSetRole = fa
       <label className="sr-only" htmlFor={`role-${userId}`}>Rolle</label>
       <select
         id={`role-${userId}`}
-        className="field !min-h-9 !w-auto"
+        className="field !w-auto"
         defaultValue={role}
         disabled={pending || isSelf || !canSetRole}
         onChange={(e) => run(() => setRoleAction(userId, e.target.value))}
       >
         {ASSIGNABLE_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}
       </select>
-      <button className="btn btn-ghost !min-h-9" disabled={pending} onClick={() => run(() => setProBadgeAction(userId, !pro))}>
+      <button className="btn btn-ghost" disabled={pending} onClick={() => run(() => setProBadgeAction(userId, !pro))}>
         {pro ? "Profi-Badge entziehen" : "Profi-Badge geben"}
       </button>
       {!isSelf && (

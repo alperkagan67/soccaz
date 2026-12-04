@@ -57,7 +57,7 @@ export default async function AdminLeaguesPage() {
                   <Link href={`/ligen/${l.id}`} className="font-semibold hover:text-accent-fg">{l.name}</Link>
                   <span className="block text-xs text-muted">{l.city ?? "Ganz NRW"} · {l.starts_on} bis {l.ends_on} · {l.status === "finished" ? "beendet" : "läuft"}</span>
                 </span>
-                {l.status !== "finished" && <ActionButton action={finishLeagueAction.bind(null, l.id)} label="Saison beenden" confirm="Saison beenden und Meister festlegen? Das lässt sich nicht zurücknehmen." className="btn btn-danger !min-h-9 !px-3 text-xs" />}
+                {l.status !== "finished" && <ActionButton action={finishLeagueAction.bind(null, l.id)} label="Saison beenden" confirm="Saison beenden und Meister festlegen? Das lässt sich nicht zurücknehmen." className="btn btn-danger !px-3 text-xs" />}
               </div>
               <ul className="space-y-1 text-sm">
                 {d?.table.map((t) => (
