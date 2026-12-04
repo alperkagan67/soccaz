@@ -32,7 +32,7 @@ test("Teamseite: Kader als Zeilen mit Wertung und Stufen-Chip für Angemeldete, 
   // Gast: nur Anzahl, kein Name, keine Wertung, kein Chip in der Kader-Liste
   const anon = await (await browser.newContext()).newPage();
   await anon.goto(`/teams/${slug}`);
-  await expect(anon.getByTestId("roster-guest")).toContainText("4 Spieler im Kader");
+  await expect(anon.getByTestId("roster-guest")).toContainText("4 Spieler");
   await expect(anon.getByTestId("member")).toHaveCount(0);
   await expect(anon.getByTestId("player-row")).toHaveCount(0);
   const html = await anon.content();
@@ -63,7 +63,7 @@ test("Teamseite: Kader als Zeilen mit Wertung und Stufen-Chip für Angemeldete, 
   const stuermer = members.filter({ hasText: names[1] });
   await expect(stuermer.getByTestId("player-row-rating")).toHaveText("61");
   await expect(stuermer.getByTestId("player-card-tier")).toHaveText("Rasen");
-  await expect(stuermer.getByTestId("player-row-position")).toContainText("Angriff");
+  await expect(stuermer.getByTestId("player-row-position")).toContainText("ST · Sturm"); // Anzeige aus position-anzeige.ts, gespeichert bleibt Angriff
   await expect(members.filter({ hasText: names[2] }).getByTestId("player-card-tier")).toHaveText("Pokal");
   await expect(page.getByTestId("roster")).toHaveClass(/card/);
   await expect(members.first()).not.toHaveClass(/card/);

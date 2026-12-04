@@ -272,7 +272,7 @@ describe("R-T183: Auswaertsteam und nicht eingerichtete Konten", () => {
     expect(seat.teamId).toBe(g.match.awayTeamId);
     const rootRow = (await db.select().from(paymentCharges).where(eq(paymentCharges.id, g.rootRow.id)))[0];
     expect(rootRow.slotTeamId).toBe(g.match.awayTeamId);
-    const notes = async (id: string) => (await db.select().from(notifications).where(eq(notifications.userId, id))).filter((n) => n.title === "Kader geändert").length;
+    const notes = async (id: string) => (await db.select().from(notifications).where(eq(notifications.userId, id))).filter((n) => n.title === "Platz neu besetzt").length;
     expect(await notes(g.adminB.id)).toBe(1); // Captain des Auswaertsteams
     expect(await notes(g.adminA.id)).toBe(0); // nicht der des Heimteams
   });

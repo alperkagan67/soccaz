@@ -25,7 +25,6 @@ import { fakeCardAllowed } from "@/server/payments/mode";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { getCurrentUser } from "@/server/session";
 import { getTournament, MIN_PLAYERS_PER_TEAM } from "@/server/tournaments";
-import { gesperrtFuerNutzer, pfadGesperrt } from "@/lib/turnier-only";
 import { BoardInfo } from "./BoardInfo";
 import { BracketView } from "./BracketView";
 import { BracketLook } from "./BracketLook";
@@ -97,7 +96,6 @@ export default async function TournamentPage({ params, searchParams }: PageProps
 
   // Worte der Ampel auf der Turnierseite (Tooltip und Vorlesen): dieselben wie die Legende, nie „In der Lobby“ (das ist das Wort der Spiele)
   const ampelWorte: Record<Light, string> = { red: "Angemeldet", orange: "Team komplett", green: noMoney ? "bereit" : data.cardMode ? "Karte hinterlegt" : "Bezahlt" };
-  const mitspielerWeg = !(gesperrtFuerNutzer(user) && pfadGesperrt("/mitspieler")); // TURNIER_ONLY sperrt /mitspieler: dann nur Weg 1
   const lightOf = (teamReady: boolean, paid: boolean): Light => (paid ? "green" : teamReady ? "orange" : "red");
 
   // Neuer Look (Paket 5b-2a, Schalter look_start_enabled, Standard AUS): nur Kopf, Veranstalter-Bereich (zugeklappt) und leere Teamliste werden anders dargestellt; Daten, Aktionen und alle Texte sind dieselben
@@ -179,7 +177,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
     </>
   );
   const locale = await getLocale();
-  const regFormular = zeigtAnmeldung && v ? <RegisterForm tournamentId={t.id} teams={v.registerableTeams} mindest={MIN_PLAYERS_PER_TEAM} mitspielerWeg={mitspielerWeg} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} /> : null;
+  const regFormular = zeigtAnmeldung && v ? <RegisterForm tournamentId={t.id} teams={v.registerableTeams} mindest={MIN_PLAYERS_PER_TEAM} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} /> : null;
   const teamHinweis = zeigtTeamHinweis ? <NoTeamHint locale={locale} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} /> : null;
   const ablauf = (
     <>
@@ -300,7 +298,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       {venueOptions && <TournamentVenuePick tournamentId={t.id} options={venueOptions} declinedCode={declined && declinedCode ? DECLINE_LABELS[declinedCode] : null} />}
       {!imLook && (
         <>
-      {v && v.registerableTeams.length > 0 && !data.deadlinePassed && <RegisterForm tournamentId={t.id} teams={v.registerableTeams} mindest={MIN_PLAYERS_PER_TEAM} mitspielerWeg={mitspielerWeg} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} />}
+      {v && v.registerableTeams.length > 0 && !data.deadlinePassed && <RegisterForm tournamentId={t.id} teams={v.registerableTeams} mindest={MIN_PLAYERS_PER_TEAM} aus={aus && noMoney} noMoney={noMoney} token={t.isPrivate && data.tokenOk ? token : null} />}
       {v && data.registrationOpen && !v.isOrganizer && !v.captainTeamId && !v.myTeamId && v.registerableTeams.length === 0 && v.joinableTeamIds.length === 0 && (
         <NoTeamHint locale={await getLocale()} href={`/app/teams/neu?next=${encodeURIComponent(`/turniere/${t.id}${tokenQuery}`)}`} />
       )}

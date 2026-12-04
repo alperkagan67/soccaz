@@ -60,8 +60,8 @@ describe("Finanz-Reporting", () => {
     expect(o.topupsCents - base.topupsCents).toBe(0); // Kartenpfad: keine Aufladung
     expect(o.refundsCents - base.refundsCents).toBe(0); // keine Abrechnungsdifferenz, der Anteil wird genau abgebucht
     expect(o.liabilityCents - base.liabilityCents).toBe(0); // kein Restguthaben
-    expect(o.feesCents).toBe(0);
-    expect(o.promoCents).toBe(0);
+    expect(o.feesCents - base.feesCents).toBe(0); // Differenz zum Grundstand: Reste der Entwicklungsdaten zählen nicht mit
+    expect(o.promoCents - base.promoCents).toBe(0);
   });
 
   it("Spieleliste zeigt Zahler, Einnahmen, Kosten und Marge", async () => {

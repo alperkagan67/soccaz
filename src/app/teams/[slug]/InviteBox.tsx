@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { createInviteAction } from "@/server/actions";
 
 /** quiet: in der Lobby (eigene Hauptaktion, AC-30) kein oranger Knopf und keine Karte in der Karte. */
-export function InviteBox({ teamId, teamName, quiet = false, kontoSatz }: { teamId: string; teamName: string; quiet?: boolean; kontoSatz?: string }) {
+export function InviteBox({ teamId, teamName, quiet = false, kontoSatz, ankerId }: { teamId: string; teamName: string; quiet?: boolean; kontoSatz?: string; /** Sprungziel; nur dort setzen, wo die Box einmal je Seite steht (Teamseite) */ ankerId?: string }) {
   const main = quiet ? "btn btn-ghost" : "btn btn-primary";
   const [url, setUrl] = useState<string>();
   const [error, setError] = useState<string>();
@@ -36,7 +36,7 @@ export function InviteBox({ teamId, teamName, quiet = false, kontoSatz }: { team
     : "#";
 
   return (
-    <div className={quiet ? "space-y-3 border-t border-line pt-2" : "card space-y-3"}>
+    <div id={ankerId} className={quiet ? "space-y-3 border-t border-line pt-2" : "card space-y-3"}>
       <h2 className="font-semibold">Spieler einladen</h2>
       {url ? (
         <>
