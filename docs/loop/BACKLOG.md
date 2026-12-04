@@ -617,7 +617,7 @@ Status: offen / in Arbeit / fertig.
 | 612 | **Gesuchseite: Gäste und neue Konten haben nach einer Annahme keinen Weg weiter** (z. B. „Offene Spiele ansehen“). Quelle: Erstnutzer-Kurzlauf (2026-12-04). | offen (niedrig) |
 | 613 | **Kartenformular: Ein beim Anzeigen gescheitertes Laden des Zahlungsskripts bleibt gemerkt,** es gibt keinen neuen Versuch (wie bei 607 in der Freigabe lösen). | offen (niedrig) |
 | 614 | **Wächter für den Stripe-Import: Unterpfade (`/lib`, `/dist`) und Importe mitten in der Zeile erfassen.** | offen (niedrig) |
-| 615 | **`migrate-check`: Eine frische Datenbank meldet 1 Fehler „kein Protokolleintrag“.** Ursache ist nur die Migration 0054: Sie protokolliert immer eine Zeile `migration_0054_tournament_cleanup`, auch mit Zähler 0 (0045 ist nicht beteiligt). Fix im Prüfskript geplant. Bestand. | offen |
+| 615 | **`migrate-check`: Eine frische Datenbank meldet 1 Fehler „kein Protokolleintrag“.** Ursache ist nur die Migration 0054: Sie protokolliert immer eine Zeile `migration_0054_tournament_cleanup`, auch mit Zähler 0 (0045 ist nicht beteiligt). Fix im Prüfskript geplant. Bestand. | erledigt (#716, `bbeb7630`) |
 | 616 | **Gesuchseite offen, angemeldet ohne Team: „Team gründen“ ist nur ein Umriss,** es gibt keine Hauptaktion. Quelle: Review zu 612 (2026-12-04). | offen (niedrig) |
 | 617 | **Gesuchseite: Eine offene Herausforderung an ein anderes Team zeigt nur einen Hinweistext** ohne Weg weiter. Quelle: Review zu 612 (2026-12-04). | offen (niedrig) |
 | 618 | **Teamseite: Die Beschriftungen der Statistik sind 12 px groß** (Mindestmaß 14 px). Quelle: Erstnutzer-Test 600 (2026-12-04). | offen (niedrig) |
@@ -646,3 +646,4 @@ Status: offen / in Arbeit / fertig.
 | 641 | **Turnierseite: „Nur wer diesen Link hat …“, Legende und weitere Zeilen mit 12 px** (Mindestmaß 14 px). Quelle: Kombi-2 B (2026-12-04). | offen (niedrig) |
 | 642 | **Gesuchseite: „Elo 1000 (geschätzt)“ und die Initialen mit 12 px** (Mindestmaß 14 px). Vergleiche 558 (Liste `/suche`). Quelle: Kombi-2 B (2026-12-04). | offen (niedrig) |
 | 643 | **React (Next 16.4.6): `hideOrUnhideDehydratedBoundary` kennt nur `/$`, nicht das Activity-Ende `/&`** und versteckt Geschwister nach `Activity` mit; umgangen in 633 (`data-look-inhalt`). Bei einem React- oder Next-Update prüfen, ob behoben, dann die Klammer entfernen. Quelle: Task Manager (2026-12-04). | offen (beobachten) |
+| 644 | **Installationshinweis: Nach dem Schließen mit × liegt der Fokus auf `body`** (Tastaturbedienung beginnt von vorn). Quelle: Task Manager (2026-12-04). | offen (niedrig) |
