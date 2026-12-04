@@ -199,6 +199,7 @@ PRs mit DB-Migration, Zahlungen oder Auth, die der Task Manager selbst gemergt h
 | #707 | 2026-12-04 | `b4be02f6` | Zahlungen (Anzeige): bei Preis 0 fragt die Lobby nirgends nach einer Karte (neu `karteGefragt`; offener Preis wie bisher); Server-Regeln, Beträge und Datenbank unverändert; keine Migration | niedrig: ein fälschlich als 0 geführter Preis blendet den Karten-Schritt aus (Server verlangt dann ebenfalls keine Karte); Zahlungen AUS unverändert |
 | #708 | 2026-12-04 | `776415a1` | Auth (nur Oberfläche): Abmelden im Konto-Menü zeigt „Wird abgemeldet …“, zweiter Klick und übrige Menü-Einträge währenddessen gesperrt; Abmeldung selbst (signOut, Ziel) unverändert; keine Migration | niedrig: Wege außerhalb des Menüs nicht gesperrt |
 | #709 | 2026-12-04 | `ba8e23a8` | Zugriff: Angemeldete ohne Zugang zu einem privaten Spiel sehen unter derselben Adresse eine Erklärung statt einer Umleitung, ohne Angaben zum Spiel; wer die Lobby sieht, ist unverändert; Gäste, unbekannte Kennungen und Live-Kanal wie bisher; keine Migration | niedrig: neue Antwortseite im Zugriffspfad; sie enthält keine Spieldaten (Integrationstest `lobby-kein-zugang`, Erstnutzer-Test) |
+| #712 | 2026-12-04 | `148795e8` | Zahlungen: Testmodus hat Vorrang vor dem Anbieter-Schluessel; Live-Schluessel ausserhalb der Produktion verweigert Start und Anbieter-Zugriff; keine Migration | niedrig: lokale Pruefung gegen den Anbieter nur ohne Testmodus |
 
 Nummernlücken: #74 wurde durch #76 ersetzt, #66 durch #68 (keine eigenen Einträge).
 

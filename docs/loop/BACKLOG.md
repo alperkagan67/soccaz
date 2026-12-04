@@ -503,8 +503,8 @@ Status: offen / in Arbeit / fertig.
 | 497 | **Nach dem Teambeitritt zeigt „Zurück zum Spiel“ den alten Stand** bis zum Neuladen. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
 | 498 | **Texte rund um die Annahme:** einfache Mitglieder lesen „kein Team, bei dem du Captain bist“ ohne Hinweis, dass ihr Captain annimmt; „1 Mitglieder“; Beschriftung „Einladungslink eines Teams einfügen“ mit 13,6 px. Quelle: Erstnutzer-Test S3 (2026-12-03). | offen |
 | 499 | **Härtung S1, S2, S4:** Listen und Annahme berücksichtigen den Stand von Konten und Teams einheitlich. Quelle: Entscheid 2026-12-03. | **erledigt** (#665 `21d2913c`, 2026-12-03) |
-| 500 | **„Team auflösen“ (Teamverwaltung) ist optisch kleiner als seine Tippfläche** (`!min-h-9`, die 44 px entstehen nur durch Strecken). Quelle: w1, 2026-12-03. | offen (niedrig) |
-| 501 | **Ältere Look-Regeln gelten auch für die versteckte Vorseite** (`look.css`, ohne `:not([data-look-ende])`): sie kann Mittelknopf oder Hauptaktion der neuen Seite verändern. Nach #670 nachziehen. Quelle: w1, 2026-12-03. | offen |
+| 500 | **„Team auflösen“ (Teamverwaltung) ist optisch kleiner als seine Tippfläche** (`!min-h-9`, die 44 px entstehen nur durch Strecken). Quelle: w1, 2026-12-03. Nachtrag 2026-12-04 (Erstnutzer 600): sichtbar 36 px hoch. | offen (niedrig) |
+| 501 | **Ältere Look-Regeln gelten auch für die versteckte Vorseite** (`look.css`, ohne `:not([data-look-ende])`): sie kann Mittelknopf oder Hauptaktion der neuen Seite verändern. Nach #670 nachziehen. Quelle: w1, 2026-12-03. Nachtrag 2026-12-04: Auch die Regeln für den Mittelknopf der unteren Leiste (`look.css`, rund um Zeile 820, und `[data-suche]`) schließen `[data-look-ende]` nicht aus; nach einem Client-Seitenwechsel erscheint ein falscher Umriss. | offen |
 | 502 | **Hallenliste: eine Seite hinter dem Ende ist leer**, „Zurück“ führt wieder auf eine leere Seite; Gesamtseitenzahl oder „zur letzten Seite“ fehlt. Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
 | 503 | **Kontaktseite ohne Adresse,** obwohl die Hallen- und die Hilfeseite dorthin verweisen. Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
 | 504 | **Look AUS: Fragezeilen der Hilfe nur 24 px hoch,** der Hinweis zur englischen Fassung 12 px. Quelle: Erstnutzer-Test zu #670 (2026-12-03). | offen |
@@ -584,7 +584,7 @@ Status: offen / in Arbeit / fertig.
 | 579 | **Niedrig: Team-Gründung: Grenzen bei gleichzeitigen Anfragen prüfen.** Quelle: Review (2026-12-04). | offen (niedrig) |
 | 580 | **Niedrig, Betrieb: Dauerhafte Fehler des Zahlungsanbieters beim Abbuchen bleiben unsichtbar:** der Vorgang bleibt offen ohne Fehlerkennung und ohne Logzeile, der Job meldet Erfolg. Vorschlag: je Lauf eine Logzeile ohne Personendaten (nur Fehlerklasse und Anzahl). Quelle: Diagnose zu 547 (2026-12-04). | offen (niedrig) |
 | 581 | **Hallenantworten:** Reihenfolge der Prüfungen (Status vor Zugang) prüfen. | offen |
-| 582 | **Niedrig, Lobby am Desktop: zwei gleich wichtige Knöpfe:** „Installieren“ im Installationshinweis ist so orange wie die Hauptaktion. Quelle: Erstnutzer-Test der Aktionsleiste (2026-12-04). | offen (niedrig) |
+| 582 | **Niedrig, Lobby am Desktop: zwei gleich wichtige Knöpfe:** „Installieren“ im Installationshinweis ist so orange wie die Hauptaktion. Quelle: Erstnutzer-Test der Aktionsleiste (2026-12-04). Nachtrag 2026-12-04 (Erstnutzer 600): gilt auf jeder Seite; „Installieren“ ist 36 px hoch, das Schließen-Kreuz 26 mal 24 px. | offen (niedrig) |
 | 583 | **Niedrig, Lobby: „Spielort festlegen“ springt zum Abschnitt, setzt aber keinen Fokus ins Eingabefeld.** Quelle: Erstnutzer-Test der Aktionsleiste (2026-12-04). | offen (niedrig) |
 | 584 | **Niedrig, Abmelden: Tipp in der unteren Navigation während des Abmeldens** wirkt verschluckt; nach dem Abmelden landet man auf dem getippten Ziel statt auf der Startseite (abgemeldet). Quelle: Erstnutzer-Test (2026-12-04). | offen (niedrig) |
 | 585 | Doppel zu 514 („Abmelden“ vom Spiel, verwechselbar mit dem Konto-Abmelden). Dort geführt. Quelle: Task Manager (2026-12-04). | Doppel zu 514 |
@@ -609,9 +609,17 @@ Status: offen / in Arbeit / fertig.
 | 604 | Härtung Zahlung: Preisregel-Stichtag (Details lokal) | offen |
 | 605 | **Admin, Finanzseite eines Spiels am Handy (390 px):** In der Zeile je Anteil sind „Betrag“ (46 px, „10,00“ abgeschnitten) und „Grund“ (42 px) zu schmal, weil der Knopf „Ausnahme-Erstattung buchen“ (206 px, zweizeilig) die Zeile füllt. Auf `main` gleich wie mit 483. Vorschlag: unter 640 px Felder untereinander, Knopf in voller Breite. Vergleiche 483. Quelle: Erstnutzer-Test L11 (2026-12-04). | erledigt mit `fix/admin-finanzen-zeile-605` (nach 483), noch nicht in `main` |
 | 606 | **Admin-Navigation: Die Zähler stehen mit 12 px** (Mindestmaß 14 px). Vergleiche 527, 534. Quelle: Erstnutzer-Test L11 (2026-12-04). | erledigt mit `fix/admin-nutzer-ligen-14px` (Push folgt) |
-| 607 | **Zahlungen im Testmodus: Das Kartenformular lädt Stripe.js, wenn der öffentliche Schlüssel gesetzt ist,** auch bei `PAYMENTS_FAKE=1` (nur der öffentliche Schlüssel, keine Kunden oder Abbuchungen). Ziel: im Testmodus nicht laden. Nur Test- und Dev-Server. | offen (niedrig) |
+| 607 | **Zahlungen im Testmodus: Das Kartenformular lädt Stripe.js, wenn der öffentliche Schlüssel gesetzt ist,** auch bei `PAYMENTS_FAKE=1` (nur der öffentliche Schlüssel, keine Kunden oder Abbuchungen). Ziel: im Testmodus nicht laden. Nur Test- und Dev-Server. | offen, Fix als #714 in der CI |
 | 608 | **Lobby: `sperrText` und `cardDisplays`/`myFailure` lesen `cardOn`** statt der einen Quelle `kartenAnzeige` (`src/app/lobby/[id]/page.tsx`); vereinheitlichen. | offen (niedrig) |
 | 609 | Gesuchseite: Weiterleitung bei Herausforderungen wie 597 nur für Mitglieder (Härtung; Details lokal). | offen (niedrig) |
 | 610 | **Datenbank: Index auf `matches.request_id`** (eigener Migrations-Task). | offen (niedrig) |
 | 611 | **Gesuchseite: Nach der Annahme zeigt die Zurück-Taste die alte Seite mit „Spiel annehmen“** (Browser-Cache); erst Neuladen zeigt „Zur Lobby“. Quelle: Erstnutzer-Kurzlauf (2026-12-04). | offen |
 | 612 | **Gesuchseite: Gäste und neue Konten haben nach einer Annahme keinen Weg weiter** (z. B. „Offene Spiele ansehen“). Quelle: Erstnutzer-Kurzlauf (2026-12-04). | offen (niedrig) |
+| 613 | **Kartenformular: Ein beim Anzeigen gescheitertes Laden des Zahlungsskripts bleibt gemerkt,** es gibt keinen neuen Versuch (wie bei 607 in der Freigabe lösen). | offen (niedrig) |
+| 614 | **Wächter für den Stripe-Import: Unterpfade (`/lib`, `/dist`) und Importe mitten in der Zeile erfassen.** | offen (niedrig) |
+| 615 | **`migrate-check`: Eine frische Datenbank meldet 1 Fehler „kein Protokolleintrag“** (die Migrationen 0045 und 0054 schreiben `audit_log`). Bestand. | offen |
+| 616 | **Gesuchseite offen, angemeldet ohne Team: „Team gründen“ ist nur ein Umriss,** es gibt keine Hauptaktion. Quelle: Review zu 612 (2026-12-04). | offen (niedrig) |
+| 617 | **Gesuchseite: Eine offene Herausforderung an ein anderes Team zeigt nur einen Hinweistext** ohne Weg weiter. Quelle: Review zu 612 (2026-12-04). | offen (niedrig) |
+| 618 | **Teamseite: Die Beschriftungen der Statistik sind 12 px groß** (Mindestmaß 14 px). Quelle: Erstnutzer-Test 600 (2026-12-04). | offen (niedrig) |
+| 619 | **Teamseite: „Senden“ beim Kommentar ist gefüllt** und steht damit neben der Hauptaktion der Seite. Quelle: Erstnutzer-Test 600 (2026-12-04). | offen (niedrig) |
+| 620 | **Der Menüpunkt „Benachrichtigungen“ führt erst zum Posteingang,** nicht zu den Einstellungen der Benachrichtigungen. Quelle: Erstnutzer-Test 600/602 (2026-12-04). | offen (niedrig) |
