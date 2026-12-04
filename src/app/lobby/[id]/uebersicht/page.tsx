@@ -103,7 +103,7 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
       )}
 
       <section className="card space-y-2" aria-label="Notfall" data-testid="emergency">
-        <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">Notfall</h2>
+        <h2 className="text-sm font-semibold uppercase tracking-wide text-muted">Notfall</h2>
         <p className="text-sm text-muted">Falls am Spieltag etwas schiefgeht (Halle zu, Verspätung, Streit), erreicht ihr den Socaz-Betreiber hier:</p>
         {phone ? (
           <a href={`tel:${phone.replace(/[^+0-9]/g, "")}`} className="btn btn-primary w-full text-lg" data-testid="emergency-phone">{phone}</a>

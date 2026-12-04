@@ -32,6 +32,17 @@ describe("PrivateHallPanel", () => {
     expect(m).toContain("Halle und Termin speichern");
     expect(m).not.toContain("<details");
   });
+  it("Fristen: angefragt nennt die Antwortfrist, abgesagt die Frist für die neue Wahl, je mit dem nächsten Schritt als Knopf zum Formular", () => {
+    const a = panel({ zustand: "angefragt", frist: "Mi., 09.12., 19:30 Uhr" });
+    expect(a).toContain("Die Halle antwortet bis Mi., 09.12., 19:30 Uhr.");
+    expect(a).toMatch(/<a href="#halle-termin"[^>]*>Halle oder Termin ändern<\/a>/);
+    const b = panel({ frist: "Mi., 09.12., 19:30 Uhr" });
+    expect(b).toContain("Neuen Termin wählen bis Mi., 09.12., 19:30 Uhr.");
+    expect(b).toMatch(/<a href="#halle-termin"[^>]*>Neuen Termin wählen<\/a>/);
+    for (const m of [a, b]) expect(m).toContain('id="halle-termin"');
+    expect(panel({ zustand: "angefragt" })).not.toContain("private-hall-frist"); // ohne Frist keine leere Zeile
+    expect(panel({ zustand: "steht", frist: "x" })).not.toContain("private-hall-frist");
+  });
   it("angefragt: Status 'muss noch zusagen' und Formular; steht: Änderung hinter 'Halle oder Termin ändern'", () => {
     expect(panel({ zustand: "angefragt" })).toContain("muss noch zusagen");
     const steht = panel({ zustand: "steht" });
