@@ -1,6 +1,8 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { darfZeigen, imAblauf } from "@/lib/install-hinweis";
 
 type BeforeInstallPromptEvent = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: string }> };
 type Env = "server" | "hidden" | "ios" | "other";
@@ -19,6 +21,7 @@ function detect(): Env {
   if (readDismissed()) return "hidden";
   const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as unknown as { standalone?: boolean }).standalone === true;
   if (standalone) return "hidden";
+  if (!darfZeigen(window.localStorage, window.sessionStorage)) return "hidden"; // erst beim zweiten Besuch oder nach einer sinnvollen Aktion (Backlog 378)
   const ua = navigator.userAgent;
   return /iPad|iPhone|iPod/.test(ua) && !/CriOS|FxiOS/.test(ua) ? "ios" : "other";
 }
@@ -28,6 +31,7 @@ const subscribe = () => () => {};
 /** Zeigt auf dem Handy einen Hinweis zum Installieren: Android per Knopf, iPhone mit Anleitung (Push geht dort nur installiert). push = Web-Push ist eingerichtet; ohne wird nichts versprochen. */
 export function InstallHint({ push }: { push: boolean }) {
   const env = useSyncExternalStore(subscribe, detect, (): Env => "server");
+  const pfad = usePathname();
   const [deferred, setDeferred] = useState<BeforeInstallPromptEvent | null>(null);
   const [closed, setClosed] = useState(false);
 
@@ -40,7 +44,7 @@ export function InstallHint({ push }: { push: boolean }) {
     return () => window.removeEventListener("beforeinstallprompt", onPrompt);
   }, []);
 
-  const visible = !closed && (env === "ios" || (env === "other" && deferred !== null));
+  const visible = !closed && !imAblauf(pfad ?? "") && (env === "ios" || (env === "other" && deferred !== null)); // nie während Anmelden, Willkommen oder in einem Assistenten
   if (!visible) return null;
 
   const dismiss = () => {
@@ -53,7 +57,7 @@ export function InstallHint({ push }: { push: boolean }) {
   };
 
   return (
-    <aside className="print-hide card flex items-start gap-3 border-accent" aria-label="App installieren">
+    <aside className="print-hide card install-hinweis flex items-start gap-3 border-accent" data-install-hinweis="" aria-label="App installieren">
       <div className="flex-1 space-y-1 text-sm">
         <p className="font-semibold">Socaz als App nutzen</p>
         {env === "ios" ? (
@@ -62,7 +66,7 @@ export function InstallHint({ push }: { push: boolean }) {
           <>
             <p className="text-muted">Installiere Socaz auf deinem Startbildschirm für schnellen Zugriff{push ? " und Push-Nachrichten" : ""}.</p>
             <button
-              className="btn btn-primary !min-h-9"
+              className="btn btn-primary"
               onClick={async () => {
                 await deferred?.prompt();
                 await deferred?.userChoice;
@@ -74,7 +78,7 @@ export function InstallHint({ push }: { push: boolean }) {
           </>
         )}
       </div>
-      <button className="px-2 text-muted hover:text-ink" onClick={dismiss} aria-label="Hinweis schließen">×</button>
+      <button className="inline-flex size-11 shrink-0 items-center justify-center text-muted hover:text-ink" onClick={dismiss} aria-label="Hinweis schließen">×</button>
     </aside>
   );
 }
