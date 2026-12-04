@@ -75,7 +75,8 @@
       "privatspiel-fristen.spec.ts",
       "l11-spieler.spec.ts",
       "l11-veranstalter.spec.ts",
-      "l11-captain.spec.ts"
+      "l11-captain.spec.ts",
+      "nicht-gefunden.spec.ts"
     ],
     "4": [
       "halle-turnier.spec.ts",

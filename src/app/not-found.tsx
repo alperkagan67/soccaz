@@ -1,4 +1,8 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+// Backlog 529: Detailseiten prüfen erst zur Anfragezeit, die Antwort bleibt dann HTTP 200 (Streaming, Next setzt noindex). Der Titel sagt, was da ist.
+export const metadata: Metadata = { title: "Seite nicht gefunden" };
 
 export default function NotFound() {
   return (
