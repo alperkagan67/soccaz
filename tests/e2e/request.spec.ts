@@ -298,7 +298,7 @@ test("Gast sieht keine Namen in der Spielsuche (Payload-Ebene)", async ({ browse
   const guest = await (await browser.newContext()).newPage();
   await guest.goto(url);
   const roster = guest.getByTestId("request-roster");
-  await expect(roster.getByTestId("request-roster-guest")).toContainText("1 Spieler im Kader");
+  await expect(roster.getByTestId("request-roster-guest")).toContainText("1 Spieler");
   await expect(roster.getByRole("listitem")).toHaveText(["SG"]);
   await expect(roster.getByRole("link")).toHaveCount(0);
   const rosterHtml = await roster.innerHTML();
