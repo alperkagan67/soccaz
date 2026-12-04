@@ -1,7 +1,7 @@
 import type { Instrumentation } from "next";
 import { erlaubeFesteMeldung, installiereLogFilter, nurEreignisse, fehlerZeile, SENTRY_FILTER, sentryIntegrationen, sichererFehler } from "@/lib/log-filter";
 import { turnierOnlyWarnung } from "@/lib/turnier-only";
-import { STARTSPERRE_MELDUNG, startVerboten } from "./lib/startsperre";
+import { LIVE_SCHLUESSEL_MELDUNG, liveSchluesselVerboten, STARTSPERRE_MELDUNG, startVerboten } from "./lib/startsperre";
 
 /** Wird beim Start des Servers einmal ausgeführt: Fehlerüberwachung und Zeitplaner. */
 export async function register() {
@@ -32,6 +32,12 @@ export async function register() {
       await Sentry.flush(2000);
     }
     throw new Error(STARTSPERRE_MELDUNG);
+  }
+
+  // Ein Live-Schlüssel außerhalb der Produktion verweigert den Start (src/lib/startsperre.ts); nur die feste Meldung, nie der Wert
+  if (liveSchluesselVerboten()) {
+    console.error(JSON.stringify({ level: "fatal", message: LIVE_SCHLUESSEL_MELDUNG }));
+    throw new Error(LIVE_SCHLUESSEL_MELDUNG);
   }
 
   // Turnier 12.12.: In Produktion MUSS die Betriebsart ausdrücklich gesetzt sein (TURNIER_ONLY=1 oder =0); ohne die Variable bleibt der Betrieb offen und das steht hier im Protokoll (ohne Wert, ohne Geheimnis).
