@@ -534,3 +534,5 @@ Status: offen / in Arbeit / fertig.
 | 529 | **Niedrig: `/lobby/<unbekannte Kennung>` zeigt „Seite nicht gefunden“, antwortet aber mit HTTP 200 statt 404** (Streaming; der Titel bleibt „Lobby · Socaz“). Quelle: Erstnutzer-Test zu 524 (2026-12-04). | offen |
 | 530 | **Niedrig: Auf der Sperrseite der Lobby fehlt für Nutzer ohne Team „Team gründen“.** Quelle: Erstnutzer-Test zu 524 (2026-12-04). | offen |
 | 531 | **Niedrig: Nach „Team gründen“ (ohne `next`) geht es nach `/app` statt zur Teamseite mit Einladungslink.** Quelle: Erstnutzer-Test zu 524 (2026-12-04). | offen |
+| 532 | **Mittel: „Turnier veranstalten“ wird Neulingen auf der Startseite und in „Meine Spiele“ prominent gezeigt, dahinter steht nur die Sperrseite** (Freischaltung nötig); der Hinweis vor dem Klick fehlt. Quelle: Erstnutzer-Test (2026-12-04). | offen |
+| 533 | **Mittel: Am Handy sind Livescore und Rangliste weder in der unteren Leiste noch im Kontomenü,** nur in der Fußzeile; abgemeldet gibt es kein Menü. Quelle: Erstnutzer-Test (2026-12-04). | offen |
