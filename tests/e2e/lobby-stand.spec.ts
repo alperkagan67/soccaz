@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { setupLobby } from "./flows";
 import { addParticipant, addTeamMember, closeContexts, closeTestDb, newUser, run, seedUser, teamIdByName } from "./helpers";
-import { query, userIdByEmail } from "./helpers-db";
+import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
 // 013 M3 PR 5a: Lobby "Dein Stand" mit EINER Hauptaktion je Rolle (AC-30) und Hallenbetreiber namenfrei (AC-17, Backlog 216).
 test.describe.configure({ mode: "serial" });
@@ -76,8 +76,12 @@ async function ersteAnsicht(page: import("@playwright/test").Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "kein seitliches Scrollen").toBe(true);
 }
 
-test("Handy 390 mit langen Namen: Bereit machen und Letzte Bestätigung stehen in der ersten Ansicht", async ({ browser }) => {
-  const { a, matchId, nameA, nameB } = await setupLobby(browser, "lfx");
+for (const look of [false, true]) {
+test(`Handy 390 mit langen Namen${look ? " (neuer Look)" : ""}: Bereit machen und Letzte Bestätigung stehen in der ersten Ansicht`, async ({ browser }) => {
+  const { a, matchId, nameA, nameB } = await setupLobby(browser, look ? "lfl" : "lfx");
+  // Schalter erst nach dem Anlegen (die Willkommen-Helfer bedienen den bisherigen Look) und im finally wieder aus
+  await setPlatformSetting("look_start_enabled", look);
+  try {
   const [teamA, teamB] = [await teamIdByName(nameA), await teamIdByName(nameB)];
   // lange Teamnamen wie in den Seed-Daten des Impeccable-Laufs (Kontrast Heim ... mit Laufnummer)
   await query("update teams set name = name || ' Sehr Langer Vereinsname Fuer Den Handytest' where id = any($1)", [[teamA, teamB]]);
@@ -89,7 +93,7 @@ test("Handy 390 mit langen Namen: Bereit machen und Letzte Bestätigung stehen i
   // beide Teams komplett bereit (je 4): der Captain bestätigt, die Hauptaktion ist die Letzte Bestätigung und steht ebenfalls oben
   for (const [team, tag] of [[teamA, "fa"], [teamB, "fb"]] as const) {
     for (let i = 1; i <= 3; i++) {
-      const id = await seedUser(`lfix${tag}${i}`);
+      const id = await seedUser(`lfix${look ? "l" : ""}${tag}${i}`);
       await addTeamMember(team, id);
       await addParticipant(matchId, id, team, true);
     }
@@ -100,4 +104,9 @@ test("Handy 390 mit langen Namen: Bereit machen und Letzte Bestätigung stehen i
   await ersteAnsicht(a);
   await fristSichtbar(a);
   await expect(a.locator("main .btn-primary").first()).toContainText(/bestätigen|zusagen|Bestätigung/i);
+  await expect(a.locator("[data-lobbyseite]")).toHaveCount(look ? 1 : 0);
+  } finally {
+    await setPlatformSetting("look_start_enabled", false);
+  }
 });
+}

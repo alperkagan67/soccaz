@@ -259,6 +259,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const einladenImCaptainBlock = !isPrivate || neuPrivat;
   const einladenHref = sperre?.code === "zuwenig" && (einladenImCaptainBlock ? Boolean(myFinalTeamId && v.adminOf.includes(myFinalTeamId)) : Boolean(inviteUrl)) ? "#spieler-einladen" : null;
   // Während der Planung steht die Frist oben. Sobald es eine Hauptaktion gibt: in „Dein Stand“ nur der Zeitpunkt (eine Zeile), der ganze Satz unter der Aktion; so stehen am Handy Frist und Hauptaktion in der ersten Ansicht
+  const fristKurz = frist && !open && <p className="text-sm font-semibold" data-testid="lobby-frist-kurz">Frist: Bis {formatDateTime(frist.frist)} Uhr</p>;
   const fristHinweis = frist && (
     <p className="card text-sm" data-testid="lobby-frist">
       Frist: Bis {fristText(frist.frist, match.startsAt)} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
@@ -283,6 +284,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
             chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
           />
           <LobbyStand aktion={stand.aktion ?? null} text={stand.zeile} anmeldenHref={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} spielHref={`/spiele/${match.id}`} uebersichtHref={zurUebersicht ? `/lobby/${match.id}/uebersicht` : undefined} />
+          {fristKurz}
         </>
       ) : (
         <>
@@ -313,7 +315,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       <section className="card space-y-2" aria-label="Dein Stand" data-testid="lobby-stand" data-aktion={stand.aktion ?? "keine"}>
         <h2 className="font-semibold">Dein Stand</h2>
         <p className="text-sm" data-testid="lobby-stand-text">{stand.zeile}</p>
-        {frist && !open && <p className="text-sm font-semibold" data-testid="lobby-frist-kurz">Frist: Bis {formatDateTime(frist.frist)} Uhr</p>}
+        {fristKurz}
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
