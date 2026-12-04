@@ -7,6 +7,7 @@ import { matchParticipants, matches, teamMembers } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { matchHallRequests, matchOptions, matchVetoHalls } from "@/db/schema-matchmaking";
 import { EVIDENCE_CLOCK } from "@/lib/evidence-clock";
+import { HALL_TEXTS } from "@/lib/hall-answer-errors";
 import { hallReplyDeadline } from "@/lib/hall-deadline";
 import { validateDecline, type DeclineCode } from "@/lib/hall-decline";
 import { buildPool, VETO_TURN_MS, type PoolVenue } from "@/lib/veto";
@@ -157,15 +158,15 @@ export async function answerHallRequest(userId: string, matchId: string, venueId
   if (decline && !decline.ok) throw new DomainError(Object.values(decline.fieldErrors)[0]);
   const result = await db.transaction(async (tx): Promise<HallAnswerResult> => {
     const [m] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
-    if (!m || m.status !== "lobby") throw new DomainError("Diese Anfrage ist nicht mehr offen.");
+    if (!m || m.status !== "lobby") throw new DomainError(HALL_TEXTS.notOpen);
     // Zugang in der Transaktion prüfen (Snapshot-Lesen nach der Spielsperre, Sperrreihenfolge unverändert; ein Entzug wirkt, sobald er vor dem Lesen committet)
-    if (!(await hasVenueAccess(venueId, userId, tx))) throw new DomainError("Diese Halle gehört nicht zu deinem Konto.");
+    if (!(await hasVenueAccess(venueId, userId, tx))) throw new DomainError(HALL_TEXTS.noAccess);
     const [r] = await tx.select().from(matchHallRequests).where(and(eq(matchHallRequests.matchId, matchId), eq(matchHallRequests.venueId, venueId)));
     // Der Ablauf-Job war schneller: Zeile „declined“ ohne Antwortzeit (= abgelaufen) → zu spät (wird als late_attempt festgehalten), nicht „schon beantwortet“
     if (r && r.status === "declined" && !r.answeredAt) return { status: "late" };
-    if (m.vetoStatus !== "halls") throw new DomainError("Diese Anfrage ist nicht mehr offen.");
-    if (!r) throw new DomainError("Diese Anfrage ist nicht mehr offen."); // z. B. „keine Halle frei“ hat alle Zeilen gelöscht (kein late_attempt möglich)
-    if (r.status !== "pending") throw new DomainError("Diese Anfrage ist schon beantwortet.");
+    if (m.vetoStatus !== "halls") throw new DomainError(HALL_TEXTS.notOpen);
+    if (!r) throw new DomainError(HALL_TEXTS.notOpen); // z. B. „keine Halle frei“ hat alle Zeilen gelöscht (kein late_attempt möglich)
+    if (r.status !== "pending") throw new DomainError(HALL_TEXTS.alreadyAnswered);
     // veraltete Seite (neue Runde durch neuen Termin): nichts ändern
     if (opts.round !== (await currentRoundOf(tx, matchId))) {
       throw new DomainError("Diese Anfrage hat sich geändert, zum Beispiel durch einen neuen Termin. Bitte lade die Seite neu.");

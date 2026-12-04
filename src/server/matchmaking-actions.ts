@@ -12,7 +12,7 @@ import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { proposeOption, voteOption, withdrawOption } from "./scheduling";
 import { requireUser } from "./session";
 import { answerHallRequest, banHall, type HallAnswerResult } from "./veto";
-import { HALL_TEXTS, describeHallDbFailure, pgCodeOf } from "@/lib/hall-answer-errors";
+import { HALL_TEXTS, describeHallDbFailure, meldungBleibt, pgCodeOf } from "@/lib/hall-answer-errors";
 import { acceptChallenge, challengeTeam, declineChallenge } from "./challenges";
 import { DomainError } from "./teams";
 import { planDecline } from "@/lib/hall-decline";
@@ -167,13 +167,19 @@ async function hallAnswer(fn: () => Promise<HallAnswerResult>): Promise<ActionSt
   return { ok: true };
 }
 
+/** Seiten neu laden, außer wenn dabei die Meldung mit der Karte verschwinden würde. */
+function neuLaden(matchId: string, result: ActionState): void {
+  if (meldungBleibt(result?.error)) return;
+  revalidatePath("/halle");
+  revalidatePath(`/lobby/${matchId}`);
+}
+
 /** Hallenbetreiber: Anfrage bestätigen (frei). `round` ist die Runde, die der Betreiber gesehen hat (veraltete Seiten werden abgelehnt). */
 export async function answerHallAction(matchId: string, venueId: string, accept: boolean, round: number | null): Promise<ActionState> {
   await assertBereichOffen(); // TURNIER_ONLY: gesperrter Bereich
   const user = await requireUser("/halle");
   const result = await hallAnswer(() => answerHallRequest(user.id, matchId, venueId, accept, { round: round ?? undefined }));
-  revalidatePath("/halle");
-  revalidatePath(`/lobby/${matchId}`);
+  neuLaden(matchId, result);
   return result;
 }
 
@@ -188,8 +194,7 @@ export async function declineHallAction(matchId: string, venueId: string, round:
   if (plan.kind === "invalid") return { fieldErrors: plan.fieldErrors }; // nur am Feld: `Form` zeigt dazu den Hinweis, ein zweiter Alarm würde doppelt vorgelesen
   if (plan.kind === "not-wired") return { error: plan.error };
   const result = await hallAnswer(() => answerHallRequest(user.id, matchId, venueId, false, { reasonCode: plan.code, reason: plan.text, round: round ?? undefined }));
-  revalidatePath("/halle");
-  revalidatePath(`/lobby/${matchId}`);
+  neuLaden(matchId, result);
   return result;
 }
 

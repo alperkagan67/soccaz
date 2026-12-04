@@ -6,12 +6,18 @@ export const HALL_TEXTS = {
   late: "Die Antwortfrist ist abgelaufen. Die Anfrage gilt als nicht beantwortet.",
   stale: "Diese Anfrage hat sich geändert, zum Beispiel durch einen neuen Termin. Bitte lade die Seite neu.",
   alreadyAnswered: "Diese Anfrage ist schon beantwortet.",
+  notOpen: "Diese Anfrage ist nicht mehr offen.",
   noAccess: "Für diese Halle ist dein Zugang nicht mehr gültig.",
   technical: "Das hat nicht geklappt. Bitte versuche es noch einmal.",
 } as const;
 
 export type HallFailureKind = "late" | "form" | "no-access" | "technical";
 export type HallFailure = { kind: HallFailureKind; text: string };
+
+/**
+ * Fälle, in denen ein Neuladen die Karte (oder die ganze Seite) entfernen würde: dann lädt die Aktion nicht neu, damit die Meldung stehen bleibt (Backlog 577).
+ */
+export const meldungBleibt = (fehler: string | undefined): boolean => fehler === HALL_TEXTS.alreadyAnswered || fehler === HALL_TEXTS.notOpen || fehler === HALL_TEXTS.noAccess;
 
 /** pg-Fehlercode, auch wenn der Treiber (drizzle) den Fehler als `cause` einpackt. */
 export function pgCodeOf(error: unknown): string | null {
