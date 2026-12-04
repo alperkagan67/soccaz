@@ -116,7 +116,7 @@ test("Spielsuche mit festem Termin steht mit Nummer, Kader und Herausfordern öf
   const card = anon.getByTestId("lobby-board").getByTestId("board-entry").filter({ hasText: teamA });
   await expect(card.getByTestId("game-number")).toHaveText(`#${number}`);
   await expect(card).toContainText("Gegner gesucht");
-  await expect(card).toContainText("1 im Kader"); // Gaeste: nur Anzahl und Initialen (AC-12/AC-20), kein Name
+  await expect(card).toContainText("1 Spieler"); // Gaeste: nur Anzahl und Initialen (AC-12/AC-20), kein Name
   await expect(card).toContainText("SB");
   await expect(card).not.toContainText("Spieler bsa");
   await expect(card.getByRole("link", { name: "Anmelden und Team herausfordern" })).toBeVisible();
