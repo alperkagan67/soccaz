@@ -45,7 +45,9 @@ describe("LookHuelle: Weiche des Schalters", () => {
     expect(gefunden).toContain("LookSeite");
     expect(gefunden).toContain("main");
     expect(gefunden).toContain("LookFuss");
-    expect(lesen("src/components/look/LookHuelle.tsx")).toContain("<LookFuss kompakt />");
+    const huelle = lesen("src/components/look/LookHuelle.tsx");
+    expect(huelle).toContain("<LookFuss kompakt />");
+    expect(huelle).not.toMatch(/<Suspense|import {[^}]*Suspense/); // Backlog 633: eine eigene Ladegrenze um die Fußzeile blieb nach schnellem Seitenwechsel versteckt
   });
 });
 
