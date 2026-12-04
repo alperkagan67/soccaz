@@ -38,6 +38,7 @@ import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
 import { bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
+import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
 import { ChallengePanel } from "./ChallengePanel";
@@ -68,7 +69,10 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const user = await getCurrentUser(); // Öffentliche Lobbys kann jeder ansehen
   const view = await getLobby(id, user ? { id: user.id, role: user.role } : null);
   if (!view) notFound();
-  if (!canViewLobby(view)) redirect(user ? "/app" : `/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+  if (!canViewLobby(view)) {
+    if (!user) redirect(`/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+    return <KeinZugang />; // Backlog 524: Erklärung unter derselben Adresse, ohne Spieldaten
+  }
 
   const { match, payments, participants, counts, pendingStrangers, active, roster, strength, capacity } = view;
   const isPrivate = match.kind === "private";
