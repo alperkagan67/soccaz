@@ -247,6 +247,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     bereitGesperrt: Boolean(bereitGrund),
     minReady: mindest,
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
+    eigenesTeamBestaetigt: finalTeams.some((t) => t.id === v.participant?.teamId && t.confirmed),
+    beideBestaetigt: finalTeams.every((t) => t.confirmed),
   });
 
   const leiste = lobbyLeiste(stand.aktion);

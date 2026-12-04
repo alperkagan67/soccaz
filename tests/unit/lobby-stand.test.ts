@@ -173,3 +173,19 @@ describe("lobbyStand: schon bereit, wer bestätigt (Erstnutzer 361/363)", () => 
     expect(mit({ ready: true }).zeile).toBe("Du bist bereit. Dein Captain bestätigt das Spiel, sobald dein Team komplett bereit ist (mindestens 4 Spieler).");
   });
 });
+
+describe("lobbyStand: nach der Bestätigung (Review 361)", () => {
+  const BEIDE = "Beide Captains haben bestätigt. Wir warten auf den Abschluss.";
+  it("Spieler, der eigene Captain hat schon bestätigt: nicht mehr „bestätigt das Spiel, sobald“", () => {
+    expect(mit({ ready: true, eigenesTeamBestaetigt: true }).zeile).toBe("Dein Captain hat bestätigt. Wir warten auf den Captain des anderen Teams.");
+  });
+  it("beide haben bestätigt: Spieler und Captain warten nicht mehr auf einen Captain", () => {
+    expect(mit({ ready: true, eigenesTeamBestaetigt: true, beideBestaetigt: true }).zeile).toBe(BEIDE);
+    expect(mit({ ready: true, eigenesTeamBestaetigt: true, beideBestaetigt: true, finalTeam: { confirmed: true, complete: true } }).zeile).toBe(BEIDE);
+  });
+  it("Wächter: die Seite reicht den Stand des eigenen Teams durch", () => {
+    const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+    expect(seite).toContain("eigenesTeamBestaetigt: finalTeams.some((t) => t.id === v.participant?.teamId && t.confirmed),");
+    expect(seite).toContain("beideBestaetigt: finalTeams.every((t) => t.confirmed),");
+  });
+});

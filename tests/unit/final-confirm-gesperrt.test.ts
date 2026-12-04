@@ -79,3 +79,17 @@ describe("Befunde Erstnutzer-Test 357", () => {
     expect(readFileSync("src/server/scheduled.ts", "utf8"), "eine Uhr: die der Datenbank").toContain("dbJetzt: sql<string>`now()`");
   });
 });
+
+describe("FinalConfirm: nach der eigenen Bestätigung (Review 361)", () => {
+  const WARTET = "Du hast bestätigt. Wir warten auf den Captain des anderen Teams.";
+  const BEIDE = "Beide Captains haben bestätigt. Wir warten auf den Abschluss.";
+  const stand = (andere: boolean) => html({ teams: [{ ...team("a", true), confirmed: true }, { ...team("b", true), confirmed: andere }] }, true);
+  it("nur ich: warten auf den anderen Captain", () => {
+    expect(stand(false)).toContain(WARTET);
+    expect(stand(false)).not.toContain(BEIDE);
+  });
+  it("beide: warten nur noch auf den Abschluss", () => {
+    expect(stand(true)).toContain(BEIDE);
+    expect(stand(true)).not.toContain(WARTET);
+  });
+});

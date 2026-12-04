@@ -45,6 +45,10 @@ export type LobbyStandInput = {
   minReady: number;
   /** Team, für das der Betrachter die Letzte Bestätigung geben darf (Captain), sonst null. */
   finalTeam: { confirmed: boolean; complete: boolean } | null;
+  /** Der Captain des EIGENEN Teams hat die Letzte Bestätigung gegeben (auch für Spieler). */
+  eigenesTeamBestaetigt?: boolean;
+  /** Beide Captains haben bestätigt; die Lobby bleibt nur noch offen, bis der Rest erledigt ist (lobbyBleibtOffen). */
+  beideBestaetigt?: boolean;
 };
 
 /**
@@ -118,9 +122,11 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
       ? { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: Karte hinterlegen.", aktion: "karte" }
       : { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: bereit machen.", aktion: "bereit" };
   }
+  if (s.beideBestaetigt) return { zeile: "Beide Captains haben bestätigt. Wir warten auf den Abschluss.", aktion: null };
   if (s.finalTeam && !s.finalTeam.confirmed) {
     return { zeile: `Du bist bereit. Du bestätigst das Spiel, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null }; // dieser Zweig sieht nur der Captain
   }
   if (s.finalTeam?.confirmed) return { zeile: "Deine Bestätigung liegt vor. Wir warten auf den Captain des anderen Teams.", aktion: null };
+  if (s.eigenesTeamBestaetigt) return { zeile: "Dein Captain hat bestätigt. Wir warten auf den Captain des anderen Teams.", aktion: null };
   return { zeile: `Du bist bereit. Dein Captain bestätigt das Spiel, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null };
 }
