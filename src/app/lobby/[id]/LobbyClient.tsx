@@ -248,7 +248,7 @@ export function VenueForm({ matchId, venue }: { matchId: string; venue: string }
     >
       <label className="label" htmlFor="venue">Ort / Halle</label>
       <div className="flex gap-2">
-        <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
+        <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field scroll-mt-36" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
       {saved && !error && <p className="text-sm text-accent-fg">Gespeichert.</p>}
