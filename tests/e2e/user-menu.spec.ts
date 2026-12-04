@@ -246,7 +246,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
   });
 
   test("573: während des Abmeldens beschriftet und gesperrt, auch nach Schließen und Öffnen; danach abgemeldet", async ({ page }) => {
-    await loggedIn(page, "um15");
+    await loggedIn(page, "um573");
     let freigeben!: () => void;
     const halten = new Promise<void>((r) => { freigeben = r; });
     let absendungen = 0;
