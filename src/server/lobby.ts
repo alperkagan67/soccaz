@@ -8,6 +8,7 @@ import { matchParticipants, matches, paymentCharges, teamMembers, teams, users }
 import { venues } from "@/db/schema-finance";
 import { EINSPRINGER_MIN_MITGLIEDER, MIN_READY_PER_TEAM, hasFreeSlot, mindestJeTeam, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
 import type { Role } from "@/lib/roles";
+import { priceFor } from "./pricing";
 import { audit } from "./audit";
 import { reverseCommission } from "./commission";
 import { teamName, userName } from "./names";
@@ -296,6 +297,15 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
 }
 
 /**
+ * Kostenlos? Gespeicherter Preis 0, oder noch keiner gespeichert und sowohl der angezeigte als auch der später fixierte Preis (Regel der Halle des Spiels,
+ * wie in `ensurePrice`) sind 0 (Backlog 541/559). Im Zweifel nicht kostenlos: sonst entfiele eine Karte oder Zahlung, die später gebraucht wird.
+ */
+async function spielKostenlos(tx: Tx, match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId">): Promise<boolean> {
+  if (match.priceCents !== null) return match.priceCents === 0;
+  return (await displayPriceCents(tx, match)) === 0 && (await priceFor(tx, match.venueId, match.durationMin))?.priceCents === 0;
+}
+
+/**
  * Ist das Team komplett? Mindestens so viele Spieler wie nötig, alle bereit und (bei eingeschalteten Zahlungen) alle bezahlt.
  * Kartenmodell (Vertrag 012): statt "bezahlt" muss jeder eingeteilte Spieler eine Karte hinterlegt haben (card_status card_ready).
  */
@@ -304,9 +314,9 @@ export async function teamComplete(tx: Tx, matchId: string, teamId: string): Pro
     .select({ userId: matchParticipants.userId, ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
     .from(matchParticipants)
     .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.teamId, teamId)));
-  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
+  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, durationMin: matches.durationMin, venueId: matches.venueId, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
   const mindest = m ? mindestJeTeam(m) : MIN_READY_PER_TEAM; // nur die Mindestzahl hängt vom Spielformat ab, die Zahlungs- und Bereitprüfung bleibt
-  const free = m?.priceCents === 0; // kostenlos (0 €): keine Zahlungspflicht
+  const free = m ? await spielKostenlos(tx, m) : false; // kostenlos (0 €): keine Zahlungspflicht
   if (m && (await cardModeActive(tx, m))) {
     const covered = await validCovers(tx, matchId); // gültig übernommene Plätze zählen als gedeckt (Backlog 103)
     return rows.length >= mindest && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card) || covered.has(r.userId)));
@@ -484,8 +494,8 @@ export async function bereitSperre(tx: Tx, match: MatchRow, me: { paidCents: num
   if (await cardModeActive(tx, match)) {
     // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
     // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
-    if (match.priceCents !== 0 && me.cardStatus !== "card_ready" && !(await validCovers(tx, match.id)).has(userId)) return { code: "karte", text: "Bitte hinterlege zuerst eine Karte." };
-  } else if ((await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) return { code: "bezahlung", text: await bezahlSperrText(tx, match) };
+    if (!(await spielKostenlos(tx, match)) && me.cardStatus !== "card_ready" && !(await validCovers(tx, match.id)).has(userId)) return { code: "karte", text: "Bitte hinterlege zuerst eine Karte." };
+  } else if ((await paymentsEnabled(tx)) && !(await spielKostenlos(tx, match)) && me.paidCents <= 0) return { code: "bezahlung", text: await bezahlSperrText(tx, match) };
   return null;
 }
 
