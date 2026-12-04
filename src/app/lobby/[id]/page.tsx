@@ -552,7 +552,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           <section key={t.id} className="card space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-semibold">
-                {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="hover:text-accent-fg">{t.name}</Link>}
+                {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-accent-fg">{t.name}</Link>}
               </h2>
               <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{bereitSoll(t.count, mindest)}</span>
             </div>
