@@ -67,3 +67,25 @@ for (const look of [false, true]) {
     });
   }
 }
+
+// Nach dem Seitenwechsel im Browser bleibt die alte Seite versteckt im Dokument (Activity): ihre Regel darf „Anmelden“ im Kopf dann nicht mehr zum Umriss machen.
+for (const von of [
+  { name: "leerem Livescore", pfad: "/spiele", bereit: "Gerade läuft kein Spiel." },
+  { name: "leerer Rangliste", pfad: "/rangliste?monat=2000-01", bereit: "In diesem Monat wurden noch keine Spiele gewertet." },
+  { name: "der Spielsuche", pfad: "/suche", bereit: null },
+]) {
+  test(`Seitenwechsel von ${von.name}: „Anmelden“ im Kopf ist danach wieder gefüllt`, async ({ browser }) => {
+    await setPlatformSetting("look_start_enabled", true);
+    const page = await (await browser.newContext({ viewport: fenster[0].viewport })).newPage();
+    await page.goto(von.pfad);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
+    if (von.bereit) {
+      test.skip(!(await page.getByText(von.bereit).isVisible()), "in der Testdatenbank gibt es gerade keinen Leerzustand");
+    }
+    await expect.poll(async () => (await messeSeite(page)).gefuellt).not.toContain("Anmelden");
+    await page.locator("nav.fixed").getByRole("link", { name: "Turniere" }).click(); // Wechsel im Browser, kein Neuladen
+    await expect(page).toHaveURL(/\/turniere$/, { timeout: 60_000 });
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
+    await expect.poll(async () => (await messeSeite(page)).gefuellt).toContain("Anmelden");
+  });
+}
