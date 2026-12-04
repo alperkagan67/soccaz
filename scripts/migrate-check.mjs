@@ -138,7 +138,14 @@ try {
   console.log("== FRISCH (alle Migrationen in einem Lauf)");
   await migrate(drizzle(fresh), { migrationsFolder: "./drizzle" });
   await structure(fresh);
-  check((await fresh.query("select count(*)::int as n from audit_log")).rows[0].n === 0, "frische Datenbank: kein Protokolleintrag durch Migrationen");
+  // Migration 0054 protokolliert ihre Altdaten-Bereinigung immer, auch ohne Treffer (Backlog 615): genau diese eine Zeile mit Zählern 0, sonst nichts
+  const protokoll = (await fresh.query("select actor_id, action, entity, entity_id, after from audit_log")).rows;
+  const [zeile] = protokoll;
+  check(
+    protokoll.length === 1 && zeile.actor_id === null && zeile.action === "migration_0054_tournament_cleanup" && zeile.entity === "tournaments" && zeile.entity_id === "0054" &&
+      zeile.after.confirmed_without_venue_reset === 0 && zeile.after.confirmed_by_cleaned === 0,
+    "frische Datenbank: im Protokoll steht nur die Zeile der Bereinigung 0054 mit Zählern 0",
+  );
   await secondOwnerRejected(fresh);
   await commissionStructure(fresh, false);
   await evidenceStructure(fresh);

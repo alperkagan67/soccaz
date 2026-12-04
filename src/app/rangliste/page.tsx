@@ -34,7 +34,8 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
             ))}
           </select>
           <input type="month" name="monat" defaultValue={range.month} aria-label="Monat" className="field !w-auto" />
-          <button className="btn btn-primary">Anzeigen</button>
+          {/* Ohne Wertung im Monat ist der Weg zu den offenen Spielen die eine Hauptaktion (Backlog 601) */}
+          <button className={data.monthly.length === 0 ? "btn btn-ghost" : "btn btn-primary"}>Anzeigen</button>
         </form>
       </header>
 
@@ -61,7 +62,10 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
           Teams im {range.label}
         </h2>
         {data.monthly.length === 0 ? (
-          <p className="text-sm text-muted">In diesem Monat wurden noch keine Spiele gewertet.</p>
+          <div className="space-y-3" data-leer-weiter="">
+            <p className="text-sm text-muted">In diesem Monat wurden noch keine Spiele gewertet.</p>
+            <Link href="/suche" className="btn btn-primary">Offene Spiele ansehen</Link>
+          </div>
         ) : (
           <div className="card overflow-x-auto !p-0">
             <table className="w-full text-sm">

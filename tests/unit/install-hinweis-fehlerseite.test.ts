@@ -9,7 +9,7 @@ describe("Installieren-Hinweis auf Fehlerseiten", () => {
     expect(lies(datei)).toMatch(/<section [^>]*data-fehlerseite/);
   });
   it("globals.css blendet den Hinweis aus, solange eine Fehlerseite zu sehen ist (kein Merken als geschlossen)", () => {
-    expect(lies("src/app/globals.css")).toContain('body:has([data-fehlerseite]) aside[aria-label="App installieren"] { display: none; }');
+    expect(lies("src/app/globals.css")).toContain('body:has([data-fehlerseite]:not([style*="display: none"]):not([style*="display: none"] *)) aside[aria-label="App installieren"] { display: none; }');
     expect(lies("src/components/InstallHint.tsx")).toContain('aria-label="App installieren"'); // an diesem Namen hängt die Regel
   });
 });
