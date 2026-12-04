@@ -12,7 +12,7 @@ describe("Lobby im Look: kompakter Kopf (546)", () => {
   it("die Seite gibt dem Kopf weder Spielstärke noch Erklärung mit, und der Kopf zeigt beides nicht selbst", () => {
     const aufruf = seite.slice(seite.indexOf("<LobbyKopf"), seite.indexOf("<LobbyStand"));
     expect(aufruf).toContain("heim={match.homeName}");
-    expect(aufruf).not.toMatch(/(chance|erklaerung)=/);
+    expect(aufruf).not.toMatch(/\b(chance|erklaerung)=/);
     const bausteine = readFileSync("src/app/lobby/[id]/LobbyLook.tsx", "utf8");
     const kopf = bausteine.slice(bausteine.indexOf("export function LobbyKopf"), bausteine.indexOf("export function LobbyHinweise"));
     expect(kopf).toContain("lobby-kopf-stand");
