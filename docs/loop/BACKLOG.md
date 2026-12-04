@@ -645,3 +645,4 @@ Status: offen / in Arbeit / fertig.
 | 640 | **`/turniere`: „So wirst du Veranstalter“ ist 38 px hoch** (Mindestmaß 44 px). Quelle: Kombi-2 B (2026-12-04). | offen (niedrig) |
 | 641 | **Turnierseite: „Nur wer diesen Link hat …“, Legende und weitere Zeilen mit 12 px** (Mindestmaß 14 px). Quelle: Kombi-2 B (2026-12-04). | offen (niedrig) |
 | 642 | **Gesuchseite: „Elo 1000 (geschätzt)“ und die Initialen mit 12 px** (Mindestmaß 14 px). Vergleiche 558 (Liste `/suche`). Quelle: Kombi-2 B (2026-12-04). | offen (niedrig) |
+| 643 | **React (Next 16.4.6): `hideOrUnhideDehydratedBoundary` kennt nur `/$`, nicht das Activity-Ende `/&`** und versteckt Geschwister nach `Activity` mit; umgangen in 633 (`data-look-inhalt`). Bei einem React- oder Next-Update prüfen, ob behoben, dann die Klammer entfernen. Quelle: Task Manager (2026-12-04). | offen (beobachten) |
