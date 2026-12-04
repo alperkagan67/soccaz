@@ -198,3 +198,24 @@ describe("lobbyStand: Halle fehlt und Bezahlung pausiert (Spielort hat Vorrang)"
     expect(mit({ halleFehlt: true, bereitGesperrt: true }).aktion).toBeNull();
   });
 });
+
+describe("lobbyStand: Vorrang des Spielorts, einzeln je Bedingung (Review 361)", () => {
+  const ORT = { zeile: "Nächster Schritt: Spielort festlegen.", aktion: "spielort" };
+  const PAUSE = { zeile: "Dein Team ist komplett bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null };
+  const komplett = { ready: true, finalTeam: { confirmed: false, complete: true } } as const;
+  it("Pause bleibt, wenn die Halle nicht fehlt oder der Betrachter sie nicht festlegen darf", () => {
+    expect(mit({ ...komplett, pausiert: true, darfOrtSetzen: true })).toEqual(PAUSE);
+    expect(mit({ ...komplett, pausiert: true, halleFehlt: true })).toEqual(PAUSE);
+  });
+  it("ohne Ortsrecht: schon die Pause allein nimmt die Hauptaktion", () => {
+    expect(mit({ halleFehlt: true, pausiert: true }).aktion).toBeNull();
+    expect(mit({ halleFehlt: true }).aktion).toBe("bereit"); // Gegenstück ohne Pause
+  });
+  it("Preis offen und Team komplett: wer den Ort festlegen darf, liest den Spielort; sonst der Preis-Grund", () => {
+    expect(mit({ ...komplett, priceOpen: true, halleFehlt: true, darfOrtSetzen: true })).toEqual(ORT);
+    for (const rest of [{ halleFehlt: true }, { darfOrtSetzen: true }]) expect(mit({ ...komplett, priceOpen: true, ...rest }).zeile).toContain("Dein Team ist komplett bereit. ");
+  });
+  it("ohne Pause und mit Preis bleibt die Letzte Bestätigung vor dem Spielort", () => {
+    expect(mit({ ...komplett, halleFehlt: true, darfOrtSetzen: true }).aktion).toBe("final");
+  });
+});
