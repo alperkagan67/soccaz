@@ -264,6 +264,14 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
     await expect(menu(page).getByRole("status")).toHaveText("Wird abgemeldet …");
     await expect(wartet).toBeFocused(); // aria-disabled: der Fokus bleibt
     await page.keyboard.press("Enter"); // zweite Auslösung: ohne Wirkung
+    // auch die übrigen Einträge führen jetzt nirgendwohin: kein Adresswechsel, das Menü bleibt offen
+    const besucht: string[] = [];
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) besucht.push(new URL(f.url()).pathname); });
+    const spiele = menu(page).getByRole("menuitem", { name: "Meine Spiele" });
+    await expect(spiele).toHaveAttribute("aria-disabled", "true");
+    await spiele.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(menu(page)).toBeHidden();
     await clickReady(button(page));
@@ -271,6 +279,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
     freigeben();
     await expect(page.getByRole("link", { name: "Anmelden" }).first()).toBeVisible({ timeout: 30_000 });
     expect(absendungen).toBe(1);
+    expect(besucht).not.toContain("/app");
   });
 
   test("B-05 gültige Menü-Struktur: Name als Titel außerhalb, im Menü nur Einträge und Trenner, Menü trägt den Namen", async ({ page }) => {

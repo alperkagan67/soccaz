@@ -160,6 +160,14 @@ describe("UserMenuContent (M2-4a)", () => {
     expect(content()).not.toContain("Wird abgemeldet");
   });
 
+  it("Backlog 573: während des Abmeldens sind auch die übrigen Einträge gesperrt (kein Wegnavigieren)", () => {
+    const alle = { signOutPending: true, showVenue: true, showAdmin: true };
+    expect((content(alle).match(/role="menuitem"/g) ?? []).length).toBe(8);
+    expect((content(alle).match(/aria-disabled="true"/g) ?? []).length).toBe(8);
+    const anmeldenHalle = content({ signOutPending: true, showVenueSignup: true, labels: { ...labels, venueSignup: "Halle anmelden" } });
+    expect((anmeldenHalle.match(/aria-disabled="true"/g) ?? []).length).toBe((anmeldenHalle.match(/role="menuitem"/g) ?? []).length);
+  });
+
   it("Backlog 573: die Ansage steht schon vorher leer bereit und außerhalb von role=menu", () => {
     expect(content()).toMatch(/<\/form><\/div><span role="status"[^>]*><\/span>/);
     expect(content({ signOutPending: true })).toMatch(/<\/form><\/div><span role="status" class="sr-only">Wird abgemeldet …<\/span>/);

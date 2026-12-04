@@ -5,7 +5,7 @@
 // Vor der Hydration (und ohne Skript) steht der Inhalt im (versteckten) Popover, damit der native Knopf nichts Leeres öffnet; danach wird er nur noch im offenen
 // Zustand gerendert (kein verstecktes Menü im DOM, keine toten Tab-Stopps; Test-IDs und Rollen wie bisher). Mindestversionen: siehe DESIGN.md (Popover-API).
 import Link from "next/link";
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useFormStatus } from "react-dom";
 import { buttonClasses } from "./ui/button-styles";
 
@@ -48,6 +48,10 @@ function SignOutItem({ label, pendingLabel, pending, onPending }: { label: strin
 /** Der Inhalt des Menüs (eigene Komponente, damit er ohne Browser als statisches Markup geprüft werden kann). */
 export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, showVenueSignup = false, labels, signOutAction, onNavigate, signOutPending = false, onSignOutPending }: Omit<UserMenuProps, "avatarUrl"> & { onNavigate?: () => void; signOutPending?: boolean; onSignOutPending?: (pending: boolean) => void }) {
   const titleId = useId();
+  // Während des Abmeldens führt kein Eintrag weg: wer vorher wegnavigiert, bleibt angemeldet (Backlog 573)
+  const ziel = signOutPending
+    ? { className: `${ITEM} opacity-60`, "aria-disabled": true, onClick: (e: MouseEvent) => e.preventDefault() }
+    : { className: ITEM, onClick: onNavigate };
   return (
     <div data-testid="user-menu" className="space-y-1">
       {/* Der Name steht als Titel über dem Menü, nicht darin: in role=menu sind nur Einträge, Gruppen und Trenner erlaubt */}
@@ -57,30 +61,30 @@ export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, sh
       <div>
       <div role="menu" aria-labelledby={titleId} className="space-y-1">
         {/* Gruppe 1: wohin der Nutzer meistens will (Textentscheid t9): Meine Spiele, Mein Profil, bei Betreibern Meine Halle, bei Admins Admin */}
-        <Link role="menuitem" href="/app" className={ITEM} onClick={onNavigate}>
+        <Link role="menuitem" href="/app" {...ziel}>
           {labels.games}
         </Link>
-        <Link role="menuitem" href={`/spieler/${userId}`} className={ITEM} onClick={onNavigate}>
+        <Link role="menuitem" href={`/spieler/${userId}`} {...ziel}>
           {labels.profile}
         </Link>
         {showVenue && (
-          <Link role="menuitem" href="/halle" className={ITEM} onClick={onNavigate}>
+          <Link role="menuitem" href="/halle" {...ziel}>
             {labels.venue}
           </Link>
         )}
         {showAdmin && (
-          <Link role="menuitem" href="/admin" className={ITEM} onClick={onNavigate}>
+          <Link role="menuitem" href="/admin" {...ziel}>
             {labels.admin}
           </Link>
         )}
         <div role="separator" className={SEPARATOR} />
         {/* Gruppe 2: Halle anmelden (nur ohne eigene Halle), Benachrichtigungen, Konto (Einstellungen mit Karte ändern), Hilfe */}
         {showVenueSignup && !showVenue && labels.venueSignup && (
-          <Link role="menuitem" href="/halle/anfragen" className={ITEM} onClick={onNavigate}>
+          <Link role="menuitem" href="/halle/anfragen" {...ziel}>
             {labels.venueSignup}
           </Link>
         )}
-        <Link role="menuitem" href="/app/benachrichtigungen" className={`${ITEM} justify-between`} onClick={onNavigate}>
+        <Link role="menuitem" href="/app/benachrichtigungen" {...ziel} className={`${ziel.className} justify-between`}>
           <span>{labels.notifications}</span>
           {unread > 0 && (
             <>
@@ -94,10 +98,10 @@ export function UserMenuContent({ name, userId, unread, showAdmin, showVenue, sh
             </>
           )}
         </Link>
-        <Link role="menuitem" href="/app/einstellungen" className={ITEM} onClick={onNavigate}>
+        <Link role="menuitem" href="/app/einstellungen" {...ziel}>
           {labels.settings}
         </Link>
-        <Link role="menuitem" href="/hilfe" className={ITEM} onClick={onNavigate}>
+        <Link role="menuitem" href="/hilfe" {...ziel}>
           {labels.help}
         </Link>
         <div role="separator" className={SEPARATOR} />
