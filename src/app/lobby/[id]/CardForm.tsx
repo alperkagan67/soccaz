@@ -16,7 +16,11 @@ let stripePromise: Promise<Stripe | null> | null = null;
 function getStripe(): Promise<Stripe | null> | null {
   const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
   if (!key) return null;
-  stripePromise ??= loadStripe(key);
+  // Scheitert das Laden (z. B. Netz), nicht merken: das nächste Anzeigen versucht es erneut
+  stripePromise ??= loadStripe(key).catch((fehler: unknown) => {
+    stripePromise = null;
+    throw fehler;
+  });
   return stripePromise;
 }
 
@@ -69,6 +73,7 @@ export function CardForm({ matchId, mandateText, fake, stored, change = false, o
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const stripe = fake ? null : getStripe(); // im Testmodus nie Stripe.js laden; sonst wie bisher schon beim Anzeigen
+  stripe?.catch(() => {}); // ohne gemountetes Formular wartet niemand auf das Versprechen
 
   async function start() {
     setBusy(true);
