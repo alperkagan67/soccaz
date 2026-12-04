@@ -12,3 +12,12 @@ export function startVerboten(env: Env = process.env): boolean {
   if (env.NEXT_PHASE === "phase-production-build") return false; // Build (lokal und CI) mit gesetzter Variable darf nicht scheitern
   return env.NODE_ENV === "production" && env.PAYMENTS_FAKE === "1";
 }
+
+// Startprüfung Anbieter-Schlüssel: Ein Live-Schlüssel (Präfix sk_live_ oder rk_live_) hat auf Entwicklungs- und Test-Servern nichts verloren. Geprüft wird nur das Präfix;
+// der Wert steht nie in einer Meldung oder im Protokoll.
+export const LIVE_SCHLUESSEL_MELDUNG = "Ein Live-Schlüssel des Zahlungsanbieters ist außerhalb der Produktion verboten. In STRIPE_SECRET_KEY nur einen Testschlüssel eintragen oder die Variable leeren. Start verweigert.";
+
+/** true, wenn der Start (und jeder Zugriff auf den Anbieter) verweigert werden muss. */
+export function liveSchluesselVerboten(env: Env = process.env): boolean {
+  return env.NODE_ENV !== "production" && /^\s*["']?(sk|rk)_live_/.test(env.STRIPE_SECRET_KEY ?? "");
+}

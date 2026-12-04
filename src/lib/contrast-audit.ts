@@ -235,6 +235,9 @@ export function renderProtocol(list: readonly Evaluated[], meta: ProtocolMeta): 
     "",
   ];
   if (bad.length > 0) out.push("## Verstöße", "", head, ...bad.map(line), "");
+  // Backlog 236: nur zur Ansicht (Reserve unter 1,3-fach), engste Stellen zuerst; die ::notice-Frühwarnung bleibt bei nearLimit(…, 1,05) im Lauf
+  const knapp = groupEvaluations(nearLimit(list, 1.3)).sort((a, b) => a.example.ratio / a.example.limit - b.example.ratio / b.example.limit);
+  if (knapp.length > 0) out.push("## Knapp (Reserve unter 1,3-fach)", "", "Bestanden, aber nah an der Grenze. Kein Verstoß, nur Sicht.", "", head, ...knapp.map(line), "");
   out.push("## Alle Messpunkte (zusammengefasst)", "", head, ...groups.map(line), "");
   return out.join("\n");
 }
