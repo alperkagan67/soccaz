@@ -234,7 +234,7 @@ test("Leiste, Zahlungen AUS: Spielort, Anmelden, Bereit, Beitreten, Spielseite; 
   await beideAnsichten(a, url, "spielseite");
 });
 
-test("Leiste, Zahlungen AUS: Herausforderung annehmen und über die Uhrzeit abstimmen", async ({ browser }) => {
+test("Leiste, Zahlungen AUS: Herausforderung annehmen, Uhrzeit vorschlagen und abstimmen", async ({ browser }) => {
   test.setTimeout(600_000);
   await setPlatformSetting("payments_enabled", false);
   await query("update matchmaking_queue set status = 'cancelled' where status = 'waiting'");
@@ -264,7 +264,18 @@ test("Leiste, Zahlungen AUS: Herausforderung annehmen und über die Uhrzeit abst
   await a.goto(url);
   await clickReady(a.getByTestId("challenge-panel").getByRole("button", { name: "Herausforderung annehmen" }));
   await expect(a.getByTestId("scheduling")).toBeVisible({ timeout: 30_000 });
-  await beideAnsichten(b, url, "abstimmen");
+  await beideAnsichten(b, url, "vorschlagen");
+  // B schlägt einen Termin vor: für A ist jetzt das Abstimmen der nächste Schritt
+  await b.setViewportSize({ width: 1280, height: 800 });
+  await b.goto(url);
+  await expect(b.getByTestId("lobby-leiste-marke")).toHaveAttribute("data-hauptknoepfe", "1", { timeout: 60_000 }); // hydriert
+  // je nach Hallenzeiten eine Auswahlliste oder ein Datumsfeld
+  const anstoss = b.getByLabel("Anstoß (deutsche Zeit)");
+  if ((await anstoss.evaluate((el) => el.tagName)) === "SELECT") await anstoss.selectOption({ label: "19:15 Uhr" });
+  else await anstoss.fill(futureLocal(3, "19:15"));
+  await clickReady(b.getByRole("button", { name: "Vorschlag machen" }));
+  await expect.poll(async () => (await query("select 1 from match_options where match_id = $1 and proposed_by_team is not null", [url.split("/").pop()])).length).toBe(1);
+  await beideAnsichten(a, url, "abstimmen");
 });
 
 test("Leiste, Zahlungen AN: Karte, Bereit und Letzte Bestätigung", async ({ browser }) => {
