@@ -49,6 +49,12 @@ describe("Wächter: genau ein Hauptknopf", () => {
     expect(leisteZeigen(1, true)).toBe(false);
     expect(leisteZeigen(1, false)).toBe(true);
   });
+  it("mit Fokus auf der Leiste bleibt sie trotz sichtbarem Ziel, aber nie bei keinem oder mehreren Hauptknöpfen", () => {
+    expect(leisteZeigen(1, true, true)).toBe(true);
+    expect(leisteZeigen(0, false, true)).toBe(false);
+    expect(leisteZeigen(2, false, true)).toBe(false);
+    expect(leisteZeigen(0, true, true)).toBe(false);
+  });
 });
 
 describe("istSichtbar", () => {

@@ -46,7 +46,7 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
       setHref(knoepfe[0]?.getAttribute("href") ?? null);
       // nie unter dem Fokus wegnehmen: wer mit der Tastatur auf der Leiste steht, muss sie auslösen können
       const fokussiert = Boolean(document.activeElement?.closest("[data-lobby-leiste]"));
-      setZeigen(fokussiert || leisteZeigen(knoepfe.length, ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten))));
+      setZeigen(leisteZeigen(knoepfe.length, ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten)), fokussiert));
     };
     const spaeter = () => {
       if (!bild) bild = requestAnimationFrame(pruefe);

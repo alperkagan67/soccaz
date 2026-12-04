@@ -39,9 +39,9 @@ export function lobbyLeiste(aktion: LobbyAktion): LobbyLeiste | null {
   return { aktion, text: TEXTE[aktion], ziel: spielort ? "#spielort" : HAUPTKNOPF, sichtbar: spielort ? `${HAUPTKNOPF}, #spielort` : HAUPTKNOPF, alsLink: aktion === "anmelden" || aktion === "spielseite" };
 }
 
-/** Leiste nur, wenn es GENAU EINEN Hauptknopf gibt (sonst wäre das Ziel geraten) und weder er noch das Ziel ganz zu sehen ist. */
-export function leisteZeigen(hauptknoepfe: number, einesSichtbar: boolean): boolean {
-  return hauptknoepfe === 1 && !einesSichtbar;
+/** Leiste nur, wenn es GENAU EINEN Hauptknopf gibt (sonst wäre das Ziel geraten) und weder er noch das Ziel ganz zu sehen ist. Hat die Leiste den Fokus, bleibt sie trotz sichtbarem Ziel. */
+export function leisteZeigen(hauptknoepfe: number, einesSichtbar: boolean, fokussiert = false): boolean {
+  return hauptknoepfe === 1 && (fokussiert || !einesSichtbar);
 }
 
 /** Ist das Element zu sehen? checkVisibility erkennt auch eingeklappte Blöcke; Safari kennt es erst ab 17.4 (Next zielt auf 16.4), dort zählen die Maße. */
