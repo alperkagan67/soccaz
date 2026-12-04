@@ -55,7 +55,7 @@ describe("acceptPrivateInvite: der Gegner-Captain nimmt an", () => {
     // normale Team-Lobby: Mitglieder beider Teams treten bei, Fremde nicht
     await joinLobby(s.mitgliederA[0].id, s.match.id);
     await joinLobby(g.weitere[0].id, s.match.id);
-    await expect(joinLobby((await makeUser("pafremd")).id, s.match.id)).rejects.toThrow(/Nur Mitglieder der beiden Teams/);
+    await expect(joinLobby((await makeUser("pafremd")).id, s.match.id)).rejects.toThrow(/Nur Spieler der beiden Teams/);
   });
 
   it("Spielformat: ein Spiel mit 4 Spielern braucht je Team nur 2 Mitglieder, auch beim Annehmen", async () => {
@@ -87,6 +87,17 @@ describe("acceptPrivateInvite: der Gegner-Captain nimmt an", () => {
     expect(m.awayTeamId).toBe(s.platzhalterId); // unverändert
     expect(await teamZeile(s.platzhalterId)).toBeDefined();
     expect(await db.select().from(gameInvites).where(eq(gameInvites.matchId, s.match.id))).toHaveLength(1); // der Link bleibt gültig
+  });
+
+  it("Team-Kennung in Großschreibung und mit Leerzeichen wirkt wie die aus der Datenbank", async () => {
+    const ROH = (id: string) => `  ${id.toUpperCase()} `;
+    const s = await neuesSpiel();
+    await expect(acceptPrivateInvite(s.capA.id, s.token, ROH(s.teamA.id))).rejects.toThrow(/Das ist das Team, das das Spiel angelegt hat/);
+    const g = await gegner();
+    await acceptPrivateInvite(g.capB.id, s.token, ROH(g.teamB.id));
+    expect((await spielZeile(s.match.id)).awayTeamId).toBe(g.teamB.id);
+    const [eintrag] = await db.select().from(auditLog).where(and(eq(auditLog.entityId, s.match.id), eq(auditLog.action, "private.accept")));
+    expect(eintrag.after).toMatchObject({ teamId: g.teamB.id });
   });
 
   it("ungültig, unbekannt, abgelaufen, abgesagt, schon angenommen, begonnen, Altspiel: EINE Meldung (kein Orakel)", async () => {

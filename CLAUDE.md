@@ -77,6 +77,7 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (Herzschlag, `AGENTS-SETUP.md` 2.1/2.2).
 - Skill `codeguard` ist nur eine Prüf-Checkliste; `CLAUDE.md`, Verträge und Datenschutzvorgaben gehen vor; Ausnahmen in `.claude/skills/codeguard/HERKUNFT.md` vor Anwendung lesen; keine IP-/Browser-Fingerprint-Speicherung, keine Scans/Installationen daraus.
 - Skill `ui-ux-pro-max`: nur Stil-, Farb- und Typografie-Hinweise (`--domain`, kein `--stack`); `DESIGN.md`, Impeccable, Verträge und Barrierefreiheitsregeln gehen vor; Skripte nur mit Ausgabe in den Scratchpad; `SKILL.md` „REQUIRED“ (Design-System) und `--persist`/`--tokens` in die Projektwurzel NICHT befolgen; Google-Fonts-URLs in den Daten nie extern laden, nur selbst gehostete Schriften; Details: `.claude/skills/ui-ux-pro-max/HERKUNFT.md`.
+- Prüfer-Kopien (git archive) bekommen ein eigenes npm ci; keine Junction oder Symlink auf fremde node_modules (Hauptrepo, Worktrees); npx-Befehle erst nach npm ci, damit nichts selbst nachinstalliert (Anlass: beschädigtes node_modules im Hauptrepo, 2026-12-03).
 
 ## Verweise
 

@@ -169,7 +169,7 @@ test("Profile: Steckbrief, Form, Elo-Verlauf, Direktvergleich", async ({ browser
   await anon.goto(`/teams/${teamA.slug}`);
   // Backlog B-b AC-2: Gäste sehen Teamname, Stadt und Spielerzahl, aber keine Spielernamen
   await expect(anon.getByRole("heading", { name: nameA })).toBeVisible();
-  await expect(anon.getByTestId("roster-guest")).toContainText("1 Spieler im Kader");
+  await expect(anon.getByTestId("roster-guest")).toContainText("1 Spieler");
   await expect(anon.getByTestId("member")).toHaveCount(0);
   expect(await anon.content()).not.toContain("Spieler pfa");
   await expect(anon.getByTestId("sparkline")).toContainText("Elo-Verlauf");

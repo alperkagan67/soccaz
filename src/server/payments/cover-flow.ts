@@ -2,15 +2,17 @@
 // (Security-Review R-T181: ein vom Client mitgeschickter Platz darf nie zum Empfänger werden, sonst könnte jeder Übernehmer beliebigen Nutzern Nachrichten mit Namen schicken).
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
+import { kennung } from "@/lib/kennung";
 import { matches } from "@/db/schema";
 import { chargeAmount } from "./charge-run";
 import { releaseCover, takeOverShare } from "./cover";
 import { notifyCoverTaken } from "./cover-notify";
 
 /** B übernimmt den Anteil von A (die Domäne prüft Zugehörigkeit, Karte, Frist und Einwilligung); danach Nachricht an A, B und die Captains dieses Platzes. */
-export async function takeOverAndNotify(payerId: string, matchId: string, targetUserId: string, consent: boolean): Promise<void> {
-  await takeOverShare(payerId, matchId, targetUserId, consent === true); // wirft bei jedem Fehler, dann keine Nachricht
+export async function takeOverAndNotify(payerId: string, matchId: string, eingabeTargetUserId: string, consent: boolean): Promise<void> {
+  await takeOverShare(payerId, matchId, eingabeTargetUserId, consent === true); // wirft bei jedem Fehler, dann keine Nachricht
   const [m] = await db.select({ price: matches.priceCents, final: matches.finalShareCents }).from(matches).where(eq(matches.id, matchId));
+  const targetUserId = kennung(eingabeTargetUserId) ?? eingabeTargetUserId; // takeOverShare hat die Kennung schon geprueft; Nachricht an die Schreibweise der Datenbank (Backlog 461)
   await notifyCoverTaken(matchId, payerId, targetUserId, m ? chargeAmount(m.price, m.final) : null);
 }
 

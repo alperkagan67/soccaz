@@ -64,7 +64,7 @@ describe("SSE-Kanäle (createMatchStream): nur 'update', keine Nutzdaten", () =>
   async function lesen(matchId: string) {
     const { createMatchStream } = await import("@/server/sse");
     const ctrl = new AbortController();
-    const res = createMatchStream(new Request("http://x/events", { signal: ctrl.signal }), matchId);
+    const res = createMatchStream(new Request("http://x/events", { signal: ctrl.signal }), matchId, null);
     const reader = res.body!.getReader();
     const dec = new TextDecoder();
     let text = dec.decode((await reader.read()).value);

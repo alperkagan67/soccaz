@@ -33,6 +33,7 @@ import { cardPaymentsEnabled, tournamentPaymentsActive } from "./settings";
 import { zahlungenAus } from "./zahlungen-aus";
 import { GRATIS_SQL, istGratis } from "@/lib/gratis";
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
+import { kennung } from "@/lib/kennung";
 
 export const MAX_ENTRY_FEE_CENTS = 50_000;
 export const MIN_TOURNAMENT_TEAMS = 4;
@@ -208,14 +209,16 @@ export async function registerTeam(userId: string, tournamentId: string, teamId:
 }
 
 /** Ein Mitglied eines angemeldeten Teams tritt dem Turnier-Kader bei. Ändert sich der Kader, gilt "Team vollzählig" nicht mehr. */
-export async function joinAsPlayer(userId: string, tournamentId: string, teamId: string) {
+export async function joinAsPlayer(userId: string, tournamentId: string, eingabeTeamId: string) {
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!teamId) throw new DomainError("Team nicht gefunden.");
   await db.transaction(async (tx) => {
     const t = await lockTournament(tx, tournamentId);
     requireOpen(t);
     const [entry] = await tx.select({ teamId: tournamentTeams.teamId }).from(tournamentTeams).where(and(eq(tournamentTeams.tournamentId, tournamentId), eq(tournamentTeams.teamId, teamId)));
     if (!entry) throw new DomainError("Dieses Team ist nicht im Turnier.");
     const [member] = await tx.select({ userId: teamMembers.userId }).from(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, userId)));
-    if (!member) throw new DomainError("Nur Mitglieder des Teams können dem Turnier beitreten. Tritt zuerst über den Einladungslink des Teams bei.");
+    if (!member) throw new DomainError("Nur Spieler des Teams können dem Turnier beitreten. Tritt zuerst über den Einladungslink des Teams bei.");
     const [existing] = await tx.select({ teamId: tournamentPlayers.teamId }).from(tournamentPlayers).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.userId, userId)));
     if (existing) throw new DomainError(existing.teamId === teamId ? "Du bist in diesem Turnier schon angemeldet." : "Du bist schon in einem anderen Team dieses Turniers. Ein Konto spielt je Turnier nur in einem Team.");
     const [{ n }] = await tx.select({ n: count() }).from(tournamentPlayers).where(and(eq(tournamentPlayers.tournamentId, tournamentId), eq(tournamentPlayers.teamId, teamId)));
@@ -265,7 +268,9 @@ async function refundPlayer(tx: Tx, t: T, p: PlayerRow, reason: string) {
 }
 
 /** Spieler verlässt den Turnier-Kader (oder der Captain/Veranstalter entfernt ihn). Altgeld (früheres Guthabenmodell) wird nur protokolliert (refundPlayer). */
-export async function leavePlayer(actorId: string, tournamentId: string, targetUserId: string) {
+export async function leavePlayer(actorId: string, tournamentId: string, eingabeTargetUserId: string) {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId) throw new DomainError("Spieler nicht gefunden.");
   await db.transaction(async (tx) => {
     const t = await lockTournament(tx, tournamentId);
     if (!registrationOpen(t)) throw new DomainError("Jetzt ist keine Änderung mehr möglich.");
@@ -647,7 +652,9 @@ export async function advanceFromMatch(tx: Tx, matchId: string): Promise<void> {
  * `gg` = Golden Goal (das Tor wird im Turnierplan dem Sieger gutgeschrieben, z. B. 2:2 -> 3:2; das Spiel selbst mit Elo und Statistik bleibt unverändert),
  * `9m` = Neunmeter (der Stand bleibt, der Sieger wird gesetzt). Nur K.-o.-Spiele, nur bei offenem Gleichstand; danach rückt der Sieger weiter bzw. das Finale beendet das Turnier.
  */
-export async function decideTie(userId: string, tournamentId: string, tournamentMatchId: string, kind: "gg" | "9m", winnerTeamId: string, counts?: { a: number; b: number } | null) {
+export async function decideTie(userId: string, tournamentId: string, tournamentMatchId: string, kind: "gg" | "9m", eingabeWinnerTeamId: string, counts?: { a: number; b: number } | null) {
+  const winnerTeamId = kennung(eingabeWinnerTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!winnerTeamId) throw new DomainError("Das Team spielt in diesem Spiel nicht.");
   if (kind !== "gg" && kind !== "9m") throw new DomainError("Unbekannte Art der Entscheidung.");
   // Neunmeter-Treffer (optional, nur Anzeige): nur bei 9m, beide gesetzt, ganze Zahlen 0 bis 50 (wie der CHECK der Datenbank)
   if (counts != null) { // null (JSON aus der Oberfläche) und undefined heißen beide: nicht angegeben
@@ -1314,7 +1321,9 @@ export async function myTournamentsAsPlayerOrOrganizer(userId: string) {
  * Team nicht erscheint oder zurueckzieht. Es ist der NORMALE Finalisierungsweg (decideResult: Spiel played, Statistik, Bracket rueckt weiter bis zum Turnierende), mit Audit "result.decide" (Vorher/Nachher) und
  * zusaetzlich "tournament.forfeit". Jederzeit moeglich (Planzeit nur Richtwert), nur solange das Spiel noch kein Ergebnis hat. Ein Siegtor-Ergebnis steht nie in Mitteilungen mit Namen Dritter.
  */
-export async function forfeitTournamentMatch(userId: string, tournamentId: string, tournamentMatchId: string, winnerTeamId: string): Promise<void> {
+export async function forfeitTournamentMatch(userId: string, tournamentId: string, tournamentMatchId: string, eingabeWinnerTeamId: string): Promise<void> {
+  const winnerTeamId = kennung(eingabeWinnerTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!winnerTeamId) throw new DomainError("Das Team spielt in diesem Spiel nicht.");
   const { decideResult } = await import("./results");
   const [tm] = await db.select().from(tournamentMatches).where(and(eq(tournamentMatches.id, tournamentMatchId), eq(tournamentMatches.tournamentId, tournamentId)));
   if (!tm || !tm.matchId || !tm.teamA || !tm.teamB) throw new DomainError("Dieses Spiel steht noch nicht fest.");
