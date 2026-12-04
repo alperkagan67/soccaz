@@ -1,0 +1,84 @@
+import { expect, test, type Page } from "@playwright/test";
+import { closeContexts, closeTestDb, run, seedUser } from "./helpers";
+import { query, setPlatformSetting } from "./helpers-db";
+
+// Nach einem Seitenwechsel im Browser bleibt die vorige Seite versteckt im Dokument (Activity). Regeln, die „gibt es auf der Seite …?“ prüfen, dürfen sie nicht mehr sehen:
+// Die Zielseite muss danach genauso aussehen wie frisch geladen. Als Gast, neuer Look, Handy und Rechner.
+let teamPfad = "";
+let spielPfad = "";
+
+test.beforeAll(async () => {
+  await setPlatformSetting("look_start_enabled", true);
+  const chef = await seedUser(`wechsel-${run}`);
+  const teams: string[] = [];
+  for (const k of ["a", "b"]) {
+    const [t] = await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`Wechsel ${k} ${run}`, `wechsel-${k}-${run}`.toLowerCase(), chef]);
+    teams.push(t.id);
+  }
+  const [spiel] = await query<{ id: string }>(
+    "insert into matches (home_team_id, away_team_id, starts_at, duration_min, status, kind, visibility) values ($1, $2, now() + interval '3 days', 60, 'confirmed', 'team', 'public') returning id",
+    teams,
+  );
+  teamPfad = `/teams/wechsel-a-${run}`.toLowerCase();
+  spielPfad = `/spiele/${spiel.id}`;
+});
+test.afterAll(async () => {
+  await setPlatformSetting("look_start_enabled", false);
+  await closeTestDb();
+});
+test.afterEach(async ({ browser }) => {
+  await closeContexts(browser);
+});
+
+/** Alles, was die geprüften Regeln verändern: Kopf-Knopf, Mitte der unteren Leiste, Breite, Fußzeilen, Installationshinweis. */
+const stand = (page: Page) =>
+  page.evaluate(() => {
+    const sichtbar = (s: string) => [...document.querySelectorAll(s)].filter((e) => !e.closest('[style*="display: none"]'));
+    const stil = (s: string, eigenschaft: string) => sichtbar(s).map((e) => getComputedStyle(e).getPropertyValue(eigenschaft));
+    return {
+      anmelden: stil('header a[href^="/anmelden"]', "background-color"),
+      mitte: stil("nav.fixed a.bg-accent", "background-color"),
+      breite: stil("main", "max-width"),
+      fusszeilen: stil("body > footer", "display"),
+      installation: stil('aside[aria-label="App installieren"]', "display"),
+    };
+  });
+
+async function geladen(page: Page, pfad: string) {
+  await expect(page).toHaveURL((u) => u.pathname === pfad, { timeout: 60_000 });
+  await expect(page.locator("h1:visible").first()).toBeVisible({ timeout: 60_000 });
+}
+
+const faelle = [
+  { name: "Teamseite nach Teams", von: () => teamPfad, nach: "/teams", rest: "[data-teamseite]" },
+  { name: "Spielseite nach Livescore", von: () => spielPfad, nach: "/spiele", rest: "h1.sr-only" },
+  { name: "Fehlerseite nach Start", von: () => "/teams/gibt-es-nicht", nach: "/", rest: "[data-fehlerseite]" },
+];
+const fenster = [
+  { name: "390", viewport: { width: 390, height: 844 } },
+  { name: "1280", viewport: { width: 1280, height: 800 } },
+];
+
+for (const fall of faelle) {
+  test(`${fall.name}: nach dem Wechsel im Browser wie frisch geladen`, async ({ browser }) => {
+    test.setTimeout(240_000);
+    for (const f of fenster) {
+      const context = await browser.newContext({ viewport: f.viewport });
+      const frisch = await context.newPage();
+      await frisch.goto(fall.nach);
+      await geladen(frisch, fall.nach);
+      await frisch.waitForLoadState("load");
+      const soll = await stand(frisch);
+
+      const page = await context.newPage();
+      await page.goto(fall.von());
+      await expect(page.locator(fall.rest).first()).toBeAttached({ timeout: 60_000 });
+      await page.waitForLoadState("load");
+      await page.evaluate((ziel) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(ziel), fall.nach); // Wechsel ohne Neuladen
+      await geladen(page, fall.nach);
+      await expect.poll(() => stand(page), `${fall.name} ${f.name}`).toEqual(soll);
+      test.info().annotations.push({ type: "hinweis", description: `${fall.name} ${f.name}: vorige Seite noch im Dokument: ${await page.locator(fall.rest).count()}` });
+      console.log(`REST ${fall.name} ${f.name}: ${await page.locator(fall.rest).count()}`);
+    }
+  });
+}

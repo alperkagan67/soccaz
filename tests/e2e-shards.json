@@ -74,6 +74,7 @@
       "willkommen-turnier.spec.ts",
       "privatspiel-fristen.spec.ts",
       "leerzustand-weiter.spec.ts",
+      "look-seitenwechsel.spec.ts",
       "l11-spieler.spec.ts",
       "l11-veranstalter.spec.ts",
       "l11-captain.spec.ts",

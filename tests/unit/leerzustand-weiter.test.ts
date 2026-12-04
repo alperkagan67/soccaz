@@ -37,8 +37,8 @@ beforeEach(() => {
 
 describe("Look: „Anmelden“ im Kopf tritt zurück", () => {
   it("die Regel hängt am Marker, den beide Seiten nur im Leerzustand setzen", async () => {
-    expect(readFileSync("src/components/look/look.css", "utf8")).toContain('body:has([data-look]:not([data-look-ende]) [data-leer-weiter]) header a[href^="/anmelden"] { background: transparent;'); // ohne Ende-Zeichen wirkte die versteckt gehaltene Seite weiter
-    expect(readFileSync("src/components/look/look.css", "utf8")).toContain('body:has([data-look]:not([data-look-ende]) [data-suche]) header a[href^="/anmelden"] { background: transparent;');
+    expect(readFileSync("src/components/look/look.css", "utf8")).toContain('body:has([data-look]:not([data-look-ende]) [data-leer-weiter]:not([style*="display: none"]):not([style*="display: none"] *)) header a[href^="/anmelden"] { background: transparent;'); // ohne Ende-Zeichen wirkte die versteckt gehaltene Seite weiter
+    expect(readFileSync("src/components/look/look.css", "utf8")).toContain('body:has([data-look]:not([data-look-ende]) [data-suche]:not([style*="display: none"]):not([style*="display: none"] *)) header a[href^="/anmelden"] { background: transparent;');
     expect(readFileSync("src/components/look/look.css", "utf8")).toContain(".look [data-liste] [data-leer-weiter] .btn.btn-primary { background: var(--accent);"); // sonst Umriss wie alle Listen-Knöpfe
     expect(await livescore()).toContain("data-leer-weiter");
     expect(await rangliste()).toContain("data-leer-weiter");

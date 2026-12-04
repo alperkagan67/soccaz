@@ -1,7 +1,7 @@
 /* Look im Standard-Gerüst (Paket 1 Fundament). Nur dunkel: die Variablen am body nehmen die dunklen Werte von :root in globals.css an (auch bei heller Systemeinstellung).
    Alles hier steht unter .look, .lk-… oder dem Marker (body:has([data-look]…), Rückfall body[data-look-an]). globals.css, layout.tsx, Header, BottomNav und Footer bleiben unverändert:
    ihre Klassen (bg-bg, text-muted, btn, card …) lesen die Variablen, also färben sie sich selbst um. Test: tests/unit/look-fundament.test.ts. */
-body:has([data-look]:not([data-look-ende]):not([style*="display: none"])),
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]):not([style*="display: none"] *)),
 body[data-look-an] {
   --bg: #0f1914;
   --panel: #1b2a23;
@@ -66,7 +66,7 @@ body[data-look-an] {
 
 /* Druck: die Haut darf die weißen Druckwerte aus globals.css (@media print, nur auf :root) nicht überstimmen; der feste Verlauf entfällt */
 @media print {
-  body:has([data-look]:not([data-look-ende]):not([style*="display: none"])),
+  body:has([data-look]:not([data-look-ende]):not([style*="display: none"]):not([style*="display: none"] *)),
   body[data-look-an] {
     --bg: #ffffff;
     --panel: #ffffff;
@@ -344,7 +344,7 @@ body[data-look-an] {
 @media (max-width: 479px) { .lk-leer { padding-right: 5rem; } .lk-leer-zahl { font-size: 4.5rem; } }
 
 /* Fußzeile der Look-Seiten in Gruppen; die bisherige Fußzeile ist dann ausgeblendet (die Links stehen genau einmal da) */
-body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]) > footer { display: none; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]:not([style*="display: none"]):not([style*="display: none"] *)) > footer { display: none; }
 .lk-fuss { margin-top: 1rem; padding: 1.5rem 0 1rem; border-top: 1px solid var(--line); }
 .lk-fuss-gruppen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1rem; }
 @media (min-width: 640px) { .lk-fuss-gruppen { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
@@ -365,8 +365,8 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-l
 /* ---------- Politur v8 ---------- */
 /* EINE Seitenbreite: alle Abschnitte stehen in derselben Spalte (bis 70 rem), auch die Kopfzeile der App passt sich auf Look-Seiten an; das Band ist nur ab 1280 px gezielt breiter */
 .lk-breit { width: min(70rem, calc(100vw - 2rem)); margin-left: 50%; transform: translateX(-50%); padding-top: 0.75rem; }
-body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) { overflow-x: clip; }
-body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header > div { max-width: min(70rem, calc(100vw - 2rem)); }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]):not([style*="display: none"] *)) { overflow-x: clip; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]):not([style*="display: none"] *)) header > div { max-width: min(70rem, calc(100vw - 2rem)); }
 @media (min-width: 1280px) { .lk-turnierbaum { margin-inline: -3rem; } }
 
 /* Kopf mit starkem Moment: breiter, größere Zeile, das Spielfeld bis an den Kartenrand, Glühen am Anstoßpunkt, Flutlicht über dem Feld */
@@ -472,14 +472,14 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"])) header
 /* Paket 4, Prüfer v1: große Hauptaktion, kompakte Fußzeile, Einladung ohne markierten Tab, Wappen */
 .lk-btn-gross { min-height: 3.25rem; font-size: 1.0625rem; }
 .lk-fuss-kompakt .lk-fuss-gruppen { grid-template-columns: 1fr; }
-body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [aria-current="page"] { color: var(--muted); font-weight: 400; }
-body:has([data-look]:not([data-look-ende]) [data-look-einladung]) nav.fixed [aria-current="page"] > span[aria-hidden] { display: none; }
+body:has([data-look]:not([data-look-ende]) [data-look-einladung]:not([style*="display: none"]):not([style*="display: none"] *)) nav.fixed [aria-current="page"] { color: var(--muted); font-weight: 400; }
+body:has([data-look]:not([data-look-ende]) [data-look-einladung]:not([style*="display: none"]):not([style*="display: none"] *)) nav.fixed [aria-current="page"] > span[aria-hidden] { display: none; }
 .lk-wappenzeile { display: flex; align-items: center; gap: 0.75rem; }
 .lk-wappen { display: inline-grid; flex: none; width: 3rem; height: 3rem; place-items: center; border: 1.5px solid var(--accent); border-radius: 14px; background: var(--accent-soft); color: var(--accent-text); font-size: 1.375rem; font-weight: 800; line-height: 1; }
 
 /* ---------- Paket 4b: Teamkontext auf Anmelden, Header-Knopf neutral ---------- */
 .lk-stark { color: var(--ink); font-weight: 700; }
-body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-primary[href="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]) [data-look-anmelden]:not([style*="display: none"]):not([style*="display: none"] *)) header a.btn-primary[href="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 
 .lk-schmal .lk-seitentitel + .lk-wappenzeile { margin-top: 1.25rem; }
 
@@ -556,8 +556,8 @@ body:has([data-look]:not([data-look-ende]) [data-look-anmelden]) header a.btn-pr
 .look [data-testid="gamer-card"] .text-muted { color: var(--ink); }
 
 /* Paket 5b-1d (Design-Prüfer): Teamseite Desktop volle Breite bis 1100 px, Kopf-Anmelden als Umriss, Form mit Beschriftung, Melden und Kommentardatum, Verwalten ohne große leere Karte */
-body:has([data-look]:not([data-look-ende])) main:has([data-look]:not([data-look-ende]) [data-teamseite]) { max-width: 68.75rem; }
-body:has([data-look]:not([data-look-ende]) [data-teamseite]) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]):not([style*="display: none"] *)) main:has([data-look]:not([data-look-ende]) [data-teamseite]:not([style*="display: none"]):not([style*="display: none"] *)) { max-width: 68.75rem; }
+body:has([data-look]:not([data-look-ende]) [data-teamseite]:not([style*="display: none"]):not([style*="display: none"] *)) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look .lk-form { display: grid; gap: 0.375rem; }
 .look [data-teamseite] [data-testid="form"] > span[title="Sieg"] { border-color: var(--ok); color: var(--ok); }
 .look [data-teamseite] button.text-xs.underline { font-size: 0.9375rem; color: var(--ink); }
@@ -575,11 +575,11 @@ body:has([data-look]:not([data-look-ende]) [data-teamseite]) header a.btn-primar
 .look [data-teamseite] [data-testid="team-settings"] > summary { justify-content: space-between; gap: 0.75rem; }
 .look [data-teamseite] [data-testid="team-settings"] > summary::after { content: "Aufklappen \25BE"; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
 .look [data-teamseite] [data-testid="team-settings"][open] > summary::after { content: "Zuklappen \25B4"; }
-body:has([data-look]:not([data-look-ende]) h1.sr-only) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]) h1.sr-only:not([style*="display: none"]):not([style*="display: none"] *)) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 
 /* Paket 5b-2a: Turnierseite im Look: Zweispalter ab 1024 px, eine Primärfläche (Formulare und Karten-Knöpfe als Umriss), Veranstalter-Bereich zugeklappt mit Hinweis */
-body:has([data-look]:not([data-look-ende])) main:has([data-look]:not([data-look-ende]) [data-turnierseite]) { max-width: 68.75rem; }
-body:has([data-look]:not([data-look-ende]) [data-turnierseite]) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]):not([style*="display: none"]):not([style*="display: none"] *)) main:has([data-look]:not([data-look-ende]) [data-turnierseite]:not([style*="display: none"]):not([style*="display: none"] *)) { max-width: 68.75rem; }
+body:has([data-look]:not([data-look-ende]) [data-turnierseite]:not([style*="display: none"]):not([style*="display: none"] *)) header a.btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-turnierseite] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-turnierseite] .lk-sieger { color: var(--ok); font-weight: 700; }
 .look [data-turnierseite] [data-testid="organizer-box"] > summary { justify-content: space-between; gap: 0.75rem; }
@@ -664,7 +664,7 @@ body:has([data-look]:not([data-look-ende]) [data-turnierseite]) header a.btn-pri
 .look [data-lesetext] details.group[open] > summary::after { content: "\25B4"; content: "\25B4" / ""; }
 .look [data-lesetext] details.group > div { margin-top: 0.75rem; padding-top: 0.75rem; border-top: 1px solid var(--control-line); }
 /* Lesetext-Seiten (Hilfe, Datenschutz, Impressum, AGB, Hausordnung) haben keine eigene Hauptaktion: für Gäste bleibt „Anmelden“ im Kopf die eine gefüllte Fläche, die Mitte der unteren Leiste ist dann ein Umriss (angemeldet ist sie die gefüllte Fläche, der Kopf hat keinen Anmelden-Knopf) */
-body:has([data-look]:not([data-look-ende]) [data-lesetext]):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]) [data-lesetext]:not([style*="display: none"]):not([style*="display: none"] *)):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 /* Paket L3: Lobby im Look: Kopf mit Titel und VS-Plakette, Panels als ruhige Karten, genau eine gefüllte Primärfläche (die Hauptaktion in „Dein Stand“; Knöpfe der Panels als Umriss), Kleintexte lesbar */
 .look .lk-lobby-titel { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 0.75rem; font-size: clamp(1.75rem, 7vw, 2.75rem); line-height: 1.05; }
 .look .lk-vs { padding: 0.125rem 0.625rem; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-size: 1.125rem; font-weight: 800; }
@@ -814,15 +814,15 @@ body:has([data-look]:not([data-look-ende]) [data-lesetext]):has(header a[href^="
 .look [data-lobbyseite] .lk-stand { background: var(--panel); box-shadow: none; border-color: var(--line); }
 .look [data-lobbyseite] button.btn-primary, .look [data-lobbyseite] a.btn-primary { min-height: 2.75rem; }
 /* Rahmen: der Mittelknopf der unteren Navigation ist auf Seiten mit eigener Hauptaktion (oder mit „Anmelden“ im Kopf) ein Umriss, nie die zweite gefüllte Fläche */
-body:has([data-look]:not([data-look-ende]) [data-lobbyseite] .lk-btn-haupt) nav a.bg-accent,
-body:has([data-look]:not([data-look-ende]) [data-lobbyseite] .btn-primary) nav a.bg-accent,
-body:has([data-look]:not([data-look-ende]) [data-lobbyseite] button.bg-accent) nav a.bg-accent,
-body:has([data-look]:not([data-look-ende]) [data-einstellungen]) nav a.bg-accent,
-body:has([data-look]:not([data-look-ende]) [data-spielseite] .btn-primary) nav a.bg-accent,
-body:has([data-look]:not([data-look-ende]) [data-testid^="kalender-"]) nav a.bg-accent,
-body:has([data-look]:not([data-look-ende]) [data-halle]) nav a.bg-accent,
-body:has([data-look]:not([data-look-ende]) [data-liste] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
-body:has([data-look]:not([data-look-ende]) [data-liste]):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look]:not([data-look-ende]) [data-lobbyseite] .lk-btn-haupt:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent,
+body:has([data-look]:not([data-look-ende]) [data-lobbyseite] .btn-primary:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent,
+body:has([data-look]:not([data-look-ende]) [data-lobbyseite] button.bg-accent:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent,
+body:has([data-look]:not([data-look-ende]) [data-einstellungen]:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent,
+body:has([data-look]:not([data-look-ende]) [data-spielseite] .btn-primary:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent,
+body:has([data-look]:not([data-look-ende]) [data-testid^="kalender-"]:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent,
+body:has([data-look]:not([data-look-ende]) [data-halle]:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent,
+body:has([data-look]:not([data-look-ende]) [data-liste] .btn-primary:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look]:not([data-look-ende]) [data-liste]:not([style*="display: none"]):not([style*="display: none"] *)):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
 /* (3) Halle Kalender und Einstellungen: die erste Aktion bleibt die eine gefüllte Hauptaktion, die übrigen Knöpfe sind Umriss */
 .look [data-testid^="kalender-"] > section:first-of-type button[type="submit"] { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
 .look [data-einstellungen] [data-testid="einst-profil"] .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
@@ -847,7 +847,7 @@ body:has([data-look]:not([data-look-ende]) [data-liste]):has(header a[href^="/an
 .look [data-halle] [data-testid="inquiry-expired"], .look [data-halle] [data-testid="tournament-declined-note"], .look [data-testid^="kalender-"] [data-testid="auf-anfrage"] { padding-left: 0.75rem; border-left: 4px solid var(--warn); }
 .look [data-liste] a.text-sm, .look [data-liste] header a, .look [data-liste] > a { display: inline-flex; min-height: 2.75rem; align-items: center; }
 .look [data-halle] span a.underline { display: inline; min-height: 0; }
-body:has([data-look]:not([data-look-ende]) [data-spielerseite]):has(header a[href^="/anmelden"]) nav a.bg-accent, body:has([data-look]:not([data-look-ende]) [data-spielseite]):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look]:not([data-look-ende]) [data-spielerseite]:not([style*="display: none"]):not([style*="display: none"] *)):has(header a[href^="/anmelden"]) nav a.bg-accent, body:has([data-look]:not([data-look-ende]) [data-spielseite]:not([style*="display: none"]):not([style*="display: none"] *)):has(header a[href^="/anmelden"]) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
 
 /* Politur 3 (Recheck Politur 2): Lobby-Übersicht ohne Verlauf/Schlagschatten an der Hauptaktion, „VS.“ als neutraler Chip (nicht zweite Akzentfläche), Kleinzeilen 15 px; Liga-Tabellenkopf, Zwischenüberschriften und Radios in den Einstellungen */
 .look [data-lobbyseite] .lk-btn-haupt { background: var(--accent); box-shadow: none; border-color: transparent; }
@@ -869,10 +869,10 @@ body:has([data-look]:not([data-look-ende]) [data-spielerseite]):has(header a[hre
 .look [data-suche] .text-accent-fg { color: var(--accent-text); }
 .look [data-suche] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-suche] [data-testid="search-mode-team"] .btn-primary, .look [data-suche] > header ~ div > .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-body:has([data-look]:not([data-look-ende]) [data-suche] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
-body:has([data-look]:not([data-look-ende]) [data-suche]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]) [data-suche] .btn-primary:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent { background: transparent; color: var(--ink); border-color: var(--control-line); }
+body:has([data-look]:not([data-look-ende]) [data-suche]:not([style*="display: none"]):not([style*="display: none"] *)) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 /* Livescore und Rangliste im Leerzustand (Backlog 601): der Weg weiter ist die eine gefüllte Fläche, „Anmelden“ im Kopf wird zum Umriss */
-body:has([data-look]:not([data-look-ende]) [data-leer-weiter]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]) [data-leer-weiter]:not([style*="display: none"]):not([style*="display: none"] *)) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 
 /* Politur 4 (klein): Spiel-Detail 390 px: Beschriftungen und Felder des Ergebnis-Formulars bündig (gleiche Beschriftungshöhe, Felder auf einer Linie); Einstellungen: langer Haken-Text mit Luft zur Trennlinie */
 .look [data-spielseite] form label.label, .look [data-spielseite] form label:not(:has(input)) { display: flex; align-items: flex-end; min-height: 3.25rem; }
@@ -888,8 +888,8 @@ body:has([data-look]:not([data-look-ende]) [data-leer-weiter]) header a[href^="/
 .look [data-einladungsseite] .field { min-height: 2.75rem; font-size: 1rem; }
 @layer utilities { .look [data-einladungsseite] .btn { min-height: 2.75rem !important; } }
 .look [data-einladungsseite] .btn-primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; box-shadow: none; }
-body:has([data-look]:not([data-look-ende]) [data-einladungsseite] .btn-primary) nav a.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
-body:has([data-look]:not([data-look-ende]) [data-einladungsseite]) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]) [data-einladungsseite] .btn-primary:not([style*="display: none"]):not([style*="display: none"] *)) nav a.bg-accent { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+body:has([data-look]:not([data-look-ende]) [data-einladungsseite]:not([style*="display: none"]):not([style*="display: none"] *)) header a[href^="/anmelden"] { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 /* Zustand „angemeldet ohne Team“: nur „Eigenes Team gründen“ ist gefüllt; der Zweitweg („Link prüfen“, danach „Beitreten“) ist ein Umriss */
 .look [data-einladungsseite] [data-testid="gegner-kein-team"] form .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-einladungsseite] [data-testid="einladungslink-bestaetigen"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
