@@ -249,9 +249,9 @@ describe("FinalConfirm bei offenem Preis: Hinweis statt Knopf; Seite und Server 
     expect(page.match(/priceOpen=\{preisZustand\(cardOn, payments\.priceCents\) === "offen"\}/g)).toHaveLength(2);
     expect(page).not.toMatch(/payable=\{cardOn && /);
     const server = read("src/server/lobby.ts");
-    const check = server.indexOf('preisZustand(card, await displayPriceCents(tx, match)) === "offen") throw new DomainError(ZP.finalPriceOpen)');
+    const check = server.indexOf('preisZustand(card, await displayPriceCents(tx, match)) === "offen") return { code: "preis", text: ZP.finalPriceOpen }');
     expect(check).toBeGreaterThan(0);
-    expect(check).toBeLessThan(server.indexOf("teamComplete(tx, matchId, admin.teamId)", check));
+    expect(check).toBeLessThan(server.indexOf("teamComplete(tx, match.id, teamId)", check));
     expect(server).toContain("const priceCents = await displayPriceCents(db, match);"); // dieselbe Preisquelle wie die Seite
   });
 });

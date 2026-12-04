@@ -25,12 +25,12 @@ export function KickoffCountdown({ startsAtIso, compact = false }: { startsAtIso
   ];
   return (
     <div className="space-y-1 text-center" data-testid="kickoff-countdown" role="timer" aria-label="Countdown bis zum Anstoß">
-      <p className="text-xs uppercase tracking-wide text-muted">Anstoß in</p>
+      <p className="text-sm uppercase tracking-wide text-muted">Anstoß in</p>
       <div className={`mx-auto grid grid-cols-4 ${compact ? "gap-1" : "max-w-sm gap-2"}`}>
         {parts.map((p) => (
           <div key={p.label} className="rounded-lg border border-line bg-panel py-2">
             <p className={`font-heading font-extrabold tabular-nums ${compact ? "text-base" : "text-2xl"}`}>{pad(p.value)}</p>
-            <p className="text-xs text-muted">{p.label}</p>
+            <p className="text-sm text-muted">{p.label}</p>
           </div>
         ))}
       </div>

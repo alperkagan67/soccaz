@@ -1,6 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matches, teamMembers } from "@/db/schema";
+import { fristText } from "@/lib/frist-text";
 import { nextQuarterHourInput, toBerlinInputValue } from "@/lib/time";
 import { accessHolders } from "@/server/venue-access-rules";
 import { listPublicVenues } from "@/server/venues";
@@ -34,6 +35,8 @@ export async function PrivateHallSection({ matchId, userId }: { matchId: string;
   const mitZugang = new Set((await accessHolders()).keys());
   const hallen: PrivateHallOption[] = (await listPublicVenues()).map((v) => ({ id: v.id, name: v.name, city: v.city, mitZugang: mitZugang.has(v.id) }));
   const aktuell = match.venueId ?? hallen.find((h) => h.name === match.venueText)?.id ?? null; // mit Zugang steht venue_id erst nach der Zusage
+  // Fristen des Veranstalters: bis wann die Halle antwortet, bzw. nach der Absage bis wann er neu wählen muss (Anzeige wie Backlog 346)
+  const frist = zustand === "angefragt" ? match.vetoTurnDeadline : zustand === "abgesagt" ? match.schedulingDeadline : null;
   return (
     <PrivateHallPanel
       matchId={match.id}
@@ -43,6 +46,7 @@ export async function PrivateHallSection({ matchId, userId }: { matchId: string;
       min={nextQuarterHourInput()}
       hallen={hallen}
       aktuelleHalleId={aktuell}
+      frist={frist ? fristText(frist, match.startsAt) : null}
     />
   );
 }

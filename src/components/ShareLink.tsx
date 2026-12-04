@@ -22,7 +22,7 @@ export function ShareLink({ url, title, hint, shareText, testId, quiet = false }
         <button type="button" onClick={copy} className="btn btn-ghost flex-1">{copied ? "Kopiert" : "Link kopieren"}</button>
         <a href={`https://wa.me/?text=${encodeURIComponent(`${shareText} ${url}`)}`} target="_blank" rel="noopener noreferrer" className={`btn ${quiet ? "btn-ghost" : "btn-primary"} flex-1`} data-testid={`${testId}-whatsapp`}>WhatsApp</a>
       </div>
-      {hint && <p className="text-xs text-muted">{hint}</p>}
+      {hint && <p className="text-sm text-muted">{hint}</p>}
     </section>
   );
 }
