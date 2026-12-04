@@ -259,7 +259,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const einladenImCaptainBlock = !isPrivate || neuPrivat;
   const einladenHref = sperre?.code === "zuwenig" && (einladenImCaptainBlock ? Boolean(myFinalTeamId && v.adminOf.includes(myFinalTeamId)) : Boolean(inviteUrl)) ? "#spieler-einladen" : null;
   // Während der Planung steht die Frist oben. Sobald es eine Hauptaktion gibt: in „Dein Stand“ nur der Zeitpunkt (eine Zeile), der ganze Satz unter der Aktion; so stehen am Handy Frist und Hauptaktion in der ersten Ansicht
-  const fristKurz = frist && !open && <p className="text-sm font-semibold" data-testid="lobby-frist-kurz">Frist: Bis {formatDateTime(frist.frist)} Uhr</p>;
+  const fristKurz = frist && !open && <p className="text-sm font-semibold leading-5" data-testid="lobby-frist-kurz">Frist: Bis {formatDateTime(frist.frist)} Uhr</p>;
   const fristHinweis = frist && (
     <p className="card text-sm" data-testid="lobby-frist">
       Frist: Bis {fristText(frist.frist, match.startsAt)} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
@@ -283,8 +283,11 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
             statusTon={STATUS_TON_LOBBY[view.phase] ?? "info"}
             chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
           />
-          <LobbyStand aktion={stand.aktion ?? null} text={stand.zeile} anmeldenHref={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} spielHref={`/spiele/${match.id}`} uebersichtHref={zurUebersicht ? `/lobby/${match.id}/uebersicht` : undefined} />
-          {fristKurz}
+          {/* Frist dicht unter der Karte: am Handy bleibt die Hauptaktion in der ersten Ansicht */}
+          <div className="space-y-1">
+            <LobbyStand aktion={stand.aktion ?? null} text={stand.zeile} anmeldenHref={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} spielHref={`/spiele/${match.id}`} uebersichtHref={zurUebersicht ? `/lobby/${match.id}/uebersicht` : undefined} />
+            {fristKurz}
+          </div>
         </>
       ) : (
         <>
