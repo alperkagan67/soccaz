@@ -120,7 +120,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     // Schritt 4: Kurzzeile statt Zusammenfassung, das Geburtsdatum steht nicht im Klartext
     await schritt(page, 4);
     await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Essen");
-    await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Angriff");
+    await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Sturm"); // Anzeigewort (eine Quelle: src/lib/position-anzeige.ts), gespeichert bleibt Angriff
     await expect(page.getByTestId("onboarding-kurz-text")).toContainText("Geburtsdatum eingegeben");
     await expect(page.getByTestId("onboarding-kurz")).not.toContainText("1995");
     expect(await axeViolations(page), "Schritt 4").toEqual([]);
@@ -191,7 +191,7 @@ test("Profil für Gäste: ab 18 Pflichtwahl (nichts vorausgewählt, „Ja“ wir
   await bisDeinSpiel(page);
   await expect(form(page).getByRole("radio", { name: /^Ja/ })).not.toBeChecked();
   await expect(form(page).getByRole("radio", { name: /^Nein/ })).not.toBeChecked();
-  await expect(form(page).getByText("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore), Spielstärke (Elo), Abzeichen und Teams")).toBeVisible();
+  await expect(form(page).getByText("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore, Rang in der Stadt), Spielstärke (Elo), Abzeichen (auch das Profi-Kennzeichen) und Teams")).toBeVisible();
   await form(page).getByLabel(/^Position/).selectOption("Mittelfeld");
   await form(page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
   await clickReady(weiter(page));
