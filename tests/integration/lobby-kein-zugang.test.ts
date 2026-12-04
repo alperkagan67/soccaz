@@ -49,4 +49,14 @@ describe("privates Spiel: Zugang zur Lobby", () => {
     currentUserId = m.adminA.id;
     await expect(seite("00000000-0000-4000-8000-000000000000")).rejects.toThrow("NOTFOUND");
   });
+
+  it("Turnierspiel, Fremder: Umleitung auf die Spielseite statt der Erklärung mit Einladungshinweis (auch als Gast)", async () => {
+    const m = await makeMatch();
+    await db.update(matches).set({ kind: "tournament", visibility: "private" }).where(eq(matches.id, m.match.id));
+    const ziel = `REDIRECT:/spiele/${m.match.id}`;
+    currentUserId = (await makeUser("kzturnier")).id;
+    await expect(seite(m.match.id)).rejects.toThrow(ziel);
+    currentUserId = "";
+    await expect(seite(m.match.id)).rejects.toThrow(ziel);
+  });
 });
