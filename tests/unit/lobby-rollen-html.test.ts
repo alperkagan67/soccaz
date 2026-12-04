@@ -56,7 +56,8 @@ describe("Rest-Kader (noch nicht in der Lobby)", () => {
     const out = roster("member");
     expect(out).toContain("Zorro Quasimodo");
     expect(out).toContain('href="/spieler/m1"');
-    expect(out).toContain("Angriff");
+    expect(out).toContain("Sturm"); // Anzeigewort aus src/lib/position-anzeige.ts (gespeichert: Angriff)
+    expect(out).not.toContain("Angriff");
     expect(out).toContain("Elo 1236");
   });
   it("Gast: Anzahl und Initialen, keine Namen, Links, Positionen, Elo", () => {

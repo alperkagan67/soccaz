@@ -2,13 +2,14 @@ import { TEAM_COLORS } from "@/lib/color";
 import { ratedCard, type PlayerCardData } from "@/lib/player-card";
 import { TIER_LABELS } from "@/lib/rating";
 import { TierChip } from "@/components/TierChip";
+import { POSITION_KURZCODE, positionAnzeige } from "@/lib/position-anzeige";
 
 // Spielerkarte (Vertrag 013 v3, AC-17; DESIGN.md "Karten"). Reine Darstellung: die Komponente bekommt NUR das schon gefilterte Objekt aus playerCardFor
 // (serverseitige Sichtbarkeit) und rendert genau dessen Felder. Sie liest nichts nach und verzweigt nie nach Rolle: ein Feld, das nicht im Objekt steht, kann nicht im HTML stehen.
 // Stufe und Wertung stehen immer auch als Text da (nie nur Farbe); Teamfarbe ist nur der schmale Streifen links.
 
 /** Kürzel und Wort der Position (die fünf Werte aus POSITIONS); unbekannte Werte erscheinen als Wort ohne Kürzel. */
-const POSITION_SHORT: Record<string, string> = { Torwart: "TW", Abwehr: "AB", Mittelfeld: "MF", Angriff: "AN", Flexibel: "FX" };
+const POSITION_SHORT = POSITION_KURZCODE; // eine Quelle: src/lib/position-anzeige.ts (Sturm = ST)
 
 function stripeHex(colorKey: string): string {
   return (TEAM_COLORS.find((c) => c.key === colorKey) ?? TEAM_COLORS[0]).hex;
@@ -39,7 +40,7 @@ export function PlayerCard({ data: given, className = "" }: { data: PlayerCardDa
   const card = data as Extract<PlayerCardData, { kind: "full" | "nameless" }>;
   const tierLabel = TIER_LABELS[card.tier];
   const posShort = card.position ? POSITION_SHORT[card.position] : null;
-  const summary = [card.kind === "full" ? card.name : "Spieler", `Wertung ${card.rating}`, `Stufe ${tierLabel}`, card.position ? `Position ${card.position}` : null].filter(Boolean).join(", ");
+  const summary = [card.kind === "full" ? card.name : "Spieler", `Wertung ${card.rating}`, `Stufe ${tierLabel}`, card.position ? `Position ${positionAnzeige(card.position)}` : null].filter(Boolean).join(", ");
 
   return (
     <article data-testid="player-card" data-kind={card.kind} aria-label={summary} className={base}>
@@ -62,7 +63,7 @@ export function PlayerCard({ data: given, className = "" }: { data: PlayerCardDa
           {card.position ? (
             <p data-testid="player-card-position" className="text-sm text-muted">
               {posShort ? <span className="mr-1.5 font-semibold text-ink">{posShort}</span> : null}
-              {card.position}
+              {positionAnzeige(card.position)}
             </p>
           ) : null}
         </div>

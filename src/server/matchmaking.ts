@@ -349,7 +349,7 @@ export async function setOpenLobbyJoined(userId: string, entryId: string, join: 
   const [e] = await db.select().from(matchmakingQueue).where(eq(matchmakingQueue.id, entryId));
   if (!e || e.status !== "waiting") throw new DomainError("Diese Lobby ist nicht mehr offen.");
   const [m] = await db.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, e.teamId), eq(teamMembers.userId, userId)));
-  if (!m) throw new DomainError("Nur Mitglieder des Teams können der Lobby beitreten.");
+  if (!m) throw new DomainError("Nur Spieler des Teams können der Lobby beitreten.");
   if (!join) {
     await db.delete(queueParticipants).where(and(eq(queueParticipants.queueId, entryId), eq(queueParticipants.userId, userId)));
     return;
