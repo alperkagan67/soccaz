@@ -19,9 +19,9 @@ type Card = { ready: boolean; mandateText: string; fake: boolean; priceCents: nu
 const card = (o: Partial<Card> = {}): Card => ({ ready: true, mandateText: "Mandat", fake: false, priceCents: 6000, estimateCents: 1500, estimateFixed: false, stored: null, failure: null, ...o });
 const FORMEL = /zahlungspflichtig/i;
 
-async function lobby(mode: "participant" | "join" | "substitute" | "full" | "guest" | "none", c: Card | null, ready = false, hasTeam = true) {
+async function lobby(mode: "participant" | "join" | "substitute" | "full" | "guest" | "none", c: Card | null, ready = false, hasTeam = true, halleFehlt = false) {
   const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
-  return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode, ready, hasTeam, card: c }));
+  return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode, ready, hasTeam, card: c, halleFehlt }));
 }
 async function final(payable: boolean, amountText: string | null, confirmed = false) {
   const { FinalConfirm } = await import("../../src/app/lobby/[id]/FinalConfirm");
@@ -94,8 +94,16 @@ describe("Matrix: Ich bin bereit (Lobby)", () => {
     const unknown = await lobby("participant", card({ ready: false, priceCents: null, estimateCents: null }));
     expect(unknown).toContain(ZP.priceUnknown);
     const paid = await lobby("participant", card({ ready: false, priceCents: 6000, estimateCents: 1500 }));
-    expect(paid).toContain("Schritt 1: Karte hinterlegen.");
+    expect(paid).toContain("Karte hinterlegen. ");
+    expect(paid).not.toContain("Schritt 1");
+    expect(paid).not.toContain("Schon jetzt möglich");
     expect(paid).toContain("Aktuell 15,00");
+  }, 60_000);
+
+  it("Ohne Halle: die Karte ist schon möglich, aber kein nummerierter oder nächster Schritt", async () => {
+    const ohne = await lobby("participant", card({ ready: false, priceCents: 6000, estimateCents: 1500 }), false, true, true);
+    expect(ohne).toContain("Schon jetzt möglich: Karte hinterlegen. ");
+    expect(ohne).not.toContain("Schritt 1");
   }, 60_000);
 });
 
