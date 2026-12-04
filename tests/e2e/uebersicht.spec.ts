@@ -112,7 +112,7 @@ test("Bezahlung pausiert (Zahlungen AN, Kartenzahlung AUS, Spiel mit Preis): „
     await expect(feld).toContainText(LOBBY_PAUSE_KURZ);
     await expect(a.getByTestId("lobby-pause-hinweis")).toBeVisible(); // der ganze Satz steht oben
     await expect(a.getByRole("button", { name: "Ich bin bereit" })).toBeDisabled(); // der Server wiese ab
-    await expect(a.getByTestId("ready-pause")).toHaveText(LOBBY_PAUSE_KURZ);
+    await expect(a.getByTestId("bereit-grund")).toHaveText(LOBBY_PAUSE_KURZ);
     await expect(a.getByTestId("lobby-stand-text")).toHaveText("Du bist dabei, aber noch nicht bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.");
     await expect(feld).not.toContainText("Noch nicht möglich"); // genau ein Grund (Backlog 364)
   } finally {

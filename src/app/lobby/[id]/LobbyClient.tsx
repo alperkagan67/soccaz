@@ -21,7 +21,6 @@ import { AuthorizeButton } from "./AuthorizeButton";
 import { CardForm } from "./CardForm";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 import { lobbyFehlerFall } from "@/lib/lobby-fehler";
-import { LOBBY_PAUSE_KURZ } from "@/lib/lobby-pause";
 
 type Result = { error?: string; needsTopupCents?: number } | undefined;
 
@@ -57,14 +56,16 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
 type MyActionsProps = {
   /** Zahlungen AUS: kein Kartenhinweis beim Beitreten */
   aus?: boolean;
+  /** Grund, aus dem „Bereit“ abgelehnt würde (server/lobby.ts, bereitStand). Sperrt nur das Bereit-Werden, nie das Zurücknehmen. */
+  sperre?: string | null;
+  /** Verlangt der Server vor „Bereit“ eine Karte? (bereitStand; bei Preis 0 nicht). */
+  karteNoetig?: boolean;
   matchId: string;
   mode: "participant" | "join" | "substitute" | "full" | "guest" | "none";
   ready: boolean;
   hasTeam: boolean;
   /** Die EINE Hauptaktion der Lobby (lobbyStand): nur ihr Knopf ist btn-primary, alle anderen sind ruhig (AC-30). */
   main?: LobbyAktion;
-  /** Kartenzahlung pausiert (lobbyPause): Der Server weist „Bereit“ ab, der Knopf ist gesperrt. */
-  pausiert?: boolean;
   /** Nur gesetzt, wenn Zahlungen eingeschaltet sind. */
   /** Wie viele Spieler des eigenen Teams haben schon bezahlt? Bereit geht erst, wenn alle bezahlt haben. */
   /** Nur im Kartenmodell (Schalter card_payments_enabled EIN): Karte hinterlegen, Vertrag 012. */
@@ -75,9 +76,10 @@ type MyActionsProps = {
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, pausiert = false }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, sperre = null, karteNoetig = true }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
+  const grund = ready ? null : sperre; // Backlog 363: Knopf gesperrt, ruhig, mit genau einem Grund
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
   const payable = Boolean(card) && card?.priceCents != null && card.priceCents > 0; // Zahlungspflicht nur im Kartenmodell UND bei einem Preis > 0: kostenlos (0) und noch kein Preis (null) bekommen den schlichten Text, nie die Formel
 
@@ -145,13 +147,14 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
               {!card?.failure && (
                 <>
                 <button
-                  className={`btn w-full ${!ready && main === "bereit" ? "btn-primary" : "btn-ghost"} ${busy}`}
-                  disabled={pending || (!ready && (pausiert || Boolean(card && !card.ready)))}
+                  className={`btn w-full ${!ready && !grund && main === "bereit" ? "btn-primary" : "btn-ghost"} ${grund ? "disabled:opacity-60" : ""} ${busy}`}
+                  disabled={pending || Boolean(grund) || (!ready && karteNoetig && Boolean(card && !card.ready))}
+                  aria-describedby={grund ? "bereit-grund" : undefined}
                   onClick={() => run(() => setReadyAction(matchId, !ready))}
                 >
                   {ready ? ZP.gameNotReady : payable ? ZP.gameReady : ZP.gameReadyFree}
                 </button>
-                {!ready && pausiert && <p className="text-sm text-muted" data-testid="ready-pause">{LOBBY_PAUSE_KURZ}</p>}
+                {grund && <p id="bereit-grund" className="text-sm text-muted" data-testid="bereit-grund">{grund}</p>}
                 {!ready && payable && <p className="text-sm text-muted" data-testid="ready-amount">{betragszeile(card?.estimateCents != null ? formatEuro(card.estimateCents) : null, Boolean(card?.estimateFixed))}</p>}
                 </>
               )}

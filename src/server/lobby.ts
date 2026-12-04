@@ -477,18 +477,39 @@ export function leaveLobby(userId: string, matchId: string) {
   });
 }
 
+/** Warum jemand gerade nicht „bereit“ werden kann; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 363, Muster wie spielSperre). */
+export async function bereitSperre(tx: Tx, match: MatchRow, me: { paidCents: number; cardStatus: string | null }, userId: string): Promise<{ code: "planung" | "karte" | "bezahlung"; text: string } | null> {
+  if (match.schedulingOpen) return { code: "planung", text: "Erst müssen die Teams Termin und Ort gemeinsam wählen." };
+  if (await cardModeActive(tx, match)) {
+    // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
+    // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
+    if (match.priceCents !== 0 && me.cardStatus !== "card_ready" && !(await validCovers(tx, match.id)).has(userId)) return { code: "karte", text: "Bitte hinterlege zuerst eine Karte." };
+  } else if ((await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) return { code: "bezahlung", text: await bezahlSperrText(tx, match) };
+  return null;
+}
+
+/** Für die Anzeige am Knopf „Ich bin bereit“ (nur lesend): `grund`, aus dem die Aktion ablehnen würde; `karteFehlt` für den Kartenfall, der schon seinen eigenen Hinweis hat. */
+export async function bereitStand(matchId: string, userId: string): Promise<{ grund: string | null; code?: string; karteFehlt: boolean }> {
+  const frei = { grund: null, karteFehlt: false };
+  const lesend = db as unknown as Tx;
+  const [match] = await lesend.select().from(matches).where(eq(matches.id, matchId));
+  if (!match) return frei;
+  const me = await findParticipant(lesend, matchId, userId);
+  if (!me?.teamId) return frei;
+  if (await hasChargeRows(lesend, matchId)) return { grund: CHARGES_LOCKED, code: "abbuchung", karteFehlt: false };
+  const sperre = await bereitSperre(lesend, match, me, userId);
+  if (!sperre) return frei;
+  return sperre.code === "karte" ? { grund: null, karteFehlt: true } : { grund: sperre.text, code: sperre.code, karteFehlt: false };
+}
+
 export function setReady(userId: string, matchId: string, ready: boolean) {
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // Abbuchung läuft: Bereit ist nicht mehr änderbar
     const me = await findParticipant(tx, matchId, userId);
     if (!me) throw new DomainError("Tritt zuerst der Lobby bei.");
     if (!me.teamId) throw new DomainError("Erst muss ein Captain dich einem Team zuweisen.");
-    if (ready && match.schedulingOpen) throw new DomainError("Erst müssen die Teams Termin und Ort gemeinsam wählen.");
-    if (ready && (await cardModeActive(tx, match))) {
-      // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
-      // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
-      if (match.priceCents !== 0 && me.cardStatus !== "card_ready" && !(await validCovers(tx, matchId)).has(userId)) throw new DomainError("Bitte hinterlege zuerst eine Karte.");
-    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError(await bezahlSperrText(tx, match));
+    const sperre = ready ? await bereitSperre(tx, match, me, userId) : null; // dieselbe Prüfung wie die Anzeige (bereitStand, Backlog 363)
+    if (sperre) throw new DomainError(sperre.text);
     await tx
       .update(matchParticipants)
       .set({ readyAt: ready ? new Date() : null })
