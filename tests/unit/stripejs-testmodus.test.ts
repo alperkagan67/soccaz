@@ -60,19 +60,42 @@ describe("Freigabe der Bank", () => {
     await freigabe(false);
     expect(stand.loadStripe).toHaveBeenCalledTimes(1);
   });
+  it("scheitert das Laden beim Anzeigen, versucht es das nächste Mal erneut", async () => {
+    stand.loadStripe.mockRejectedValueOnce(new Error("Netz"));
+    await freigabe(false);
+    await new Promise((r) => setTimeout(r)); // die Ablehnung abwarten
+    for (const effekt of stand.effekte) effekt();
+    expect(stand.loadStripe).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("Wächter", () => {
   const quellen = (dir: string): string[] =>
     readdirSync(dir).flatMap((n) => {
       const p = join(dir, n);
-      return statSync(p).isDirectory() ? quellen(p) : /\.(ts|tsx)$/.test(n) ? [p] : [];
+      return statSync(p).isDirectory() ? quellen(p) : /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(n) ? [p] : [];
     });
+  // statisch (import/export … from, import "…") am Zeilenanfang; dynamisch (import(), require()) an jeder Stelle. Nur "import type"/"export type" ist frei.
+  const muster = /(^|\n)[ \t]*(import|export)(?!\s+type\b)(\s*|[^;"'()]*?\bfrom\s*)["']@stripe\/stripe-js["']|\b(import|require)\s*\(\s*(\/\*[\s\S]*?\*\/\s*)?["'`]@stripe\/stripe-js["'`]/;
+
+  it("das Muster erkennt jede Art von Wert-Import", () => {
+    for (const treffer of [
+      'import { loadStripe } from "@stripe/stripe-js";',
+      "import {\n  loadStripe,\n  type Stripe,\n} from '@stripe/stripe-js';",
+      'import "@stripe/stripe-js";',
+      'export { loadStripe } from "@stripe/stripe-js";',
+      'export * from "@stripe/stripe-js";',
+      '  const m = await import("@stripe/stripe-js");',
+      'const m = require("@stripe/stripe-js");',
+    ])
+      expect(muster.test(treffer), treffer).toBe(true);
+    for (const frei of ['import type { Stripe } from "@stripe/stripe-js";', 'import { loadStripe } from "@stripe/stripe-js/pure";', 'const m = await import("@stripe/stripe-js/pure");'])
+      expect(muster.test(frei), frei).toBe(false);
+  });
 
   it("in src gibt es keinen Wert-Import aus @stripe/stripe-js ohne /pure (der lädt js.stripe.com schon beim Import)", () => {
     const dateien = quellen("src");
     expect(dateien.length).toBeGreaterThan(100);
-    const muster = /(^|\n)\s*(import(?!\s+type\b)[^;]*?from\s*|import\s*\(\s*|import\s+)["']@stripe\/stripe-js["']/;
     expect(dateien.filter((f) => muster.test(readFileSync(f, "utf8")))).toEqual([]);
   });
 });

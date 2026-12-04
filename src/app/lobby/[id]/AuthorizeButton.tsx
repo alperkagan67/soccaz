@@ -14,7 +14,11 @@ let stripePromise: Promise<Stripe | null> | null = null;
 function getStripe(): Promise<Stripe | null> | null {
   const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
   if (!key) return null;
-  stripePromise ??= loadStripe(key);
+  // Scheitert das Laden (z. B. Netz beim Anzeigen), nicht merken: der Klick versucht es erneut
+  stripePromise ??= loadStripe(key).catch((fehler: unknown) => {
+    stripePromise = null;
+    throw fehler;
+  });
   return stripePromise;
 }
 
