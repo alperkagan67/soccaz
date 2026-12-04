@@ -624,3 +624,6 @@ Status: offen / in Arbeit / fertig.
 | 619 | **Teamseite: „Senden“ beim Kommentar ist gefüllt** und steht damit neben der Hauptaktion der Seite. Quelle: Erstnutzer-Test 600 (2026-12-04). | offen (niedrig) |
 | 620 | **Der Menüpunkt „Benachrichtigungen“ führt erst zum Posteingang,** nicht zu den Einstellungen der Benachrichtigungen. Quelle: Erstnutzer-Test 600/602 (2026-12-04). | offen (niedrig) |
 | 621 | **`migrate-check` läuft nicht in der CI** (die Aufnahme ändert `.github/`, also NEEDS-USER). | offen (Nutzerentscheid) |
+| 622 | **„Zurück“ nach dem Anlegen: Team-Einladung annehmen, Team anlegen, Gesuch anlegen, Privatspiel anlegen, Turnier anlegen und Matchmaking leiten ohne `revalidatePath` weiter** (wie 611). Prüfen, wo „Zurück“ sichtbar Altes zeigt. | offen (niedrig) |
+| 623 | **Gesuchseite abgelaufen: Die Überschrift lautet nur „Ausschreibung“,** uneinheitlich zum zurückgezogenen Gesuch. Quelle: Kombilauf B (2026-12-04). | offen (niedrig) |
+| 624 | **Herausforderung: Ein Gast sieht „Anmelden“ und „Spiel annehmen“ ohne Hinweis,** dass nur das herausgeforderte Team annehmen kann. Quelle: Kombilauf B (2026-12-04). | offen (niedrig) |
