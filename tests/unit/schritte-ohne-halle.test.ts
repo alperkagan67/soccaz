@@ -5,10 +5,19 @@ import { describe, expect, it } from "vitest";
 import { Steps } from "@/app/lobby/[id]/Steps";
 
 // Backlog 510: Die Schrittanzeige hakt „Halle“ nicht ab, solange keine Halle gewählt ist.
+/** Entfernt Tags, bis sich nichts mehr ändert (CodeQL: ein einzelner Durchgang gilt als unvollständig). */
+const ohneTags = (text: string): string => {
+  let alt: string;
+  do {
+    alt = text;
+    text = text.replace(/<[^>]+>/g, "");
+  } while (text !== alt);
+  return text;
+};
 const schritte = (current: 1 | 2 | 3 | 4, halleOffen?: boolean) => {
   const html = renderToStaticMarkup(createElement(Steps, { current, decisions: [], title: "", halleOffen }));
   // Zustand und sichtbarer Text je Schritt (nur für Screenreader Gedachtes zählt nicht mit)
-  return [...html.matchAll(/<li data-state="(\w+)"[^>]*>(.*?)<\/li>/g)].map((m) => `${m[1]} ${m[2].replace(/<span class="sr-only">[^<]*<\/span>/g, "").replace(/<span class="mr-1"[^>]*>([^<]*)<\/span>/, "$1 ").replace(/<[^>]+>/g, "")}`);
+  return [...html.matchAll(/<li data-state="(\w+)"[^>]*>(.*?)<\/li>/g)].map((m) => `${m[1]} ${m[2].replace(/<span class="sr-only">[^<]*<\/span>/g, "").replace(/<span class="mr-1"[^>]*>([^<]*)<\/span>/, "$1 ")}`).map(ohneTags);
 };
 
 describe("Schrittanzeige ohne Halle", () => {
