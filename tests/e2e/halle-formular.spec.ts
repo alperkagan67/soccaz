@@ -256,9 +256,15 @@ test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", a
   }
   await clickReady(inquiryOf(zweites, "10").getByRole("button", { name: "Halle ist frei" }));
   await expect.poll(() => statusOf(matchId, venueId)).toBe("confirmed");
+  // die Prüfung ist noch offen: sonst käme „nicht mehr offen“ statt „schon beantwortet“
+  expect(await query("select veto_status from matches where id = $1", [matchId])).toEqual([{ veto_status: "halls" }]);
+  expect(await statusOf(matchId, vor.id)).toBe("pending");
   await clickReady(inquiryOf(boss, "10").getByText("Halle ist belegt (Grund angeben)"));
   await inquiryOf(boss, "10").getByRole("radio", { name: "Belegt" }).check();
+  // die Meldung ist auf der Seite nicht zu sehen (Fund oben), darum an der Antwort der Aktion geprüft
+  const antwort = boss.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === "/halle");
   await clickReady(inquiryOf(boss, "10").getByRole("button", { name: "Ablehnung senden" }));
+  expect(await (await antwort).text()).toContain("Diese Anfrage ist schon beantwortet.");
   await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // die alte Karte ist nach der Antwort weg
   expect(await statusOf(matchId, venueId)).toBe("confirmed");
   expect(await query("select 1 from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId])).toHaveLength(0);
