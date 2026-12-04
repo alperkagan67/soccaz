@@ -10,6 +10,11 @@ describe("Lobby: Sprungziel Spielort", () => {
     expect(ziele.map((z) => z[1]).sort()).toEqual(["p", "section"]);
     for (const [, tag, attribute] of ziele) expect(attribute, tag).toContain("tabIndex={-1}");
   });
+  it("im neuen Look ist das Sprungziel ein gewöhnlicher Link, kein Next-Link (der setzt keinen Fokus)", () => {
+    const look = readFileSync("src/app/lobby/[id]/LobbyLook.tsx", "utf8");
+    expect(look).toContain('const HauptZiel = haupt?.href.startsWith("#") ? "a" : Link;');
+    expect(look).toContain("<HauptZiel href={haupt.href}");
+  });
   it("das Feld trägt seine Überschrift als Namen", () => {
     expect(seite).toContain('<section id="spielort" tabIndex={-1} aria-labelledby="spielort-titel"');
     expect(seite).toContain('<h2 id="spielort-titel"');

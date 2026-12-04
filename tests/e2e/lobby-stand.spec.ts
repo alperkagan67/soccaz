@@ -28,6 +28,15 @@ test("Ohne Spielort: Captain wird zum Spielort-Feld geführt, die Zeile widerspr
   await clickReady(a.getByTestId("lobby-stand-spielort"));
   await expect(a.locator("#spielort")).toBeInViewport();
   await expect(a.locator("#spielort")).toBeFocused(); // Backlog 583: der Link setzt auch den Fokus
+  // im neuen Look ist der Link ein Next-Link: auch er muss den Fokus mitnehmen
+  await setPlatformSetting("look_start_enabled", true);
+  try {
+    await a.goto(`/lobby/${matchId}`);
+    await clickReady(a.getByTestId("lobby-stand-spielort"));
+    await expect(a.locator("#spielort")).toBeFocused();
+  } finally {
+    await setPlatformSetting("look_start_enabled", false);
+  }
 });
 
 test("Gast: Dein Stand führt zur Anmeldung, genau eine Hauptaktion", async ({ browser }) => {

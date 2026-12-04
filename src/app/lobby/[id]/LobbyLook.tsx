@@ -55,13 +55,15 @@ export function LobbyKopf({
 export function LobbyStand({ aktion, text, anmeldenHref, spielHref, uebersichtHref }: { aktion: string | null; text: string; anmeldenHref: string; spielHref: string; uebersichtHref?: string }) {
   const haupt =
     aktion === "anmelden" ? { label: "Anmelden", href: anmeldenHref, testId: "lobby-stand-anmelden" } : aktion === "spielort" ? { label: "Spielort festlegen", href: "#spielort", testId: "lobby-stand-spielort" } : aktion === "spielseite" ? { label: "Zur Spielseite", href: spielHref, testId: undefined } : null;
+  // Sprungziel auf derselben Seite: gewöhnlicher Link, denn nur der setzt auch den Fokus (Next-Link scrollt nur, Backlog 583)
+  const HauptZiel = haupt?.href.startsWith("#") ? "a" : Link;
   return (
     <section aria-label="Dein Stand" className={`lk-karte lk-stand space-y-3${haupt ? " lk-stand-haupt" : ""}`} data-testid="lobby-stand" data-aktion={aktion ?? "keine"}>
       <h2 className="lk-abschnitt">Dein Stand</h2>
       <p className="lk-text lk-lobby-standtext" data-testid="lobby-stand-text">{text}</p>
       {haupt ? (
         <div>
-          <Link href={haupt.href} className="lk-btn lk-btn-haupt" data-testid={haupt.testId}>{haupt.label}</Link>
+          <HauptZiel href={haupt.href} className="lk-btn lk-btn-haupt" data-testid={haupt.testId}>{haupt.label}</HauptZiel>
         </div>
       ) : null}
       {uebersichtHref ? (
