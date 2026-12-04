@@ -105,14 +105,25 @@ export async function addPriceRule(actorId: string, input: { venueId: string | n
   return row;
 }
 
-/** Öffentliche Hallenliste mit Durchschnittsbewertung (nur sichtbare Bewertungen). */
-export async function listPublicVenues(city?: string) {
+/** Seitenweise öffentliche Hallenliste (Backlog 442). */
+export const HALLEN_PRO_SEITE = 25;
+export const HALLEN_SEITE_MAX = 1000;
+
+/** Seitenzahl aus der Adresse: nur ein bis vier Ziffern, begrenzt auf 1 bis HALLEN_SEITE_MAX; alles andere ist Seite 1. */
+export function hallenSeite(wert: unknown): number {
+  const n = typeof wert === "string" && /^\d{1,4}$/.test(wert) ? Number(wert) : 1;
+  return Math.min(Math.max(n, 1), HALLEN_SEITE_MAX);
+}
+
+/** Öffentliche Hallenliste mit Durchschnittsbewertung (nur sichtbare Bewertungen). Mit `seite`: höchstens eine Zeile mehr als eine Seite (zeigt, ob es weitergeht); ohne: alle (Auswahlfelder). */
+export async function listPublicVenues(city?: string, seite?: number) {
   await connection();
+  const ausschnitt = seite === undefined ? sql`` : sql`limit ${HALLEN_PRO_SEITE + 1} offset ${(hallenSeite(String(seite)) - 1) * HALLEN_PRO_SEITE}`;
   const rows = await db.execute<{ id: string; name: string; city: string; address: string | null; surface: string | null; has_showers: boolean; has_parking: boolean; is_partner: boolean; avg: string | null; n: number }>(
     sql`select v.id, v.name, v.city, v.address, v.surface, v.has_showers, v.has_parking, v.is_partner,
           (select round(avg(c.rating)::numeric, 1)::text from comments c where c.target_type = 'venue' and c.target_id = v.id and c.status = 'visible') as avg,
           (select count(*)::int from comments c where c.target_type = 'venue' and c.target_id = v.id and c.status = 'visible') as n
-        from venues v where v.active and v.approval_status = 'approved' ${city ? sql`and v.city = ${city}` : sql``} order by v.is_partner desc, v.city, v.name`,
+        from venues v where v.active and v.approval_status = 'approved' ${city ? sql`and v.city = ${city}` : sql``} order by v.is_partner desc, v.city, v.name, v.id ${ausschnitt}`,
   );
   return rows.rows;
 }
