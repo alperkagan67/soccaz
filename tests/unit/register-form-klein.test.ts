@@ -21,14 +21,8 @@ describe("RegisterForm: Team zu klein", () => {
     expect(html).toContain("Dein Team hat erst 3 von 4 Spielern.");
     expect(html).toContain('href="/teams/team-eins"');
     expect(html).toContain("Einladungslink deines Teams teilen");
-    expect(html).toContain('href="/mitspieler"');
+    expect(html).not.toContain('href="/mitspieler"'); // Entscheid Orchestrator (B7c): der Captain bekommt den Weg „Spieler einladen“, nicht „Mitspieler finden“
     expect(html).not.toContain("Team anmelden</button>");
-  });
-  it("Betriebsart nur Turniere (Weg /mitspieler gesperrt): nur der Einladungsweg plus Satz", async () => {
-    const html = await zeige({ teams: [eins], mitspielerWeg: false });
-    expect(html).toContain('data-testid="team-zu-klein-einladen"');
-    expect(html).not.toContain('href="/mitspieler"');
-    expect(html).toContain("Bitte lade weitere Spieler ein.");
   });
   it("4 von 4: der Anmelden-Knopf bleibt, keine Karte", async () => {
     const html = await zeige({ teams: [voll] });
@@ -44,8 +38,12 @@ describe("RegisterForm: Team zu klein", () => {
 
 describe("Wächter T5-Nachtrag", () => {
   const lies = (p: string) => readFileSync(p, "utf8");
-  it("die Betriebsart nur Turniere blendet den Weg Mitspieler aus (gleiche Prüfung wie Navigation und Fußzeile)", () => {
-    expect(lies("src/app/turniere/[id]/page.tsx")).toContain('const mitspielerWeg = !(gesperrtFuerNutzer(user) && pfadGesperrt("/mitspieler"));');
+  it("die Karte hat keinen Weg zur Einzelspieler-Seite mehr (in keiner Betriebsart) und die Anmeldebox keinen 'Du wirst Captain'-Satz", () => {
+    const f = lies("src/app/turniere/[id]/RegisterForm.tsx");
+    expect(f).not.toContain("/mitspieler");
+    expect(f).not.toContain("mitspielerWeg");
+    expect(f).not.toContain("Du wirst Captain dieses Teams im Turnier");
+    expect(f).toContain("Du meldest dein Team an. Deine Spieler treten danach auf der Turnierseite selbst bei.");
   });
   it("registerableTeams: nur die eigenen Admin-Teams des Captains, mit Slug und Spielerzahl", () => {
     const q = lies("src/server/tournaments.ts");

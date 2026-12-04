@@ -49,7 +49,7 @@ export default async function GameInvitePage({ params }: PageProps<"/spiel/[toke
             <EinladungslinkFeld zurueck={`spiel.${token}`} />
           </div>
         ) : (
-          <GegnerAnnehmen token={token} teams={meine.map((t) => ({ id: t.id, name: t.name }))} hinweis={`Dein Team braucht mindestens ${mindest} Mitglieder. Danach können sich eure Spieler in der Lobby eintragen.`} />
+          <GegnerAnnehmen token={token} teams={meine.map((t) => ({ id: t.id, name: t.name }))} hinweis={`Dein Team braucht mindestens ${mindest} Spieler. Danach können sich eure Spieler in der Lobby eintragen.`} />
         )}
       </section>
     );

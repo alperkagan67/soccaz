@@ -43,3 +43,39 @@ export function decideMotion(storage: TierStorage | null | undefined, afterTier:
   }
   return { celebrate: true };
 }
+
+/** Das Stück eines Elements, das die Bewegung braucht (Tests reichen eine Attrappe). */
+export type RevealElement = {
+  dataset: Record<string, string | undefined>;
+  classList: { add(name: string): void; remove(name: string): void };
+  addEventListener(type: string, listener: () => void): void;
+  removeEventListener(type: string, listener: () => void): void;
+};
+
+/**
+ * Setzt Klasse und Attribut für das CSS und gibt das Aufräumen zurück. Erwartete Animationen: das Aufdecken der Karte und (nur bei der Feier und ohne reduzierte Bewegung) der Chip-Pop.
+ * Erst wenn alle fertig sind, fällt will-change weg. Das Aufräumen nimmt alles zurück, was gesetzt wurde.
+ */
+export function revealStarten(el: RevealElement, celebrate: boolean, reduced: boolean): () => void {
+  if (celebrate) el.dataset.celebrate = "true";
+  let open = celebrate && !reduced ? 2 : 1;
+  el.classList.add("is-animating");
+  const abmelden = () => {
+    el.removeEventListener("animationend", onEnd);
+    el.removeEventListener("animationcancel", onEnd);
+  };
+  const onEnd = () => {
+    open -= 1;
+    if (open <= 0) {
+      el.classList.remove("is-animating"); // will-change nur während der Animation
+      abmelden();
+    }
+  };
+  el.addEventListener("animationend", onEnd);
+  el.addEventListener("animationcancel", onEnd);
+  return () => {
+    abmelden();
+    el.classList.remove("is-animating");
+    delete el.dataset.celebrate;
+  };
+}
