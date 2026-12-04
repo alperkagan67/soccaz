@@ -36,3 +36,7 @@ export function matchmakingZiel(sp: Record<string, string | string[] | undefined
   q.set("art", "suche");
   return `/suche?${q.toString()}`;
 }
+
+/** Hauptlink der Seite „Spiel nicht gefunden“ (Backlog 529): wie die untere Leiste. Turnier-Menü: kein „Spiel suchen“, sondern die Turniere. */
+export const nichtGefundenZiel = (nurTurnier: boolean, assistentAn: boolean, angemeldet: boolean): SucheEinstieg =>
+  nurTurnier ? { href: "/turniere", label: "Zu den Turnieren" } : { href: findGameHref(assistentAn, angemeldet), label: "Spiel suchen" };
