@@ -33,8 +33,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Finanzen</h1>
         <div className="flex gap-2 text-sm">
-          <Link href="/admin/finanzen/ausgaben" className="btn btn-ghost !min-h-9">Ausgaben</Link>
-          <a href={`/admin/finanzen/export?monat=${month}`} className="btn btn-ghost !min-h-9">CSV für {month}</a>
+          <Link href="/admin/finanzen/ausgaben" className="btn btn-ghost">Ausgaben</Link>
+          <a href={`/admin/finanzen/export?monat=${month}`} className="btn btn-ghost">CSV für {month}</a>
         </div>
       </div>
 

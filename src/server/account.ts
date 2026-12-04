@@ -1,12 +1,13 @@
 import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
 import { hallenAnfragenDesKontos, lockVenues, revokeAccessOfUser } from "./venue-access";
 import { db } from "@/db";
-import { matchParticipants, matches, notifications, paymentCharges, paymentDisputes, paymentErasureTasks, paymentProfiles, paymentRefunds, paymentSetupIntents, teamMembers, teams, users } from "@/db/schema";
+import { matchParticipants, matchRequests, matches, notifications, paymentCharges, paymentDisputes, paymentErasureTasks, paymentProfiles, paymentRefunds, paymentSetupIntents, teamMembers, teams, users } from "@/db/schema";
 import { evidenceActor, ledgerEntries, payments, receipts } from "@/db/schema-finance";
 import { tournamentMatches, tournamentPlayers, tournaments } from "@/db/schema-league";
 import { lockGamesNoWait } from "./tournaments";
 import { comments, media, venueReviews } from "@/db/schema-content";
 import { mvpVotes, playerStats, userBadges, userReliability } from "@/db/schema-community";
+import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { CITIES } from "@/lib/validation";
 import { ACCENTS, FEET } from "@/lib/profile-options";
 import { entscheideGastProfil, gastWahlAus } from "@/lib/profil-gast";
@@ -325,7 +326,12 @@ async function loescheKonto(userId: string) {
     for (const m of mine.filter((x) => x.role === "admin")) {
       const others = await tx.select({ userId: teamMembers.userId, role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.teamId), sql`${teamMembers.userId} <> ${userId}`));
       if (others.length > 0 && !others.some((o) => o.role === "admin")) throw new DomainError("Du bist der einzige Admin eines Teams mit Mitgliedern. Bitte mache zuerst jemanden zum Admin.");
-      if (others.length === 0) await tx.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, m.teamId));
+      if (others.length === 0) {
+        // wie beim Auflösen eines Teams (team-admin.ts): offene Spielsuchen und Warteschlange enden mit dem Team
+        await tx.update(matchRequests).set({ status: "cancelled" }).where(and(eq(matchRequests.teamId, m.teamId), eq(matchRequests.status, "open")));
+        await tx.update(matchmakingQueue).set({ status: "cancelled" }).where(and(eq(matchmakingQueue.teamId, m.teamId), eq(matchmakingQueue.status, "waiting")));
+        await tx.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, m.teamId));
+      }
     }
 
     await tx.delete(teamMembers).where(eq(teamMembers.userId, userId));

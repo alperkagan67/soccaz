@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { bookingEvidence, bookingEvidenceCounter, evidenceActor, venues } from "@/db/schema-finance";
@@ -39,6 +39,18 @@ async function reasonTextOf(id: string): Promise<{ reason: string; salt: string 
 const rec = (matchId: string, venueId: string | null, kind: (typeof EVIDENCE_KINDS)[number], extra: Partial<Parameters<typeof recordEvidence>[1]> = {}) =>
   db.transaction((tx) => recordEvidence(tx, { matchId, venueId, round: 1, kind, ...extra }));
 const all = () => db.select().from(bookingEvidence).orderBy(bookingEvidence.seq);
+
+// Backlog 495: der Tagesjob prüft die GANZE Datenbank. Reste anderer Läufe (verwaiste Verweise, Anfragen ohne Eintrag) sind der Grundzustand:
+// er wird vor den eigenen Daten gemessen. Erlaubt sind genau diese Hinweise, nie Ketten- oder Zähleralarme; in einer sauberen Datenbank muss ok:true herauskommen.
+async function grundzustand() {
+  const { orphans, missing } = await evidenceReport();
+  const sortiert = (liste: unknown[]) => liste.map((x) => JSON.stringify(x)).sort();
+  return {
+    reste: { spiele: sortiert(orphans.matchIds), hallen: sortiert(orphans.venueIds), turniere: sortiert(orphans.tournamentIds), fehlend: sortiert(missing) },
+    hinweise: (orphans.matchIds.length || orphans.venueIds.length || orphans.tournamentIds.length ? 1 : 0) + (missing.length ? 1 : 0),
+  };
+}
+const NUR_RESTE = /^verwaiste Verweise: |ohne Protokolleintrag$/;
 
 beforeEach(async () => {
   await cleanup();
@@ -397,11 +409,15 @@ describe("Guard statt Fremdschlüssel, Verwaiste, Abgleich (Plan 14.1/14.2/14.3)
   it("Tagesjob evidence-head: gibt Anzahl und Kopf-Hash aus, merkt sich den Stand und schlägt Alarm, wenn die Anzahl kleiner wird oder der frühere Kopf-Hash fehlt", async () => {
     const owner = await makeUser("beweishead", "owner");
     void owner;
+    const vorher = await grundzustand();
     const { matchId, venueId } = await setup();
     await rec(matchId, venueId, "request_sent");
     await rec(matchId, venueId, "accepted");
+    expect((await grundzustand()).reste).toEqual(vorher.reste); // die eigenen Daten erzeugen keinen neuen Rest
     const first = await runEvidenceHead();
-    expect(first).toMatchObject({ count: 2, ok: true });
+    expect(first).toMatchObject({ count: 2, ok: vorher.hinweise === 0 });
+    expect(first.alarms).toHaveLength(vorher.hinweise);
+    expect(first.alarms.filter((a) => !NUR_RESTE.test(a))).toEqual([]);
     expect(first.headHash).toMatch(/^[0-9a-f]{64}$/);
     // Zeile 2 per Wartung löschen: Anzahl kleiner als beim letzten Lauf, Kette (Zähler) passt nicht mehr
     await maintenance((tx) => tx.delete(bookingEvidence).where(eq(bookingEvidence.seq, 2)));
@@ -409,6 +425,16 @@ describe("Guard statt Fremdschlüssel, Verwaiste, Abgleich (Plan 14.1/14.2/14.3)
     expect(second.ok).toBe(false);
     expect(second.alarms.join(" ")).toMatch(/Anzahl kleiner|Kette ungültig/);
     expect(second.alarms.join(" ")).toMatch(/früherer Kopf-Hash|frühere Kopf-Hash/);
+  });
+
+  it("Gegenprobe zum Grundzustand: ein selbst erzeugter verwaister Eintrag ändert ihn und macht den Tagesjob rot", async () => {
+    const vorher = await grundzustand();
+    const { venueId } = await setup();
+    await rec(randomUUID(), venueId, "request_sent"); // Spiel gibt es nicht
+    expect((await grundzustand()).reste).not.toEqual(vorher.reste);
+    const lauf = await runEvidenceHead();
+    expect(lauf.ok).toBe(false);
+    expect(lauf.alarms.join(" ")).toMatch(/verwaiste Verweise: [1-9]/);
   });
 
   it("Abgleich: Stichtag – Zeilen von VOR dem Stichtag (Altbestand ohne Einträge) werden nicht gemeldet; Zeilen danach schon", async () => {

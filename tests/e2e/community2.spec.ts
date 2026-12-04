@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, devLogin, futureLocal, newUser, run, seedUser, testDb } from "./helpers";
+import { oeffneHallenSeiteMit } from "./helpers-hallen";
 import { query, seedAdmin } from "./helpers-db";
 import { clickWhenReady, clickReady } from "./flows";
 
@@ -218,7 +219,7 @@ test("Hallen: Liste, Seite und Bewertung durch erfahrene Spieler", async ({ brow
   await newUser(veteran, "hv");
   await testDb().query("insert into player_stats (user_id, matches) select id, 4 from users where email = $1", [`hv-${run}@test.local`]);
 
-  await rookie.goto("/hallen");
+  expect(await oeffneHallenSeiteMit(rookie, `E2E Halle ${run}`), "Halle in der Liste").toBe(true);
   await expect(rookie.getByRole("link", { name: new RegExp(`E2E Halle ${run}`) })).toBeVisible();
   await rookie.goto(`/hallen/${venueId}`);
   await expect(rookie.getByRole("heading", { name: `E2E Halle ${run}` })).toBeVisible();
@@ -231,7 +232,7 @@ test("Hallen: Liste, Seite und Bewertung durch erfahrene Spieler", async ({ brow
   await veteran.getByLabel("Deine Bewertung").fill("Guter Boden, faire Preise");
   await clickWhenReady(veteran, "Senden");
   await expect(veteran.getByText("Guter Boden, faire Preise")).toBeVisible();
-  await veteran.goto("/hallen");
+  expect(await oeffneHallenSeiteMit(veteran, `E2E Halle ${run}`), "Halle in der Liste").toBe(true);
   await expect(veteran.getByRole("link", { name: new RegExp(`E2E Halle ${run}`) })).toContainText("4.0");
 });
 

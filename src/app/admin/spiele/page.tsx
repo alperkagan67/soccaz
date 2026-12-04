@@ -54,9 +54,9 @@ export default async function AdminMatches({ searchParams }: PageProps<"/admin/s
                 {finanzen && m.payers !== null && <span className="block text-sm" data-testid="zahlungsstatus">{m.payers > 0 ? (m.status === "cancelled" ? `Abgesagt, ${formatEuro(m.refundedCents ?? 0)} von ${formatEuro(m.paidCents ?? 0)} zurückgezahlt` : `Bezahlt: ${m.payers} ${m.payers === 1 ? "Platz" : "Plätze"}, zusammen ${formatEuro(m.paidCents ?? 0)}`) : "Noch nichts abgebucht"}</span>}
               </span>
               <span className="flex gap-2 text-sm">
-                <Link href={`/lobby/${m.id}`} className="btn btn-ghost !min-h-9">Lobby</Link>
-                <Link href={`/spiele/${m.id}`} className="btn btn-ghost !min-h-9">Spiel</Link>
-                {finanzen && m.status !== "played" && <Link href={`/admin/finanzen/spiel/${m.id}`} className="btn btn-ghost !min-h-9" data-testid="finanzen-link">{m.status === "cancelled" ? "Finanzen und Erstattungen" : "Finanzen und Absage mit Erstattung"}</Link>}
+                <Link href={`/lobby/${m.id}`} className="btn btn-ghost">Lobby</Link>
+                <Link href={`/spiele/${m.id}`} className="btn btn-ghost">Spiel</Link>
+                {finanzen && m.status !== "played" && <Link href={`/admin/finanzen/spiel/${m.id}`} className="btn btn-ghost" data-testid="finanzen-link">{m.status === "cancelled" ? "Finanzen und Erstattungen" : "Finanzen und Absage mit Erstattung"}</Link>}
               </span>
             </li>
           ))}
