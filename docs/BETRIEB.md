@@ -69,7 +69,7 @@ Turniere dürfen nur freigeschaltete Veranstalter anlegen (Admin, Nutzer, „Als
 
 ## Datenbank-Verbindungen der App
 
-Höchstens 10 Verbindungen; eine Anfrage wartet höchstens 10 Sekunden auf eine freie und endet dann mit einem Fehler („timeout exceeded when trying to connect“). Ändern in `.env`: `DB_POOL_MAX` (1 bis 100) und `DB_POOL_TIMEOUT_MS` (1 bis 600000), danach `docker compose up -d app`; andere Werte werden ignoriert. Häufen sich diese Fehler, ist die Datenbank langsam oder die App überlastet.
+Der Haupt-Pool hält höchstens 10 Verbindungen (weitere eigene gibt es für Ops, Zeitplaner, Live-Kanäle und Skripte); eine Anfrage wartet höchstens 10 Sekunden und endet dann mit einem Fehler: „timeout exceeded when trying to connect“ (alle Verbindungen belegt) oder „Connection terminated due to connection timeout“ (Datenbank antwortet nicht). Ändern in `.env`: `DB_POOL_MAX` (1 bis 100) und `DB_POOL_TIMEOUT_MS` (100 bis 600000), danach `docker compose up -d app`; andere Werte werden ignoriert. Häufen sich diese Fehler, ist die Datenbank langsam oder die App überlastet.
 
 ## Monatsjob
 
