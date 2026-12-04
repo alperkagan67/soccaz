@@ -594,3 +594,5 @@ Status: offen / in Arbeit / fertig.
 | 589 | **Kopfzeile bei 360 px:** Das Logo stößt an die Glocke; ein langer Name macht den Menüknopf breit. Messung steht aus. Quelle: Erstnutzer-Test D, neuer Look (2026-12-04). | offen |
 | 590 | Härtung Zahlung: Hallenwechsel (Details lokal) | offen |
 | 591 | Härtung Zahlung: Preisfixierung (Details lokal) | offen |
+| 592 | **Pause-Hinweis, Zeichen:** Das Zeichen „■“ vor dem Hinweis wirkt wie ein Platzhalter; ein Symbol oder Icon verwenden. Im neuen Look ist es beim Halle-Hinweis schon durch einen seitlichen Balken ersetzt (`look.css`). Quelle: Erstnutzer-Test F (2026-12-04). | offen |
+| 593 | **Pause und Absagefrist:** Ob die Absagefrist während der Pause weiterläuft, erfährt der Nutzer nicht. Produktfrage: Frist während der Pause anzeigen oder anhalten? Vergleiche 358. Quelle: Erstnutzer-Test F (2026-12-04). | offen (Produktfrage) |
