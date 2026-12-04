@@ -7,7 +7,7 @@ describe("Bestätigungsdialog: Zustimmungs-Kästchen", () => {
   const zeile = quelle.split("\n").find((z) => z.includes('-consent`} type="checkbox"'))!;
 
   it("24 px und nicht stauchbar", () => {
-    expect(zeile).toContain("size-6 shrink-0");
+    expect(zeile).toContain("-mt-0.5 size-6 shrink-0"); // -2 px: Mitte des Kästchens = Mitte der ersten Textzeile (20 px)
   });
   it("weiter Pflichtfeld, an den Zustimmungsstand gebunden, in einer 44-px-Zeile", () => {
     expect(zeile).toContain("required");
