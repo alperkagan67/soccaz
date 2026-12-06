@@ -488,6 +488,46 @@ Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt). Der Task Mana
 
 **Status:** offen als zweite Sicherung. Seit #712 wird mit `PAYMENTS_FAKE=1` nie der echte Anbieter benutzt; die Regel bleibt als doppelte Absicherung sinnvoll (Praxis seit 2026-12-04, Regel wartet auf den Nutzer).
 
+## 43. Fertig-Beleg: voller Unit-Lauf mit echtem Exit-Code
+
+Anlass: 2026-12-06, Mandat (Backlog 651): nach dem Wortwechsel liefen nur die neue und die betroffene Testdatei grün; `tests/unit/marke-socaz.test.ts:79` (Ausnahme-Liste) war im vollen Lauf rot. Beim Prüfer kam ein „Exit 0“ aus einer Pipe (`| tail`), nicht von `vitest`.
+
+Vorschlag: Jede Fertig-Meldung mit Code- oder Teständerung belegt `npx vitest run` (volle Unit-Suite) mit echtem Exit-Code (`; echo EXIT=$?` oder `${PIPESTATUS[0]}`, nie hinter einer Pipe); Einzeltests ersetzen ihn nicht. Der Prüfer führt den vollen Lauf selbst aus. Integration und e2e weiter nur nach „Slot frei“.
+
+Wer ändert: `CLAUDE.md` (Konventionen); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 44. Merge-Fenster: Code-PRs zuerst, Dependabot und Doku gebündelt danach
+
+Anlass: 2026-12-06, jeder Merge auf `main` (auch Dependabot oder Doku) macht alle offenen PRs „out of date“; `update-branch` und ein neuer CI-Lauf folgen, die Schlange schiebt sich.
+
+Vorschlag: Der Task Manager mergt zuerst Code-PRs (höchstens 2 gleichzeitig in der CI, bestehende Regel), danach Dependabot- und Doku-PRs gebündelt in einem Fenster. `update-branch` je offenem PR einmal pro Fenster, nicht nach jedem Einzelmerge; kein Doku- oder Dependabot-Merge zwischen zwei Code-PRs.
+
+Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 8); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 45. Erstnutzer-Seed: Plan-Zustand per DB-Abfrage belegen, bevor der Agent startet
+
+Anlass: 2026-12-06, Lobby-PR1: „F1/Kopfwort“ wurde als Produktfehler gemeldet, war aber ein Seed-Fehler (der Plan-Zustand lag in der DB nicht vor).
+
+Vorschlag: Der Server-Worker belegt vor dem Start des Agenten jeden Seed aus dem Plan per DB-Abfrage (Zeilen und Werte, Ja/Nein je Seed); ein nicht belegter Seed gilt als nicht vorbereitet, der Agent startet nicht.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Server-Worker); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 46. Wächtertests: Gegenprobe gegen Umgehung, Ausnahmen mit Datei und Zeile
+
+Anlass: 2026-12-06, Review C-Fixes (`neustart/review-c-fixes.md`, F3): der `personRef`-Wächter besteht bei Literalen (`…, true, true)`), nimmt jede `page.tsx` aus und erkennt nur Variablen `m/p/s`; `src/lib/comment-sicht.ts:15` verlinkt private Profile ohne Alarm.
+
+Vorschlag: Jeder neue Wächtertest bekommt eine Gegenprobe, die ihn absichtlich verletzt (Literal, Alias, Spread, Ausnahme-Datei). Werden Argumente oder Namen geprüft, über den Syntaxbaum statt über Regex. Ausnahmelisten nennen Datei und Zeile, nie nur einen Dateinamen wie `page.tsx`.
+
+Wer ändert: `CLAUDE.md` (Konventionen) oder Prüferliste in `AGENTS-SETUP.md`; Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.
