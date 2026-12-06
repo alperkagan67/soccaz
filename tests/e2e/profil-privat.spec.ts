@@ -89,7 +89,8 @@ test("Hallenbetreiber: Teamseite ohne Profil-Links, Profilseite ohne Name", asyn
 
   const html = await (await boss.request.get(`/teams/${team.slug}`)).text();
   expect(html, "Teamseite für Hallenbetreiber: Kennung").not.toContain(sid);
-  expect(html, "Teamseite für Hallenbetreiber: Profil-Link").not.toContain("/spieler/");
+  const profilLinks = html.match(/href="\/spieler\/[^"]*"/g) ?? [];
+  expect(profilLinks.filter((l) => !l.includes(bid)), "Teamseite für Hallenbetreiber: fremde Profil-Links (der eigene im Benutzermenü ist erlaubt)").toEqual([]);
   const profil = await (await boss.request.get(`/spieler/${sid}`)).text();
   expect(profil).toContain("Dieses Profil ist nicht sichtbar");
   expect(profil).not.toContain("Spieler hb1");

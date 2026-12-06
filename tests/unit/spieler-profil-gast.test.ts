@@ -56,6 +56,18 @@ beforeEach(() => {
 });
 
 describe("generateMetadata des Profils", () => {
+  it("reiner Hallenbetreiber: Titel Spielerprofil, noindex, kein Name, das Profil wird nicht geladen (Security-Delta C, H3); das eigene Profil läuft den normalen Pfad", async () => {
+    sess.user = { id: "h1", role: "player" };
+    sess.sicht = "hall";
+    const { generateMetadata } = await import("@/app/spieler/[id]/page");
+    const md = await generateMetadata(params("u1"));
+    expect(md.title).toBe("Spielerprofil");
+    expect(md.robots).toMatchObject({ index: false, follow: false });
+    expect(JSON.stringify(md)).not.toContain("Zorro");
+    expect(prof.calls).toEqual([]);
+    await generateMetadata(params("h1"));
+    expect(prof.calls).toEqual([["h1", { id: "h1", role: "player" }]]);
+  });
   it("Gast, Profil nicht für Gäste sichtbar (der Server liefert null): allgemeiner Titel, noindex/nofollow, kein Name im Head", async () => {
     prof.value = null;
     const { generateMetadata } = await import("@/app/spieler/[id]/page");
