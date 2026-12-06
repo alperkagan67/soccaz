@@ -19,11 +19,11 @@ const rollen = {
   betreiberUndPlattformAdmin: lobbySicht({ userId: "u7", hallOperator: true, participant: false, teamAdmin: false, platformAdmin: true }),
 };
 const members = [
-  { userId: "m1", name: "Zorro Quasimodo", position: "Angriff", elo: 1236, isAdmin: true },
-  { userId: "m2", name: "Berta Beispiel", position: "Tor", elo: null, isAdmin: false },
+  { userId: "m1", name: "Zorro Quasimodo", position: "Angriff", elo: 1236, isAdmin: true, profilOffen: true },
+  { userId: "m2", name: "Berta Beispiel", position: "Tor", elo: null, isAdmin: false, profilOffen: true },
 ];
 const roster = (s: LobbySicht) => renderToStaticMarkup(createElement(LobbyRoster, { teamSlug: "die-wilden", members, sicht: s }));
-const name = (s: LobbySicht) => renderToStaticMarkup(createElement(ParticipantName, { name: "Zorro Quasimodo", sicht: s, index: 2 }));
+const name = (s: LobbySicht) => renderToStaticMarkup(createElement(ParticipantName, { name: "Zorro Quasimodo", sicht: s, index: 2, gastSichtbar: false }));
 const src = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
 
 describe("Sicht je Rolle", () => {

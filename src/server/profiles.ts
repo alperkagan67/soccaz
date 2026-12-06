@@ -268,7 +268,7 @@ export async function getTeamRosterView(teamId: string, viewerId: string | null,
       .innerJoin(users, eq(users.id, teamMembers.userId))
       .where(and(eq(teamMembers.teamId, teamId), gastSichtbarWhere()))
       .orderBy(teamMembers.role, teamMembers.joinedAt);
-    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number; privat: boolean }[], offeneMitglieder: offen };
+    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number; privat: boolean; offen: boolean }[], offeneMitglieder: offen };
   }
   const list = await db
     .select({ userId: users.id, name: users.name, position: users.position, role: teamMembers.role, isVerifiedPro: users.isVerifiedPro, profilePublic: users.profilePublic, elo: sql<number>`coalesce(${playerStats.elo}, ${ELO_START})`.mapWith(Number) })
@@ -279,7 +279,7 @@ export async function getTeamRosterView(teamId: string, viewerId: string | null,
     .orderBy(teamMembers.role, teamMembers.joinedAt);
   // F2 (Nutzerentscheid 2026-12-06, Security-Fund 2): volle Sicht nur für Mitglieder des eigenen Teams (und Plattform-Admins); alle anderen Angemeldeten sehen bei privatem Profil nur den Namen, die übrigen Felder verlassen den Server gar nicht erst
   const eigenes = plattformAdmin || list.some((m) => m.userId === viewerId);
-  const members = list.map(({ profilePublic, ...m }) => (eigenes || profilePublic ? { ...m, privat: false } : { ...m, position: null, isVerifiedPro: false, elo: ELO_START, privat: true }));
+  const members = list.map(({ profilePublic, ...m }) => (eigenes || profilePublic ? { ...m, privat: false, offen: profilePublic } : { ...m, position: null, isVerifiedPro: false, elo: ELO_START, privat: true, offen: false }));
   return { count: list.length, members, offeneMitglieder: [] as { userId: string; name: string }[] };
 }
 

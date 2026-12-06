@@ -55,6 +55,21 @@ describe("Mitspieler-Einträge", () => {
   });
 });
 
+describe("Mitspieler gesucht: Stadt für Gäste (Erstnutzer C, 2026-12-06)", () => {
+  it("Gast-Sicht: bei privatem Profil keine Stadt und kein Treffer im Stadtfilter; mit Gäste-Freigabe wie bisher; Mitglieder sehen die Stadt immer (Gegenprobe)", async () => {
+    const [privat, frei] = [await makeUser("slg1"), await makeUser("slg2")];
+    for (const u of [privat, frei]) await createPost(u.id, { city: "Essen", day: tag(5, 12).toISOString().slice(0, 10) });
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: false }).where(eq(users.id, privat.id));
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: true }).where(eq(users.id, frei.id));
+    const gast = await listPosts({ city: "Essen" }, true);
+    expect(gast.some((p) => p.userId === privat.id)).toBe(false); // der Stadtfilter verriete sonst die Stadt
+    expect((await listPosts({}, true)).find((p) => p.userId === privat.id)?.city).toBeNull(); // ungefiltert: Name ja, Stadt nein
+    expect(gast.find((p) => p.userId === frei.id)?.city).toBe("Essen");
+    const mitglied = await listPosts({ city: "Essen" }, false);
+    expect(mitglied.find((p) => p.userId === privat.id)?.city).toBe("Essen");
+  });
+});
+
 describe("Anfragbar ist nur, wer in der Liste steht", () => {
   it("privates Profil: der Eintrag bleibt in der Liste (Name ohne Link, profilOffen false) und ist anfragbar (Nutzerentscheid 2026-12-04)", async () => {
     const [spieler, captain] = [await makeUser("slp"), await makeUser("slq")];

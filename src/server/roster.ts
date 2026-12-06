@@ -5,7 +5,7 @@ import { playerStats } from "@/db/schema-community";
 import { initialTeamElo } from "@/lib/elo";
 import { teamStats } from "@/db/schema-community";
 
-export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number; privat?: boolean };
+export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number; privat?: boolean; profilOffen: boolean };
 
 /**
  * Alle Mitglieder eines Teams mit Position und Spielstärke, Admins zuerst. Ohne `sicht` (Lobby: Beteiligte eines gemeinsamen Spiels) vollständig.
@@ -22,7 +22,7 @@ export async function teamRoster(teamId: string, sicht?: { betrachterId: string 
     .orderBy(asc(teamMembers.role), asc(users.name));
   const eigenes = Boolean(sicht?.betrachterId) && rows.some((r) => r.userId === sicht!.betrachterId);
   return rows.map((r) => {
-    const voll: RosterMember = { userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0 };
+    const voll: RosterMember = { userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0, profilOffen: r.profilePublic };
     return sicht && !eigenes && !r.profilePublic ? { ...voll, position: null, isVerifiedPro: false, elo: null, matches: 0, privat: true } : voll;
   });
 }

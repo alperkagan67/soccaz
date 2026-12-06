@@ -1081,7 +1081,7 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
     .where(eq(tournamentTeams.tournamentId, id))
     .orderBy(asc(tournamentTeams.registeredAt));
   const players = await db
-    .select({ teamId: tournamentPlayers.teamId, userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, paidCents: tournamentPlayers.paidCents, paidBy: tournamentPlayers.paidBy, coveredBy: tournamentPlayers.coveredByUserId })
+    .select({ teamId: tournamentPlayers.teamId, userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, paidCents: tournamentPlayers.paidCents, paidBy: tournamentPlayers.paidBy, coveredBy: tournamentPlayers.coveredByUserId, profilOffen: users.profilePublic, gastSichtbar: users.profileGuestVisible })
     .from(tournamentPlayers)
     .innerJoin(users, eq(users.id, tournamentPlayers.userId))
     .where(eq(tournamentPlayers.tournamentId, id))
@@ -1147,7 +1147,7 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
         cardsComplete: cardMode && isOrganizer && !list.some((p) => cards?.[p.userId] !== undefined) ? await tournamentTeamCardsReady(db, t.id, e.teamId) : null,
         anyPaid: list.some((p) => p.paidCents > 0),
         complete: await rosterReady(db, t.id, e.teamId),
-        players: list.map((p) => ({ userId: p.userId, name: p.name, paidByOther: p.paidBy !== null && p.paidBy !== p.userId, paid: cardMode ? cardOk(p.userId) : priceFixed && (share === 0 || p.paidCents >= share), covered: cards?.[p.userId]?.covered === true, isCaptain: p.userId === e.captainId })),
+        players: list.map((p) => ({ userId: p.userId, name: p.name, profilOffen: p.profilOffen, gastSichtbar: p.gastSichtbar, paidByOther: p.paidBy !== null && p.paidBy !== p.userId, paid: cardMode ? cardOk(p.userId) : priceFixed && (share === 0 || p.paidCents >= share), covered: cards?.[p.userId]?.covered === true, isCaptain: p.userId === e.captainId })),
       };
     }),
   );

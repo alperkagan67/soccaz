@@ -97,6 +97,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       name: sql<string>`coalesce(${users.nickname}, ${users.name})`, // Spitzname, sonst Name
       isVerifiedPro: users.isVerifiedPro,
       profilePublic: users.profilePublic,
+      gastSichtbar: users.profileGuestVisible,
       teamId: matchParticipants.teamId,
       fromOutside: matchParticipants.isSubstitute,
       readyAt: matchParticipants.readyAt,
@@ -173,9 +174,9 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
     payments,
     roster,
     strength,
-    participants: participants.map(({ profilePublic, ...p }) => ({ ...p, isVerifiedPro: vollSicht || profilePublic ? p.isVerifiedPro : false })), // Profi-Kennzeichen privater Profile nur in der vollen Sicht
+    participants: participants.map(({ profilePublic, ...p }) => ({ ...p, profilOffen: profilePublic, isVerifiedPro: vollSicht || profilePublic ? p.isVerifiedPro : false })), // Profi-Kennzeichen privater Profile nur in der vollen Sicht
     counts: { home: countFor(match.homeId), away: countFor(match.awayId), readyHome: readyFor(match.homeId), readyAway: readyFor(match.awayId) },
-    pendingStrangers,
+    pendingStrangers: pendingStrangers.map(({ profilePublic, ...p }) => ({ ...p, profilOffen: profilePublic, isVerifiedPro: vollSicht || profilePublic ? p.isVerifiedPro : false })),
     capacity: teamCapacity(match),
     viewer: viewer
       ? {

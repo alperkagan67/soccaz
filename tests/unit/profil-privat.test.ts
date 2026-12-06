@@ -11,7 +11,7 @@ const { ProfileForm } = await import("@/app/app/einstellungen/ProfileForm");
 // Nutzerentscheid 2026-12-04: neue Profile standardmäßig privat; Name bleibt in Listen und Teams sichtbar (ohne Link bei privatem Profil); "In Ranglisten anzeigen" als eigene Einstellung.
 describe("personRef: privates Profil", () => {
   it("Angemeldete sehen den Namen, der Link fehlt bei privatem Profil; Standard bleibt mit Link", () => {
-    expect(personRef("member", "u1", "Alex Müller", 0)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
+    expect(personRef("member", "u1", "Alex Müller", 0, false, true)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
     expect(personRef("member", "u1", "Alex Müller", 0, false, true).href).toBe("/spieler/u1");
     expect(personRef("member", "u1", "Alex Müller", 0, false, false)).toEqual({ key: "u1", label: "Alex Müller", href: null });
   });

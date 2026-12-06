@@ -10,10 +10,10 @@ const { ProfileForm } = await import("@/app/app/einstellungen/ProfileForm");
 
 describe("personRef: Name für Gäste nur bei gast-sichtbarer Person", () => {
   it("Gast: Initialen ohne Link; mit Flag Name und Link; Mitglied immer Name; Lobby/Spiel (ohne Flag) unverändert", () => {
-    expect(personRef("guest" as never, "u1", "Alex Müller", 0)).toEqual({ key: "p0", label: "AM", href: null });
-    expect(personRef("guest" as never, "u1", "Alex Müller", 0, false).href).toBeNull();
-    expect(personRef("guest" as never, "u1", "Alex Müller", 0, true)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
-    expect(personRef("member", "u1", "Alex Müller", 0)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
+    expect(personRef("guest" as never, "u1", "Alex Müller", 0, false, true)).toEqual({ key: "p0", label: "AM", href: null });
+    expect(personRef("guest" as never, "u1", "Alex Müller", 0, false, true).href).toBeNull();
+    expect(personRef("guest" as never, "u1", "Alex Müller", 0, true, true)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
+    expect(personRef("member", "u1", "Alex Müller", 0, false, true)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
   });
 });
 

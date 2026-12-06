@@ -36,14 +36,15 @@ export async function closePost(userId: string, id: string) {
   if (!row) throw new DomainError("Eintrag nicht gefunden.");
 }
 
-export async function listPosts(filter: { city?: string }) {
+/** `ohneNamen`: der Betrachter ist kein angemeldetes Mitglied (Gast, Hallenbetreiber). Dann steht die Stadt einer Anzeige nur bei einem für Gäste freigegebenen Profil (nicht bei privatem) und der Stadtfilter trifft nur solche Profile, sonst verriete er die Stadt (Erstnutzer C, 2026-12-06). */
+export async function listPosts(filter: { city?: string }, ohneNamen = false) {
   await connection();
   return db
-    .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: freePlayerPosts.city, day: freePlayerPosts.day, note: freePlayerPosts.note, profilOffen: users.profilePublic })
+    .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: ohneNamen ? sql<string | null>`case when ${users.profileGuestVisible} then ${freePlayerPosts.city} end` : sql<string | null>`${freePlayerPosts.city}`, day: freePlayerPosts.day, note: freePlayerPosts.note, profilOffen: users.profilePublic, gastSichtbar: users.profileGuestVisible })
     .from(freePlayerPosts)
     .innerJoin(users, eq(users.id, freePlayerPosts.userId))
     .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), eingerichtetWhere(), // Anzeige sichtbar wie bisher; ein privates Profil zeigt nur den Namen ohne Link (profilOffen)
-       filter.city ? eq(freePlayerPosts.city, filter.city) : undefined))
+       filter.city ? and(eq(freePlayerPosts.city, filter.city), ohneNamen ? eq(users.profileGuestVisible, true) : undefined) : undefined))
     .orderBy(asc(freePlayerPosts.day), asc(freePlayerPosts.createdAt))
     .limit(60);
 }

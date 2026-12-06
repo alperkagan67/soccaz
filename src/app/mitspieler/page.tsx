@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "Mitspieler gesucht" };
 export default async function FreePlayersPage({ searchParams }: PageProps<"/mitspieler">) {
   const sp = await searchParams;
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
-  const [{ user, sicht }, posts] = await Promise.all([getViewerSicht(), listPosts({ city })]); // AC-17: Name und Link nur für Angemeldete, Position nur für Angemeldete
+  const { user, sicht } = await getViewerSicht();
+  const posts = await listPosts({ city }, sicht !== "member"); // AC-17: Name und Link nur für Angemeldete, Position nur für Angemeldete
   const adminTeams = user?.onboardedAt ? await myAdminTeams(user.id) : [];
   const min = toBerlinInputValue(new Date()).slice(0, 10);
 
@@ -59,7 +60,7 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
             <li key={p.id} className="card space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span>
-                  <PersonName person={personRef(sicht, p.userId, p.name, i, false, p.profilOffen)} className="font-semibold" />
+                  <PersonName person={personRef(sicht, p.userId, p.name, i, p.gastSichtbar, p.profilOffen)} className="font-semibold" />
                   <span className="block text-sm text-muted">{[sicht === "member" ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="text-right text-sm">{formatDate(new Date(`${p.day}T12:00:00Z`))}</span>
