@@ -8,6 +8,7 @@ import { ActionButton } from "@/components/ActionButton";
 import { PlayerLight, type Light } from "@/components/PlayerLight";
 import { formatEuro } from "@/lib/money";
 import { chargeAmount } from "@/server/payments/charge-run";
+import { turnierFrischAngelegt } from "@/lib/turnier-frisch";
 import { formatDateTime } from "@/lib/time";
 import { InviteBox } from "@/app/teams/[slug]/InviteBox";
 import {
@@ -116,6 +117,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               ? { label: "Spielplan ansehen", href: "#dashboard" }
               : undefined;
   const OrganizerBox = imLook ? "details" : "section";
+  // nur wer angelegt hat: `manage` schließt auch Plattform-Admins ein, die fremde Turniere sehen
+  const neuAngelegt = user?.id === t.organizerId && inRegistration && (await turnierFrischAngelegt(t.createdAt));
   const bracketProps = {
     tournamentId: t.id,
     stages: data.stages,
@@ -257,6 +260,13 @@ export default async function TournamentPage({ params, searchParams }: PageProps
       </header>
       )}
 
+      {neuAngelegt && (
+        <div role="status" className="card space-y-1 border-accent" data-testid="turnier-neu">
+          <p className="font-semibold">Dein Turnier ist angelegt.</p>
+          <p className="text-sm text-muted">{linkUrl ? "Nächster Schritt: Schicke den Einladungslink an die Teams." : "Nächster Schritt: Die Teams melden sich jetzt an."}</p>
+        </div>
+      )}
+
       {t.status === "cancelled" && !imLook && (
         <p className="card text-sm" data-testid="cancelled-note">Dieses Turnier wurde abgesagt.</p>
       )}
@@ -323,7 +333,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             )}
             {!(declined && inPayment) && <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm="Turnier absagen? Alle bezahlten Anteile werden vollständig erstattet." className="btn btn-danger !min-h-11 !px-4 text-sm" />}
           </div>
-          <p className="text-xs text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Mit weniger Teams startest du über den Knopf „Anmeldung schließen“ (mindestens 4), oder du sagst das Turnier ab." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Spieleranmeldung wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
+          <p className="text-xs text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Sobald mindestens 4 Teams komplett sind, erscheint hier der Knopf zum Starten. Sonst kannst du das Turnier absagen." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Spieleranmeldung wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
         </OrganizerBox>
       )}
       </Spalte>
