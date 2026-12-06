@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady } from "./flows";
 import { closeContexts, closeTestDb, createTeam, devLogin, onboard, run, teamIdByName } from "./helpers";
-import { query } from "./helpers-db";
+import { query, setPlatformSetting } from "./helpers-db";
 
 // 013 v3 AC-26, Paket 4c: Spieler-Onboarding "Willkommen" Schritt für Schritt auf /willkommen (Baustein Assistent). Nur CI (Shard in tests/e2e-shards.json).
 // Vier Schritte: Du (Name, Stadt), Alter, Dein Start (Position, Profil für Gäste ab 18, Einstiegsweiche ohne Einladungslink), Los geht's (Kurzzeile, Zustimmung); die Zusammenfassung entfällt.
@@ -169,6 +169,38 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     expect(row.profile_guest_visible).toBe(false); // „Nein“ gewählt
     expect(row.profile_guest_decided_at).not.toBeNull();
     expect(await page.evaluate((k) => window.sessionStorage.getItem(k), DRAFT)).toBeNull(); // Entwurf nach dem Abschluss gelöscht
+  });
+}
+
+// Backlog 627/628: am Handy verdeckt keine Knopfleiste den Erklärsatz; Fortschrittsliste und „Pflichtfeld“ sind mindestens 14 px groß, in beiden Looks
+for (const look of [false, true]) {
+  test(`Handy, ${look ? "neuer" : "alter"} Look: Erklärsatz frei, Fortschritt und „Pflichtfeld“ mindestens 14 px`, async ({ browser }) => {
+    await setPlatformSetting("look_start_enabled", look);
+    try {
+      const { page } = await freshUser(browser, look ? "wk627an" : "wk627aus", VIEWPORTS.handy);
+      await expect(weiter(page)).toBeEnabled({ timeout: 60_000 });
+      const zuKlein = () =>
+        form(page).evaluate((wurzel) =>
+          [...wurzel.querySelectorAll("ol li, ol li span, label span, legend span")]
+            .filter((el) => el.getClientRects().length > 0 && (el.closest("ol") !== null || el.textContent?.trim() === "Pflichtfeld"))
+            .filter((el) => el.getBoundingClientRect().width > 2 && parseFloat(getComputedStyle(el).fontSize) < 14)
+            .map((el) => `${el.tagName} ${getComputedStyle(el).fontSize} ${(el.textContent ?? "").trim().slice(0, 30)}`),
+        );
+      expect(await zuKlein(), "Schritt 1").toEqual([]);
+      if (look) {
+        // die Leiste liegt im Fluss: sie kann nichts überdecken, auch auf keinem späteren Schritt
+        await expect(page.locator(".ak-willkommen .ak-aktionen")).toHaveCSS("position", "static");
+      } else {
+        await bisDeinSpiel(page);
+        await form(page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
+        const satz = page.getByTestId("rolle-umschauen-hinweis");
+        await satz.evaluate((el) => el.scrollIntoView({ block: "end" }));
+        expect(await satz.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 3)); })).toBe(true);
+        expect(await zuKlein(), "Schritt 3").toEqual([]);
+      }
+    } finally {
+      await setPlatformSetting("look_start_enabled", false);
+    }
   });
 }
 
