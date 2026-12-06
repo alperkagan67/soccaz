@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { matchParticipants, matches, notifications, paymentCharges, paymentProfiles } from "@/db/schema";
+import { matchParticipants, matches, notifications, paymentCharges, paymentProfiles, teamMembers } from "@/db/schema";
 import { priceRules } from "@/db/schema-finance";
 import { finalConfirm, getLobby, ortNeuBestaetigen, setReady, setVenue } from "@/server/lobby";
 import { runChargesIfDue } from "@/server/payments/charge-trigger";
@@ -130,6 +130,17 @@ describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
     expect(await abbuchen(m)).toHaveLength(0);
     await finalConfirm(m.adminB.id, m.match.id);
     expect(await abbuchen(m)).toHaveLength(10);
+  });
+
+  it("Admin BEIDER Teams ändert den Ort nach beiden Bestätigungen: beide Bestätigungen bleiben, keine Mitteilung 'Ort bestätigen'", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    await bestaetigen(m);
+    await db.insert(teamMembers).values({ teamId: m.away.id, userId: m.adminA.id, role: "admin" }).onConflictDoNothing();
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    expect(await reloadMatch(m.match.id)).toMatchObject({ venueText: "Sporthalle Nord", homeFinalAt: expect.anything(), awayFinalAt: expect.anything() });
+    for (const cap of [m.adminA, m.adminB]) expect(await meldungen(cap.id), cap.id).toHaveLength(0);
+    expect(await ortNeuBestaetigen(m.match.id, m.home.id)).toBeNull();
+    expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBeNull();
   });
 
   it("wiederholte Änderung: 'Ort bestätigen' je Team höchstens einmal in 15 Minuten, das Zurücksetzen geschieht trotzdem", async () => {
