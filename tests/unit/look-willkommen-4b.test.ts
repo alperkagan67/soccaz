@@ -141,8 +141,8 @@ describe("Willkommen im Look: Quelltext", () => {
     const css = lesen("src/app/app/turniere/neu/assistent-look.css");
     const teil = css.slice(css.indexOf("Willkommen, Paket 4b"));
     expect(teil).toContain("@media (min-width: 900px) { .ak-willkommen .ak-raum { grid-template-columns: minmax(0, 40rem); } }");
-    expect(teil).toContain(".ak-willkommen .ak-aktionen { background: none; }");
-    expect(teil).toMatch(/font-size: 0\.75rem; font-weight: 500; color: #8a9d92/);
+    expect(teil).toContain(".ak-willkommen .ak-aktionen { background: none; position: static; }");
+    expect(teil).toMatch(/font-size: 0\.875rem; font-weight: 500; color: #8a9d92/);
     expect(teil).toContain(".ak-pos:has(> input:checked)");
   });
 });

@@ -25,7 +25,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/willkomm
   if (await lookAn()) return <><LookMerker /><PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} hatEinladung={hatEinladung} einladungTeam={einladungTeam} look klasse={`${anzeige.variable} ak-willkommen`} /></>;
 
   return (
-    <section className="mx-auto mt-6 max-w-md space-y-4">
+    <section className="mx-auto mt-6 max-w-md space-y-4" data-willkommen="">
       <h1 className="text-2xl font-bold">Willkommen bei Socaz</h1>
       <p className="text-muted">Noch ein paar Angaben, dann kannst du loslegen.</p>
       <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} hatEinladung={hatEinladung} einladungTeam={einladungTeam} />
