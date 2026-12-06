@@ -1,4 +1,5 @@
 import { defineConfig } from "@playwright/test";
+import { e2eBaseUrl } from "./tests/e2e/base-url";
 
 export default defineConfig({
   testDir: "./tests/e2e",
@@ -12,7 +13,7 @@ export default defineConfig({
   workers: 1,
   reporter: [["list"]],
   use: {
-    baseURL: process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100",
+    baseURL: e2eBaseUrl(), // Pflicht, kein Standard (tests/e2e/base-url.ts)
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
   },
