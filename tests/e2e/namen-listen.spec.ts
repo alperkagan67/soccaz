@@ -14,7 +14,7 @@ test.afterAll(async () => {
   await closeTestDb();
 });
 
-const NAME = `Zorro Vollname${run}`;
+const NAME = `Zorro Vollname${run}x`; // eindeutig gegenüber gast-sicht-gesamt.spec (gleicher Worker, gleiche run-Kennung): "x" am Ende, damit der Namensfilter nur diese Person trifft
 const NOTIZ = `Notiz Listen ${run}`;
 const SEITEN = ["/rangliste", "/spieler", "/mitspieler"];
 
