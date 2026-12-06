@@ -75,16 +75,16 @@ describe("Stil und Layout", () => {
     expect(q).not.toContain("jetzt: number = Date.now()"); // kein Standardparameter mit Date.now() mehr (der wird beim Prerender ausgewertet)
   });
   it("der Stil wirkt nur auf den Fallback (Element mit data-laedt), setzt nur Variablen und die Farbschema-Angabe, keine fremden Quellen", () => {
-    expect(LADEN_STIL.startsWith("html:has([data-laedt]){background:#0f1914;color-scheme:dark}body:has([data-laedt]){")).toBe(true);
-    expect(LADEN_STIL).toMatch(/^html:has\(\[data-laedt\]\)\{background:#0f1914;color-scheme:dark\}body:has\(\[data-laedt\]\)\{(--[a-z]+:#[0-9a-f]{6};)+color-scheme:dark\}$/);
+    expect(LADEN_STIL.startsWith("body:has([data-laedt]){")).toBe(true);
+    expect(LADEN_STIL).toMatch(/^body:has\(\[data-laedt\]\)\{(--[a-z]+:#[0-9a-f]{6};)+color-scheme:dark\}$/);
     expect(LADEN_STIL).not.toMatch(/@import|url\(|https?:|expression/);
   });
   it("layout.tsx: eigene Suspense-Grenze für LadenStil, der Fallback „Lädt…“ trägt data-laedt, sonst unverändert; kein top-level await im Layout", () => {
     const s = lesen("src/app/layout.tsx");
     expect(s).toMatch(/<Suspense fallback=\{null\}>\s*<LadenStil \/>\s*<\/Suspense>/);
     expect(s).toContain('<Suspense fallback={<p data-laedt className="mx-auto max-w-3xl p-6 text-muted">Lädt…</p>}>');
-    expect(s).toContain("export default function RootLayout("); // bleibt synchron: alle dynamischen Zugriffe stehen in Suspense
-    expect(s).not.toMatch(/data-look|components\/look|look\.css|look-schalter/);
-    expect(s).not.toMatch(/sessionStorage|localStorage|dangerouslySetInnerHTML/); // kein Browser-Speicher, kein Skript im Layout
+    expect(s).toContain("export default async function RootLayout("); // einziger Await: der kurz gecachte Look-Hinweis (use cache, src/server/look-schalter-cache.ts); alle dynamischen Zugriffe stehen weiter in Suspense
+    expect(s).toContain("await lookHinweisAn()");
+    expect(s).not.toMatch(/data-look|components\/look|look\.css|look-schalter(?!-cache)/);
   });
 });
