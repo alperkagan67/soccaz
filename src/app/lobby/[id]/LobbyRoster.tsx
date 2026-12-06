@@ -34,7 +34,7 @@ export function LobbyRoster({ teamSlug, members, sicht }: { teamSlug: string; me
       <ul className="space-y-1 text-sm text-muted">
         {members.map((m) => (
           <li key={m.userId} className="flex items-center justify-between gap-2">
-            <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link>
+            <Link href={`/spieler/${m.userId}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-accent-fg">{m.name}</Link>
             <span className="text-sm">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
           </li>
         ))}

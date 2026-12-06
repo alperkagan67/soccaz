@@ -3,7 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe, type Stripe } from "@stripe/stripe-js";
+import type { Stripe } from "@stripe/stripe-js";
+// "/pure": der Standard-Import lädt js.stripe.com schon beim Import (auch im Testmodus); so erst beim ersten Aufruf von loadStripe (Backlog 607)
+import { loadStripe } from "@stripe/stripe-js/pure";
 import { createCardSetupAction } from "@/server/payments/card-actions";
 import { fakeCardReadyAction } from "@/server/payments/fake-card-actions";
 import { activateStoredCard } from "./stored-card";
@@ -14,7 +16,11 @@ let stripePromise: Promise<Stripe | null> | null = null;
 function getStripe(): Promise<Stripe | null> | null {
   const key = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY;
   if (!key) return null;
-  stripePromise ??= loadStripe(key);
+  // Scheitert das Laden (z. B. Netz), nicht merken: das nächste Anzeigen versucht es erneut
+  stripePromise ??= loadStripe(key).catch((fehler: unknown) => {
+    stripePromise = null;
+    throw fehler;
+  });
   return stripePromise;
 }
 
@@ -66,7 +72,8 @@ export function CardForm({ matchId, mandateText, fake, stored, change = false, o
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
-  const stripe = getStripe();
+  const stripe = fake ? null : getStripe(); // im Testmodus nie Stripe.js laden; sonst wie bisher schon beim Anzeigen
+  stripe?.catch(() => {}); // ohne gemountetes Formular wartet niemand auf das Versprechen
 
   async function start() {
     setBusy(true);
