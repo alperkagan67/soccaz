@@ -10,6 +10,8 @@ import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants, matches, paymentCharges, paymentProfiles } from "@/db/schema";
 import { audit } from "../audit";
+import { teamName } from "../names";
+import { notifyUsers } from "../notifications";
 import type { Tx } from "../tx";
 import { hasLongLead, dueWithGrace, fixDeadline } from "@/lib/deadlines";
 import { cardModeActive, leadStart, payAndReadyPossible } from "../wallet";
@@ -103,6 +105,13 @@ export async function runCharges(matchId: string, now: Date = new Date(), opts: 
       await tx.update(matchParticipants).set({ cardStatus: "charge_pending" }).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, userId)));
     }
     await audit(null, "charge.created", "match", matchId, { after: { players: e.seated.length, amountCents: e.amountCents } }, tx);
+    // Warteliste-Umbau B: Mit der Abbuchung steht das Feld fest, es rueckt niemand mehr nach. Wer noch wartet (ohne Team), erfaehrt das genau einmal (die Zeilen entstehen nur einmal).
+    const wartende = await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), isNull(matchParticipants.teamId)));
+    await notifyUsers(
+      wartende.map((w) => w.userId),
+      { type: "lobby.joined", title: "Das Feld steht fest", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)}: Die Plätze sind jetzt vergeben und abgebucht. Du hattest keinen Platz, es wird nichts abgebucht. Es rückt niemand mehr nach.`, url: `/lobby/${matchId}` },
+      tx,
+    );
     return { reason: "ready" as const, created: e.seated.length };
   }); // <- Commit: die Zeilen stehen, bevor Stripe etwas sieht
 
