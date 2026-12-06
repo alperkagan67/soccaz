@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run } from "./helpers";
+import { fremderBrowserSpeicher } from "./speicher";
 import { oeffneHallenSeiteMit } from "./helpers-hallen";
 import { clickReady } from "./flows";
 import { query, seedAdmin, userIdByEmail } from "./helpers-db";
@@ -120,7 +121,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     expect(await axeViolations(page), "Schritt 5").toEqual([]);
 
     // Nichts im Browser-Speicher (Nutzerentscheid 04.12.): weder Entwurf noch Kontakt
-    expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0);
+    expect(await fremderBrowserSpeicher(page)).toEqual([]);
     await expect(page.getByTestId("summary-contact-missing")).toHaveCount(0);
 
     // Zusammenfassung zeigt die Angaben und keinen Hinweis mehr; Abschluss ohne Zustimmung: Fehler am Feld, auch per Enter
@@ -141,7 +142,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     await expect(page.getByTestId("assistent-fertig")).toBeFocused();
 
     // Nichts im Browser-Speicher; Datenbank: angefragt, inaktiv, 3 Plätze, zwei Preiszeilen
-    expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0);
+    expect(await fremderBrowserSpeicher(page)).toEqual([]);
     const [v] = await query<{ id: string; approval_status: string; active: boolean; court_count: number; is_partner: boolean }>("select id, approval_status, active, court_count, is_partner from venues where name = $1", [hall(n)]);
     expect(v).toMatchObject({ approval_status: "requested", active: false, court_count: 3, is_partner: false });
     const rules = await query<{ duration_min: number; price_cents: number }>("select duration_min, price_cents from price_rules where venue_id = $1 order by duration_min", [v.id]);
@@ -238,7 +239,7 @@ test("Erneute Anfrage: Vorbelegung aus der abgelehnten Halle (ohne Kontakt), ein
   await page.waitForLoadState("networkidle");
   await schritt(page, 1);
   await expect(form(page).getByLabel(/Name der Halle/)).toHaveValue("");
-  expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0);
+  expect(await fremderBrowserSpeicher(page)).toEqual([]);
 });
 
 test("Neues Konto findet den Weg zur Hallen-Anmeldung: Footer, Hilfe und /hallen (Start auf /anmelden, kein Direktaufruf von /halle/anfragen)", async ({ browser }) => {

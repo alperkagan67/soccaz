@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { fremderBrowserSpeicher } from "./speicher";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { axeMelden } from "./axe-meldung";
 import { closeContexts, run } from "./helpers";
@@ -50,7 +51,7 @@ test("Look-Hinweis: Nicht-Look-Seite bleibt hell (auch nach dem Laden), Look-Sei
   await page.goto("/");
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
   expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor), "Look-Seite dunkel").toBe(DUNKEL_BG);
-  expect(await page.evaluate(() => sessionStorage.length + localStorage.length), "nichts im Browser-Speicher").toBe(0);
+  expect(await fremderBrowserSpeicher(page), "nichts im Browser-Speicher").toEqual([]);
 });
 
 for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {

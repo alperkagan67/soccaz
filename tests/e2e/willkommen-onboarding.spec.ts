@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady } from "./flows";
+import { fremderBrowserSpeicher } from "./speicher";
 import { closeContexts, closeTestDb, createTeam, devLogin, onboard, run, teamIdByName } from "./helpers";
 import { query, setPlatformSetting } from "./helpers-db";
 
@@ -123,7 +124,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     expect(await axeViolations(page), "Schritt 4").toEqual([]);
 
     // Nichts im Browser-Speicher (Nutzerentscheid 04.12.): weder Entwurf noch Geburtsdatum noch Zustimmung
-    expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0);
+    expect(await fremderBrowserSpeicher(page)).toEqual([]);
     await expect(page.getByTestId("summary-birthdate-missing")).toHaveCount(0);
     expect(await axeViolations(page), "Schritt 4").toEqual([]);
 
@@ -139,7 +140,7 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     expect(row.position).toBe("Angriff");
     expect(row.profile_guest_visible).toBe(false); // „Nein“ gewählt
     expect(row.profile_guest_decided_at).not.toBeNull();
-    expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0); // nichts im Browser-Speicher
+    expect(await fremderBrowserSpeicher(page)).toEqual([]); // nichts im Browser-Speicher
   });
 }
 
@@ -316,7 +317,7 @@ test("Unter 16: Weiter bleibt im Schritt Alter mit klarem Text (kein Konto wird 
   await expect(page.getByTestId("error-birthDate")).toContainText("Socaz ist ab 16");
   await expect(form(page).getByLabel("Jahr", { exact: true })).toBeFocused();
   expect(await userRow(email)).toBeDefined(); // das Konto besteht weiter
-  expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length), "das Geburtsjahr steht nirgends im Browser-Speicher").toBe(0);
+  expect(await fremderBrowserSpeicher(page), "das Geburtsjahr steht nirgends im Browser-Speicher").toEqual([]);
   expect(page.url()).not.toContain("unter-16");
 });
 
