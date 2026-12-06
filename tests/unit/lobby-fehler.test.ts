@@ -55,7 +55,7 @@ describe("Fehlerzustand in MyActions: genau EIN Primary je Fall", () => {
     expect(out).not.toContain("charge-failed-other-card");
     expect(out).not.toContain("bereit");
   });
-  it("abgelaufen: kein Primary und kein Schritt, nur der Grund und der Satz zur Neuvergabe", async () => {
+  it("abgelaufen: kein Primary und kein Schritt, nur der Grund und der Satz „Platz wird neu vergeben“", async () => {
     const out = await actions(abgelaufen, null);
     expect(primaries(out)).toBe(0);
     expect(out).toContain("Das Spiel wird abgesagt, alle bekommen ihr Geld zurück");
@@ -87,7 +87,7 @@ describe("Captain-Leiste (reine Darstellung, die Seite entscheidet, wer sie beko
     expect(out).toContain("4 von 4 bereit</li>");
     expect(out).not.toContain("charge-failed-captain");
   });
-  it("Fehlerzeile mit EINEM Schritt: Anteil übernehmen, sonst die Frist des Spielers, sonst Neuvergabe", () => {
+  it("Fehlerzeile mit EINEM Schritt: Anteil übernehmen, sonst die Frist des Spielers, sonst der Hinweis „Platz wird neu vergeben“", () => {
     const out = renderToStaticMarkup(
       createElement(LobbyCaptainBar, {
         teams: [],
