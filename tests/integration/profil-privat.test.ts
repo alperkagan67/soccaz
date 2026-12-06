@@ -1,7 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { matchEvents, matches, teamMembers, users } from "@/db/schema";
+import { matchEvents, matchParticipants, matches, teamMembers, users } from "@/db/schema";
 import { playerStats } from "@/db/schema-community";
 import { gibProfilFuerMitgliederFrei, updateProfile } from "@/server/account";
 import { RANG_ALTER_FEHLER } from "@/lib/profil-gast";
@@ -214,5 +214,43 @@ describe("Teamseite, Lobby und Board: volle Sicht nur eigenes Team und Teilnehme
     expect(await proIn(adminA.id)).toMatchObject({ isPro: true, privat: false });
     expect(await proIn(fremd.id)).toMatchObject({ isPro: false, privat: true });
     expect(await proIn(null)).toMatchObject({ isPro: false, privat: true });
+  });
+});
+
+describe("H1/H2: volle Sicht nur für Eingeteilte, Mitglieder und Admins", () => {
+  const privatMit = async (matchId: string, teamId: string) => {
+    const teil = await addPlayer(matchId, teamId, "h1t");
+    await db.update(users).set({ profilePublic: false, isVerifiedPro: true }).where(eq(users.id, teil.id));
+    return teil;
+  };
+
+  it("Wartelisten-Einspringer ohne Team-Zuteilung bekommen keine volle Sicht (Lobby und Board); Eingeteilte schon", async () => {
+    const { match, home } = await makeMatch();
+    const teil = await privatMit(match.id, home.id);
+    const fremd = await makeUser("h1f");
+    await db.insert(matchParticipants).values({ matchId: match.id, userId: fremd.id, teamId: null }); // beigetreten ohne Team
+    const l = (await getLobby(match.id, { id: fremd.id, role: "player" }))!;
+    expect(l.participants.find((p) => p.userId === teil.id)!.isVerifiedPro).toBe(false);
+    const e = (await listBoard({}, fremd.id)).find((x) => x.kind === "match" && x.id === match.id) as { homePlayers: { userId: string; isPro: boolean }[] };
+    expect(e.homePlayers.find((x) => x.userId === teil.id)!.isPro).toBe(false);
+    await db.delete(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.userId, fremd.id))); // Verlassen ändert nichts
+    const eingeteilt = await addPlayer(match.id, home.id, "h1e");
+    const l2 = (await getLobby(match.id, { id: eingeteilt.id, role: "player" }))!;
+    expect(l2.participants.find((p) => p.userId === teil.id)!.isVerifiedPro).toBe(true); // Gegenprobe
+  });
+
+  it("volle Sicht bleibt nach Absage des Spiels und für Teammitglieder ohne Teilnahme", async () => {
+    const { match, home } = await makeMatch();
+    const teil = await privatMit(match.id, home.id);
+    const mitglied = await makeUser("h2m");
+    await db.insert(teamMembers).values({ teamId: home.id, userId: mitglied.id, role: "player" }); // Kader, nicht in der Lobby
+    await db.update(matches).set({ status: "cancelled" }).where(eq(matches.id, match.id));
+    const l = (await getLobby(match.id, { id: teil.id, role: "player" }))!; // Teilnehmer eines abgesagten Spiels
+    expect(l.participants.find((p) => p.userId === teil.id)!.isVerifiedPro).toBe(true);
+    const lm = (await getLobby(match.id, { id: mitglied.id, role: "player" }))!; // Teammitglied ohne Teilnahme
+    expect(lm.participants.find((p) => p.userId === teil.id)!.isVerifiedPro).toBe(true);
+    const fremd = await makeUser("h2f");
+    const lf = (await getLobby(match.id, { id: fremd.id, role: "player" }))!;
+    expect(lf.participants.find((p) => p.userId === teil.id)!.isVerifiedPro).toBe(false); // Gegenprobe
   });
 });

@@ -133,7 +133,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));
   const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
-  const vollSicht = Boolean(me) || membership !== null || platformAdmin; // Teilnehmer dieses Spiels (auch nach Absage oder Ende), Mitglieder der beiden Teams, Plattform-Admins
+  const vollSicht = Boolean(me && me.teamId !== null) || membership !== null || platformAdmin; // eingeteilte Teilnehmer dieses Spiels (auch nach Absage oder Ende), Mitglieder der beiden Teams, Plattform-Admins; Warteliste und Einspringer ohne Team-Zuteilung nicht (sonst umginge Beitreten und Verlassen die Sicht)
 
   const roster: Record<string, RosterMember[]> = {
     [match.homeId]: await teamRoster(match.homeId, vollSicht ? undefined : { betrachterId: viewer?.id ?? null }),

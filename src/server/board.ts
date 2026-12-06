@@ -123,7 +123,7 @@ export async function listBoard(filter: BoardFilter = {}, betrachterId: string |
           .map((p) => {
             const isSubstitute = isSubstituteByRank(rank, p.fromOutside);
             rank += 1;
-            const voll = p.profilePublic || (betrachterId !== null && (eigeneTeams.has(teamId) || parts.some((x) => x.matchId === m.id && x.userId === betrachterId))); // privat: Kennzeichen nur eigenes Team und Teilnehmer desselben Spiels
+            const voll = p.profilePublic || (betrachterId !== null && (eigeneTeams.has(teamId) || parts.some((x) => x.matchId === m.id && x.userId === betrachterId && x.teamId !== null))); // privat: Kennzeichen nur eigenes Team und Teilnehmer desselben Spiels
             return { userId: p.userId, name: p.name, light: lightFor({ ready: p.readyAt !== null, paid: p.paid > 0 }, confirmed), isSubstitute, isPro: voll ? p.pro : false, privat: !voll };
           });
       };
