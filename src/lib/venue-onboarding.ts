@@ -15,19 +15,19 @@ export const TERMS_VERSION = 1;
 export type OnboardingStepId = "halle" | "plaetze" | "zeiten" | "preise" | "zusammenfassung" | "abschluss";
 
 /**
- * Schritte und ihre Felder. `nichtSpeichern`: Kontakt (personenbezogen) und Zustimmung kommen NIE in den Entwurf im Browser (sessionStorage, Klartext).
+ * Schritte und ihre Felder (die Eingaben leben nur im Arbeitsspeicher der Seite, kein Browser-Speicher).
  * Die Namen der Felder sind zugleich die Namen im FormData der Server-Aktion und die Schlüssel der Feldfehler.
  */
 /** Öffnungszeiten je Wochentag (1 = Montag bis 7 = Sonntag): Haken open-N, Uhrzeiten von-N und bis-N (Vertrag 011 AC-12, Pflichtschritt). "zeiten" trägt den Fehler "kein Tag". */
 export const ZEIT_FELDER: readonly string[] = [1, 2, 3, 4, 5, 6, 7].flatMap((n) => [`open-${n}`, `von-${n}`, `bis-${n}`]);
 
 export const ONBOARDING_STEPS: readonly (SchrittInfo & { id: OnboardingStepId })[] = [
-  { id: "halle", felder: ["name", "city", "address", "contact"], nichtSpeichern: ["contact"] },
+  { id: "halle", felder: ["name", "city", "address", "contact"] },
   { id: "plaetze", felder: ["courts", "surface", "hasShowers", "hasParking"] },
   { id: "zeiten", felder: [...ZEIT_FELDER, "zeiten"] },
   { id: "preise", felder: ["price60", "price90"] },
   { id: "zusammenfassung", felder: [] },
-  { id: "abschluss", felder: ["terms"], nichtSpeichern: ["terms"] },
+  { id: "abschluss", felder: ["terms"] },
 ];
 
 export const LIMITS = {

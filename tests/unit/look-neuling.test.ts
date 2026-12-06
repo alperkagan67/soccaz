@@ -62,7 +62,7 @@ describe("Weichen: Schalter AUS = bisheriger JSX unverändert, AN = Look", () =>
   });
   it("Willkommen: nur die Prop look wird durchgereicht (Fokus-Layout des Assistenten), Schritte, Felder und Datumsfelder bleiben unverändert", () => {
     const seite = lesen("src/app/willkommen/page.tsx");
-    expect(seite).toMatch(/if \(await lookAn\(\)\) return <><LookMerker \/><PlayerOnboarding [^\n]* look klasse=\{`\$\{anzeige\.variable\} ak-willkommen`\} \/><\/>;/);
+    expect(seite).toMatch(/if \(await lookAn\(\)\) return <PlayerOnboarding [^\n]* look klasse=\{`\$\{anzeige\.variable\} ak-willkommen`\} \/>;/);
     expect(seite).toContain('defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name}'); // bisheriger Pfad unverändert
     const ob = lesen("src/app/willkommen/PlayerOnboarding.tsx");
     expect(ob).toContain("look = false");

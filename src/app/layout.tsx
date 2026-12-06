@@ -3,8 +3,8 @@ import { Suspense } from "react";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
-import { LOOK_HINWEIS_SKRIPT, LOOK_HINWEIS_STIL } from "@/lib/look-hinweis";
-import { HinweisAbbau } from "@/components/HinweisAbbau";
+import { LOOK_HINWEIS_ATTRIBUT, LOOK_HINWEIS_STIL } from "@/lib/look-hinweis";
+import { lookHinweisAn } from "@/server/look-schalter-cache";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -60,12 +60,13 @@ async function MobileNav() {
   );
 }
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default async function RootLayout({ children }: LayoutProps<"/">) {
+  // Look-Hinweis (src/lib/look-hinweis.ts): bei eingeschaltetem Look setzt der Server das Attribut schon im ersten HTML (kurz gecachter Schalter, nichts im Browser gespeichert)
+  const lookHinweis = await lookHinweisAn();
   return (
-    <html lang="de" className={`${outfit.variable} ${jakarta.variable}`} suppressHydrationWarning>
+    <html lang="de" className={`${outfit.variable} ${jakarta.variable}`} suppressHydrationWarning {...(lookHinweis ? { [LOOK_HINWEIS_ATTRIBUT]: "" } : {})}>
       <head>
-        {/* Look-Hinweis (src/lib/look-hinweis.ts): statisches Skript und statische Regel; ohne gesetzten Hinweis bleibt alles unverändert */}
-        <script dangerouslySetInnerHTML={{ __html: LOOK_HINWEIS_SKRIPT }} />
+        {/* statische Regel (nur mit gesetztem Attribut wirksam); ohne Hinweis bleibt alles unverändert */}
         <style dangerouslySetInnerHTML={{ __html: LOOK_HINWEIS_STIL }} />
       </head>
       <body className="min-h-dvh">
@@ -80,10 +81,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </Suspense>
         <Suspense fallback={<p data-laedt className="mx-auto max-w-3xl p-6 text-muted">Lädt…</p>}>
           <main className="mx-auto w-full max-w-3xl space-y-4 px-4 pb-6 pt-4 sm:px-6">
+            {children}
+            {/* nach dem Inhalt, im Fluss: der Hinweis verdeckt keine Hauptaktion und schiebt oben nichts weg (Backlog 378) */}
             <Suspense fallback={null}>
               <InstallHintMitStand />
             </Suspense>
-            {children}
           </main>
         </Suspense>
         <Suspense fallback={null}>
@@ -92,7 +94,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <MobileNav />
         </Suspense>
-        <HinweisAbbau />
         <PwaRegister />
       </body>
     </html>

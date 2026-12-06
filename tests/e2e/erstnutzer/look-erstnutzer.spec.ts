@@ -141,25 +141,16 @@ test("Szenario 10: Rollback: Schalter AUS während einer Sitzung stellt die Seit
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
   expect(hell(await hintergrund(page)), "mit Look: dunkel").toBeLessThan(150);
   await bild(page, "s10-rollback-1-mit-look");
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 15_000 }).toBe("1");
   await setPlatformSetting("look_start_enabled", false);
   try {
     for (const pfad of ["/teams", "/spieler", "/spiele", "/app"]) {
       await page.goto(pfad);
       await expect(page.getByRole("heading", { level: 1 }).first()).toBeVisible({ timeout: 60_000 });
       await expect(page.locator("[data-look], [data-liste], [data-testid='look-fuss']"), `${pfad}: kein Look-Rest`).toHaveCount(0);
-      // Befund Rollback: der Look-Hinweis im Tab (html[data-look-hinweis], dunkler Grund) bleibt bis zur Gnadenfrist (4 s) stehen: auf der ersten Seite nach dem Ausschalten ist der Grund kurz dunkel, der Inhalt hell. Hier wird das festgehalten und abgewartet.
-      if (await page.evaluate(() => document.documentElement.hasAttribute("data-look-hinweis"))) {
-        await bild(page, "s10-rollback-2-befund-gnadenfrist");
-        test.info().annotations.push({ type: "befund", description: `${pfad}: nach Schalter AUS steht der Look-Hinweis (dunkler Grund) noch bis zur Gnadenfrist` });
-        await expect.poll(() => page.evaluate(() => document.documentElement.hasAttribute("data-look-hinweis")), { timeout: 15_000 }).toBe(false);
-      }
       expect(hell(await hintergrund(page)), `${pfad}: bisheriges, helles Aussehen`).toBeGreaterThanOrEqual(150);
       await bild(page, `s10-rollback-3-aus${pfad.split("/").join("-")}`);
     }
-    // der Look-Hinweis im Tab wird auf Nicht-Look-Seiten nach der Gnadenfrist (4 s) abgebaut
-    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 15_000 }).toBeNull();
-    expect(await page.evaluate(() => document.documentElement.hasAttribute("data-look-hinweis")), "kein Hinweis-Attribut am html").toBe(false);
+    expect(await page.evaluate(() => sessionStorage.length + localStorage.length), "nichts im Browser-Speicher").toBe(0);
   } finally {
     await setPlatformSetting("look_start_enabled", true);
   }

@@ -1,4 +1,5 @@
 import { mkdirSync } from "node:fs";
+import { fremderBrowserSpeicher } from "./speicher";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { axeMelden } from "./axe-meldung";
 import { closeContexts, run } from "./helpers";
@@ -36,34 +37,21 @@ async function bild(page: Page, name: string, breite: number) {
   await page.screenshot({ path: `${BILDER}/${name}-${breite}.png`, fullPage: false });
 }
 
-// Review-Fund Marker-Fix: der Look-Hinweis (html[data-look-hinweis]) darf auf einer Nicht-Look-Seite nicht dauerhaft stehen bleiben und wird dort samt Speicher-Bit abgebaut; auf einer Look-Seite übernimmt der Marker.
-test("Look-Hinweis: Nicht-Look-Seite räumt Attribut und Speicher ab, Look-Seite behält die dunkle Haut ohne Hinweis am html", async ({ browser }) => {
+// Look-Hinweis (html[data-look-hinweis]): kommt bei Schalter AN vom Server schon im ersten HTML; die Regel greift nur, solange der Lade-Fallback steht. Eine Seite ohne Look-Hülle bleibt hell, eine Look-Seite trägt ihre eigene Haut; im Browser liegt nichts.
+test("Look-Hinweis: Nicht-Look-Seite bleibt hell (auch nach dem Laden), Look-Seite dunkel, nichts im Browser-Speicher", async ({ browser }) => {
   await setPlatformSetting("look_start_enabled", true); // Vorbedingung: die anonyme Startseite trägt den Look-Abschnitt nur bei eingeschaltetem Schalter
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
-  await context.addInitScript(() => {
-    try {
-      if (!sessionStorage.getItem("socaz-look-gesetzt")) {
-        sessionStorage.setItem("socaz-look", "1");
-        sessionStorage.setItem("socaz-look-gesetzt", "1"); // nur beim ersten Dokument des Tabs vorbelegen, danach gilt der echte Stand
-      }
-    } catch {
-      /* ohne Speicher kein Test */
-    }
-  });
   const page = await context.newPage();
+  // Das Attribut im ersten HTML hängt am gecachten Schalter (mindestens 5 Minuten, src/server/look-schalter-cache.ts); es wird im Unit-Test und in der Messung im Produktionsbau belegt, nicht hier (kein Warten auf den Cache).
   await page.goto("/offline"); // kein Look-Bereich (statischer Rückfall, bewusst hell; /hallen trägt die Hülle seit dem Look für Hallen)
-  await page.waitForLoadState("load");
-  await expect(page.locator("html"), "Attribut nach dem Laden abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { message: "Hinweis im Speicher gelöscht", timeout: 15_000 }).toBeNull(); // Abbau und Löschen laufen im Effekt von HinweisAbbau, nicht atomar mit dem Attribut
-  const hell = await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(hell, "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
-  // Look-Seite: Marker übernimmt, Hinweis am html weg, Speicher-Bit wird von der Look-Seite wieder gesetzt
+  await expect(page.locator("main")).toBeVisible();
+  expect(await hintergrund(page, "body"), "Nicht-Look-Seite bleibt hell, sofort und auch später").not.toBe(DUNKEL_BG);
+  await page.waitForTimeout(5000); // länger als die frühere Gnadenfrist: es darf kein Hell-Dunkel-Wechsel mehr kommen
+  expect(await hintergrund(page, "body"), "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
   await page.goto("/");
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("html")).not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
-  // Das Bit setzt der Effekt von LookSeite erst nach der Hydration; [data-look] steht schon im SSR. Darum warten statt sofort lesen (Rennen, main-CI rot).
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { message: "Speicher-Bit von der Look-Seite gesetzt", timeout: 15_000 }).toBe("1");
-  expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(DUNKEL_BG);
+  expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor), "Look-Seite dunkel").toBe(DUNKEL_BG);
+  expect(await fremderBrowserSpeicher(page), "nichts im Browser-Speicher").toEqual([]);
 });
 
 for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
