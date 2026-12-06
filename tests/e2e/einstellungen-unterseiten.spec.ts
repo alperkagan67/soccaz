@@ -1,6 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { clickReady, waitHydrated } from "./flows";
 import { addTeamMember, closeContexts, closeTestDb, createTeam, newUser, run, seedUser, teamIdByName } from "./helpers";
+import { setPlatformSetting } from "./helpers-db";
 
 // T7: Einstellungen in Unterseiten. Erstnutzer-Wege ab /app: Mitteilung abschalten (E2) und Konto löschen finden (E3); jede Unterseite führt zurück zur Übersicht.
 test.setTimeout(180_000);
@@ -46,6 +47,33 @@ for (const breite of [390, 1440]) {
     }
   });
 }
+
+// Backlog 620: vom Posteingang führt ein klar benannter Link zu den Einstellungen der Benachrichtigungen, in beiden Looks.
+test("Posteingang: „Benachrichtigungen einstellen“ steht unter der Überschrift und ist gut zu treffen (beide Looks)", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(page, "eu620");
+  try {
+    for (const look of [false, true]) {
+      await setPlatformSetting("look_start_enabled", look);
+      for (const breite of [390, 1440]) {
+        await page.setViewportSize({ width: breite, height: 844 });
+        await page.goto("/app/benachrichtigungen");
+        const link = page.getByRole("main").getByRole("link", { name: "Benachrichtigungen einstellen" });
+        await expect(link).toBeVisible();
+        const titel = page.getByRole("main").getByRole("heading", { level: 1 });
+        const [l, t] = [(await link.boundingBox())!, (await titel.boundingBox())!];
+        expect(l.height, `Look ${look} ${breite}: Höhe`).toBeGreaterThanOrEqual(44);
+        expect(l.y, `Look ${look} ${breite}: unter der Überschrift`).toBeGreaterThanOrEqual(t.y + t.height - 1);
+        expect(await link.evaluate((x) => getComputedStyle(x).textDecorationLine)).toBe("underline");
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+      }
+    }
+  } finally {
+    await setPlatformSetting("look_start_enabled", false);
+  }
+  await clickReady(page.getByRole("main").getByRole("link", { name: "Benachrichtigungen einstellen" }));
+  await expect(page).toHaveURL(/\/app\/einstellungen\/benachrichtigungen$/);
+});
 
 // T7 B: Folgen vor dem Löschen. Einziges Mitglied: das Team wird aufgelöst. Einziger Admin mit Mitgliedern: Hindernis mit Weg zum Team; das Formular bleibt und die Löschung weist selbst ab.
 for (const breite of [390, 1440]) {
