@@ -17,7 +17,7 @@ const schritte: AssistentProps["schritte"] = [
   },
   { id: "plaetze", titel: "Anzahl Plätze", felder: ["plaetze"], render: ({ feld }) => createElement("input", { className: FIELD_CONTROL, ...feld("plaetze") }) },
   { id: "preise", titel: "Preise", felder: ["preis60", "preis90"], render: () => createElement("p", null, "Preise") },
-  { id: "abschluss", titel: "Anfrage senden", felder: ["bedingungen"], nichtSpeichern: ["bedingungen"], render: () => createElement("p", null, "Zusammenfassung") },
+  { id: "abschluss", titel: "Anfrage senden", felder: ["bedingungen"], render: () => createElement("p", null, "Zusammenfassung") },
 ];
 const base: AssistentProps = {
   id: "halle-onboarding",
