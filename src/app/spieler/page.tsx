@@ -46,7 +46,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
                 <span>
                   <span className="font-semibold" data-testid="person-name">{person.label}</span>
                   {p.isVerifiedPro && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs text-accent-fg">Profi</span>}
-                  <span className="block text-sm text-muted">{[p.city, positionAnzeige(p.position)].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
+                  <span className="block text-sm text-muted">{(zeigtProfilfelder(sicht, p.gastSichtbar, p.profilOffen) ? [p.city, positionAnzeige(p.position)] : []).filter(Boolean).join(" · ") || "Keine Angaben"}</span>
                 </span>
                 {zeigtProfilfelder(sicht, p.gastSichtbar, p.profilOffen) ? (
                   <span className="text-right text-sm text-muted">
