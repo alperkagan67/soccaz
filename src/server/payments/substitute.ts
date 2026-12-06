@@ -15,6 +15,12 @@ import { matchIdOf } from "./charge-context";
 
 export const CANCEL_REASON = "Zur Frist ist die Zahlung nicht für alle Plätze zustande gekommen. Alle bekommen ihren Anteil zurück.";
 
+/**
+ * Offener Platz: eine Ursprungszeile ohne Ersatz (resolution null) ODER eine Altzeile aus der Nachruecker-Zeit (resolution 'replaced'), deren Nachruecker nichts bezahlt hat
+ * (keine Folgezeile pending, requires_action oder succeeded). Solche Altzeilen werden beim Fensterende genauso abgesagt und erstattet (Warteliste-Umbau B, Altbestand).
+ */
+const platzOffen = sql`(${paymentCharges.resolution} is null or (${paymentCharges.resolution} = 'replaced' and not exists (select 1 from payment_charges k where k.slot_of = ${paymentCharges.id} and k.resolution is null and k.status in ('pending', 'requires_action', 'succeeded'))))`;
+
 export type SubstituteResult = { released: number; filled: number; exhausted: string[] };
 
 /**
@@ -30,7 +36,7 @@ async function prepareReleases(matchId: string, now: Date): Promise<Set<string>>
     .select({ row: paymentCharges, startsAt: matches.startsAt })
     .from(paymentCharges)
     .innerJoin(matches, eq(matches.id, paymentCharges.matchId))
-    .where(and(eq(paymentCharges.matchId, matchId), isNull(paymentCharges.slotOf), isNull(paymentCharges.resolution), inArray(paymentCharges.status, ["failed", "requires_action"]), sql`${paymentCharges.graceUntil} is not null`));
+    .where(and(eq(paymentCharges.matchId, matchId), isNull(paymentCharges.slotOf), platzOffen, inArray(paymentCharges.status, ["failed", "requires_action"]), sql`${paymentCharges.graceUntil} is not null`));
   for (const { row, startsAt } of roots) {
     if (!isCardProblemCode(row.failureCode)) continue;
     const end = windowEndAfterResume(effectiveGraceEnd(row.graceUntil, startsAt), startsAt, until);
@@ -56,7 +62,7 @@ async function fensterAbgelaufen(matchId: string, now: Date, allowed: Set<string
     if (!game || !["lobby", "confirmed"].includes(game.status) || game.settledAt !== null || game.cancelRequestedAt !== null || game.startsAt.getTime() <= now.getTime()) return false;
     if (!(await cardModeActive(tx, game))) return false;
     const until = await resumeUntil(tx);
-    const roots = await tx.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, matchId), isNull(paymentCharges.slotOf), isNull(paymentCharges.resolution)));
+    const roots = await tx.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, matchId), isNull(paymentCharges.slotOf), platzOffen));
     return roots.some((r) => {
       if (!["failed", "requires_action"].includes(r.status) || r.graceUntil === null || !isCardProblemCode(r.failureCode) || !allowed.has(r.id)) return false;
       const end = windowEndAfterResume(effectiveGraceEnd(r.graceUntil, game.startsAt), game.startsAt, until);
@@ -87,7 +93,7 @@ export async function runSubstitutes(opts: { matchId?: string; now?: Date } = {}
           isNull(matches.cancelRequestedAt),
           isNull(matches.settledAt),
           sql`${matches.startsAt} > ${now}`,
-          sql`(${paymentCharges.resolution} is null and ${paymentCharges.status} in ('failed', 'requires_action') and ${paymentCharges.graceUntil} is not null and ${windowEndSql(paymentCharges.graceUntil, matches.startsAt, until)} <= ${now})`,
+          sql`(${platzOffen} and ${paymentCharges.status} in ('failed', 'requires_action') and ${paymentCharges.graceUntil} is not null and ${windowEndSql(paymentCharges.graceUntil, matches.startsAt, until)} <= ${now})`,
         ),
       );
     matchIds = rows.map((r) => matchIdOf({ matchId: r.id }));

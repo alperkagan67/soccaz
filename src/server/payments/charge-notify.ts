@@ -33,8 +33,8 @@ export async function notifyChargeProblem(tx: Tx, row: { matchId: string; userId
   const amount = formatEuro(row.amountCents);
   const url = `/lobby/${row.matchId}`;
   const label = `${home} gegen ${away}`;
-  const forVictim = grace ? ` Du hast ${graceText(grace)} Zeit.` : "";
-  const forCaptain = grace ? ` Der Spieler hat ${graceText(grace)} Zeit.` : "";
+  const forVictim = grace ? ` Du hast ${graceText(grace)} Zeit. Klappt das nicht, wird das Spiel abgesagt und allen alles erstattet.` : ""; // Warteliste-Umbau B: kein Nachrücken, nach dem Fenster Absage
+  const forCaptain = grace ? ` Der Spieler hat ${graceText(grace)} Zeit. Sonst wird das Spiel abgesagt und allen alles erstattet.` : "";
 
   await notifyUsers(
     victimActive ? [victimActive] : [],

@@ -10,7 +10,8 @@ export function lobbyFehlerFall(f: { expired: boolean; authorize?: boolean }): L
 
 // Nach der Bestätigung beider Captains ist die Spielübersicht die Hauptseite. Dort gibt es keinen Zahlweg: Solange vor dem Anstoß eine gescheiterte
 // Abbuchung sichtbar ist (die eigene, oder für Captain/Veranstalter die der Mitspieler; was sichtbar ist, entscheidet card-visibility.ts), bleibt die Lobby.
+// Wartende (Platz ohne Team) bleiben in der Lobby: nur dort steht, was für sie gilt (nach der Abbuchung „Das Feld steht fest“, es rückt niemand nach).
 // Ebenso: eine offene Freigabe für einen übernommenen Anteil (AC-7) und solange jemand einen Anteil übernehmen kann (AC-13, bis der Countdown abläuft).
-export function lobbyBleibtOffen(s: { vorAnstoss: boolean; eigenerFehler: boolean; sichtbareFehler: number; freigabeOffen: boolean; kannUebernehmen: boolean }): boolean {
-  return s.vorAnstoss && (s.eigenerFehler || s.sichtbareFehler > 0 || s.freigabeOffen || s.kannUebernehmen);
+export function lobbyBleibtOffen(s: { vorAnstoss: boolean; eigenerFehler: boolean; sichtbareFehler: number; freigabeOffen: boolean; kannUebernehmen: boolean; wartend: boolean }): boolean {
+  return s.vorAnstoss && (s.eigenerFehler || s.sichtbareFehler > 0 || s.freigabeOffen || s.kannUebernehmen || s.wartend);
 }

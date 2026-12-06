@@ -138,7 +138,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const wartendDarfGehen = wartend ? await waitingMayLeave(match.id, nowForWindow) : true;
   // Offene Freigabe (3-D-Secure) für einen ÜBERNOMMENEN Anteil: nur der Zahler, nur Ja/Nein (nie Daten des Übernommenen); die eigene steht im Fehlerblock
   const payerFreigabe = cardOn && Boolean(user) && !myFailure?.authorize && user ? await hasOpenAuthorization(user.id, match.id) : false;
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, wartend })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = PHASE_LABEL[view.phase]; // Backlog 430: Kopf und Dein Stand aus derselben Phase
   // Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto, Halle und Termin ändert der Veranstalter im Feld PrivateHallSection
@@ -522,7 +522,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           </p>
           <p className="text-muted">
             {v.participant?.teamId && estimateCents !== null ? <>{estimateFixed ? "Dein Anteil" : "Dein Anteil aktuell"}: <strong className="text-ink">{formatEuro(estimateCents)}</strong> (Miete geteilt durch die eingeteilten Spieler, mindestens {formatEuro(MIN_CHARGE_CENTS)} je Abbuchung). </> : null}
-            Ändert sich die Spielerzahl, ändert sich der Anteil.{v.participant?.teamId ? " Dein Anteil wird zur Frist von deiner Karte abgebucht; bis dahin wird nichts abgebucht." : null}{/* Wartende: ihr Hinweis steht beim Kartenformular (sofortige Abbuchung beim Nachrücken, nicht zur Frist) */}
+            Ändert sich die Spielerzahl, ändert sich der Anteil.{v.participant?.teamId ? " Dein Anteil wird zur Frist von deiner Karte abgebucht; bis dahin wird nichts abgebucht." : null}{/* Wartende: ihr Hinweis steht im Wartebereich (keine Karte, kein Nachrücken) */}
           </p>
         </section>
       )}

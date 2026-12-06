@@ -9,7 +9,7 @@ import { useFormAction } from "@/components/useFormAction";
 const GRUPPEN: { titel: string; arten: NotificationType[] }[] = [
   { titel: "Spielsuche und Anfragen", arten: ["request.accepted", "request.challenge", "player.request"] },
   { titel: "Team", arten: ["team.joined", "team.complete"] },
-  { titel: "Spiele", arten: ["lobby.joined", "lobby.substitute", "match.confirmed", "match.reminder", "result.final"] },
+  { titel: "Spiele", arten: ["lobby.joined", "lobby.substitute", "lobby.field", "match.confirmed", "match.reminder", "result.final"] },
 ];
 
 export function PrefsForm({ push, email, disabledTypes, aus = false, pushDa, submitLabel }: { push: boolean; email: boolean; disabledTypes: string[]; aus?: boolean; pushDa: boolean; submitLabel: string }) {

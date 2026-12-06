@@ -172,7 +172,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                 <p className="text-sm text-muted" data-testid="waitlist-card-hint">
                   {card.feldFest
                     ? "Das Feld steht fest: Die Plätze sind vergeben und abgebucht. Du hattest keinen Platz, es wird nichts abgebucht, und es rückt niemand mehr nach."
-                    : "Wird dir ein Platz zugewiesen, hinterlegst du danach deine Karte. Bis zur Abbuchung kannst du dich abmelden. Ab der Abbuchung steht das Feld fest: Dann rückt niemand mehr nach, und du bekommst Bescheid."}
+                    : `Wird dir ein Platz zugewiesen, hinterlegst du danach deine Karte. ${card.canLeave !== false ? "Bis zur Abbuchung kannst du dich abmelden. " : ""}Ab der Abbuchung steht das Feld fest: Dann rückt niemand mehr nach, und du bekommst Bescheid.`}
                 </p>
               )}
             </>

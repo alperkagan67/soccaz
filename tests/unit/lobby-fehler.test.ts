@@ -122,10 +122,11 @@ describe("Fehlerzustand: Zugänglichkeit (R-T377)", () => {
 });
 
 describe("nach der Bestätigung beider Captains: Lobby bleibt, solange eine gescheiterte Abbuchung sichtbar ist (AC-6, 7, 20)", () => {
-  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, freigabeOffen: false, kannUebernehmen: false };
+  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, freigabeOffen: false, kannUebernehmen: false, wartend: false };
   it("eigene gescheiterte Abbuchung: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, eigenerFehler: true })).toBe(true));
   it("Captain sieht gescheiterte Abbuchungen: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, sichtbareFehler: 2 })).toBe(true));
   it("ohne Fehler: weiter zur Übersicht", () => expect(lobbyBleibtOffen(basis)).toBe(false));
+  it("Wartende bleiben in der Lobby (dort steht, was für sie gilt)", () => { expect(lobbyBleibtOffen({ ...basis, wartend: true })).toBe(true); expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, wartend: true })).toBe(false); });
   it("ab Anstoß gibt es nichts mehr zu tun", () => expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, eigenerFehler: true, sichtbareFehler: 1 })).toBe(false));
 });
 
@@ -164,7 +165,7 @@ describe("Warteliste (Entscheid 04.12.): Wartende brauchen keine Karte, nach der
 });
 
 describe("Anteil übernehmen (AC-7, AC-13): Lobby bleibt, MyActions bietet Freigabe und Bereit", () => {
-  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, freigabeOffen: false, kannUebernehmen: false };
+  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, freigabeOffen: false, kannUebernehmen: false, wartend: false };
   const html = async (c: Record<string, unknown>) => {
     const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
     return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: true, card: c as never }));
