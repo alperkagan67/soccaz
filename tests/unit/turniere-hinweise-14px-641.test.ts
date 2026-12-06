@@ -27,8 +27,7 @@ describe("Hinweise der Turnierseite sind 14 px", () => {
   }
   it("keine Zeile der Turnierseite und des Link-Blocks enthält text-xs", () => {
     for (const [datei, quelle] of [["page.tsx", seite], ["CopyLink.tsx", kopie]] as const) {
-      const treffer = quelle.split("
-").map((z, i) => [i + 1, z] as const).filter(([, z]) => klein(z)).map(([n]) => `${datei}:${n}`);
+      const treffer = quelle.split("\n").map((z, i) => [i + 1, z] as const).filter(([, z]) => klein(z)).map(([n]) => `${datei}:${n}`);
       expect(treffer).toEqual([]);
     }
   });
