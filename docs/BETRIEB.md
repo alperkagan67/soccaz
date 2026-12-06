@@ -94,6 +94,16 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 **Auf Staging:** in den Befehlen unten `sh scripts/staging-compose.sh` statt `docker compose` tippen (sonst läuft die Seite ohne Zugangsschutz, noindex und Banner).
 
+**Vor dem Deploy der Spielort-Pflicht** prüfen, ob Spiele mit offenen Abbuchungen ohne Halle und ohne eingetragenen Ort existieren; diese von Hand klären. Beispielabfrage (nur lesend, ändert keine Daten):
+
+```sql
+SELECT m.id, m.starts_at
+FROM matches m
+WHERE m.venue_id IS NULL
+  AND (m.venue_text IS NULL OR btrim(m.venue_text) = '')
+  AND EXISTS (SELECT 1 FROM payment_charges c WHERE c.match_id = m.id AND c.status IN ('pending', 'requires_action'));
+```
+
 **Vor jedem Update** die Vorbereitung aus [`design/notaus.md`](design/notaus.md), Abschnitt 3, dann:
 
 ```
