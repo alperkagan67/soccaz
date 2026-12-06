@@ -4,7 +4,7 @@ import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { matchParticipants, matches, paymentCharges, teamMembers, teams, users } from "@/db/schema";
+import { auditLog, matchParticipants, matches, paymentCharges, teamMembers, teams, users } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { EINSPRINGER_MIN_MITGLIEDER, MIN_READY_PER_TEAM, hasFreeSlot, mindestJeTeam, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
 import type { Role } from "@/lib/roles";
@@ -547,6 +547,23 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
       .set({ readyAt: ready ? new Date() : null })
       .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, userId)));
   });
+}
+
+/**
+ * 569-Nachtrag: Hat das andere Team den Ort nach der Bestätigung geändert (Eintrag "lobby.venue_reconfirm" für dieses Team) und dieses Team noch nicht neu bestätigt, nennt das den Ort
+ * für den Hinweis in der Lobby. Sonst null. Nur lesend; die Bestätigung selbst ist matches.homeFinalAt/awayFinalAt.
+ */
+export async function ortNeuBestaetigen(matchId: string, teamId: string): Promise<string | null> {
+  const [m] = await db.select({ home: matches.homeTeamId, homeFinalAt: matches.homeFinalAt, awayFinalAt: matches.awayFinalAt, venueText: matches.venueText }).from(matches).where(eq(matches.id, matchId));
+  if (!m || !m.venueText) return null;
+  if ((teamId === m.home ? m.homeFinalAt : m.awayFinalAt) !== null) return null;
+  const [letzter] = await db
+    .select({ after: auditLog.after })
+    .from(auditLog)
+    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.venue_reconfirm")))
+    .orderBy(desc(auditLog.at))
+    .limit(1);
+  return (letzter?.after as { teamId?: string } | null)?.teamId === teamId ? m.venueText : null;
 }
 
 export function setVenue(userId: string, matchId: string, venue: string) {

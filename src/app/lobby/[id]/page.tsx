@@ -37,7 +37,7 @@ import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
-import { bereitStand, bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
+import { bereitStand, bestaetigungsStand, canViewLobby, getLobby, ortNeuBestaetigen } from "@/server/lobby";
 import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
@@ -206,6 +206,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
   const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
+  const ortGeaendert = active && !open && myFinalTeamId ? await ortNeuBestaetigen(match.id, myFinalTeamId) : null; // 569-Nachtrag
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
     { id: match.awayId, name: match.awayName, final: match.awayFinalAt },
@@ -397,6 +398,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           durationMin={match.durationMin}
           options={scheduling.options.map((o) => ({ id: o.id, label: `${formatDateTime(o.startsAt)} Uhr`, proposedBy: o.proposedByTeam ? nameOfTeam(o.proposedByTeam) : "system", proposedByTeamId: o.proposedByTeam, votedTeamIds: o.votedTeamIds }))}
         />
+      )}
+
+      {ortGeaendert && (
+        <p className="card text-sm text-ink" role="status" data-testid="ort-geaendert">
+          Der Ort wurde geändert: {ortGeaendert}. Bitte bestätigen.
+        </p>
       )}
 
       {active && !open && stand.aktion === "final" && (

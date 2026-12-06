@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants, matches, notifications, paymentCharges, paymentProfiles } from "@/db/schema";
 import { priceRules } from "@/db/schema-finance";
-import { finalConfirm, getLobby, setReady, setVenue } from "@/server/lobby";
+import { finalConfirm, getLobby, ortNeuBestaetigen, setReady, setVenue } from "@/server/lobby";
 import { runChargesIfDue } from "@/server/payments/charge-trigger";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
@@ -86,8 +86,11 @@ describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
     expect(nach.awayFinalAt).toBeNull();
     const meldung = await db.select().from(notifications).where(and(eq(notifications.userId, m.adminB.id), eq(notifications.title, "Ort bestätigen")));
     expect(meldung).toHaveLength(1);
+    expect(await ortNeuBestaetigen(m.match.id, m.home.id)).toBeNull(); // wer ändert, muss nichts neu bestätigen
+    expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBe("Sporthalle Nord"); // Hinweis der Lobby für das andere Team
     expect(await abbuchen(m)).toHaveLength(0);
     await finalConfirm(m.adminB.id, m.match.id);
+    expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBeNull();
     expect(await abbuchen(m)).toHaveLength(10);
   });
 
