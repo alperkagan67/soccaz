@@ -203,6 +203,12 @@ test("Spielsuche zeigt den Kader des suchenden Teams, Lobby auch den Rest des ge
 
   // Der gegnerische Admin sieht in der Lobby auch Teammitglied c, das noch nicht beigetreten ist
   await expect(b.getByTestId(`roster-${await slugOf(teamA)}`)).toContainText("Spieler rkc");
+  // Backlog 629: Teamname und Spielername sind am Handy gut zu treffen
+  await b.setViewportSize({ width: 390, height: 844 });
+  for (const ziel of [b.getByRole("main").getByRole("heading", { level: 2 }).getByRole("link", { name: teamA }), b.getByTestId(`roster-${await slugOf(teamA)}`).getByRole("link", { name: "Spieler rkc" })]) {
+    const box = (await ziel.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+  }
 });
 
 async function slugOf(name: string) {

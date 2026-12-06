@@ -38,6 +38,7 @@ import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
 import { bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
+import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
 import { ChallengePanel } from "./ChallengePanel";
@@ -68,7 +69,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const user = await getCurrentUser(); // Öffentliche Lobbys kann jeder ansehen
   const view = await getLobby(id, user ? { id: user.id, role: user.role } : null);
   if (!view) notFound();
-  if (!canViewLobby(view)) redirect(user ? "/app" : `/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+  // Turnierspiele haben keine eigene Lobby (Ergebnis auf der Spielseite, Überblick im Turnier). Vor der Zugangsprüfung: sie sind immer privat, wer sie sehen darf, entscheidet die Spielseite
+  if (view.match.kind === "tournament") redirect(`/spiele/${view.match.id}`);
+  if (!canViewLobby(view)) {
+    if (!user) redirect(`/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+    return <KeinZugang />; // Backlog 524: Erklärung unter derselben Adresse, ohne Spieldaten
+  }
 
   const { match, payments, participants, counts, pendingStrangers, active, roster, strength, capacity } = view;
   const isPrivate = match.kind === "private";
@@ -79,7 +85,6 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const gegnerOffen = neuPrivat && match.awayKind === "private";
   const mindest = mindestJeTeam(match); // Mindestzahl bereiter Spieler je Team für dieses Spielformat
   const v = view.viewer ?? { id: "", platformAdmin: false, membershipTeamId: null, adminOf: [] as string[], participant: null, canManage: false, canJoin: false, teamFull: false, canJoinAsSubstitute: false };
-  if (match.kind === "tournament") redirect(`/spiele/${match.id}`); // Turnierspiele haben keine eigene Lobby: Ergebnis auf der Spielseite, Überblick im Turnier
   const confirmed = match.status === "confirmed";
   const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false; // nach der ersten Abbuchung gibt es kein Absage-Formular mehr (nur Admin 1, Finanzbereich)
   // Kartenmodell (Vertrag 012): Schalter card_payments_enabled, Standard AUS = Spiele ohne Kartenpflicht
@@ -231,6 +236,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     cardOn: kartenAnzeige,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
+    halleFehlt: active && !open && !match.venueName && !match.venueText,
+    darfOrtSetzen: v.canManage,
+    karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
     minReady: mindest,
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
@@ -322,6 +330,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <p className="text-sm" data-testid="lobby-stand-text">{stand.zeile}</p>
         {fristKurz}
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
+        {stand.aktion === "spielort" && <a href="#spielort" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">Spielort festlegen</a>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
         </>
@@ -398,6 +407,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {active && !open && (
         <MyActions
           aus={ohnePreis || kartenhinweisAus(zahlungenAusSeite, cardOn)}
+          halleFehlt={!match.venueName && !match.venueText}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
@@ -440,7 +450,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -461,7 +471,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {match.status === "lobby" && active && !open && (
         <p className="card text-sm text-muted">
-          Das Spiel ist angesetzt und die Halle wird gebucht, sobald in beiden Teams mindestens {mindest} bereit sind.
+          Das Spiel ist angesetzt{match.venueName || match.venueText ? " und die Halle wird gebucht" : ""}, sobald in beiden Teams mindestens {mindest} bereit sind.
         </p>
       )}
 
@@ -469,12 +479,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
       {!open && !match.venueName && active && v.canManage && (
-        <section className="card space-y-2">
+        <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
           <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p className="card text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
+      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">
@@ -486,7 +496,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="card-costs">
           <h2 className="font-semibold">Kosten</h2>
           <p>
-            Halle {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
+            {match.venueName || match.venueText ? "Halle" : "Preis für"} {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
           </p>
           <p className="text-muted">
             {v.participant?.teamId && estimateCents !== null ? <>{estimateFixed ? "Dein Anteil" : "Dein Anteil aktuell"}: <strong className="text-ink">{formatEuro(estimateCents)}</strong> (Miete geteilt durch die eingeteilten Spieler, mindestens {formatEuro(MIN_CHARGE_CENTS)} je Abbuchung). </> : null}
@@ -542,7 +552,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           <section key={t.id} className="card space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-semibold">
-                {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="hover:text-accent-fg">{t.name}</Link>}
+                {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-accent-fg">{t.name}</Link>}
               </h2>
               <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{bereitSoll(t.count, mindest)}</span>
             </div>
