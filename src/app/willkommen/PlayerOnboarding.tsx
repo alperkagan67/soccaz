@@ -112,7 +112,7 @@ export function buildPlayerSteps(look = false, hatEinladung = false): readonly A
           value={p.werte.birthDate ?? ""}
           onChangeAction={(iso) => p.setze("birthDate", iso)}
           error={p.fehler.birthDate}
-          hint="Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990. Das Datum wird nur zur Prüfung verwendet und nicht gespeichert. Lädst du die Seite neu, gibst du es noch einmal ein; deine übrigen Angaben bleiben."
+          hint="Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990. Das Datum wird nur zur Prüfung verwendet und nicht gespeichert. Lädst du die Seite neu, fängst du von vorn an."
         />
       ),
     },

@@ -38,7 +38,7 @@ test.describe("Anmelden am Handy (390 px)", () => {
     await expect(page).toHaveURL(/\/willkommen/);
   });
 
-  test("Willkommen: Neuladen behält Schritt, Name und Stadt; das Geburtsdatum nie, und der Hinweis sagt es", async ({ page }) => {
+  test("Willkommen: Neuladen fängt von vorn an (nichts im Browser-Speicher), und der Hinweis sagt es", async ({ page }) => {
     await page.goto("/anmelden");
     await page.getByLabel("E-Mail").fill(`handy2-${run}@test.local`);
     await page.getByLabel("Name").fill("Handy Zwei");
@@ -52,13 +52,18 @@ test.describe("Anmelden am Handy (390 px)", () => {
     await expect(form).toHaveAttribute("data-schritt", "2"); // Alter (Paket 4c: vor „Dein Start“)
     await form.getByLabel("Geburtsdatum").fill("1995-05-05");
     await page.reload();
+    // Nutzerentscheid 04.12.: nichts im Browser-Speicher, nach dem Neuladen geht es von vorn los (Schritt 1, Eingaben weg, auch das Geburtsdatum)
     await expect(weiter).toBeEnabled({ timeout: 60_000 });
-    await expect(form).toHaveAttribute("data-schritt", "2"); // kein Rücksprung auf Schritt 1
+    await expect(form).toHaveAttribute("data-schritt", "1");
+    await expect(form.getByLabel("Stadt")).toHaveValue("");
+    await form.getByLabel("Stadt").selectOption("Gelsenkirchen");
+    await clickReady(weiter);
+    await expect(form).toHaveAttribute("data-schritt", "2");
     await expect(form.getByLabel("Geburtsdatum")).toHaveValue("");
-    await expect(form).toContainText("Lädst du die Seite neu, gibst du es noch einmal ein");
+    await expect(form).toContainText("Lädst du die Seite neu, fängst du von vorn an");
     await clickReady(weiter); // ohne Datum: Fehler am Feld statt stillem Weiterspringen
     await expect(form).toHaveAttribute("data-schritt", "2");
     await clickReady(form.getByRole("button", { name: /Zurück/ }));
-    await expect(form.getByLabel("Stadt")).toHaveValue("Gelsenkirchen"); // die Stadt blieb erhalten
+    await expect(form.getByLabel("Stadt")).toHaveValue("Gelsenkirchen"); // innerhalb der Sitzung der Seite bleibt die Eingabe beim Zurückgehen
   });
 });
