@@ -21,6 +21,7 @@ import { AuthorizeButton } from "./AuthorizeButton";
 import { CardForm } from "./CardForm";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 import { lobbyFehlerFall } from "@/lib/lobby-fehler";
+import { GESPERRT_KLASSEN } from "@/lib/gesperrt-klassen";
 
 type Result = { error?: string; needsTopupCents?: number } | undefined;
 
@@ -77,7 +78,7 @@ type MyActionsProps = {
 };
 
 // Gesperrt sieht gesperrt aus: ohne Füllung, gedämpfte Schrift, gestrichelter Rand (Schrift ≥ 4,5:1; reine Deckkraft reichte dafür nicht). Gleiche Klassen in CardForm.
-const GESPERRT = "disabled:!bg-transparent disabled:!text-muted disabled:!border-dashed disabled:!border-[var(--control-line)] disabled:!cursor-not-allowed disabled:!filter-none";
+const GESPERRT = GESPERRT_KLASSEN;
 
 /** ENTWURF, Rechtsprüfung (Anwalt): was beim Nachrücken passiert. Der Mandatstext selbst ist unverändert. */
 const nachrueckHinweis = (cents: number | null) =>

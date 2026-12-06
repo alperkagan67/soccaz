@@ -3,9 +3,10 @@
 import { ActionButton } from "@/components/ActionButton";
 import { finalConfirmAction } from "@/server/actions";
 import { ZP, finalConfirmHinweis } from "@/lib/zahlungspflicht-texte";
+import { GESPERRT_KLASSEN } from "@/lib/gesperrt-klassen";
 
 // Gesperrt sieht gesperrt aus; gleiche Klassen wie beim Bereit-Knopf (LobbyClient) und in CardForm.
-const GESPERRT = "disabled:!bg-transparent disabled:!text-muted disabled:!border-dashed disabled:!border-[var(--control-line)] disabled:!cursor-not-allowed disabled:!filter-none";
+const GESPERRT = GESPERRT_KLASSEN;
 
 export type FinalTeam = { id: string; name: string; confirmed: boolean; ready: number; paid: number; total: number; complete: boolean };
 /** Zum Schluss bestätigt jeder Captain, dass sein Team komplett bereit und bezahlt ist; bestätigen beide, öffnet sich die Spielübersicht. Die Hauptaktion steht oben, Team-Zeilen und Erklärung darunter (Impeccable Lauf 2, P1-2). */

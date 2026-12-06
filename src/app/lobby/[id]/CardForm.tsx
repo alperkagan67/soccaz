@@ -10,9 +10,10 @@ import { createCardSetupAction } from "@/server/payments/card-actions";
 import { fakeCardReadyAction } from "@/server/payments/fake-card-actions";
 import { activateStoredCard } from "./stored-card";
 import { ZP } from "@/lib/zahlungspflicht-texte";
+import { GESPERRT_KLASSEN } from "@/lib/gesperrt-klassen";
 
 // Gesperrt (ohne Häkchen) sieht gesperrt aus; gleiche Klassen wie beim Bereit-Knopf (LobbyClient).
-const GESPERRT = "disabled:!bg-transparent disabled:!text-muted disabled:!border-dashed disabled:!border-[var(--control-line)] disabled:!cursor-not-allowed disabled:!filter-none";
+const GESPERRT = GESPERRT_KLASSEN;
 
 let stripePromise: Promise<Stripe | null> | null = null;
 /** Der öffentliche Schlüssel kommt nur aus NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY (nie im Code). Ohne Schlüssel gibt es kein Formular. */

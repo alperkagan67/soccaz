@@ -30,6 +30,7 @@ import { audienceFor, canSeeAnyStatus } from "@/lib/card-visibility";
 import { chargeFailureText } from "@/lib/charge-failure-text";
 import { graceText } from "@/lib/grace";
 import { lobbySicht, personRef } from "@/lib/lobby-namen";
+import { GESPERRT_KLASSEN } from "@/lib/gesperrt-klassen";
 import { lobbyStand, mainTermOption } from "@/lib/lobby-stand";
 import { istZahlungspflichtig, preisZustand } from "@/lib/zahlungspflicht";
 import { grundUnterKnopf, LOBBY_PAUSE_TEXT, lobbyPause } from "@/lib/lobby-pause";
@@ -527,8 +528,8 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {active && open && mode === "participant" && (
         <section className="card space-y-2" data-testid="ready-later">
-          {!isPrivate && <button className="btn btn-ghost w-full" disabled>Bereit machen</button>}
-          <p className="text-sm text-muted">{isPrivate ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle zugesagt hat." : scheduling ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Captains Uhrzeit und Halle gewählt haben." : "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle feststeht."}</p>
+          {!isPrivate && <button className={`btn btn-ghost w-full ${GESPERRT_KLASSEN}`} disabled aria-describedby="bereit-spaeter-grund" data-testid="bereit-spaeter">Bereit machen</button>}
+          <p id="bereit-spaeter-grund" className="text-sm text-muted">{isPrivate ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle zugesagt hat." : scheduling ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Captains Uhrzeit und Halle gewählt haben." : "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle feststeht."}</p>
         </section>
       )}
 
