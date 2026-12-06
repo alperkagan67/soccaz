@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-// Backlog 641 (Teil): Hinweisabsätze der Turnierseite sind mindestens 14 px (text-sm), nicht 12 px (text-xs).
-// Noch offen (Rest 641): Legende (nach 618), Teamzeilen und Anmeldeformular.
+// Backlog 641 (Teil): Die Turnierseite hat keine Schrift unter 14 px (text-sm statt text-xs).
+// Ganze Seite: keine 12-px-Schrift (text-xs) mehr in der Turnierseite und im Link-Block; Legende, Teamzeilen, Spielplan eingeschlossen.
 const seite = readFileSync("src/app/turniere/[id]/page.tsx", "utf8");
 const kopie = readFileSync("src/app/turniere/[id]/CopyLink.tsx", "utf8");
 const zeileMit = (quelle: string, muster: string): string => quelle.split("\n").find((z) => z.includes(muster)) ?? "";
@@ -25,6 +25,13 @@ describe("Hinweise der Turnierseite sind 14 px", () => {
       expect(z, name).toContain("text-sm");
     });
   }
+  it("keine Zeile der Turnierseite und des Link-Blocks enthält text-xs", () => {
+    for (const [datei, quelle] of [["page.tsx", seite], ["CopyLink.tsx", kopie]] as const) {
+      const treffer = quelle.split("
+").map((z, i) => [i + 1, z] as const).filter(([, z]) => klein(z)).map(([n]) => `${datei}:${n}`);
+      expect(treffer).toEqual([]);
+    }
+  });
   it("Gegenprobe: text-xs wird erkannt", () => {
     expect(klein('<p className="text-xs text-muted">')).toBe(true);
     expect(klein('<p className="text-sm text-muted">')).toBe(false);

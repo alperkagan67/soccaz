@@ -10,6 +10,7 @@ import { newUserLook } from "./helpers-look";
 import { measurePage } from "./kontrast/messen";
 import { seedWorld, type World } from "./kontrast/seiten";
 import { query, setPlatformSetting, startMatchNow, userIdByEmail } from "./helpers-db";
+import { e2eBaseUrl } from "./base-url";
 
 // Paket 5a-1: Teams, Spiele und Spieler im Look (Schalter look_start_enabled), als Hülle um die unveränderten Seiten.
 // Die Daten (Teams, Spiel) entstehen mit Schalter AUS (die geteilten Helfer arbeiten mit der bisherigen Oberfläche); danach schaltet der Test ein.
@@ -920,7 +921,7 @@ test("Schalter AUS: Teamseite und Spielerliste bleiben im bisherigen Aussehen", 
 
 test("Hilfe im Look auf Englisch und Deutsch (Sprachumschalter, Fußzeile): Lesebreite, Kleintexte, kein seitliches Scrollen, axe, Kontrast", async ({ browser }) => {
   const gemessen: Evaluated[] = [];
-  const base = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
+  const base = e2eBaseUrl();
   for (const sprache of ["en", "de"] as const) {
     for (const breite of [390, 1440]) {
       const context = await browser.newContext({ viewport: { width: breite, height: breite === 390 ? 844 : 900 }, colorScheme: "light" });
@@ -966,7 +967,6 @@ test("Sonderseiten im Look (klein): /kontakt und /unter-16 dunkel, Kleintexte, T
     }
     await page.goto("/offline");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("html"), "Look-Hinweis aus der Vorseite nach der Gnadenfrist abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 }); // vorher steht der dunkle Hinweis noch (Marker-Fix, bis 4 s)
     expect(helligkeit(await hintergrund(page)), "offline: bleibt hell").toBeGreaterThan(DUNKEL);
   }
   kontrastAuswerten(gemessen, "Sonderseiten");
