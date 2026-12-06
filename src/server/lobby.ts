@@ -553,7 +553,8 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
  * 569-Nachtrag: Hat das andere Team den Ort nach der Bestätigung geändert (Eintrag "lobby.venue_reconfirm" für dieses Team) und dieses Team noch nicht neu bestätigt, nennt das den Ort
  * für den Hinweis in der Lobby. Sonst null. Nur lesend; die Bestätigung selbst ist matches.homeFinalAt/awayFinalAt.
  */
-export async function ortNeuBestaetigen(matchId: string, teamId: string): Promise<string | null> {
+export async function ortNeuBestaetigen(matchId: string, eingabeTeamId: string): Promise<string | null> {
+  const teamId = kennung(eingabeTeamId); // Backlog 461
   const [m] = await db.select({ home: matches.homeTeamId, homeFinalAt: matches.homeFinalAt, awayFinalAt: matches.awayFinalAt, venueText: matches.venueText }).from(matches).where(eq(matches.id, matchId));
   if (!m || !m.venueText) return null;
   if ((teamId === m.home ? m.homeFinalAt : m.awayFinalAt) !== null) return null;
