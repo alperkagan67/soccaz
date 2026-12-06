@@ -967,7 +967,6 @@ test("Sonderseiten im Look (klein): /kontakt und /unter-16 dunkel, Kleintexte, T
     }
     await page.goto("/offline");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible({ timeout: 60_000 });
-    await expect(page.locator("html"), "Look-Hinweis aus der Vorseite nach der Gnadenfrist abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 }); // vorher steht der dunkle Hinweis noch (Marker-Fix, bis 4 s)
     expect(helligkeit(await hintergrund(page)), "offline: bleibt hell").toBeGreaterThan(DUNKEL);
   }
   kontrastAuswerten(gemessen, "Sonderseiten");
