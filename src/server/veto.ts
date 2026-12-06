@@ -16,7 +16,6 @@ import { geldGebunden } from "./geld-gebunden";
 import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { reportOpsFailure } from "./ops-report";
-import { mitPreisPruefung } from "./preiswechsel";
 import { priceFor } from "./pricing";
 import { DomainError } from "./teams";
 import { accessHolders, hasVenueAccess, venueIdsOf } from "./venue-access-rules";
@@ -272,19 +271,17 @@ async function finishVeto(tx: Tx, match: MatchRow) {
   await tx.update(matchVetoHalls).set({ picked: true }).where(and(eq(matchVetoHalls.matchId, match.id), eq(matchVetoHalls.venueId, pick.venueId)));
   // Privatspiel: Die Miete hat der Veranstalter angegeben, der Plattformpreis der Halle ersetzt sie nicht
   const price = match.kind === "private" ? null : await priceFor(tx, venue.id, match.durationMin);
-  await mitPreisPruefung(tx, match.id, null, () =>
-    tx
-      .update(matches)
-      .set({
-        vetoStatus: "done",
-        vetoTurnTeamId: null,
-        vetoTurnDeadline: null,
-        venueId: venue.id,
-        venueText: venue.name,
-        ...(match.kind === "private" ? {} : { priceCents: price?.priceCents ?? null, costCents: price?.costCents ?? null }),
-      })
-      .where(eq(matches.id, match.id)),
-  );
+  await tx
+    .update(matches)
+    .set({
+      vetoStatus: "done",
+      vetoTurnTeamId: null,
+      vetoTurnDeadline: null,
+      venueId: venue.id,
+      venueText: venue.name,
+      ...(match.kind === "private" ? {} : { priceCents: price?.priceCents ?? null, costCents: price?.costCents ?? null }),
+    })
+    .where(eq(matches.id, match.id));
 
   await audit(null, "veto.done", "match", match.id, { after: { venueId: venue.id, venue: venue.name } }, tx);
   await notifyUsers(

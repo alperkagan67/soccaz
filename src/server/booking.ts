@@ -10,7 +10,6 @@ import { getAgent } from "./booking-agent";
 import { post } from "./ledger";
 import { teamName } from "./names";
 import { notifyUsers } from "./notifications";
-import { mitPreisPruefung } from "./preiswechsel";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
 
@@ -150,16 +149,14 @@ export async function updateBookingJob(actorId: string, jobId: string, patch: Bo
         .where(and(eq(priceRules.venueId, venueId), eq(priceRules.durationMin, m.durationMin)))
         .orderBy(desc(priceRules.validFrom))
         .limit(1);
-      await mitPreisPruefung(tx, m.id, actorId, () =>
-        tx
-          .update(matches)
-          .set({
-            venueId,
-            venueText: m.venueText || [venue.name, venue.address].filter(Boolean).join(", "),
-            ...(rule ? { costCents: rule.costCents } : {}),
-          })
-          .where(eq(matches.id, m.id)),
-      );
+      await tx
+        .update(matches)
+        .set({
+          venueId,
+          venueText: m.venueText || [venue.name, venue.address].filter(Boolean).join(", "),
+          ...(rule ? { costCents: rule.costCents } : {}),
+        })
+        .where(eq(matches.id, m.id));
       await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
     }
     await audit(actorId, "booking.update", "match", job.matchId, { before: { status: job.status, venueId: job.venueId }, after: { status: next, venueId, note: patch.note, proofUrl: patch.proofUrl } }, tx);
