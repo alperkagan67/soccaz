@@ -54,6 +54,14 @@ const abbuchen = async (matchId: string) => {
   const { startsAt } = await reloadMatch(matchId);
   await runChargesIfDue(matchId, new Date(startsAt.getTime() - 48 * 3_600_000 + 60_000));
 };
+/** Nach der Abbuchung: die Zeile eines Spielers ist abgelehnt (wie nach dem Webhook payment_failed), Fensterende in `fensterMs` ab jetzt. */
+async function abgelehnt(g: Awaited<ReturnType<typeof spiel>>, fensterMs: number) {
+  await abbuchen(g.match.id);
+  const [row] = await db.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, g.match.id), eq(paymentCharges.userId, g.alle[3].id)));
+  await db.update(paymentCharges).set({ status: "failed", failureCode: "card_declined", graceUntil: new Date(Date.now() + fensterMs), paymentIntentId: nid("pi_wfk") }).where(eq(paymentCharges.id, row.id));
+  await db.update(matchParticipants).set({ cardStatus: "failed" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.alle[3].id)));
+  return { ...row, status: "failed" as const };
+}
 const feldMeldungen = (userId: string) => db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "lobby.field")));
 const platz = async (matchId: string, userId: string) => (await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, userId))))[0];
 
@@ -84,12 +92,7 @@ describe("Wartende: das Feld steht mit der Abbuchung fest", () => {
 
   it("scheitert eine Abbuchung und das Fenster läuft ab: der Wartende rückt NICHT nach, das Spiel wird abgesagt", async () => {
     const g = await spiel(1);
-    provider.setChargeOutcome(g.alle[3].id, "declined");
-    await abbuchen(g.match.id);
-    const fail = (await db.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, g.match.id), eq(paymentCharges.userId, g.alle[3].id))))[0];
-    expect(fail.status).toBe("failed");
-    // Fenster ist abgelaufen
-    await db.update(paymentCharges).set({ graceUntil: new Date(Date.now() - 60_000) }).where(eq(paymentCharges.id, fail.id));
+    const fail = await abgelehnt(g, -60_000); // Fenster ist abgelaufen
     const res = await runSubstitutes({ matchId: g.match.id });
     expect(res).toMatchObject({ released: 0, filled: 0 });
     expect((await platz(g.match.id, g.warten[0].id)).teamId).toBeNull();
@@ -99,8 +102,7 @@ describe("Wartende: das Feld steht mit der Abbuchung fest", () => {
 
   it("solange das Fenster läuft: keine Absage und kein Nachrücken", async () => {
     const g = await spiel(1);
-    provider.setChargeOutcome(g.alle[3].id, "declined");
-    await abbuchen(g.match.id);
+    await abgelehnt(g, 3_600_000); // Fenster läuft noch eine Stunde
     await runSubstitutes({ matchId: g.match.id });
     expect((await platz(g.match.id, g.warten[0].id)).teamId).toBeNull();
     expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].cancelRequestedAt).toBeNull();
