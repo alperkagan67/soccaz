@@ -114,6 +114,7 @@ export class FakeProvider implements ConnectProvider {
     this.probe("createPaymentIntent");
     this.calls.push({ method: "createPaymentIntent", args: { amountCents: input.amountCents, idempotencyKey: input.idempotencyKey, metadata: input.metadata, customerId: input.customerId, ...connectArgs(input) } });
     if (this.chargeGate) await this.chargeGate; // Test-Haken (Rennen): wartet, bis holdNextCharge() freigegeben wird
+    this.requireValidAccountId(input.stripeAccount);
     const konto = input.stripeAccount;
     if (konto) {
       this.requireReadyAccount(konto);
@@ -162,6 +163,13 @@ export class FakeProvider implements ConnectProvider {
   async createRefund(input: RefundInput): Promise<RefundResult> {
     this.probe("createRefund");
     this.calls.push({ method: "createRefund", args: { paymentIntentId: input.paymentIntentId, amountCents: input.amountCents, idempotencyKey: input.idempotencyKey, metadata: input.metadata, ...connectArgs(input) } });
+    // Konto zuerst prüfen, auch bei einer Wiederholung (2): gleicher Schlüssel mit anderem Konto ist ein Konflikt, nicht die alte Antwort
+    this.requireValidAccountId(input.stripeAccount);
+    const gespeichertesKonto = this.intents.get(input.paymentIntentId)?.stripeAccount ?? null;
+    if (this.intents.has(input.paymentIntentId) && gespeichertesKonto !== (input.stripeAccount ?? null)) throw new ConnectAccountMismatchError(); // Konto passt nicht zur Zahlung: abgelehnt, der Schlüssel wird nicht belegt
+    const bisherigesKonto = this.refundKeyAccounts.get(input.idempotencyKey);
+    if (bisherigesKonto !== undefined && bisherigesKonto !== (input.stripeAccount ?? null)) throw new PaymentIdempotencyError();
+    this.refundKeyAccounts.set(input.idempotencyKey, input.stripeAccount ?? null);
     const cached = this.replayRefunds ? this.refundReplay.get(input.idempotencyKey) : undefined;
     if (cached) return cached; // Wiederholung mit gleichem Schluessel: Stripe liefert 24 h lang die ALTE Antwort ohne neue Erstattung
     const result = await this.createRefundFresh(input);
@@ -179,6 +187,8 @@ export class FakeProvider implements ConnectProvider {
   setRefundReplay(on: boolean) {
     this.replayRefunds = on;
   }
+
+  private readonly refundKeyAccounts = new Map<string, string | null>();
 
   private async createRefundFresh(input: RefundInput): Promise<RefundResult> {
     const gespeichert = this.intents.get(input.paymentIntentId)?.stripeAccount ?? null;
@@ -244,6 +254,7 @@ export class FakeProvider implements ConnectProvider {
   async retrieveDispute(disputeId: string, opts?: ConnectOptions): Promise<Record<string, unknown> | null> {
     this.probe("retrieveDispute");
     this.calls.push({ method: "retrieveDispute", args: { disputeId, ...connectArgs(opts ?? {}) } });
+    this.requireValidAccountId(opts?.stripeAccount);
     const streit = this.disputes.get(disputeId) ?? null;
     const konto = typeof streit?.account === "string" ? streit.account : null;
     if (streit && (konto ?? null) !== (opts?.stripeAccount ?? null)) throw new ConnectAccountMismatchError();
@@ -383,7 +394,13 @@ export class FakeProvider implements ConnectProvider {
   }
 
   /** Das Konto der Anfrage muss zum Konto der gespeicherten Zahlung passen (beide leer = Zahlung ohne Konto, wie bisher). Unbekannte IDs prüft der Fake nicht (wie bisher: null). */
+  /** Wie Stripe (und der Wächter im StripeProvider): ein gesetztes, aber leeres Konto ist ungültig, nie "kein Konto". */
+  private requireValidAccountId(account: string | undefined) {
+    if (account !== undefined && account === "") throw new Error("Ungültiges Konto (leer)");
+  }
+
   private requireMatchingAccount(paymentIntentId: string, opts?: ConnectOptions) {
+    this.requireValidAccountId(opts?.stripeAccount);
     const intent = this.intents.get(paymentIntentId);
     if (opts?.stripeAccount && this.accounts.get(opts.stripeAccount)?.deauthorized) throw new ConnectAccountInvalidError();
     if (!intent) return;

@@ -187,6 +187,33 @@ describe("Fake: Erstattung mit Provision (E8) und Fehlerbilder (E9)", () => {
   });
 });
 
+describe("Fake: Testtreue zu Stripe (Review D-Vorbau)", () => {
+  it("leeres Konto wird überall abgelehnt statt als 'kein Konto' gebucht; Gegenprobe: undefined ist kein Konto", async () => {
+    const p = new FakeProvider();
+    const r = await p.createPaymentIntent(charge());
+    await expect(p.createPaymentIntent(charge({ stripeAccount: "" }, "k2"))).rejects.toThrow("leer");
+    await expect(p.createRefund(refund(r.id, { stripeAccount: "" }))).rejects.toThrow("leer");
+    for (const lauf of [() => p.retrievePaymentIntent(r.id, { stripeAccount: "" }), () => p.cancelPaymentIntent(r.id, { stripeAccount: "" }), () => p.retrieveChargeFee(r.id, { stripeAccount: "" }), () => p.retrievePaymentIntentSecret(r.id, { stripeAccount: "" }), () => p.retrieveDispute("dp_1", { stripeAccount: "" })]) await expect(lauf()).rejects.toThrow("leer");
+    expect((await p.retrievePaymentIntent(r.id, { stripeAccount: undefined }))?.id).toBe(r.id);
+    expect((await p.createRefund(refund(r.id, { stripeAccount: undefined }))).status).toBe("succeeded");
+  });
+  it("Wiederholung mit Wiederhol-Modus: gleicher Schlüssel mit anderem Konto ist ein Konflikt, nicht die alte Antwort; gleiches Konto liefert die alte Antwort", async () => {
+    const p = new FakeProvider();
+    p.setRefundReplay(true);
+    const a = await readyAccount(p, "v1");
+    const b = await readyAccount(p, "v2");
+    const r = await p.createPaymentIntent(charge({ stripeAccount: a, applicationFeeCents: 80 }));
+    const erste = await p.createRefund(refund(r.id, { stripeAccount: a, refundApplicationFee: true }));
+    expect(await p.createRefund(refund(r.id, { stripeAccount: a, refundApplicationFee: true }))).toEqual(erste); // Gegenprobe: gleiche Anfrage, alte Antwort
+    // Schlüssel der ersten Erstattung (r1) mit einer Zahlung auf Konto b bzw. ohne Konto: Konflikt, nicht die alte Antwort
+    const rb = await p.createPaymentIntent(charge({ stripeAccount: b }, "kb"));
+    await expect(p.createRefund(refund(rb.id, { stripeAccount: b }))).rejects.toBeInstanceOf(PaymentIdempotencyError);
+    const ro = await p.createPaymentIntent(charge({}, "ko"));
+    await expect(p.createRefund(refund(ro.id, {}))).rejects.toBeInstanceOf(PaymentIdempotencyError); // Konto weg ebenso
+    await expect(p.createRefund(refund(r.id, { stripeAccount: b }))).rejects.toBeInstanceOf(ConnectAccountMismatchError); // falsches Konto zur Zahlung bleibt ein Mismatch
+  });
+});
+
 describe("Fake: Connect-Webhook mit eigenem Schlüssel (E4, E10)", () => {
   it("liest ein signiertes Ereignis mit Konto; Plattform- und Connect-Schlüssel sind getrennt", () => {
     const p = new FakeProvider();
