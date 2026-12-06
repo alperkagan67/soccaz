@@ -36,25 +36,22 @@ async function bild(page: Page, name: string, breite: number) {
   await page.screenshot({ path: `${BILDER}/${name}-${breite}.png`, fullPage: false });
 }
 
-// Review-Fund Marker-Fix: der Look-Hinweis (html[data-look-hinweis]) kommt bei Schalter AN vom Server schon im ersten HTML, darf auf einer Nicht-Look-Seite nicht dauerhaft stehen bleiben und wird dort abgebaut; auf einer Look-Seite übernimmt der Marker. Im Browser wird nichts gespeichert.
-test("Look-Hinweis: Nicht-Look-Seite räumt das Attribut ab, Look-Seite behält die dunkle Haut ohne Hinweis am html, nichts im Browser-Speicher", async ({ browser }) => {
+// Look-Hinweis (html[data-look-hinweis]): kommt bei Schalter AN vom Server schon im ersten HTML; die Regel greift nur, solange der Lade-Fallback steht. Eine Seite ohne Look-Hülle bleibt hell, eine Look-Seite trägt ihre eigene Haut; im Browser liegt nichts.
+test("Look-Hinweis: Server setzt das Attribut im ersten HTML, Nicht-Look-Seite bleibt hell, Look-Seite dunkel, nichts im Browser-Speicher", async ({ browser }) => {
   await setPlatformSetting("look_start_enabled", true); // Vorbedingung: die anonyme Startseite trägt den Look-Abschnitt nur bei eingeschaltetem Schalter
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
   const page = await context.newPage();
-  const erstesHtml = await page.request.get("/offline"); // der Server setzt den Hinweis schon im ersten HTML (kurz gecachter Schalter: bis zu 15 s Verzögerung nach dem Einschalten per Datenbank)
+  // kurz gecachter Schalter: nach dem Einschalten direkt in der Datenbank dauert es bis zu etwa 15 Sekunden
   await expect.poll(async () => /<html[^>]*data-look-hinweis/.test(await (await page.request.get("/offline")).text()), { message: "Hinweis im ersten HTML", timeout: 30_000 }).toBe(true);
-  expect(erstesHtml.ok()).toBe(true);
   await page.goto("/offline"); // kein Look-Bereich (statischer Rückfall, bewusst hell; /hallen trägt die Hülle seit dem Look für Hallen)
-  await page.waitForLoadState("load");
-  await expect(page.locator("html"), "Attribut nach dem Laden abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
-  const hell = await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
-  expect(hell, "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
-  // Look-Seite: Marker übernimmt, Hinweis am html weg
+  await expect(page.locator("main")).toBeVisible();
+  expect(await hintergrund(page, "body"), "Nicht-Look-Seite bleibt hell, sofort und auch später").not.toBe(DUNKEL_BG);
+  await page.waitForTimeout(5000); // länger als die frühere Gnadenfrist: es darf kein Hell-Dunkel-Wechsel mehr kommen
+  expect(await hintergrund(page, "body"), "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
   await page.goto("/");
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
-  await expect(page.locator("html")).not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
+  expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor), "Look-Seite dunkel").toBe(DUNKEL_BG);
   expect(await page.evaluate(() => sessionStorage.length + localStorage.length), "nichts im Browser-Speicher").toBe(0);
-  expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(DUNKEL_BG);
 });
 
 for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
@@ -91,8 +88,7 @@ test("Ohne Look-Hülle bleibt eine Seite bei heller Systemeinstellung hell (nur 
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
   await page.goto("/offline"); // eine Seite ohne Look-Hülle (/hilfe trägt sie seit 5a-3b, /hallen seit dem Look für Hallen)
   await expect(page.locator("main")).toBeVisible();
-  // Bei Schalter AN steht der Hinweis (dunkler Grund) schon im ersten HTML und wird auf einer Seite ohne Look-Hülle nach der Gnadenfrist (4 s) abgebaut
-  await expect.poll(() => hintergrund(page, "body"), { message: "body bleibt hell", timeout: 15_000 }).not.toBe(DUNKEL_BG);
+  expect(await hintergrund(page, "body"), "body bleibt hell").not.toBe(DUNKEL_BG);
 });
 
 test("Vorschau: Spieler ohne Adminrecht bekommt „Seite nicht gefunden“, auch bei eingeschaltetem Schalter; bei ausgeschaltetem Schalter auch der Admin", async ({ browser }) => {

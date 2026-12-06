@@ -5,7 +5,6 @@ import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
 import { LOOK_HINWEIS_ATTRIBUT, LOOK_HINWEIS_STIL } from "@/lib/look-hinweis";
 import { lookHinweisAn } from "@/server/look-schalter-cache";
-import { HinweisAbbau } from "@/components/HinweisAbbau";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -94,7 +93,6 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
         <Suspense fallback={null}>
           <MobileNav />
         </Suspense>
-        <HinweisAbbau />
         <PwaRegister />
       </body>
     </html>
