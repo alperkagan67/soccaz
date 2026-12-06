@@ -91,7 +91,8 @@ test("Ohne Look-Hülle bleibt eine Seite bei heller Systemeinstellung hell (nur 
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
   await page.goto("/offline"); // eine Seite ohne Look-Hülle (/hilfe trägt sie seit 5a-3b, /hallen seit dem Look für Hallen)
   await expect(page.locator("main")).toBeVisible();
-  expect(await hintergrund(page, "body"), "body bleibt hell").not.toBe(DUNKEL_BG);
+  // Bei Schalter AN steht der Hinweis (dunkler Grund) schon im ersten HTML und wird auf einer Seite ohne Look-Hülle nach der Gnadenfrist (4 s) abgebaut
+  await expect.poll(() => hintergrund(page, "body"), { message: "body bleibt hell", timeout: 15_000 }).not.toBe(DUNKEL_BG);
 });
 
 test("Vorschau: Spieler ohne Adminrecht bekommt „Seite nicht gefunden“, auch bei eingeschaltetem Schalter; bei ausgeschaltetem Schalter auch der Admin", async ({ browser }) => {
