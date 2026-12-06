@@ -18,7 +18,7 @@ import { ADULT_AGE, isOldEnough, istVolljaehrig } from "@/lib/age";
 
 // 013 v3 AC-26, Spieler-Onboarding: die EINE Prüfung für Oberfläche und Server. Feste Uhr (TODAY) macht die Datumsgrenzen reproduzierbar.
 const TODAY = new Date("2026-11-23T12:00:00Z");
-const ok = { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "ja", terms: "on", next: "/app" };
+const ok = { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "mitglieder", terms: "on", next: "/app" };
 
 describe("birthDateError (Fehleingabe soll kein Konto löschen)", () => {
   it.each([
@@ -75,8 +75,8 @@ describe("Prüfung je Schritt und gesamt", () => {
   it("Schritt 'start': Position nur aus den fünf, Profil für Gäste nur ab 18 Pflicht (unter 18 nie ein Fehler)", () => {
     for (const p of ["Torwart", "Abwehr", "Mittelfeld", "Angriff", "Flexibel"]) expect(validatePlayerStep("start", { ...ok, position: p }, TODAY)).toEqual({});
     expect(Object.keys(validatePlayerStep("start", { ...ok, position: "Libero" }, TODAY))).toEqual(["position"]);
-    expect(Object.keys(validatePlayerStep("start", { ...ok, gastProfil: "" }, TODAY))).toEqual(["gastProfil"]); // ok hat Geburtsdatum 1995: volljährig, keine Wahl
-    expect(validatePlayerStep("start", { ...ok, birthDate: "2010-01-01", gastProfil: "" }, TODAY)).toEqual({}); // unter 18: keine Wahl, kein Fehler
+    expect(Object.keys(validatePlayerStep("start", { ...ok, gastProfil: "" }, TODAY))).toEqual(["gastProfil"]); // Pflichtwahl für alle
+    expect(Object.keys(validatePlayerStep("start", { ...ok, birthDate: "2010-01-01", gastProfil: "gast" }, TODAY))).toEqual(["gastProfil"]); // unter 18: Gäste-Freigabe ungültig
   });
 
   it("Schritt 'alter': nur das Geburtsdatum, mit den strengen Grenzen", () => {
@@ -99,7 +99,7 @@ describe("Prüfung je Schritt und gesamt", () => {
 describe("parsePlayerOnboarding", () => {
   it("liefert das geprüfte Objekt: Name getrimmt, next nur intern", () => {
     const r = parsePlayerOnboarding({ ...ok, name: "  Alex  ", next: "/lobby/abc?x=1" }, TODAY);
-    expect(r).toEqual({ ok: true, input: { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", next: "/lobby/abc?x=1", gastSichtbar: true } });
+    expect(r).toEqual({ ok: true, input: { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", next: "/lobby/abc?x=1", profilSicht: "mitglieder", inRanglisten: true } });
   });
 
   it("next: fremde und unsaubere Ziele fallen auf /app", () => {
@@ -160,31 +160,34 @@ describe("istVolljaehrig (reine Funktion, dieselbe in Oberfläche und Server)", 
   });
 });
 
-describe("Gäste-Wahl (validateGastProfil, GAST_PROFIL_FELD)", () => {
-  it("ab 18 Pflichtwahl: ohne Wahl und mit fremdem Wert Fehler nur an gastProfil; ja und nein sind in Ordnung", () => {
-    for (const v of ["", "vielleicht", "JA", "on"]) expect(validateGastProfil({ ...ok, gastProfil: v }, TODAY), v).toEqual({ gastProfil: GAST_PROFIL_FEHLER });
-    for (const v of ["ja", "nein"]) expect(validateGastProfil({ ...ok, gastProfil: v }, TODAY), v).toEqual({});
+describe("Sichtbarkeits-Wahl (validateGastProfil, GAST_PROFIL_FELD)", () => {
+  it("Pflichtwahl für alle: ohne Wahl und mit fremdem Wert Fehler nur an gastProfil; privat, mitglieder und (ab 18) gast sind in Ordnung", () => {
+    for (const v of ["", "vielleicht", "JA", "on", "ja", "nein"]) expect(validateGastProfil({ ...ok, gastProfil: v }, TODAY), v).toEqual({ gastProfil: GAST_PROFIL_FEHLER });
+    for (const v of ["privat", "mitglieder", "gast"]) expect(validateGastProfil({ ...ok, gastProfil: v }, TODAY), v).toEqual({});
     expect(Object.keys(validatePlayerAll({ ...ok, gastProfil: "" }, TODAY))).toEqual(["gastProfil"]);
   });
-  it("unter 18 (aber mindestens 16): keine Wahl nötig, kein Fehler, ein gesendetes 'ja' wird ignoriert (Gäste-Sichtbarkeit bleibt aus)", () => {
+  it("unter 18 (aber mindestens 16): auch hier Pflichtwahl, aber 'gast' ist ungültig", () => {
     const jung = { ...ok, birthDate: "2009-05-05" }; // 17
     expect(istVolljaehrig(jung.birthDate, TODAY)).toBe(false);
-    for (const v of ["", "nein", "ja"]) {
+    for (const v of ["", "gast"]) expect(validatePlayerAll({ ...jung, gastProfil: v }, TODAY), v).toEqual({ gastProfil: GAST_PROFIL_FEHLER });
+    for (const v of ["privat", "mitglieder"]) {
       expect(validatePlayerAll({ ...jung, gastProfil: v }, TODAY), v).toEqual({});
       const r = parsePlayerOnboarding({ ...jung, gastProfil: v }, TODAY);
-      expect(r.ok && r.input.gastSichtbar, v).toBe(false);
+      expect(r.ok && r.input.profilSicht, v).toBe(v);
+      expect(r.ok && r.input.inRanglisten, "unter 18: nicht in den Ranglisten").toBe(false);
     }
   });
-  it("ab 18: nur ausdrückliches 'ja' macht das Profil für Gäste sichtbar; 'nein' nicht; ein Fehler im Geburtsdatum meldet nur das Datum", () => {
-    const ja = parsePlayerOnboarding({ ...ok, gastProfil: "ja" }, TODAY);
-    const nein = parsePlayerOnboarding({ ...ok, gastProfil: "nein" }, TODAY);
-    expect(ja.ok && ja.input.gastSichtbar).toBe(true);
-    expect(nein.ok && nein.input.gastSichtbar).toBe(false);
+  it("ab 18: die Wahl wird übernommen, in den Ranglisten an; ein Fehler im Geburtsdatum meldet nur das Datum", () => {
+    for (const v of ["privat", "mitglieder", "gast"] as const) {
+      const r = parsePlayerOnboarding({ ...ok, gastProfil: v }, TODAY);
+      expect(r.ok && r.input.profilSicht, v).toBe(v);
+      expect(r.ok && r.input.inRanglisten, v).toBe(true);
+    }
     expect(Object.keys(validatePlayerAll({ ...ok, birthDate: "2099-01-01", gastProfil: "" }, TODAY))).toEqual(["birthDate"]);
   });
-  it("das Eingabeobjekt trägt nur die Wahl (gastSichtbar), kein Alter", () => {
+  it("das Eingabeobjekt trägt nur Wahl und Ranglisten-Flag, kein Alter", () => {
     const r = parsePlayerOnboarding(ok, TODAY);
-    expect(r.ok && Object.keys(r.input).sort()).toEqual(["birthDate", "city", "gastSichtbar", "name", "next", "position"]);
+    expect(r.ok && Object.keys(r.input).sort()).toEqual(["birthDate", "city", "inRanglisten", "name", "next", "position", "profilSicht"]);
     expect(GAST_PROFIL_FELD).toBe("gastProfil");
   });
 });

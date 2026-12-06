@@ -49,7 +49,7 @@ async function fresh(tag = "pob") {
 const row = async (id: string) => (await db.select().from(users).where(eq(users.id, id)))[0];
 const form = (over: Record<string, string> = {}) => {
   const fd = new FormData();
-  for (const [k, v] of Object.entries({ name: "Alex Neu", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "nein", terms: "on", next: "", ...over })) fd.set(k, v);
+  for (const [k, v] of Object.entries({ name: "Alex Neu", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "mitglieder", terms: "on", next: "", ...over })) fd.set(k, v);
   return fd;
 };
 const yearsAgo = (years: number, dayOffset = 0) => {
@@ -199,43 +199,51 @@ describe("completeOnboardingAction: Sitzung und Wiederholung", () => {
   });
 });
 
-// Profil für Gäste sichtbar (Variante B): Wahl im Willkommen ab 18 ausdrücklich, darunter keine Wahl; gespeichert wird nur die Wahl und ihr Zeitpunkt, nie ein Alter.
-describe("completeOnboardingAction: Profil für Gäste sichtbar", () => {
-  const gast = async (id: string) => (await db.select({ g: users.profileGuestVisible, d: users.profileGuestDecidedAt, p: users.profilePublic }).from(users).where(eq(users.id, id)))[0];
+// Wer darf das Profil sehen (Nutzerentscheid 2026-12-04): Pflichtwahl für alle (privat, Mitglieder, ab 18 auch Gäste); gespeichert wird nur die Wahl, der Zeitpunkt und "in Ranglisten" (ab 18 an), nie ein Alter.
+describe("completeOnboardingAction: Wer darf das Profil sehen", () => {
+  const gast = async (id: string) => (await db.select({ g: users.profileGuestVisible, d: users.profileGuestDecidedAt, p: users.profilePublic, r: users.rankingsVisible }).from(users).where(eq(users.id, id)))[0];
 
-  it("ab 18: 'ja' macht das Profil für Gäste sichtbar (Zeitpunkt der Wahl gesetzt), 'nein' nicht; die Mitglieder-Sichtbarkeit bleibt an", async () => {
+  it("ab 18: 'gast' macht das Profil für Mitglieder und Gäste sichtbar, 'mitglieder' nur für Mitglieder, 'privat' für niemanden; in den Ranglisten an", async () => {
     const a = await fresh("pgja");
-    await expect(completeOnboardingAction(undefined, form({ gastProfil: "ja" }))).rejects.toThrow("REDIRECT:/app");
-    expect(await gast(a.id)).toMatchObject({ g: true, p: true });
+    await expect(completeOnboardingAction(undefined, form({ gastProfil: "gast" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(a.id)).toMatchObject({ g: true, p: true, r: true });
     expect((await gast(a.id)).d).toBeInstanceOf(Date);
-    const b = await fresh("pgnein");
-    await expect(completeOnboardingAction(undefined, form({ gastProfil: "nein" }))).rejects.toThrow("REDIRECT:/app");
-    expect(await gast(b.id)).toMatchObject({ g: false, p: true });
-    expect((await gast(b.id)).d).toBeInstanceOf(Date);
+    const b = await fresh("pgmitglieder");
+    await expect(completeOnboardingAction(undefined, form({ gastProfil: "mitglieder" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(b.id)).toMatchObject({ g: false, p: true, r: true });
+    const c = await fresh("pgprivat");
+    await expect(completeOnboardingAction(undefined, form({ gastProfil: "privat" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(c.id)).toMatchObject({ g: false, p: false, r: true });
+    expect((await gast(c.id)).d).toBeInstanceOf(Date);
   });
 
-  it("ab 18 ohne Wahl: Feldfehler gastProfil, nichts geschrieben, das Konto bleibt", async () => {
+  it("ohne Wahl (auch alte Werte 'ja'/'nein'): Feldfehler gastProfil, nichts geschrieben, das Konto bleibt", async () => {
     const u = await fresh("pgohne");
-    const res = await completeOnboardingAction(undefined, form({ gastProfil: "" }));
-    expect(Object.keys(res?.fieldErrors ?? {})).toEqual(["gastProfil"]);
+    for (const v of ["", "ja", "nein"]) {
+      const res = await completeOnboardingAction(undefined, form({ gastProfil: v }));
+      expect(Object.keys(res?.fieldErrors ?? {}), v).toEqual(["gastProfil"]);
+    }
     const r = await row(u.id);
     expect(r.onboardedAt).toBeNull();
     expect(await gast(u.id)).toMatchObject({ g: false, d: null });
   });
 
-  it("unter 18 (mindestens 16): keine Wahl nötig; ein gesendetes 'ja' wird ignoriert, die Sichtbarkeit für Gäste bleibt aus, die Wahl-Zeit steht (kein Hinweis später)", async () => {
+  it("unter 18 (mindestens 16): Pflichtwahl ohne 'gast'; in den Ranglisten aus; die Wahl-Zeit steht", async () => {
     const u = await fresh("pgjung");
-    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(17), gastProfil: "ja" }))).rejects.toThrow("REDIRECT:/app");
-    expect(await gast(u.id)).toMatchObject({ g: false, p: true });
+    const res = await completeOnboardingAction(undefined, form({ birthDate: yearsAgo(17), gastProfil: "gast" }));
+    expect(Object.keys(res?.fieldErrors ?? {})).toEqual(["gastProfil"]); // Gäste-Freigabe gibt es unter 18 nicht
+    expect((await row(u.id)).onboardedAt).toBeNull();
+    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(17), gastProfil: "mitglieder" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(u.id)).toMatchObject({ g: false, p: true, r: false });
     expect((await gast(u.id)).d).toBeInstanceOf(Date);
     const v = await fresh("pgjung2");
-    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(16), gastProfil: "" }))).rejects.toThrow("REDIRECT:/app");
-    expect(await gast(v.id)).toMatchObject({ g: false });
+    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(16), gastProfil: "privat" }))).rejects.toThrow("REDIRECT:/app");
+    expect(await gast(v.id)).toMatchObject({ g: false, p: false, r: false });
   });
 
   it("das Alter wird nirgends gespeichert: keine Spalte, kein Eintrag im Protokoll", async () => {
     const u = await fresh("pgalter");
-    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(40, 3), gastProfil: "ja" }))).rejects.toThrow("REDIRECT:/app");
+    await expect(completeOnboardingAction(undefined, form({ birthDate: yearsAgo(40, 3), gastProfil: "gast" }))).rejects.toThrow("REDIRECT:/app");
     const [r] = await db.select().from(users).where(eq(users.id, u.id));
     expect(JSON.stringify(r)).not.toContain(yearsAgo(40, 3));
     const spalten = Object.keys(r).join(",");

@@ -1,33 +1,34 @@
 "use client";
 
-// Willkommen, Schritt „Dein Start“: soll das Profil auch für Gäste (ohne Anmeldung) sichtbar sein? Zwei Wahlmöglichkeiten, NICHTS vorausgewählt, ein Klick, Pflichtfeld, nur ab 18 (istVolljaehrig,
-// dieselbe Funktion wie am Server; deshalb steht das Alter VOR diesem Schritt). Darunter keine Wahl, nur ein Hinweis ohne Altersangabe; die Sichtbarkeit für Gäste ist dann fest aus. Das Alter wird nie gespeichert.
-// Logik und Feldname (gastProfil) kommen aus src/lib/player-onboarding.ts und src/lib/profil-gast.ts (Teil A); hier steht nur die Oberfläche.
+// Willkommen, Schritt „Dein Start“: wer darf dein Profil sehen? Nichts vorausgewählt, ein Klick, Pflichtfeld (Nutzerentscheid 2026-12-04: neue Profile sind standardmäßig privat). Drei Antworten: „Nein, nur ich“, „Angemeldete Mitglieder“
+// und nur ab 18 „Auch Gäste ohne Anmeldung“ (istVolljaehrig, dieselbe Funktion wie am Server; deshalb steht das Alter VOR diesem Schritt). Der Name bleibt in Teams, Lobbys und Ergebnissen immer sichtbar. Das Alter wird nie gespeichert.
+// Logik und Feldname (gastProfil) kommen aus src/lib/player-onboarding.ts und src/lib/profil-gast.ts; hier steht nur die Oberfläche.
 import type { SchrittProps } from "@/components/ui/Assistent";
 import { istVolljaehrig } from "@/lib/age";
 import { GAST_PROFIL_FELD } from "@/lib/player-onboarding";
 import { GAST_SICHT_TEXT } from "@/lib/profil-gast";
 import { WahlGruppe, type WahlOption } from "./WahlGruppe";
 
-export const GAST_PROFIL_OPTIONEN: readonly WahlOption[] = [
-  ["ja", "Ja, auch ohne Anmeldung sichtbar"],
-  ["nein", "Nein, nur für angemeldete Mitglieder"],
+export const PROFIL_SICHT_OPTIONEN: readonly WahlOption[] = [
+  ["privat", "Nein, nur ich"],
+  ["mitglieder", "Angemeldete Mitglieder"],
 ];
+/** Nur ab 18. */
+export const PROFIL_SICHT_GAST: WahlOption = ["gast", "Auch Gäste ohne Anmeldung"];
 
 export function GastProfilGruppe({ p, look }: { p: SchrittProps; look: boolean }) {
-  if (!istVolljaehrig(p.werte.birthDate)) {
-    return (
-      <p className="text-sm" role="note" data-testid="gast-profil-fest-aus">
-        Dein Profil ist für angemeldete Mitglieder sichtbar, nicht für Gäste ohne Anmeldung. Hier musst du nichts wählen.
-      </p>
-    );
-  }
+  const erwachsen = istVolljaehrig(p.werte.birthDate);
   return (
     <WahlGruppe
       name={GAST_PROFIL_FELD}
-      legende="Soll dein Profil auch für Gäste sichtbar sein?"
-      hinweis={<>Gäste sind Besucher ohne Anmeldung. Sie sehen dann {GAST_SICHT_TEXT}. Du kannst das jederzeit in den Einstellungen ändern.</>}
-      optionen={GAST_PROFIL_OPTIONEN}
+      legende="Wer darf dein Profil sehen?"
+      hinweis={
+        <>
+          Dein Name steht in Teams, Lobbys und Ergebnissen immer. Mitglieder sehen mit Freigabe zusätzlich Statistik, Abzeichen und Teams
+          {erwachsen ? <>; Gäste (Besucher ohne Anmeldung) dann {GAST_SICHT_TEXT}</> : null}. Du kannst das jederzeit in den Einstellungen ändern.
+        </>
+      }
+      optionen={erwachsen ? [...PROFIL_SICHT_OPTIONEN, PROFIL_SICHT_GAST] : PROFIL_SICHT_OPTIONEN}
       wert={p.werte[GAST_PROFIL_FELD] ?? ""}
       onWahl={(w) => p.setze(GAST_PROFIL_FELD, w)}
       fehler={p.fehler[GAST_PROFIL_FELD]}

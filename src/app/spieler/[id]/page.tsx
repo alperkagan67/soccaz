@@ -147,7 +147,12 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
           </p>
         )}
         {!gast && <FormChips form={p.form} />}
-        {p.isSelf && !user.profilePublic && <p className="text-sm text-accent-fg">Dein Profil ist privat – nur du siehst diese Seite.</p>}
+        {p.isSelf && !user.profilePublic && (
+          <p className="text-sm text-accent-fg">
+            Dein Profil ist privat – nur du siehst diese Seite. Dein Name steht trotzdem in Teams, Lobbys und Ergebnissen.{" "}
+            <Link href="/app/einstellungen/profil" className="underline">In den Einstellungen freigeben</Link>
+          </p>
+        )}
         {p.isSelf && user.profilePublic && <GastProfilHinweis entschieden={Boolean(user.profileGuestDecidedAt)} />}
         {p.isSelf && (
           <Link href="/app/einstellungen/profil" className="btn btn-ghost !px-3 text-sm">

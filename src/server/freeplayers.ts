@@ -7,7 +7,7 @@ import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
 import { notifyUsers } from "./notifications";
-import { oeffentlichSichtbarWhere } from "./profil-sicht";
+import { eingerichtetWhere } from "./profil-sicht";
 import { DomainError } from "./teams";
 
 export const MAX_OPEN_POSTS = 3;
@@ -39,10 +39,11 @@ export async function closePost(userId: string, id: string) {
 export async function listPosts(filter: { city?: string }) {
   await connection();
   return db
-    .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: freePlayerPosts.city, day: freePlayerPosts.day, note: freePlayerPosts.note })
+    .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: freePlayerPosts.city, day: freePlayerPosts.day, note: freePlayerPosts.note, profilOffen: users.profilePublic })
     .from(freePlayerPosts)
     .innerJoin(users, eq(users.id, freePlayerPosts.userId))
-    .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), oeffentlichSichtbarWhere(), filter.city ? eq(freePlayerPosts.city, filter.city) : undefined))
+    .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), eingerichtetWhere(), // Anzeige sichtbar wie bisher; ein privates Profil zeigt nur den Namen ohne Link (profilOffen)
+       filter.city ? eq(freePlayerPosts.city, filter.city) : undefined))
     .orderBy(asc(freePlayerPosts.day), asc(freePlayerPosts.createdAt))
     .limit(60);
 }
@@ -63,7 +64,7 @@ export async function requestPlayer(adminId: string, postId: string, teamId: str
   await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`free-player-request:${post.id}:${row.id}`}))`);
     // Anfragbar ist nur, wer auch in der Liste steht; die Zeile bleibt bis zum Ende der Transaktion unverändert
-    const [wer] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, post.userId), oeffentlichSichtbarWhere())).for("share");
+    const [wer] = await tx.select({ id: users.id }).from(users).where(and(eq(users.id, post.userId), eingerichtetWhere())).for("share");
     if (!wer) throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
     const [schon] = await tx
       .select({ id: auditLog.id })

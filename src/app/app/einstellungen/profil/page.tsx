@@ -12,7 +12,7 @@ export const metadata: Metadata = { title: "Einstellungen: Profil" };
 export default async function ProfilEinstellungenPage() {
   const user = await requireUser("/app/einstellungen/profil");
   const look = await lookAn();
-  const profilForm = <ProfileForm name={user.name} city={user.city ?? null} position={user.position ?? null} profilePublic={user.profilePublic} gastSichtbar={user.profileGuestVisible} gastEntschieden={user.profileGuestDecidedAt !== null} bio={user.bio ?? null} gamer={{ nickname: user.nickname ?? null, accentColor: user.accentColor ?? null, shirtNumber: user.shirtNumber ?? null, favoriteClub: user.favoriteClub ?? null, strongFoot: user.strongFoot ?? null }} />;
+  const profilForm = <ProfileForm name={user.name} city={user.city ?? null} position={user.position ?? null} profilePublic={user.profilePublic} inRanglisten={user.rankingsVisible} gastSichtbar={user.profileGuestVisible} gastEntschieden={user.profileGuestDecidedAt !== null} bio={user.bio ?? null} gamer={{ nickname: user.nickname ?? null, accentColor: user.accentColor ?? null, shirtNumber: user.shirtNumber ?? null, favoriteClub: user.favoriteClub ?? null, strongFoot: user.strongFoot ?? null }} />;
   const bild = user.avatarUrl ? (
     <Image src={user.avatarUrl} alt="Dein Profilbild" width={64} height={64} unoptimized className="size-16 rounded-full object-cover" />
   ) : (

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -7,7 +7,7 @@ import { playerStats, ratingHistory, teamStats, userBadges, userReliability } fr
 import { reliabilityPercent } from "@/lib/badges";
 import { ELO_MIN_GAMES_FOR_RANKING, ELO_START } from "@/lib/elo";
 import type { Role } from "@/lib/roles";
-import { gastSichtbarWhere, istGastSichtbar, oeffentlichSichtbarWhere } from "./profil-sicht";
+import { gastSichtbarWhere, istGastSichtbar, ranglistenWhere } from "./profil-sicht";
 
 /** Elo-Verlauf einer Person oder eines Teams: Startwert plus Wert nach jedem der letzten Spiele (älteste zuerst). */
 export async function eloSeries(kind: "user" | "team", subjectId: string, limit = 20): Promise<number[]> {
@@ -103,9 +103,9 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
   });
 
   let rank: number | null = null;
-  if (stats && stats.matches >= ELO_MIN_GAMES_FOR_RANKING) {
+  if (user.rankingsVisible && stats && stats.matches >= ELO_MIN_GAMES_FOR_RANKING) { // wer sich aus den Ranglisten abgewählt hat, bekommt auch keinen Stadtrang angezeigt
     const [r] = rows<{ n: number }>(
-      await db.execute(sql`select count(*)::int + 1 as n from player_stats s join users u on u.id = s.user_id where s.matches >= ${ELO_MIN_GAMES_FOR_RANKING} and s.elo > ${stats.elo} and u.profile_public and u.banned_at is null and u.city is not distinct from ${user.city}`),
+      await db.execute(sql`select count(*)::int + 1 as n from player_stats s join users u on u.id = s.user_id where s.matches >= ${ELO_MIN_GAMES_FOR_RANKING} and s.elo > ${stats.elo} and u.rankings_visible and u.banned_at is null and u.city is not distinct from ${user.city}`),
     );
     rank = r.n;
   }
@@ -217,10 +217,10 @@ export async function listPlayers(filter: { q?: string; city?: string; page?: nu
   await connection();
   const page = Math.max(1, filter.page ?? 1);
   const list = await db
-    .select({ id: users.id, name: users.name, city: users.city, position: users.position, isVerifiedPro: users.isVerifiedPro, matches: playerStats.matches, goals: playerStats.goals, elo: playerStats.elo, gastSichtbar: users.profileGuestVisible })
+    .select({ id: users.id, name: users.name, city: users.city, position: users.position, isVerifiedPro: users.isVerifiedPro, matches: playerStats.matches, goals: playerStats.goals, elo: playerStats.elo, gastSichtbar: users.profileGuestVisible, profilOffen: users.profilePublic })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
-    .where(and(oeffentlichSichtbarWhere(), filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
+    .where(and(ranglistenWhere(), filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
     .orderBy(desc(sql`coalesce(${playerStats.matches}, 0)`), asc(users.name))
     .limit(31)
     .offset((page - 1) * 30);
@@ -319,12 +319,12 @@ export async function getTeamProfile(slug: string, vsTeamId?: string | null, vie
     return (gf > ga ? "W" : gf === ga ? "D" : "L") as "W" | "D" | "L";
   });
   const topScorers = viewerId
-    ? rows<{ id: string; name: string; goals: number }>(
+    ? rows<{ id: string; name: string; profilOffen: boolean; goals: number }>(
         await db.execute(sql`
-          select u.id, u.name, count(*)::int as goals
+          select u.id, u.name, u.profile_public as "profilOffen", count(*)::int as goals
           from match_events e join users u on u.id = e.user_id join matches m on m.id = e.match_id
-          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.profile_public and u.banned_at is null
-          group by u.id, u.name order by goals desc, u.name limit 3`),
+          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.banned_at is null and u.onboarded_at is not null
+          group by u.id, u.name, u.profile_public order by goals desc, u.name limit 3`),
       )
     : [];
   const played = stats?.matches ?? 0;
@@ -381,10 +381,10 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
     .limit(30);
 
   const playerBase = db
-    .select({ id: users.id, name: users.name, city: users.city, isVerifiedPro: users.isVerifiedPro, elo: playerStats.elo, matches: playerStats.matches, goals: playerStats.goals, gastSichtbar: users.profileGuestVisible })
+    .select({ id: users.id, name: users.name, city: users.city, isVerifiedPro: users.isVerifiedPro, elo: playerStats.elo, matches: playerStats.matches, goals: playerStats.goals, gastSichtbar: users.profileGuestVisible, profilOffen: users.profilePublic })
     .from(playerStats)
     .innerJoin(users, eq(users.id, playerStats.userId));
-  const visible = and(eq(users.profilePublic, true), isNull(users.bannedAt), isNotNull(users.onboardedAt), city ? eq(users.city, city) : undefined); // wie istGastSichtbar: nur eingerichtete Konten
+  const visible = and(ranglistenWhere(), city ? eq(users.city, city) : undefined); // nur eingerichtete Konten, die in Ranglisten erscheinen wollen; private Profile mit Namen, aber ohne Link (profilOffen)
   const scorers = await playerBase.where(and(visible, gte(playerStats.goals, 1))).orderBy(desc(playerStats.goals), asc(users.name)).limit(20);
   const playerElo = await playerBase.where(and(visible, gte(playerStats.matches, ELO_MIN_GAMES_FOR_RANKING))).orderBy(desc(playerStats.elo), asc(users.name)).limit(20);
 

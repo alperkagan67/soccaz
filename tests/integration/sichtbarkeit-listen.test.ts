@@ -56,9 +56,20 @@ describe("Mitspieler-Einträge", () => {
 });
 
 describe("Anfragbar ist nur, wer in der Liste steht", () => {
+  it("privates Profil: der Eintrag bleibt in der Liste (Name ohne Link, profilOffen false) und ist anfragbar (Nutzerentscheid 2026-12-04)", async () => {
+    const [spieler, captain] = [await makeUser("slp"), await makeUser("slq")];
+    const team = await makeTeam(captain.id, "SL Privat");
+    await createPost(spieler.id, { city: "Essen", day: tag(6, 12).toISOString().slice(0, 10) });
+    await db.update(users).set({ profilePublic: false }).where(eq(users.id, spieler.id));
+    const eintrag = (await listPosts({ city: "Essen" })).find((p) => p.userId === spieler.id);
+    expect(eintrag?.profilOffen).toBe(false);
+    await requestPlayer(captain.id, eintrag!.id, team.id);
+    expect((await db.select().from(notifications).where(eq(notifications.userId, spieler.id))).length).toBeGreaterThan(0);
+  });
+
   it.each([
-    ["privat", { profilePublic: false }],
     ["nicht eingerichtet", { onboardedAt: null }],
+    ["gesperrt", { bannedAt: new Date() }],
   ] as const)("%s: nicht gelistet, Anfrage mit derselben neutralen Meldung, keine Mitteilung", async (_name, aenderung) => {
     const [spieler, captain] = [await makeUser("sln"), await makeUser("slm")];
     const team = await makeTeam(captain.id, "SL Nur Liste");
@@ -72,15 +83,19 @@ describe("Anfragbar ist nur, wer in der Liste steht", () => {
 });
 
 describe("Spielerliste", () => {
-  it("zeigt eingerichtete öffentliche Konten, aber keine gesperrten, privaten oder nicht eingerichteten", async () => {
-    const [sichtbar, gesperrt, privat, offen] = [await makeUser("slls"), await makeUser("sllg"), await makeUser("sllp"), await makeUser("sllo")];
+  it("zeigt eingerichtete Konten (private mit Namen, ohne Profil-Link), aber keine gesperrten, nicht eingerichteten oder aus den Ranglisten abgewählten", async () => {
+    const [sichtbar, gesperrt, privat, offen, abgewaehlt] = [await makeUser("slls"), await makeUser("sllg"), await makeUser("sllp"), await makeUser("sllo"), await makeUser("slla")];
+    await db.update(users).set({ rankingsVisible: false }).where(eq(users.id, abgewaehlt.id));
     const stadt = "Essen";
     await sperren(gesperrt.id);
     await db.update(users).set({ profilePublic: false }).where(eq(users.id, privat.id));
     await db.update(users).set({ onboardedAt: null }).where(eq(users.id, offen.id));
     const finde = async (u: { id: string; name: string }) => (await listPlayers({ city: stadt, q: u.name })).rows.some((r) => r.id === u.id);
     expect(await finde(sichtbar)).toBe(true);
-    for (const u of [gesperrt, privat, offen]) expect(await finde(u)).toBe(false);
+    expect(await finde(privat)).toBe(true);
+    expect((await listPlayers({ city: stadt, q: privat.name })).rows.find((r) => r.id === privat.id)?.profilOffen).toBe(false);
+    expect((await listPlayers({ city: stadt, q: sichtbar.name })).rows.find((r) => r.id === sichtbar.id)?.profilOffen).toBe(true);
+    for (const u of [gesperrt, offen, abgewaehlt]) expect(await finde(u)).toBe(false);
   });
 });
 

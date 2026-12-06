@@ -29,8 +29,9 @@ export function autorLabel(name: string, sicht: LobbySicht): string {
 export type PersonRef = { key: string; label: string; href: string | null };
 
 /** `gastSichtbar`: die Person hat ihr Profil für Gäste sichtbar gemacht (Entscheid t2q): dann Name und Link für jede Sicht; sonst wie bisher. Nur Listen mit eigener Abfrage dieses Flags geben ihn an, Lobby/Spiel/Turnier lassen ihn weg. */
-export function personRef(sicht: LobbySicht, id: string, name: string, index: number, gastSichtbar = false): PersonRef {
-  return sicht === "member" || gastSichtbar ? { key: id, label: name, href: `/spieler/${id}` } : { key: `p${index}`, label: initialsOf(name), href: null };
+export function personRef(sicht: LobbySicht, id: string, name: string, index: number, gastSichtbar = false, profilOffen = true): PersonRef {
+  // `profilOffen` false: das Profil ist privat, der Name steht in der Liste (Nutzerentscheid 2026-12-04), aber ohne Link
+  return sicht === "member" || gastSichtbar ? { key: id, label: name, href: profilOffen || gastSichtbar ? `/spieler/${id}` : null } : { key: `p${index}`, label: initialsOf(name), href: null };
 }
 
 /**

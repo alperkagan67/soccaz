@@ -18,7 +18,7 @@ describe("personRef: Name für Gäste nur bei gast-sichtbarer Person", () => {
 });
 
 const form = (props: Partial<Parameters<typeof ProfileForm>[0]> = {}) =>
-  renderToStaticMarkup(createElement(ProfileForm, { name: "A B", city: "Essen", position: "Angriff", profilePublic: true, gastSichtbar: false, gastEntschieden: false, bio: null, gamer: { nickname: null, accentColor: null, shirtNumber: null, favoriteClub: null, strongFoot: null }, ...props }));
+  renderToStaticMarkup(createElement(ProfileForm, { name: "A B", city: "Essen", position: "Angriff", profilePublic: true, inRanglisten: true, gastSichtbar: false, gastEntschieden: false, bio: null, gamer: { nickname: null, accentColor: null, shirtNumber: null, favoriteClub: null, strongFoot: null }, ...props }));
 
 describe("Einstellungen: Wahl 'auch für Gäste sichtbar'", () => {
   it("Bestandskonto ohne Wahl: Frage sichtbar, nichts vorausgewählt, noch kein 18+-Häkchen", () => {

@@ -34,7 +34,7 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
       )}
 
       {user?.onboardedAt ? (
-        <PostForm defaultCity={user.city} min={min} />
+        <PostForm defaultCity={user.city} min={min} profilOeffentlich={user.profilePublic} />
       ) : (
         <p className="card text-sm text-muted">
           <Link href="/anmelden?next=/mitspieler" className="text-accent-fg underline">Melde dich an</Link>, um dich einzutragen.
@@ -59,7 +59,7 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
             <li key={p.id} className="card space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span>
-                  <PersonName person={personRef(sicht, p.userId, p.name, i)} className="font-semibold" />
+                  <PersonName person={personRef(sicht, p.userId, p.name, i, false, p.profilOffen)} className="font-semibold" />
                   <span className="block text-sm text-muted">{[sicht === "member" ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="text-right text-sm">{formatDate(new Date(`${p.day}T12:00:00Z`))}</span>
