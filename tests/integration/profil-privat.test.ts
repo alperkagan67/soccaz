@@ -5,7 +5,9 @@ import { matchEvents, matches, teamMembers, users } from "@/db/schema";
 import { playerStats } from "@/db/schema-community";
 import { gibProfilFuerMitgliederFrei, updateProfile } from "@/server/account";
 import { RANG_ALTER_FEHLER } from "@/lib/profil-gast";
-import { getPlayerProfile, getTeamProfile, leaderboards, listPlayers } from "@/server/profiles";
+import { getPlayerProfile, getTeamProfile, getTeamRosterView, leaderboards, listPlayers } from "@/server/profiles";
+import { listBoard } from "@/server/board";
+import { getLobby } from "@/server/lobby";
 import { teamRoster } from "@/server/roster";
 import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
 
@@ -37,9 +39,9 @@ describe("Ranglisten der Plattform", () => {
     const [offen, privat, weg] = [await makeUser("rgo"), await makeUser("rgp"), await makeUser("rgw")];
     await db.update(users).set({ profilePublic: false }).where(eq(users.id, privat.id));
     await db.update(users).set({ rankingsVisible: false }).where(eq(users.id, weg.id));
-    for (const u of [offen, privat, weg]) await db.insert(playerStats).values({ userId: u.id, matches: 9, goals: 3, elo: 1500 });
+    for (const u of [offen, privat, weg]) await db.insert(playerStats).values({ userId: u.id, matches: 9, goals: 3, elo: 9500 });
     const jetzt = new Date();
-    const r = await leaderboards({ city: "Essen", monthStart: new Date(jetzt.getFullYear(), jetzt.getMonth(), 1), monthEnd: new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1) });
+    const r = await leaderboards({ monthStart: new Date(jetzt.getFullYear(), jetzt.getMonth(), 1), monthEnd: new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1) });
     for (const liste of [r.scorers, r.playerElo]) {
       expect(liste.find((p) => p.id === offen.id)?.profilOffen).toBe(true);
       expect(liste.find((p) => p.id === privat.id)).toMatchObject({ name: privat.name, profilOffen: false });
@@ -91,7 +93,7 @@ describe("F1: Listen bei privatem Profil", () => {
     await db.update(users).set({ position: "Angriff", isVerifiedPro: true }).where(eq(users.id, offen.id));
     await db.update(users).set({ profilePublic: false, position: "Abwehr", isVerifiedPro: true }).where(eq(users.id, privat.id));
     for (const u of [offen, privat]) await db.insert(playerStats).values({ userId: u.id, matches: 8, goals: 2, elo: 1300 });
-    const { rows: list } = (await listPlayers({ city: "Essen" })) as unknown as { rows: Array<Record<string, unknown>> };
+    const list = [...(await listPlayers({ q: offen.name })).rows, ...(await listPlayers({ q: privat.name })).rows] as unknown as Array<Record<string, unknown>>;
     const o = list.find((p) => p.id === offen.id)!;
     const p = list.find((x) => x.id === privat.id)!;
     expect(o).toMatchObject({ city: "Essen", position: "Angriff", isVerifiedPro: true, matches: 8, goals: 2, elo: 1300 });
@@ -102,13 +104,13 @@ describe("F1: Listen bei privatem Profil", () => {
     const [offen, privat] = [await makeUser("f1ro"), await makeUser("f1rp")];
     await db.update(users).set({ isVerifiedPro: true }).where(eq(users.id, offen.id));
     await db.update(users).set({ profilePublic: false, isVerifiedPro: true }).where(eq(users.id, privat.id));
-    for (const u of [offen, privat]) await db.insert(playerStats).values({ userId: u.id, matches: 9, goals: 4, elo: 1600 });
+    for (const u of [offen, privat]) await db.insert(playerStats).values({ userId: u.id, matches: 9, goals: 4, elo: 9600 });
     const jetzt = new Date();
-    const r = await leaderboards({ city: "Essen", monthStart: new Date(jetzt.getFullYear(), jetzt.getMonth(), 1), monthEnd: new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1) });
+    const r = await leaderboards({ monthStart: new Date(jetzt.getFullYear(), jetzt.getMonth(), 1), monthEnd: new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1) });
     const o = r.playerElo.find((x) => x.id === offen.id)!;
     const p = r.playerElo.find((x) => x.id === privat.id)!;
-    expect(o).toMatchObject({ city: "Essen", isVerifiedPro: true, elo: 1600, matches: 9 });
-    expect(p).toMatchObject({ city: null, isVerifiedPro: false, elo: 1600, matches: 9 });
+    expect(o).toMatchObject({ city: "Essen", isVerifiedPro: true, elo: 9600, matches: 9 });
+    expect(p).toMatchObject({ city: null, isVerifiedPro: false, elo: 9600, matches: 9 });
   });
 });
 
@@ -128,5 +130,89 @@ describe("F2: Kader in Suche und Board", () => {
     expect(gast.find((m) => m.userId === u.id)?.position).toBeNull();
     const eigen = await teamRoster(home.id, { betrachterId: adminA.id }); // Mitglied des eigenen Teams
     expect(eigen.find((m) => m.userId === u.id)).toMatchObject({ position: "Abwehr", elo: 1450 });
+  });
+});
+
+// Security C (2026-12-06): Stadtfilter, Sortierung, Teamseite, Lobby und Board verraten bei privatem Profil nichts über den Namen hinaus.
+describe("Stadtfilter und Sortierung", () => {
+  it("mit Stadtfilter treffen nur freigegebene Profile; ohne Filter steht der private Name weiter in der Liste", async () => {
+    const [offen, privat] = [await makeUser("sf1"), await makeUser("sf2")];
+    await db.update(users).set({ city: "Dortmund" }).where(eq(users.id, offen.id));
+    await db.update(users).set({ city: "Dortmund", profilePublic: false }).where(eq(users.id, privat.id));
+    for (const u of [offen, privat]) await db.insert(playerStats).values({ userId: u.id, matches: 4, goals: 1, elo: 1200 });
+    const mit = (await listPlayers({ city: "Dortmund" })).rows.map((p) => p.id);
+    expect(mit).toContain(offen.id);
+    expect(mit).not.toContain(privat.id); // die Stadt privater Profile ist über den Filter nicht abfragbar
+    const ohne = (await listPlayers({ q: privat.name })).rows.map((p) => p.id);
+    expect(ohne).toContain(privat.id);
+    const jetzt = new Date();
+    const r = await leaderboards({ city: "Dortmund", monthStart: new Date(jetzt.getFullYear(), jetzt.getMonth(), 1), monthEnd: new Date(jetzt.getFullYear(), jetzt.getMonth() + 1, 1) });
+    expect(r.playerElo.some((p) => p.id === privat.id)).toBe(false);
+    expect(r.playerElo.some((p) => p.id === offen.id)).toBe(true);
+  });
+
+  it("Sortierung: private Profile zuletzt und alphabetisch, unabhängig von ihren verborgenen Zahlen; Freigegebene nach Spielzahl", async () => {
+    const tag = `srt${Date.now() % 100000}`;
+    const mk = async (name: string, pub: boolean, spiele: number) => {
+      const u = await makeUser("srt");
+      await db.update(users).set({ name, profilePublic: pub, city: "Bochum" }).where(eq(users.id, u.id));
+      await db.insert(playerStats).values({ userId: u.id, matches: spiele, goals: 0, elo: 1000 });
+      return u.id;
+    };
+    const [pubWenig, pubViel] = [await mk(`B ${tag}`, true, 2), await mk(`A ${tag}`, true, 9)];
+    const [privZ, privA] = [await mk(`Zeta ${tag}`, false, 99), await mk(`Alfa ${tag}`, false, 1)];
+    const ids = (await listPlayers({ q: tag })).rows.map((p) => p.id);
+    expect(ids).toEqual([pubViel, pubWenig, privA, privZ]); // erst freigegeben (viele Spiele zuerst), dann privat A-Z: 99 Spiele schiebt Zeta nicht nach vorn
+    const priv = (await listPlayers({ q: tag })).rows.filter((p) => !p.profilOffen);
+    for (const p of priv) expect(p).toMatchObject({ city: null, matches: null, goals: null });
+  });
+});
+
+describe("Teamseite, Lobby und Board: volle Sicht nur eigenes Team und Teilnehmer", () => {
+  it("Teamseite: Mitglieder sehen alles, Fremde bei privatem Profil nur den Namen, Plattform-Admin alles", async () => {
+    const { home, adminA, adminB } = await makeMatch();
+    const u = await makeUser("tsp");
+    await db.insert(teamMembers).values({ teamId: home.id, userId: u.id, role: "player" });
+    await db.update(users).set({ profilePublic: false, position: "Abwehr", isVerifiedPro: true }).where(eq(users.id, u.id));
+    const von = async (viewer: string | null, admin = false) => (await getTeamRosterView(home.id, viewer, admin)).members.find((m) => m.userId === u.id);
+    expect(await von(adminA.id)).toMatchObject({ position: "Abwehr", isVerifiedPro: true, privat: false }); // eigenes Team
+    expect(await von(adminB.id)).toMatchObject({ name: u.name, position: null, isVerifiedPro: false, privat: true }); // Fremder
+    expect(await von(adminB.id, true)).toMatchObject({ position: "Abwehr", privat: false }); // Plattform-Admin
+    await db.update(users).set({ profilePublic: true }).where(eq(users.id, u.id));
+    expect(await von(adminB.id)).toMatchObject({ position: "Abwehr", privat: false }); // Gegenprobe: freigegeben
+  });
+
+  it("Lobby: Teilnehmer sehen Profi und Kader, Fremde bei privatem Profil nur den Namen ohne Profi-Kennzeichen", async () => {
+    const { match, home, adminA } = await makeMatch();
+    const teil = await addPlayer(match.id, home.id, "lbt"); // Teilnehmer (privat, Profi)
+    const nur = await makeUser("lbn");
+    await db.insert(teamMembers).values({ teamId: home.id, userId: nur.id, role: "player" }); // Kader, nicht in der Lobby
+    for (const u of [teil, nur]) await db.update(users).set({ profilePublic: false, position: "Angriff", isVerifiedPro: true }).where(eq(users.id, u.id));
+    const fremd = await makeUser("lbf");
+    const sicht = async (id: string) => (await getLobby(match.id, { id, role: "player" }))!;
+    const proVon = (l: Awaited<ReturnType<typeof sicht>>) => l.participants.find((p) => p.userId === teil.id)!.isVerifiedPro;
+    const kaderVon = (l: Awaited<ReturnType<typeof sicht>>) => l.roster[home.id].find((m) => m.userId === nur.id)!;
+    const t = await sicht(adminA.id); // Teilnehmer desselben Spiels
+    expect(proVon(t)).toBe(true);
+    expect(kaderVon(t)).toMatchObject({ position: "Angriff", isVerifiedPro: true });
+    const f = await sicht(fremd.id); // Fremder
+    expect(proVon(f)).toBe(false);
+    expect(kaderVon(f)).toMatchObject({ name: nur.name, position: null, isVerifiedPro: false, privat: true });
+  });
+
+  it("Board: Profi-Kennzeichen privater Teilnehmer nur für Beteiligte sichtbar; Kader fremder Teams ohne Position und mit Kennzeichen privat", async () => {
+    const { match, home, adminA } = await makeMatch();
+    const teil = await addPlayer(match.id, home.id, "bdt");
+    await db.update(users).set({ profilePublic: false, isVerifiedPro: true }).where(eq(users.id, teil.id));
+    const fremd = await makeUser("bdf");
+    const proIn = async (viewer: string | null) => {
+      const e = (await listBoard({}, viewer)).find((x) => x.kind === "match" && x.id === match.id);
+      expect(e).toBeTruthy();
+      const p = (e as { homePlayers: { userId: string; isPro: boolean; privat: boolean }[] }).homePlayers.find((x) => x.userId === teil.id)!;
+      return p;
+    };
+    expect(await proIn(adminA.id)).toMatchObject({ isPro: true, privat: false });
+    expect(await proIn(fremd.id)).toMatchObject({ isPro: false, privat: true });
+    expect(await proIn(null)).toMatchObject({ isPro: false, privat: true });
   });
 });

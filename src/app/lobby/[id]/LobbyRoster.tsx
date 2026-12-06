@@ -5,7 +5,7 @@ import { positionAnzeige } from "@/lib/position-anzeige";
 
 // 013 M3 PR 5a (AC-17): Teilnehmer-Name und Rest-Kader der Lobby je Sicht. Reine Darstellung ohne Datenbank (renderToStaticMarkup-Test je Rolle).
 // Mitglied: Name, Link und Daten. Gast: Anzahl und Initialen. Reiner Hallenbetreiber: nur die Anzahl, keine Namen, Initialen, Links, Positionen oder Elo (Vertrag 012 AC-12, 013 Sichtbarkeitsmatrix).
-export type RosterRow = { userId: string; name: string; position: string | null; elo: number | null; isAdmin: boolean };
+export type RosterRow = { userId: string; name: string; position: string | null; elo: number | null; isAdmin: boolean; privat?: boolean };
 
 export function ParticipantName({ name, sicht, index }: { name: string; sicht: LobbySicht; index: number }) {
   return <span data-testid="participant-name" data-sicht={sicht}>{personLabel(name, sicht, index)}</span>;
@@ -34,7 +34,7 @@ export function LobbyRoster({ teamSlug, members, sicht }: { teamSlug: string; me
       <ul className="space-y-1 text-sm text-muted">
         {members.map((m) => (
           <li key={m.userId} className="flex items-center justify-between gap-2">
-            <Link href={`/spieler/${m.userId}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-accent-fg">{m.name}</Link>
+            {m.privat ? <span className="inline-flex min-h-11 items-center">{m.name}</span> : <Link href={`/spieler/${m.userId}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-accent-fg">{m.name}</Link>}
             <span className="text-sm">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
           </li>
         ))}

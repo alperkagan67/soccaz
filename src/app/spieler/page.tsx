@@ -48,9 +48,11 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
                   {p.isVerifiedPro && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs text-accent-fg">Profi</span>}
                   <span className="block text-sm text-muted">{[p.city, member ? positionAnzeige(p.position) : null].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
                 </span>
-                <span className="text-right text-sm text-muted">
-                  {p.matches ?? 0} Spiele · {p.goals ?? 0} Tore
-                </span>
+                {p.profilOffen ? (
+                  <span className="text-right text-sm text-muted">
+                    {p.matches ?? 0} Spiele · {p.goals ?? 0} Tore
+                  </span>
+                ) : null}
               </>
             );
             if (imLook) {

@@ -17,7 +17,7 @@ test("privates Profil: Name in Spielerliste, Rangliste und Mitspieler gesucht oh
   await newUser(privat, "pvt1"); // Willkommen mit „Nein, nur ich“ (Testhelfer wählt die erste Wahl mit „Nein“)
   const id = await userIdByEmail(`pvt1-${run}@test.local`);
   expect((await query<{ profile_public: boolean; rankings_visible: boolean }>("select profile_public, rankings_visible from users where id = $1", [id]))[0]).toEqual({ profile_public: false, rankings_visible: true });
-  await query("insert into player_stats (user_id, matches, goals, elo) values ($1, 12, 5, 1150) on conflict (user_id) do update set matches = 12, goals = 5, elo = 1150", [id]);
+  await query("insert into player_stats (user_id, matches, goals, elo) values ($1, 12, 5, 9800) on conflict (user_id) do update set matches = 12, goals = 5, elo = 9800", [id]);
   const morgen = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   await query("insert into free_player_posts (user_id, city, day, note) values ($1, 'Essen', $2, $3)", [id, morgen, NOTIZ]);
   const name = "Spieler pvt1";
@@ -28,7 +28,7 @@ test("privates Profil: Name in Spielerliste, Rangliste und Mitspieler gesucht oh
   await anderes.goto(`/spieler?q=${encodeURIComponent(name)}`);
   await expect(anderes.getByTestId("person-name").filter({ hasText: name })).toBeVisible();
   await expect(anderes.locator(`main a[href="/spieler/${id}"]`)).toHaveCount(0);
-  await anderes.goto("/rangliste?city=Gelsenkirchen");
+  await anderes.goto("/rangliste");
   await expect(anderes.getByTestId("person-name").filter({ hasText: name }).first()).toBeVisible();
   await expect(anderes.locator(`main a[href="/spieler/${id}"]`)).toHaveCount(0);
   await anderes.goto("/mitspieler");
@@ -55,7 +55,7 @@ test("privates Profil: Name in Spielerliste, Rangliste und Mitspieler gesucht oh
   await expect.poll(async () => (await query<{ rankings_visible: boolean }>("select rankings_visible from users where id = $1", [id]))[0].rankings_visible).toBe(false);
   await anderes.goto(`/spieler?q=${encodeURIComponent(name)}`);
   await expect(anderes.getByText("Keine Spieler gefunden.")).toBeVisible();
-  await anderes.goto("/rangliste?city=Gelsenkirchen");
+  await anderes.goto("/rangliste");
   await expect(anderes.getByTestId("person-name").filter({ hasText: name })).toHaveCount(0);
 
   // Wieder einschalten: nur mit „mindestens 18“ (nicht gespeichert)

@@ -92,8 +92,8 @@ describe("Spielerliste", () => {
     await db.update(users).set({ onboardedAt: null }).where(eq(users.id, offen.id));
     const finde = async (u: { id: string; name: string }) => (await listPlayers({ city: stadt, q: u.name })).rows.some((r) => r.id === u.id);
     expect(await finde(sichtbar)).toBe(true);
-    expect(await finde(privat)).toBe(true);
-    expect((await listPlayers({ city: stadt, q: privat.name })).rows.find((r) => r.id === privat.id)?.profilOffen).toBe(false);
+    expect(await finde(privat)).toBe(false); // mit Stadtfilter treffen nur freigegebene Profile (Security C: der Filter verriete sonst die Stadt)
+    expect((await listPlayers({ q: privat.name })).rows.find((r) => r.id === privat.id)?.profilOffen).toBe(false); // ohne Filter steht der private Name in der Liste
     expect((await listPlayers({ city: stadt, q: sichtbar.name })).rows.find((r) => r.id === sichtbar.id)?.profilOffen).toBe(true);
     for (const u of [gesperrt, offen, abgewaehlt]) expect(await finde(u)).toBe(false);
   });

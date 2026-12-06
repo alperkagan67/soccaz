@@ -45,7 +45,7 @@ function TeamColumn({ team, players, ready, free, loggedIn, paymentsOn }: { team
         <ul className="space-y-1 text-sm">
           {players.map((p) => (
             <li key={p.userId} className="flex items-center justify-between gap-2" data-testid="board-player" data-light={p.light ?? undefined}>
-              {loggedIn ? (
+              {loggedIn && !p.privat ? (
                 <Link href={`/spieler/${p.userId}`} className="flex min-h-11 min-w-0 items-center hover:text-accent-fg">
                   <span className="min-w-0 truncate">
                     {p.name}
@@ -145,7 +145,7 @@ function SearchCard({ s, loggedIn, mine, myWaitingTeamIds, shareBase }: { s: Boa
           <ul className="space-y-1 text-sm">
             {s.roster.map((p) => (
               <li key={p.userId} className="flex items-center justify-between gap-2">
-                {loggedIn ? <Link href={`/spieler/${p.userId}`} className="flex min-h-11 min-w-0 items-center hover:text-accent-fg"><span className="min-w-0 truncate">{p.name}</span></Link> : <span className="min-w-0 truncate">{p.name}</span>}
+                {loggedIn && !p.privat ? <Link href={`/spieler/${p.userId}`} className="flex min-h-11 min-w-0 items-center hover:text-accent-fg"><span className="min-w-0 truncate">{p.name}</span></Link> : <span className="min-w-0 truncate">{p.name}</span>}
                 <span className="shrink-0 text-xs text-muted">{[positionAnzeige(p.position), p.elo ? `Elo ${p.elo}` : null, p.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
               </li>
             ))}

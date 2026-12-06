@@ -96,6 +96,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       userId: users.id,
       name: sql<string>`coalesce(${users.nickname}, ${users.name})`, // Spitzname, sonst Name
       isVerifiedPro: users.isVerifiedPro,
+      profilePublic: users.profilePublic,
       teamId: matchParticipants.teamId,
       fromOutside: matchParticipants.isSubstitute,
       readyAt: matchParticipants.readyAt,
@@ -132,10 +133,11 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));
   const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
+  const vollSicht = Boolean(me) || membership !== null || platformAdmin; // Teilnehmer dieses Spiels (auch nach Absage oder Ende), Mitglieder der beiden Teams, Plattform-Admins
 
   const roster: Record<string, RosterMember[]> = {
-    [match.homeId]: await teamRoster(match.homeId),
-    [match.awayId]: await teamRoster(match.awayId),
+    [match.homeId]: await teamRoster(match.homeId, vollSicht ? undefined : { betrachterId: viewer?.id ?? null }),
+    [match.awayId]: await teamRoster(match.awayId, vollSicht ? undefined : { betrachterId: viewer?.id ?? null }),
   };
   const strength = { [match.homeId]: await teamStrength(match.homeId), [match.awayId]: await teamStrength(match.awayId) };
 
@@ -171,7 +173,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
     payments,
     roster,
     strength,
-    participants,
+    participants: participants.map(({ profilePublic, ...p }) => ({ ...p, isVerifiedPro: vollSicht || profilePublic ? p.isVerifiedPro : false })), // Profi-Kennzeichen privater Profile nur in der vollen Sicht
     counts: { home: countFor(match.homeId), away: countFor(match.awayId), readyHome: readyFor(match.homeId), readyAway: readyFor(match.awayId) },
     pendingStrangers,
     capacity: teamCapacity(match),

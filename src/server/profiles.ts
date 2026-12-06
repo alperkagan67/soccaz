@@ -232,8 +232,8 @@ export async function listPlayers(filter: { q?: string; city?: string; page?: nu
     })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
-    .where(and(ranglistenWhere(), filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
-    .orderBy(desc(sql`coalesce(${playerStats.matches}, 0)`), asc(users.name))
+    .where(and(ranglistenWhere(), filter.city ? and(eq(users.city, filter.city), eq(users.profilePublic, true)) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
+    .orderBy(desc(sql`case when ${users.profilePublic} then coalesce(${playerStats.matches}, 0) else -1 end`), asc(users.name)) // private Profile zuletzt und alphabetisch: die Reihenfolge verrät keine verborgene Spielzahl
     .limit(31)
     .offset((page - 1) * 30);
   return { rows: list.slice(0, 30), hasMore: list.length > 30, page };
@@ -257,7 +257,7 @@ export async function getTeamMemberElos(teamId: string): Promise<number[]> {
  * Kader eines Teams für die Teamseite. Datenschutz: Namen, IDs, Positionen und die Elo je Mitglied bekommen nur eingeloggte Nutzer (Mitglieder und Fremde);
  * Gäste (`viewerId` null) bekommen nur die Anzahl. Die Auswahl passiert hier im Server, nicht erst in der Oberfläche.
  */
-export async function getTeamRosterView(teamId: string, viewerId: string | null) {
+export async function getTeamRosterView(teamId: string, viewerId: string | null, plattformAdmin = false) {
   if (!viewerId) {
     // Gäste: nur zählen, die Namen werden gar nicht erst gelesen
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(teamMembers).where(eq(teamMembers.teamId, teamId));
@@ -268,16 +268,19 @@ export async function getTeamRosterView(teamId: string, viewerId: string | null)
       .innerJoin(users, eq(users.id, teamMembers.userId))
       .where(and(eq(teamMembers.teamId, teamId), gastSichtbarWhere()))
       .orderBy(teamMembers.role, teamMembers.joinedAt);
-    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number }[], offeneMitglieder: offen };
+    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number; privat: boolean }[], offeneMitglieder: offen };
   }
   const list = await db
-    .select({ userId: users.id, name: users.name, position: users.position, role: teamMembers.role, isVerifiedPro: users.isVerifiedPro, elo: sql<number>`coalesce(${playerStats.elo}, ${ELO_START})`.mapWith(Number) })
+    .select({ userId: users.id, name: users.name, position: users.position, role: teamMembers.role, isVerifiedPro: users.isVerifiedPro, profilePublic: users.profilePublic, elo: sql<number>`coalesce(${playerStats.elo}, ${ELO_START})`.mapWith(Number) })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
     .where(eq(teamMembers.teamId, teamId))
     .orderBy(teamMembers.role, teamMembers.joinedAt);
-  return { count: list.length, members: list, offeneMitglieder: [] as { userId: string; name: string }[] };
+  // F2 (Nutzerentscheid 2026-12-06, Security-Fund 2): volle Sicht nur für Mitglieder des eigenen Teams (und Plattform-Admins); alle anderen Angemeldeten sehen bei privatem Profil nur den Namen, die übrigen Felder verlassen den Server gar nicht erst
+  const eigenes = plattformAdmin || list.some((m) => m.userId === viewerId);
+  const members = list.map(({ profilePublic, ...m }) => (eigenes || profilePublic ? { ...m, privat: false } : { ...m, position: null, isVerifiedPro: false, elo: ELO_START, privat: true }));
+  return { count: list.length, members, offeneMitglieder: [] as { userId: string; name: string }[] };
 }
 
 /**
@@ -407,7 +410,7 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
     })
     .from(playerStats)
     .innerJoin(users, eq(users.id, playerStats.userId));
-  const visible = and(ranglistenWhere(), city ? eq(users.city, city) : undefined); // nur eingerichtete Konten, die in Ranglisten erscheinen wollen; private Profile mit Namen, aber ohne Link (profilOffen)
+  const visible = and(ranglistenWhere(), city ? and(eq(users.city, city), eq(users.profilePublic, true)) : undefined); // nur eingerichtete Konten, die in Ranglisten erscheinen wollen; private Profile mit Namen, aber ohne Link (profilOffen)
   const scorers = await playerBase.where(and(visible, gte(playerStats.goals, 1))).orderBy(desc(playerStats.goals), asc(users.name)).limit(20);
   const playerElo = await playerBase.where(and(visible, gte(playerStats.matches, ELO_MIN_GAMES_FOR_RANKING))).orderBy(desc(playerStats.elo), asc(users.name)).limit(20);
 

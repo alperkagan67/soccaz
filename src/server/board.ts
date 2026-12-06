@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { matchParticipants, matchRequests, matches, teams, users } from "@/db/schema";
+import { matchParticipants, matchRequests, matches, teamMembers, teams, users } from "@/db/schema";
 import { teamStats } from "@/db/schema-community";
 import { initialTeamElo, expectedScore } from "@/lib/elo";
 import { lightFor, type Light } from "@/components/PlayerLight";
@@ -12,8 +12,8 @@ import { teamRoster } from "./roster";
 
 export type BoardTeam = { id: string; name: string; slug: string; city: string; elo: number; playedMatches: number; strength: number; verified: boolean; members: number };
 /** light = null: für Gäste kein Status je Person (Vertrag 012 AC-12, 013 Sichtbarkeitsmatrix) */
-export type BoardPlayer = { userId: string; name: string; light: Light | null; isSubstitute: boolean; isPro: boolean };
-export type RosterEntry = { userId: string; name: string; position: string | null; elo: number | null; isAdmin: boolean };
+export type BoardPlayer = { userId: string; name: string; light: Light | null; isSubstitute: boolean; isPro: boolean; privat: boolean };
+export type RosterEntry = { userId: string; name: string; position: string | null; elo: number | null; isAdmin: boolean; privat: boolean };
 
 export type BoardMatch = {
   kind: "match";
@@ -99,11 +99,12 @@ export async function listBoard(filter: BoardFilter = {}, betrachterId: string |
       .where(and(eq(matches.visibility, "public"), inArray(matches.status, ["lobby", "confirmed"]), or(gt(matches.startsAt, new Date()), eq(matches.schedulingOpen, true)), filter.durationMin ? eq(matches.durationMin, filter.durationMin) : undefined))
       .orderBy(asc(matches.startsAt))
       .limit(60);
+    const eigeneTeams = new Set(betrachterId ? (await db.select({ teamId: teamMembers.teamId }).from(teamMembers).where(eq(teamMembers.userId, betrachterId))).map((t) => t.teamId) : []);
     const ids = [...new Set(rows.flatMap((m) => [m.homeTeamId, m.awayTeamId]))];
     const info = await teamInfo(ids);
     const parts = rows.length
       ? await db
-          .select({ matchId: matchParticipants.matchId, teamId: matchParticipants.teamId, userId: users.id, name: users.name, pro: users.isVerifiedPro, fromOutside: matchParticipants.isSubstitute, readyAt: matchParticipants.readyAt, paid: matchParticipants.paidCents })
+          .select({ matchId: matchParticipants.matchId, teamId: matchParticipants.teamId, userId: users.id, name: users.name, pro: users.isVerifiedPro, profilePublic: users.profilePublic, fromOutside: matchParticipants.isSubstitute, readyAt: matchParticipants.readyAt, paid: matchParticipants.paidCents })
           .from(matchParticipants)
           .innerJoin(users, eq(users.id, matchParticipants.userId))
           .where(inArray(matchParticipants.matchId, rows.map((m) => m.id)))
@@ -122,7 +123,8 @@ export async function listBoard(filter: BoardFilter = {}, betrachterId: string |
           .map((p) => {
             const isSubstitute = isSubstituteByRank(rank, p.fromOutside);
             rank += 1;
-            return { userId: p.userId, name: p.name, light: lightFor({ ready: p.readyAt !== null, paid: p.paid > 0 }, confirmed), isSubstitute, isPro: p.pro };
+            const voll = p.profilePublic || (betrachterId !== null && (eigeneTeams.has(teamId) || parts.some((x) => x.matchId === m.id && x.userId === betrachterId))); // privat: Kennzeichen nur eigenes Team und Teilnehmer desselben Spiels
+            return { userId: p.userId, name: p.name, light: lightFor({ ready: p.readyAt !== null, paid: p.paid > 0 }, confirmed), isSubstitute, isPro: voll ? p.pro : false, privat: !voll };
           });
       };
       const homePlayers = players(home.id);
@@ -161,7 +163,7 @@ export async function listBoard(filter: BoardFilter = {}, betrachterId: string |
       .orderBy(asc(matchRequests.startsAt))
       .limit(60);
     const info = await teamInfo([...new Set([...queue.map((q) => q.teamId), ...requests.flatMap((r) => (r.targetTeamId ? [r.teamId, r.targetTeamId] : [r.teamId]))])]);
-    const rosterOf = async (teamId: string): Promise<RosterEntry[]> => (await teamRoster(teamId, { betrachterId })).map((m) => ({ userId: m.userId, name: m.name, position: m.position, elo: m.elo, isAdmin: m.isAdmin }));
+    const rosterOf = async (teamId: string): Promise<RosterEntry[]> => (await teamRoster(teamId, { betrachterId })).map((m) => ({ userId: m.userId, name: m.name, position: m.position, elo: m.elo, isAdmin: m.isAdmin, privat: Boolean(m.privat) }));
     for (const q of queue) {
       const team = info.get(q.teamId)!;
       if (!strengthOk(team.strength)) continue;
