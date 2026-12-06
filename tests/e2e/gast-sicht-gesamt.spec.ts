@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type BrowserContext } from "@playwright/test";
 import { closeContexts, closeTestDb, run, seedUser } from "./helpers";
-import { query } from "./helpers-db";
+import { query, profilFuerMitglieder } from "./helpers-db";
 import { ROUTEN, type Eintrag } from "./gast-sicht-routen";
 
 // AC-17 Gast-Sicht-Gesamtprüfung (Dauertest, Entscheid t2q 2026-11-24): ALLE Routen aus src/app (Registry tests/e2e/gast-sicht-routen.ts, abgeleitet und gepinnt durch tests/unit/gast-sicht-routen.test.ts)
@@ -30,6 +30,7 @@ type Seed = { ids: Record<string, string>; secrets: string[]; avatare: string[] 
 
 async function seed(): Promise<Seed> {
   const z = await seedUser("gsz", NAME);
+  await profilFuerMitglieder(z); // freigegeben für Mitglieder (nicht für Gäste): für Gäste weiter nur Initialen; steht so vorn in der Spielerliste (private stehen zuletzt)
   const y = await seedUser("gsy", NAME_Y);
   const m = await seedUser("gsm", NAME_M);
   const rival = await seedUser("gsr", "Gegner Beispiel");
