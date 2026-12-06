@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
@@ -572,7 +572,7 @@ export async function ortNeuBestaetigen(matchId: string, eingabeTeamId: string):
   const [bestaetigt] = await db
     .select({ id: auditLog.id })
     .from(auditLog)
-    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.final"), sql`${auditLog.after}->>'teamId' = ${teamId}`, gt(auditLog.at, letzterAt)))
+    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.final"), sql`${auditLog.after}->>'teamId' = ${teamId}`, gte(auditLog.at, letzterAt)))
     .limit(1);
   return bestaetigt ? null : m.venueText;
 }
