@@ -899,6 +899,9 @@ body:has([data-look]:not([data-look-ende]) [data-einladungsseite]:not([style*="d
 .look [data-einladungsseite] [data-testid="gegner-kein-team"] form .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-einladungsseite] [data-testid="einladungslink-bestaetigen"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 
+/* 633: Klammer um den Seiteninhalt der Hülle (LookHuelle), ohne eigenen Kasten */
+.look > [data-look-inhalt] { display: contents; }
+
 /* Lobby mit Aktionsleiste am Handy: die Look-Fußzeile bekommt unten denselben Platz wie die gewöhnliche (globals.css: 11rem), sonst verdeckt die Leiste die letzten Links. Weniger als die 6rem von .lk-fuss darf hier nie stehen. */
 @media (max-width: 639.98px) {
   body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]:not([style*="display: none"]):not([style*="display: none"] *))[data-lobbyleiste] [data-look-fuss] { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
@@ -909,6 +912,3 @@ body:has([data-look]:not([data-look-ende]) [data-einladungsseite]:not([style*="d
   .look [data-lobbyseite] .lk-lobby-titel { gap: 0.125rem 0.5rem; font-size: 1.375rem; line-height: 1.15; }
   .look [data-lobbyseite] .lk-stand { padding: 0.875rem; }
 }
-
-/* 633: Klammer um den Seiteninhalt der Hülle (LookHuelle), ohne eigenen Kasten */
-.look > [data-look-inhalt] { display: contents; }
