@@ -21,7 +21,6 @@ const OFFEN: Record<string, number> = {
   "src/app/mitspieler/PostForm.tsx": 2,
   "src/app/teams/[slug]/TeamManage.tsx": 1,
   "src/components/ImageUpload.tsx": 1,
-  "src/components/InstallHint.tsx": 1,
   "src/components/Pager.tsx": 1, // Vorgabe knopfKlasse seit dem Look-Bündel
 };
 const dateien = (ordner: string): string[] =>
