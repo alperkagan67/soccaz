@@ -347,7 +347,7 @@ Vorschlag: (a) Worker starten einen Server nur mit Beendigung im selben Befehl o
 
 Wer ändert: AGENTS-SETUP.md (Rolle Writer) und CLAUDE.md (Stolperfallen); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
 
 ## 29. Dev-Server für Browserbelege: direkt `node …/next dev`, nie `npm run dev`
 
@@ -357,7 +357,7 @@ Vorschlag: Ein Dev-Server für Browserbelege wird nie über `npm run dev`, sonde
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Writer) und `CLAUDE.md` (Stolperfallen, Speicherregel); Regel-PR (Nutzer mergt). Sammelkandidat, nächster Regel-PR (nicht hetzen; Entscheid t2q).
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR).
+**Status:** nicht übernommen (Entscheid Orchestrator 2026-12-04): braucht zuerst eine Begründung.
 
 ## 30. Worktree-Aufräumen per Skript; Hilfsdateien im Scratchpad
 
@@ -367,7 +367,7 @@ Vorschlag: (a) Der Task Manager führt nach jedem Merge ein Worktree-Aufräum-Sk
 
 Wer ändert: `AGENTS-SETUP.md` (3a: Task Manager und Worker), `CLAUDE.md` (Konventionen, ein Halbsatz); Regel-PR (Nutzer mergt). Sammelkandidat, nächster Regel-PR (Entscheid t2q: JA).
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR). Vermerk (Entscheid Nutzer via t2q): die Allow-Regel für das Skript steht NUR lokal in der `settings.local.json` des Nutzers (nicht versioniert); der Aufruf nur aus dem Hauptrepo auf `main` mit absolutem Pfad steht in `docs/BETRIEB.md` (Abschnitt „Aufräum-Skript für Worktrees“). Der AGENTS-SETUP-3a-Anteil (Task Manager führt Trockenlauf und `--apply` nach jedem Merge und im Herzschlag aus) folgt im nächsten Regel-PR.
+**Status:** nicht als Regel übernommen (Entscheid Orchestrator 2026-12-04): Werkzeugfrage, als Backlog 545 geführt. Vermerk (Entscheid Nutzer via t2q): die Allow-Regel für das Skript steht NUR lokal in der `settings.local.json` des Nutzers (nicht versioniert); der Aufruf nur aus dem Hauptrepo auf `main` mit absolutem Pfad steht in `docs/BETRIEB.md` (Abschnitt „Aufräum-Skript für Worktrees“). Der 3a-Anteil läuft über Backlog 545.
 
 ## 31. Zahlungsformeln und Zahlungspflicht-Texte nie ungated; Zustand-Matrix im Review
 
@@ -377,7 +377,7 @@ Vorschlag: (a) Texte mit Rechtsfolge (Zahlungspflicht, Abbuchung, Betrag, Frist)
 
 Wer ändert: `AGENTS-SETUP.md` (Abschnitt 2.3, Reviewer-Prompt; Rolle Writer: Test-Hinweis); Regel-PR (Nutzer mergt). Sammelkandidat, nächster Regel-PR.
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR; Entscheid t2q: Kandidat 31).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
 
 ## 32. Doku bündeln: im Code-PR oder in einem Tages-Sammel-PR; main-CI nach Code-Merges; Wartezeit füllen
 
@@ -387,7 +387,7 @@ Vorschlag: (a) Doku-Änderungen gehören in den Code-PR, zu dem sie gehören (Au
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Doku-Worker, Abschnitt 3a/3b) und `CLAUDE.md` (Merge-Regel, ein Halbsatz „Doku gebündelt“); Regel-PR (Nutzer mergt). `docs/loop/HERZSCHLAG.md` ist bereits ergänzt (Sammel-PR vom 2026-12-03).
 
-**Status:** offen (Entwurf, noch kein Regel-PR; kein Beschluss).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04.
 ## 33. Texte von Sicherheits-PRs vor dem Push auf Zustandsbeschreibungen prüfen
 
 Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 4); das Repo ist öffentlich.
@@ -396,7 +396,7 @@ Vorschlag: Bei PRs mit Sicherheitsbezug prüft der Task Manager vor dem Push den
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Rolle Writer); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04.
 
 ## 34. Angaben zu offenen Sicherheitsfunden nie in Commits, die gepusht werden können
 
@@ -406,7 +406,7 @@ Vorschlag: Bis ein Fix gemergt ist, stehen Einzelheiten und Fundstellen nur auß
 
 Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** übernommen im Regel-PR #690 (CLAUDE.md, Stolperfallen). Entscheid Orchestrator 2026-12-04.
 
 ## 35. Löschlisten für Branches immer unmittelbar vor dem Löschen berechnen
 
@@ -416,7 +416,7 @@ Vorschlag: Gelöscht wird nur nach einer frisch erzeugten Liste; ein Branch komm
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Aufräumen); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss). Zu den übrigen Lehren des Tages ist kein neuer Kandidat nötig: Warten im Vordergrund (Hook, #653) und Ende-Beleg (Browser-Regel in `CLAUDE.md`) sind schon geregelt.
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04. Zu den übrigen Lehren des Tages ist kein neuer Kandidat nötig: Warten im Vordergrund (Hook, #653) und Ende-Beleg (Browser-Regel in `CLAUDE.md`) sind schon geregelt.
 
 ## 36. Typecheck in Prüfberichten nur mit Exit-Code und Ausgabe
 
@@ -426,7 +426,7 @@ Vorschlag: Ein Prüfauftrag verlangt für `npm run typecheck` den Befehl, den Ex
 
 Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 6); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
 
 ## 37. Gleichzeitige Testläufe nie in derselben Datenbank
 
@@ -436,7 +436,7 @@ Vorschlag: Läufe mit Aufräumen (Integration, Browser-Tests, Erstnutzer-Test) t
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04.
 
 ## 38. Port vor dem Serverstart prüfen
 
@@ -446,7 +446,7 @@ Vorschlag: Vor jedem Serverstart wird der zugeteilte Port mit `netstat -ano` gep
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
 
 ## 39. Browser-Sperre gilt für die ganze Worker-Datenbank
 
@@ -475,6 +475,58 @@ Anlass: 2026-12-04, eine Messung lief auf einem belegten Port; der Filter auf �
 Vorschlag: Der Port wird nie über das Zustandswort „LISTENING“ geprüft, sondern über die leere Gegenstelle, für IPv4 UND IPv6: `netstat -ano | grep -E ':<port> .*(0\.0\.0\.0:0|\[::\]:0)'` (keine Ausgabe = frei). Nur IPv4 zu prüfen reicht nicht, ein Server kann allein auf `[::]` lauschen. Ergänzt Kandidat 38.
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 42. Testserver mit leerem Stripe-Schlüssel starten
+
+Anlass: 2026-12-04, ein Browser-Fall zur Erstattung schlug lokal fehl, in der CI nicht. In dem Worktree war `STRIPE_SECRET_KEY` gesetzt; ein gesetzter Schlüssel hatte damals Vorrang vor `PAYMENTS_FAKE=1` (`src/server/payments/provider.ts`), der Testserver sprach also mit Stripe statt mit dem Fake-Anbieter. Mit leerer Variable beim Start liefen die Fälle grün.
+
+Vorschlag: Lokale Test- und Dev-Server sowie Playwright-Läufe in Worktrees werden immer mit `STRIPE_SECRET_KEY= PAYMENTS_FAKE=1 …` gestartet; kein Lauf mit Zahlungen AN ohne diese Leerung. `.env*` wird dafür weder gelesen noch geprüft. Ausnahme nur für einen ausdrücklich beauftragten Test gegen die Stripe-Testumgebung.
+
+Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt). Der Task Manager hat die Vorgabe schon als Arbeitsweise angeordnet.
+
+**Status:** offen als zweite Sicherung. Seit #712 wird mit `PAYMENTS_FAKE=1` nie der echte Anbieter benutzt; die Regel bleibt als doppelte Absicherung sinnvoll (Praxis seit 2026-12-04, Regel wartet auf den Nutzer).
+
+## 43. Fertig-Beleg: voller Unit-Lauf mit echtem Exit-Code
+
+Anlass: 2026-12-06, Mandat (Backlog 651): nach dem Wortwechsel liefen nur die neue und die betroffene Testdatei grün; `tests/unit/marke-socaz.test.ts:79` (Ausnahme-Liste) war im vollen Lauf rot. Beim Prüfer kam ein „Exit 0“ aus einer Pipe (`| tail`), nicht von `vitest`.
+
+Vorschlag: Jede Fertig-Meldung mit Code- oder Teständerung belegt `npx vitest run` (volle Unit-Suite) mit echtem Exit-Code (`; echo EXIT=$?` oder `${PIPESTATUS[0]}`, nie hinter einer Pipe); Einzeltests ersetzen ihn nicht. Der Prüfer führt den vollen Lauf selbst aus. Integration und e2e weiter nur nach „Slot frei“.
+
+Wer ändert: `CLAUDE.md` (Konventionen); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 44. Merge-Fenster: Code-PRs zuerst, Dependabot und Doku gebündelt danach
+
+Anlass: 2026-12-06, jeder Merge auf `main` (auch Dependabot oder Doku) macht alle offenen PRs „out of date“; `update-branch` und ein neuer CI-Lauf folgen, die Schlange schiebt sich.
+
+Vorschlag: Der Task Manager mergt zuerst Code-PRs (höchstens 2 gleichzeitig in der CI, bestehende Regel), danach Dependabot- und Doku-PRs gebündelt in einem Fenster; kein Doku- oder Dependabot-Merge zwischen zwei Code-PRs. **`update-branch` bleibt vor JEDEM Code-Merge** (Lehre: roter `main` durch Testrennen, wenn ein Code-PR ohne Nachziehen gemergt wird). Reine Doku-PRs brauchen kein `update-branch`, wenn `gh pr view` sie als CLEAN zeigt. Dependabot-PRs mit Code- oder Lockfile-Wirkung gelten als Code-PRs (`update-branch` vor dem Merge).
+
+Entscheid Orchestrator 06.12.: Kandidat 44 nur teilweise angenommen (Bündeln nach den Code-PRs ja; `update-branch` einmal pro Fenster nein).
+
+Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 8); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 45. Erstnutzer-Seed: Plan-Zustand per DB-Abfrage belegen, bevor der Agent startet
+
+Anlass: 2026-12-06, Lobby-PR1: „F1/Kopfwort“ wurde als Produktfehler gemeldet, war aber ein Seed-Fehler (der Plan-Zustand lag in der DB nicht vor).
+
+Vorschlag: Der Server-Worker belegt vor dem Start des Agenten jeden Seed aus dem Plan per DB-Abfrage (Zeilen und Werte, Ja/Nein je Seed); ein nicht belegter Seed gilt als nicht vorbereitet, der Agent startet nicht.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Server-Worker); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 46. Wächtertests: Gegenprobe gegen Umgehung, Ausnahmen mit Datei und Zeile
+
+Anlass: 2026-12-06, Review C-Fixes (`neustart/review-c-fixes.md`, F3): der `personRef`-Wächter besteht bei Literalen (`…, true, true)`), nimmt jede `page.tsx` aus und erkennt nur Variablen `m/p/s`; `src/lib/comment-sicht.ts:15` verlinkt private Profile ohne Alarm.
+
+Vorschlag: Jeder neue Wächtertest bekommt eine Gegenprobe, die ihn absichtlich verletzt (Literal, Alias, Spread, Ausnahme-Datei). Werden Argumente oder Namen geprüft, über den Syntaxbaum statt über Regex. Ausnahmelisten nennen Datei und Zeile, nie nur einen Dateinamen wie `page.tsx`.
+
+Wer ändert: `CLAUDE.md` (Konventionen) oder Prüferliste in `AGENTS-SETUP.md`; Regel-PR (Nutzer mergt).
 
 **Status:** offen (Kandidat, kein Beschluss).
 

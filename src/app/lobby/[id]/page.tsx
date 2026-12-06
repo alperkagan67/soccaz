@@ -3,7 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { formatDateTime, formatTime, toBerlinInputValue } from "@/lib/time";
 import { formatEuro } from "@/lib/money";
-import { hasFreeSlot, mindestJeTeam } from "@/lib/lobby-rules";
+import { bereitSoll, hasFreeSlot, mindestJeTeam } from "@/lib/lobby-rules";
+import { lobbyFrist } from "@/server/scheduled";
 import { ShareLink } from "@/components/ShareLink";
 import { ActionButton } from "@/components/ActionButton";
 import { regenerateGameInviteAction, revokeGameInviteAction } from "@/server/privategame-actions";
@@ -21,7 +22,7 @@ import { MIN_CHARGE_CENTS } from "@/server/payments/charge-run";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { cardModeActive, hasChargeRows, isDeadlineModel } from "@/server/wallet";
 import { cardPaymentsEnabled } from "@/server/settings";
-import { cardView } from "@/lib/card-view";
+import { cardView, karteGefragt } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
 import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
 import { hasOpenAuthorization } from "@/server/payments/authorize";
@@ -36,7 +37,8 @@ import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
-import { canViewLobby, getLobby } from "@/server/lobby";
+import { bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
+import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
 import { ChallengePanel } from "./ChallengePanel";
@@ -58,6 +60,7 @@ import { isOwner } from "@/lib/roles";
 import { CoverButton, CoverCoveringCard, ReleaseCover } from "./CoverShare";
 import { LobbyRoster, ParticipantName } from "./LobbyRoster";
 import { LobbyCaptainBarFor } from "./LobbyCaptainBar";
+import { fristText } from "@/lib/frist-text";
 
 export const metadata: Metadata = { title: "Lobby", robots: { index: false } };
 
@@ -66,7 +69,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const user = await getCurrentUser(); // Öffentliche Lobbys kann jeder ansehen
   const view = await getLobby(id, user ? { id: user.id, role: user.role } : null);
   if (!view) notFound();
-  if (!canViewLobby(view)) redirect(user ? "/app" : `/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+  // Turnierspiele haben keine eigene Lobby (Ergebnis auf der Spielseite, Überblick im Turnier). Vor der Zugangsprüfung: sie sind immer privat, wer sie sehen darf, entscheidet die Spielseite
+  if (view.match.kind === "tournament") redirect(`/spiele/${view.match.id}`);
+  if (!canViewLobby(view)) {
+    if (!user) redirect(`/anmelden?next=${encodeURIComponent(`/lobby/${id}`)}`);
+    return <KeinZugang />; // Backlog 524: Erklärung unter derselben Adresse, ohne Spieldaten
+  }
 
   const { match, payments, participants, counts, pendingStrangers, active, roster, strength, capacity } = view;
   const isPrivate = match.kind === "private";
@@ -77,13 +85,14 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const gegnerOffen = neuPrivat && match.awayKind === "private";
   const mindest = mindestJeTeam(match); // Mindestzahl bereiter Spieler je Team für dieses Spielformat
   const v = view.viewer ?? { id: "", platformAdmin: false, membershipTeamId: null, adminOf: [] as string[], participant: null, canManage: false, canJoin: false, teamFull: false, canJoinAsSubstitute: false };
-  if (match.kind === "tournament") redirect(`/spiele/${match.id}`); // Turnierspiele haben keine eigene Lobby: Ergebnis auf der Spielseite, Überblick im Turnier
   const confirmed = match.status === "confirmed";
   const abgebucht = v.canManage ? await hasChargeRows(db, match.id) : false; // nach der ersten Abbuchung gibt es kein Absage-Formular mehr (nur Admin 1, Finanzbereich)
   // Kartenmodell (Vertrag 012): Schalter card_payments_enabled, Standard AUS = Spiele ohne Kartenpflicht
   const zahlungenAusSeite = await zahlungenAus(); // Zahlungen AUS: kein Bezahl-Text auf der Seite
   const cardSwitchOn = await cardPaymentsEnabled(); // Schalter der Kartenzahlung (nicht das Kartenmodell dieses Spiels), nur für den Pausen-Hinweis
   const cardOn = await cardModeActive(db, match); // pro Spiel: Schalter EIN, Frist-Regel-Spiel und keine bezahlten Plätze aus dem Altmodell
+  const kartenAnzeige = karteGefragt(cardOn, payments.priceCents); // Backlog 520: bei 0 € weder Karten-Schritt noch Karten-Anzeigen
+  const ohnePreis = payments.priceCents === 0;
   // Sichtbarkeit je Betrachter wird HIER auf dem Server entschieden (Vertrag 012, AC-12/AC-20): Gäste sehen keinen Status je Person, Mitspieler nur die neutrale
   // rote Ampel ohne Grund, nur der Betroffene und der Captain/Veranstalter den echten Status. Der Rohstatus erreicht die Seite nie.
   // "Gast" für Namen = nicht angemeldet; "Gast" für den Zahlstatus je Person = keine Teilnahme (siehe audienceFor in card-visibility.ts)
@@ -134,6 +143,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const scheduling = isPrivate ? null : await getScheduling(match);
   const veto = isPrivate ? null : await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
   const hallCheck = isPrivate ? null : await getHallCheck(match.id, match.vetoStatus); // Privatspiel: kein Hallen-Veto, das Feld Halle und Termin zeigt den Stand
+  const pausiert = lobbyPause({ paymentsOn: payments.enabled, cardSwitchOn, deadlineModel: isDeadlineModel(match), hasLegacyMoney: participants.some((p) => p.paidCents > 0), priceCents: payments.priceCents, active }); // eine Quelle: Hinweis und Bestätigung
   const planning = match.status === "lobby" && (match.vetoStatus === "halls" || match.vetoStatus === "running");
   const open = Boolean(scheduling) || planning || (isPrivate && match.schedulingOpen); // Privatspiel nach Absage der Halle: Bezahlen und Bereit bleiben ausgeblendet bis zur Neuwahl
   const challengePending = match.challengeStatus === "pending" && match.status === "lobby";
@@ -157,9 +167,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         : step === 2
           ? teamIds.map((id) => ({ teamId: id, teamName: teamLabel(id), done: true, text: "Uhrzeit bestätigt, wartet auf die Hallen" }))
           : step === 3 || step === 4
-            ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome }, { id: match.awayId, name: match.awayName, ready: counts.readyAway }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= mindest, text: `${t.ready} von ${mindest} Spielern bereit` }))
+            ? [{ id: match.homeId, name: match.homeName, ready: counts.readyHome, da: counts.home }, { id: match.awayId, name: match.awayName, ready: counts.readyAway, da: counts.away }].map((t) => ({ teamId: t.id, teamName: t.name, done: t.ready >= bereitSoll(t.da, mindest), text: `${t.ready} von ${bereitSoll(t.da, mindest)} Spielern bereit` }))
             : [];
-  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen.") : (cardOn ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
+  const decisionTitle = step === 1 ? "Die Captains stimmen ab. Hier siehst du live, wer schon gewählt hat." : step === 2 ? (isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen.") : (kartenAnzeige ? "Jedes Team macht seine Spieler bereit (Karte hinterlegt)." : zahlungenAusSeite || ohnePreis ? "Jedes Team macht seine Spieler bereit." : "Jedes Team macht seine Spieler bereit und bezahlt.");
   const slots = scheduling ? windowSlots(scheduling.windows, match.durationMin, new Date()).map((d) => ({ value: toBerlinInputValue(d), label: `${formatTime(d)} Uhr` })) : [];
   const dayText = scheduling && scheduling.windows.length ? scheduling.windows.map((w) => new Date(w.from).toLocaleDateString("de-DE", { timeZone: "Europe/Berlin", weekday: "long", day: "2-digit", month: "2-digit" })).filter((d, i, a) => a.indexOf(d) === i).join(" oder ") : null;
   const myAdminTeam = [match.homeId, match.awayId].find((id) => v.adminOf.includes(id)) ?? null;
@@ -190,6 +200,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const mayBeHall = Boolean(user) && !v.participant && v.adminOf.length === 0 && !v.platformAdmin;
   const hallOperator = mayBeHall && user ? await isVenueManager(user.id) : false;
   const sicht = lobbySicht({ userId: user?.id ?? null, hallOperator, participant: Boolean(v.participant), teamAdmin: v.adminOf.length > 0, platformAdmin: v.platformAdmin });
+  // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
+  const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
+  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : sperre.text;
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
     { id: match.awayId, name: match.awayName, final: match.awayFinalAt },
@@ -197,10 +210,10 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     const list = participants.filter((p) => p.teamId === t.id);
     const paid = list.filter((p) => p.paid).length;
     const ready = list.filter((p) => p.ready).length;
-    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: list.length, complete: t.id === myFinalTeamId && list.length >= mindest && // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste)
-       ready === list.length && (cardOn ? teamCardsReady[t.id] === true : !payments.enabled || paid === list.length) };
+    return { id: t.id, name: t.name, confirmed: Boolean(t.final), ready, paid, total: bereitSoll(list.length, mindest), complete: t.id === myFinalTeamId && teamKomplett }; // nur für das eigene Team true: das andere Team liegt nie im Payload (auch nicht für Gäste); Regel wie der Server (teamComplete)
   });
   const myFinal = finalTeams.find((t) => t.id === myFinalTeamId);
+  const frist = active ? await lobbyFrist(match.id) : null;
   const stand = lobbyStand({
     signedIn: Boolean(user),
     status: match.status,
@@ -220,9 +233,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     canJoin: v.canJoin,
     canJoinAsSubstitute: v.canJoinAsSubstitute,
     teamFull: v.teamFull,
-    cardOn,
+    cardOn: kartenAnzeige,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered,
+    halleFehlt: active && !open && !match.venueName && !match.venueText,
+    darfOrtSetzen: v.canManage,
+    karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
     minReady: mindest,
     finalTeam: myFinal ? { confirmed: myFinal.confirmed, complete: myFinal.complete } : null,
@@ -249,6 +265,19 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     }
   }
 
+  // „Spieler einladen“ springt zum vorhandenen Einladen-Block (nur ein Anker auf der Seite, kein Link mit Token)
+  const einladenImCaptainBlock = !isPrivate || neuPrivat;
+  const einladenHref = sperre?.code === "zuwenig" && (einladenImCaptainBlock ? Boolean(myFinalTeamId && v.adminOf.includes(myFinalTeamId)) : Boolean(inviteUrl)) ? "#spieler-einladen" : null;
+  // Während der Planung steht die Frist oben. Sobald es eine Hauptaktion gibt: in „Dein Stand“ nur der Zeitpunkt (eine Zeile), der ganze Satz unter der Aktion; so stehen am Handy Frist und Hauptaktion in der ersten Ansicht
+  const fristKurz = frist && !open && <p className="text-sm font-semibold leading-5" data-testid="lobby-frist-kurz">Frist: Bis {formatDateTime(frist.frist)} Uhr</p>;
+  const fristHinweis = frist && (
+    <p className="card text-sm" data-testid="lobby-frist">
+      Frist: Bis {fristText(frist.frist, match.startsAt)} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
+      {frist.beitrittEndet ? " Danach kann auch niemand mehr beitreten." : ""}
+      {frist.austrittBis ? ` Austreten geht nur bis ${fristText(frist.austrittBis, match.startsAt)}.` : ""}
+    </p>
+  );
+
   return (
     <div className="space-y-4" data-lobbyseite={imLook ? "" : undefined}>
       {imLook ? (
@@ -264,7 +293,11 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
             statusTon={STATUS_TON_LOBBY[view.phase] ?? "info"}
             chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
           />
-          <LobbyStand aktion={stand.aktion ?? null} text={stand.zeile} anmeldenHref={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} spielHref={`/spiele/${match.id}`} uebersichtHref={zurUebersicht ? `/lobby/${match.id}/uebersicht` : undefined} />
+          {/* Frist dicht unter der Karte: am Handy bleibt die Hauptaktion in der ersten Ansicht */}
+          <div className="space-y-1">
+            <LobbyStand aktion={stand.aktion ?? null} text={stand.zeile} anmeldenHref={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} spielHref={`/spiele/${match.id}`} uebersichtHref={zurUebersicht ? `/lobby/${match.id}/uebersicht` : undefined} />
+            {fristKurz}
+          </div>
         </>
       ) : (
         <>
@@ -295,18 +328,22 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       <section className="card space-y-2" aria-label="Dein Stand" data-testid="lobby-stand" data-aktion={stand.aktion ?? "keine"}>
         <h2 className="font-semibold">Dein Stand</h2>
         <p className="text-sm" data-testid="lobby-stand-text">{stand.zeile}</p>
+        {fristKurz}
         {stand.aktion === "anmelden" && <Link href={`/anmelden?next=${encodeURIComponent(`/lobby/${match.id}`)}`} className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-anmelden">Anmelden</Link>}
+        {stand.aktion === "spielort" && <a href="#spielort" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">Spielort festlegen</a>}
         {stand.aktion === "spielseite" && <Link href={`/spiele/${match.id}`} className="btn btn-primary w-full sm:w-auto">Zur Spielseite</Link>}
       </section>
         </>
       )}
 
-      {lobbyPause({ paymentsOn: payments.enabled, cardSwitchOn, deadlineModel: isDeadlineModel(match), hasLegacyMoney: participants.some((p) => p.paidCents > 0), priceCents: payments.priceCents, active }) && (
+      {pausiert && (
         <p className="card text-sm" role="status" data-testid="lobby-pause-hinweis">
           <span aria-hidden>■ </span>
           {LOBBY_PAUSE_TEXT}
         </p>
       )}
+
+      {open && fristHinweis}
 
       {/* Handlungsbereich: die Hauptaktion steht direkt unter Dein Stand (Impeccable Lauf 2, P1-2), im Fluss, keine feste Leiste */}
 
@@ -317,7 +354,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           awayName={match.awayName}
           main={stand.aktion === "annehmen"}
           role={v.adminOf.includes(match.awayId) ? "target" : v.adminOf.includes(match.homeId) ? "challenger" : "viewer"}
-          deadlineText={match.schedulingDeadline ? `${formatDateTime(match.schedulingDeadline)} Uhr` : "–"}
+          deadlineText={match.schedulingDeadline ? fristText(match.schedulingDeadline, match.startsAt) : "–"}
         />
       )}
 
@@ -330,7 +367,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           teams={[{ id: match.homeId, name: match.homeName }, { id: match.awayId, name: match.awayName }]}
           turnTeamId={veto.turnTeamId}
           myTeamId={myAdminTeam}
-          deadlineText={veto.deadline ? `${formatDateTime(veto.deadline)} Uhr` : "–"}
+          deadlineText={veto.deadline ? fristText(veto.deadline, match.startsAt) : "–"}
           done={veto.status === "done"}
         />
       )}
@@ -342,7 +379,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           myTeamId={myAdminTeam}
           main={stand.aktion === "vorschlagen"}
           mainOptionId={stand.aktion === "abstimmen" ? mainTermOption(scheduling.options, myAdminTeam, myAdminTeam === match.homeId ? match.awayId : match.homeId) : null}
-          deadlineText={match.schedulingDeadline ? `${formatDateTime(match.schedulingDeadline)} Uhr` : "–"}
+          deadlineText={match.schedulingDeadline ? fristText(match.schedulingDeadline, match.startsAt) : "–"}
           minStart={scheduling.minStart}
           slots={slots}
           dayText={dayText}
@@ -362,35 +399,45 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={stand.aktion === "final"}
+          sperre={sperrText} einladenHref={einladenHref}
           teams={finalTeams}
         />
       )}
 
       {active && !open && (
         <MyActions
-          aus={kartenhinweisAus(zahlungenAusSeite, cardOn)}
+          aus={ohnePreis || kartenhinweisAus(zahlungenAusSeite, cardOn)}
+          halleFehlt={!match.venueName && !match.venueText}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
           hasTeam={Boolean(v.participant?.teamId)}
           main={stand.aktion}
-          card={cardOn && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
+          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
         />
       )}
 
+      {!open && fristHinweis}
+
       <LobbyCaptainBarFor
         role={{ active, canManage: v.canManage, adminTeams: v.adminOf.length, platformAdmin: v.platformAdmin }}
-          teams={teamsView.filter((t) => canAdminTeam(t.id)).map((t) => ({ id: t.id, name: t.name, count: t.count, ready: t.ready, cardsReady: cardOn ? teamCardsReady[t.id] === true : null }))}
+          teams={teamsView.filter((t) => canAdminTeam(t.id)).map((t) => ({ id: t.id, name: t.name, count: bereitSoll(t.count, mindest), ready: t.ready, cardsReady: kartenAnzeige ? teamCardsReady[t.id] === true : null }))}
           failures={failedForManager.map((f) => ({
             ...f,
             step: cover.canCover.includes(f.userId) ? <CoverButton matchId={match.id} targetUserId={f.userId} targetName={f.name} amounts={coverAmounts} mandateText={coverMandate} /> : null,
           }))}
         >
-          {(!isPrivate || neuPrivat) && teamsView.filter((t) => v.adminOf.includes(t.id) && !(gegnerOffen && t.id === match.awayId)).map((t) => <InviteBox key={t.id} teamId={t.id} teamName={t.name} quiet />)}
+          {einladenImCaptainBlock && (
+            <div id="spieler-einladen" className="scroll-mt-20 space-y-3 empty:hidden">
+              {teamsView.filter((t) => v.adminOf.includes(t.id) && !(gegnerOffen && t.id === match.awayId)).map((t) => <InviteBox key={t.id} teamId={t.id} teamName={t.name} quiet />)}
+            </div>
+          )}
       </LobbyCaptainBarFor>
 
       {isPrivate && inviteUrl && (!neuPrivat || gegnerOffen) && (
+        <div id={einladenImCaptainBlock ? undefined : "spieler-einladen"} className="scroll-mt-20">
         <ShareLink url={inviteUrl} title={neuPrivat ? "Link für den Captain des Gegners" : "Einladungslink zum Spiel"} shareText={neuPrivat ? `${match.homeName} lädt dich zu Privatspiel #${match.number} auf Socaz ein: nimm es mit deinem Team an.` : `Privatspiel #${match.number} auf Socaz: komm dazu!`} testId="game-invite" quiet hint={neuPrivat ? "Schick diesen Link an den Captain eines anderen Teams. Er nimmt das Spiel mit seinem vollständigen Team an, danach tragen sich eure Spieler hier in der Lobby ein." : `${participants.length} von ${match.maxPlayers ?? 10} Plätzen belegt. Wer den Link öffnet, meldet sich an oder registriert sich und landet direkt in diesem Spiel.`} />
+        </div>
       )}
 
       {inviteManager && match.status !== "cancelled" && (!neuPrivat || gegnerOffen) && (
@@ -403,12 +450,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
           <h2 className="font-semibold">Hallen werden angefragt</h2>
-          <p className="text-sm text-muted">Der Termin steht. Die Hallen bestätigen, ob sie zu diesem Termin frei sind. Ist eine Halle belegt, scheidet sie aus. Danach folgt das Veto{match.vetoTurnDeadline ? ` (Antwort bis ${formatDateTime(match.vetoTurnDeadline)} Uhr)` : ""}.</p>
+          <p className="text-sm text-muted">Der Termin steht. Die Hallen bestätigen, ob sie zu diesem Termin frei sind. Ist eine Halle belegt, scheidet sie aus. Danach folgt das Veto{match.vetoTurnDeadline ? ` (Antwort bis ${fristText(match.vetoTurnDeadline, match.startsAt)})` : ""}.</p>
           <ul className="grid gap-x-4 divide-y divide-line text-sm sm:grid-cols-2 sm:divide-y-0">
             {hallCheck.map((h) => (
               <li key={h.venueId} className="flex items-center justify-between gap-2 py-2" data-testid="hall-request" data-state={h.status}>
@@ -424,7 +471,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {match.status === "lobby" && active && !open && (
         <p className="card text-sm text-muted">
-          Das Spiel ist angesetzt und die Halle wird gebucht, sobald in beiden Teams mindestens {mindest} bereit sind.
+          Das Spiel ist angesetzt{match.venueName || match.venueText ? " und die Halle wird gebucht" : ""}, sobald in beiden Teams mindestens {mindest} bereit sind.
         </p>
       )}
 
@@ -432,12 +479,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
       {!open && !match.venueName && active && v.canManage && (
-        <section className="card space-y-2">
+        <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
           <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p className="card text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
+      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">
@@ -449,7 +496,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="card-costs">
           <h2 className="font-semibold">Kosten</h2>
           <p>
-            Halle {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
+            {match.venueName || match.venueText ? "Halle" : "Preis für"} {match.durationMin} Minuten: <strong>{formatEuro(payments.priceCents)}</strong>, geteilt durch alle Spieler.
           </p>
           <p className="text-muted">
             {v.participant?.teamId && estimateCents !== null ? <>{estimateFixed ? "Dein Anteil" : "Dein Anteil aktuell"}: <strong className="text-ink">{formatEuro(estimateCents)}</strong> (Miete geteilt durch die eingeteilten Spieler, mindestens {formatEuro(MIN_CHARGE_CENTS)} je Abbuchung). </> : null}
@@ -499,15 +546,15 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </section>
       )}
 
-      {canSeeLights && (cardOn ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled} />)}
+      {canSeeLights && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis} />)}
       <div className="grid gap-3 sm:grid-cols-2">
         {teamsView.map((t) => (
           <section key={t.id} className="card space-y-2">
             <div className="flex items-baseline justify-between gap-2">
               <h2 className="font-semibold">
-                {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="hover:text-accent-fg">{t.name}</Link>}
+                {altPrivat || (gegnerOffen && t.id === match.awayId) ? t.name : <Link href={`/teams/${t.slug}`} className="inline-flex min-h-11 min-w-11 items-center hover:text-accent-fg">{t.name}</Link>}
               </h2>
-              <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{mindest}</span>
+              <span className="text-sm text-muted">{isPrivate ? "" : `Elo ${strength[t.id].elo}${strength[t.id].matches === 0 ? " (geschätzt)" : ""} · `}{t.count} von {capacity} · bereit {t.ready}/{bereitSoll(t.count, mindest)}</span>
             </div>
             <ul className="space-y-2 text-sm">
               {participants.filter((p) => p.teamId === t.id).map((p, i) => (
@@ -519,7 +566,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
                     {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
                   </span>
                   <span className="flex items-center gap-2">
-                    {cardOn ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled} showLabel /> : null}
+                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis} showLabel /> : null}
                     {cover.canCover.includes(p.userId) && <CoverButton matchId={match.id} targetUserId={p.userId} targetName={p.name} amounts={coverAmounts} mandateText={coverMandate} />}
                     {active && p.userId !== user?.id && canAdminTeam(t.id) && (
                       <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={[]} canUnassign={altPrivat && !p.ready && !p.paid} />
@@ -565,6 +612,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           amountText={estimateCents !== null ? formatEuro(estimateCents) : null}
           myTeamId={myFinalTeamId}
           primary={false}
+          sperre={sperrText} einladenHref={einladenHref}
           teams={finalTeams}
         />
       )}

@@ -1,27 +1,23 @@
 "use client";
 
 // Schritt-für-Schritt-Ablauf auf EINER URL (Vertrag 013 Version 3, Abschnitt 4, AC-25/26): Fortschritt („Schritt 2 von 5“), Weiter und Zurück, ein Gedanke pro Schritt,
-// Pflichtprüfung je Schritt mit Fehler am Feld, Entwurf bleibt in der Browser-Sitzung erhalten (sessionStorage, nie auf dem Server), Enter = Weiter,
+// Pflichtprüfung je Schritt mit Fehler am Feld, Eingaben nur im Arbeitsspeicher der Seite (nichts im Browser-Speicher, nie auf dem Server; Neuladen beginnt von vorn), Enter = Weiter,
 // nach jedem Schrittwechsel springt der Fokus auf die Überschrift des Schritts. Keine neue Seite, kein `?schritt=`, keine Bewegung (Schrittwechsel ohne Animation).
 //
-// ACHTUNG Entwurf: Der Baustein speichert ALLE Feldwerte der Schritte im Klartext im sessionStorage des Browsers. Felder mit sensiblen Werten (Passwort, Zahlungsdaten,
-// Zustimmungen/Einwilligungen, Ausweis- oder Kontodaten) MÜSSEN im Schritt unter `nichtSpeichern` stehen; sie landen dann nie im Entwurf (tests/unit/assistent.test.ts).
+// Nutzerentscheid 04.12.: kein Browser-Speicher. Die Feldwerte leben nur im Zustand der Komponente (Arbeitsspeicher); beim Neuladen oder Schließen sind sie weg.
 //
 // Benutzung: `schritte` enthält Funktionen (`render`, `pruefe`) und gehört deshalb in eine Client-Komponente; nur `abschlussAction` darf eine Server-Aktion sein
 // (Signatur wie bei `Form`: (vorher, formData) => ActionState; die Werte aller Felder gehen als FormData hinein, bestehende Aktionen bleiben nutzbar).
-import { useEffect, useId, useMemo, useRef, useState, useTransition, type ChangeEvent, type ReactNode, type SyntheticEvent } from "react";
+import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ChangeEvent, type ReactNode, type SyntheticEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import type { ActionState } from "@/lib/validation";
 import {
-  entwurfSchluessel,
   fortschritt,
   istLetzterSchritt,
-  leseEntwurf,
   schrittAusVerlauf,
   schrittStatus,
-  serialisiereEntwurf,
   setzeWert,
   springeZuFehler,
   springeZurueckZu,
@@ -92,10 +88,12 @@ function alleFehler(schritte: readonly AssistentSchritt[], werte: Werte): Fehler
   return fehler;
 }
 
+const keinAbo = () => () => {};
+
 export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false, look = false, abbrechenHref, klasse = "", seite }: AssistentProps) {
   const uid = useId();
   const [z, setZ] = useState<Zustand>(() => startZustand(anfangswerte ?? {}));
-  const [bereit, setBereit] = useState(false); // erst nach dem Lesen des Entwurfs wird geschrieben (sonst überschreibt der leere Start den Entwurf)
+  const bereit = useSyncExternalStore(keinAbo, () => true, () => false); // erst wenn der Baustein im Browser aktiv ist (nach der Hydration), nimmt das Formular Eingaben an (Klick vor der Hydration, Backlog 224)
   const [fertig, setFertig] = useState(false);
   const [allgemein, setAllgemein] = useState<string | undefined>();
   const [fokusUeberschrift, setFokusUeberschrift] = useState(0);
@@ -109,11 +107,17 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     zRef.current = z; // aktueller Zustand für die Schreibzugriffe nach dem Abschluss (die Klick-Closure kennt nur den Stand beim Absenden)
   }, [z]);
 
-  const infos = useMemo<readonly SchrittInfo[]>(() => schritte.map((s) => ({ id: s.id, felder: s.felder, nichtSpeichern: s.nichtSpeichern })), [schritte]);
-  const infosRef = useRef(infos);
+  // Nach dem Neuladen sind die Eingaben weg (kein Browser-Speicher), der Browser stellt aber die alte Scrollposition wieder her: an den Anfang, damit die Überschrift von Schritt 1 sichtbar ist
   useEffect(() => {
-    infosRef.current = infos; // vor den Effekten unten, damit Lesen und Schreiben des Entwurfs die aktuellen Schritte kennen
-  }, [infos]);
+    const alt = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+    return () => {
+      window.history.scrollRestoration = alt;
+    };
+  }, []);
+
+  const infos = useMemo<readonly SchrittInfo[]>(() => schritte.map((s) => ({ id: s.id, felder: s.felder })), [schritte]);
   // Rückfall für Browser ohne :has(): Kopf, Fuß und Navigation weg über ein Attribut am body (nur solange der Assistent steht)
   // Wichtig: Next hält die vorherige Seite beim Wegnavigieren versteckt im Dokument (Activity); die Effekt-Aufräumung läuft dann trotzdem. Darum trägt der Abschnitt ein
   // Ende-Zeichen (`data-fokus-ende`), und das CSS blendet Kopf, Fuß und Navigation nur aus, solange ein Abschnitt OHNE dieses Zeichen im Dokument steht.
@@ -128,7 +132,6 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
       document.body.removeAttribute("data-fokus-layout");
     };
   }, [look, fertig]);
-  const key = entwurfSchluessel(id);
   const anzahl = schritte.length;
   const aktuell = schritte[Math.min(z.schritt, anzahl - 1)];
   const letzter = istLetzterSchritt(z, anzahl);
@@ -140,27 +143,6 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     setRichtung(z.schritt > letzterSchritt ? "vor" : "zurueck");
     setLetzterSchritt(z.schritt);
   }
-
-  // Entwurf lesen (nach dem Mount, kein Unterschied zwischen Server- und Browser-Markup)
-  useEffect(() => {
-    try {
-      const entwurf = leseEntwurf(window.sessionStorage.getItem(key), infosRef.current);
-      if (entwurf) setZ((alt) => ({ ...alt, schritt: entwurf.schritt, werte: { ...alt.werte, ...entwurf.werte } }));
-    } catch {
-      /* sessionStorage nicht verfügbar (privater Modus): der Ablauf läuft ohne Entwurf weiter */
-    }
-    setBereit(true);
-  }, [key]);
-
-  // Entwurf schreiben
-  useEffect(() => {
-    if (!bereit || fertig) return;
-    try {
-      window.sessionStorage.setItem(key, serialisiereEntwurf(z, infosRef.current));
-    } catch {
-      /* siehe oben */
-    }
-  }, [bereit, fertig, key, z]);
 
   // Browser-Verlauf (nur auf Wunsch): jeder Schritt bekommt einen Eintrag mit derselben Adresse; `verlauf` merkt sich, für welchen Schritt der aktuelle Eintrag steht
   const verlauf = useRef<number | null>(null);
@@ -216,14 +198,6 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     setFokusUeberschrift((x) => x + 1);
   };
 
-  const entwurfLoeschen = () => {
-    try {
-      window.sessionStorage.removeItem(key);
-    } catch {
-      /* siehe oben */
-    }
-  };
-
   const abschliessen = () => {
     const fehler = alleFehler(schritte, z.werte);
     if (Object.keys(fehler).length > 0) {
@@ -235,35 +209,23 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     const daten = new FormData();
     for (const s of schritte) for (const name of s.felder) daten.set(name, z.werte[name] ?? "");
     setAllgemein(undefined);
-    entwurfLoeschen(); // bei Erfolg oder Weiterleitung bleibt kein alter Entwurf liegen; bei einem Fehler schreibt der Effekt ihn wieder
     startTransition(async () => {
       let antwort: ActionState;
       try {
         antwort = await abschlussAction(undefined, daten);
       } catch (fehler) {
         if (istWeiterleitung(fehler)) throw fehler; // eine Weiterleitung der Aktion ist kein Fehler
-        // Ausnahme (z. B. Netzwerkfehler): nichts ist verloren, der Entwurf wird wieder geschrieben und der Nutzer sieht eine Meldung
+        // Ausnahme (z. B. Netzwerkfehler): die Eingaben stehen noch im Formular, der Nutzer sieht eine Meldung
         setAllgemein(t("ui.confirmFailed"));
-        try {
-          window.sessionStorage.setItem(key, serialisiereEntwurf(zRef.current, infos));
-        } catch {
-          /* siehe oben */
-        }
         return;
       }
       if (!antwort?.error && !antwort?.fieldErrors) {
-        entwurfLoeschen(); // sicher weg, auch wenn zwischenzeitlich geschrieben wurde
         setFertig(true);
         return;
       }
       setAllgemein(antwort.error);
       setZ((alt) => springeZuFehler(alt, infos, antwort.fieldErrors ?? {}));
       setFokusFehler((x) => x + 1);
-      try {
-        window.sessionStorage.setItem(key, serialisiereEntwurf(zRef.current, infos));
-      } catch {
-        /* siehe oben */
-      }
     });
   };
 

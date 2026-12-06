@@ -2,8 +2,9 @@ import { randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady } from "./flows";
+import { fremderBrowserSpeicher } from "./speicher";
 import { closeContexts, closeTestDb, createTeam, devLogin, onboard, run, teamIdByName } from "./helpers";
-import { query } from "./helpers-db";
+import { query, setPlatformSetting } from "./helpers-db";
 
 // 013 v3 AC-26, Paket 4c: Spieler-Onboarding "Willkommen" Schritt für Schritt auf /willkommen (Baustein Assistent). Nur CI (Shard in tests/e2e-shards.json).
 // Vier Schritte: Du (Name, Stadt), Alter, Dein Start (Position, Profil für Gäste ab 18, Einstiegsweiche ohne Einladungslink), Los geht's (Kurzzeile, Zustimmung); die Zusammenfassung entfällt.
@@ -15,8 +16,6 @@ test.describe.configure({ mode: "serial" });
 
 const AXE = join(process.cwd(), "node_modules", "axe-core", "axe.min.js");
 const VIEWPORTS = { handy: { width: 390, height: 844 }, desktop: { width: 1280, height: 900 } } as const;
-/** Entwurfsschlüssel je Konto (assistent:spieler-onboarding-v2:<Nutzer-ID>). */
-const draftKey = async (email: string) => `assistent:spieler-onboarding-v2:${(await userRow(email)).id}`;
 
 test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
@@ -47,7 +46,6 @@ async function freshUser(browser: Browser, key: string, viewport: { width: numbe
 /** Alle Felder nur innerhalb des Assistenten adressieren (strict mode, Lehre aus der Halle). */
 const form = (page: Page) => page.getByTestId("assistent");
 const weiter = (page: Page) => page.getByTestId("assistent-weiter");
-const zurueck = (page: Page) => page.getByTestId("assistent-zurueck");
 const schritt = (page: Page, n: number) => expect(form(page)).toHaveAttribute("data-schritt", String(n));
 const userRow = async (email: string) =>
   (
@@ -125,36 +123,10 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     await expect(page.getByTestId("onboarding-kurz")).not.toContainText("1995");
     expect(await axeViolations(page), "Schritt 4").toEqual([]);
 
-    // Neuladen: der Entwurf bleibt (Name, Stadt, Position, Profil-Wahl), das Geburtsdatum, die Zustimmung und der Weg NICHT
-    const DRAFT = await draftKey(email);
-    const draft = await page.evaluate((k) => window.sessionStorage.getItem(k) ?? "", DRAFT);
-    expect(draft).toContain("Essen");
-    expect(draft).not.toContain("1995-05-05");
-    expect(draft).not.toContain("birthDate");
-    expect(draft).not.toContain("terms");
-    expect(draft).not.toContain("umschauen"); // die Rolle wird nirgends gespeichert
-    await page.reload();
-    await expect(page.getByTestId("assistent-abschluss")).toBeEnabled({ timeout: 60_000 }); // letzter Schritt: kein Weiter, sondern Los geht's
-    await schritt(page, 4);
-    await expect(page.getByTestId("summary-birthdate-missing")).toBeVisible();
-
-    // „Ändern“ springt zum ersten Schritt; zurück zu Schritt 2: Datum erneut; Schritt 3: der Weg fehlt nach dem Neuladen (nicht gespeichert) und wird neu gewählt
-    await zurueck(page).click();
-    await schritt(page, 3);
-    await expect(form(page).getByLabel(/^Position/)).toHaveValue("Angriff"); // Position aus dem Entwurf
-    await zurueck(page).click();
-    await schritt(page, 2);
-    await form(page).getByLabel(/^Geburtsdatum/).fill("1995-05-05");
-    await weiter(page).click();
-    await schritt(page, 3);
-    await expect(form(page).getByRole("radio", { name: /^Nein/ })).toBeChecked(); // Profil-Wahl aus dem Entwurf
-    await weiter(page).click();
-    await expect(page.getByTestId("error-rolle")).toBeVisible(); // der Weg war nicht gespeichert
-    await form(page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
-    await weiter(page).click();
-    await schritt(page, 4);
+    // Nichts im Browser-Speicher (Nutzerentscheid 04.12.): weder Entwurf noch Geburtsdatum noch Zustimmung
+    expect(await fremderBrowserSpeicher(page)).toEqual([]);
     await expect(page.getByTestId("summary-birthdate-missing")).toHaveCount(0);
-    expect(await axeViolations(page), "Schritt 4 nach dem Neuladen").toEqual([]);
+    expect(await axeViolations(page), "Schritt 4").toEqual([]);
 
     // Abschluss ohne Zustimmung: Fehler am Feld (auch per Enter)
     await page.getByTestId("assistent-abschluss").click();
@@ -168,7 +140,39 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     expect(row.position).toBe("Angriff");
     expect(row.profile_guest_visible).toBe(false); // „Nein“ gewählt
     expect(row.profile_guest_decided_at).not.toBeNull();
-    expect(await page.evaluate((k) => window.sessionStorage.getItem(k), DRAFT)).toBeNull(); // Entwurf nach dem Abschluss gelöscht
+    expect(await fremderBrowserSpeicher(page)).toEqual([]); // nichts im Browser-Speicher
+  });
+}
+
+// Backlog 627/628: am Handy verdeckt keine Knopfleiste den Erklärsatz; Fortschrittsliste und „Pflichtfeld“ sind mindestens 14 px groß, in beiden Looks
+for (const look of [false, true]) {
+  test(`Handy, ${look ? "neuer" : "alter"} Look: Erklärsatz frei, Fortschritt und „Pflichtfeld“ mindestens 14 px`, async ({ browser }) => {
+    await setPlatformSetting("look_start_enabled", look);
+    try {
+      const { page } = await freshUser(browser, look ? "wk627an" : "wk627aus", VIEWPORTS.handy);
+      await expect(weiter(page)).toBeEnabled({ timeout: 60_000 });
+      const zuKlein = () =>
+        form(page).evaluate((wurzel) =>
+          [...wurzel.querySelectorAll("ol li, ol li span, label span, legend span")]
+            .filter((el) => el.getClientRects().length > 0 && (el.closest("ol") !== null || el.textContent?.trim() === "Pflichtfeld"))
+            .filter((el) => el.getBoundingClientRect().width > 2 && parseFloat(getComputedStyle(el).fontSize) < 14)
+            .map((el) => `${el.tagName} ${getComputedStyle(el).fontSize} ${(el.textContent ?? "").trim().slice(0, 30)}`),
+        );
+      expect(await zuKlein(), "Schritt 1").toEqual([]);
+      if (look) {
+        // die Leiste liegt im Fluss: sie kann nichts überdecken, auch auf keinem späteren Schritt
+        await expect(page.locator(".ak-willkommen .ak-aktionen")).toHaveCSS("position", "static");
+      } else {
+        await bisDeinSpiel(page);
+        await form(page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
+        const satz = page.getByTestId("rolle-umschauen-hinweis");
+        await satz.evaluate((el) => el.scrollIntoView({ block: "end" }));
+        expect(await satz.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.left + r.width / 2, r.bottom - 3)); })).toBe(true);
+        expect(await zuKlein(), "Schritt 3").toEqual([]);
+      }
+    } finally {
+      await setPlatformSetting("look_start_enabled", false);
+    }
   });
 }
 
@@ -301,7 +305,6 @@ test("Ziel ist schon eine Einladung: keine Einstiegsweiche im Schritt „Dein St
 
 test("Unter 16: Weiter bleibt im Schritt Alter mit klarem Text (kein Konto wird gelöscht, nichts gespeichert); die Ablehnung am Server deckt die Integration player-onboarding-action", async ({ browser }) => {
   const { page, email } = await freshUser(browser, "wk5");
-  const DRAFT = await draftKey(email);
   await expect(weiter(page)).toBeEnabled({ timeout: 60_000 });
   await form(page).getByLabel(/^Stadt/).selectOption("Essen");
   await clickReady(weiter(page));
@@ -314,7 +317,7 @@ test("Unter 16: Weiter bleibt im Schritt Alter mit klarem Text (kein Konto wird 
   await expect(page.getByTestId("error-birthDate")).toContainText("Socaz ist ab 16");
   await expect(form(page).getByLabel("Jahr", { exact: true })).toBeFocused();
   expect(await userRow(email)).toBeDefined(); // das Konto besteht weiter
-  expect(await page.evaluate((k) => window.sessionStorage.getItem(k), DRAFT) ?? "").not.toContain(String(year));
+  expect(await fremderBrowserSpeicher(page), "das Geburtsjahr steht nirgends im Browser-Speicher").toEqual([]);
   expect(page.url()).not.toContain("unter-16");
 });
 
