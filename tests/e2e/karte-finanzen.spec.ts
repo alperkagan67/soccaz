@@ -76,7 +76,7 @@ async function scenario(browser: import("@playwright/test").Browser, model: Mode
   await b.goto(`/lobby/${matchId}`);
   await clickReady(a.getByRole("button", { name: "Ich bin bereit" }));
   await clickWhenReady(b, "Ich bin bereit");
-  await expect(b.getByTestId("match-status").filter({ hasText: "Bestätigt" })).toBeVisible();
+  await expect(b.getByTestId("match-status").filter({ hasText: "Teams bereit" })).toBeVisible(); // 569: „Bestätigt“ erst nach beiden Captains
 
   // Der Buchungsauftrag ist entstanden und die Admins wurden informiert
   const jobs = await query<{ status: string }>("select status from booking_jobs where match_id = $1", [matchId]);

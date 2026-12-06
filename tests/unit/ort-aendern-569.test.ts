@@ -29,6 +29,20 @@ describe("Fund 1: Spielort ändern aus der Übersicht", () => {
   });
 });
 
+describe("Kopfwort: „Teams bereit“ vor der Bestätigung beider Captains, Fokus für ?ort=1", () => {
+  const lobby = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+  it("Kopf sagt „Teams bereit“, solange nicht beide Captains bestätigt haben; sonst das Wort der Phase", () => {
+    expect(lobby).toContain('const kopfWort = view.phase === "bestaetigt" && !finalDone ? "Teams bereit" : status.label;');
+    expect(lobby).toContain("status={kopfWort}");
+  });
+  it("Ortsfeld wird mit ?ort=1 fokussiert und die Rückmeldung unterscheidet Speichern und Entfernen", () => {
+    expect(lobby).toContain("fokus={ortAendernGewuenscht}");
+    const client = readFileSync("src/app/lobby/[id]/LobbyClient.tsx", "utf8");
+    expect(client).toContain('document.getElementById("venue")');
+    expect(client).toContain('"Spielort entfernt."');
+  });
+});
+
 describe("Fund 2: „Bezahlen“ erst nach beiden Captain-Bestätigungen erledigt", () => {
   it("genug Spieler bereit (Phase 4), Captains noch offen: Bezahlen ist der aktuelle Schritt, nicht erledigt", () => {
     expect(schritte(true)).toEqual(["done", "done", "current"]);

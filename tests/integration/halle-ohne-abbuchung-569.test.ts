@@ -149,7 +149,8 @@ describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
     await setVenue(m.adminA.id, m.match.id, "Sporthalle Süd");
     const b1 = await eingetragen(m.adminB.id);
     expect(b1).toHaveLength(1);
-    expect(b1[0].body).toContain("Sporthalle Süd");
+    expect(b1[0].body).toBe("Der Spielort wurde geändert. Prüft ihn in der Lobby."); // ohne Ortsnamen: bei Drosselung wäre er veraltet
+    expect(b1[0].body).not.toContain("Sporthalle");
     expect(await eingetragen(m.adminA.id)).toHaveLength(0); // wer es selbst eingetragen hat, braucht keine Mitteilung
     await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
     expect(await eingetragen(m.adminB.id)).toHaveLength(1); // Spam-Schutz
@@ -173,6 +174,25 @@ describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
     expect(await ort(m)).toBe("Sporthalle Süd");
     await setVenue(m.adminA.id, m.match.id, "  "); // leer (nur Leerzeichen) ist vor der Bestätigung ein Leeren und kein Fehler
     expect(await ort(m)).toBeNull();
+  });
+
+  it("F1: vor der Bestätigung: nur Leerzeichen ohne vorherigen Ort ist ein Fehler (nicht 'Gespeichert.'); war ein Ort da, ist es ein ehrliches Entfernen", async () => {
+    const leer = await bereitesSpiel(null);
+    for (const roh of ["   ", "", "	 "]) await expect(setVenue(leer.adminA.id, leer.match.id, roh)).rejects.toThrow(SPIELORT_UNSICHTBAR);
+    expect(await ort(leer)).toBeNull();
+    const mit = await bereitesSpiel("Sporthalle Süd");
+    await setVenue(mit.adminA.id, mit.match.id, "   ");
+    expect(await ort(mit)).toBeNull(); // entfernt
+    await expect(setVenue(mit.adminA.id, mit.match.id, "   ")).rejects.toThrow(SPIELORT_UNSICHTBAR); // jetzt war keiner mehr da
+  });
+
+  it("Mitteilung 'Ort bestätigen' nennt keinen Ortsnamen (bei Drosselung wäre er veraltet)", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    await bestaetigen(m);
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    const [n] = await meldungen(m.adminB.id);
+    expect(n.body).toContain("Der Spielort wurde geändert.");
+    expect(n.body).not.toContain("Sporthalle");
   });
 
   it("wiederholte Änderung: 'Ort bestätigen' je Team höchstens einmal in 15 Minuten, das Zurücksetzen geschieht trotzdem", async () => {

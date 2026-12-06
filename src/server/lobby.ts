@@ -607,7 +607,9 @@ export function setVenue(userId: string, matchId: string, venue: string) {
     const bestaetigt = Boolean(match.homeFinalAt || match.awayFinalAt);
     // 569: Wer bestätigt hat, hat einem Ort zugesagt: danach nur ändern, nicht mehr leeren (ohne Ort gäbe es nichts zu bestätigen).
     if (bestaetigt && !text && hatSpielort(match)) throw new DomainError(SPIELORT_NICHT_LEER);
-    if (!bestaetigt && !text && venue.trim() !== "") throw new DomainError(SPIELORT_UNSICHTBAR); // nur unsichtbare Zeichen: Fehlertext statt „Gespeichert.“
+    // Vor der Bestätigung: ein „leerer“ Ort (nur Leerzeichen oder unsichtbare Zeichen) ist ein Fehler, wenn vorher kein Ort da war (statt „Gespeichert.“); war einer da, ist es ehrlich ein Entfernen
+    if (!bestaetigt && !text && !hatSpielort(match)) throw new DomainError(SPIELORT_UNSICHTBAR);
+    if (!bestaetigt && !text && venue.trim() !== "") throw new DomainError(SPIELORT_UNSICHTBAR); // war ein Ort da: nur echtes Leeren (nichts getippt) ist erlaubt, unsichtbare Zeichen nicht
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
     // 569-Nachtrag: Wird der Ort nach einer Bestätigung eingetragen oder geändert, gilt die Bestätigung jedes Teams nicht mehr, dessen Captain nicht selbst geändert hat. Abgebucht
@@ -625,7 +627,7 @@ export function setVenue(userId: string, matchId: string, venue: string) {
           ? await tx.select({ id: notifications.id }).from(notifications).where(and(inArray(notifications.userId, empfaenger), eq(notifications.title, "Spielort eingetragen"), eq(notifications.url, `/lobby/${matchId}`), gt(notifications.createdAt, seit))).limit(1)
           : [];
         if (juengste) continue;
-        await notifyUsers(empfaenger, { type: "match.found", title: "Spielort eingetragen", body: `Spielort eingetragen: ${text} (von ${wer}). Prüft ihn in der Lobby.`, url: `/lobby/${matchId}` }, tx, userId);
+        await notifyUsers(empfaenger, { type: "match.found", title: "Spielort eingetragen", body: "Der Spielort wurde geändert. Prüft ihn in der Lobby.", url: `/lobby/${matchId}` }, tx, userId);
       }
     }
     if (text && geaendert && bestaetigt) {
@@ -645,7 +647,7 @@ export function setVenue(userId: string, matchId: string, venue: string) {
             : [];
           if (juengste) continue;
           const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
-          await notifyUsers(empfaenger, { type: "match.found", title: "Ort bestätigen", body: `${wer} hat den Spielort eingetragen oder geändert: ${text}. Bitte bestätigt in der Lobby noch einmal.`, url: `/lobby/${matchId}` }, tx, userId);
+          await notifyUsers(empfaenger, { type: "match.found", title: "Ort bestätigen", body: "Der Spielort wurde geändert. Prüft ihn in der Lobby und bestätigt noch einmal.", url: `/lobby/${matchId}` }, tx, userId);
         }
       }
     }

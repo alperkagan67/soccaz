@@ -142,7 +142,9 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   const wartetOhneKarte = nachrueckbar && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
   if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
-  const status = PHASE_LABEL[view.phase]; // Backlog 430: Kopf und Dein Stand aus derselben Phase
+  // Backlog 430: Kopf und Dein Stand aus derselben Phase. 569: „Bestätigt“ heißt im Rohstatus nur „genug Spieler bereit“; vor der Bestätigung beider Captains sagt der Kopf „Teams bereit“
+  const status = PHASE_LABEL[view.phase];
+  const kopfWort = view.phase === "bestaetigt" && !finalDone ? "Teams bereit" : status.label;
   // Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto, Halle und Termin ändert der Veranstalter im Feld PrivateHallSection
   const scheduling = isPrivate ? null : await getScheduling(match);
   const veto = isPrivate ? null : await getVeto(match.id, match.vetoStatus, match.vetoTurnTeamId, match.vetoTurnDeadline);
@@ -302,7 +304,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
             heim={match.homeName}
             gast={match.awayName}
             meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}</>}
-            status={status.label}
+            status={kopfWort}
             statusTon={STATUS_TON_LOBBY[view.phase] ?? "info"}
             chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
           />
@@ -330,7 +332,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
           {scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}
           {active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}
         </p>
-        <p className={`text-sm font-semibold ${status.tone}`} data-testid="match-status">{status.label}</p>
+        <p className={`text-sm font-semibold ${status.tone}`} data-testid="match-status">{kopfWort}</p>
         {!isPrivate && <p className="text-sm text-muted" data-testid="win-chance">
           Spielstärke: {match.homeName} Elo {strength[match.homeId].elo}, {match.awayName} Elo {strength[match.awayId].elo} · Siegchance {winChanceHome} % zu {100 - winChanceHome} %
         </p>}
@@ -506,7 +508,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       {!open && !match.venueName && active && v.canManage && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
-          <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
+          <VenueForm matchId={match.id} venue={match.venueText ?? ""} fokus={ortAendernGewuenscht} />
           {(match.homeFinalAt || match.awayFinalAt) && (
             <p className="text-sm text-muted" data-testid="spielort-aenderung-hinweis">Ändert ihr den Ort nach einer Bestätigung, muss das andere Team neu bestätigen; abgebucht wird erst danach.</p>
           )}
