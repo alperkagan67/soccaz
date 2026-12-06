@@ -123,6 +123,7 @@ test("Turnier (öffentlich): Veranstalter, Captain und Spieler je Rolle; Captain
   const org = await seedUser("kntorg", NAME);
   const cap = await seedUser("kntcap", NAME_CAP);
   const mate = await seedUser("kntmate", NAME_MATE);
+  await profilFuerMitglieder(cap, mate); // neue Konten sind privat (0068): der Link in der Turnierliste setzt ein freigegebenes Profil voraus
   const [team] = await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`Turnier-Namen ${run}`, `e2e-knt-${run}`, cap]);
   const [t] = await query<{ id: string }>(
     `insert into tournaments (organizer_id, name, city, starts_on, format, max_teams, total_cents, hourly_cents, duration_min, final_share_cents, status, registration_deadline, starts_at, is_private, price_round, venue_access_required_snapshot, commission_percent_snapshot)
