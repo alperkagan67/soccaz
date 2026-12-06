@@ -55,7 +55,7 @@ test.describe("Anmelden am Handy (390 px)", () => {
     await expect(weiter).toBeEnabled({ timeout: 60_000 });
     await expect(form).toHaveAttribute("data-schritt", "2"); // kein Rücksprung auf Schritt 1
     await expect(form.getByLabel("Geburtsdatum")).toHaveValue("");
-    await expect(form).toContainText("Lädst du die Seite neu, gibst du es noch einmal ein");
+    await expect(form).toContainText("Lädst du die Seite neu, fängst du von vorn an");
     await clickReady(weiter); // ohne Datum: Fehler am Feld statt stillem Weiterspringen
     await expect(form).toHaveAttribute("data-schritt", "2");
     await clickReady(form.getByRole("button", { name: /Zurück/ }));

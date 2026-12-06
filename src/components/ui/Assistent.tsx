@@ -107,6 +107,16 @@ export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, a
     zRef.current = z; // aktueller Zustand für die Schreibzugriffe nach dem Abschluss (die Klick-Closure kennt nur den Stand beim Absenden)
   }, [z]);
 
+  // Nach dem Neuladen sind die Eingaben weg (kein Browser-Speicher), der Browser stellt aber die alte Scrollposition wieder her: an den Anfang, damit die Überschrift von Schritt 1 sichtbar ist
+  useEffect(() => {
+    const alt = window.history.scrollRestoration;
+    window.history.scrollRestoration = "manual";
+    window.scrollTo(0, 0);
+    return () => {
+      window.history.scrollRestoration = alt;
+    };
+  }, []);
+
   const infos = useMemo<readonly SchrittInfo[]>(() => schritte.map((s) => ({ id: s.id, felder: s.felder })), [schritte]);
   // Rückfall für Browser ohne :has(): Kopf, Fuß und Navigation weg über ein Attribut am body (nur solange der Assistent steht)
   // Wichtig: Next hält die vorherige Seite beim Wegnavigieren versteckt im Dokument (Activity); die Effekt-Aufräumung läuft dann trotzdem. Darum trägt der Abschnitt ein

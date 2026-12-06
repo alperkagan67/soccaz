@@ -94,6 +94,12 @@ describe("Assistent: kein Browser-Speicher (Nutzerentscheid 04.12.)", () => {
     const baustein = readFileSync(path.resolve(__dirname, "../../src/components/ui/Assistent.tsx"), "utf8");
     expect(baustein).not.toMatch(/sessionStorage\.|localStorage\.|leseEntwurf|serialisiereEntwurf/);
   });
+  it("nach dem Neuladen steht der Assistent am Anfang: Scrollposition wird nicht wiederhergestellt (Eingaben sind weg), Überschrift von Schritt 1 sichtbar", () => {
+    const baustein = readFileSync(path.resolve(__dirname, "../../src/components/ui/Assistent.tsx"), "utf8");
+    expect(baustein).toContain('window.history.scrollRestoration = "manual";');
+    expect(baustein).toContain("window.scrollTo(0, 0);");
+    expect(baustein).toContain("window.history.scrollRestoration = alt;"); // beim Verlassen zurückgesetzt
+  });
 });
 describe("Assistent: Ändern und Browser-Zurück (nur zuschaltbar)", () => {
   const dritter = { ...startZustand({ name: "Halle A" }), schritt: 2, fehler: { preis60: "x" } };

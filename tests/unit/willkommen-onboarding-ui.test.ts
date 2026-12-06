@@ -61,7 +61,7 @@ describe("Inhalt der Schritte", () => {
     expect(out).not.toContain('type="date"');
     expect(out).toContain("Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990.");
     expect(out).toContain("nur zur Prüfung verwendet und nicht gespeichert");
-    expect(out).toContain("Lädst du die Seite neu, gibst du es noch einmal ein");
+    expect(out).toContain("Lädst du die Seite neu, fängst du von vorn an");
     expect(out).toContain("Bitte gib dein Geburtsdatum an.");
   });
 
