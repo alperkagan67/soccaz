@@ -251,7 +251,7 @@ describe("Startseite im Look: Politur v7", () => {
     expect(neu).toContain("pfadGesperrt"); // Turnier-Betrieb: gesperrte Bereiche entfallen wie bisher
     for (const g of ["Entdecken", "Hilfe", "Rechtliches"]) expect(neu, g).toContain(g);
     expect(neu, "Fußzeile ohne Umschalter: die Sprache wählt man nur auf /hilfe").not.toContain("LanguageSwitch");
-    expect(css).toContain('body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]) > footer { display: none; }');
+    expect(css).toContain('body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]:not([style*="display: none"]):not([style*="display: none"] *)) > footer { display: none; }');
     expect(lesen("src/app/StartLook.tsx")).toContain("<LookFuss />");
     expect(lesen("src/components/Footer.tsx")).not.toMatch(/look/i); // gemeinsame Datei unverändert
   });
