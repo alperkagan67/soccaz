@@ -1,9 +1,17 @@
-import { readdirSync, readFileSync } from "node:fs";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { e2eBaseUrl } from "../e2e/base-url";
 
 const root = join(__dirname, "..", "..");
+
+/** Alle .ts-Dateien unter einem Ordner, rekursiv. */
+function tsDateien(ordner: string): string[] {
+  return readdirSync(ordner).flatMap((n) => {
+    const p = join(ordner, n);
+    return statSync(p).isDirectory() ? tsDateien(p) : n.endsWith(".ts") ? [p] : [];
+  });
+}
 
 describe("Playwright-Adresse: E2E_BASE_URL ist Pflicht, nie ein Standard, Port 3100 nur in der CI", () => {
   it("mit gesetzter Adresse: gibt sie unverändert (ohne Leerraum am Rand) zurück", () => {
@@ -37,11 +45,20 @@ describe("Playwright-Adresse: E2E_BASE_URL ist Pflicht, nie ein Standard, Port 3
     const cfg = readFileSync(join(root, "playwright.config.ts"), "utf8");
     expect(cfg).toContain("e2eBaseUrl()");
     expect(cfg).not.toMatch(/3100/);
-    const dir = join(root, "tests", "e2e");
-    for (const f of readdirSync(dir).filter((n) => n.endsWith(".ts") && n !== "base-url.ts")) {
-      const text = readFileSync(join(dir, f), "utf8");
-      expect(text, f).not.toMatch(/127\.0\.0\.1:3100|localhost:3100/);
-      expect(text, f).not.toMatch(/E2E_BASE_URL\s*\?\?/);
+    const dateien = tsDateien(join(root, "tests", "e2e")).filter((p) => !p.endsWith(join("e2e", "base-url.ts")));
+    expect(dateien.length).toBeGreaterThan(50); // Gegenprobe: die Suche findet die Dateien wirklich
+    expect(dateien.some((p) => p.includes(join("e2e", "messung")) || p.includes(join("e2e", "kontrast")))).toBe(true); // auch in Unterordnern
+    for (const p of dateien) {
+      const text = readFileSync(p, "utf8");
+      expect(text, p).not.toMatch(/127\.0\.0\.1:3100|localhost:3100/);
+      expect(text, p).not.toMatch(/E2E_BASE_URL\s*\?\?/);
     }
+  });
+  it("nur http: und https: werden angenommen; ohne Schema (localhost:3100) wird abgewiesen, auch mit CI", () => {
+    for (const url of ["localhost:3100", "127.0.0.1:3100", "ftp://127.0.0.1:3102", "file:///tmp/x", "//127.0.0.1:3102"]) {
+      expect(() => e2eBaseUrl({ E2E_BASE_URL: url }), url).toThrow(/http:\/\/ oder https:\/\/|keine gültige Adresse/);
+      expect(() => e2eBaseUrl({ E2E_BASE_URL: url, CI: "true" }), url).toThrow(/http:\/\/ oder https:\/\/|keine gültige Adresse/);
+    }
+    expect(e2eBaseUrl({ E2E_BASE_URL: "https://127.0.0.1:3102" })).toBe("https://127.0.0.1:3102"); // Gegenprobe
   });
 });
