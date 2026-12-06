@@ -896,7 +896,7 @@ body:has([data-look]:not([data-look-ende]) [data-einladungsseite]:not([style*="d
 
 /* Lobby mit Aktionsleiste am Handy: die Look-Fußzeile bekommt unten denselben Platz wie die gewöhnliche (globals.css: 11rem), sonst verdeckt die Leiste die letzten Links. Weniger als die 6rem von .lk-fuss darf hier nie stehen. */
 @media (max-width: 639.98px) {
-  body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss])[data-lobbyleiste] [data-look-fuss] { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+  body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]:not([style*="display: none"]):not([style*="display: none"] *))[data-lobbyleiste] [data-look-fuss] { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
 }
 
 /* Backlog 546: Lobby am Handy, kompakter Kopf: die Hauptaktion bleibt in der ersten Ansicht über der unteren Leiste */
