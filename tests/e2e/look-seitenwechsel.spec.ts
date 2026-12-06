@@ -67,6 +67,13 @@ for (const fall of faelle) {
     test.setTimeout(240_000);
     for (const f of fenster) {
       const context = await browser.newContext({ viewport: f.viewport, userAgent: fall.kennung });
+      if (fall.kennung) {
+        // der Installationshinweis kommt erst ab dem zweiten Besuch (Backlog 378): ein Vorbesuch, damit der Fall ihn überhaupt sieht
+        const vorbesuch = await context.newPage();
+        await vorbesuch.goto(fall.nach);
+        await vorbesuch.waitForLoadState("networkidle"); // erst wenn die Seite den Besuch gezählt hat
+        await vorbesuch.close();
+      }
       const frisch = await context.newPage();
       await frisch.goto(fall.nach);
       await geladen(frisch, fall.nach);
