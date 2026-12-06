@@ -173,12 +173,12 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
     expect(seite).toContain('{match.venueName || match.venueText ? "Halle" : "Preis für"} {match.durationMin} Minuten:');
     expect(seite).toContain('Das Spiel ist angesetzt{match.venueName || match.venueText ? " und die Halle wird gebucht" : ""}, sobald');
-    expect(seite).toContain("halleFehlt={!match.venueName && !match.venueText}");
+    expect(seite).toContain("halleFehlt={!hatSpielort(match)}");
   });
   it("Seite: dieselbe Hallen-Regel wie die Schrittanzeige, Karte nur aus istZahlungspflichtig, Knopf führt zum Spielort-Feld (beide Ansichten)", () => {
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
-    expect(seite).toContain("halleFehlt: active && !open && !match.venueName && !match.venueText,");
-    expect(seite).toContain("halleOffen={!match.venueName && !match.venueText}");
+    expect(seite).toContain("halleFehlt: active && !open && !hatSpielort(match),");
+    expect(seite).toContain("halleOffen={!hatSpielort(match)}");
     expect(seite).toContain("darfOrtSetzen: v.canManage,");
     expect(seite).toContain("karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),");
     expect(seite).toContain('<a href="#venue" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">');

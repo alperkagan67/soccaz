@@ -52,7 +52,7 @@ import { SchedulingPanel } from "./SchedulingPanel";
 import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
-import { SPIELORT_FEST } from "@/lib/spielort";
+import { hatSpielort } from "@/lib/spielort";
 import { lookAn } from "@/server/look-schalter";
 import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
 import { LobbyAktionsleiste } from "./LobbyAktionsleiste";
@@ -242,7 +242,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     pausiert,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered || bereit?.karteFehlt === false, // verlangt der Server keine Karte (Preis 0), ist der nächste Schritt „bereit machen“
-    halleFehlt: active && !open && !match.venueName && !match.venueText,
+    halleFehlt: active && !open && !hatSpielort(match),
     darfOrtSetzen: v.canManage,
     karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
@@ -417,7 +417,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {active && !open && (
         <MyActions
           aus={ohnePreis || kartenhinweisAus(zahlungenAusSeite, cardOn)}
-          halleFehlt={!match.venueName && !match.venueText}
+          halleFehlt={!hatSpielort(match)}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
@@ -463,7 +463,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} ortFeld={!open && !match.venueName && active && v.canManage} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!hatSpielort(match)} ortFeld={!open && !match.venueName && active && v.canManage} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -494,13 +494,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {!open && !match.venueName && active && v.canManage && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
-          {(match.homeFinalAt || match.awayFinalAt) && match.venueText ? (
-            <>
-              <p data-testid="spielort-fest">{match.venueText}</p>
-              <p className="text-sm text-muted">{SPIELORT_FEST}</p>
-            </>
-          ) : (
-            <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
+          <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
+          {(match.homeFinalAt || match.awayFinalAt) && (
+            <p className="text-sm text-muted" data-testid="spielort-aenderung-hinweis">Ändert ihr den Ort nach einer Bestätigung, muss das andere Team neu bestätigen; abgebucht wird erst danach.</p>
           )}
         </section>
       )}

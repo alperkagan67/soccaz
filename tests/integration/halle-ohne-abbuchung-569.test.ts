@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { matchParticipants, matches, paymentCharges, paymentProfiles } from "@/db/schema";
+import { matchParticipants, matches, notifications, paymentCharges, paymentProfiles } from "@/db/schema";
 import { priceRules } from "@/db/schema-finance";
 import { finalConfirm, getLobby, setReady, setVenue } from "@/server/lobby";
 import { runChargesIfDue } from "@/server/payments/charge-trigger";
@@ -9,10 +9,10 @@ import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { CHARGES_LOCKED } from "@/server/wallet";
-import { SPIELORT_FEHLT, SPIELORT_FEST } from "@/lib/spielort";
+import { SPIELORT_FEHLT, SPIELORT_NICHT_LEER } from "@/lib/spielort";
 import { addPlayer, cleanup, makeMatch, reloadMatch } from "./helpers";
 
-// Backlog 569: Ohne Spielort (Plattform-Halle oder eingetragener Ort) keine Bestätigung und keine Abbuchung; nach der ersten Bestätigung steht der Ort fest.
+// Backlog 569: Ohne Spielort (Plattform-Halle oder eingetragener Ort) keine Bestätigung und keine Abbuchung; nach einer Bestätigung nur ändern (das andere Team bestätigt neu).
 let seq = 0;
 const nid = (p: string) => `${p}_${Date.now().toString(36)}_${++seq}`;
 
@@ -73,21 +73,42 @@ describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
     await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(SPIELORT_FEHLT);
   });
 
-  it("nach der ersten Bestätigung: Ort weder leeren noch ändern; derselbe Ort erneut gespeichert bleibt erlaubt", async () => {
+  it("Neufall: Ort nach beiden Bestätigungen geändert: die Bestätigung des anderen Teams entfällt, keine Abbuchung bis zur Gegen-Bestätigung; leeren geht nicht", async () => {
     const m = await bereitesSpiel("Sporthalle Süd");
-    await finalConfirm(m.adminA.id, m.match.id);
-    for (const neu of ["", "Sporthalle Nord"]) await expect(setVenue(m.adminB.id, m.match.id, neu), neu).rejects.toThrow(SPIELORT_FEST);
-    await setVenue(m.adminB.id, m.match.id, "Sporthalle Süd");
+    await bestaetigen(m);
+    expect(await reloadMatch(m.match.id)).toMatchObject({ homeFinalAt: expect.anything(), awayFinalAt: expect.anything() });
+    await expect(setVenue(m.adminA.id, m.match.id, "")).rejects.toThrow(SPIELORT_NICHT_LEER);
+    await expect(setVenue(m.adminA.id, m.match.id, "​ ﻿")).rejects.toThrow(SPIELORT_NICHT_LEER); // unsichtbare Zeichen sind kein Ort
     expect(await ort(m)).toBe("Sporthalle Süd");
-    expect((await reloadMatch(m.match.id)).homeFinalAt).toBeTruthy();
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    const nach = await reloadMatch(m.match.id);
+    expect(nach.homeFinalAt).toBeTruthy(); // wer ändert, bleibt bestätigt
+    expect(nach.awayFinalAt).toBeNull();
+    const meldung = await db.select().from(notifications).where(and(eq(notifications.userId, m.adminB.id), eq(notifications.title, "Ort bestätigen")));
+    expect(meldung).toHaveLength(1);
+    expect(await abbuchen(m)).toHaveLength(0);
+    await finalConfirm(m.adminB.id, m.match.id);
+    expect(await abbuchen(m)).toHaveLength(10);
   });
 
-  it("Bestätigungen aus dem Bestand ohne Spielort: keine Abbuchung; der Ort darf einmal eingetragen werden, dann läuft sie", async () => {
+  it("nur eine Bestätigung und gleicher Ort erneut gespeichert: nichts wird zurückgesetzt", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    await finalConfirm(m.adminA.id, m.match.id);
+    await setVenue(m.adminB.id, m.match.id, "Sporthalle Süd");
+    expect((await reloadMatch(m.match.id)).homeFinalAt).toBeTruthy();
+    await setVenue(m.adminB.id, m.match.id, "Sporthalle Nord"); // B ändert: A (andere Seite) muss neu bestätigen
+    expect((await reloadMatch(m.match.id)).homeFinalAt).toBeNull();
+  });
+
+  it("Altbestand: beide ohne Ort bestätigt, dann Nachtrag durch einen Captain: 0 Abbuchungen bis die Gegenseite bestätigt hat", async () => {
     const m = await bereitesSpiel("Sporthalle Süd");
     await bestaetigen(m);
     await db.update(matches).set({ venueText: null }).where(eq(matches.id, m.match.id));
     expect(await abbuchen(m)).toHaveLength(0);
     await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    expect((await reloadMatch(m.match.id)).awayFinalAt).toBeNull();
+    expect(await abbuchen(m)).toHaveLength(0);
+    await finalConfirm(m.adminB.id, m.match.id);
     expect(await abbuchen(m)).toHaveLength(10);
   });
 

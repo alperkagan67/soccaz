@@ -26,7 +26,7 @@ import { chargeAmount } from "./payments/charge-run";
 import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { pauseOderNeutral } from "@/lib/lobby-pause";
-import { hatSpielort, SPIELORT_FEHLT, SPIELORT_FEST } from "@/lib/spielort";
+import { bereinigeOrt, hatSpielort, SPIELORT_FEHLT, SPIELORT_NICHT_LEER } from "@/lib/spielort";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
@@ -550,16 +550,38 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
 }
 
 export function setVenue(userId: string, matchId: string, venue: string) {
-  const text = venue.trim();
+  const text = bereinigeOrt(venue);
   if (text.length > 120) throw new DomainError("Der Ort darf höchstens 120 Zeichen lang sein.");
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // die Spieler zahlen für die ursprüngliche Halle: nach der Abbuchung ändert niemand den Ort
     if (match.schedulingOpen) throw new DomainError("Termin und Ort wählen die Teams gemeinsam (Vorschläge unten).");
     if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Captains können den Ort festlegen.");
-    // 569: Wer bestätigt hat, hat diesem Ort zugesagt: danach weder leeren noch ändern. Fehlt der Ort noch ganz (Altbestand), darf er einmal eingetragen werden.
-    if ((match.homeFinalAt || match.awayFinalAt) && hatSpielort(match) && (text || null) !== (match.venueText ?? null)) throw new DomainError(SPIELORT_FEST);
+    const geaendert = (text || null) !== (match.venueText ?? null);
+    const bestaetigt = Boolean(match.homeFinalAt || match.awayFinalAt);
+    // 569: Wer bestätigt hat, hat einem Ort zugesagt: danach nur ändern, nicht mehr leeren (ohne Ort gäbe es nichts zu bestätigen).
+    if (bestaetigt && !text && hatSpielort(match)) throw new DomainError(SPIELORT_NICHT_LEER);
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
+    // 569-Nachtrag: Wird der Ort nach einer Bestätigung eingetragen oder geändert, gilt die Bestätigung des ANDEREN Teams nicht mehr. Abgebucht wird erst, wenn beide den Ort bestätigt haben
+    // (die Abbuchung verlangt beide Bestätigungen). Wer beide Teams führt (Veranstalter), bestätigt selbst und löst nichts aus. Abbuchungszeilen gibt es hier nie (assertNoCharges oben).
+    if (text && geaendert && bestaetigt) {
+      const adminHome = await isAdminOf(tx, userId, match.homeTeamId);
+      const adminAway = await isAdminOf(tx, userId, match.awayTeamId);
+      if (adminHome !== adminAway) {
+        const anderes = adminHome ? match.awayTeamId : match.homeTeamId;
+        const andereBestaetigung = adminHome ? match.awayFinalAt : match.homeFinalAt;
+        if (andereBestaetigung) {
+          await tx.update(matches).set(adminHome ? { awayFinalAt: null } : { homeFinalAt: null }).where(eq(matches.id, matchId));
+          await audit(userId, "lobby.venue_reconfirm", "match", matchId, { after: { teamId: anderes } }, tx);
+          await notifyUsers(
+            await teamAdminIds(tx, anderes),
+            { type: "match.found", title: "Ort bestätigen", body: `${await teamName(tx, adminHome ? match.homeTeamId : match.awayTeamId)} hat den Spielort eingetragen oder geändert: ${text}. Bitte bestätigt in der Lobby noch einmal.`, url: `/lobby/${matchId}` },
+            tx,
+            userId,
+          );
+        }
+      }
+    }
   });
 }
 
