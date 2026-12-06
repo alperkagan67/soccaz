@@ -3,8 +3,6 @@ import { Suspense } from "react";
 import { Outfit, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/BottomNav";
-import { LOOK_HINWEIS_ATTRIBUT, LOOK_HINWEIS_STIL } from "@/lib/look-hinweis";
-import { lookHinweisAn } from "@/server/look-schalter-cache";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { Footer } from "@/components/Footer";
 import { Header } from "@/components/Header";
@@ -60,15 +58,9 @@ async function MobileNav() {
   );
 }
 
-export default async function RootLayout({ children }: LayoutProps<"/">) {
-  // Look-Hinweis (src/lib/look-hinweis.ts): bei eingeschaltetem Look setzt der Server das Attribut schon im ersten HTML (kurz gecachter Schalter, nichts im Browser gespeichert)
-  const lookHinweis = await lookHinweisAn();
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="de" className={`${outfit.variable} ${jakarta.variable}`} suppressHydrationWarning {...(lookHinweis ? { [LOOK_HINWEIS_ATTRIBUT]: "" } : {})}>
-      <head>
-        {/* statische Regel (nur mit gesetztem Attribut wirksam); ohne Hinweis bleibt alles unverändert */}
-        <style dangerouslySetInnerHTML={{ __html: LOOK_HINWEIS_STIL }} />
-      </head>
+    <html lang="de" className={`${outfit.variable} ${jakarta.variable}`} suppressHydrationWarning>
       <body className="min-h-dvh">
         <Suspense fallback={null}>
           <LadenStil />

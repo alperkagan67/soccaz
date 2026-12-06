@@ -5,7 +5,7 @@ import { DomainError } from "@/server/teams";
 const m = vi.hoisted(() => ({ wache: vi.fn(), setzen: vi.fn(), neu: vi.fn() }));
 vi.mock("@/server/session", () => ({ requirePermission: m.wache }));
 vi.mock("@/server/look-schalter-admin", () => ({ setLookSchalter: m.setzen }));
-vi.mock("next/cache", () => ({ revalidatePath: m.neu, updateTag: vi.fn() }));
+vi.mock("next/cache", () => ({ revalidatePath: m.neu }));
 
 import { setLookSchalterAction } from "@/server/look-schalter-actions";
 

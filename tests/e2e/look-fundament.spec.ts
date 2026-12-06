@@ -36,13 +36,13 @@ async function bild(page: Page, name: string, breite: number) {
   await page.screenshot({ path: `${BILDER}/${name}-${breite}.png`, fullPage: false });
 }
 
-// Look-Hinweis (html[data-look-hinweis]): kommt bei Schalter AN vom Server schon im ersten HTML; die Regel greift nur, solange der Lade-Fallback steht. Eine Seite ohne Look-Hülle bleibt hell, eine Look-Seite trägt ihre eigene Haut; im Browser liegt nichts.
-test("Look-Hinweis: Server setzt das Attribut im ersten HTML, Nicht-Look-Seite bleibt hell, Look-Seite dunkel, nichts im Browser-Speicher", async ({ browser }) => {
+// Look-Hinweis: bei Schalter AN streamt der Server die Lade-Regel (LadenStil); sie greift nur, solange der Lade-Fallback steht. Eine Seite ohne Look-Hülle bleibt hell, eine Look-Seite trägt ihre eigene Haut; im Browser liegt nichts.
+test("Look-Hinweis: Server streamt die Lade-Regel, Nicht-Look-Seite bleibt hell, Look-Seite dunkel, nichts im Browser-Speicher", async ({ browser }) => {
   await setPlatformSetting("look_start_enabled", true); // Vorbedingung: die anonyme Startseite trägt den Look-Abschnitt nur bei eingeschaltetem Schalter
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
   const page = await context.newPage();
-  // kurz gecachter Schalter: nach dem Einschalten direkt in der Datenbank dauert es bis zu etwa 15 Sekunden
-  await expect.poll(async () => /<html[^>]*data-look-hinweis/.test(await (await page.request.get("/offline")).text()), { message: "Hinweis im ersten HTML", timeout: 30_000 }).toBe(true);
+  // kurz gemerkter Schalter (10 s je Instanz): nach dem Einschalten direkt in der Datenbank dauert es bis zu etwa 10 Sekunden
+  await expect.poll(async () => (await (await page.request.get("/offline")).text()).includes("html:has([data-laedt])"), { message: "dunkle Lade-Regel im HTML", timeout: 30_000 }).toBe(true);
   await page.goto("/offline"); // kein Look-Bereich (statischer Rückfall, bewusst hell; /hallen trägt die Hülle seit dem Look für Hallen)
   await expect(page.locator("main")).toBeVisible();
   expect(await hintergrund(page, "body"), "Nicht-Look-Seite bleibt hell, sofort und auch später").not.toBe(DUNKEL_BG);

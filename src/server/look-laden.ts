@@ -11,8 +11,8 @@ import { getSetting } from "./settings";
  */
 export const TTL_MS = 10_000;
 
-/** Nur der Fallback (Element mit `data-laedt`) wird dunkel; die Look-Seite selbst setzt ihre Haut wie bisher über ihren eigenen Marker. */
-export const LADEN_STIL = "body:has([data-laedt]){--bg:#0f1914;--ink:#eef4f0;--muted:#a3b5ab;color-scheme:dark}";
+/** Nur der Fallback (Element mit `data-laedt`) wird dunkel, samt Grund des Dokuments (Nutzerentscheid 04.12.: kein Browser-Speicher, der Server entscheidet; die Seite ohne Look-Hülle ist nach dem Laden wieder hell); die Look-Seite selbst setzt ihre Haut wie bisher über ihren eigenen Marker. */
+export const LADEN_STIL = "html:has([data-laedt]){background:#0f1914;color-scheme:dark}body:has([data-laedt]){--bg:#0f1914;--ink:#eef4f0;--muted:#a3b5ab;color-scheme:dark}";
 
 let stand: { an: boolean; bis: number } | null = null;
 
