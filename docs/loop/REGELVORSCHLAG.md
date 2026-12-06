@@ -502,7 +502,9 @@ Wer ändert: `CLAUDE.md` (Konventionen); Regel-PR (Nutzer mergt).
 
 Anlass: 2026-12-06, jeder Merge auf `main` (auch Dependabot oder Doku) macht alle offenen PRs „out of date“; `update-branch` und ein neuer CI-Lauf folgen, die Schlange schiebt sich.
 
-Vorschlag: Der Task Manager mergt zuerst Code-PRs (höchstens 2 gleichzeitig in der CI, bestehende Regel), danach Dependabot- und Doku-PRs gebündelt in einem Fenster. `update-branch` je offenem PR einmal pro Fenster, nicht nach jedem Einzelmerge; kein Doku- oder Dependabot-Merge zwischen zwei Code-PRs.
+Vorschlag: Der Task Manager mergt zuerst Code-PRs (höchstens 2 gleichzeitig in der CI, bestehende Regel), danach Dependabot- und Doku-PRs gebündelt in einem Fenster; kein Doku- oder Dependabot-Merge zwischen zwei Code-PRs. **`update-branch` bleibt vor JEDEM Code-Merge** (Lehre: roter `main` durch Testrennen, wenn ein Code-PR ohne Nachziehen gemergt wird). Reine Doku-PRs brauchen kein `update-branch`, wenn `gh pr view` sie als CLEAN zeigt. Dependabot-PRs mit Code- oder Lockfile-Wirkung gelten als Code-PRs (`update-branch` vor dem Merge).
+
+Entscheid Orchestrator 06.12.: Kandidat 44 nur teilweise angenommen (Bündeln nach den Code-PRs ja; `update-branch` einmal pro Fenster nein).
 
 Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 8); Regel-PR (Nutzer mergt).
 
