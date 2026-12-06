@@ -3,7 +3,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { TopScorers } from "@/app/teams/[slug]/TopScorers";
-import { personRef } from "@/lib/lobby-namen";
+import { personRef, zeigtProfilfelder } from "@/lib/lobby-namen";
+import { guestBoardEntries } from "@/lib/guest-board";
+import { commentView } from "@/lib/comment-sicht";
 
 vi.mock("@/server/account-actions", () => ({ updateProfileAction: async () => ({}), deleteAccountAction: async () => ({}) }));
 const { ProfileForm } = await import("@/app/app/einstellungen/ProfileForm");
@@ -59,5 +61,34 @@ describe("Verdrahtung", () => {
   it("die Willkommen-Wahl ist Pflicht für alle und nie vorausgewählt; Neukonten sind in der Datenbank standardmäßig privat", () => {
     expect(readFileSync("src/db/schema.ts", "utf8")).toMatch(/profilePublic: boolean\("profile_public"\)\.notNull\(\)\.default\(false\)/);
     expect(readFileSync("drizzle/0068_profil_privat_rangliste.sql", "utf8")).toContain('ALTER COLUMN "profile_public" SET DEFAULT false');
+  });
+});
+
+describe("Eine Regel für Name, Link und Felder (Review C-Fixes F1, F2, F4)", () => {
+  it("Hallenbetreiber sehen nie einen Namen, auch nicht bei Gäste-Freigabe; Gast nur mit Freigabe; Mitglied Link nur bei offenem Profil", () => {
+    const hall = personRef("hall", "u1", "Alex Müller", 2, true, true);
+    expect(hall.href).toBeNull();
+    expect(hall.label).not.toContain("Müller");
+    expect(personRef("guest", "u1", "Alex Müller", 2, true, true)).toEqual({ key: "u1", label: "Alex Müller", href: "/spieler/u1" });
+    expect(personRef("guest", "u1", "Alex Müller", 2, false, true).href).toBeNull();
+    expect(zeigtProfilfelder("hall", true, true)).toBe(false);
+    expect(zeigtProfilfelder("guest", true, true)).toBe(true);
+    expect(zeigtProfilfelder("guest", false, true)).toBe(false);
+    expect(zeigtProfilfelder("member", false, true)).toBe(true);
+    expect(zeigtProfilfelder("member", false, false)).toBe(false);
+  });
+  it("Gast-Board: Name nur mit Gäste-Freigabe, sonst Initialen ohne Kennung (Gegenprobe)", () => {
+    const spieler = (gastSichtbar: boolean) => ({ userId: "geheim-id", name: "Alex Müller", position: null, elo: null, isAdmin: false, privat: false, profilOffen: true, gastSichtbar });
+    const eintrag = (g: boolean) => ({ kind: "search", roster: [spieler(g)] }) as never;
+    const frei = (guestBoardEntries([eintrag(true)])[0] as unknown as { roster: { name: string; userId: string }[] }).roster[0];
+    const privat = (guestBoardEntries([eintrag(false)])[0] as unknown as { roster: { name: string; userId: string }[] }).roster[0];
+    expect(frei.name).toBe("Alex Müller");
+    expect(privat.name).not.toContain("Müller");
+    expect(privat.userId).not.toContain("geheim");
+  });
+  it("Kommentarautor: Link nur bei offenem Profil", () => {
+    const zeile = (profilOffen: boolean) => ({ id: "c", body: "x", rating: null, createdAt: new Date(), authorId: "a1", authorName: "Alex Müller", profilOffen, mine: false });
+    expect(commentView([zeile(true)], "member")[0].href).toBe("/spieler/a1");
+    expect(commentView([zeile(false)], "member")[0].href).toBeNull();
   });
 });

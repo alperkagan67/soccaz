@@ -25,8 +25,7 @@ export function GastProfilGruppe({ p, look }: { p: SchrittProps; look: boolean }
       hinweis={
         <>
           Dein Name steht in Teams, Lobbys und Ergebnissen immer. Mitglieder sehen mit Freigabe zusätzlich Statistik, Abzeichen und Teams
-          {erwachsen ? <>; Gäste (Besucher ohne Anmeldung) dann {GAST_SICHT_TEXT}</> : null}. Du kannst das jederzeit in den Einstellungen ändern.
-          {erwachsen ? null : <> Weil du unter 18 bist, ist dein Profil nicht für Gäste sichtbar und du erscheinst nicht in den Ranglisten.</>}
+          {erwachsen ? <>; Gäste (Besucher ohne Anmeldung) dann {GAST_SICHT_TEXT}</> : null}.{erwachsen ? null : <> Du bist unter 18: Dein Profil ist nicht für Gäste sichtbar und du erscheinst nicht in den Ranglisten.</>} Du kannst das jederzeit in den Einstellungen ändern.
         </>
       }
       optionen={erwachsen ? [...PROFIL_SICHT_OPTIONEN, PROFIL_SICHT_GAST] : PROFIL_SICHT_OPTIONEN}

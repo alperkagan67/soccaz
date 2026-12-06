@@ -55,6 +55,22 @@ describe("Mitspieler-Einträge", () => {
   });
 });
 
+describe("Spielerliste: Felder für Gäste nur bei Gäste-Freigabe (Review C-Fixes F5)", () => {
+  it("Gast-Sicht: Stadt, Position und Zahlen privater und nur mitgliedersichtbarer Profile fehlen, der Stadtfilter findet sie nicht; Mitglieder-Sicht (Gegenprobe) und Gäste-Freigabe zeigen sie", async () => {
+    const [mitglied, frei] = [await makeUser("slf1"), await makeUser("slf2")];
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: false, city: "Essen", position: "Angriff" }).where(eq(users.id, mitglied.id));
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: true, city: "Essen", position: "Tor" }).where(eq(users.id, frei.id));
+    const gast = (await listPlayers({ q: "slf" }, true)).rows;
+    const g1 = gast.find((p) => p.id === mitglied.id);
+    expect(g1).toBeDefined();
+    expect([g1?.city, g1?.position, g1?.matches]).toEqual([null, null, null]);
+    expect(gast.find((p) => p.id === frei.id)?.city).toBe("Essen");
+    expect((await listPlayers({ q: "slf", city: "Essen" }, true)).rows.some((p) => p.id === mitglied.id)).toBe(false);
+    expect((await listPlayers({ q: "slf", city: "Essen" }, false)).rows.some((p) => p.id === mitglied.id)).toBe(true);
+    expect((await listPlayers({ q: "slf" }, false)).rows.find((p) => p.id === mitglied.id)?.city).toBe("Essen");
+  });
+});
+
 describe("Mitspieler gesucht: Stadt für Gäste (Erstnutzer C, 2026-12-06)", () => {
   it("Gast-Sicht: bei privatem Profil keine Stadt und kein Treffer im Stadtfilter; mit Gäste-Freigabe wie bisher; Mitglieder sehen die Stadt immer (Gegenprobe)", async () => {
     const [privat, frei] = [await makeUser("slg1"), await makeUser("slg2")];

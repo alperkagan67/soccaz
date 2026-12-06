@@ -5,7 +5,7 @@ import { playerStats } from "@/db/schema-community";
 import { initialTeamElo } from "@/lib/elo";
 import { teamStats } from "@/db/schema-community";
 
-export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number; privat?: boolean; profilOffen: boolean };
+export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number; privat?: boolean; profilOffen: boolean; gastSichtbar: boolean };
 
 /**
  * Alle Mitglieder eines Teams mit Position und Spielstärke, Admins zuerst. Ohne `sicht` (Lobby: Beteiligte eines gemeinsamen Spiels) vollständig.
@@ -14,7 +14,7 @@ export type RosterMember = { userId: string; name: string; position: string | nu
  */
 export async function teamRoster(teamId: string, sicht?: { betrachterId: string | null }): Promise<RosterMember[]> {
   const rows = await db
-    .select({ userId: users.id, name: users.name, position: users.position, isVerifiedPro: users.isVerifiedPro, role: teamMembers.role, elo: playerStats.elo, matches: playerStats.matches, profilePublic: users.profilePublic })
+    .select({ userId: users.id, name: users.name, position: users.position, isVerifiedPro: users.isVerifiedPro, role: teamMembers.role, elo: playerStats.elo, matches: playerStats.matches, profilePublic: users.profilePublic, profileGuestVisible: users.profileGuestVisible })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
@@ -22,7 +22,7 @@ export async function teamRoster(teamId: string, sicht?: { betrachterId: string 
     .orderBy(asc(teamMembers.role), asc(users.name));
   const eigenes = Boolean(sicht?.betrachterId) && rows.some((r) => r.userId === sicht!.betrachterId);
   return rows.map((r) => {
-    const voll: RosterMember = { userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0, profilOffen: r.profilePublic };
+    const voll: RosterMember = { userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0, profilOffen: r.profilePublic, gastSichtbar: r.profileGuestVisible };
     return sicht && !eigenes && !r.profilePublic ? { ...voll, position: null, isVerifiedPro: false, elo: null, matches: 0, privat: true } : voll;
   });
 }

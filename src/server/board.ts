@@ -12,8 +12,8 @@ import { teamRoster } from "./roster";
 
 export type BoardTeam = { id: string; name: string; slug: string; city: string; elo: number; playedMatches: number; strength: number; verified: boolean; members: number };
 /** light = null: für Gäste kein Status je Person (Vertrag 012 AC-12, 013 Sichtbarkeitsmatrix) */
-export type BoardPlayer = { userId: string; name: string; light: Light | null; isSubstitute: boolean; isPro: boolean; privat: boolean; profilOffen: boolean };
-export type RosterEntry = { userId: string; name: string; position: string | null; elo: number | null; isAdmin: boolean; privat: boolean; profilOffen: boolean };
+export type BoardPlayer = { userId: string; name: string; light: Light | null; isSubstitute: boolean; isPro: boolean; privat: boolean; profilOffen: boolean; gastSichtbar: boolean };
+export type RosterEntry = { userId: string; name: string; position: string | null; elo: number | null; isAdmin: boolean; privat: boolean; profilOffen: boolean; gastSichtbar: boolean };
 
 export type BoardMatch = {
   kind: "match";
@@ -104,7 +104,7 @@ export async function listBoard(filter: BoardFilter = {}, betrachterId: string |
     const info = await teamInfo(ids);
     const parts = rows.length
       ? await db
-          .select({ matchId: matchParticipants.matchId, teamId: matchParticipants.teamId, userId: users.id, name: users.name, pro: users.isVerifiedPro, profilePublic: users.profilePublic, fromOutside: matchParticipants.isSubstitute, readyAt: matchParticipants.readyAt, paid: matchParticipants.paidCents })
+          .select({ matchId: matchParticipants.matchId, teamId: matchParticipants.teamId, userId: users.id, name: users.name, pro: users.isVerifiedPro, profilePublic: users.profilePublic, gastSichtbar: users.profileGuestVisible, fromOutside: matchParticipants.isSubstitute, readyAt: matchParticipants.readyAt, paid: matchParticipants.paidCents })
           .from(matchParticipants)
           .innerJoin(users, eq(users.id, matchParticipants.userId))
           .where(inArray(matchParticipants.matchId, rows.map((m) => m.id)))
@@ -124,7 +124,7 @@ export async function listBoard(filter: BoardFilter = {}, betrachterId: string |
             const isSubstitute = isSubstituteByRank(rank, p.fromOutside);
             rank += 1;
             const voll = p.profilePublic || (betrachterId !== null && (eigeneTeams.has(teamId) || parts.some((x) => x.matchId === m.id && x.userId === betrachterId && x.teamId !== null))); // privat: Kennzeichen nur eigenes Team und Teilnehmer desselben Spiels
-            return { userId: p.userId, name: p.name, light: lightFor({ ready: p.readyAt !== null, paid: p.paid > 0 }, confirmed), isSubstitute, isPro: voll ? p.pro : false, privat: !voll, profilOffen: p.profilePublic };
+            return { userId: p.userId, name: p.name, light: lightFor({ ready: p.readyAt !== null, paid: p.paid > 0 }, confirmed), isSubstitute, isPro: voll ? p.pro : false, privat: !voll, profilOffen: p.profilePublic, gastSichtbar: p.gastSichtbar };
           });
       };
       const homePlayers = players(home.id);
@@ -163,7 +163,7 @@ export async function listBoard(filter: BoardFilter = {}, betrachterId: string |
       .orderBy(asc(matchRequests.startsAt))
       .limit(60);
     const info = await teamInfo([...new Set([...queue.map((q) => q.teamId), ...requests.flatMap((r) => (r.targetTeamId ? [r.teamId, r.targetTeamId] : [r.teamId]))])]);
-    const rosterOf = async (teamId: string): Promise<RosterEntry[]> => (await teamRoster(teamId, { betrachterId })).map((m) => ({ userId: m.userId, name: m.name, position: m.position, elo: m.elo, isAdmin: m.isAdmin, privat: Boolean(m.privat), profilOffen: m.profilOffen }));
+    const rosterOf = async (teamId: string): Promise<RosterEntry[]> => (await teamRoster(teamId, { betrachterId })).map((m) => ({ userId: m.userId, name: m.name, position: m.position, elo: m.elo, isAdmin: m.isAdmin, privat: Boolean(m.privat), profilOffen: m.profilOffen, gastSichtbar: m.gastSichtbar }));
     for (const q of queue) {
       const team = info.get(q.teamId)!;
       if (!strengthOk(team.strength)) continue;

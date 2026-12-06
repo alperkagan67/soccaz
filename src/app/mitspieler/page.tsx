@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PersonName } from "@/components/PersonName";
-import { personRef } from "@/lib/lobby-namen";
+import { personRef, zeigtProfilfelder } from "@/lib/lobby-namen";
 import { formatDate, toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { listPosts } from "@/server/freeplayers";
@@ -61,7 +61,7 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
               <div className="flex items-center justify-between gap-2">
                 <span>
                   <PersonName person={personRef(sicht, p.userId, p.name, i, p.gastSichtbar, p.profilOffen)} className="font-semibold" />
-                  <span className="block text-sm text-muted">{[sicht === "member" ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
+                  <span className="block text-sm text-muted">{[zeigtProfilfelder(sicht, p.gastSichtbar, p.profilOffen) ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="text-right text-sm">{formatDate(new Date(`${p.day}T12:00:00Z`))}</span>
               </div>

@@ -213,27 +213,29 @@ export async function playerSchedule(userId: string, seesPrivate: boolean, page:
   return { upcoming: upcoming.map(map), past: past.slice(0, HISTORY_PAGE).map(map), hasMorePast: past.length > HISTORY_PAGE, page };
 }
 
-export async function listPlayers(filter: { q?: string; city?: string; page?: number }) {
+export async function listPlayers(filter: { q?: string; city?: string; page?: number }, ohneNamen = false) {
   await connection();
+  // `ohneNamen`: Betrachter ist kein angemeldetes Mitglied: Stadt, Position, Zahlen und Stadtfilter nur bei Gäste-Freigabe (sonst verriete die Liste verborgene Felder)
+  const frei = ohneNamen ? users.profileGuestVisible : users.profilePublic;
   const page = Math.max(1, filter.page ?? 1);
   const list = await db
     // Bei privatem Profil nur der Name (Nutzerentscheid F1, 2026-12-06): die übrigen Felder verlassen die Datenbank dort gar nicht erst (null), sie werden nicht nur ausgeblendet
     .select({
       id: users.id,
       name: users.name,
-      city: sql<string | null>`case when ${users.profilePublic} then ${users.city} end`,
-      position: sql<string | null>`case when ${users.profilePublic} then ${users.position} end`,
-      isVerifiedPro: sql<boolean>`(${users.profilePublic} and ${users.isVerifiedPro})`,
-      matches: sql<number | null>`case when ${users.profilePublic} then ${playerStats.matches} end`,
-      goals: sql<number | null>`case when ${users.profilePublic} then ${playerStats.goals} end`,
-      elo: sql<number | null>`case when ${users.profilePublic} then ${playerStats.elo} end`,
+      city: sql<string | null>`case when ${frei} then ${users.city} end`,
+      position: sql<string | null>`case when ${frei} then ${users.position} end`,
+      isVerifiedPro: sql<boolean>`(${frei} and ${users.isVerifiedPro})`,
+      matches: sql<number | null>`case when ${frei} then ${playerStats.matches} end`,
+      goals: sql<number | null>`case when ${frei} then ${playerStats.goals} end`,
+      elo: sql<number | null>`case when ${frei} then ${playerStats.elo} end`,
       gastSichtbar: users.profileGuestVisible,
       profilOffen: users.profilePublic,
     })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
-    .where(and(ranglistenWhere(), filter.city ? and(eq(users.city, filter.city), eq(users.profilePublic, true)) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
-    .orderBy(desc(sql`case when ${users.profilePublic} then coalesce(${playerStats.matches}, 0) else -1 end`), asc(users.name)) // private Profile zuletzt und alphabetisch: die Reihenfolge verrät keine verborgene Spielzahl
+    .where(and(ranglistenWhere(), filter.city ? and(eq(users.city, filter.city), eq(frei, true)) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
+    .orderBy(desc(sql`case when ${frei} then coalesce(${playerStats.matches}, 0) else -1 end`), asc(users.name)) // private Profile zuletzt und alphabetisch: die Reihenfolge verrät keine verborgene Spielzahl
     .limit(31)
     .offset((page - 1) * 30);
   return { rows: list.slice(0, 30), hasMore: list.length > 30, page };
