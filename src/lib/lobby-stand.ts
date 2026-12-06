@@ -92,8 +92,8 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     return { zeile: s.participant ? "Die Captains wählen Uhrzeit und Halle. Bereit machen kannst du danach." : "Die Captains wählen Uhrzeit und Halle.", aktion: null };
   }
   // Captain mit komplett bereitem Team bestätigt, auch ohne selbst in der Lobby zu stehen (complete verlangt, dass alle Eingeteilten bereit sind)
-  // Spielort hat Vorrang, solange bestätigen ohnehin nicht geht (Bezahlpause oder Preis offen): den Ort festlegen geht schon
-  if (s.finalTeam && !s.finalTeam.confirmed && s.finalTeam.complete && !(s.halleFehlt && s.darfOrtSetzen && (s.pausiert || s.priceOpen))) {
+  // Ohne Spielort lehnt der Server die Bestätigung ab (569): dann ist der Ort der nächste Schritt (unten)
+  if (s.finalTeam && !s.finalTeam.confirmed && s.finalTeam.complete && !(s.halleFehlt && s.darfOrtSetzen)) {
     if (s.pausiert) return { zeile: "Dein Team ist komplett bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null };
     if (s.priceOpen) return { zeile: `Dein Team ist komplett bereit. ${ZP.finalPriceOpen}`, aktion: null }; // keine Hauptaktion, solange der Server die Bestätigung abweist
     return { zeile: "Dein Team ist komplett bereit. Nächster Schritt: die Letzte Bestätigung.", aktion: "final" };

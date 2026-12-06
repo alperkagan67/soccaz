@@ -38,6 +38,6 @@ describe("Schrittanzeige ohne Halle", () => {
 
   it("die Lobby gibt „offen“ nur, wenn weder Halle noch Ortstext gesetzt ist", () => {
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
-    expect(seite).toContain("halleOffen={!match.venueName && !match.venueText}");
+    expect(seite).toContain("halleOffen={!hatSpielort(match)}");
   });
 });

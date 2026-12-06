@@ -41,7 +41,7 @@ test("Übernommener Platz ohne Karte wird bereit, das Team bestätigt, der Über
   const { a: capHome, b: capAway, matchId } = await setupLobby(browser, "uf");
   const lobby = new RegExp(`/lobby/${matchId}$`);
   const uebersicht = new RegExp(`/lobby/${matchId}/uebersicht$`);
-  await query("update matches set price_cents = 8000, cost_cents = 8000 where id = $1", [matchId]);
+  await query("update matches set price_cents = 8000, cost_cents = 8000, venue_text = 'E2E Testhalle' where id = $1", [matchId]);
   await query("update match_participants set card_status = 'card_ready', ready_at = now() where match_id = $1", [matchId]); // beide Captains
 
   // Heim: Captain + Übernehmer (Karte) + A (ohne Karte) + ein weiterer; Gast: Captain + drei weitere, alle mit Karte und bereit
