@@ -616,7 +616,7 @@ Status: offen / in Arbeit / fertig.
 | 611 | **Gesuchseite: Nach der Annahme zeigt die Zurück-Taste die alte Seite mit „Spiel annehmen“** (Browser-Cache); erst Neuladen zeigt „Zur Lobby“. Quelle: Erstnutzer-Kurzlauf (2026-12-04). | offen |
 | 612 | **Gesuchseite: Gäste und neue Konten haben nach einer Annahme keinen Weg weiter** (z. B. „Offene Spiele ansehen“). Quelle: Erstnutzer-Kurzlauf (2026-12-04). | offen (niedrig) |
 | 613 | **Kartenformular: Ein beim Anzeigen gescheitertes Laden des Zahlungsskripts bleibt gemerkt,** es gibt keinen neuen Versuch (wie bei 607 in der Freigabe lösen). | offen (niedrig) |
-| 614 | **Wächter für den Stripe-Import: Unterpfade (`/lib`, `/dist`) und Importe mitten in der Zeile erfassen.** | offen (niedrig) |
+| 614 | **Wächter für den Stripe-Import: Unterpfade (`/lib`, `/dist`) und Importe mitten in der Zeile erfassen.** | erledigt (#717, `f3b5da32`: Wächter in `tests/unit/stripejs-testmodus.test.ts` erfasst Unterpfade, `require`, `import()` und Importe mitten in der Zeile; 15 Fälle) |
 | 615 | **`migrate-check`: Eine frische Datenbank meldet 1 Fehler „kein Protokolleintrag“.** Ursache ist nur die Migration 0054: Sie protokolliert immer eine Zeile `migration_0054_tournament_cleanup`, auch mit Zähler 0 (0045 ist nicht beteiligt). Fix im Prüfskript geplant. Bestand. | erledigt (#716, `bbeb7630`) |
 | 616 | **Gesuchseite offen, angemeldet ohne Team: „Team gründen“ ist nur ein Umriss,** es gibt keine Hauptaktion. Quelle: Review zu 612 (2026-12-04). | offen (niedrig) |
 | 617 | **Gesuchseite: Eine offene Herausforderung an ein anderes Team zeigt nur einen Hinweistext** ohne Weg weiter. Quelle: Review zu 612 (2026-12-04). | offen (niedrig) |
