@@ -898,3 +898,6 @@ body:has([data-look]:not([data-look-ende]) [data-einladungsseite]:not([style*="d
 /* Zustand „angemeldet ohne Team“: nur „Eigenes Team gründen“ ist gefüllt; der Zweitweg („Link prüfen“, danach „Beitreten“) ist ein Umriss */
 .look [data-einladungsseite] [data-testid="gegner-kein-team"] form .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-einladungsseite] [data-testid="einladungslink-bestaetigen"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* 633: Klammer um den Seiteninhalt der Hülle (LookHuelle), ohne eigenen Kasten */
+.look > [data-look-inhalt] { display: contents; }
