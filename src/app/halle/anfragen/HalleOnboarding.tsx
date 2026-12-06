@@ -1,6 +1,6 @@
 "use client";
 
-// Hallen-Onboarding (Vertrag 013 Version 3, M2d, AC-25): die fünf Schritte als Inhalt für den Baustein `Assistent`. Die Schrittdefinition (Felder, nichtSpeichern) und die Prüfung stehen in
+// Hallen-Onboarding (Vertrag 013 Version 3, M2d, AC-25): die fünf Schritte als Inhalt für den Baustein `Assistent`. Die Schrittdefinition (Felder) und die Prüfung stehen in
 // `src/lib/venue-onboarding.ts` und laufen am Server genauso (Aktion `requestVenueAction`). Diese Datei enthält nur Oberfläche und Texte. Die Schritte stehen außerhalb der Komponente
 // (stabile Identität: der Baustein leitet daraus die Entwurfs-Schritte ab).
 import Link from "next/link";

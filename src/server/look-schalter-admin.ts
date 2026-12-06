@@ -4,6 +4,7 @@ import { users } from "@/db/schema";
 import { settings } from "@/db/schema-finance";
 import { isOwner } from "@/lib/roles";
 import { audit } from "./audit";
+import { SchonImStandError } from "./look-schalter-fehler";
 import { DomainError } from "./teams";
 
 export const LOOK_SCHALTER = "look_start_enabled";
@@ -20,7 +21,7 @@ export async function setLookSchalter(actorId: string, an: boolean): Promise<voi
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${"look-switch"}))`); // die Zeile kann fehlen: Sperre unabhängig davon
     const [row] = await tx.select({ value: settings.value }).from(settings).where(eq(settings.key, LOOK_SCHALTER));
     const vorher = row?.value === true;
-    if (vorher === an) throw new DomainError(an ? "Das neue Aussehen ist schon eingeschaltet." : "Das neue Aussehen ist schon ausgeschaltet.");
+    if (vorher === an) throw new SchonImStandError(an ? "Das neue Aussehen ist schon eingeschaltet." : "Das neue Aussehen ist schon ausgeschaltet.");
     await tx
       .insert(settings)
       .values({ key: LOOK_SCHALTER, value: an, updatedBy: actorId })

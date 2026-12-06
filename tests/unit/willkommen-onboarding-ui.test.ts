@@ -9,7 +9,7 @@ vi.mock("@/server/einladung-absicht-actions", () => ({ einladungslinkEinfuegenAc
 
 import { PlayerOnboarding, buildPlayerSteps } from "@/app/willkommen/PlayerOnboarding";
 import type { SchrittProps } from "@/components/ui/Assistent";
-import { serialisiereEntwurf, startZustand, type Werte } from "@/lib/assistent";
+import type { Werte } from "@/lib/assistent";
 import { PLAYER_ONBOARDING_STEPS, validatePlayerStep } from "@/lib/player-onboarding";
 
 // Vertrag 013 Version 3 (AC-26), Paket 4c: Die Oberfläche des Spieler-Onboardings folgt der gemeinsamen Quelle (src/lib/player-onboarding.ts). Auflage: Geburtsdatum, Zustimmung und Rücksprungziel
@@ -27,13 +27,12 @@ const props = (werte: Werte, fehler: Record<string, string> = {}): SchrittProps 
 const markup = (steps: ReturnType<typeof buildPlayerSteps>, index: number, werte: Werte = full, fehler: Record<string, string> = {}) => renderToStaticMarkup(createElement(Fragment, null, steps[index].render(props(werte, fehler))));
 
 describe("Schritte folgen der gemeinsamen Quelle", () => {
-  it("gleiche Reihenfolge, Kennungen, Felder und nichtSpeichern wie PLAYER_ONBOARDING_STEPS; die Prüfung je Schritt ist validatePlayerStep", () => {
+  it("gleiche Reihenfolge, Kennungen, Felder wie PLAYER_ONBOARDING_STEPS; die Prüfung je Schritt ist validatePlayerStep", () => {
     expect(stepsEinladung.map((s) => s.id)).toEqual(["spieler", "alter", "start", "abschluss"]);
     expect(stepsEinladung.map((s) => s.id)).toEqual(PLAYER_ONBOARDING_STEPS.map((s) => s.id));
     const bad: Werte = { name: "a", city: "", position: "", birthDate: "2099-01-01", terms: "" };
     stepsEinladung.forEach((s, i) => {
       expect(s.felder, s.id).toEqual(PLAYER_ONBOARDING_STEPS[i].felder);
-      expect(s.nichtSpeichern ?? [], s.id).toEqual(PLAYER_ONBOARDING_STEPS[i].nichtSpeichern ?? []);
       expect(s.pruefe?.(bad), s.id).toEqual(validatePlayerStep(s.id as never, bad));
     });
   });
@@ -43,18 +42,6 @@ describe("Schritte folgen der gemeinsamen Quelle", () => {
       const out = markup(stepsEinladung, i);
       for (const f of s.felder.filter((x) => x !== "next")) expect(out, `${s.id}.${f}`).toContain(`name="${f}"`);
     });
-  });
-});
-
-describe("Auflage: Geburtsdatum, Zustimmung und Rücksprungziel gelangen nie in den Entwurf", () => {
-  it("nichtSpeichern = birthDate, terms, next (samt Hilfswerten des Weges); der Entwurf im Browser enthält davon nichts, aber den Rest", () => {
-    const nicht = stepsEinladung.flatMap((s) => [...(s.nichtSpeichern ?? [])]).sort();
-    expect(nicht).toEqual(["birthDate", "einladungToken", "next", "nextBasis", "terms"]);
-    const roh = serialisiereEntwurf({ ...startZustand({ ...full, einladungToken: "geheimesToken1234567", nextBasis: "/lobby/abc" }), schritt: 3 }, stepsEinladung);
-    for (const geheim of ["1995-05-05", "birthDate", "terms", "/lobby/abc", "next", "geheimesToken1234567", "einladungToken"]) expect(roh, geheim).not.toContain(geheim);
-    expect(roh).toContain("Alex");
-    expect(roh).toContain("Essen");
-    expect(roh).toContain("Angriff");
   });
 });
 
@@ -74,7 +61,7 @@ describe("Inhalt der Schritte", () => {
     expect(out).not.toContain('type="date"');
     expect(out).toContain("Format: Tag.Monat.Jahr, zum Beispiel 15.03.1990.");
     expect(out).toContain("nur zur Prüfung verwendet und nicht gespeichert");
-    expect(out).toContain("Lädst du die Seite neu, gibst du es noch einmal ein");
+    expect(out).toContain("Lädst du die Seite neu, fängst du von vorn an");
     expect(out).toContain("Bitte gib dein Geburtsdatum an.");
   });
 
