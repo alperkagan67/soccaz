@@ -37,7 +37,7 @@ import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
-import { bereitStand, bestaetigungsStand, canViewLobby, getLobby, ortNeuBestaetigen } from "@/server/lobby";
+import { bereitStand, bestaetigungsStand, canViewLobby, getLobby, ortEingetragenVon, ortNeuBestaetigen } from "@/server/lobby";
 import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
@@ -67,8 +67,9 @@ import { fristText } from "@/lib/frist-text";
 
 export const metadata: Metadata = { title: "Lobby", robots: { index: false } };
 
-export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
+export default async function LobbyPage({ params, searchParams }: PageProps<"/lobby/[id]">) {
   const { id } = await params;
+  const ortAendernGewuenscht = (await searchParams).ort === "1"; // Backlog 569: „Spielort ändern“ aus der Übersicht
   const user = await getCurrentUser(); // Öffentliche Lobbys kann jeder ansehen
   const view = await getLobby(id, user ? { id: user.id, role: user.role } : null);
   if (!view) notFound();
@@ -139,7 +140,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   // Offene Freigabe (3-D-Secure) für einen ÜBERNOMMENEN Anteil: nur der Zahler, nur Ja/Nein (nie Daten des Übernommenen); die eigene steht im Fehlerblock
   const payerFreigabe = cardOn && Boolean(user) && !myFailure?.authorize && user ? await hasOpenAuthorization(user.id, match.id) : false;
   const wartetOhneKarte = nachrueckbar && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = PHASE_LABEL[view.phase]; // Backlog 430: Kopf und Dein Stand aus derselben Phase
   // Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto, Halle und Termin ändert der Veranstalter im Feld PrivateHallSection
@@ -206,6 +207,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
   const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
+  const ortVon = !open && !match.venueName && hatSpielort(match) ? await ortEingetragenVon(match.id) : null; // 569: wer den Ort eingetragen hat
   const ortGeaendert = active && !open && myFinalTeamId ? await ortNeuBestaetigen(match.id, myFinalTeamId) : null; // 569-Nachtrag
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
@@ -470,7 +472,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!hatSpielort(match)} ortFeld={!open && !match.venueName && active && v.canManage} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!hatSpielort(match)} captainsOffen={!finalDone} ortFeld={!open && !match.venueName && active && v.canManage} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -497,6 +499,9 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {match.status === "cancelled" && <p className="card text-sm text-ink">Dieses Spiel wurde abgesagt.</p>}
 
+      {ortVon && match.venueText && (
+        <p className="card text-sm text-ink" data-testid="spielort-eingetragen">Spielort: {match.venueText} (eingetragen von {ortVon})</p>
+      )}
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
       {!open && !match.venueName && active && v.canManage && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
