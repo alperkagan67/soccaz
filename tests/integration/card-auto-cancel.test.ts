@@ -80,6 +80,15 @@ describe("AC-9: automatische Absage", () => {
     expect((await refundsOf(g.match.id)).filter((r) => r.status === "succeeded")).toHaveLength(3);
   });
 
+  it("Altbestand: Ursprungszeile 'replaced', deren Folgezeile gescheitert ist (match_closed, resolution leer), zählt als offen: nach dem Fensterende wird abgesagt und erstattet (Review B1, sichere Richtung)", async () => {
+    const g = await slotGame(provider, { waitlist: 1, realPaid: true });
+    await db.update(paymentCharges).set({ resolution: "replaced", slotTeamId: g.home.id }).where(eq(paymentCharges.id, g.rootRow.id));
+    await db.insert(paymentCharges).values({ matchId: g.match.id, userId: g.waiters[0].id, amountCents: 800, status: "failed", failureCode: "match_closed", resolution: null, slotOf: g.rootRow.id, slotTeamId: g.home.id, idempotencyKey: `alt-mc:${g.rootRow.id}`, currentAttempt: 1 });
+    await runSubstitutes({ matchId: g.match.id });
+    await runRefunds();
+    expect((await stateOf(g.match.id)).status).toBe("cancelled");
+  });
+
   it("solange das Fenster läuft: KEINE Absage und kein Nachrücken", async () => {
     const running = await slotGame(provider, { waitlist: 1, windowMs: 60 * 60_000, realPaid: true });
     await runSubstitutes({ matchId: running.match.id });
