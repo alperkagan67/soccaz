@@ -20,15 +20,14 @@ export const ROLLE_FEHLER = "Bitte wähle, wie du starten möchtest.";
 export const EINLADUNGSLINK_FEHLER = "Bitte füge deinen Einladungslink ein und prüfe ihn, oder wähle eine andere Möglichkeit.";
 
 /**
- * Schritte und ihre Felder. `nichtSpeichern`: das Geburtsdatum (personenbezogen, wird nie gespeichert), die Zustimmung (wird jedes Mal neu gegeben) und das Rücksprungziel `next`
- * (kommt aus der URL; ein alter Entwurfswert dürfte die aktuelle URL nicht überschreiben) kommen NIE in den Entwurf im Browser (sessionStorage, Klartext). Die Namen der Felder sind
- * zugleich die Namen im FormData der Server-Aktion und die Schlüssel der Feldfehler.
+ * Schritte und ihre Felder. Die Eingaben leben nur im Arbeitsspeicher der Seite (kein Browser-Speicher); das Geburtsdatum wird nie gespeichert, die Zustimmung wird jedes Mal neu gegeben.
+ * Die Namen der Felder sind zugleich die Namen im FormData der Server-Aktion und die Schlüssel der Feldfehler.
  */
 export const PLAYER_ONBOARDING_STEPS: readonly (SchrittInfo & { id: PlayerStepId })[] = [
   { id: "spieler", felder: ["name", "city"] },
-  { id: "alter", felder: ["birthDate"], nichtSpeichern: ["birthDate"] },
+  { id: "alter", felder: ["birthDate"] },
   { id: "start", felder: ["position", "gastProfil"] }, // Rolle und Einladungslink sind reine Oberfläche (kein Feld am Server)
-  { id: "abschluss", felder: ["terms", "next"], nichtSpeichern: ["terms", "next", "nextBasis", "einladungToken"] },
+  { id: "abschluss", felder: ["terms", "next"] },
 ];
 
 export const MIN_BIRTH_YEAR = 1900;
