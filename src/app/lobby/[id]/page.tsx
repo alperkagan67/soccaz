@@ -24,7 +24,7 @@ import { cardModeActive, hasChargeRows, isDeadlineModel } from "@/server/wallet"
 import { cardPaymentsEnabled } from "@/server/settings";
 import { cardView, karteGefragt } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
-import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
+import { waitingMayLeave } from "@/server/payments/substitute";
 import { hasOpenAuthorization } from "@/server/payments/authorize";
 import { audienceFor, canSeeAnyStatus } from "@/lib/card-visibility";
 import { chargeFailureText } from "@/lib/charge-failure-text";
@@ -130,16 +130,15 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const coverAmounts = coverPost !== null ? { own: formatEuro(coverPost), target: formatEuro(coverPost), total: formatEuro(coverPost * 2), estimated: !finalDone } : null;
   const coverMandate = translate(DEFAULT_LOCALE, "cover.mandate.v1.entwurf"); // Entwurf, Rechtstext durch Anwalt
   const seatName = (id: string) => participants.find((p) => p.userId === id)?.name ?? "Mitspieler";
-  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist oder ein Wartender noch keine Karte hat
+  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist
   const zurUebersicht = finalDone && match.status !== "cancelled" && Boolean(user && (v.participant || v.membershipTeamId || v.platformAdmin));
-  // Wartende (Platz ohne Team): Karte nur erbitten, solange Nachrücken noch möglich ist; Abmelden nur anbieten, wenn es geht
+  // Wartende (Platz ohne Team): keine Karte nötig, nach der Abbuchung steht das Feld fest (kein Nachrücken); Abmelden nur anbieten, wenn es geht
   const wartend = cardOn && Boolean(user && v.participant && !v.participant.teamId);
-  const nachrueckbar = wartend && user ? await canMoveUp(match.id, user.id) : false;
+  const feldFest = wartend ? await hasChargeRows(db, match.id) : false;
   const wartendDarfGehen = wartend ? await waitingMayLeave(match.id, nowForWindow) : true;
   // Offene Freigabe (3-D-Secure) für einen ÜBERNOMMENEN Anteil: nur der Zahler, nur Ja/Nein (nie Daten des Übernommenen); die eigene steht im Fehlerblock
   const payerFreigabe = cardOn && Boolean(user) && !myFailure?.authorize && user ? await hasOpenAuthorization(user.id, match.id) : false;
-  const wartetOhneKarte = nachrueckbar && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   const status = PHASE_LABEL[view.phase]; // Backlog 430: Kopf und Dein Stand aus derselben Phase
   // Privatspiel (Vertrag 011 AC-16): keine Terminwahl der Teams und kein Veto, Halle und Termin ändert der Veranstalter im Feld PrivateHallSection
@@ -433,7 +432,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           sperre={bereitGrund}
           pausiert={pausiert}
           karteNoetig={bereit ? bereit.karteFehlt : true}
-          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
+          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: wartend, feldFest, canLeave: wartendDarfGehen } : null}
         />
       )}
 
