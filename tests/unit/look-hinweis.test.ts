@@ -50,6 +50,7 @@ describe("Look-Hinweis: Einbau", () => {
     const leben = /cacheLife\(\{ stale: (\d+), revalidate: (\d+), expire: (\d+) \}\)/.exec(cache);
     expect(leben, "cacheLife mit stale, revalidate, expire").not.toBeNull();
     expect(Number(leben![2]), "revalidate >= 300 s (Cache-Components: darunter dynamisches Loch, Build 'Unexpected cache miss')").toBeGreaterThanOrEqual(300);
+    expect(Number(leben![1]), "stale >= 300 s (darunter nimmt der Client den Wert nicht aus der App-Shell)").toBeGreaterThanOrEqual(300);
     expect(Number(leben![3]), "expire >= 300 s").toBeGreaterThanOrEqual(300);
     expect(cache).toMatch(/catch \{\s*return false;/);
     expect(cache).toContain('getSetting<boolean>("look_start_enabled", false)');
