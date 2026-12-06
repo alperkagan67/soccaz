@@ -302,14 +302,12 @@ test("Plattform-Admin sieht ausgeblendete Hallen mit Grund; Zahlungen AUS ohne P
     await schauen(page, testInfo, "3-halle-admin");
 
     await setPlatformSetting("card_payments_enabled", true);
-    await page.evaluate(() => window.sessionStorage.clear());
     await zurHalle();
     await expect(page.getByTestId("halle-eigen")).toContainText("nur ein Turnier ohne Hallenkosten");
     await schauen(page, testInfo, "3-halle-kartenzahlung");
 
     await setPlatformSetting("card_payments_enabled", false);
     await setPlatformSetting("payments_enabled", false);
-    await page.evaluate(() => window.sessionStorage.clear());
     await zurHalle();
     await expect(page.getByTestId("halle-option").filter({ hasText: HALLE })).toContainText("2 Plätze");
     await expect(assistent(page)).not.toContainText("€");

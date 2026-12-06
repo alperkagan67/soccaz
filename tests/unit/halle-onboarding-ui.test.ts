@@ -3,11 +3,10 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { buildHalleSteps, onboardingDraftId } from "@/app/halle/anfragen/HalleOnboarding";
 import type { SchrittProps } from "@/components/ui/Assistent";
-import { entwurfSchluessel, serialisiereEntwurf, startZustand, type Werte } from "@/lib/assistent";
+import type { Werte } from "@/lib/assistent";
 import { ONBOARDING_STEPS, validateStep } from "@/lib/venue-onboarding";
 
-// Vertrag 013 Version 3, M2d (AC-25): Die Oberfläche des Hallen-Onboardings folgt der gemeinsamen Quelle (src/lib/venue-onboarding.ts). Auflage (Review Assistent): Zustimmung und
-// Kontakt stehen unter nichtSpeichern UND gelangen nie in den Entwurf im Browser. Das Browserverhalten (Weiter, Fehler am Feld, Neuladen) prüft tests/e2e/halle-onboarding.spec.ts.
+// Vertrag 013 Version 3, M2d (AC-25): Die Oberfläche des Hallen-Onboardings folgt der gemeinsamen Quelle (src/lib/venue-onboarding.ts). Es gibt keinen Entwurf im Browser mehr (Nutzerentscheid 04.12.). Das Browserverhalten (Weiter, Fehler am Feld, Neuladen) prüft tests/e2e/halle-onboarding.spec.ts.
 const full: Werte = {
   name: "Soccerhalle Nord",
   city: "Essen",
@@ -35,11 +34,10 @@ const props = (werte: Werte, fehler: Record<string, string> = {}): SchrittProps 
 const markup = (index: number, werte: Werte = full, fehler: Record<string, string> = {}) => renderToStaticMarkup(createElement(Fragment, null, steps[index].render(props(werte, fehler))));
 
 describe("Schritte folgen der gemeinsamen Quelle", () => {
-  it("gleiche Reihenfolge, Kennungen, Felder und nichtSpeichern wie ONBOARDING_STEPS; die Prüfung je Schritt ist validateStep", () => {
+  it("gleiche Reihenfolge, Kennungen, Felder wie ONBOARDING_STEPS; die Prüfung je Schritt ist validateStep", () => {
     expect(steps.map((s) => s.id)).toEqual(ONBOARDING_STEPS.map((s) => s.id));
     steps.forEach((s, i) => {
       expect(s.felder, s.id).toEqual(ONBOARDING_STEPS[i].felder);
-      expect(s.nichtSpeichern ?? [], s.id).toEqual(ONBOARDING_STEPS[i].nichtSpeichern ?? []);
       expect(s.pruefe?.({ ...full, courts: "0", price60: "", terms: "", contact: "x" }), s.id).toEqual(validateStep(s.id as never, { ...full, courts: "0", price60: "", terms: "", contact: "x" }));
     });
   });
@@ -82,19 +80,6 @@ describe("Komfort-Taste im Schritt Öffnungszeiten", () => {
   });
 });
 
-describe("Auflage: Zustimmung und Kontakt gelangen nie in den Entwurf (nichtSpeichern)", () => {
-  it("Kontakt und Zustimmung stehen unter nichtSpeichern, und der Entwurf im Browser enthält weder Kontakt noch Zustimmung", () => {
-    const nicht = steps.flatMap((s) => [...(s.nichtSpeichern ?? [])]).sort();
-    expect(nicht).toEqual(["contact", "terms"]);
-    const roh = serialisiereEntwurf({ ...startZustand(full), schritt: 4 }, steps);
-    expect(roh).not.toContain("geheim@example.test");
-    expect(roh).not.toContain("terms");
-    expect(roh).not.toContain("contact");
-    expect(roh).toContain("Soccerhalle Nord"); // gegenprobe: gespeichert wird der Rest
-    expect(roh).toContain("40,00");
-  });
-});
-
 describe("Inhalt der Schritte", () => {
   it("Schritt 1: Pflichtfelder, alle 15 Städte, Kontakt mit Hinweis (nicht öffentlich, nicht im Entwurf); Fehler stehen am Feld", () => {
     const out = markup(0, full, { name: "Name fehlt.", contact: "Kontakt fehlt." });
@@ -130,14 +115,13 @@ describe("Inhalt der Schritte", () => {
   });
 });
 
-describe("Review R-T335: getrennte Entwürfe und Hinweis bei leerem Kontakt", () => {
+describe("Review R-T335: getrennte Kennungen und Hinweis bei leerem Kontakt", () => {
   it("Entwurfsschlüssel: neuer Antrag und jede erneute Anfrage haben verschiedene Kennungen (nie Werte einer anderen Halle)", () => {
     const neu = onboardingDraftId();
     const a = onboardingDraftId("11111111-1111-4111-8111-111111111111");
     const b = onboardingDraftId("22222222-2222-4222-8222-222222222222");
     expect(neu).toBe("halle-onboarding");
     expect(new Set([neu, a, b]).size).toBe(3);
-    expect(entwurfSchluessel(a)).not.toBe(entwurfSchluessel(neu));
     expect(onboardingDraftId(null)).toBe(neu);
   });
 

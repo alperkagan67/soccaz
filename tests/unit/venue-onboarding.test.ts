@@ -27,12 +27,6 @@ describe("Schrittdefinition", () => {
     expect(new Set(alle).size).toBe(alle.length);
   });
 
-  it("Kontakt (personenbezogen) und Zustimmung stehen unter nichtSpeichern, sonst nichts (Auflage: sensible Felder nie im Entwurf)", () => {
-    const nicht = ONBOARDING_STEPS.flatMap((s) => [...(s.nichtSpeichern ?? [])]).sort();
-    expect(nicht).toEqual(["contact", "terms"]);
-    for (const s of ONBOARDING_STEPS) for (const k of s.nichtSpeichern ?? []) expect(s.felder, `${s.id}.${k}`).toContain(k);
-  });
-
   it("der Bedingungstext ist als ENTWURF gekennzeichnet (Schlüssel) und hat eine Version", () => {
     expect(TERMS_KEY).toContain(".entwurf");
     expect(TERMS_VERSION).toBeGreaterThanOrEqual(1);
