@@ -185,7 +185,10 @@ body {
 }
 
 /* Backlog 552: auf Fehlerseiten (data-fehlerseite) tritt der Installationshinweis zurück, die Meldung geht vor. Gleicher Weg wie im Assistenten: Regel auf aside[aria-label]. */
-body:has([data-fehlerseite]) aside[aria-label="App installieren"] { display: none; }
+body:has([data-fehlerseite]:not([style*="display: none"]):not([style*="display: none"] *)) aside[aria-label="App installieren"] { display: none; }
+
+/* Backlog 628: im Willkommen (ohne neuen Look) ist „Pflichtfeld“ mindestens 14 px groß */
+[data-willkommen] .text-xs, [data-willkommen] .label { font-size: 0.875rem; }
 
 ::selection {
   background: var(--accent);

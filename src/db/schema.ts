@@ -166,7 +166,9 @@ export const matches = pgTable("matches", {
   streamUrl: text("stream_url"), // Twitch, YouTube oder Kick (wird beim Anzeigen erneut geprüft)
   status: matchStatus("status").notNull().default("lobby"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("matches_request_id_unique").on(t.requestId), // je Spielsuche höchstens ein Spiel (NULL darf mehrfach vorkommen); dient auch der Suche nach der Lobby (Backlog 610)
+]);
 
 export const matchParticipants = pgTable(
   "match_participants",
