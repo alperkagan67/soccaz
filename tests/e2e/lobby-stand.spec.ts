@@ -129,6 +129,13 @@ async function pruefeLeiste(page: Page, url: string, aktion: string) {
     for (const hinweis of [false, true]) {
       const fall = `${aktion} ${handy.width}x${handy.height}${hinweis ? " mit Hinweis" : ""}`;
       await page.setViewportSize(handy);
+      if (hinweis) {
+        // Der Installationshinweis erscheint erst beim zweiten Besuch (Backlog 378): wie ein Nutzer ein zweites Mal kommen, in einem neuen Tab desselben Browsers (ohne Speicherschlüssel zu setzen)
+        const zweiter = await page.context().newPage();
+        await zweiter.goto(url);
+        await expect(zweiter.getByTestId("lobby-stand"), `${fall}: zweiter Besuch`).toBeVisible({ timeout: 60_000 });
+        await zweiter.close();
+      }
       await page.goto(url);
       await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
       await expect(page.getByTestId("lobby-stand"), fall).toHaveAttribute("data-aktion", aktion, { timeout: 60_000 });
