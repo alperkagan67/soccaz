@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { axeMelden } from "./axe-meldung";
 
 // 013 M3, AC-3: Gestaltungsregeln auf den umgebauten SEITEN (nicht nur auf der Showcase wie ui-regeln.spec): genau eine h1, kein horizontales Scrollen, keine Schrift unter 12 px. Handy 390 und Desktop 1280, hell und dunkel.
 // Jeder M3-PR trägt seine Seiten hier ein (Gast-Seiten ohne Anmeldung). Seiten mit Anmeldung folgen mit eigenen Specs.
@@ -45,10 +46,11 @@ for (const view of VIEWS) {
     test.describe(`${view.name} ${view.width} px, ${scheme}`, () => {
       test.use({ viewport: { width: view.width, height: view.height }, colorScheme: scheme });
       for (const seite of UMGEBAUTE_SEITEN) {
-        test(`${seite.name}: eine h1, kein horizontales Scrollen, Schrift mindestens 12 px`, async ({ page }) => {
+        test(`${seite.name}: eine h1, kein horizontales Scrollen, Schrift mindestens 12 px`, async ({ page }, testInfo) => {
           await page.goto(seite.path, { timeout: 90_000 });
           await expect(page.locator("main")).toBeVisible({ timeout: 60_000 });
           await pruefeSeite(page, `${seite.name} ${view.width} ${scheme}`);
+          if (view.name === "Handy") await axeMelden(page, testInfo, `${seite.name} ${view.width} ${scheme}`); // Meldemodus, nur Handy (Laufzeit)
         });
       }
     });

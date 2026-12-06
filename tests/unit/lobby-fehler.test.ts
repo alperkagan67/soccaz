@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { lobbyFehlerFall } from "@/lib/lobby-fehler";
+import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { lobbyStand } from "@/lib/lobby-stand";
 import { LobbyCaptainBar } from "../../src/app/lobby/[id]/LobbyCaptainBar";
 
@@ -118,5 +118,84 @@ describe("Fehlerzustand: Zugänglichkeit (R-T377)", () => {
     const out = await actions(frei, "freigeben");
     expect(out).toContain('class="group-open:hidden">+</span>');
     expect(out).toContain('group-open:inline">−</span>');
+  });
+});
+
+describe("nach der Bestätigung beider Captains: Lobby bleibt, solange eine gescheiterte Abbuchung sichtbar ist (AC-6, 7, 20)", () => {
+  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: false, freigabeOffen: false, kannUebernehmen: false };
+  it("eigene gescheiterte Abbuchung: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, eigenerFehler: true })).toBe(true));
+  it("Captain sieht gescheiterte Abbuchungen: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, sichtbareFehler: 2 })).toBe(true));
+  it("ohne Fehler: weiter zur Übersicht", () => expect(lobbyBleibtOffen(basis)).toBe(false));
+  it("ab Anstoß gibt es nichts mehr zu tun", () => expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, eigenerFehler: true, sichtbareFehler: 1 })).toBe(false));
+});
+
+describe("Warteliste: ein Platz ohne Team kann in der Lobby eine Karte hinterlegen (AC-8)", () => {
+  const html = async (c: Record<string, unknown> | null) => {
+    const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
+    return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: false, card: (c && { waitlist: true, ...c }) as never }));
+  };
+  it("ohne Karte: Hinweis Warteliste und Kartenformular mit Zustimmung", async () => {
+    const out = await html(card(null, { ready: false }));
+    expect(out).toContain('data-testid="waitlist-card-hint"');
+    expect(out).toContain('data-testid="card-mandate"');
+    expect(out).not.toContain("btn-primary");
+  });
+  it("mit Karte: bestätigt, kein Formular", async () => {
+    const out = await html(card(null, { ready: true }));
+    expect(out).toContain('data-testid="card-ready-text"');
+    expect(out).not.toContain('data-testid="card-mandate"');
+  });
+  it("kostenlos oder ohne Kartenmodell: kein Kartenformular", async () => {
+    for (const c of [card(null, { ready: false, priceCents: 0 }), null]) expect(await html(c)).not.toContain('data-testid="card-mandate"');
+  });
+  it("der Hinweis nennt Betrag, sofortige Abbuchung ohne weitere Bestätigung und wann Abmelden nicht mehr geht", async () => {
+    for (const ready of [false, true]) {
+      const out = await html(card(null, { ready, estimateCents: 1000 }));
+      for (const teil of ["10,00", "sofort", "ohne weitere Bestätigung", "kurz vor Anstoß", "nicht mehr abmelden"]) expect(out).toContain(teil);
+    }
+  });
+  it("wer nicht mehr nachrücken kann, bekommt weder Hinweis noch Formular noch die Zusage", async () => {
+    for (const ready of [false, true]) {
+      const out = await html(card(null, { ready, waitlist: false }));
+      expect(out).not.toContain("nachrücken");
+      expect(out).not.toContain('data-testid="card-mandate"');
+    }
+  });
+  it("Abmelden wird Wartenden nicht angeboten, wenn es nicht geht", async () => {
+    expect(await html(card(null, { ready: true, canLeave: false }))).not.toContain(">Abmelden<");
+    expect(await html(card(null, { ready: true, canLeave: true }))).toContain(">Abmelden<");
+  });
+  it("die Lobby bleibt nach beiden Bestätigungen für Wartende ohne Karte offen", () => {
+    const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: false, freigabeOffen: false, kannUebernehmen: false };
+    expect(lobbyBleibtOffen({ ...basis, wartetOhneKarte: true })).toBe(true);
+    expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, wartetOhneKarte: true })).toBe(false);
+  });
+});
+
+describe("Anteil übernehmen (AC-7, AC-13): Lobby bleibt, MyActions bietet Freigabe und Bereit", () => {
+  const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: false, freigabeOffen: false, kannUebernehmen: false };
+  const html = async (c: Record<string, unknown>) => {
+    const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
+    return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: true, card: c as never }));
+  };
+  it("offene Freigabe für einen übernommenen Anteil oder die Möglichkeit zu übernehmen halten die Lobby offen", () => {
+    expect(lobbyBleibtOffen({ ...basis, freigabeOffen: true })).toBe(true);
+    expect(lobbyBleibtOffen({ ...basis, kannUebernehmen: true })).toBe(true);
+    expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, freigabeOffen: true, kannUebernehmen: true })).toBe(false);
+  });
+  it("Übernehmer mit offener Zahlung: Freigabe-Knopf, ohne Namen oder Betrag des Übernommenen", async () => {
+    const out = await html(card(null, { ready: true, freigabeNoetig: true }));
+    expect(out).toContain('data-testid="uebernahme-freigabe-section"');
+    expect(out).toContain("authorize-fake");
+    expect(out).not.toContain("charge-failed");
+  });
+  it("ohne offene Zahlung kein Freigabe-Block", async () => {
+    expect(await html(card(null, { ready: true }))).not.toContain("uebernahme-freigabe-section");
+  });
+  it("übernommener Platz ohne eigene Karte: kein Kartenformular, Bereit möglich", async () => {
+    const out = await html(card(null, { ready: true, gedeckt: true }));
+    expect(out).toContain("Anteil wird übernommen");
+    expect(out).not.toContain('data-testid="card-mandate"');
+    expect(out).not.toMatch(/<button[^>]*disabled[^>]*>\s*Ich bin bereit/);
   });
 });

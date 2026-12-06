@@ -9,7 +9,11 @@ import { getSetting } from "@/server/settings";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { listPartnerVenueOptions } from "@/server/tournament-venue";
 import { requireUser } from "@/server/session";
+import { isPlatformAdmin } from "@/lib/roles";
 import { TournamentForm } from "./TournamentForm";
+import { TurnierAssistent } from "./TurnierAssistent";
+import { assistentAn, hallenFuerAssistent } from "@/server/turnier-assistent";
+import { cardPaymentsEnabled } from "@/server/settings";
 
 export const metadata: Metadata = { title: "Turnier anlegen" };
 
@@ -23,6 +27,24 @@ export default async function NewTournamentPage() {
   // Kartenmodell (012 M5-1): Partnerhalle waehlen. Bei ausgeschaltetem Schalter bleibt das Formular unveraendert.
   const partnerVenues = await listPartnerVenueOptions();
   const free = await zahlungenAus(); // Zahlungen AUS (payments_enabled aus, Produktion, Entscheid t2q): kostenloses Turnier ohne Preisangabe
+  // Neue Seite als Assistent (Schalter turnier_assistent_enabled, Standard AUS): ohne ihn bleibt alles wie bisher
+  const assistent = allowed && (await assistentAn()) ? { ...(await hallenFuerAssistent()), kartenzahlung: await cardPaymentsEnabled() } : null;
+  if (assistent) {
+    // Fokussiertes Layout: der Assistent bringt Seitenüberschrift (h1), Fortschritt und Abbrechen selbst mit; Kopf, Fuß und Navigation der App fehlen hier
+    return (
+      <>
+        <TurnierAssistent
+          min={min}
+          defaultCity={user.city}
+          hallen={assistent.hallen}
+          ausgeblendet={isPlatformAdmin(user) ? assistent.ausgeblendet : []}
+          free={free}
+          kartenzahlung={assistent.kartenzahlung}
+          standardCents={standard?.priceCents ?? null}
+        />
+      </>
+    );
+  }
   return (
     <section className="mx-auto mt-4 max-w-md space-y-4">
       <h1 className="text-2xl font-bold">Turnier anlegen</h1>
@@ -32,7 +54,7 @@ export default async function NewTournamentPage() {
         <div className="card space-y-2" data-testid="organizer-info">
           <p>Turniere dürfen nur freigeschaltete Veranstalter anlegen.</p>
           <p className="text-sm text-muted">
-            Du möchtest ein Turnier starten? Ruf den Socaz-Admin an oder schreib uns eine E-Mail, dann klären wir alles und schalten dich frei.
+            Du möchtest ein Turnier starten? {phone ? "Ruf den Socaz-Admin an oder schreib uns eine E-Mail" : "Schreib uns eine E-Mail"}, dann klären wir alles und schalten dich frei.
           </p>
           {phone && <a href={`tel:${phone.replace(/[^+0-9]/g, "")}`} className="btn btn-primary w-full">{phone} anrufen</a>}
           <Link href="/kontakt" className="btn btn-ghost w-full">E-Mail an den Admin (Kontaktseite)</Link>

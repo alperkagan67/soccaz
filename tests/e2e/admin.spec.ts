@@ -92,8 +92,9 @@ test("Admin: Nutzer sperren, Rolle ändern, Profi-Badge, Protokoll", async ({ br
   await expect(card.getByText("Profi", { exact: true })).toBeVisible();
 
   // Sperren mit Grund
-  admin.once("dialog", (d) => d.accept("Beleidigung im Chat"));
   await clickReady(card.getByRole("button", { name: "Sperren" }));
+  await admin.getByRole("dialog").getByLabel("Grund (wird protokolliert)").fill("Beleidigung im Chat");
+  await clickReady(admin.getByRole("dialog").getByRole("button", { name: "Nutzer jetzt sperren" }));
   await expect(card.getByText("Gesperrt")).toBeVisible();
 
   // Das gesperrte Konto kommt nicht mehr in geschützte Bereiche und sieht einen Hinweis
@@ -101,8 +102,11 @@ test("Admin: Nutzer sperren, Rolle ändern, Profi-Badge, Protokoll", async ({ br
   await expect(victim).toHaveURL(/\/anmelden/);
   await expect(victim.getByText(/Dein Konto ist gesperrt/)).toBeVisible();
 
-  // Entsperren
+  // Entsperren: auch mit Grund (Vertrag 009 AC-8); ohne Grund bleibt die Bestätigung gesperrt
   await clickReady(card.getByRole("button", { name: "Entsperren" }));
+  await expect(admin.getByRole("dialog").getByRole("button", { name: "Sperre aufheben" })).toBeDisabled();
+  await admin.getByRole("dialog").getByLabel("Grund (wird protokolliert)").fill("Fall geklärt");
+  await clickReady(admin.getByRole("dialog").getByRole("button", { name: "Sperre aufheben" }));
   await expect(card.getByText("Gesperrt")).toHaveCount(0);
   await victim.goto("/app");
   await expect(victim).toHaveURL(/\/app$/);
@@ -120,9 +124,11 @@ test("Admin: Nutzer sperren, Rolle ändern, Profi-Badge, Protokoll", async ({ br
   await admin.getByLabel("Name oder E-Mail").fill(`ad3x-${run}@test.local`);
   await admin.getByRole("button", { name: "Filtern" }).click();
   const adminCard = admin.getByTestId(`user-ad3x-${run}@test.local`);
-  admin.once("dialog", (d) => d.accept("Test"));
   await clickReady(adminCard.getByRole("button", { name: "Sperren" }));
+  await admin.getByRole("dialog").getByLabel("Grund (wird protokolliert)").fill("Test");
+  await clickReady(admin.getByRole("dialog").getByRole("button", { name: "Nutzer jetzt sperren" }));
   await expect(adminCard.getByText(/Plattform-Admins können nicht gesperrt werden/)).toBeVisible();
+  await clickReady(admin.getByRole("dialog").getByRole("button", { name: "Abbrechen" }));
 
   // Protokoll enthält Sperre mit Grund
   await admin.goto(`/admin/protokoll?action=user.&q=${encodeURIComponent("Admin ad3a")}`);
@@ -130,6 +136,8 @@ test("Admin: Nutzer sperren, Rolle ändern, Profi-Badge, Protokoll", async ({ br
   await admin.getByText("Vorher und nachher").first().click();
   const audit = await query<{ after: { reason: string } }>("select after from audit_log where action = 'user.ban' and entity_id = (select id::text from users where email = $1)", [email]);
   expect(audit[0].after.reason).toBe("Beleidigung im Chat");
+  const aufgehoben = await query<{ after: { reason: string } }>("select after from audit_log where action = 'user.unban' and entity_id = (select id::text from users where email = $1)", [email]);
+  expect(aufgehoben[0].after.reason).toBe("Fall geklärt");
 });
 
 test("Admin: Team verifizieren und zusammenführen", async ({ browser }) => {

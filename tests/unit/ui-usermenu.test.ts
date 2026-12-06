@@ -4,12 +4,21 @@ import { describe, expect, it } from "vitest";
 import { UserMenu, UserMenuContent, type UserMenuProps } from "@/components/UserMenu";
 
 // M2-4a: Struktur des Konto-Menüs als statisches Markup (vitest läuft ohne DOM; Tastatur, Fokus und Schließen: tests/e2e/user-menu.spec.ts).
-const labels = { games: "Meine Spiele", profile: "Mein Profil", venue: "Meine Halle", settings: "Konto und Einstellungen", notifications: "Benachrichtigungen", admin: "Admin", signOut: "Abmelden", help: "Hilfe", account: "Konto", unread: "ungelesen" };
+const labels = { games: "Meine Spiele", profile: "Mein Profil", venue: "Meine Halle", settings: "Konto und Einstellungen", notifications: "Benachrichtigungen", admin: "Admin", signOut: "Abmelden", signingOut: "Wird abgemeldet …", help: "Hilfe", account: "Konto", unread: "ungelesen" };
 const base: UserMenuProps = { name: "Alex Beispiel", userId: "u-1", avatarUrl: null, unread: 0, showAdmin: false, showVenue: false, labels, signOutAction: async () => {} };
 const menu = (p: Partial<UserMenuProps> = {}) => renderToStaticMarkup(createElement(UserMenu, { ...base, ...p }));
-const content = (p: Partial<UserMenuProps> = {}) => renderToStaticMarkup(createElement(UserMenuContent, { ...base, ...p }));
+const content = (p: Partial<UserMenuProps> & { signOutPending?: boolean } = {}) => renderToStaticMarkup(createElement(UserMenuContent, { ...base, ...p }));
 
 describe("UserMenu (M2-4a)", () => {
+  it("Anfangsbuchstabe im Kreis steht nicht als Text, sondern als CSS-Inhalt (axe label-content-name-mismatch, Backlog 292)", () => {
+    const m = menu({ name: "Sven Spieler" });
+    expect(m).toContain('data-initial="S"');
+    expect(m).toContain("after:content-[attr(data-initial)]");
+    expect(m).not.toMatch(/aria-hidden="true"[^>]*>S</); // kein Textknoten "S" im Kreis
+    expect(m).toContain("Konto: Sven");
+    expect(m).toContain(">Sven<"); // der sichtbare Vorname bleibt, der Name "Konto: Sven" enthält ihn
+  });
+
   it("Knopf und Popover sind verknüpft (popovertarget = id) und das Popover ist nativ (popover=auto)", () => {
     const m = menu();
     const target = /popovertarget="([^"]+)"/i.exec(m)?.[1];
@@ -50,7 +59,7 @@ describe("UserMenu (M2-4a)", () => {
   });
 
   it("Anzeige: Initiale ohne Bild, Bild mit leerem alt wenn vorhanden; Vorname gekürzt", () => {
-    expect(menu()).toContain(">A</span>");
+    expect(menu()).toContain('data-initial="A"'); // Initiale als CSS-Inhalt (Backlog 292)
     expect(menu({ avatarUrl: "/a.png" })).toContain('src="/a.png"');
     expect(menu({ avatarUrl: "/a.png" })).toContain('alt=""');
     expect(menu()).toContain(">Alex</span>");
@@ -107,6 +116,16 @@ describe("UserMenuContent (M2-4a)", () => {
     expect(c).toContain("Spiele X");
   });
 
+  it("Halle anmelden: nur mit showVenueSignup und ohne eigene Halle, führt zu /halle/anfragen", () => {
+    const mit = { ...labels, venueSignup: "Halle anmelden" };
+    const html = (o: Partial<UserMenuProps>) => content({ ...o, labels: mit });
+    expect(html({})).not.toContain("/halle/anfragen");
+    expect(html({ showVenueSignup: true })).toContain('href="/halle/anfragen"');
+    expect(html({ showVenueSignup: true })).toContain(">Halle anmelden<");
+    expect(html({ showVenueSignup: true, showVenue: true })).not.toContain("/halle/anfragen");
+    expect(content({ showVenueSignup: true })).not.toContain("/halle/anfragen"); // ohne Beschriftung kein Eintrag
+  });
+
   it("Meine Halle nur für Hallenbetreiber, Admin nur mit showAdmin (Text bleibt Admin)", () => {
     expect(content()).not.toContain('href="/halle"');
     expect(content()).not.toContain('href="/admin"');
@@ -131,5 +150,32 @@ describe("UserMenuContent (M2-4a)", () => {
 
   it("Abmelden ist ein Absenden-Knopf im Formular (funktioniert auch ohne Skript), Rolle menuitem", () => {
     expect(content()).toMatch(/<form[^>]*role="none"[^>]*><button role="menuitem" type="submit"/);
+  });
+
+  it("Backlog 573: während des Abmeldens beschriftet und für einen zweiten Klick gesperrt, ohne den Fokus zu verlieren", () => {
+    const c = content({ signOutPending: true });
+    expect(c).toMatch(/<button role="menuitem" type="submit"[^>]*aria-disabled="true"[^>]*>Wird abgemeldet …<\/button>/);
+    expect(c).not.toMatch(/<button[^>]*\sdisabled(=|\s|>)/); // aria-disabled statt disabled: der Fokus bleibt
+    expect(content()).not.toContain('aria-disabled="true"');
+    expect(content()).not.toContain("Wird abgemeldet");
+  });
+
+  it("Backlog 573: während des Abmeldens sind auch die übrigen Einträge gesperrt (kein Wegnavigieren)", () => {
+    const alle = { signOutPending: true, showVenue: true, showAdmin: true };
+    expect((content(alle).match(/role="menuitem"/g) ?? []).length).toBe(8);
+    expect((content(alle).match(/aria-disabled="true"/g) ?? []).length).toBe(8);
+    const anmeldenHalle = content({ signOutPending: true, showVenueSignup: true, labels: { ...labels, venueSignup: "Halle anmelden" } });
+    expect((anmeldenHalle.match(/aria-disabled="true"/g) ?? []).length).toBe((anmeldenHalle.match(/role="menuitem"/g) ?? []).length);
+  });
+
+  it("Backlog 573: gesperrte Einträge zeigen keinen Zeiger, der zum Klicken einlädt", () => {
+    const gesperrt = content({ signOutPending: true });
+    expect((gesperrt.match(/cursor-not-allowed/g) ?? []).length).toBe((gesperrt.match(/role="menuitem"/g) ?? []).length);
+    expect(content()).not.toContain("cursor-not-allowed");
+  });
+
+  it("Backlog 573: die Ansage steht schon vorher leer bereit und außerhalb von role=menu", () => {
+    expect(content()).toMatch(/<\/form><\/div><span role="status"[^>]*><\/span>/);
+    expect(content({ signOutPending: true })).toMatch(/<\/form><\/div><span role="status" class="sr-only">Wird abgemeldet …<\/span>/);
   });
 });

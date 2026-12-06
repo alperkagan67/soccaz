@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { signOut } from "@/auth";
 import { isOldEnough } from "@/lib/age";
+import { entscheideGastProfil } from "@/lib/profil-gast";
 import { ActionState, requestSchema, teamSchema, zodToState } from "@/lib/validation";
 import { parsePlayerOnboarding, playerWerteAusFormData } from "@/lib/player-onboarding";
 import { parseBerlinLocal } from "@/lib/time";
@@ -22,7 +23,10 @@ import { markAllRead, removePushSubscription, savePrefs, savePushSubscription } 
 import { acceptRequest, cancelRequest, createRequest } from "./requests";
 import { castMvpVote, markNoShow } from "./stats";
 import { createInvite, createTeam, DomainError, joinWithInvite } from "./teams";
+import { zuVieleEinladungsVersuche } from "./einladung-limit";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { safeInternalPath } from "@/lib/safe-path";
+import { erlaubtePushAdresse } from "@/lib/push-adresse";
 import { assertBereichOffen, assertSpielOffen, bereichGesperrt } from "./turnier-only";
 import { KOMMT_BALD_TEXT } from "@/lib/turnier-only";
 
@@ -45,6 +49,9 @@ export async function completeOnboardingAction(_prev: ActionState, formData: For
   }
 
   const now = new Date();
+  // Neukonten sind für Mitglieder sichtbar (Standard); die Gäste-Wahl läuft durch dieselben Regeln wie in den Einstellungen. Die Selbstauskunft 18+ ist hier erfüllt: gastSichtbar ist nur ab 18 wahr.
+  const gastWahl = entscheideGastProfil({ vorherGast: false, vorherEntschieden: false, wahl: parsed.input.gastSichtbar ? "ja" : "nein", profilePublic: true, ueber18: parsed.input.gastSichtbar, jetzt: now });
+  if ("fehler" in gastWahl) throw new Error(gastWahl.fehler); // kann nicht eintreten (profilePublic ist wahr, ueber18 folgt der Wahl)
   const updated = await db
     .update(users)
     .set({
@@ -54,6 +61,9 @@ export async function completeOnboardingAction(_prev: ActionState, formData: For
       ageConfirmedAt: now,
       termsAcceptedAt: now,
       onboardedAt: now,
+      // Profil für Gäste: nur bei ausdrücklicher Wahl ab 18 an (parsePlayerOnboarding entscheidet), sonst aus; die Regeln stehen an EINER Stelle (entscheideGastProfil: nie für Gäste ohne "für Mitglieder sichtbar"); die Wahl-Zeit steht immer (auch unter 18, dort ohne Wahl): kein Hinweis "Profil für Gäste sichtbar machen?" bei Neukonten
+      profileGuestVisible: gastWahl.gast,
+      profileGuestDecidedAt: now,
     })
     .where(and(eq(users.id, user.id), isNull(users.onboardedAt))) // nur einmal: bei zwei gleichzeitigen Absendungen gewinnt genau eine, die zweite ueberschreibt nichts
     .returning({ id: users.id });
@@ -101,6 +111,7 @@ export async function createInviteAction(teamId: string): Promise<{ token?: stri
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- useActionState ruft mit (vorher, formData); beide werden hier nicht gebraucht
 export async function joinTeamAction(token: string, _prev?: ActionState, _formData?: FormData): Promise<ActionState> {
   const user = await requireUser(`/einladung/${token}`);
+  if (zuVieleEinladungsVersuche(user.id)) return { error: translate(DEFAULT_LOCALE, "team.einladung.zuViele") };
   let slug: string;
   try {
     slug = (await joinWithInvite(user.id, token)).teamSlug;
@@ -290,22 +301,25 @@ export async function savePrefsAction(_prev: ActionState, formData: FormData): P
   const optional = (Object.keys(NOTIFICATION_TYPES) as (keyof typeof NOTIFICATION_TYPES)[]).filter((t) => NOTIFICATION_TYPES[t].optional);
   const disabledTypes = optional.filter((t) => formData.get(`type:${t}`) !== "on");
   await savePrefs(user.id, { push: formData.get("push") === "on", email: formData.get("email") === "on", disabledTypes });
-  revalidatePath("/app/einstellungen");
+  revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
 }
 
 export async function savePushSubscriptionAction(sub: { endpoint: string; p256dh: string; auth: string }, userAgent: string | null) {
   const user = await requireUser("/app/einstellungen");
-  if (!sub.endpoint.startsWith("https://")) return { error: "Ungültiges Push-Abo." };
-  await savePushSubscription(user.id, { ...sub, userAgent });
-  revalidatePath("/app/einstellungen");
+  // Die Werte kommen vom Browser: Typen prüfen und nur benannte Felder weitergeben, nie das Objekt selbst.
+  const { endpoint, p256dh, auth } = (sub ?? {}) as { endpoint?: unknown; p256dh?: unknown; auth?: unknown };
+  if (typeof endpoint !== "string" || typeof p256dh !== "string" || typeof auth !== "string" || !endpoint.startsWith("https://")) return { error: "Ungültiges Push-Abo." };
+  if (!erlaubtePushAdresse(endpoint)) return { error: "Dieser Push-Dienst wird nicht unterstützt." };
+  if (!(await savePushSubscription(user.id, { endpoint, p256dh, auth, userAgent: typeof userAgent === "string" ? userAgent.slice(0, 200) : null }))) return { error: "Dieses Gerät ist schon mit einem anderen Konto verbunden." };
+  revalidatePath("/app/einstellungen", "layout");
   return { error: undefined };
 }
 
 export async function removePushSubscriptionAction(endpoint: string) {
   const user = await requireUser("/app/einstellungen");
   await removePushSubscription(user.id, endpoint);
-  revalidatePath("/app/einstellungen");
+  revalidatePath("/app/einstellungen", "layout");
 }
 
 // ---------------------------------------------------------------------------------------------

@@ -17,7 +17,7 @@ const schritte: AssistentProps["schritte"] = [
   },
   { id: "plaetze", titel: "Anzahl Plätze", felder: ["plaetze"], render: ({ feld }) => createElement("input", { className: FIELD_CONTROL, ...feld("plaetze") }) },
   { id: "preise", titel: "Preise", felder: ["preis60", "preis90"], render: () => createElement("p", null, "Preise") },
-  { id: "abschluss", titel: "Anfrage senden", felder: ["bedingungen"], nichtSpeichern: ["bedingungen"], render: () => createElement("p", null, "Zusammenfassung") },
+  { id: "abschluss", titel: "Anfrage senden", felder: ["bedingungen"], render: () => createElement("p", null, "Zusammenfassung") },
 ];
 const base: AssistentProps = {
   id: "halle-onboarding",
@@ -67,6 +67,15 @@ describe("Assistent (013 AC-25)", () => {
     expect(m).toContain("Wie heißt die Halle?");
     expect(m).not.toContain('name="plaetze"');
     expect(m).not.toContain("Zusammenfassung");
+  });
+
+  it("Fortschritt (Backlog 386): alle Schrittnamen sind auch auf dem Handy sichtbar (nicht sr-only), mit Kurzname, falls vorhanden", () => {
+    const m = html({ schritte: schritte.map((x, i) => (i === 1 ? { ...x, kurz: "Plätze" } : x)) });
+    const punkte = m.match(/<li[^>]*data-testid="assistent-punkt-[^"]*"[\s\S]*?<\/li>/g) ?? [];
+    expect(punkte.length).toBe(schritte.length);
+    for (const p of punkte) expect(p).not.toContain("sr-only sm:not-sr-only");
+    expect(punkte[1]).toContain("<span>Plätze</span>");
+    expect(punkte[1]).not.toContain("Anzahl Plätze");
   });
 
   it("Pflichtfeld: sichtbares Wort „Pflichtfeld“ am Feld (Field), kein Fehler vor dem ersten Weiter", () => {

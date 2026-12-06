@@ -1,0 +1,32 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/backup-verschluesselung.md, Abschnitt 4.
+# Zweck: abgelaufene Dateien der ZWEITEN KOPIE nennen (und nach Freigabe einzeln entfernen).
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel: der Zielordner ist ein Platzhalter, die Frist ist ein Platzhalter (Frage K9 an die Kanzlei).
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail):
+#   DRY_RUN=1 bash kopie-aufraeumen.sh   # Standard: nur auflisten
+set -euo pipefail
+
+KOPIE_DIR="${KOPIE_DIR:-<ORDNER_DER_ZWEITEN_KOPIE>}"
+FRIST_TAGE="${FRIST_TAGE:-<FRIST_TAGE>}"
+DRY_RUN="${DRY_RUN:-1}"
+
+case "$KOPIE_DIR" in "<ORDNER_DER_ZWEITEN_KOPIE>"|"") echo "[aufraeumen] Abbruch: kein Ordner gesetzt" >&2; exit 2 ;; esac
+case "$FRIST_TAGE" in ""|*[!0-9]*) echo "[aufraeumen] Abbruch: Frist ist keine Zahl (Platzhalter nicht ersetzt)" >&2; exit 2 ;; esac
+[ "$FRIST_TAGE" -ge 7 ] || { echo "[aufraeumen] Abbruch: Frist unter 7 Tagen wird nicht akzeptiert" >&2; exit 2; }
+
+[ -d "$KOPIE_DIR" ] || { echo "[aufraeumen] Abbruch: Ordner existiert nicht: $KOPIE_DIR" >&2; exit 2; }
+
+# Nur Dateien des Musters socaz-*.sql.gz.age im Ordner selbst (keine Unterordner, keine anderen Dateien), die aelter sind als die Frist.
+# Die Liste kommt erst in eine Variable: ein Fehler von find (falscher Ordner, fehlende Rechte) bricht ab und sieht nicht wie "nichts abgelaufen" aus.
+liste="$(find "$KOPIE_DIR" -maxdepth 1 -type f -name 'socaz-*.sql.gz.age' -mtime +"$FRIST_TAGE" | sort)"
+[ -n "$liste" ] || { echo "[aufraeumen] nichts abgelaufen"; exit 0; }
+printf '%s\n' "$liste" | while IFS= read -r datei; do
+  if [ "$DRY_RUN" != "0" ]; then
+    echo "[aufraeumen] Trockenlauf: abgelaufen, wuerde entfernen: $datei"
+  else
+    rm -f -- "$datei"
+    echo "[aufraeumen] entfernt: $datei"
+  fi
+done
+# Das Alter ist die letzte Aenderung (mtime) der Datei. rsync -a erhaelt sie: die .age-Datei entsteht erst bei der Verschluesselung, ihr Alter zaehlt also ab dem Zeitpunkt der
+# Verschluesselung, nicht ab dem Zeitpunkt der Datenbank-Sicherung (so gewollt, Frist-Beginn siehe Konzept). Ein Lauf entfernt nie mehr als die Dateien dieses Musters.

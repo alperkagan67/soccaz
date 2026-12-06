@@ -38,7 +38,11 @@ export const users = pgTable(
   city: text("city"),
   position: text("position"),
   isVerifiedPro: boolean("is_verified_pro").notNull().default(false),
-  profilePublic: boolean("profile_public").notNull().default(true),
+  profilePublic: boolean("profile_public").notNull().default(true), // sichtbar für angemeldete Mitglieder
+  // Profil für Gäste (ohne Anmeldung) sichtbar: eigene, getrennte Wahl (Entscheid t2q, Variante B). Standard AUS; nur zusammen mit profilePublic (CHECK in der Migration). Wirkt erst mit der Wahl der Person.
+  profileGuestVisible: boolean("profile_guest_visible").notNull().default(false),
+  // Wann die Person die Wahl getroffen hat (Willkommen oder Einstellungen); NULL = nie gefragt (Bestandskonten): steuert den Hinweis, speichert kein Alter.
+  profileGuestDecidedAt: timestamp("profile_guest_decided_at", { withTimezone: true }),
   bio: text("bio"), // kurzer Steckbrief, höchstens 280 Zeichen
   nickname: text("nickname"), // Spitzname / Gamertag, höchstens 24 Zeichen
   accentColor: text("accent_color"), // Profilfarbe (green, cyan, violet, pink, coral, yellow, sky)
@@ -60,6 +64,7 @@ export const users = pgTable(
     uniqueIndex("users_one_owner").on(t.isOwner).where(sql`${t.isOwner}`), // höchstens ein Admin 1
     uniqueIndex("users_apple_id_unique").on(t.appleId).where(sql`${t.appleId} is not null`), // eine Apple-Kennung gehört höchstens einem Konto
     check("users_owner_is_admin", sql`not ${t.isOwner} or ${t.role} = 'admin'`), // Admin 1 ist immer Plattform-Admin
+    check("users_guest_visible_needs_public", sql`not ${t.profileGuestVisible} or ${t.profilePublic}`), // für Gäste sichtbar nur zusammen mit "für Mitglieder sichtbar"
   ],
 );
 
@@ -161,7 +166,9 @@ export const matches = pgTable("matches", {
   streamUrl: text("stream_url"), // Twitch, YouTube oder Kick (wird beim Anzeigen erneut geprüft)
   status: matchStatus("status").notNull().default("lobby"),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
+}, (t) => [
+  uniqueIndex("matches_request_id_unique").on(t.requestId), // je Spielsuche höchstens ein Spiel (NULL darf mehrfach vorkommen); dient auch der Suche nach der Lobby (Backlog 610)
+]);
 
 export const matchParticipants = pgTable(
   "match_participants",
@@ -232,7 +239,7 @@ export const auditLog = pgTable(
     after: jsonb("after"),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("audit_entity_idx").on(t.entity, t.entityId)],
+  (t) => [index("audit_entity_idx").on(t.entity, t.entityId), index("audit_actor_action_at_idx").on(t.actorId, t.action, t.at)],
 );
 
 

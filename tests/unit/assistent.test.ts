@@ -1,16 +1,14 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
-  ENTWURF_VERSION,
-  MAX_ENTWURF_ZEICHEN,
-  MAX_WERT_LAENGE,
-  entwurfSchluessel,
   fortschritt,
   istLetzterSchritt,
-  leseEntwurf,
+  schrittAusVerlauf,
   schrittStatus,
-  serialisiereEntwurf,
   setzeWert,
   springeZuFehler,
+  springeZurueckZu,
   startZustand,
   weiter,
   zurueck,
@@ -22,7 +20,7 @@ const schritte: SchrittInfo[] = [
   { id: "name", felder: ["name", "adresse"] },
   { id: "plaetze", felder: ["plaetze"] },
   { id: "preise", felder: ["preis60", "preis90"] },
-  { id: "abschluss", felder: ["bedingungen"], nichtSpeichern: ["bedingungen"] },
+  { id: "abschluss", felder: ["bedingungen"] },
 ];
 
 describe("Assistent: Schrittfolge", () => {
@@ -87,51 +85,34 @@ describe("Assistent: Serverfehler am Ende", () => {
   });
 });
 
-describe("Assistent: Entwurf (sessionStorage)", () => {
-  it("der Schlüssel gehört zum Ablauf", () => {
-    expect(entwurfSchluessel("halle-onboarding")).toBe("assistent:halle-onboarding");
+describe("Assistent: kein Browser-Speicher (Nutzerentscheid 04.12.)", () => {
+  it("die Logik kennt keinen Entwurf mehr: keine Lese-/Schreibfunktionen, kein Schlüssel, kein nichtSpeichern", () => {
+    const quelle = readFileSync(path.resolve(__dirname, "../../src/lib/assistent.ts"), "utf8");
+    expect(quelle).not.toMatch(/leseEntwurf|serialisiereEntwurf|entwurfSchluessel|nichtSpeichern|ENTWURF_VERSION/);
+  });
+  it("der Baustein schreibt und liest nichts im Browser-Speicher", () => {
+    const baustein = readFileSync(path.resolve(__dirname, "../../src/components/ui/Assistent.tsx"), "utf8");
+    expect(baustein).not.toMatch(/sessionStorage\.|localStorage\.|leseEntwurf|serialisiereEntwurf/);
+  });
+  it("nach dem Neuladen steht der Assistent am Anfang: Scrollposition wird nicht wiederhergestellt (Eingaben sind weg), Überschrift von Schritt 1 sichtbar", () => {
+    const baustein = readFileSync(path.resolve(__dirname, "../../src/components/ui/Assistent.tsx"), "utf8");
+    expect(baustein).toContain('window.history.scrollRestoration = "manual";');
+    expect(baustein).toContain("window.scrollTo(0, 0);");
+    expect(baustein).toContain("window.history.scrollRestoration = alt;"); // beim Verlassen zurückgesetzt
+  });
+});
+describe("Assistent: Ändern und Browser-Zurück (nur zuschaltbar)", () => {
+  const dritter = { ...startZustand({ name: "Halle A" }), schritt: 2, fehler: { preis60: "x" } };
+
+  it("springt nur zu einem früheren Schritt und behält die Eingaben", () => {
+    expect(springeZurueckZu(dritter, 0)).toMatchObject({ schritt: 0, fehler: {}, werte: { name: "Halle A" } });
+    for (const ziel of [2, 3, -1, 0.5, Number.NaN]) expect(springeZurueckZu(dritter, ziel)).toBe(dritter);
   });
 
-  it("Rundlauf: Schritt und Werte der bekannten Felder bleiben erhalten", () => {
-    const z = { schritt: 2, werte: { name: "Halle A", adresse: "Hauptstr. 1", plaetze: "3", preis60: "40" }, fehler: { preis90: "x" } };
-    const roh = serialisiereEntwurf(z, schritte);
-    expect(JSON.parse(roh).v).toBe(ENTWURF_VERSION);
-    expect(roh).not.toContain("preis90"); // Fehler stehen nie im Entwurf
-    expect(leseEntwurf(roh, schritte)).toEqual({ schritt: 2, werte: { name: "Halle A", adresse: "Hauptstr. 1", plaetze: "3", preis60: "40" } });
-  });
-
-  it("nichtSpeichern-Felder und unbekannte Felder landen nie im Entwurf", () => {
-    const z = { schritt: 3, werte: { name: "Halle A", bedingungen: "ja", fremd: "x" }, fehler: {} };
-    const roh = serialisiereEntwurf(z, schritte);
-    expect(roh).not.toContain("bedingungen");
-    expect(roh).not.toContain("fremd");
-    expect(leseEntwurf(roh, schritte)?.werte).toEqual({ name: "Halle A" });
-  });
-
-  it("ein Feld unter nichtSpeichern steht nie im Entwurf, auch nicht im Text (sensible Werte)", () => {
-    const roh = serialisiereEntwurf({ schritt: 3, werte: { name: "Halle A", bedingungen: "geheim-ja" }, fehler: {} }, schritte);
-    expect(roh).not.toContain("geheim-ja");
-    expect(roh).not.toContain("bedingungen");
-    expect(leseEntwurf(JSON.stringify({ v: ENTWURF_VERSION, schritt: 0, werte: { bedingungen: "geheim-ja" } }), schritte)?.werte).toEqual({});
-  });
-
-  it("ein manipulierter Entwurf wird gefiltert: unbekannte Felder, Nicht-Texte, zu lange Werte, nichtSpeichern", () => {
-    const roh = JSON.stringify({ v: ENTWURF_VERSION, schritt: 1, werte: { name: "ok", bedingungen: "ja", fremd: "x", plaetze: 3, adresse: "a".repeat(MAX_WERT_LAENGE + 1) } });
-    expect(leseEntwurf(roh, schritte)).toEqual({ schritt: 1, werte: { name: "ok" } });
-  });
-
-  it("der Schritt wird auf den gültigen Bereich begrenzt; Unsinn wird 0", () => {
-    const mit = (s: unknown) => leseEntwurf(JSON.stringify({ v: ENTWURF_VERSION, schritt: s, werte: {} }), schritte)?.schritt;
-    expect(mit(99)).toBe(3);
-    expect(mit(-4)).toBe(0);
-    expect(mit(1.5)).toBe(0);
-    expect(mit("2")).toBe(0);
-  });
-
-  it("kaputte, fremde, falsch versionierte oder zu große Entwürfe ergeben null", () => {
-    for (const roh of [null, undefined, "", "{", "[]", "null", "42", JSON.stringify({ v: 99, schritt: 0, werte: {} }), JSON.stringify({ v: ENTWURF_VERSION, schritt: 0 }), JSON.stringify({ v: ENTWURF_VERSION, schritt: 0, werte: [] })]) {
-      expect(leseEntwurf(roh as string | null | undefined, schritte), String(roh)).toBeNull();
-    }
-    expect(leseEntwurf("x".repeat(MAX_ENTWURF_ZEICHEN + 1), schritte)).toBeNull();
+  it("liest den Schritt nur aus eigenen Verlaufseinträgen und begrenzt ihn", () => {
+    expect(schrittAusVerlauf({ assistent: { id: "a", schritt: 2 } }, "a", 5)).toBe(2);
+    expect(schrittAusVerlauf({ assistent: { id: "a", schritt: 99 } }, "a", 5)).toBe(4);
+    expect(schrittAusVerlauf({ assistent: { id: "a", schritt: -3 } }, "a", 5)).toBe(0);
+    for (const fremd of [null, undefined, {}, { assistent: { id: "b", schritt: 1 } }, { assistent: { id: "a", schritt: "1" } }]) expect(schrittAusVerlauf(fremd, "a", 5)).toBeNull();
   });
 });

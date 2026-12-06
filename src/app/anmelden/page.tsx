@@ -2,10 +2,14 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
 import { KontoHinweis } from "@/components/KontoHinweis";
+import { LookSeite } from "@/components/look/LookSeite";
 import { appleLoginEnabled } from "@/lib/apple-login";
 import { safeInternalPath } from "@/lib/safe-path";
+import { einladungKontext } from "@/server/einladung-kontext";
 import { getT } from "@/server/locale";
+import { lookAn } from "@/server/look-schalter";
 import { getCurrentUser, isCurrentSessionBanned } from "@/server/session";
+import { AnmeldenLook } from "./AnmeldenLook";
 
 export const metadata: Metadata = { title: "Anmelden" };
 
@@ -20,6 +24,25 @@ export default async function SignInPage({ searchParams }: PageProps<"/anmelden"
   const hasApple = appleLoginEnabled(process.env);
   const fehler = typeof params.fehler === "string" ? params.fehler : "";
   const isDev = process.env.NODE_ENV !== "production";
+
+  // Neuer Look (Schalter look_start_enabled, Standard AUS): die Anmelde-Aktionen bleiben HIER, die Oberfläche steht in AnmeldenLook.
+  // ACHTUNG: Die Aktionen stehen unten im bisherigen Zweig noch einmal; beide Zweige gleich halten (tests/unit/look-neuling.test.ts prüft das).
+  if (await lookAn()) {
+    const anmelden = async (anbieter: "google" | "apple") => {
+      "use server";
+      await signIn(anbieter, { redirectTo: next });
+    };
+    const devAnmelden = async (formData: FormData) => {
+      "use server";
+      await signIn("dev", { email: String(formData.get("email") ?? ""), name: String(formData.get("name") ?? ""), redirectTo: next });
+    };
+    const einladung = await einladungKontext(next); // nur bei ?next=/einladung/<Token>: Teamname und Stadt eines gültigen Links
+    return (
+      <LookSeite>
+        <AnmeldenLook einladung={einladung} gesperrt={banned} fehler={fehler} hatGoogle={hasGoogle} hatApple={hasApple} istDev={isDev} googleAktion={anmelden.bind(null, "google")} appleAktion={anmelden.bind(null, "apple")} devAktion={devAnmelden} />
+      </LookSeite>
+    );
+  }
 
   return (
     <section className="mx-auto mt-8 max-w-sm space-y-4">
@@ -53,7 +76,7 @@ export default async function SignInPage({ searchParams }: PageProps<"/anmelden"
       ) : (
         <p className="card text-sm text-muted">
           {isDev
-            ? "Google-Login ist noch nicht eingerichtet (AUTH_GOOGLE_ID fehlt). Lokal kannst du den Dev-Login nutzen."
+            ? "Google-Login ist hier nicht eingerichtet. Zum Ausprobieren melde dich unten mit dem Dev-Login an."
             : t("signin.unavailable")}
         </p>
       )}

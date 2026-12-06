@@ -5,6 +5,9 @@ import { requirePermission } from "@/server/session";
 import { saveInvoiceSettingsAction, savePlatformSettingsAction, setCardSwitchAction } from "@/server/admin-finance-actions";
 import { formatDateTime } from "@/lib/time";
 import { getCardSwitch } from "@/server/payment-switch";
+import { lookAn } from "@/server/look-schalter";
+import { setLookSchalterAction } from "@/server/look-schalter-actions";
+import { LookSchalter } from "./LookSchalter";
 import { getSetting, minPaidPlayers, paymentsEnabled } from "@/server/settings";
 
 export const metadata: Metadata = { title: "Admin: Einstellungen" };
@@ -14,6 +17,7 @@ export default async function SettingsAdminPage() {
   const [enabled, minPaid, emergency, vatMode, vatNote] = await Promise.all([paymentsEnabled(), minPaidPlayers(), getSetting<string>("emergency_phone", ""), getSetting<string | number>("vat_mode", ""), getSetting<string>("vat_note", "")]);
   const provider = activeProvider();
   const cardSwitch = await getCardSwitch();
+  const look = await lookAn();
 
   return (
     <div className="space-y-4">
@@ -49,7 +53,7 @@ export default async function SettingsAdminPage() {
         {cardSwitch.enabled ? (
           <ActionForm action={setCardSwitchAction.bind(null, false)} submit="Kartenzahlung ausschalten (Notabschaltung)" danger successText="Kartenzahlung ausgeschaltet." keepOnSuccess>
             <p className="text-sm text-muted" data-testid="card-switch-consequence-off">
-              Folgen (bei eingeschalteten Zahlungen): Neue Bezahlungen werden pausiert. Neue Spieler können beitreten, aber nicht „Bereit“ melden (Hinweis: beim Support melden), nichts wird kostenlos. Turniere zeigen „Zahlungen sind gerade pausiert“, frieren ein, Alarm nach 6 Stunden. Bestehende bezahlte Plätze bleiben unverändert, fällige Abbuchungen warten.
+              Folgen (bei eingeschalteten Zahlungen): Neue Bezahlungen werden pausiert. Neue Spieler können beitreten, aber nicht „Bereit“ melden oder bestätigen (Meldung: „Bezahlung ist gerade nicht möglich“), nichts wird kostenlos. Turniere zeigen „Zahlungen sind gerade pausiert“, frieren ein, Alarm nach 6 Stunden. Bestehende bezahlte Plätze bleiben unverändert, fällige Abbuchungen warten.
             </p>
             <div>
               <label className="label" htmlFor="card-off-reason">Grund (3 bis 200 Zeichen, wird protokolliert)</label>
@@ -76,6 +80,7 @@ export default async function SettingsAdminPage() {
           </ActionForm>
         )}
       </section>
+      <LookSchalter an={look} einAction={setLookSchalterAction.bind(null, true)} ausAction={setLookSchalterAction.bind(null, false)} />
       <ActionForm action={saveInvoiceSettingsAction} submit="Rechnungseinstellungen übernehmen" keepOnSuccess>
         <h2 className="font-semibold">Rechnungen an die Hallen</h2>
         <div>

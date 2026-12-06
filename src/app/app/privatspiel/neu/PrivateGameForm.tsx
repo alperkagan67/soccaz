@@ -2,23 +2,48 @@
 
 import { useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
+import { DateTimeField } from "@/components/ui/DateTimeField";
 import { useFormAction } from "@/components/useFormAction";
+import { mindestJeTeam } from "@/lib/lobby-rules";
 import { CITIES } from "@/lib/validation";
 import { createPrivateGameAction } from "@/server/privategame-actions";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { PRIVATSPIEL_KOSTENLOS } from "@/lib/privatspiel-kostenlos";
 
-export function PrivateGameForm({ min, defaultCity, aus = false }: { min: string; defaultCity: string | null; aus?: boolean }) {
+export type HalleOption = { id: string; name: string; city: string; mitZugang: boolean };
+
+export type TeamOption = { id: string; name: string; mitglieder: number };
+
+export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], teams = [] }: { min: string; defaultCity: string | null; aus?: boolean; hallen?: HalleOption[]; teams?: TeamOption[] }) {
   const { state, pending, onSubmit, formAction } = useFormAction(createPrivateGameAction);
   const [rentMode, setRentMode] = useState<"" | "amount" | "free">(""); // bewusst keine Vorauswahl: Miete oder "kostenlos" muss gewählt werden
+  const [city, setCity] = useState<string>(defaultCity ?? CITIES[0]);
+  const [venueId, setVenueId] = useState("");
+  const [teamId, setTeamId] = useState(teams.length === 1 ? teams[0].id : "");
+  const [maxPlayers, setMaxPlayers] = useState(10);
+  const team = teams.find((t) => t.id === teamId);
+  const mindest = mindestJeTeam({ kind: "private", maxPlayers });
+  const hier = hallen.filter((h) => h.city === city);
+  const gewaehlt = hier.find((h) => h.id === venueId);
   const fe = state?.fieldErrors ?? {};
   return (
     <form action={formAction} onSubmit={onSubmit} className="card space-y-4">
+      <div>
+        <label className="label" htmlFor="teamId">Dein Team</label>
+        <select id="teamId" name="teamId" value={teamId} onChange={(e) => setTeamId(e.target.value)} className="field" required>
+          {teams.length !== 1 && <option value="" disabled>Team wählen</option>}
+          {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+        </select>
+        {team && (
+          <p className="mt-1 text-sm text-muted" data-testid="team-stand">
+            {team.mitglieder >= mindest
+              ? `Dein Team hat ${team.mitglieder} Spieler und kann das Spiel anlegen. Für ${maxPlayers} Spieler (${maxPlayers / 2} je Team) braucht ein Team mindestens ${mindest} Spieler; die übrigen Plätze füllen eure Spieler danach in der Lobby auf.`
+              : `Dein Team hat ${team.mitglieder} von ${mindest} Spielern. Für ${maxPlayers} Spieler (${maxPlayers / 2} je Team) braucht ein Team mindestens ${mindest}. Teile den Einladungslink deines Teams, dann kannst du das Spiel anlegen; die übrigen Plätze füllen eure Spieler später in der Lobby auf.`}
+          </p>
+        )}
+      </div>
       <div className="grid grid-cols-2 gap-3">
-        <div>
-          <label className="label" htmlFor="startsAt">Anstoß (Datum und Uhrzeit)</label>
-          <input id="startsAt" name="startsAt" type="datetime-local" min={min} step={900} className="field" required />
-        </div>
+        <DateTimeField name="startsAt" label="Anstoß (Datum und Uhrzeit)" min={min} required error={fe.startsAt} />
         <div>
           <label className="label" htmlFor="durationMin">Dauer</label>
           <select id="durationMin" name="durationMin" defaultValue="60" className="field">
@@ -30,7 +55,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false }: { min: string
       <div className="grid grid-cols-2 gap-3">
         <div>
           <label className="label" htmlFor="city">Stadt</label>
-          <select id="city" name="city" defaultValue={defaultCity ?? CITIES[0]} className="field">
+          <select id="city" name="city" value={city} onChange={(e) => { setCity(e.target.value); setVenueId(""); }} className="field">
             {CITIES.map((c) => (
               <option key={c}>{c}</option>
             ))}
@@ -38,13 +63,31 @@ export function PrivateGameForm({ min, defaultCity, aus = false }: { min: string
         </div>
         <div>
           <label className="label" htmlFor="maxPlayers">Spieler insgesamt</label>
-          <input id="maxPlayers" name="maxPlayers" type="number" min={4} max={22} step={2} defaultValue={10} className="field" required />
+          <input id="maxPlayers" name="maxPlayers" type="number" min={4} max={22} step={2} defaultValue={10} onChange={(e) => setMaxPlayers(Number(e.target.value) || 10)} className="field" required />
         </div>
       </div>
-      <div>
-        <label className="label" htmlFor="venueText">Halle und Adresse</label>
-        <input id="venueText" name="venueText" className="field" maxLength={120} required placeholder="Soccerhalle Buer, Hauptstr. 1" />
-      </div>
+      {hier.length > 0 && (
+        <div>
+          <label className="label" htmlFor="venueId">Halle aus der Liste</label>
+          <select id="venueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
+            <option value="">Keine, ich trage die Halle selbst ein</option>
+            {hier.map((h) => (
+              <option key={h.id} value={h.id}>{h.name}</option>
+            ))}
+          </select>
+          {gewaehlt?.mitZugang && (
+            <p className="mt-1 text-sm" role="note" data-testid="halle-muss-zusagen">
+              Diese Halle muss zusagen. Plane mindestens 2 Stunden bis zum Anstoß ein; bis die Halle antwortet, kann dein Team noch nicht bezahlen.
+            </p>
+          )}
+        </div>
+      )}
+      {!venueId && (
+        <div>
+          <label className="label" htmlFor="venueText">Halle und Adresse</label>
+          <input id="venueText" name="venueText" className="field" maxLength={120} required placeholder="Soccerhalle Buer, Hauptstr. 1" />
+        </div>
+      )}
       {aus ? (
         <div data-testid="private-free">
           <input type="hidden" name="rentMode" value="free" />
@@ -52,7 +95,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false }: { min: string
         </div>
       ) : (
         <fieldset>
-          <legend className="label">Hallenmiete (Pflicht)</legend>
+          <legend className="label">Hallenmiete (bitte wählen)</legend>
           <div className="flex flex-wrap gap-4">
             <label className="flex items-center gap-2 text-sm" htmlFor="rentModeAmount">
               <input id="rentModeAmount" type="radio" name="rentMode" value="amount" checked={rentMode === "amount"} onChange={() => setRentMode("amount")} required />

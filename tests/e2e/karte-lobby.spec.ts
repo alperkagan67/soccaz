@@ -33,8 +33,12 @@ test("Kartenmodell: ohne Karte rot mit Wort, Testkarte hinterlegen, grün mit Wo
   const main = a.locator("main");
 
   // ohne Karte: Hinweis, Formular mit Mandatstext, Ampel rot mit Wort, Bereit gesperrt
-  await expect(a.getByTestId("card-hint")).toContainText("Karte hinterlegen");
+  await expect(a.getByTestId("card-hint")).toContainText("Schon jetzt möglich: Karte hinterlegen."); // dieses Spiel hat noch keine Halle
+  await expect(a.getByTestId("card-hint")).not.toContainText("Schritt 1");
+  await expect(a.getByTestId("card-costs")).toContainText(/Preis für \d+ Minuten/);
+  await expect(a.getByTestId("card-costs")).not.toContainText(/Halle \d+ Minuten/);
   await expect(a.getByTestId("card-mandate")).toContainText("Ich erlaube Soccaz");
+  await expect(a.getByTestId("card-min-hint")).toContainText("auf 0,50 EUR angehoben"); // Backlog 43: Anzeige-Hinweis, nicht Teil des Mandats
   await expect(a.getByTestId("card-light-legend")).toContainText("Keine Karte");
   await expect(a.getByTestId("card-light-legend")).toContainText("Karte hinterlegt");
   const mine = a.locator('[data-card-light="red"]').first();
@@ -54,6 +58,19 @@ test("Kartenmodell: ohne Karte rot mit Wort, Testkarte hinterlegen, grün mit Wo
   await expect(a.getByTestId("card-ready-text")).toBeVisible({ timeout: 15_000 });
   await expect(a.locator('[data-card-light="green"]').first()).toContainText("Karte hinterlegt");
   await expect(a.getByRole("button", { name: "Ich bin bereit" })).toBeEnabled();
+});
+
+test("Backlog 43: bei einem kostenlosen Spiel (Preis 0) steht kein Hinweis auf den Mindestbetrag, bei einem Spiel mit Preis schon", async ({ browser }) => {
+  const { a, matchId } = await setupLobby(browser, "kmh");
+  await a.goto(`/lobby/${matchId}`);
+  await expect(a.getByTestId("card-min-hint")).toBeVisible(); // Spiel mit Preis
+  await query("update matches set price_cents = 0, cost_cents = 0 where id = $1", [matchId]);
+  await a.goto(`/lobby/${matchId}`);
+  // Backlog 520: bei 0 Euro keine Karten-Anzeigen; der Satz steht im Kosten-Block
+  await expect(a.getByTestId("free-game")).toContainText("Dieses Spiel ist kostenlos");
+  await expect(a.getByTestId("card-hint")).toHaveCount(0);
+  await expect(a.getByTestId("card-form")).toHaveCount(0);
+  await expect(a.getByTestId("card-min-hint")).toHaveCount(0); // kein Widerspruch zu: es wird nichts abgebucht
 });
 
 test("Kartenmodell pro Spiel: liegt schon Geld im Spiel (bezahlter Platz), bleibt die Lobby im Guthaben-Modell", async ({ browser }) => {

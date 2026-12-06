@@ -1,0 +1,44 @@
+# ENTWURF, NICHT AUSFUEHRBAR (Endung .entwurf), nirgends eingebunden. Siehe docs/design/hetzner-vorbereitung.md.
+# Zweck: Namen aus der Vorlage mit der Konfiguration vergleichen: fehlt, leer oder noch der Beispielwert. Gibt NIE einen Wert aus, nur Namen.
+# Keine Hostnamen, keine Zugangsdaten, keine Schluessel.
+#
+# Aufruf (Entwurf, mit bash, nicht mit sh: pipefail), im Ordner des Repositorys auf dem Server:
+#   bash env-vollstaendig.sh            # Standard: nur die Namen der Vorlage zeigen, die Konfiguration wird nicht gelesen
+#   DRY_RUN=0 bash env-vollstaendig.sh  # vergleichen; Ende-Code 1, wenn etwas fehlt, leer oder Beispielwert ist
+set -euo pipefail
+set +x # nie Befehle mitschreiben (bash -x wuerde Werte zeigen)
+
+DRY_RUN="${DRY_RUN:-1}"
+
+VORLAGE="${VORLAGE:-.env.example}"
+KONFIG="${KONFIG:-.env}"
+[ -f "$VORLAGE" ] || { echo "[env] Abbruch: Vorlage nicht gefunden" >&2; exit 2; }
+
+# Nur Namen der Form NAME=... (Kommentare und Leerzeilen zaehlen nicht)
+namen="$(awk -F= '/^[A-Z][A-Z0-9_]*=/ {print $1}' "$VORLAGE" | sort -u)"
+[ -n "$namen" ] || { echo "[env] Abbruch: in der Vorlage stehen keine Namen" >&2; exit 2; }
+
+if [ "$DRY_RUN" != "0" ]; then
+  for name in $namen; do echo "[env] wuerde pruefen: $name"; done
+  exit 0
+fi
+[ -f "$KONFIG" ] || { echo "[env] Abbruch: Konfiguration nicht gefunden" >&2; exit 2; }
+
+# Wert der ersten Zuweisung eines Namens; landet nur in Variablen, nie in der Ausgabe
+wert_von() { awk -v n="$1" 'index($0, n "=") == 1 {print substr($0, length(n) + 2); exit}' "$2" | tr -d '\r'; }
+hat() { awk -v n="$1" 'index($0, n "=") == 1 {gefunden=1} END {exit !gefunden}' "$2"; }
+
+probleme=0
+for name in $namen; do
+  if ! hat "$name" "$KONFIG"; then echo "[env] FEHLT: $name"; probleme=$((probleme + 1)); continue; fi
+  wert="$(wert_von "$name" "$KONFIG")"
+  beispiel="$(wert_von "$name" "$VORLAGE")"
+  case "$wert" in
+    ""|'""'|"''") echo "[env] LEER: $name"; probleme=$((probleme + 1)) ;;
+    *) if [ -n "$beispiel" ] && [ "$wert" = "$beispiel" ]; then echo "[env] BEISPIELWERT: $name"; probleme=$((probleme + 1)); fi ;;
+  esac
+done
+unset wert beispiel
+
+[ "$probleme" -eq 0 ] || { echo "[env] $probleme Name(n) ansehen (manche duerfen leer bleiben: siehe Runbook, Schritt 3)" >&2; exit 1; }
+echo "[env] alle Namen der Vorlage sind belegt"

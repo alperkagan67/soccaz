@@ -23,18 +23,17 @@ describe("012 M6a: keine Guthaben-Oberfläche", () => {
     const hits = UI.filter((f) => !ALLOWED.has(rel(f)) && WORDS.test(readFileSync(f, "utf8").split('"@/server/wallet"').join("")) /* Modulname wallet.ts wird erst mit 012 M6b umbenannt */).map(rel);
     expect(hits).toEqual([]);
   });
-  it("kein Link auf /app/guthaben außer der Weiterleitung selbst", () => {
+  it("kein Link auf /app/guthaben", () => {
     const hits = UI.filter((f) => readFileSync(f, "utf8").includes("/app/guthaben")).map(rel);
     expect(hits).toEqual([]);
   });
-  it("/app/guthaben leitet nur noch weiter; Codes-Seite und Aufladen-Formular sind weg", () => {
-    expect(readFileSync(path.join(root, "src/app/app/guthaben/page.tsx"), "utf8")).toContain('redirect("/app")');
-    for (const gone of ["src/app/admin/codes", "src/app/app/guthaben/TopUpForm.tsx", "src/server/wallet-actions.ts"]) expect(existsSync(path.join(root, gone)), gone).toBe(false);
+  it("die Seite /app/guthaben, Codes-Seite und Aufladen-Formular sind weg", () => {
+    for (const gone of ["src/app/app/guthaben/page.tsx", "src/app/admin/codes", "src/app/app/guthaben/TopUpForm.tsx", "src/server/wallet-actions.ts"]) expect(existsSync(path.join(root, gone)), gone).toBe(false);
   });
   it("Rechtstexte versprechen kein Kartenmodell, das es noch nicht überall gibt (AGB, Hilfe, i18n): neutral „abgerechnet“/„erstattet“ bis 012 M6b", () => {
-    for (const f of ["src/app/agb/page.tsx", "src/app/hilfe/page.tsx", "src/lib/i18n.ts"]) {
+    for (const f of ["src/app/agb/page.tsx", "src/app/hilfe/page.tsx", "src/lib/hilfe-texte.ts", "src/lib/i18n.ts"]) {
       const s = readFileSync(path.join(root, f), "utf8");
-      expect(s, f).not.toMatch(/abgebucht|auf die Karte|auf deine Karte|hinterlegst eine Karte|hinterlegten Zahlungskarte/);
+      expect(s, f).not.toMatch(/abgebucht|auf die Karte|auf deine Karte|hinterlegst eine Karte|hinterlegten Zahlungskarte|debited|onto your card|you store a card/);
     }
   });
   it("Admin-Navigation hat keinen Eintrag Codes mehr", () => {

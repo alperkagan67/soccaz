@@ -19,6 +19,8 @@ import {
   withdrawTeam,
 } from "@/server/tournaments";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
+import { teamMitgliederZahl } from "@/server/team-pflicht";
 
 afterAll(cleanup);
 
@@ -61,6 +63,7 @@ type Squad = Awaited<ReturnType<typeof squad>>;
 async function squad(tid: string, size = 4, complete = false) {
   const captain = await makeUser("cap");
   const team = await makeTeam(captain.id, "Turnier");
+  await fuelleTeam(team.id);
   await registerTeam(captain.id, tid, team.id, await tokenOf(tid));
   const players = [captain];
   for (let i = 1; i < size; i++) {
@@ -125,17 +128,18 @@ describe("Beitritt: ein Captain pro Team, Spieler über die Teamlogik", () => {
     const cap = await makeUser("cap");
     const team = await makeTeam(cap.id, "Regel");
     const outsider = await makeUser("out");
-    await expect(registerTeam(outsider.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/Team-Admins/);
+    await expect(registerTeam(outsider.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/Captains/);
+    await fuelleTeam(team.id);
     await registerTeam(cap.id, t.id, team.id, await tokenOf(t.id));
     await expect(registerTeam(cap.id, t.id, team.id, await tokenOf(t.id))).rejects.toThrow(/schon angemeldet/);
     const second = await makeTeam(cap.id, "Zweites");
     await expect(registerTeam(cap.id, t.id, second.id, await tokenOf(t.id))).rejects.toThrow(/schon in einem anderen Team/); // ein Captain, ein Team
 
-    await expect(joinAsPlayer(outsider.id, t.id, team.id)).rejects.toThrow(/Mitglieder des Teams/);
+    await expect(joinAsPlayer(outsider.id, t.id, team.id)).rejects.toThrow(/Spieler des Teams/);
     const p = await makeUser("pl");
     await db.insert(teamMembers).values({ teamId: team.id, userId: p.id, role: "player" });
     await joinAsPlayer(p.id, t.id, team.id);
-    await expect(joinAsPlayer(p.id, t.id, team.id)).rejects.toThrow(/schon im Turnier-Kader/);
+    await expect(joinAsPlayer(p.id, t.id, team.id)).rejects.toThrow(/in diesem Turnier schon angemeldet/);
     await expect(joinAsPlayer(p.id, t.id, second.id)).rejects.toThrow(/nicht im Turnier/);
     for (let i = 0; i < 4; i++) {
       const x = await makeUser("pl");
@@ -144,7 +148,7 @@ describe("Beitritt: ein Captain pro Team, Spieler über die Teamlogik", () => {
     }
     const extra = await makeUser("pl");
     await db.insert(teamMembers).values({ teamId: team.id, userId: extra.id, role: "player" });
-    await expect(joinAsPlayer(extra.id, t.id, team.id)).rejects.toThrow(/Kader ist voll/);
+    await expect(joinAsPlayer(extra.id, t.id, team.id)).rejects.toThrow(/Das Team ist voll/);
     await squad(t.id, 4);
     await squad(t.id, 4);
     await squad(t.id, 4);
@@ -237,6 +241,28 @@ describe("Bracket: verborgen, bis alle bezahlt haben, dann genau einmal", () => 
 
 });
 
+
+describe("Anmeldbare Teams des Captains (T5-Nachtrag, Erstnutzer B7)", () => {
+  it("die Spielerzahl im Dropdown ist dieselbe wie die der Anmelde-Prüfung (teamMitgliederZahl); nur eigene Admin-Teams", async () => {
+    const o = await organizer();
+    const t = await newTournament(o);
+    const cap = await makeUser("rg");
+    const klein = await makeTeam(cap.id, "Klein");
+    for (const n of ["a", "b"]) {
+      const u = await makeUser(`rg${n}`);
+      await db.insert(teamMembers).values({ teamId: klein.id, userId: u.id, role: "player" });
+    }
+    const gross = await makeTeam(cap.id, "Gross");
+    await fuelleTeam(gross.id);
+    const fremd = await makeTeam((await makeUser("rf")).id, "Fremd");
+    const tok = await tokenOf(t.id);
+    const rows = (await getTournament(t.id, { id: cap.id, role: "player" }, tok))!.viewer!.registerableTeams;
+    expect(rows.map((r) => r.id).sort()).toEqual([klein.id, gross.id].sort()); // das fremde Team fehlt
+    for (const r of rows) expect(r.spieler, r.name).toBe(await teamMitgliederZahl(r.id));
+    expect(rows.find((r) => r.id === klein.id)!.spieler).toBe(3);
+    expect(rows.find((r) => r.id === fremd.id)).toBeUndefined();
+  });
+});
 
 describe("Sonderfälle: Teams ersetzen, mit weniger Teams starten, Kader wieder öffnen, absagen", () => {
   it("der Veranstalter ersetzt ein Team bis zum Anmeldeschluss; danach nicht mehr", async () => {

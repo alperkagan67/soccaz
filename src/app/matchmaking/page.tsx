@@ -8,12 +8,18 @@ import { OpenSearches } from "@/components/OpenSearches";
 import { listOpenSearches, queueOverview, teamElo } from "@/server/matchmaking";
 import { myAdminTeams } from "@/server/requests";
 import { getCurrentUser } from "@/server/session";
+import { redirect } from "next/navigation";
+import { matchmakingZiel } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { QueueForm } from "./QueueForm";
 
-export const metadata: Metadata = { title: "Lobby aufmachen" };
+export const metadata: Metadata = { title: "Spiel anbieten" };
 
 export default async function MatchmakingPage({ searchParams }: PageProps<"/matchmaking">) {
   const sp = await searchParams;
+  // Backlog 422 Schritt 2: Ist der Assistent AN (Schalter suche_assistent_enabled), führt diese Seite dorthin bzw. auf die Liste (vorläufig 307, nicht 308: der Schalter kann zurückgenommen werden;
+  // dauerhaft 308 erst mit dem Entfernen der Seite in Schritt 3). AUS: die Seite bleibt wie heute.
+  if (await sucheAssistentAn()) redirect(matchmakingZiel(sp, CITIES));
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
   const durationMin = sp.dauer === "60" ? 60 : sp.dauer === "90" ? 90 : undefined;
   const user = await getCurrentUser();
@@ -26,17 +32,17 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
   return (
     <div className="space-y-5">
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">Lobby aufmachen</h1>
+        <h1 className="text-3xl font-bold">Spiel anbieten</h1>
         <p className="text-muted">
-          Du bist Captain und willst mit deinem Team spielen? Sag uns Tag und Zeitfenster, dann steht eure Lobby für alle sichtbar auf der Seite „Offene Lobbys“. Ein anderes Team tritt an, danach geht es Schritt für Schritt weiter.
+          Du bist Captain und willst mit deinem Team spielen? Sag uns Tag und Zeitfenster, dann steht euer Spiel für alle sichtbar auf der Seite „Offene Spiele“. Ein anderes Team tritt an, danach geht es Schritt für Schritt weiter.
         </p>
       </header>
 
       <ol className="card space-y-1 text-sm text-muted">
         <li><strong className="text-ink">1.</strong> Tag und Zeitfenster eintragen: Eure Lobby ist offen.</li>
-        <li><strong className="text-ink">2.</strong> Ein anderes Team tritt an. Beide Teams sehen Kader und Spielstärke des Gegners.</li>
+        <li><strong className="text-ink">2.</strong> Ein anderes Team tritt an. Beide Teams sehen Spieler und Spielstärke des Gegners.</li>
         <li><strong className="text-ink">3.</strong> Die beiden Captains einigen sich auf die <strong className="text-ink">Uhrzeit</strong> (der Tag steht schon).</li>
-        <li><strong className="text-ink">4.</strong> Dann bestätigen die Hallen, ob sie frei sind, und das <strong className="text-ink">Hallen-Veto</strong> beginnt: Abwechselnd bannt jedes Team Hallen, die es nicht spielen will. Die letzte Halle wird gespielt.</li>
+        <li><strong className="text-ink">4.</strong> Dann bestätigen die Hallen, ob sie frei sind, und die <strong className="text-ink">Hallenwahl</strong> beginnt: Abwechselnd streicht jedes Team eine Halle, die es nicht spielen will. Die letzte Halle wird gespielt.</li>
       </ol>
 
       {waiting.length > 0 && (
@@ -47,8 +53,8 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
 
       <section className="space-y-3" aria-labelledby="open-h" id="offen">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 id="open-h" className="text-xl font-bold">Offene Suchen ({searches.length})</h2>
-          <form className="flex min-w-0 max-w-full gap-2" role="search" aria-label="Offene Suchen filtern">
+          <h2 id="open-h" className="text-xl font-bold">Offene Spiele ({searches.length})</h2>
+          <form className="flex min-w-0 max-w-full gap-2" role="search" aria-label="Offene Spiele filtern">
             <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
               <option value="">Alle Städte</option>
               {CITIES.map((c) => (
@@ -92,9 +98,9 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
       ))}
 
       {!user ? (
-        <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">Anmelden und Lobby aufmachen</Link>
+        <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">Anmelden und Spiel anbieten</Link>
       ) : adminTeams.length === 0 ? (
-        <p className="card text-sm text-muted">Nur Team-Admins können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
+        <p className="card text-sm text-muted">Nur Captains können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
       ) : free.length > 0 ? (
         <QueueForm teams={free.map((t) => ({ id: t.id, name: t.name, city: t.city }))} minDay={minDay} />
       ) : null}

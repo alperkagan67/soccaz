@@ -1,0 +1,111 @@
+import { mkdirSync } from "node:fs";
+import { fremderBrowserSpeicher } from "./speicher";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
+import { axeMelden } from "./axe-meldung";
+import { closeContexts, run } from "./helpers";
+import { newUserLook as newUser } from "./helpers-look";
+import { query, setPlatformSetting, userIdByEmail } from "./helpers-db";
+
+// Paket 1 Fundament des neuen Looks (Schalter look_start_enabled): Kopf, Navigation und Fußzeile im dunklen Rasengrün, auch bei heller Systemeinstellung; nur auf Seiten in der Look-Hülle.
+// Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder der Vorschauseite bei 390 und 1440 ab.
+const BILDER = process.env.BILDER_ZIEL;
+const DUNKEL_BG = "rgb(15, 25, 20)"; // #0f1914
+
+test.describe.configure({ mode: "serial" });
+test.setTimeout(120_000);
+
+test.beforeAll(async () => {
+  await setPlatformSetting("look_start_enabled", true);
+});
+test.afterAll(async () => {
+  await setPlatformSetting("look_start_enabled", false);
+});
+test.afterEach(async ({ browser }) => {
+  await closeContexts(browser);
+});
+
+async function konto(page: Page, key: string, admin: boolean) {
+  await newUser(page, key);
+  const id = await userIdByEmail(`${key}-${run}@test.local`);
+  await query("update users set role = $2 where id = $1", [id, admin ? "admin" : "player"]);
+}
+const hintergrund = (page: Page, selector: string) => page.locator(selector).first().evaluate((el) => getComputedStyle(el).backgroundColor);
+async function bild(page: Page, name: string, breite: number) {
+  if (!BILDER) return;
+  mkdirSync(BILDER, { recursive: true });
+  await page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+  await page.screenshot({ path: `${BILDER}/${name}-${breite}.png`, fullPage: false });
+}
+
+// Look-Hinweis (html[data-look-hinweis]): kommt bei Schalter AN vom Server schon im ersten HTML; die Regel greift nur, solange der Lade-Fallback steht. Eine Seite ohne Look-Hülle bleibt hell, eine Look-Seite trägt ihre eigene Haut; im Browser liegt nichts.
+test("Look-Hinweis: Nicht-Look-Seite bleibt hell (auch nach dem Laden), Look-Seite dunkel, nichts im Browser-Speicher", async ({ browser }) => {
+  await setPlatformSetting("look_start_enabled", true); // Vorbedingung: die anonyme Startseite trägt den Look-Abschnitt nur bei eingeschaltetem Schalter
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
+  const page = await context.newPage();
+  // Das Attribut im ersten HTML hängt am gecachten Schalter (mindestens 5 Minuten, src/server/look-schalter-cache.ts); es wird im Unit-Test und in der Messung im Produktionsbau belegt, nicht hier (kein Warten auf den Cache).
+  await page.goto("/offline"); // kein Look-Bereich (statischer Rückfall, bewusst hell; /hallen trägt die Hülle seit dem Look für Hallen)
+  await expect(page.locator("main")).toBeVisible();
+  expect(await hintergrund(page, "body"), "Nicht-Look-Seite bleibt hell, sofort und auch später").not.toBe(DUNKEL_BG);
+  await page.waitForTimeout(5000); // länger als die frühere Gnadenfrist: es darf kein Hell-Dunkel-Wechsel mehr kommen
+  expect(await hintergrund(page, "body"), "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
+  await page.goto("/");
+  await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
+  expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor), "Look-Seite dunkel").toBe(DUNKEL_BG);
+  expect(await fremderBrowserSpeicher(page), "nichts im Browser-Speicher").toEqual([]);
+});
+
+for (const [breite, hoehe] of [[390, 844], [1440, 900]] as const) {
+  test(`Admin sieht die Vorschau im Look bei ${breite} px, auch bei heller Systemeinstellung: Kopf, Navigation, Fußzeile dunkel, Tastatur, axe`, async ({ browser }, testInfo: TestInfo) => {
+    const page = await (await browser.newContext({ viewport: { width: breite, height: hoehe }, colorScheme: "light" })).newPage();
+    await konto(page, `lkadm${breite}`, true);
+    await page.goto("/app/look-vorschau");
+    await expect(page.getByTestId("look-bausteine")).toBeVisible({ timeout: 60_000 });
+    // Die Haut gilt auch bei heller Systemeinstellung: Grund und Kopf sind dunkel
+    expect(await hintergrund(page, "body"), "body dunkel trotz hellem Schema").toBe(DUNKEL_BG);
+    await expect(page.locator("header").first()).toBeVisible();
+    const headerFarbe = await page.locator("header").first().evaluate((el) => {
+      const c = getComputedStyle(el).backgroundColor.match(/[\d.]+/g)!.map(Number);
+      return (c[0] + c[1] + c[2]) / 3;
+    });
+    expect(headerFarbe, "Kopfzeile dunkel (Mittel der Farbkanäle unter 80)").toBeLessThan(80);
+    await expect(page.locator("footer").first()).toBeVisible();
+    if (breite < 640) await expect(page.locator("body > nav").first()).toBeVisible(); // untere Navigation am Handy
+    // Tastatur: Fokusring sichtbar (3 px) und Tab erreicht Kopf, Seitenaktion und Inhalt
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const ring = await page.evaluate(() => {
+      const el = document.activeElement as HTMLElement | null;
+      return el ? { breite: getComputedStyle(el).outlineWidth, stil: getComputedStyle(el).outlineStyle } : null;
+    });
+    expect(ring, "ein Element hat den Fokus").not.toBeNull();
+    await axeMelden(page, testInfo, `Look-Fundament ${breite}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth), "kein seitliches Scrollen").toBe(true);
+    await bild(page, "look-vorschau", breite);
+  });
+}
+
+test("Ohne Look-Hülle bleibt eine Seite bei heller Systemeinstellung hell (nur die Hülle färbt um)", async ({ browser }) => {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" })).newPage();
+  await page.goto("/offline"); // eine Seite ohne Look-Hülle (/hilfe trägt sie seit 5a-3b, /hallen seit dem Look für Hallen)
+  await expect(page.locator("main")).toBeVisible();
+  expect(await hintergrund(page, "body"), "body bleibt hell").not.toBe(DUNKEL_BG);
+});
+
+test("Vorschau: Spieler ohne Adminrecht bekommt „Seite nicht gefunden“, auch bei eingeschaltetem Schalter; bei ausgeschaltetem Schalter auch der Admin", async ({ browser }) => {
+  const spieler = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await konto(spieler, "lkspieler", false);
+  // notFound() nach dem ersten Stück der Seite liefert die Seite „nicht gefunden“ (der Status steht dann schon als 200): geprüft wird, was der Nutzer sieht
+  await spieler.goto("/app/look-vorschau");
+  await expect(spieler.getByRole("heading", { name: "Seite nicht gefunden" }), "Spieler: nicht gefunden").toBeVisible({ timeout: 60_000 });
+  await expect(spieler.getByTestId("look-bausteine")).toHaveCount(0);
+  const admin = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await konto(admin, "lkadmaus", true);
+  await setPlatformSetting("look_start_enabled", false);
+  try {
+    await admin.goto("/app/look-vorschau");
+    await expect(admin.getByRole("heading", { name: "Seite nicht gefunden" }), "Schalter AUS: auch der Admin bekommt Seite nicht gefunden").toBeVisible({ timeout: 60_000 });
+    await expect(admin.getByTestId("look-bausteine")).toHaveCount(0);
+  } finally {
+    await setPlatformSetting("look_start_enabled", true);
+  }
+});

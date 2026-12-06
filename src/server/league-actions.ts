@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { teams } from "@/db/schema";
 import type { ActionState } from "@/lib/validation";
@@ -26,7 +26,7 @@ async function guarded(fn: () => Promise<void>): Promise<ActionState> {
 const str = (f: FormData, key: string) => String(f.get(key) ?? "").trim();
 
 async function teamIdBySlug(slug: string): Promise<string> {
-  const [t] = await db.select({ id: teams.id }).from(teams).where(eq(teams.slug, slug.toLowerCase()));
+  const [t] = await db.select({ id: teams.id }).from(teams).where(and(eq(teams.slug, slug.toLowerCase()), eq(teams.kind, "team"))); // Spiel-Teams und Platzhalter von Privatspielen sind keine Ligateams
   if (!t) throw new DomainError(`Team „${slug}" nicht gefunden. Bitte den Teamnamen aus der Adresse (/teams/…) eintragen.`);
   return t.id;
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
+import { DateField } from "@/components/ui/DateField";
 import { CITIES } from "@/lib/validation";
 import { addLeagueTeamAction, createLeagueAction, finishLeagueAction, removeLeagueTeamAction } from "@/server/league-actions";
 import { getLeague, listLeagues } from "@/server/leagues";
@@ -36,14 +37,8 @@ export default async function AdminLeaguesPage() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="label" htmlFor="startsOn">Start</label>
-              <input id="startsOn" name="startsOn" type="date" defaultValue={today} className="field" required />
-            </div>
-            <div>
-              <label className="label" htmlFor="endsOn">Ende</label>
-              <input id="endsOn" name="endsOn" type="date" className="field" required />
-            </div>
+            <DateField name="startsOn" label="Start" value={today} required />
+            <DateField name="endsOn" label="Ende" required />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" name="openJoin" defaultChecked /> Team-Admins dürfen selbst beitreten
@@ -62,7 +57,7 @@ export default async function AdminLeaguesPage() {
                   <Link href={`/ligen/${l.id}`} className="font-semibold hover:text-accent-fg">{l.name}</Link>
                   <span className="block text-xs text-muted">{l.city ?? "Ganz NRW"} · {l.starts_on} bis {l.ends_on} · {l.status === "finished" ? "beendet" : "läuft"}</span>
                 </span>
-                {l.status !== "finished" && <ActionButton action={finishLeagueAction.bind(null, l.id)} label="Saison beenden" confirm="Saison beenden und Meister festlegen? Das lässt sich nicht zurücknehmen." className="btn btn-danger !min-h-9 !px-3 text-xs" />}
+                {l.status !== "finished" && <ActionButton action={finishLeagueAction.bind(null, l.id)} label="Saison beenden" confirm="Saison beenden und Meister festlegen? Das lässt sich nicht zurücknehmen." className="btn btn-danger !px-3 text-xs" />}
               </div>
               <ul className="space-y-1 text-sm">
                 {d?.table.map((t) => (

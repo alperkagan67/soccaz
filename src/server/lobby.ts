@@ -1,32 +1,38 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, paymentCharges, teamMembers, teams, users } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
-import { MIN_READY_PER_TEAM, hasFreeSlot, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
+import { EINSPRINGER_MIN_MITGLIEDER, MIN_READY_PER_TEAM, hasFreeSlot, mindestJeTeam, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
 import type { Role } from "@/lib/roles";
 import { audit } from "./audit";
 import { reverseCommission } from "./commission";
 import { teamName, userName } from "./names";
+import { einspringerGrenzenOk, meldeTeamVollstaendig, teamZeileSperrenOhneWarten } from "./team-pflicht";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
-import { DomainError } from "./teams";
+import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { istAltPrivatspiel } from "./privategame";
+import { DomainError, MAX_TEAM_MEMBERS } from "./teams";
 import type { Tx } from "./tx";
 import { createBookingJob, withdrawBookingJob } from "./booking";
-import { hasLongLead } from "@/lib/deadlines";
+import { validCovers } from "./payments/cover";
 import { recordLateCancel } from "./stats";
-import { cardPaymentsEnabled, paymentsEnabled } from "./settings";
+import { paymentsEnabled } from "./settings";
 import { startChargesInBackground } from "./payments/charge-trigger";
 import { chargeAmount } from "./payments/charge-run";
-import { CHARGES_LOCKED, displayPriceCents, assertNotLegacyMoney, hasPaidSeat, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, leadStart, onParticipantLeaves, privateShareNow, settleMatch, recalcShares, refundOnCancel, reserveShare, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
+import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
+import { lobbyPhase, phaseAktiv } from "@/lib/lobby-phase";
 import { secureRandom, shuffle } from "@/lib/tournament";
 import { teamRoster, teamStrength, type RosterMember } from "./roster";
 import { walletBalance } from "./ledger";
+import { kennung } from "@/lib/kennung";
 
 type MatchRow = typeof matches.$inferSelect;
 
@@ -64,6 +70,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       kind: matches.kind,
       maxPlayers: matches.maxPlayers,
       status: matches.status,
+      dbJetzt: sql<string>`now()`, // Datenbankuhr (Backlog 430): dieselbe Uhr für Phase, Kopf und Dein Stand
       priceCents: matches.priceCents,
       finalShareCents: matches.finalShareCents,
       legacyShareModel: matches.legacyShareModel,
@@ -71,6 +78,8 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       homeId: home.id,
       homeName: home.name,
       homeSlug: home.slug,
+      homeKind: home.kind, // Privatspiel: "private" = Altspiel (Wegwerf-Team), "team" = Spiel zwischen echten Teams
+      awayKind: away.kind, // "private" bei einem neuen Spiel = Gegner noch offen (Platzhalter)
       awayId: away.id,
       awayName: away.name,
       awaySlug: away.slug,
@@ -119,7 +128,9 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   }
   const me = viewer ? (participants.find((p) => p.userId === viewer.id) ?? null) : null;
   const platformAdmin = viewer?.role === "admin";
-  const active = (match.status === "lobby" || match.status === "confirmed") && match.startsAt.getTime() > Date.now();
+  const { dbJetzt, ...matchOhneUhr } = match; // die Datenbankuhr ist nur Rechengröße: nicht im zurückgegebenen match (geht sonst an Client-Komponenten)
+  const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));
+  const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
 
   const roster: Record<string, RosterMember[]> = {
@@ -156,7 +167,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   };
 
   return {
-    match,
+    match: matchOhneUhr,
     payments,
     roster,
     strength,
@@ -184,6 +195,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
         }
       : null,
     active,
+    phase,
   };
 }
 
@@ -241,7 +253,7 @@ async function evaluateConfirmation(tx: Tx, match: MatchRow, actorId: string) {
       .where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.teamId, teamId), isNotNull(matchParticipants.readyAt)));
     return n;
   };
-  const next = isConfirmable(await ready(match.homeTeamId), await ready(match.awayTeamId)) ? "confirmed" : "lobby";
+  const next = isConfirmable(await ready(match.homeTeamId), await ready(match.awayTeamId), mindestJeTeam(match)) ? "confirmed" : "lobby";
   if (next !== current.status) {
     await tx.update(matches).set({ status: next }).where(eq(matches.id, match.id));
     await audit(actorId, "match.status", "match", match.id, { before: { status: current.status }, after: { status: next } }, tx);
@@ -265,13 +277,13 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
     const now = new Date(); // eine Uhr für die ganze Aktion (Fristen und Anstoß)
     if (match.startsAt.getTime() <= now.getTime()) throw new DomainError("Der Anstoß ist schon erreicht.");
     // Privatspiel vor dem Fixieren: Ändert die Aktion die Zahl der eingeteilten Spieler, wird der Anteil neu gerechnet
-    // Teamspiel (neues Modell): auch nach dem Fixieren, die Zahlenänderung hebt die Festschreibung auf (sofortige Erstattung, "Bereit" zurückgesetzt)
+    // Teamspiel (neues Modell): auch nach dem Fixieren, die Zahlenänderung hebt die Festschreibung auf ("Bereit" zurückgesetzt)
     const unfixOnChange = isDeadlineModel(match);
     const seatedBefore = usesFixedShareModel(match) && (match.finalShareCents === null || unfixOnChange) ? await seatedCount(tx, matchId) : null;
     await fn(tx, match, now);
     if (seatedBefore !== null && (await seatedCount(tx, matchId)) !== seatedBefore) {
       // Nach der Abrechnung (settledAt) ist die Liste im neuen Teamspiel zu: sonst würde erstattet, aber nie neu abgerechnet (Fristregeln folgen in M3).
-      // Der Fehler rollt die ganze Aktion zurück: keine Buchung, keine Entfestschreibung.
+      // Der Fehler rollt die ganze Aktion zurück: keine Entfestschreibung.
       if (unfixOnChange && match.settledAt !== null) throw new DomainError("Das Spiel ist schon abgerechnet: Die Teilnehmerliste kann nicht mehr geändert werden.");
       if (unfixOnChange && match.finalShareCents !== null) await tx.update(matches).set({ finalShareCents: null }).where(eq(matches.id, matchId));
       await recalcShares(tx, match, userId);
@@ -288,14 +300,18 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
  */
 export async function teamComplete(tx: Tx, matchId: string, teamId: string): Promise<boolean> {
   const rows = await tx
-    .select({ ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
+    .select({ userId: matchParticipants.userId, ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
     .from(matchParticipants)
     .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.teamId, teamId)));
-  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, kind: matches.kind, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
+  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
+  const mindest = m ? mindestJeTeam(m) : MIN_READY_PER_TEAM; // nur die Mindestzahl hängt vom Spielformat ab, die Zahlungs- und Bereitprüfung bleibt
   const free = m?.priceCents === 0; // kostenlos (0 €): keine Zahlungspflicht
-  if (m && (await cardModeActive(tx, m))) return rows.length >= MIN_READY_PER_TEAM && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card)));
+  if (m && (await cardModeActive(tx, m))) {
+    const covered = await validCovers(tx, matchId); // gültig übernommene Plätze zählen als gedeckt (Backlog 103)
+    return rows.length >= mindest && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card) || covered.has(r.userId)));
+  }
   const pay = (await paymentsEnabled(tx)) && !free;
-  return rows.length >= MIN_READY_PER_TEAM && rows.every((r) => r.ready !== null && (!pay || r.paid > 0));
+  return rows.length >= mindest && rows.every((r) => r.ready !== null && (!pay || r.paid > 0));
 }
 
 /** Karte ist da: hinterlegt oder schon in der Abbuchung (charge_pending) bzw. abgebucht (charged). Nach dem Anlegen der Abbuchungszeilen steht kein Platz mehr auf card_ready. */
@@ -313,26 +329,58 @@ export async function revalidateFinal(tx: Tx, matchId: string) {
   if (m.awayFinalAt && !(await teamComplete(tx, matchId, m.awayTeamId))) await tx.update(matches).set({ awayFinalAt: null }).where(eq(matches.id, matchId));
 }
 
+/** Warum die letzte Bestätigung gerade nicht geht; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 357/364). */
+export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bezahlung" | "zuwenig" | "team"; text: string };
+
+/** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel. */
+export async function spielSperre(tx: Tx, match: MatchRow): Promise<BestaetigungsSperre | null> {
+  if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: "Erst müssen Uhrzeit und Halle feststehen." };
+  if (await legacyMoneyBlocked(tx, match)) return { code: "altgeld", text: LEGACY_STILLGELEGT }; // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
+  return null;
+}
+
+/** Sperren für das Team des Captains: Preis offen (Kartenmodell), Bezahlung nicht möglich, Team nicht komplett. */
+export async function teamSperre(tx: Tx, match: MatchRow, teamId: string): Promise<BestaetigungsSperre | null> {
+  const card = await cardModeActive(tx, match);
+  // Backlog 233 (R-T365d): im Kartenmodell nie bestaetigen (= zahlungspflichtig zusagen), solange der Preis unbekannt ist; der Preis, den die Seite zeigt, ist derselbe (displayPriceCents)
+  if (preisZustand(card, await displayPriceCents(tx, match)) === "offen") return { code: "preis", text: ZP.finalPriceOpen };
+  // Zahlungen AN ohne Kartenfluss (Notschalter, Altgeld) und ein Preis: Bezahlen ist gerade nicht möglich, also auch keine Zusage (Backlog 209)
+  if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) return { code: "bezahlung", text: BEZAHLUNG_NICHT_MOEGLICH };
+  if (!(await teamComplete(tx, match.id, teamId))) {
+    const mindest = mindestJeTeam(match);
+    const inLobby = (await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.teamId, teamId)))).length;
+    // Zu wenige Spieler ist ein eigener Grund: „nicht alle bereit“ stimmt dann nicht
+    if (inLobby < mindest) return { code: "zuwenig", text: `Erst ${inLobby} von ${mindest} Spielern in der Lobby: Es müssen mindestens ${mindest} Spieler deines Teams da sein.` };
+    return { code: "team", text: card ? `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${mindest} Spieler da sein und alle in deinem Team bereit und bezahlt.` };
+  }
+  return null;
+}
+
+/** Für die Anzeige: dieselben Prüfungen wie `finalConfirm`, auf der vollständigen Spielzeile (nur lesend). */
+export async function bestaetigungsStand(matchId: string, teamId: string): Promise<{ komplett: boolean; sperre: BestaetigungsSperre | null }> {
+  const lesend = db as unknown as Tx;
+  const [match] = await lesend.select().from(matches).where(eq(matches.id, matchId));
+  if (!match) return { komplett: false, sperre: null };
+  return { komplett: await teamComplete(lesend, matchId, teamId), sperre: (await spielSperre(lesend, match)) ?? (await teamSperre(lesend, match, teamId)) };
+}
+
 /** Der Captain bestätigt zum Schluss: Alle in meinem Team sind bereit und haben bezahlt. Bestätigen beide Captains, steht das Spiel endgültig. */
 export async function finalConfirm(userId: string, matchId: string) {
   let bothConfirmed = false;
   await mutateLobby(userId, matchId, async (tx, match) => {
-    if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") throw new DomainError("Erst müssen Uhrzeit und Halle feststehen.");
-    await assertNotLegacyMoney(tx, match); // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
+    const mindest = mindestJeTeam(match);
+    const amSpiel = await spielSperre(tx, match);
+    if (amSpiel) throw new DomainError(amSpiel.text);
     const [admin] = await tx
       .select({ teamId: teamMembers.teamId })
       .from(teamMembers)
       .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
     if (!admin) throw new DomainError("Nur der Captain kann die Lobby zum Schluss bestätigen.");
-    const card = await cardModeActive(tx, match);
-    // Backlog 233 (R-T365d): im Kartenmodell nie bestaetigen (= zahlungspflichtig zusagen), solange der Preis unbekannt ist; der Preis, den die Seite zeigt, ist derselbe (displayPriceCents)
-    if (preisZustand(card, await displayPriceCents(tx, match)) === "offen") throw new DomainError(ZP.finalPriceOpen);
-    if (!(await teamComplete(tx, matchId, admin.teamId))) {
-      throw new DomainError(card ? `Es müssen mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle in deinem Team bereit sein und eine Karte hinterlegt haben.` : `Es müssen mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle in deinem Team bereit und bezahlt.`);
-    }
-    const both = match.kind === "private" && (await isAdminOf(tx, userId, match.homeTeamId)) && (await isAdminOf(tx, userId, match.awayTeamId));
+    const amTeam = await teamSperre(tx, match, admin.teamId);
+    if (amTeam) throw new DomainError(amTeam.text);
+    const both = (await istAltPrivatspiel(tx, match)) && (await isAdminOf(tx, userId, match.homeTeamId)) && (await isAdminOf(tx, userId, match.awayTeamId)); // nur Altspiele: neue Spiele bestätigt jeder Captain für sein Team
     if (both) {
-      if (!(await teamComplete(tx, matchId, match.homeTeamId)) || !(await teamComplete(tx, matchId, match.awayTeamId))) throw new DomainError(`Es müssen in beiden Teams mindestens ${MIN_READY_PER_TEAM} Spieler da sein und alle bereit und bezahlt.`);
+      if (!(await teamComplete(tx, matchId, match.homeTeamId)) || !(await teamComplete(tx, matchId, match.awayTeamId))) throw new DomainError(`Es müssen in beiden Teams mindestens ${mindest} Spieler da sein und alle bereit und bezahlt.`);
       await tx.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date() }).where(eq(matches.id, matchId));
     } else {
       const home = admin.teamId === match.homeTeamId;
@@ -345,17 +393,6 @@ export async function finalConfirm(userId: string, matchId: string) {
     // Privatspiel und neues Teamspiel: mit dem zweiten Bereit steht die Spielerzahl fest, der Anteil wird fixiert (genau einmal; zu wenig bezahlt -> Fehler, nichts wird bestätigt)
     if (bothDone) {
       await fixShare(tx, fresh);
-      // Anlage unter 48 Stunden Vorlauf: sofort buchen, sobald alle bezahlt haben und beide Captains bereit sind (genau einmal: Spielsperre plus settledAt)
-      // Kartenmodell (M1): keine Buchung und keine Abbuchung, das kommt mit M2; das zweite Bereit schreibt nur Preis und Spielerzahl fest
-      if (!card && isDeadlineModel(fresh) && !hasLongLead(fresh.startsAt, await leadStart(tx, fresh))) {
-        const [booked] = await tx.select().from(matches).where(eq(matches.id, matchId));
-        const free = !booked.priceCents || booked.finalShareCents === 0;
-        // Zahlungen an und Preis > 0: Lässt sich nicht buchen (z. B. Unterdeckung), scheitert die Bestätigung ganz; die Transaktion rollt zurück,
-        // es bleibt kein halbfixierter Zustand (weder Preis noch Bereit).
-        if (booked.settledAt === null && !free && (await paymentsEnabled(tx)) && !(await settleMatch(tx, booked))) {
-          throw new DomainError("Das Spiel lässt sich noch nicht buchen: Die Summe der Anteile deckt den Preis nicht (zu wenige eingeteilte Spieler oder nicht alle bezahlt). Teilt mehr Spieler ein oder lasst alle zahlen.");
-        }
-      }
     }
     await notifyUsers(
       [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
@@ -396,9 +433,14 @@ export function joinLobby(userId: string, matchId: string) {
       .select({ teamId: teamMembers.teamId })
       .from(teamMembers)
       .where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
-    if (mine.length === 0) throw new DomainError("Nur Mitglieder der beiden Teams können beitreten.");
+    if (mine.length === 0) throw new DomainError("Nur Spieler der beiden Teams können beitreten.");
     if (await findParticipant(tx, matchId, userId)) throw new DomainError("Du bist schon in der Lobby.");
     const teamId = mine.find((m) => m.teamId === match.homeTeamId)?.teamId ?? mine[0].teamId;
+    // Mitgliedschaft unter der Teamsperre NEU lesen (Backlog 413): ohne Sperre konnte leaveTeam/removeMember gleichzeitig durchlaufen, und die Person stand ohne Mitgliedschaft in der Lobby.
+    // FOR SHARE ohne Warten (Spiel ist schon gesperrt, mergeTeams sperrt Team -> Spiele); ein aufgelöstes Team liefert null und zählt wie keine Mitgliedschaft.
+    const gesperrt = await teamZeileSperrenOhneWarten(tx, teamId, "werfen", "share");
+    const [nochMitglied] = await tx.select({ teamId: teamMembers.teamId }).from(teamMembers).where(and(eq(teamMembers.userId, userId), eq(teamMembers.teamId, teamId)));
+    if (!gesperrt || !nochMitglied) throw new DomainError("Nur Spieler der beiden Teams können beitreten.");
     if (!hasFreeSlot(await teamCount(tx, matchId, teamId), teamCapacity(match))) throw new DomainError("Dein Team ist voll.");
     await tx.insert(matchParticipants).values({ matchId, userId, teamId });
     await audit(userId, "lobby.join", "match", matchId, { after: { teamId } }, tx);
@@ -416,7 +458,7 @@ export function leaveLobby(userId: string, matchId: string) {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (!(await findParticipant(tx, matchId, userId))) throw new DomainError("Du bist nicht in dieser Lobby.");
     if (await leaveClosed(tx, match, now)) throw new DomainError(LIST_LOCKED);
-    await onParticipantLeaves(tx, match, userId, { removedByAdmin: false, actorId: userId });
+    await onParticipantLeaves(tx, match, userId);
     const me = await findParticipant(tx, matchId, userId);
     // Wertung bei kurzfristigem Austritt: nur Altspiele und Lobbys ohne Zahlungen; mit der neuen Frist-Regel sind Austritte unter 48 Stunden gesperrt (Backlog 10)
     if (match.kind === "team" && (match.legacyShareModel || !(await paymentsEnabled(tx))) && me?.readyAt && match.startsAt.getTime() - Date.now() < 24 * 3_600_000) await recordLateCancel(tx, userId, matchId);
@@ -429,31 +471,18 @@ export function leaveLobby(userId: string, matchId: string) {
   });
 }
 
-/** Erst bezahlen, dann bereit: Bucht den Anteil vom Guthaben (nur wenn Zahlungen eingeschaltet sind). */
-export function payShare(userId: string, matchId: string) {
-  return mutateLobby(userId, matchId, async (tx, match) => {
-    const me = await findParticipant(tx, matchId, userId);
-    if (!me) throw new DomainError("Tritt zuerst der Lobby bei.");
-    if (!me.teamId) throw new DomainError("Erst muss ein Team-Admin dich einem Team zuweisen.");
-    if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") throw new DomainError("Bezahlen geht, sobald Uhrzeit und Halle feststehen.");
-    // PAUSE (Entscheid D): Zahlungen AN + Karte AUS: kein Weg ueber das Guthaben (nichts wird gebucht). Altspiele sind ohnehin stillgelegt (assertNotLegacyMoney). Spiele mit Guthaben im Platz (paid_cents > 0) bleiben im alten Pfad, wie beim Frist-Job (sonst koennte der Zweite weder zahlen noch wuerde die Absage verhindert).
-    if (!match.legacyShareModel && (await paymentsEnabled(tx)) && !(await cardPaymentsEnabled(tx)) && !(await hasPaidSeat(tx, matchId))) throw new DomainError("Zahlungen sind gerade pausiert. Bitte versuche es später noch einmal.");
-    if (await cardModeActive(tx, match)) throw new DomainError("Bezahlt wird per Karte: Hinterlege eine Karte. Abgebucht wird erst, wenn der Anteil feststeht.");
-    await reserveShare(tx, match, userId);
-  });
-}
-
 export function setReady(userId: string, matchId: string, ready: boolean) {
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // Abbuchung läuft: Bereit ist nicht mehr änderbar
     const me = await findParticipant(tx, matchId, userId);
     if (!me) throw new DomainError("Tritt zuerst der Lobby bei.");
-    if (!me.teamId) throw new DomainError("Erst muss ein Team-Admin dich einem Team zuweisen.");
+    if (!me.teamId) throw new DomainError("Erst muss ein Captain dich einem Team zuweisen.");
     if (ready && match.schedulingOpen) throw new DomainError("Erst müssen die Teams Termin und Ort gemeinsam wählen.");
     if (ready && (await cardModeActive(tx, match))) {
       // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
-      if (match.priceCents !== 0 && me.cardStatus !== "card_ready") throw new DomainError("Bitte hinterlege zuerst eine Karte.");
-    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError("Bitte zahle zuerst deinen Anteil. Das Aufladen von Guthaben gibt es nicht mehr: Bitte melde dich beim Support.");
+      // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
+      if (match.priceCents !== 0 && me.cardStatus !== "card_ready" && !(await validCovers(tx, matchId)).has(userId)) throw new DomainError("Bitte hinterlege zuerst eine Karte.");
+    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
     await tx
       .update(matchParticipants)
       .set({ readyAt: ready ? new Date() : null })
@@ -467,16 +496,25 @@ export function setVenue(userId: string, matchId: string, venue: string) {
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // die Spieler zahlen für die ursprüngliche Halle: nach der Abbuchung ändert niemand den Ort
     if (match.schedulingOpen) throw new DomainError("Termin und Ort wählen die Teams gemeinsam (Vorschläge unten).");
-    if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Team-Admins können den Ort festlegen.");
+    if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Captains können den Ort festlegen.");
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
   });
 }
 
+/**
+ * Einspringer in einer öffentlichen Lobby (Team-Pflicht, Entscheid t2q): Wer in keinem der beiden Teams ist, tritt unter diesen Bedingungen von selbst bei und wird dauerhaft
+ * normales Mitglied des Teams mit freiem Platz (zuerst das kleinere, bei Gleichstand das Heimteam); der Captain kann ihn später entfernen (removeMember, removeParticipant):
+ *  - das Spiel ist NICHT fixiert oder abgerechnet und kein Captain hat schon bestätigt (sonst würde der Beitritt Anteil und Bestätigung der anderen stillschweigend ändern: Warteliste),
+ *  - das Team hat mindestens 2 Mitglieder und noch keine 20 (sonst Warteliste),
+ *  - das Konto hat höchstens 3 automatische Beitritte in 24 Stunden und höchstens 5 bestehende Einspringer-Mitgliedschaften (sonst Warteliste).
+ * Sonst bleibt es wie bisher: Warteliste ohne Team, ein Captain weist zu (assignSubstitute). Ein Beitritt je Person und Spiel. Die Teamzeile wird nur ohne Warten gesperrt
+ * (Spiel vor Team, siehe teamZeileSperrenOhneWarten).
+ */
 export function joinAsSubstitute(userId: string, matchId: string) {
   return mutateLobby(userId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
-    if (await joinClosed(tx, match, now)) throw new DomainError("Die Teilnehmerliste ist gesperrt (ab 48 Stunden vor Anstoß oder nach der Buchung): Niemand kann mehr beitreten. Ersatz regelt ihr selbst."); // wie joinLobby: auch der Direktaufruf nach der Frist
+    if (await joinClosed(tx, match, now)) throw new DomainError("Die Teilnehmerliste ist gesperrt (ab 48 Stunden vor Anstoß oder nach der Buchung): Niemand kann mehr beitreten. Ersatz regelt ihr selbst.");
     if (match.visibility !== "public") throw new DomainError("Diese Lobby ist privat.");
     const mine = await tx
       .select({ teamId: teamMembers.teamId })
@@ -485,6 +523,40 @@ export function joinAsSubstitute(userId: string, matchId: string) {
     if (mine.length > 0) throw new DomainError("Du gehörst zu einem der Teams und trittst darüber bei.");
     if (await findParticipant(tx, matchId, userId)) throw new DomainError("Du bist schon in der Lobby.");
 
+    // 1. Automatischer Beitritt, wenn alle Bedingungen stimmen
+    const ruhig = match.finalShareCents === null && match.settledAt === null && match.homeFinalAt === null && match.awayFinalAt === null;
+    if (ruhig && (await einspringerGrenzenOk(tx, userId))) {
+      const kapazitaet = teamCapacity(match);
+      const belegt = new Map<string, number>();
+      for (const id of [match.homeTeamId, match.awayTeamId]) belegt.set(id, await teamCount(tx, matchId, id));
+      const frei = [match.homeTeamId, match.awayTeamId].filter((id) => hasFreeSlot(belegt.get(id) ?? 0, kapazitaet)).sort((x, y) => (belegt.get(x) ?? 0) - (belegt.get(y) ?? 0)); // stabil: Heim vor Gast bei Gleichstand
+      let besetzt = false;
+      for (const id of frei) {
+        const team = await teamZeileSperrenOhneWarten(tx, id, "melden");
+        if (team === "besetzt") {
+          besetzt = true; // ein anderer ändert dieses Team gerade: das nächste versuchen
+          continue;
+        }
+        if (!team) continue;
+        const [{ n }] = await tx.select({ n: count() }).from(teamMembers).where(eq(teamMembers.teamId, id));
+        if (n < EINSPRINGER_MIN_MITGLIEDER || n >= MAX_TEAM_MEMBERS) continue; // zu klein oder voll: das andere Team, sonst Warteliste
+        await tx.insert(teamMembers).values({ teamId: team.id, userId, role: "player" }).onConflictDoNothing();
+        await tx.insert(matchParticipants).values({ matchId, userId, teamId: team.id, isSubstitute: true });
+        await audit(userId, "team.join", "team", team.id, { after: { via: "substitute", matchId } }, tx); // Zählung "bestehende Einspringer-Mitgliedschaften"
+        await audit(userId, "lobby.substitute.join", "match", matchId, { after: { teamId: team.id, auto: true } }, tx); // Zählung "Beitritte in 24 Stunden"
+        await notifyUsers(
+          await teamAdminIds(tx, team.id),
+          { type: "lobby.substitute", title: translate(DEFAULT_LOCALE, "team.einspringer.title"), body: translate(DEFAULT_LOCALE, "team.einspringer.body", { name: await userName(tx, userId), team: team.name }), url: `/teams/${team.slug}` },
+          tx,
+          userId,
+        );
+        await meldeTeamVollstaendig(tx, team, n + 1);
+        return;
+      }
+      if (besetzt) throw new DomainError(translate(DEFAULT_LOCALE, "team.einspringer.besetzt")); // alle in Frage kommenden Teams besetzt: nicht zur Warteliste ausweichen, gleich noch einmal
+    }
+
+    // 2. Warteliste wie bisher (ohne Team, ein Captain weist zu)
     const [{ pending }] = await tx
       .select({ pending: count() })
       .from(matchParticipants)
@@ -492,7 +564,6 @@ export function joinAsSubstitute(userId: string, matchId: string) {
     if (pending >= MAX_PENDING_STRANGERS) throw new DomainError("Es warten schon genug Ersatzspieler.");
     const free = hasFreeSlot(await teamCount(tx, matchId, match.homeTeamId)) || hasFreeSlot(await teamCount(tx, matchId, match.awayTeamId));
     if (!free) throw new DomainError("Beide Teams sind voll.");
-
     await tx.insert(matchParticipants).values({ matchId, userId, teamId: null, isSubstitute: true });
     await audit(userId, "lobby.substitute.join", "match", matchId, {}, tx);
     await notifyUsers(
@@ -503,16 +574,23 @@ export function joinAsSubstitute(userId: string, matchId: string) {
   });
 }
 
-export function assignSubstitute(actorId: string, matchId: string, targetUserId: string, teamId: string) {
+export function assignSubstitute(actorId: string, matchId: string, eingabeTargetUserId: string, eingabeTeamId: string) {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId || !teamId) throw new DomainError("Ungültiges Team.");
   return mutateLobby(actorId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (await joinClosed(tx, match, now)) throw new DomainError("Die Teilnehmerliste ist gesperrt (ab 48 Stunden vor Anstoß oder nach der Buchung): Niemand kann mehr beitreten. Ersatz regelt ihr selbst."); // die Einteilung gehört zur Liste: nach der Frist gesperrt
     if (teamId !== match.homeTeamId && teamId !== match.awayTeamId) throw new DomainError("Ungültiges Team.");
+    if (match.kind === "private" && !(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurAlt")); // neue Privatspiele: nie Spieler dem Platzhalter zuweisen
     if (!(await isPlatformAdmin(tx, actorId)) && !(await isAdminOf(tx, actorId, teamId))) {
       throw new DomainError("Nur Admins dieses Teams können Ersatzspieler zuweisen.");
     }
     const target = await findParticipant(tx, matchId, targetUserId);
     if (!target || target.teamId !== null) throw new DomainError("Dieser Spieler wartet nicht auf eine Zuweisung.");
+    // Spiel ist gesperrt (mutateLobby): Teamzeile nur ohne Warten teilen-sperren (Spiel vor Team). Sonst Verklemmung mit mergeTeams (Team vor Spiele), Backlog 416
+    const gesperrtesTeam = await teamZeileSperrenOhneWarten(tx, teamId, "werfen", "share");
+    if (!gesperrtesTeam) throw new DomainError("Ungültiges Team.");
     if (!hasFreeSlot(await teamCount(tx, matchId, teamId), teamCapacity(match))) throw new DomainError("Das Team ist voll.");
     await tx
       .update(matchParticipants)
@@ -530,7 +608,10 @@ export function randomSplit(actorId: string, matchId: string, reshuffle = false,
   return mutateLobby(actorId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (match.kind !== "private") throw new DomainError("Zufällig einteilen gibt es nur bei Privatspielen.");
+    if (!(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurAlt")); // neue Spiele: nie Spieler in das Platzhalter-Team einteilen
     if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur der Veranstalter kann die Teams einteilen.");
+    // Spiel ist gesperrt (mutateLobby): beide Teamzeilen nur ohne Warten teilen-sperren, feste Reihenfolge nach ID (Spiel vor Team, Backlog 416; mergeTeams sperrt Team vor Spiele)
+    for (const id of [match.homeTeamId, match.awayTeamId].sort()) await teamZeileSperrenOhneWarten(tx, id, "werfen", "share");
     if (reshuffle) {
       // neue Einteilung: alle Uebernahmen dieses Spiels enden (neue Zustimmung noetig)
       await tx.update(matchParticipants).set({ coveredByUserId: null, coverMandateText: null, coverAcceptedAt: null }).where(and(eq(matchParticipants.matchId, matchId), isNotNull(matchParticipants.coveredByUserId)));
@@ -559,11 +640,14 @@ export function randomSplit(actorId: string, matchId: string, reshuffle = false,
 }
 
 /** Privatspiel: Ein eingeteilter Spieler (noch nicht bereit, nicht bezahlt) geht zurück in den Pool der Nichteingeteilten. */
-export function unassignParticipant(actorId: string, matchId: string, targetUserId: string) {
+export function unassignParticipant(actorId: string, matchId: string, eingabeTargetUserId: string) {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId) throw new DomainError("Dieser Spieler ist keinem Team zugeteilt.");
   return mutateLobby(actorId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (await leaveClosed(tx, match, now)) throw new DomainError(LIST_LOCKED); // wie removeParticipant
     if (match.kind !== "private") throw new DomainError("Das gibt es nur bei Privatspielen.");
+    if (!(await istAltPrivatspiel(tx, match))) throw new DomainError(translate(DEFAULT_LOCALE, "team.privat.nurAlt")); // neue Spiele: Spieler gehören zu ihrem Team
     if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur der Veranstalter kann die Teams einteilen.");
     const p = await findParticipant(tx, matchId, targetUserId);
     if (!p || !p.teamId) throw new DomainError("Dieser Spieler ist keinem Team zugeteilt.");
@@ -574,7 +658,9 @@ export function unassignParticipant(actorId: string, matchId: string, targetUser
   });
 }
 
-export function removeParticipant(actorId: string, matchId: string, targetUserId: string) {
+export function removeParticipant(actorId: string, matchId: string, eingabeTargetUserId: string) {
+  const targetUserId = kennung(eingabeTargetUserId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!targetUserId) throw new DomainError("Spieler nicht gefunden.");
   return mutateLobby(actorId, matchId, async (tx, match, now) => {
     await assertNoCharges(tx, matchId); // Abbuchungszeilen vorhanden: Liste gesperrt (012 M2b-2)
     if (actorId === targetUserId) throw new DomainError("Zum Verlassen nutze „Abmelden“.");
@@ -585,11 +671,12 @@ export function removeParticipant(actorId: string, matchId: string, targetUserId
       (target.teamId ? await isAdminOf(tx, actorId, target.teamId) : await canManageMatch(tx, actorId, match));
     if (!allowed) throw new DomainError("Dazu hast du keine Berechtigung.");
     if (await leaveClosed(tx, match, now)) throw new DomainError(LIST_LOCKED);
-    await onParticipantLeaves(tx, match, targetUserId, { removedByAdmin: true, actorId });
+    await onParticipantLeaves(tx, match, targetUserId);
     await tx
       .delete(matchParticipants)
       .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, targetUserId)));
     await audit(actorId, "lobby.remove", "match", matchId, { before: { userId: targetUserId, teamId: target.teamId } }, tx);
+    await notifyUsers([targetUserId], { type: "system", title: translate(DEFAULT_LOCALE, "team.entfernt.title"), body: translate(DEFAULT_LOCALE, "team.entfernt.body", { nummer: match.number }), url: "/app" }, tx, actorId);
   });
 }
 
@@ -598,25 +685,46 @@ export function cancelMatch(actorId: string, matchId: string, reason: string) {
   if (text.length < 3) throw new DomainError("Bitte gib einen Grund an (mindestens 3 Zeichen).");
   if (text.length > 200) throw new DomainError("Der Grund darf höchstens 200 Zeichen lang sein.");
   return mutateLobby(actorId, matchId, async (tx, match) => {
-    if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur Team-Admins können das Spiel absagen.");
+    if (!(await canManageMatch(tx, actorId, match))) throw new DomainError("Nur Captains können das Spiel absagen.");
     await cancelMatchTx(tx, match, actorId, text);
   });
 }
 
+/** Nach der ersten Abbuchung sagt nur Admin 1 ab (012 AC-21): Admin-Bereich, Finanzen, dieses Spiel, "Spiel absagen und erstatten". */
+export const ABSAGE_NACH_ABBUCHUNG = "Für dieses Spiel wurde schon abgebucht. Jetzt kann nur noch der Inhaber von Socaz (Admin 1) das Spiel absagen und das Geld an die Spieler zurückgeben (Admin-Bereich, Finanzen, dieses Spiel, „Spiel absagen und erstatten“). Captains und andere Admins können nicht mehr absagen.";
+
 /** Sagt ein Spiel ab, protokolliert es und informiert alle Beteiligten. Wird auch von der automatischen Absage genutzt. */
+/**
+ * Absage eines Privatspiels, dessen Gegner nie angenommen hat: Das Platzhalter-Team (kind "private", "Gegner noch nicht dabei", bei älteren Spielen "Gegner offen") wird stillgelegt (archived_at). Löschen geht nicht: Das
+ * abgesagte Spiel verweist weiter darauf (matches.away_team_id ist NOT NULL und bleibt als Beleg). Stillgelegt zählt es nirgends mit (alle Listen schließen Spiel-Teams und
+ * aufgelöste Teams aus); die Zeile ist die kleine Gegenstelle des Spiels, kein Team der Plattform. Ein angenommenes Spiel (echter Gegner) und Altspiele bleiben unberührt.
+ */
+async function archiviereOffenenGegner(tx: Tx, match: MatchRow) {
+  if (match.kind !== "private") return;
+  const [heim] = await tx.select({ kind: teams.kind }).from(teams).where(eq(teams.id, match.homeTeamId));
+  if (heim?.kind !== "team") return; // Altspiel: beide Wegwerf-Teams bleiben wie bisher
+  await tx.update(teams).set({ archivedAt: new Date() }).where(and(eq(teams.id, match.awayTeamId), eq(teams.kind, "private"), isNull(teams.archivedAt)));
+}
+
 export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | null, reason: string, opts: { afterRefund?: boolean } = {}) {
   // Gibt es Abbuchungszeilen, wurde (oder wird gleich) von Karten abgebucht. Eine Absage würde still stornieren, ohne das Geld per Stripe zu erstatten
   // (die Erstattung auf die Karte kommt mit M3). Deshalb für ALLE Pfade (Captain, Admin, System/Job: actorId null) abgelehnt; kein Wallet-Eintrag, Status bleibt.
   // Einzige Ausnahme: der Erstattungs-Ablauf (refund.ts) ruft mit afterRefund auf, NACHDEM jede Abbuchung erstattet ist (finalizeCancel). Absage von Hand: nur Admin 1 über adminCancelMatch.
-  if (!opts.afterRefund && (await hasChargeRows(tx, match.id))) throw new DomainError("Für dieses Spiel hat die Abbuchung begonnen: Absage und Erstattung folgen erst mit der Karten-Erstattung. Bitte kontaktiere den Support.");
+  if (!opts.afterRefund && (await hasChargeRows(tx, match.id))) throw new DomainError(ABSAGE_NACH_ABBUCHUNG);
+  // Altgeld aus dem früheren Guthaben wird nicht erstattet: Die Plätze bleiben als Beleg stehen, das Protokoll nennt Anzahl und Betrag (ohne Personendaten), der Grund sagt es.
+  const alt = await legacyMoney(tx, match.id); // auch bei abgerechneten Spielen: nie still übergehen
+  if (alt.rows > 0) {
+    reason = `${reason} ${ALTGELD_ABSAGE_HINWEIS}`;
+    await audit(null, "match.refund_skipped", "match", match.id, { after: { rows: alt.rows, amountCents: alt.cents, note: "keine Guthaben-Erstattung mehr (012 M6b): manuell klären" } }, tx);
+  }
+  await archiviereOffenenGegner(tx, match); // Privatspiel ohne Gegner: das Platzhalter-Team stillegen
   await tx.update(matches).set({ status: "cancelled", cancelReason: reason }).where(eq(matches.id, match.id)); // der Grund bleibt am Spiel (Anzeige in der Lobby); der Erstattungspfad (refund.ts) hat denselben Text schon gesetzt
-  await refundOnCancel(tx, match, actorId);
   await reverseCommission(tx, match.id); // Vertrag 009 M2 (Entscheid t9 P7): Absage -> Provision ganz storniert (ein ausgeloester 10er-Bonus bleibt)
   await withdrawBookingJob(tx, match.id);
   await audit(actorId, "match.cancel", "match", match.id, { before: { status: match.status }, after: { status: "cancelled", reason } }, tx);
   await notifyUsers(
     [...(await matchParticipantIds(tx, match.id)), ...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: `/lobby/${match.id}` },
+    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: spielLink(match.kind, match.id) },
     tx,
     actorId,
   );

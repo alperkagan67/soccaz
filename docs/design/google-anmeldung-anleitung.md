@@ -46,15 +46,16 @@ Es werden **nur** diese drei gebraucht (alle sind „nicht sensibel“, dafür g
 ## 5. Veröffentlichungsstatus: „In Produktion“
 Im Zustimmungsbildschirm steht der Status **„Test“** (Testing). Im Status „Test“ dürfen sich **nur** Konten anmelden, die Sie als „Testnutzer“ eingetragen haben (höchstens 100); außerdem laufen die Google-Zugangstoken nach 7 Tagen ab. **Für das Turnier ist das ungeeignet.**
 - **Go-live (`socaz.de`): auf „In Produktion“ stellen** („App veröffentlichen“, bestätigen). Weil nur die drei einfachen Bereiche genutzt werden, braucht das normalerweise **keine** Prüfung durch Google (Abschnitt 8).
-- **Staging (`staging.socaz.de`, bleibt bis nach dem 12.12.):** entweder derselbe Client im Status „In Produktion“ (einfachste Lösung, die Redirect-Adresse der Testumgebung kommt zusätzlich in den Client, Schritt 6) **oder** Status „Test“ und alle Mitwirkenden der Generalprobe als **Testnutzer** eintragen (E-Mail-Adressen, höchstens 100).
+- **Staging (`staging.socaz.de`, bleibt bis nach dem 12.12.):** **eigener OAuth-Client** für Staging (Schritt 6; je Umgebung getrennte Werte, Runbook 3b). Der Veröffentlichungsstatus gilt für das ganze Google-Projekt: steht er auf „Test“, alle Mitwirkenden der Generalprobe als **Testnutzer** eintragen (höchstens 100).
 
 ## 6. OAuth-Client anlegen
 Menü **„APIs & Dienste“ → „Anmeldedaten“ → „Anmeldedaten erstellen“ → „OAuth-Client-ID“** (neu: „Google Auth Platform“ → „Clients“).
-1. **Anwendungstyp: „Webanwendung“**. Name: `Soccaz Web`.
-2. **Autorisierte JavaScript-Quellen** (freiwillig, schadet nicht), in dieser Reihenfolge: `https://staging.socaz.de` (zuerst), `https://socaz.de`.
+**Zwei Clients anlegen, je Umgebung einen** (Runbook 3b): `Soccaz Staging` und `Soccaz Web`. Jeder bekommt **nur** die Adresse seiner Umgebung, jeder Server nur seine eigene Client-ID und sein eigenes Geheimnis.
+1. **Anwendungstyp: „Webanwendung“**. Name: `Soccaz Staging` bzw. `Soccaz Web`.
+2. **Autorisierte JavaScript-Quellen** (freiwillig, schadet nicht), in dieser Reihenfolge: im Staging-Client `https://staging.socaz.de` (zuerst), im Produktions-Client `https://socaz.de`.
 3. **Autorisierte Weiterleitungs-URIs** (das ist die Stelle, an der die meisten Fehler passieren: **exakt so, ohne Leerzeichen und ohne Schrägstrich am Ende**):
-   1. **Staging (zuerst eintragen und testen):** `https://staging.socaz.de/api/auth/callback/google`
-   2. **Produktion:** `https://socaz.de/api/auth/callback/google`
+   1. **Staging-Client (zuerst anlegen und testen):** `https://staging.socaz.de/api/auth/callback/google`
+   2. **Produktions-Client:** `https://socaz.de/api/auth/callback/google`
    - (nur falls Sie lokal testen: `http://localhost:3100/api/auth/callback/google`)
 
    Der Pfad `/api/auth/callback/google` stammt aus der Anmelde-Bibliothek von Soccaz (Auth.js, Route `src/app/api/auth/[...nextauth]/route.ts`, Anbieter Google) und ist fest; die Adresse davor ist die der Seite (`APP_URL`).
@@ -98,7 +99,7 @@ In der Datei `.env` auf dem **jeweiligen** Server (Produktion bzw. Staging; `doc
 - [ ] Zustimmungsbildschirm: extern, Name, Support-E-Mail, Startseite, Datenschutz, Nutzungsbedingungen, **Autorisierte Domain `socaz.de` bestätigt**
 - [ ] Bereiche: nur `openid`, E-Mail, Profil
 - [ ] Status **„In Produktion“** (bzw. Testnutzer für die Generalprobe eingetragen)
-- [ ] OAuth-Client „Webanwendung“ mit den Weiterleitungs-URIs in dieser Reihenfolge: **`staging.socaz.de` zuerst**, dann `socaz.de`, Pfad `/api/auth/callback/google`; dieselben zwei Adressen unter „Autorisierte JavaScript-Quellen“
+- [ ] **Zwei** OAuth-Clients „Webanwendung“ (**`staging.socaz.de` zuerst**, dann `socaz.de`), je mit der Weiterleitungs-URI der eigenen Umgebung, Pfad `/api/auth/callback/google`; dieselben zwei Adressen unter „Autorisierte JavaScript-Quellen“
 - [ ] `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET`, `AUTH_SECRET`, `APP_URL` nur in der Server-`.env`
 - [ ] Anmeldung zuerst auf `https://staging.socaz.de`, dann auf Produktion getestet (Kontoauswahl, Rückkehr, `/willkommen`)
 - [ ] **Staging mit Zugangsschutz (Basic-Auth): Anmeldung in Chrome, Safari und Firefox** je einmal geprüft (die Annahme „Rückleitung von Google trägt die Zugangsdaten mit“ ist nur eine Annahme; sie gilt erst nach diesem Test, `pilot-staging-checkliste.md`, Schritt S7)

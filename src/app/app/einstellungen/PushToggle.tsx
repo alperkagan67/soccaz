@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { removePushSubscriptionAction, savePushSubscriptionAction } from "@/server/actions";
+import { pushGeraet } from "@/lib/push-eingerichtet";
 
 function urlBase64ToUint8Array(base64: string): Uint8Array<ArrayBuffer> {
   const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
@@ -23,9 +24,8 @@ export function PushToggle({ vapidPublicKey }: { vapidPublicKey: string | null }
     let cancelled = false;
     (async () => {
       let next: State;
-      if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) next = "unsupported";
-      else if (!vapidPublicKey) next = "unconfigured";
-      else if (Notification.permission === "denied") next = "denied";
+      const geraet = pushGeraet(vapidPublicKey, "serviceWorker" in navigator && "PushManager" in window && "Notification" in window, () => Notification.permission);
+      if (geraet !== "bereit") next = geraet;
       else {
         const reg = await navigator.serviceWorker.getRegistration();
         const sub = await reg?.pushManager.getSubscription();

@@ -17,7 +17,7 @@ test("Veranstalter legt ein kostenloses Turnier an: Gratis-Hinweis statt Preisfe
   expect(flags.every((f) => f.value !== true), "Zahlungen sind in dieser Umgebung AUS").toBe(true);
 
   await org.goto("/app/turniere/neu");
-  await expect(org.getByTestId("free-explainer")).toContainText("Die Teilnahmegebühr regelt der Veranstalter außerhalb von Soccaz.", { timeout: 60_000 });
+  await expect(org.getByTestId("free-explainer")).toContainText("Die Teilnahmegebühr regelt der Veranstalter außerhalb von Socaz.", { timeout: 60_000 });
   await expect(org.getByTestId("fee-explainer")).toHaveCount(0);
   await expect(org.getByLabel(/Hallenpreis/)).toHaveCount(0);
   await expect(org.locator("body")).not.toContainText("Treuhandkonto");
@@ -44,9 +44,37 @@ test("Veranstalter legt ein kostenloses Turnier an: Gratis-Hinweis statt Preisfe
   await expect(org).toHaveURL(/\/turniere\/[0-9a-f-]{36}/, { timeout: 60_000 });
   const flow = org.getByTestId("free-flow");
   await expect(flow).toBeVisible();
+  // Backlog 538: direkt nach dem Anlegen sagt die Seite, dass es geklappt hat und was als Nächstes kommt; der Hinweis nennt keinen unsichtbaren Knopf
+  const neu = org.getByTestId("turnier-neu");
+  await expect(neu).toContainText("Dein Turnier ist angelegt.");
+  await expect(neu).toContainText("Nächster Schritt:");
+  await expect(neu).toHaveAttribute("role", "status");
+  await expect(org.getByTestId("organizer-box")).toContainText("Sobald mindestens 4 Teams komplett sind, erscheint hier der Knopf zum Starten.");
+  await expect(org.getByTestId("organizer-box")).not.toContainText("den Knopf „Anmeldung schließen“");
   await expect(flow).toContainText("Teams melden sich über den Einladungslink an");
-  await expect(flow).toContainText("Die Teilnahmegebühr regelt der Veranstalter außerhalb von Soccaz.");
+  await expect(flow).toContainText("Die Teilnahmegebühr regelt der Veranstalter außerhalb von Socaz.");
   await expect(org.getByTestId("pricing-box")).toHaveCount(0);
   const [t] = await query<{ total_cents: number; hourly_cents: number; venue_id: string | null }>("select total_cents, hourly_cents, venue_id from tournaments where name = $1", [`Gratis-Cup ${run}`]);
   expect(t).toEqual({ total_cents: 0, hourly_cents: 0, venue_id: null });
+
+  // Backlog 538: ein Plattform-Admin verwaltet das Turnier zwar, hat es aber nicht angelegt; ein anderes Konto erst recht nicht
+  const turnierUrl = new URL(org.url()).pathname;
+  const admin = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  await newUser(admin, "gtadm");
+  await query("update users set role = 'admin' where id = $1", [await userIdByEmail(`gtadm-${run}@test.local`)]);
+  await admin.goto(turnierUrl);
+  await expect(admin.getByTestId("organizer-box")).toBeVisible();
+  await expect(admin.getByTestId("turnier-neu")).toHaveCount(0);
+  const fremd = await (await browser.newContext()).newPage();
+  await newUser(fremd, "gtfremd");
+  // privates Turnier: ohne den Einladungslink sähe das fremde Konto gar keine Turnierseite
+  const [{ invite_token: token }] = await query<{ invite_token: string }>("select invite_token from tournaments where name = $1", [`Gratis-Cup ${run}`]);
+  await fremd.goto(`${turnierUrl}?t=${token}`);
+  await expect(fremd.getByTestId("tournament-name")).toBeVisible();
+  await expect(fremd.getByTestId("turnier-neu")).toHaveCount(0);
+  // älter als zehn Minuten: auch wer angelegt hat, sieht sie nicht mehr
+  await query("update tournaments set created_at = now() - interval '11 minutes' where name = $1", [`Gratis-Cup ${run}`]);
+  await org.reload();
+  await expect(org.getByTestId("organizer-box")).toBeVisible();
+  await expect(org.getByTestId("turnier-neu")).toHaveCount(0);
 });

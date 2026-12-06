@@ -85,7 +85,7 @@ describe("Warteschlange", () => {
     await expect(joinQueue(a.id, { ...base, windows: [{ from: new Date(Date.now() + 3_600_000), to: new Date(Date.now() + 5 * 3_600_000) }] })).rejects.toThrow(/Kein Zeitfenster passt/);
     await expect(joinQueue(a.id, { ...base, windows: [{ from: day(30, 17), to: day(30, 20) }] })).rejects.toThrow(/Tage in der Zukunft/);
     const stranger = await makeUser("stranger");
-    await expect(joinQueue(stranger.id, base)).rejects.toThrow(/Team-Admins/);
+    await expect(joinQueue(stranger.id, base)).rejects.toThrow(/Captains/);
   });
 
   it("allein wartet das Team, doppelt geht nicht, Abbrechen funktioniert", async () => {
@@ -160,7 +160,7 @@ describe("Hallen-Veto", () => {
 
     await banHall(first.id, m.match.id, pool[0].venueId);
     await expect(banHall(first.id, m.match.id, pool[1].venueId)).rejects.toThrow(/nicht dran/); // jetzt der Gegner
-    await expect(banHall(second.id, m.match.id, pool[0].venueId)).rejects.toThrow(/schon gebannt/);
+    await expect(banHall(second.id, m.match.id, pool[0].venueId)).rejects.toThrow(/schon gestrichen/);
     const after1 = (await db.select().from(matches).where(eq(matches.id, m.match.id)))[0];
     expect(after1.vetoTurnTeamId).not.toBe(start.vetoTurnTeamId);
 
@@ -202,7 +202,7 @@ describe("Termin und Ort gemeinsam wählen", () => {
     const options = await db.select().from(matchOptions).where(eq(matchOptions.matchId, m.match.id));
     const [first, second] = options;
 
-    await expect(voteOption((await makeUser("fremd")).id, m.match.id, first.id)).rejects.toThrow(/Team-Admins/);
+    await expect(voteOption((await makeUser("fremd")).id, m.match.id, first.id)).rejects.toThrow(/Captains/);
     await voteOption(m.a.id, m.match.id, first.id);
     expect((await db.select().from(matches).where(eq(matches.id, m.match.id)))[0].schedulingOpen).toBe(true);
     // Gegner wählt etwas anderes (falls vorhanden), dann ändert Team A seine Stimme: erst bei Gleichheit steht der Termin
@@ -229,7 +229,7 @@ describe("Termin und Ort gemeinsam wählen", () => {
     const m = await matchedRaw();
     const when = inWindow(5);
     await expect(proposeOption(m.a.id, m.match.id, { startsAt: new Date(Date.now() + 3_600_000) })).rejects.toThrow(/24 Stunden/);
-    await expect(proposeOption((await makeUser("o")).id, m.match.id, { startsAt: when })).rejects.toThrow(/Team-Admins/);
+    await expect(proposeOption((await makeUser("o")).id, m.match.id, { startsAt: when })).rejects.toThrow(/Captains/);
     await proposeOption(m.a.id, m.match.id, { startsAt: when });
     await expect(proposeOption(m.a.id, m.match.id, { startsAt: when })).rejects.toThrow(/gibt es schon/);
 
@@ -271,7 +271,7 @@ describe("Termin und Ort gemeinsam wählen", () => {
   });
 });
 
-describe("Offene Suchen und direktes Annehmen", () => {
+describe("Offene Spiele und direktes Annehmen", () => {
   it("die Liste zeigt alles Wichtige, nach Stadt und Dauer filterbar", async () => {
     const t = await twoTeams();
     await joinQueue(t.a.id, { teamId: t.ta.id, city: "Essen", durationMin: 90, windows: evening(), note: "Wir spielen locker", wantStrengthMin: 2, wantStrengthMax: 4 });
@@ -309,7 +309,7 @@ describe("Offene Suchen und direktes Annehmen", () => {
     await joinQueue(t.a.id, { teamId: t.ta.id, city: "Essen", durationMin: 60, windows: evening(), wantStrengthMin: 4 });
     const [entry] = await db.select().from(matchmakingQueue).where(eq(matchmakingQueue.teamId, t.ta.id));
     await expect(acceptSearch(t.a.id, entry.id, t.ta.id)).rejects.toThrow(/eigene Suche/);
-    await expect(acceptSearch((await makeUser("fremd")).id, entry.id, t.tb.id)).rejects.toThrow(/Team-Admins/);
+    await expect(acceptSearch((await makeUser("fremd")).id, entry.id, t.tb.id)).rejects.toThrow(/Captains/);
     await expect(acceptSearch(t.b.id, entry.id, t.tb.id)).rejects.toThrow(/andere Spielstärke/); // tb ist Stufe 3, gesucht ab 4
     await expect(acceptSearch(t.b.id, crypto.randomUUID(), t.tb.id)).rejects.toThrow(/nicht mehr offen/);
     await leaveQueue(t.a.id, t.ta.id);
@@ -328,7 +328,7 @@ describe("Offene Lobby: Übersicht und Beitritt", () => {
     expect(view.members.filter((x) => x.joined).map((x) => x.userId)).toEqual([t.a.id]);
     expect(view.viewer).toMatchObject({ isMember: true, isAdmin: false, joined: false });
 
-    await expect(setOpenLobbyJoined(t.b.id, entry.id, true)).rejects.toThrow(/Mitglieder des Teams/);
+    await expect(setOpenLobbyJoined(t.b.id, entry.id, true)).rejects.toThrow(/Spieler des Teams/);
     await setOpenLobbyJoined(member.id, entry.id, true);
     view = (await getOpenLobby(entry.id, member.id))!;
     expect(view.members.filter((x) => x.joined)).toHaveLength(2);

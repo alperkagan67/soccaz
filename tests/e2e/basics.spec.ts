@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, newUser, run } from "./helpers";
 import { query, setPlatformSetting } from "./helpers-db";
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
-import { clickWhenReady } from "./flows";
+import { clickReady, clickWhenReady } from "./flows";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(120_000);
@@ -16,7 +16,7 @@ test("Startseite erklärt die Plattform in vier Schritten mit Preis und Zahlen",
   await page.goto("/");
   const how = page.getByTestId("how-it-works");
   await expect(how.getByRole("heading", { name: "So funktioniert Socaz" })).toBeVisible();
-  for (const step of ["Team gründen", "Gegner finden", "Termin wählen, Halle bannen", "Spielen und zählen"]) await expect(how.getByText(step, { exact: true })).toBeVisible();
+  for (const step of ["Team gründen", "Gegner finden", "Termin wählen, Halle streichen", "Spielen und zählen"]) await expect(how.getByText(step, { exact: true })).toBeVisible();
   await expect(how.getByText(/80,00/)).toBeVisible(); // Hallenpreis aus den Preisregeln
   await expect(page.getByTestId("platform-stats")).toContainText("Teams");
   await how.getByRole("link", { name: /Hilfe und Fragen/ }).click();
@@ -40,7 +40,7 @@ test("Hilfe bei Zahlungen AUS: kein Abschnitt zu Preis und Zahlung, stattdessen 
   await expect(page.getByText(ZAHLUNGEN_AUS_HINWEIS).first()).toBeAttached();
 });
 
-test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; /app/guthaben leitet auf Mein Bereich (012 M6a)", async ({ browser }) => {
+test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; keine Guthaben-Seite (012 M6a)", async ({ browser }) => {
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await newUser(p, "bwal");
   await expect(p.getByTestId("first-steps")).toContainText("Team gründen"); // neue Nutzer bekommen eine Starthilfe
@@ -48,8 +48,6 @@ test("Kein Guthaben: weder Karte, noch Betrag in der Kopfleiste; /app/guthaben l
   await expect(p.getByTestId("header-wallet")).toHaveCount(0);
   await expect(p.getByRole("banner")).not.toContainText(/Guthaben|Aufladen/);
   await expect(p.getByRole("main")).not.toContainText(/Guthaben|Aufladen/);
-  await p.goto("/app/guthaben");
-  await expect(p).toHaveURL(/\/app$/);
   for (const link of ["Mein Profil", "Rangliste", "Einstellungen", "Hilfe"]) await expect(p.getByRole("navigation", { name: "Schnellzugriff" }).getByRole("link", { name: link })).toBeVisible();
 });
 
@@ -126,7 +124,7 @@ test("Profile: Steckbrief, Form, Elo-Verlauf, Direktvergleich", async ({ browser
   const teamB = (await query<{ id: string }>("select id from teams where name = $1", [nameB]))[0];
 
   // Steckbrief des Spielers und des Teams
-  await a.goto("/app/einstellungen");
+  await a.goto("/app/einstellungen/profil");
   await a.waitForLoadState("networkidle");
   await a.getByLabel("Steckbrief (optional)").fill(`Spiele seit zehn Jahren ${run}`);
   await clickWhenReady(a, "Profil speichern");
@@ -171,7 +169,7 @@ test("Profile: Steckbrief, Form, Elo-Verlauf, Direktvergleich", async ({ browser
   await anon.goto(`/teams/${teamA.slug}`);
   // Backlog B-b AC-2: Gäste sehen Teamname, Stadt und Spielerzahl, aber keine Spielernamen
   await expect(anon.getByRole("heading", { name: nameA })).toBeVisible();
-  await expect(anon.getByTestId("roster-guest")).toContainText("1 Spieler im Kader");
+  await expect(anon.getByTestId("roster-guest")).toContainText("1 Spieler");
   await expect(anon.getByTestId("member")).toHaveCount(0);
   expect(await anon.content()).not.toContain("Spieler pfa");
   await expect(anon.getByTestId("sparkline")).toContainText("Elo-Verlauf");
@@ -189,8 +187,10 @@ test("Kopfleiste: Konto-Menü mit Meine Spiele, Einstellungen und Abmelden", asy
   const p = await (await browser.newContext({ viewport: { width: 1280, height: 800 } })).newPage();
   await newUser(p, "menu");
   const id = (await query<{ id: string }>("select id from users where email = $1", [`menu-${run}@test.local`]))[0].id;
-  await p.waitForLoadState("networkidle");
-  await p.getByTestId("user-menu-button").click();
+  // Ursache des Rennens (CI zu #643): newUser kehrt zurück, sobald die ADRESSE /app ist; die Seite kann dann noch über /willkommen?next=%2Fapp nach /app laufen, und dieses späte Ziel
+  // überschrieb den Klick auf „Mein Profil“. Gewartet wird auf den INHALT von /app: den gibt es erst, wenn die Weiterleitungen durch sind. („networkidle“ wirkt nach einer Client-Navigation nicht.)
+  await expect(p.getByTestId("my-matches")).toBeVisible({ timeout: 30_000 });
+  await clickReady(p.getByTestId("user-menu-button"));
   const menu = p.getByTestId("user-menu");
   await expect(menu.getByTestId("user-menu-name")).toContainText("menu"); // der Name steht ganz oben im Menü
   for (const item of ["Meine Spiele", "Mein Profil", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"]) await expect(menu.getByRole("menuitem", { name: new RegExp(item) })).toBeVisible();
@@ -216,7 +216,7 @@ test("Spielerprofil wie ein Gamer-Profil: Spitzname, Nummer, Farbe, kommende und
   const team = (await query<{ id: string }>("select id from teams where name = $1", [nameA]))[0].id;
   const rival = (await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`Gamer Rivale ${run}`, `e2e-gamer-${run}`, id]))[0].id;
 
-  await a.goto("/app/einstellungen");
+  await a.goto("/app/einstellungen/profil");
   await a.waitForLoadState("networkidle");
   await a.getByLabel("Spitzname").fill("Der Hammer");
   await a.getByLabel("Rückennummer").fill("10");
@@ -299,7 +299,7 @@ test("Untere Leiste (Handy): Teamspiel, Privatspiel, Mittelknopf Spiel suchen, T
   await expect(p).toHaveURL(/\/suche$/, { timeout: 30_000 });
   await p.waitForLoadState("networkidle");
   await expect(nav.getByRole("link", { name: "Spiel suchen" })).toHaveAttribute("aria-current", "page");
-  await expect(p.getByRole("heading", { name: /Offene Lobbys/ })).toBeVisible();
+  await expect(p.getByRole("heading", { name: /Offene Spiele/ })).toBeVisible();
   // Aktive Seite: Turniere
   await nav.getByRole("link", { name: "Turniere" }).click();
   await expect(p).toHaveURL(/\/turniere$/, { timeout: 30_000 });

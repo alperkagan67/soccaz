@@ -3,6 +3,7 @@ import { db } from "@/db";
 import { invites, matchParticipants, matchRequests, matches, teamMembers, teams } from "@/db/schema";
 import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { slugify } from "@/lib/slug";
+import { kennung } from "@/lib/kennung";
 import { isColorKey } from "@/lib/team-color";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
@@ -18,7 +19,7 @@ async function memberRole(tx: Tx | typeof db, teamId: string, userId: string) {
 }
 
 async function requireAdmin(tx: Tx, teamId: string, userId: string) {
-  if ((await memberRole(tx, teamId, userId)) !== "admin") throw new DomainError("Nur Team-Admins können das.");
+  if ((await memberRole(tx, teamId, userId)) !== "admin") throw new DomainError("Nur Captains können das.");
 }
 
 async function lockTeam(tx: Tx, teamId: string) {
@@ -81,7 +82,10 @@ export async function setTeamColor(userId: string, teamId: string, color: string
   });
 }
 
-export async function setMemberRole(userId: string, teamId: string, targetId: string, role: "admin" | "player") {
+export async function setMemberRole(userId: string, eingabeTeamId: string, eingabeTargetId: string, role: "admin" | "player") {
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const targetId = kennung(eingabeTargetId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!teamId || !targetId) throw new DomainError("Dieser Spieler ist nicht im Team.");
   await db.transaction(async (tx) => {
     await lockTeam(tx, teamId);
     await requireAdmin(tx, teamId, userId);
@@ -92,12 +96,16 @@ export async function setMemberRole(userId: string, teamId: string, targetId: st
     await tx.update(teamMembers).set({ role }).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, targetId)));
     await audit(userId, "team.role", "team", teamId, { before: { userId: targetId, role: current }, after: { userId: targetId, role } }, tx);
     if (targetId !== userId) {
-      await notifyUsers([targetId], { type: "team.joined", title: role === "admin" ? "Du bist jetzt Team-Admin" : "Du bist kein Team-Admin mehr", body: `${await userName(tx, userId)} hat deine Rolle im Team geändert.`, url: `/teams` }, tx, userId);
+      await notifyUsers([targetId], { type: "team.joined", title: role === "admin" ? "Du bist jetzt Captain" : "Du bist kein Captain mehr", body: `${await userName(tx, userId)} hat deine Rolle im Team geändert.`, url: `/teams` }, tx, userId);
     }
   });
 }
 
-export async function removeMember(userId: string, teamId: string, targetId: string) {
+export async function removeMember(userId: string, eingabeTeamId: string, eingabeId: string) {
+  const teamId = kennung(eingabeTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!teamId) throw new DomainError("Dieser Spieler ist nicht im Team.");
+  const targetId = kennung(eingabeId); // Vergleich mit der Sitzung nur in der Schreibweise der Datenbank
+  if (!targetId) throw new DomainError("Dieser Spieler ist nicht im Team.");
   if (userId === targetId) throw new DomainError("Zum Verlassen nutze „Team verlassen“.");
   await db.transaction(async (tx) => {
     await lockTeam(tx, teamId);
@@ -108,7 +116,7 @@ export async function removeMember(userId: string, teamId: string, targetId: str
     if (await inUpcomingLobby(tx, teamId, targetId)) throw new DomainError("Der Spieler steht in einer kommenden Lobby. Entferne ihn dort zuerst.");
     await tx.delete(teamMembers).where(and(eq(teamMembers.teamId, teamId), eq(teamMembers.userId, targetId)));
     await audit(userId, "team.remove_member", "team", teamId, { before: { userId: targetId } }, tx);
-    await notifyUsers([targetId], { type: "system", title: "Aus dem Team entfernt", body: "Ein Team-Admin hat dich aus dem Team entfernt.", url: "/app" }, tx, userId);
+    await notifyUsers([targetId], { type: "system", title: "Aus dem Team entfernt", body: "Ein Captain hat dich aus dem Team entfernt.", url: "/app" }, tx, userId);
   });
 }
 

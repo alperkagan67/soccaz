@@ -78,7 +78,7 @@ describe("Rechtsseiten: keine erfundenen Rechtsangaben im Quelltext", () => {
     const agb = readFileSync("src/app/agb/page.tsx", "utf8");
     expect(agb).toContain("{ZAHLUNGEN_AUS_AGB_TEXT}");
     expect(agb).toContain("<h2>3. Teilnahmegebühr</h2>");
-    expect(agb).not.toMatch(/Nutzung von Soccaz ist kostenlos/); // der Satz steht nur in der Quelle (zahlungen-aus.ts), nicht mehr als Entwurf im Seitentext
+    expect(agb).not.toMatch(/Nutzung von Socaz ist kostenlos/); // der Satz steht nur in der Quelle (zahlungen-aus.ts), nicht mehr als Entwurf im Seitentext
     expect(agb.match(/\[ENTWURF/g)?.length).toBe(1); // nur AGB 4 bleibt Entwurf
   });
 });

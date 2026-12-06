@@ -1,139 +1,76 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { formatEuro, shareFor } from "@/lib/money";
+import { hilfeTexte } from "@/lib/hilfe-texte";
+import { LanguageSwitch } from "@/components/LanguageSwitch";
+import { getLocale, getT } from "@/server/locale";
 import { priceFor } from "@/server/pricing";
 import { zahlungenAus } from "@/server/zahlungen-aus";
-import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
+import { appleLoginAktiv } from "@/lib/legal";
+import { Auszeichnung } from "./Auszeichnung";
+import { Q } from "./Q";
 
-export const metadata: Metadata = { title: "Hilfe und Fragen" };
-
-function Q({ q, children }: { q: string; children: React.ReactNode }) {
-  return (
-    <details className="card group">
-      <summary className="cursor-pointer font-semibold">{q}</summary>
-      <div className="mt-2 space-y-2 text-sm text-muted">{children}</div>
-    </details>
-  );
+// Die Texte stehen in src/lib/hilfe-texte.ts (Deutsch und Englisch, eine Quelle je Sprache, Paritätstest). Diese Seite setzt sie nur zusammen:
+// Gruppen je nach Modus (Zahlungen AN/AUS), Beträge als Platzhalter, Fragen mit Bereich (TURNIER_ONLY blendet Fragen zu gesperrten Bereichen aus, src/lib/hilfe-sichtbar.ts).
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: hilfeTexte(await getLocale()).titel };
 }
 
 export default async function HelpPage() {
   await connection();
+  const { locale, t } = await getT();
+  const h = hilfeTexte(locale);
   const aus = await zahlungenAus(); // Modus Zahlungen AUS (Go-live): kein Abschnitt zu Preis und Zahlung, nur der Hinweissatz
   const [p60, p90] = await Promise.all([priceFor(db, null, 60), priceFor(db, null, 90)]);
   const e = (c: number | undefined) => (c === undefined ? "–" : formatEuro(c));
+  const werte = { p60: e(p60?.priceCents), p90: e(p90?.priceCents), anteil12: p60 ? e(shareFor(p60.priceCents, 12)) : "–", hinweis: h.hinweis, gast: h.gastSicht, anmeldeweg: appleLoginAktiv() ? h.anmeldeweg.mitApple : h.anmeldeweg.ohneApple };
 
   return (
-    <div className="space-y-6">
+    <div data-lesetext className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">Hilfe und Fragen</h1>
-        <p className="text-muted">Alles in einfachen Worten. Fehlt etwas? Schreib uns über die <Link href="/kontakt" className="text-accent-fg underline">Kontaktseite</Link>.</p>
+        <h1 className="text-3xl font-bold">{h.titel}</h1>
+        <p className="text-muted">
+          <Auszeichnung text={h.einleitung} />
+        </p>
+        {/* Der Sprachumschalter steht NUR hier: die Hilfe ist die Seite, die in beiden Sprachen vollständig ist (Entscheid t2q). Der Sprach-Cookie gilt weiter überall. */}
+        <LanguageSwitch current={locale} label={t("footer.language")} />
       </header>
 
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Der Anfang</h2>
-        <Q q="Was ist Socaz?">
-          <p>Eine Plattform für Hallenfußball unter Hobbyspielern in NRW. Du gründest ein Team, wir helfen dir, einen Gegner mit passender Stärke zu finden, und danach zählen wir Tore, Siege und Rangliste.</p>
-        </Q>
-        <Q q="Wie fange ich an?">
-          <ol className="list-decimal space-y-1 pl-5">
-            <li>Mit Google anmelden (kein Passwort).</li>
-            <li>Stadt, Position und Geburtsdatum angeben. Du musst mindestens 16 sein.</li>
-            <li>Ein Team gründen <strong>oder</strong> den Einladungslink eines Teams öffnen.</li>
-          </ol>
-        </Q>
-        <Q q="Wie lade ich meine Mitspieler ein?">
-          <p>Auf eurer Teamseite erstellst du als Team-Admin einen Einladungslink und schickst ihn per WhatsApp. Der Link gilt 7 Tage. Ist er in falsche Hände geraten, kannst du alle Links widerrufen.</p>
-        </Q>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Ein Spiel ausmachen</h2>
-        <Q q="Wie finde ich einen Gegner?">
-          <p><strong>Lobby aufmachen:</strong> Der Captain gibt Stadt, Dauer sowie Tag und Zeitraum an. Die Lobby steht dann für alle sichtbar unter „Offene Lobbys“. Ein anderes Team tritt an, danach einigen sich die Captains auf die Uhrzeit.</p>
-          <p><strong>Spielsuche:</strong> Du legst selbst ein Spiel mit festem Termin an. Andere Teams sehen es und nehmen es an. Oder du forderst ein bestimmtes Team direkt heraus.</p>
-        </Q>
-        <Q q="Wo sehe ich, wer gerade einen Gegner sucht?">
-          <p>Unter „Offene Lobbys“ (oben) steht die Liste aller offenen Lobbys: Team, Stadt, Dauer, Elo und Spielstärke, Kadergröße, gesuchte Stärke des Gegners, Zeitfenster und Hinweis. Passt eine Suche, nimmst du sie mit einem Klick an. Ihr legt euch dann auf die Zeitfenster dieser Suche fest, danach folgt das Hallen-Veto.</p>
-        </Q>
-        <Q q="Wer legt Termin und Ort fest?">
-          <p><strong>1. Termin:</strong> Zuerst einigt ihr euch auf Tag und Uhrzeit. Wir machen Vorschläge aus euren Zeitfenstern, ihr könnt eigene hinzufügen. Stimmen beide Teams für denselben, steht der Termin. Einigt ihr euch nicht rechtzeitig, wird das Spiel abgesagt.</p>
-          <p><strong>2. Hallen-Anfrage:</strong> Dann fragen wir bis zu 7 Hallen an (zuerst aus eurer Stadt, dann die nächstgelegenen in NRW). Partnerhallen bestätigen, ob sie zu diesem Termin frei sind. Ist eine Halle belegt, scheidet sie aus. Ist keine frei, wählt ihr einen neuen Termin.</p>
-          <p><strong>3. Hallen-Veto:</strong> Wie bei Counter-Strike oder FACEIT. Ein Münzwurf entscheidet, wer anfängt. Abwechselnd bannt jedes Team eine Halle, die es nicht spielen will. Die letzte übrige Halle wird gespielt. Pro Zug habt ihr 2 Stunden, danach bannt das System zufällig für euch.</p>
-          <p className="text-xs">Die Hallenliste stammt zunächst aus OpenStreetMap und ist nicht geprüft: Ob eine Halle frei und buchbar ist und was sie kostet, bestätigt die Buchung. Fehlt eine Halle, schreib uns über die Kontaktseite.</p>
-        </Q>
-        <Q q="Was ist die Lobby?">
-          <p>Die Seite zu eurem Spiel. Dort trägt sich jeder Spieler ein und klickt „Bereit“. Fünf Spieler pro Team plus ein Ersatz. Sind in beiden Teams genug Spieler bereit, ist das Spiel angesetzt und die Halle wird gebucht. {aus ? "Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab." : "Der Preis steht fest, sobald beide Captains bestätigt haben. Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab und es wird nichts berechnet."}</p>
-        </Q>
-        <Q q="Was ist, wenn bei uns jemand fehlt?">
-          <p>Ist die Lobby öffentlich, können sich fremde Spieler als Ersatz eintragen. Ein Team-Admin weist sie dem Team zu. Auf der Seite „Mitspieler gesucht“ tragen sich Spieler für einen Tag ein, die Lust auf ein Spiel haben.</p>
-        </Q>
-        <Q q="Wie wird das Ergebnis eingetragen?">
-          <p>Ein Team-Admin erfasst Tore und Karten direkt am Spielfeldrand auf dem Handy. Der Admin des Gegners bestätigt das Ergebnis. Widerspricht er, entscheidet die Plattform. Kommt keine Antwort, gilt das Ergebnis nach 48 Stunden.</p>
-        </Q>
-      </section>
-
-      {aus ? (
-        <section className="space-y-2" id="geld">
-          <h2 className="text-lg font-semibold">Teilnahme und Gebühr</h2>
-          <Q q="Was kostet die Teilnahme?">
-            <p>Die Anmeldung und alle Funktionen von Soccaz sind kostenlos. {ZAHLUNGEN_AUS_HINWEIS}</p>
-          </Q>
-        </section>
-      ) : (
-        <section className="space-y-2" id="geld">
-          <h2 className="text-lg font-semibold">Geld und Zahlung</h2>
-          <Q q="Was kostet das?">
-            <p>Die Anmeldung und alle Funktionen sind kostenlos. Bezahlt wird nur die Halle: <strong>{e(p60?.priceCents)}</strong> für 60 Minuten, <strong>{e(p90?.priceCents)}</strong> für 90 Minuten. Der Preis wird durch alle zahlenden Spieler geteilt.</p>
-          </Q>
-          <Q q="Wie viel zahle ich genau?">
-            <p>Dein Anteil ist der Hallenpreis geteilt durch die Zahl der zahlenden Spieler. Du machst dich bereit; abgerechnet wird erst zur Frist. Je mehr mitspielen, desto weniger zahlt jeder. Bei 12 Spielern sind es {p60 ? e(shareFor(p60.priceCents, 12)) : "–"}.</p>
-          </Q>
-          <Q q="Wie bezahle ich?">
-            <p>Dein Anteil wird zur Frist abgerechnet, vorher wird nichts berechnet. Wie du bezahlst, siehst du in der Lobby. Einen Beleg als PDF bekommst du automatisch.</p>
-          </Q>
-          <Q q="Wann bekomme ich mein Geld zurück?">
-            <ul className="list-disc space-y-1 pl-5">
-              <li>Bis 24 Stunden vor Anstoß abmelden: Es wird nichts berechnet.</li>
-              <li>Später abmelden: Du bekommst es zurück, sobald ein Ersatzspieler deinen Platz bezahlt hat.</li>
-              <li>Spiel abgesagt oder zu wenige Spieler: Ein bereits gezahlter Betrag wird erstattet, auf dem Zahlungsweg, den du genutzt hast.</li>
-            </ul>
-          </Q>
-        </section>
-      )}
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Spielstärke und Ranglisten</h2>
-        <Q q="Was ist Elo?">
-          <p>Eine Zahl für die Spielstärke. Gewinnst du gegen ein stärkeres Team, steigt sie stark, gegen ein schwächeres nur wenig. Neue Teams starten mit einem Wert aus ihrer Selbsteinschätzung (1 bis 5). Auch Spieler haben eine eigene Zahl.</p>
-        </Q>
-        <Q q="Was bedeuten die Abzeichen und „Spieler des Spiels“?">
-          <p>Abzeichen gibt es für Meilensteine wie das erste Tor oder einen Hattrick. Nach dem Spiel stimmen die Mitspieler 24 Stunden lang ab, wer Spieler des Spiels war.</p>
-        </Q>
-        <Q q="Was ist die Zuverlässigkeit?">
-          <p>Ein privater Wert aus Teilnahme, Nichterscheinen und späten Abmeldungen. Nur du, deine Team-Admins und die Plattform sehen ihn.</p>
-        </Q>
-        <Q q="Was sind Ligen, Turniere und der Profi-Tag?">
-          <p><strong>Ligen:</strong> Alle Spiele zwischen den Teams einer Liga zählen automatisch für die Tabelle. <strong>Turniere:</strong> von Veranstaltern, mit Startgeld, im Liga-, K.-o.- oder Gruppenmodus. <strong>Profi-Tag:</strong> Ein Profi-Team spielt gegen ausgeloste Amateur-Teams. <strong>Stadt-Challenge:</strong> Welche Stadt gewinnt im Monat mehr Spiele gegen andere Städte?</p>
-        </Q>
-        <Q q="Wie komme ich in ein privates Turnier?">
-          <p>Ein privates Turnier erreichst du nur über den Einladungslink des Veranstalters; ohne gültigen Link siehst du nichts davon. Die Links zu einzelnen Spielen kannst du weitergeben.</p>
-        </Q>
-      </section>
-
-      <section className="space-y-2">
-        <h2 className="text-lg font-semibold">Konto und Daten</h2>
-        <Q q="Wer sieht mein Profil?">
-          <p>Standardmäßig ist es öffentlich (Name, Stadt, Position, Statistik, Teams). In den Einstellungen kannst du es auf privat stellen. Dein Geburtsdatum und deine E-Mail sieht niemand.</p>
-        </Q>
-        <Q q="Wie lösche ich mein Konto?">
-          <p>In den Einstellungen unter „Deine Daten“. {aus ? "Du darfst dafür in keinem kommenden Spiel stehen und kein Team allein verwalten." : "Vorher darf keine Zahlung offen sein und ein Restbetrag muss über den Support geklärt sein, du darfst in keinem kommenden Spiel stehen und kein Team allein verwalten."} Dort kannst du auch alle deine Daten herunterladen.</p>
-        </Q>
-        <Q q="Es funktioniert etwas nicht. Wen frage ich?">
-          <p>Schreib uns über die <Link href="/kontakt" className="text-accent-fg underline">Kontaktseite</Link>.</p>
-        </Q>
-      </section>
+      {h.gruppen
+        .filter((g) => !g.nur || (g.nur === "aus") === aus)
+        .map((g) => (
+          <section key={g.id} className="space-y-2" id={g.anker}>
+            <h2 className="text-lg font-semibold">{g.titel}</h2>
+            {g.fragen.map((f) => (
+              <Q key={f.id} q={f.q} bereich={f.bereich}>
+                {(f.absaetze ?? []).map((a, i) => (
+                  <p key={i} className={a.klein ? "text-sm" : undefined}>
+                    <Auszeichnung text={typeof a.text === "string" ? a.text : aus ? a.text.aus : a.text.an} werte={werte} />
+                  </p>
+                ))}
+                {f.liste &&
+                  (f.geordnet ? (
+                    <ol className="list-decimal space-y-1 pl-5">
+                      {f.liste.map((t, i) => (
+                        <li key={i}>
+                          <Auszeichnung text={t} werte={werte} />
+                        </li>
+                      ))}
+                    </ol>
+                  ) : (
+                    <ul className="list-disc space-y-1 pl-5">
+                      {f.liste.map((t, i) => (
+                        <li key={i}>
+                          <Auszeichnung text={t} werte={werte} />
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
+              </Q>
+            ))}
+          </section>
+        ))}
     </div>
   );
 }

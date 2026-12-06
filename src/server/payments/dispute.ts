@@ -27,7 +27,7 @@ const ALERT_TEXT: Record<AlertReason, [string, string]> = {
   lost_without_withdrawal: ["Zahlungsstreit verloren ohne Abzug", "Ein Streit ist verloren, aber es gibt keinen gebuchten Abzug. Es wurde nichts gebucht. Bitte manuell klären."],
   refund_conflict: ["Zahlungsstreit und Erstattung", "Zu einer Zahlung gibt es einen Streit UND eine schon gesendete Erstattung (Doppelverlust möglich). Bitte prüfen."],
   refund_blocked: ["Strittige Zahlung wird nicht erstattet", "Zu dieser Zahlung gibt es einen Zahlungsstreit. Sie wird bei der Absage NICHT zusätzlich erstattet; alle anderen Zahlungen des Spiels werden erstattet."],
-  won_after_cancel: ["Zahlungsstreit gewonnen, Zahlung nicht erstattet", "Der Streit ist gewonnen, die Zahlung gehörte aber zu einer abgesagten Lobby und wurde nicht erstattet. Das Geld liegt bei Soccaz: bitte manuell entscheiden."],
+  won_after_cancel: ["Zahlungsstreit gewonnen, Zahlung nicht erstattet", "Der Streit ist gewonnen, die Zahlung gehörte aber zu einer abgesagten Lobby und wurde nicht erstattet. Das Geld liegt bei Socaz: bitte manuell entscheiden."],
   unknown_status: ["Zahlungsstreit mit unbekanntem Status", "Stripe meldet einen Status, den wir nicht kennen. Er wurde gespeichert; die Erstattung bleibt vorsorglich gesperrt."],
   closed: ["Zahlungsstreit abgeschlossen", "Ein Zahlungsstreit wurde entschieden. Das Ergebnis steht im Admin-Bereich."],
 };

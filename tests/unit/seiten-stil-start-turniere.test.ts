@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 
 // 013 M3 PR 2, AC-30 auf Start und Turnierliste (Quelltext, wie player-row.test.ts):
 // (b) höchstens eine Hauptaktion (btn-primary) und nur die Leuchtfarbe, (c) keine Karte in der Karte, (e) höchstens vier Schriftgrößen je Ansicht.
-// Gezählt werden die Dateien dieses Umbaus. Bekannte Grenze: geteilte ältere Komponenten auf der Startseite (MyGames, BoardSection mit den offenen Lobbys, LiveIndicator) bringen eigene Größen mit; ihre Vereinheitlichung gehört zu PR 4 und zum DESIGN-F-Umbau.
+// Gezählt werden die Dateien dieses Umbaus. Bekannte Grenze: geteilte ältere Komponenten auf der Startseite (MyGames, BoardSection mit den offenen Spielen, LiveIndicator) bringen eigene Größen mit; ihre Vereinheitlichung gehört zu PR 4 und zum DESIGN-F-Umbau.
 const root = join(__dirname, "..", "..");
 const src = (f: string) => readFileSync(join(root, f), "utf8");
 
@@ -32,10 +32,13 @@ describe("AC-30 b: eine Hauptaktion je Ansicht", () => {
     expect(src("src/app/page.tsx")).toMatch(/btn btn-primary" data-testid="home-main-action"/);
     expect(count(["src/components/HowItWorks.tsx"], /\bbtn-primary\b/g)).toBe(0);
     // GameModes hat btn-primary nur im Nicht-quiet-Zweig (PR 4); die Startseite setzt quiet
-    expect(src("src/app/page.tsx")).toMatch(/<GameModes signedIn=\{Boolean\(user\)\} quiet nurTurnier=\{nurTurnier\} \/>/);
+    expect(src("src/app/page.tsx")).toMatch(/<GameModes signedIn=\{Boolean\(user\)\} quiet aus=\{aus\} nurTurnier=\{nurTurnier\} t=\{t\} \/>/);
   });
-  it("Turnierliste: keine Hauptaktion in den Zeilen (Team anmelden ist ruhig)", () => {
-    expect(count(TURNIERE, /\bbtn-primary\b/g)).toBe(0);
+  it("Turnierliste: keine Hauptaktion in den Zeilen (Team anmelden ist ruhig); die EINE Hauptaktion ist Turnier anlegen, oben und nur für Veranstalter", () => {
+    const code = src("src/app/turniere/page.tsx");
+    expect(count(TURNIERE, /\bbtn-primary\b/g)).toBe(1);
+    expect(code.indexOf("btn-primary")).toBeLessThan(code.indexOf("<form")); // vor dem Filter, nicht in den Zeilen
+    expect(code).toMatch(/mayHost && \(\s*<Link href="\/app\/turniere\/neu" className="btn btn-primary/);
   });
   it("nur die Leuchtfarbe als Akzent (text-accent-fg), keine Statusfarbe als Fläche", () => {
     for (const f of [...START, ...TURNIERE]) expect(src(f), f).not.toMatch(/\b(bg|border)-(ok|warn|danger|info)\b/);
@@ -56,7 +59,8 @@ describe("AC-5: Test-IDs und Wortlaut der Start-Bindungen bleiben", () => {
   it("game-modes, mode-team, mode-private, mode-tournament, how-it-works, platform-stats und die Linktexte", () => {
     const gm = src("src/components/GameModes.tsx");
     for (const id of ["game-modes", "mode-team", "mode-private", "mode-tournament"]) expect(gm).toContain(`data-testid="${id}"`);
-    for (const t of ["Lobby aufmachen", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(gm).toContain(t);
+    for (const t of ["einstieg.label", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(gm).toContain(t);
+    expect(src("src/lib/suche-einstieg.ts")).toContain("Spiel anbieten"); // der bisherige Linktext steht im Helfer (Schalter AUS)
     const how = src("src/components/HowItWorks.tsx");
     expect(how).toContain('data-testid="how-it-works"');
     expect(how).toContain('data-testid="platform-stats"');

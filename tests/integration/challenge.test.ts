@@ -27,7 +27,7 @@ describe("Direkt-Herausforderung", () => {
   it("ein Klick erzeugt sofort die Lobby mit beiden Kadern; das Zielteam wird benachrichtigt", async () => {
     const d = await duel();
     const stranger = await makeUser("stranger");
-    await expect(challengeTeam(stranger.id, d.ta.id, d.tb.id)).rejects.toThrow(/Team-Admins/);
+    await expect(challengeTeam(stranger.id, d.ta.id, d.tb.id)).rejects.toThrow(/Captains/);
     await expect(challengeTeam(d.a.id, d.ta.id, d.ta.id)).rejects.toThrow(/eigenes Team/);
 
     const id = await challengeTeam(d.a.id, d.ta.id, d.tb.id);

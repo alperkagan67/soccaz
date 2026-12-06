@@ -21,7 +21,7 @@ function exporte(code: string): { name: string; erste: string }[] {
   return out;
 }
 
-const KOMPLETT = ["matchmaking-actions", "privategame-actions", "freeplayers-actions", "league-actions", "venue-request-actions", "venue-review-actions"];
+const KOMPLETT = ["matchmaking-actions", "privategame-actions", "freeplayers-actions", "league-actions", "venue-request-actions", "venue-review-actions", "zeitwahl-actions", "suche-assistent-actions"];
 describe("Module komplett gesperrt: jede Aktion beginnt mit assertBereichOffen()", () => {
   for (const m of KOMPLETT) {
     it(`src/server/${m}.ts`, () => {
@@ -61,6 +61,13 @@ describe("actions.ts: Spiel-Aktionen gesperrt, Onboarding/Team/Benachrichtigunge
   });
 });
 
+describe("admin-finance-actions: Absage eines Spiels gesperrt wie adminCancelMatchAction", () => {
+  it("cancelWithRefundAction beginnt mit assertSpielOffen(matchId)", () => {
+    const e = exporte(src("src/server/admin-finance-actions.ts")).find((x) => x.name === "cancelWithRefundAction");
+    expect(e?.erste).toMatch(/^await assertSpielOffen\(matchId\);/);
+  });
+});
+
 describe("Live-Kanäle und Sitemap", () => {
   it("Routen weisen bei gesperrtem Bereich ab (403), Spiel-Kanäle je Spiel", () => {
     expect(src("src/app/api/lobby/[id]/events/route.ts")).toMatch(/if \(await bereichGesperrt\(\)\) return gesperrteAntwort\(\);/);
@@ -69,7 +76,7 @@ describe("Live-Kanäle und Sitemap", () => {
     expect(src("src/app/api/spiele/[id]/live/route.ts")).toMatch(/if \(await spielGesperrt\(id\)\) return gesperrteAntwort\(\);/);
   });
   it("jeder gesperrte Bereich hat ein layout mit BereichGate; Spiele-Liste und Spiel-Seite prüfen selbst", () => {
-    for (const d of ["matchmaking", "suche", "hallen", "halle", "rangliste", "mitspieler", "ligen", "overlay", "profitag", "lobby", "spiel", "app/privatspiel", "app/suche"]) {
+    for (const d of ["matchmaking", "suche", "hallen", "halle/anfragen", "rangliste", "mitspieler", "ligen", "overlay", "profitag", "lobby", "spiel", "app/privatspiel", "app/suche"]) {
       expect(src(`src/app/${d}/layout.tsx`), d).toContain("<BereichGate>{children}</BereichGate>");
     }
     expect(src("src/app/spiele/page.tsx")).toMatch(/if \(await bereichGesperrt\(\)\) return <KommtBald \/>;/);
@@ -107,10 +114,15 @@ const OFFEN: Record<string, string> = {
   "src/server/admin-actions.ts": "Admin-Bereich: Berechtigung im Dienst (requirePermission), Plattform-Admin ohnehin ausgenommen",
   "src/server/admin-finance-actions.ts": "Admin-Bereich (Finanzen)",
   "src/server/evidence-admin-actions.ts": "Admin 1 (Beweisprotokoll-Schalter)",
+  "src/server/look-schalter-actions.ts": "Admin 1 (Look-Schalter; Oberfläche, kein Spielbereich)",
   "src/server/locale-actions.ts": "Sprachumschalter",
   "src/server/team-admin-actions.ts": "Teams (bleiben offen: Turnier-Anmeldung braucht sie)",
+  "src/server/einladung-absicht-actions.ts": "Einladung zum Team (bleibt offen: Team-Beitritt ist Voraussetzung der Turnier-Anmeldung)",
   "src/server/tournament-actions.ts": "Turniere (das Angebot der Betriebsart)",
+  "src/server/turnier-assistent-actions.ts": "Turniere: Abschluss des Assistenten, ruft createTournamentAction",
   "src/server/tournament-confirm-actions.ts": "Turnier-Zusage der Halle (Turnier-Weg), Berechtigung im Dienst",
+  "src/server/venue-calendar-actions.ts": "Öffnungs- und Sperrzeiten der Halle (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
+  "src/server/venue-staff-actions.ts": "Mitarbeiter der Halle einladen und entfernen (Hallenseite bleibt für Konten mit Zugang offen), Berechtigung im Dienst",
 };
 
 describe("alle 'use server'-Dateien sind klassifiziert (neue Datei = rot)", () => {

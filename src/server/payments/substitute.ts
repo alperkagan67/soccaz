@@ -16,7 +16,7 @@ import { formatEuro } from "@/lib/money";
 import { audit } from "../audit";
 import { teamName } from "../names";
 import { notifyUsers, teamAdminIds } from "../notifications";
-import { cardModeActive } from "../wallet";
+import { cardModeActive, leaveClosed } from "../wallet";
 import { reconcileKnownIntents } from "./charge-retry";
 import { chargeKey, runCharges } from "./charge-run";
 import { requestMatchCancel } from "./refund";
@@ -57,6 +57,23 @@ async function prepareReleases(matchId: string, now: Date): Promise<Set<string>>
     if (verdict === "go") await db.update(paymentCharges).set({ status: "failed", updatedAt: now }).where(and(eq(paymentCharges.id, k.id), eq(paymentCharges.status, "requires_action")));
   }
   return allowed;
+}
+
+/**
+ * Kann dieser Wartende in diesem Spiel noch nachrücken? Dieselben Bedingungen wie der Job: Spiel offen, nicht abgerechnet, keine Absage angefordert, vor dem
+ * Anstoß, und noch keine eigene Abbuchungszeile (wer eine hat, ist nie wieder Kandidat). Für die Lobby-Seite: nur dann wird um eine Karte gebeten.
+ */
+export async function canMoveUp(matchId: string, userId: string, now: Date = new Date()): Promise<boolean> {
+  const [game] = await db.select().from(matches).where(eq(matches.id, matchId));
+  if (!game || !["lobby", "confirmed"].includes(game.status) || game.settledAt !== null || game.cancelRequestedAt !== null || game.startsAt.getTime() <= now.getTime()) return false;
+  const [row] = await db.select({ id: paymentCharges.id }).from(paymentCharges).where(and(eq(paymentCharges.matchId, matchId), eq(paymentCharges.userId, userId))).limit(1);
+  return !row;
+}
+
+/** Darf sich ein Wartender gerade abmelden? Dieselbe Regel wie beim Abmelden selbst (leaveClosed). */
+export async function waitingMayLeave(matchId: string, now: Date = new Date()): Promise<boolean> {
+  const [game] = await db.select().from(matches).where(eq(matches.id, matchId));
+  return Boolean(game) && !(await leaveClosed(db, game, now));
 }
 
 async function processMatch(matchId: string, now: Date, allowed: Set<string>): Promise<SubstituteResult> {
@@ -144,8 +161,8 @@ async function processMatch(matchId: string, now: Date, allowed: Set<string>): P
       await audit(null, "charge.substitute", "match", matchId, { after: { userId: next.user_id, slot: slot.id } }, tx);
       const label = `${await teamName(tx, game.homeTeamId)} gegen ${await teamName(tx, game.awayTeamId)}`;
       await notifyUsers([next.user_id], { type: "payment", title: "Du bist nachgerückt", body: `${label}: Du bist nachgerückt. Dein Anteil von ${formatEuro(slot.amountCents)} wird jetzt von deiner Karte abgebucht.`, url: `/lobby/${matchId}` }, tx);
-      // Dritte (Captain des Teams): nur die neutrale Kaderaenderung, kein Name, kein Grund
-      await notifyUsers(await teamAdminIds(tx, teamId), { type: "payment", title: "Kader geändert", body: `${label}: Ein Platz wurde neu besetzt.`, url: `/lobby/${matchId}` }, tx, next.user_id);
+      // Dritte (Captain des Teams): nur die neutrale Meldung zum neu besetzten Platz, kein Name, kein Grund
+      await notifyUsers(await teamAdminIds(tx, teamId), { type: "payment", title: "Platz neu besetzt", body: `${label}: Ein Platz wurde neu besetzt.`, url: `/lobby/${matchId}` }, tx, next.user_id);
     }
     return out;
   });

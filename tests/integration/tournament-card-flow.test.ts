@@ -17,6 +17,7 @@ import { setSetting } from "@/server/settings";
 import { cancelTournament, closeTournamentsAtDeadline, closeWithJoinedTeams, createTournament, decideShootout, getTournament, joinAsPlayer, leavePlayer, registerTeam, reopenRosters, setDrawRandom, setOrganizer, setPaidReady, setRosterComplete, withdrawTeam } from "@/server/tournaments";
 import { takeOverTournamentShare } from "@/server/tournament-card";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // 012 M6b b2-i Teil 2, Paket 1: Karten-Gegenstücke zu den Guthaben-Tests von tournament.test.ts (Bracket, Ergebnisse, Ansicht). Der Altpfad (payEntry, Auszahlung) wird in b2-ii gelöscht;
 // hier steht, was bleibt: das Bracket entsteht genau einmal NACH der Abbuchung aller Spieler und dem Bereit aller Teams, die Ergebnisse führen weiter, der Veranstalter bekommt KEIN Preisgeld
@@ -56,6 +57,7 @@ type Squad = Awaited<ReturnType<typeof squad>>;
 async function squad(tid: string, size = 4, complete = true) {
   const captain = await makeUser("cap");
   const team = await makeTeam(captain.id, "Turnier");
+  await fuelleTeam(team.id);
   await registerTeam(captain.id, tid, team.id, await tokenOf(tid));
   const players = [captain];
   for (let i = 1; i < size; i++) {
@@ -633,8 +635,8 @@ describe("Turnier im Kartenmodell: Ergebnisrechte des Veranstalters", () => {
     const m = await openSemi(t.id);
     const stranger = await makeUser("fremd");
     const otherOrg = await organizer();
-    await expect(submitResult(stranger.id, m.matchId!, 2, 1)).rejects.toThrow(/Team-Admins/);
-    await expect(submitResult(otherOrg.id, m.matchId!, 2, 1)).rejects.toThrow(/Team-Admins/);
+    await expect(submitResult(stranger.id, m.matchId!, 2, 1)).rejects.toThrow(/Captains/);
+    await expect(submitResult(otherOrg.id, m.matchId!, 2, 1)).rejects.toThrow(/Captains/);
     await expect(decideResult(stranger.id, m.matchId!, 2, 1, "ich bestimme")).rejects.toThrow(/entscheiden/);
     await expect(decideResult(otherOrg.id, m.matchId!, 2, 1, "ich bestimme")).rejects.toThrow(/entscheiden/);
     expect(await scoreOf(m.id)).toBeNull();
@@ -676,7 +678,7 @@ describe("Turnier im Kartenmodell: Ergebnisrechte des Veranstalters", () => {
     expect((await bracketRows(t.id)).find((r) => r.id === m.id)!.scoreA).toBeNull();
     expect((await db.select().from(matches).where(eq(matches.id, m.matchId!)))[0].status).not.toBe("played");
     await expect(confirmResult(o.id, m.matchId!)).rejects.toThrow(/andere Team/);
-    await expect(decideResult(o.id, m.matchId!, 5, 0, "in eigener Sache")).rejects.toThrow(/entscheiden/);
+    await expect(decideResult(o.id, m.matchId!, 5, 0, "in eigener Sache")).rejects.toThrow(/Dein Team spielt in diesem Spiel/);
     await confirmResult(captains.get(m.teamB!)!.id, m.matchId!);
     expect((await bracketRows(t.id)).find((r) => r.id === m.id)).toMatchObject({ scoreA: 5, scoreB: 0 });
   });
@@ -688,8 +690,8 @@ describe("Turnier im Kartenmodell: Ergebnisrechte des Veranstalters", () => {
       const [mine, other] = await openSemis(t.id);
       if (via === "Teammitglied") await db.insert(teamMembers).values({ teamId: mine.teamA!, userId: o.id, role: "player" });
       else await db.insert(tournamentPlayers).values({ tournamentId: t.id, teamId: mine.teamA!, userId: o.id });
-      await expect(submitResult(o.id, mine.matchId!, 2, 1)).rejects.toThrow(/Team-Admins/);
-      await expect(decideResult(o.id, mine.matchId!, 2, 1, "in eigener Sache")).rejects.toThrow(/entscheiden/);
+      await expect(submitResult(o.id, mine.matchId!, 2, 1)).rejects.toThrow(/Dein Team spielt in diesem Spiel/);
+      await expect(decideResult(o.id, mine.matchId!, 2, 1, "in eigener Sache")).rejects.toThrow(/Dein Team spielt in diesem Spiel/);
       expect(await scoreOf(mine.id)).toBeNull();
       expect((await db.select().from(matches).where(eq(matches.id, mine.matchId!)))[0].status).not.toBe("played");
       await submitResult(o.id, other.matchId!, 2, 1);

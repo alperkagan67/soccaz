@@ -12,9 +12,9 @@ import { adminCancelMatch } from "@/server/payments/refund";
 import { setSetting } from "@/server/settings";
 import { recordExpense } from "@/server/booking";
 import { getAlerts, manualRefund } from "@/server/finance";
-import { createPrivateGame } from "@/server/privategame";
+import { altesPrivatspiel as createPrivateGame } from "./helpers-privat-alt";
 import { createVenue } from "@/server/venues";
-import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
+import { addPlayer, cleanup, makeMatch, makeUser, ownerUser } from "./helpers";
 
 // Vertrag 009 M2 (Entscheide t9: S1 Variante A, P1 kumulierbar, P2/P6 Hallenmiete, P3 Bonus bleibt, P4 ab Einführung, P7 Absage storniert ganz).
 // Die Server-Aktion läuft mit der ECHTEN Sitzungsprüfung; nur die Anmeldung und die Weiterleitung sind ersetzt.
@@ -208,7 +208,7 @@ async function game(venueId: string, price = 6000, n = 6) {
   for (const p of all) await db.insert(paymentProfiles).values({ userId: p.id, stripeCustomerId: nid("cus_pv"), paymentMethodId: nid("pm_pv") });
   await db.update(matchParticipants).set({ cardStatus: "card_ready" }).where(eq(matchParticipants.matchId, m.match.id));
   await db.update(matches).set({ homeFinalAt: new Date(), awayFinalAt: new Date(), finalShareCents: Math.ceil(price / n), status: "confirmed" }).where(eq(matches.id, m.match.id));
-  const admin = await makeUser("adm", "admin");
+  const admin = await ownerUser("adm");
   return { ...m, admin, price, n };
 }
 

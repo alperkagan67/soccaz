@@ -5,6 +5,7 @@
 //     Ist die letzte Migration die Auflösung der Teilrollen ("teilrollen" im Namen), wird geprüft: die drei Teilrollen sind player, je Konto steht ein Protokolleintrag (user.role, actor_id leer, Grund in after), andere Rollen sind unverändert.
 // Danach werden die Strukturen der letzten Migration geprüft (Spalte is_owner, Teilindex users_one_owner, CHECK users_owner_is_admin) und die Datenbanken gelöscht.
 // Es werden nur lokale Server zugelassen (wie die Integrationstests); die Wegwerf-Datenbanken heißen soccaz_migcheck_*.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
 import { cpSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -137,7 +138,14 @@ try {
   console.log("== FRISCH (alle Migrationen in einem Lauf)");
   await migrate(drizzle(fresh), { migrationsFolder: "./drizzle" });
   await structure(fresh);
-  check((await fresh.query("select count(*)::int as n from audit_log")).rows[0].n === 0, "frische Datenbank: kein Protokolleintrag durch Migrationen");
+  // Migration 0054 protokolliert ihre Altdaten-Bereinigung immer, auch ohne Treffer (Backlog 615): genau diese eine Zeile mit Zählern 0, sonst nichts
+  const protokoll = (await fresh.query("select actor_id, action, entity, entity_id, after from audit_log")).rows;
+  const [zeile] = protokoll;
+  check(
+    protokoll.length === 1 && zeile.actor_id === null && zeile.action === "migration_0054_tournament_cleanup" && zeile.entity === "tournaments" && zeile.entity_id === "0054" &&
+      zeile.after.confirmed_without_venue_reset === 0 && zeile.after.confirmed_by_cleaned === 0,
+    "frische Datenbank: im Protokoll steht nur die Zeile der Bereinigung 0054 mit Zählern 0",
+  );
   await secondOwnerRejected(fresh);
   await commissionStructure(fresh, false);
   await evidenceStructure(fresh);
@@ -175,7 +183,7 @@ try {
   const acc = (await existing.query("select v.name, a.status, a.user_id from venue_access a join venues v on v.id = a.venue_id order by v.name")).rows;
   check(acc.length === 1 && acc[0].name === 'H-ok' && acc[0].status === 'active' && acc[0].user_id === okId, "Datenübernahme venue_access: nur die Halle mit gültigem Betreiber wird aktiv (Admin, anonymisiert, verwaist, ohne Betreiber werden übersprungen)");
   check((await existing.query("select count(*)::int as n from venues where manager_user_id is not null")).rows[0].n === 4, "venues.manager_user_id bleibt unverändert (Rückfall bis 011 M4)");
-  check((await existing.query("select 1 from pg_indexes where indexname = 'venue_access_one_open_per_venue'")).rowCount === 1, "venue_access: höchstens ein offener Zugang je Halle (partieller Unique)");
+  check((await existing.query("select 1 from pg_indexes where indexname in ('venue_access_one_open_per_venue_user', 'venue_access_one_invite_per_venue_email')")).rowCount === 2 && (await existing.query("select 1 from pg_indexes where indexname = 'venue_access_one_open_per_venue'")).rowCount === 0, "venue_access (0064): je Halle ein offener Zugang je Konto und eine offene Einladung je Adresse (zwei partielle Unique), der alte Index je Halle ist weg");
   const old = await existing.query("select role, is_owner from users where email = 'alt@migcheck.test'");
   check(old.rows[0]?.role === "admin" && old.rows[0]?.is_owner === false, "bestehende Zeile bleibt unverändert, is_owner = false");
   if (/teilrollen/.test(journal.entries.length ? JSON.parse(readFileSync("./drizzle/meta/_journal.json", "utf8")).entries.at(-1).tag : "")) {

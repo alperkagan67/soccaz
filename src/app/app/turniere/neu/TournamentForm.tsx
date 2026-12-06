@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
+import { DateTimeField } from "@/components/ui/DateTimeField";
 import { anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
 import { planFits, planMinutesForTeams } from "@/lib/tournament";
 import { GAP_MAX_MINUTEN, GAP_MIN_MINUTEN, GAP_STANDARD_MINUTEN, tieBreakHinweis } from "@/lib/turnier-grenzen";
@@ -82,28 +83,21 @@ export function TournamentForm({ min, defaultCity, standardHourly, commission, p
         <input id="venueText" name="venueText" className="field" maxLength={120} placeholder="Halle und Adresse" />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <DateTimeField
+          name="startsAt"
+          label="Termin (Beginn)"
+          min={min}
+          required
+          onChange={(e) => {
+            // Gratis-Turnier: Anmeldeschluss vorschlagen (4 Tage vorher), nur solange das Feld leer ist
+            if (!free || !deadlineRef.current || deadlineRef.current.value) return;
+            const v = anmeldeschlussVorschlag(e.target.value, min);
+            if (v) deadlineRef.current.value = v;
+          }}
+        />
         <div>
-          <label className="label" htmlFor="startsAt">Termin (Beginn)</label>
-          <input
-            id="startsAt"
-            name="startsAt"
-            type="datetime-local"
-            min={min}
-            step={900}
-            className="field"
-            required
-            onChange={(e) => {
-              // Gratis-Turnier: Anmeldeschluss vorschlagen (4 Tage vorher), nur solange das Feld leer ist
-              if (!free || !deadlineRef.current || deadlineRef.current.value) return;
-              const v = anmeldeschlussVorschlag(e.target.value, min);
-              if (v) deadlineRef.current.value = v;
-            }}
-          />
-        </div>
-        <div>
-          <label className="label" htmlFor="registrationDeadline">Anmeldeschluss</label>
-          <input id="registrationDeadline" name="registrationDeadline" type="datetime-local" min={min} step={900} className="field" required ref={deadlineRef} />
-          {free && <p className="text-xs text-muted" data-testid="deadline-hint">Vorschlag: 4 Tage vor Beginn. Mit dem Anmeldeschluss schließt die Anmeldung; danach startest du mit den bereiten Teams oder sagst ab.</p>}
+          <DateTimeField name="registrationDeadline" label="Anmeldeschluss" min={min} required inputRef={deadlineRef} />
+          {free && <p className="text-xs text-muted" data-testid="deadline-hint">Vorschlag: 4 Tage vor Beginn. Mit dem Anmeldeschluss schließt die Anmeldung; danach startest du mit den kompletten Teams oder sagst ab.</p>}
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
@@ -142,7 +136,7 @@ export function TournamentForm({ min, defaultCity, standardHourly, commission, p
         <div className="space-y-1 rounded-lg border border-line p-3 text-xs text-muted" data-testid="fee-explainer">
           <p><strong className="text-ink">Der Eintritt wird automatisch berechnet.</strong> Hallenkosten = Stundenpreis mal Hallenzeit. Sie werden durch <em>alle Spieler</em> des Turniers geteilt.</p>
           <p>Jeder Spieler zahlt beim Beitritt vorab den höchsten möglichen Anteil. Sobald alle Teams da, bezahlt und bereit sind, steht die Spielerzahl fest: Dann wird genau abgerechnet und zu viel Gezahltes sofort erstattet. Bei Absage bekommt jeder alles zurück.</p>
-          <p>Die Gelder liegen bis zum Turnierende auf einem Treuhandkonto. Wie die Auszahlung an dich läuft, klären wir vor dem Turnier mit dir (Provision {commission} %).</p>
+          <p>Provision der Plattform: {commission} %.</p>
         </div>
         </>
       )}

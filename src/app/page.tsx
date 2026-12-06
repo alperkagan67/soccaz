@@ -8,6 +8,12 @@ import { getT } from "@/server/locale";
 import { getCurrentUser } from "@/server/session";
 import { activeSponsors } from "@/server/sponsors";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
+import { zahlungenAus } from "@/server/zahlungen-aus";
+import { LookSeite } from "@/components/look/LookSeite";
+import { lookAn } from "@/server/look-schalter";
+import { StartLook } from "./StartLook";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 
 function OpenRequests() {
   return <BoardSection limit={6} />;
@@ -34,8 +40,10 @@ async function Sponsors() {
 }
 
 export default async function Home() {
-  const [user, { t }] = await Promise.all([getCurrentUser(), getT()]);
+  const [user, { t }, aus] = await Promise.all([getCurrentUser(), getT(), zahlungenAus()]);
   const nurTurnier = gesperrtFuerNutzer(user); // TURNIER_ONLY: Hauptaktion Turniere, keine Spiel-Bereiche
+  // Neuer Look (Schalter look_start_enabled, Standard AUS): ohne ihn bleibt alles darunter wie bisher
+  if (await lookAn()) return <LookSeite><StartLook user={user} t={t} aus={aus} nurTurnier={nurTurnier} einstieg={sucheEinstieg(await sucheAssistentAn(), Boolean(user))} /></LookSeite>;
 
   return (
     <div className="space-y-8">
@@ -48,10 +56,10 @@ export default async function Home() {
           <Image src="/brand/socca-logo.jpeg" alt="" width={56} height={56} className="rounded-lg" />
           <h1 className="text-4xl font-extrabold leading-tight">
             {t("home.title1")}<br />
-            <span className="text-accent-fg">{t("home.title2")}</span>
+            <span className="text-accent-fg">{t(nurTurnier ? "home.turnier.title2" : "home.title2")}</span>
           </h1>
-          <p className="max-w-md text-muted">{t("home.lead")}</p>
-          {/* Eine Hauptaktion (AC-30 b): Angemeldete gehen weiter zu Meine Spiele, Gäste starten. Alles andere ist ruhig (ghost); "Lobby aufmachen" steht in der Karte Teamspiel. */}
+          <p className="max-w-md text-muted">{t(nurTurnier ? "home.turnier.lead" : "home.lead")}</p>
+          {/* Eine Hauptaktion (AC-30 b): Angemeldete gehen weiter zu Meine Spiele, Gäste starten. Alles andere ist ruhig (ghost); "Spiel anbieten" steht in der Karte Teamspiel. */}
           <div className="flex flex-wrap gap-2">
             <Link href={nurTurnier ? "/turniere" : user ? "/app" : "/anmelden"} className="btn btn-primary" data-testid="home-main-action">
               {nurTurnier ? t("home.toTournaments") : user ? t("home.continue") : t("home.start")}
@@ -62,9 +70,9 @@ export default async function Home() {
         </div>
       </section>
 
-      <GameModes signedIn={Boolean(user)} quiet nurTurnier={nurTurnier} />
+      <GameModes signedIn={Boolean(user)} quiet aus={aus} nurTurnier={nurTurnier} t={t} />
 
-      <HowItWorks />
+      <HowItWorks nurTurnier={nurTurnier} />
 
       {!nurTurnier && (
         <section className="space-y-3">

@@ -4,14 +4,16 @@ import { connection } from "next/server";
 import { db } from "@/db";
 import { mvpVotes } from "@/db/schema-community";
 import { MVP_WINDOW_HOURS, NO_SHOW_WINDOW_DAYS } from "./stats";
+import { EIGENSPIEL_TEXT } from "@/lib/eigenspiel";
 import { matchEvents, matchParticipants, matchResults, matches, teamMembers, teams, users } from "@/db/schema";
-import { tournamentMatches, tournamentPlayers, tournaments } from "@/db/schema-league";
+import { tournamentMatches, tournaments } from "@/db/schema-league";
 import { confirmDeadline, isValidScore, minuteAt, phaseOf, scoreFromGoals } from "@/lib/result-rules";
 import type { Role } from "@/lib/roles";
 import { audit } from "./audit";
 import "./finalizers"; // registriert Statistik, Elo und alles, was nach dem Spiel berechnet wird
 import { onMatchPlayed } from "./finalize";
 import { teamName } from "./names";
+import { istBefangen } from "./eigenspiel";
 import { matchAdminIds, matchParticipantIds, notifyUsers, platformAdminIds, teamAdminIds } from "./notifications";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
@@ -96,9 +98,12 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
   // Veranstalter des Turniers: Schiedsrichter im Turnierspiel, außer er ist selbst Team-Admin eines beteiligten Teams
   const tournamentOrganizer = Boolean(viewer) && adminOf.length === 0 && (await isTournamentOrganizer(db, viewer!.id, { id: match.id, kind: match.kind }));
   const canManage = platformAdmin || adminOf.length > 0 || tournamentOrganizer;
+  // Eigenspiel-Sperre: Schiedsrichter-Knöpfe nur ohne eigene Beteiligung (auch für den Plattform-Admin)
+  const eigenspiel = Boolean(viewer) && (await eigenspielGesperrt(db, viewer!.id, platformAdmin, { id: match.id, kind: match.kind }));
+  const schiedsAdmin = platformAdmin && !eigenspiel;
   const started = match.startsAt.getTime() <= Date.now();
   const openAny = match.status === "lobby" || match.status === "confirmed";
-  const referee = match.kind === "tournament" && ((platformAdmin && adminOf.length === 0) || tournamentOrganizer); // Schiedsrichter nur im Turnierspiel: Planzeit nur Richtwert (siehe isReferee)
+  const referee = match.kind === "tournament" && ((schiedsAdmin && adminOf.length === 0) || tournamentOrganizer); // Schiedsrichter nur im Turnierspiel: Planzeit nur Richtwert (siehe isReferee)
   const openForPlay = openAny && (started || referee);
 
   // Auf welcher Seite steht die Person? (für Bestätigen oder Widersprechen)
@@ -117,7 +122,7 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
     events,
     mvp: mvp ?? null,
     voting: { open: votingOpen, canVote: votingOpen && iPlayed, myVote: myVoteRow?.candidateId ?? null, closesAt: match.finalizedAt ? new Date(match.finalizedAt.getTime() + MVP_WINDOW_HOURS * 3_600_000) : null },
-    noShowAdminTeams: noShowOpen ? (platformAdmin ? [match.homeId, match.awayId] : adminOf) : [],
+    noShowAdminTeams: noShowOpen ? (schiedsAdmin ? [match.homeId, match.awayId] : adminOf) : [], // befangene Plattform-Admins (Turnierspiel eines eigenen Teams) bekommen nur die Rechte ihres Teams
     live,
     result: result ?? null,
     phase,
@@ -126,16 +131,17 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
       ? {
           id: viewer.id,
           platformAdmin,
+          eigenspiel,
           canManage,
           tournamentOrganizer,
           mySide,
           membership,
           canUploadPhoto: started && match.status !== "cancelled" && participants.some((p) => p.userId === viewer.id),
-          canRecord: (platformAdmin || adminOf.length > 0 || tournamentOrganizer) && openForPlay && !result,
-          canSubmit: canManage && openForPlay && (!result || submitterSide === mySide || platformAdmin || tournamentOrganizer),
+          canRecord: (schiedsAdmin || adminOf.length > 0 || tournamentOrganizer) && openForPlay && !result,
+          canSubmit: (schiedsAdmin || adminOf.length > 0 || tournamentOrganizer) && openForPlay && (!result || submitterSide === mySide || schiedsAdmin || tournamentOrganizer),
           canConfirm: Boolean(result && !result.disputed && match.status !== "played" && mySide && submitterSide && mySide !== submitterSide),
           canDispute: Boolean(result && !result.disputed && match.status !== "played" && mySide && submitterSide && mySide !== submitterSide),
-          canDecide: (platformAdmin || tournamentOrganizer) && (match.status === "disputed" || openForPlay || Boolean(result)) && match.status !== "cancelled",
+          canDecide: (schiedsAdmin || tournamentOrganizer) && (match.status === "disputed" || openForPlay || Boolean(result)) && match.status !== "cancelled",
         }
       : null,
   };
@@ -143,8 +149,13 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
 
 export type MatchPage = NonNullable<Awaited<ReturnType<typeof getMatchPage>>>;
 
-export function canViewMatch(page: MatchPage): boolean {
-  if (page.match.visibility === "public" || page.match.kind === "tournament") return true; // Turnierspiele darf jeder ansehen
+/**
+ * Darf die Person das Spiel sehen? Turnierspiele entscheidet `turnierspielSichtbar` (src/server/turnier-sicht.ts: öffentliches Turnier jeder, privates nur Beteiligte, Halle oder Einladungslink);
+ * der Aufrufer reicht das Ergebnis als `turnierSicht` herein. Ohne Angabe gilt ein Turnierspiel als NICHT sichtbar (fail closed).
+ */
+export function canViewMatch(page: MatchPage, turnierSicht = false): boolean {
+  if (page.match.kind === "tournament") return turnierSicht;
+  if (page.match.visibility === "public") return true;
   const v = page.viewer;
   return Boolean(v && (v.platformAdmin || v.membership));
 }
@@ -215,17 +226,23 @@ async function isTournamentOrganizer(tx: Pick<typeof db, "select">, userId: stri
     .innerJoin(tournaments, eq(tournaments.id, tournamentMatches.tournamentId))
     .where(eq(tournamentMatches.matchId, match.id));
   if (row?.organizerId !== userId) return false;
-  // In eigener Sache kein Schiedsrichter: Wer Mitglied, Turnier-Kader-Spieler oder Admin eines beteiligten Teams ist, gilt in diesem Spiel nur als dieses Team.
-  const teamIds = [row.teamA, row.teamB].filter((id): id is string => Boolean(id));
-  if (teamIds.length === 0) return true;
-  const [member] = await tx.select({ teamId: teamMembers.teamId }).from(teamMembers).where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, teamIds))).limit(1);
-  if (member) return false;
-  const [player] = await tx
-    .select({ teamId: tournamentPlayers.teamId })
-    .from(tournamentPlayers)
-    .where(and(eq(tournamentPlayers.tournamentId, row.tournamentId), eq(tournamentPlayers.userId, userId), inArray(tournamentPlayers.teamId, teamIds)))
-    .limit(1);
-  return !player;
+  // In eigener Sache kein Schiedsrichter (Eigenspiel-Sperre, istBefangen): wer zu einem beteiligten Team gehört, gilt in diesem Spiel nur als dieses Team.
+  return !(await istBefangen(tx, userId, row.tournamentId, [row.teamA, row.teamB]));
+}
+
+/**
+ * Eigenspiel-Sperre: Hätte die Person als Veranstalter oder Plattform-Admin Schiedsrichterrechte in diesem Turnierspiel, gehört aber zu einem der beiden Teams?
+ * Dann hat sie dort NUR die Rechte ihres Teams (auch der Plattform-Admin): kein Endergebnis, kein Entscheiden, kein Abpfiff als Schiedsrichter.
+ */
+async function eigenspielGesperrt(tx: Pick<typeof db, "select">, userId: string, platformAdmin: boolean, match: { id: string; kind: MatchRow["kind"] }) {
+  if (match.kind !== "tournament") return false;
+  const [row] = await tx
+    .select({ organizerId: tournaments.organizerId, tournamentId: tournamentMatches.tournamentId, teamA: tournamentMatches.teamA, teamB: tournamentMatches.teamB })
+    .from(tournamentMatches)
+    .innerJoin(tournaments, eq(tournaments.id, tournamentMatches.tournamentId))
+    .where(eq(tournamentMatches.matchId, match.id));
+  if (!row || (!platformAdmin && row.organizerId !== userId)) return false;
+  return istBefangen(tx, userId, row.tournamentId, [row.teamA, row.teamB]);
 }
 
 async function loadAdminContext(tx: Tx, userId: string, match: MatchRow) {
@@ -236,9 +253,11 @@ async function loadAdminContext(tx: Tx, userId: string, match: MatchRow) {
     .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [match.homeTeamId, match.awayTeamId])));
   const side: "home" | "away" | null = rows.some((r) => r.teamId === match.homeTeamId) ? "home" : rows.some((r) => r.teamId === match.awayTeamId) ? "away" : null;
   // Der Veranstalter hat im Turnierspiel nur dann Schiedsrichter-Rechte, wenn er nicht selbst Team-Admin eines beteiligten Teams ist
-  // (in eigener Sache gilt er nur als sein Team: die Gegenpartei bestätigt, entscheiden darf dann nur ein Plattform-Admin).
+  // (in eigener Sache gilt er nur als sein Team: die Gegenpartei bestätigt, entscheiden darf dann nur ein Plattform-Admin ohne Bezug zu beiden Teams: Eigenspiel-Sperre).
   const organizer = !side && (await isTournamentOrganizer(tx, userId, match));
-  return { platformAdmin: u?.role === "admin", side, organizer };
+  const istAdmin = u?.role === "admin";
+  const gesperrt = await eigenspielGesperrt(tx, userId, istAdmin, match);
+  return { platformAdmin: istAdmin && !gesperrt, side, organizer, gesperrt };
 }
 
 async function isAdminOfBoth(tx: Tx, userId: string, match: MatchRow) {
@@ -253,7 +272,7 @@ async function mutateMatch(
   userId: string,
   matchId: string,
   statuses: MatchRow["status"][],
-  fn: (tx: Tx, match: MatchRow, ctx: { platformAdmin: boolean; side: "home" | "away" | null; organizer: boolean }) => Promise<void>,
+  fn: (tx: Tx, match: MatchRow, ctx: AdminCtx) => Promise<void>,
 ) {
   await db.transaction(async (tx) => {
     const [match] = await tx.select().from(matches).where(eq(matches.id, matchId)).for("update");
@@ -279,12 +298,12 @@ const isReferee = (ctx: { platformAdmin: boolean; side: "home" | "away" | null; 
 
 export type EventInput = { type: "goal" | "yellow_card" | "red_card"; teamId: string; scorerId?: string | null; minute?: number | null };
 
-type AdminCtx = { platformAdmin: boolean; side: "home" | "away" | null; organizer: boolean };
+type AdminCtx = { platformAdmin: boolean; side: "home" | "away" | null; organizer: boolean; gesperrt: boolean }; // gesperrt = Eigenspiel-Sperre
 
 /** Ein Ereignis in der Transaktion des Aufrufers erfassen (recordEvent und submitScore: Tore und Ergebnis in EINER Transaktion). */
 async function recordEventIn(tx: Tx, userId: string, matchId: string, match: MatchRow, ctx: AdminCtx, input: EventInput) {
   {
-    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError("Nur Team-Admins und der Veranstalter können Ereignisse erfassen.");
+    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Captains und der Veranstalter können Ereignisse erfassen.");
     if (!isReferee(ctx, match)) requireStarted(match);
     if (input.teamId !== match.homeTeamId && input.teamId !== match.awayTeamId) throw new DomainError("Ungültiges Team.");
     const [pending] = await tx.select({ matchId: matchResults.matchId }).from(matchResults).where(eq(matchResults.matchId, matchId));
@@ -314,7 +333,7 @@ export function recordEvent(userId: string, matchId: string, input: EventInput) 
 
 export function undoLastEvent(userId: string, matchId: string) {
   return mutateMatch(userId, matchId, PLAYING, async (tx, match, ctx) => {
-    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError("Nur Team-Admins und der Veranstalter können Ereignisse zurücknehmen.");
+    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Captains und der Veranstalter können Ereignisse zurücknehmen.");
     const [pending] = await tx.select({ matchId: matchResults.matchId }).from(matchResults).where(eq(matchResults.matchId, matchId));
     if (pending) throw new DomainError("Das Endergebnis ist schon gemeldet.");
     const [last] = await tx.select().from(matchEvents).where(eq(matchEvents.matchId, matchId)).orderBy(desc(matchEvents.createdAt)).limit(1);
@@ -346,7 +365,7 @@ async function finishMatch(tx: Tx, match: MatchRow, actorId: string | null) {
 /** Das Ergebnis in der Transaktion des Aufrufers melden bzw. (Veranstalter/Admin) endgueltig eintragen. */
 async function submitResultIn(tx: Tx, userId: string, matchId: string, match: MatchRow, ctx: AdminCtx, homeScore: number, awayScore: number) {
   {
-    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError("Nur Team-Admins können das Ergebnis melden.");
+    if (!ctx.platformAdmin && !ctx.side && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Captains können das Ergebnis melden.");
     if (!isReferee(ctx, match)) requireStarted(match);
     const [existing] = await tx.select().from(matchResults).where(eq(matchResults.matchId, matchId));
 
@@ -456,7 +475,7 @@ export function decideResult(adminId: string, matchId: string, home: number, awa
   const text = reason.trim();
   if (text.length < 3) throw new DomainError("Bitte gib eine Begründung an (mindestens 3 Zeichen).");
   return mutateMatch(adminId, matchId, [...PLAYING, "disputed"], async (tx, match, ctx) => {
-    if (!ctx.platformAdmin && !ctx.organizer) throw new DomainError("Nur Plattform-Admins und der Veranstalter des Turniers können entscheiden.");
+    if (!ctx.platformAdmin && !ctx.organizer) throw new DomainError(ctx.gesperrt ? EIGENSPIEL_TEXT : "Nur Plattform-Admins und der Veranstalter des Turniers können entscheiden.");
     // Planzeit nur Richtwert: wer entscheiden darf, darf jederzeit (Turniertag)
     await upsertFinal(tx, match, adminId, home, away, text);
   });

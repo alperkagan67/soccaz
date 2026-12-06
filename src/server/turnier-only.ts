@@ -1,10 +1,12 @@
 import { eq } from "drizzle-orm";
+import { connection } from "next/server";
 import { db } from "@/db";
 import { matches } from "@/db/schema";
 import { tournamentMatches } from "@/db/schema-league";
 import { KOMMT_BALD_TEXT, turnierOnlyOn } from "@/lib/turnier-only";
 import { isPlatformAdmin } from "@/lib/roles";
 import { getCurrentUser } from "./session";
+import { isVenueManager } from "./venue-access-rules";
 import { DomainError } from "./teams";
 
 // Turnier 12.12. (TURNIER_ONLY=1): Server-Seite der Sperre. Gilt für Seiten (BereichGate), Server-Aktionen (assertBereichOffen) und Live-Kanäle (bereichGesperrt).
@@ -12,8 +14,23 @@ import { DomainError } from "./teams";
 
 /** true, wenn der Bereich für die aktuelle Person gesperrt ist: Betriebsart an und kein Plattform-Admin. */
 export async function bereichGesperrt(): Promise<boolean> {
+  // ZUERST auf die Anfrage warten: beim Build ist TURNIER_ONLY nicht gesetzt. Ohne das rendert der Build die Seite hinter der Sperre vor, zur Laufzeit kommt "Kommt bald", und die Wiederaufnahme
+  // passt nicht ("Expected the resume to render ...": je Aufruf eine Fehlerzeile und ein Sentry-Ereignis).
+  await connection();
   if (!turnierOnlyOn()) return false;
   return !isPlatformAdmin(await getCurrentUser());
+}
+
+/**
+ * Hallenbereich /halle: wie bereichGesperrt, aber offen für Konten mit aktivem Hallenzugang (eine Quelle: venue-access-rules), denn die Zusage der Halle zu einem Turnier muss auch im Turnier-Betrieb möglich sein.
+ * Öffnet NUR die Seite: Spielanfragen und Hallen-Onboarding bleiben gesperrt (ihre Aktionen rufen weiter assertBereichOffen auf).
+ * Gäste kommen durch: die Seite selbst schickt sie zur Anmeldung mit Rückweg, für ALLE gleich (hier wird für Gäste nichts über Hallen nachgesehen).
+ */
+export async function halleGesperrt(): Promise<boolean> {
+  if (!(await bereichGesperrt())) return false;
+  const user = await getCurrentUser();
+  if (!user) return false;
+  return !(await isVenueManager(user.id));
 }
 
 /** Am ANFANG jeder Server-Aktion eines gesperrten Moduls: wirft, bevor irgendetwas gelesen oder geschrieben wird. */

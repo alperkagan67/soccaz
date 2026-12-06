@@ -17,7 +17,7 @@ async function seedTeam(key: string, name: string, strength = 3) {
   return { id: rows[0].id as string, admin, slug: `e2e-${key}-${run}` };
 }
 
-test("Offene Lobbys: öffentlich mit Nummer, Ampel pro Spieler, Stärke und Herausfordern", async ({ browser }) => {
+test("Offene Spiele: öffentlich mit Nummer, Ampel pro Spieler, Stärke und Herausfordern", async ({ browser }) => {
   const home = await seedTeam("bhome", `Board Heim ${run}`, 4);
   const away = await seedTeam("baway", `Board Gast ${run}`, 2);
   const { rows } = await testDb().query("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status) values ($1, $2, now() + interval '3 days', 60, 'lobby') returning id, number", [home.id, away.id]);
@@ -116,7 +116,7 @@ test("Spielsuche mit festem Termin steht mit Nummer, Kader und Herausfordern öf
   const card = anon.getByTestId("lobby-board").getByTestId("board-entry").filter({ hasText: teamA });
   await expect(card.getByTestId("game-number")).toHaveText(`#${number}`);
   await expect(card).toContainText("Gegner gesucht");
-  await expect(card).toContainText("1 im Kader"); // Gaeste: nur Anzahl und Initialen (AC-12/AC-20), kein Name
+  await expect(card).toContainText("1 Spieler"); // Gaeste: nur Anzahl und Initialen (AC-12/AC-20), kein Name
   await expect(card).toContainText("SB");
   await expect(card).not.toContainText("Spieler bsa");
   await expect(card.getByRole("link", { name: "Anmelden und Team herausfordern" })).toBeVisible();

@@ -1,11 +1,17 @@
 import type { MetadataRoute } from "next";
+import { connection } from "next/server";
+import { seitenMeta } from "@/lib/seiten-meta";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { turnierOnlyOn } from "@/lib/turnier-only";
 
-export default function manifest(): MetadataRoute.Manifest {
+export default async function manifest(): Promise<MetadataRoute.Manifest> {
+  await connection(); // Laufzeit, nicht Build: sonst gilt TURNIER_ONLY (beim Docker-Build nicht gesetzt) weder für Beschreibung noch für Startmenü-Einträge
+  const einstieg = sucheEinstieg(await sucheAssistentAn(), true); // Gast landet über requireUser in der Anmeldung und kommt zurück
   return {
     name: "Socaz – Hallenfußball",
     short_name: "Socaz",
-    description: "Finde Gegner für Hallenfußball in NRW: Team gründen, Spieler einladen, Spiel ausmachen, Anstoß.",
+    description: seitenMeta("de").description,
     lang: "de",
     start_url: "/app",
     scope: "/",
@@ -26,7 +32,7 @@ export default function manifest(): MetadataRoute.Manifest {
           { name: "Mein Bereich", url: "/app" },
         ]
       : [
-          { name: "Lobby aufmachen", url: "/matchmaking" },
+          { name: einstieg.label, url: einstieg.href },
           { name: "Livescore", url: "/spiele" },
           { name: "Meine Spiele", url: "/app" },
         ],

@@ -1,6 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, newUser, run } from "./helpers";
 import { query, seedUserRole } from "./helpers-db";
+import { clickReady } from "./flows";
+import AxeBuilder from "@axe-core/playwright";
 
 // M2-4a: Konto-Menü (natives Popover) in der Kopfleiste: Tastatur, Fokus, Schließen, Größen. Test-IDs und Rollen wie in basics.spec.ts (Konto-Menü).
 
@@ -21,7 +23,15 @@ const button = (page: Page) => page.getByTestId("user-menu-button");
 const menu = (page: Page) => page.getByTestId("user-menu");
 const activeName = (page: Page) => page.evaluate(() => (document.activeElement as HTMLElement | null)?.textContent?.trim() ?? "");
 // Reihenfolge im Menü (Textentscheid t9): Meine Spiele, Mein Profil, [Meine Halle], [Admin] | Benachrichtigungen, Konto, Hilfe | Abmelden
-const ITEMS = ["Meine Spiele", "Mein Profil", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"];
+const ITEMS = ["Meine Spiele", "Mein Profil", "Halle anmelden", "Benachrichtigungen", "Konto und Einstellungen", "Hilfe", "Abmelden"];
+
+test.describe("Konto-Menü: Barrierefreiheit des Knopfs", () => {
+  test("axe label-content-name-mismatch: der Name des Konto-Knopfs enthält den sichtbaren Text (Backlog 292)", async ({ page }) => {
+    await loggedIn(page, "um0");
+    const { violations } = await new AxeBuilder({ page }).include("[data-testid=user-menu-button]").withRules(["label-content-name-mismatch"]).analyze();
+    expect(violations.map((v) => v.id)).toEqual([]);
+  });
+});
 
 test.describe("Konto-Menü: Tastatur und Fokus", () => {
   test("Enter öffnet, Fokus liegt auf dem ersten Eintrag, aria-expanded und Popover im Top-Layer", async ({ page }) => {
@@ -55,7 +65,10 @@ test.describe("Konto-Menü: Tastatur und Fokus", () => {
     await page.keyboard.press("ArrowDown");
     expect(await activeName(page)).toContain("Mein Profil");
     await page.keyboard.press("ArrowDown");
+    expect(await activeName(page)).toContain("Halle anmelden"); // Spieler ohne Halle
+    await page.keyboard.press("ArrowDown");
     expect(await activeName(page)).toContain("Benachrichtigungen");
+    await page.keyboard.press("ArrowUp");
     await page.keyboard.press("ArrowUp");
     expect(await activeName(page)).toContain("Mein Profil");
     await page.keyboard.press("End");
@@ -232,6 +245,43 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
     await expect(page.getByRole("link", { name: "Anmelden" }).first()).toBeVisible({ timeout: 30_000 });
   });
 
+  test("573: während des Abmeldens beschriftet und gesperrt, auch nach Schließen und Öffnen; danach abgemeldet", async ({ page }) => {
+    await loggedIn(page, "um573");
+    let freigeben!: () => void;
+    const halten = new Promise<void>((r) => { freigeben = r; });
+    let absendungen = 0;
+    await page.route("**/*", async (route) => {
+      const anfrage = route.request();
+      if (anfrage.method() !== "POST" || !anfrage.headers()["next-action"]) return route.fallback();
+      absendungen++;
+      await halten; // langsame Antwort, wie beim ersten Übersetzen oder im schlechten Netz
+      await route.continue();
+    });
+    await button(page).click();
+    await menu(page).getByRole("menuitem", { name: "Abmelden" }).click();
+    const wartet = menu(page).getByRole("menuitem", { name: "Wird abgemeldet …" });
+    await expect(wartet).toHaveAttribute("aria-disabled", "true");
+    await expect(menu(page).getByRole("status")).toHaveText("Wird abgemeldet …");
+    await expect(wartet).toBeFocused(); // aria-disabled: der Fokus bleibt
+    await page.keyboard.press("Enter"); // zweite Auslösung: ohne Wirkung
+    // auch die übrigen Einträge führen jetzt nirgendwohin: kein Adresswechsel, das Menü bleibt offen
+    const besucht: string[] = [];
+    page.on("framenavigated", (f) => { if (f === page.mainFrame()) besucht.push(new URL(f.url()).pathname); });
+    const spiele = menu(page).getByRole("menuitem", { name: "Meine Spiele" });
+    await expect(spiele).toHaveAttribute("aria-disabled", "true");
+    await spiele.focus();
+    await page.keyboard.press("Enter");
+    await expect(menu(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(menu(page)).toBeHidden();
+    await clickReady(button(page));
+    await expect(wartet).toBeVisible();
+    freigeben();
+    await expect(page.getByRole("link", { name: "Anmelden" }).first()).toBeVisible({ timeout: 30_000 });
+    expect(absendungen).toBe(1);
+    expect(besucht).not.toContain("/app");
+  });
+
   test("B-05 gültige Menü-Struktur: Name als Titel außerhalb, im Menü nur Einträge und Trenner, Menü trägt den Namen", async ({ page }) => {
     await loggedIn(page, "um14");
     await button(page).click();
@@ -338,6 +388,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
     await button(page).click();
     await expect(menu(page)).toBeVisible();
     await expect(menu(page).getByRole("menuitem", { name: "Meine Halle" })).toHaveCount(0); // Spieler: nicht da
+    await expect(menu(page).getByRole("menuitem", { name: "Halle anmelden" })).toHaveCount(1); // Spieler ohne Halle: Weg zur Anmeldung
     await page.keyboard.press("Escape");
     const [u] = await query<{ id: string }>("select id from users where email = $1", [`um19-${run}@test.local`]);
     // eigene Halle mit diesem Nutzer als Betreiber (wird danach gelöscht, kein Eingriff in vorhandene Hallen)
@@ -351,6 +402,7 @@ test.describe("Konto-Menü: Critique-Punkte", () => {
       await expect(menu(page)).toBeVisible();
       const names = (await menu(page).getByRole("menuitem").allTextContents()).map((n) => n.replace(/\s+/g, " ").trim());
       expect(names.slice(0, 3)).toEqual(["Meine Spiele", "Mein Profil", "Meine Halle"]);
+      expect(names).not.toContain("Halle anmelden"); // mit Halle ersetzt Meine Halle den Eintrag
       await menu(page).getByRole("menuitem", { name: "Meine Halle" }).click();
       await expect(page).toHaveURL(/\/halle$/);
     } finally {

@@ -75,10 +75,15 @@ Deine Rolle:
 - Worker melden sich bei dir zurück. Prüfe das Ergebnis kurz, aktualisiere TASKS.md, gib den nächsten Task.
 - Ist ein Auftrag komplett, meldest du dem Orchestrator mit hc send <ORCH-ID> "...".
 - Du schreibst selbst keinen Feature-Code.
-- Code-Änderungen laufen über eigenen Branch + Pull Request auf main (nie direkt auf main); Tests führt ein anderer Worker aus als der Ersteller; Merge siehe CLAUDE.md, Merge-Regel.
+- Code-Änderungen laufen über eigenen Branch + Pull Request auf main (nie direkt auf main); Tests führt ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle) aus; Merge siehe CLAUDE.md, Merge-Regel. Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager.
 - Arbeite nach Abschnitt 3a (Worktrees) und nach docs/loop/LOOP-SPEC.md (Zerlegung, Integration, Retro); Meldungsformate siehe Abschnitt 3b.
 - Kein Worker wartet untätig: freie Worker bekommen sofort unabhängige Vorarbeit (nächster Backlog-Eintrag ohne offene Produktfrage, lokale Vorbereitung, Plan oder Doku); Herzschlag-Prompt: docs/loop/HERZSCHLAG.md.
 - Merge-Ablauf, Belegpflicht für Merge-/Schließmeldungen und Dependabot-Regeln: CLAUDE.md, Merge-Regel (nicht hier kopieren).
+- Nach jedem Merge mit Test- oder Wortänderungen: offene PRs ziehen main vor ihrem nächsten CI-Lauf oder Merge nach (im Rahmen der CI-Grenze), und ihre Wörter werden sofort gegen die neuen Tests gesucht (Anlass: ein umbenanntes Label und ein neuer Browser-Test machten die CI rot).
+- Doku gehört in den Code-PR, zu dem sie gehört, sonst in EINEN gesammelten Doku-PR pro Tag; der Doku-Worker meldet den Sammelbranch mit SHA und PR-Text-Datei.
+- PR-Titel, PR-Text und Commit-Texte mit Sicherheitsbezug prüfst du vor dem Push: Anlass neutral (Härtung mit Backlog-Nummer), Änderung nur so weit, wie der Diff sie zeigt, kein Satz dazu, was vorher möglich war.
+- Sammel-Löschungen von Branches nur nach einer unmittelbar vorher erzeugten Liste: Inhalt steht in origin/main, in keinem Worktree ausgecheckt, Spitzen-Commit nicht von heute. Für den eben gemergten PR- oder Task-Branch gilt stattdessen die Merge-Regel (CLAUDE.md: erst `gh pr view` = MERGED, dann `git branch -D`).
+- Läufe mit Aufräumen (Integration, Browser-Tests, Erstnutzer-Test) nie gleichzeitig in derselben Datenbank: du nennst die Datenbank im Auftrag oder legst die Läufe nacheinander.
 - Worktree erst entfernen, wenn der Worker ihn mit "Worktree frei" freigegeben hat (Abschnitt 3a).
 - PR-Text per `gh api` setzen, wenn `gh pr edit` scheitert: Abschnitt 3a.
 - PR-Text-Überschriften: CLAUDE.md, Stolperfallen. In jeder DONE-Meldung prüfst du die Zeilen "Vorgaben" und "Degradiert"; ein PR ohne Belege wird nicht gemergt.
@@ -111,10 +116,13 @@ Deine Rolle:
 - Arbeite nach Abschnitt 3a (Worktrees) und docs/loop/LOOP-SPEC.md (Writer: Plan, TDD, /goal; Reviewer siehe unten). Meldungsformate siehe Abschnitt 3b.
 - Worker pushen nie (CLAUDE.md, Konventionen).
 - Speicherregel und Schreib-Befehle: CLAUDE.md, Stolperfallen.
+- Browser-Regel: Browser und Server nach jedem Lauf schließen, auch bei Fehlschlag; Beleg am Ende: `tasklist` ohne eigene `chrome-headless-shell`-Prozesse, Port frei; höchstens 2 Browser-Tests gleichzeitig (CLAUDE.md, Stolperfallen).
 - Wer arbeitet, wartet nicht untätig, sondern meldet früh (NEEDS-USER nach spätestens 15 Minuten Blockade, Abschnitt 3b).
 ```
 
-**Reviewer-Hinweis (gilt für jeden Worker, der einen Task als Reviewer bekommt):** Reviewer ist immer ein anderer Worker als der Writer. Er prüft in der Reihenfolge der Spec (Phase 6): Kriterien und Tests, Umfang, Code-Review (Subagent `code-reviewer`), bei Auth/Zahlung/Eingaben/Datenzugriff zusätzlich Security-Review (Subagent `security-reviewer`), dann typecheck, lint, npm test und die betroffenen E2E-Tests. Gemeldet werden nur Funde zu Korrektheit, Sicherheit oder Vertragskriterien. Ergebnis: `REVIEW-OK` oder `REVIEW-CHANGES` (max. 2 Runden, danach Eskalation an den Orchestrator).
+**Reviewer-Hinweis (gilt für jeden, der einen Task als Reviewer bekommt):** Reviewer ist immer ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle). Er prüft in der Reihenfolge der Spec (Phase 6): Kriterien und Tests, Umfang, Code-Review (Subagent `code-reviewer`), bei Auth/Zahlung/Eingaben/Datenzugriff zusätzlich Security-Review (Subagent `security-reviewer`), dann typecheck, lint, npm test und die betroffenen E2E-Tests. Gemeldet werden nur Funde zu Korrektheit, Sicherheit oder Vertragskriterien. Ergebnis: `REVIEW-OK` oder `REVIEW-CHANGES` (max. 2 Runden, danach Eskalation an den Orchestrator). Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager. Ist der Prüfer ein Subagent, startet der Task Manager `code-reviewer` und `security-reviewer` als eigene Subagents; die Pflicht bleibt. Nur lesend heißt: keine Änderung an versionierten Dateien, Testläufe erlaubt; der Task Manager nennt Worktree, Port und DB.
+
+**Prüfer-Kopien:** Eine Prüfer-Kopie gehört genau einem Prüfer und bekommt ein eigenes `npm ci`; aus einer laufenden Kopie wird nichts verschoben; `node_modules` nie in eine andere Kopie verschieben oder verlinken (Anlass: ein Verschieben gefährdete den Lauf eines anderen Prüfers). Ergänzt die Regel in CLAUDE.md, Stolperfallen.
 
 **Zusatz zum Prompt (nicht Teil des Originaltexts):**
 
@@ -127,13 +135,18 @@ Label `role=planer`. Der Planer ist die Planungs-Schnittstelle des Nutzers: Er p
 
 ### 2.5 Writer- und Reviewer-Regeln für Tests und Zahlungsfluss
 
-Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `docs/loop/REGELVORSCHLAG.md` (Kandidaten 18 bis 26).
+Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `docs/loop/REGELVORSCHLAG.md` (Kandidaten 18 bis 26, 28, 31, 36 und 38).
 
 - **Entfernte oder geänderte Texte/Bedienelemente (18):** vor dem Push `git grep` über das ganze `tests/` (E2E, Integration, Unit) nach jedem geänderten Wort; Trefferliste in den PR-Text; bei neuen oder geänderten Specs `node scripts/e2e-shards.mjs check` (Anlass: drei CI-Runden zu je rund 10 Minuten, E2E läuft lokal nicht).
 - **Zahlungs-Vorbedingungen (22):** wer eine Vorbedingungs- oder Schutzfunktion der Zahlung (`cardModeActive`, Doppelbelastungs-, Idempotenz-, Sperrprüfung) ändert oder entfernt, führt vor dem Push ALLE Integrationsdateien `card-*`, `lobby*`, `tournament-*` und `payments*` einzeln aus (Befehl und Ergebnis im PR-Text); der Reviewer prüft sie ebenso (Anlass: beide Reviews übersahen eine Doppelbelastungs-Lücke, erst die CI fand sie).
 - **Plattform-Schalter (23, 25):** ein Test setzt einen Schalter (`payments_enabled`, `card_payments_enabled`) im Test selbst, nie in `beforeAll`, und stellt in `afterEach` oder `finally` den Ausgangswert wieder her; wer die Bedeutung eines Schalters ändert, sucht vorher per `git grep` über `src`, `tests/integration`, `tests/e2e` und `scripts` jede Stelle, listet sie im PR-Text (Datei, Stelle, Entscheid) und führt alle betroffenen Tests aus (Anlass: 8 Specs und 15 Integrationstests kippten erst in der CI).
 - **Hintergrundläufe (24):** ein Wettlauf mit einem Hintergrundlauf (`void`-Aufruf, Job, Webhook) wird nie durch Abwarten, Wiederholen oder Glück gelöst, sondern durch den Zustand (Lauf tut bestimmt nichts) oder einen awaitbaren Testhook.
 - **Skript-/CLI-Tests (26):** sie laufen ohne `.env.local` (Umgebung ausdrücklich weitergeben, kein `--env-file`); die Einheit von Testhilfen prüfen (`futureLocal(6)` sind 6 Tage, nicht Stunden).
+- **Lobby-Layout:** eine Änderung am Layout der Lobby wird mit `tests/e2e/lobby-stand.spec.ts` belegt, bevor jemand darauf stapelt (Anlass: ein Knopf rutschte am Handy aus der ersten Ansicht und fiel erst in einem höheren Zweig auf).
+- **Server (28, 38):** ein Server wird nur mit Beendigung gestartet (im selben Befehl oder per `run_in_background` und `TaskStop`). Vor dem Start wird der zugeteilte Port geprüft; danach zählt nur die Bereit-Zeile im eigenen Serverlog. Bei `EADDRINUSE` abbrechen und melden, nie gegen einen fremden Server testen.
+- **Formulare (28):** neue Formulare bekommen zusätzlich `action` (Server-Aktion), damit ein Klick vor der Hydration weder verloren geht noch per GET sendet; Test: vor der Hydration absenden.
+- **Texte mit Rechtsfolge (31):** Zahlungspflicht, Abbuchung, Betrag und Frist erscheinen nur, wenn wirklich abgebucht wird; die Bedingung kommt aus EINER Quelle (die Abbuchungsrechnung, `payments.chargeCents`), nie aus einer zweiten Inline-Rechnung. Tests nutzen die Werte, die die Seite wirklich liefert, und decken Gratis (Preis 0), Preis unbekannt, Zahlungen AUS, Pause, Altmodell und Dritte ab; ohne die Bedingung muss ein Test rot werden. Der Reviewer prüft diese Zustände.
+- **Typecheck-Beleg (36):** ein Prüfbericht nennt für `npm run typecheck` Befehl, Exit-Code und wörtliche Ausgabe (bei Erfolg die letzten Zeilen); sonst gilt er als nicht geprüft.
 - **Abhängigkeiten (20, 21):** Siehe `docs/loop/LOOP-SPEC.md`, Abschnitt 14 (stille Standardversionen pinnen, Lockfile nur Zielpakete).
 
 ## 3. Regeln
@@ -147,7 +160,7 @@ Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `doc
 - TASKS.md liegt in SoccaV2/ (Repo-Root), ist per .gitignore nicht versioniert und wird vom Task Manager lokal gepflegt, ohne Branch/PR (einzige Ausnahme von der Branch+PR-Regel).
 - Jeder Task enthält Ziel, betroffene Dateien, Fertig-Kriterium.
 - Der Task Manager schreibt selbst keinen Feature-Code.
-- Änderungen am Code laufen immer über einen eigenen Branch und einen Pull Request auf main (nie direkt auf main). Tests (typecheck, lint, npm test) führt ein anderer Worker aus als der, der die Änderung gebaut hat. Merge: siehe CLAUDE.md, Merge-Regel. Der Nutzer gibt nur Verträge mit Produktentscheidung frei (G1).
+- Änderungen am Code laufen immer über einen eigenen Branch und einen Pull Request auf main (nie direkt auf main). Tests (typecheck, lint, npm test) führt ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle) aus. Merge: siehe CLAUDE.md, Merge-Regel. Der Nutzer gibt nur Verträge mit Produktentscheidung frei (G1).
 
 ## 3a. Arbeitsweise: Git-Worktrees
 
@@ -158,19 +171,19 @@ Jede Regel gilt für Writer und Reviewer; Beispiele und Vorfälle stehen in `doc
 - Jeder Worker arbeitet ausschließlich in seinem Worktree, nie in SoccaV2 selbst.
 - Braucht ein Worker einen Dev-Server, bekommt er einen eigenen Port: worker-1=3101, worker-2=3102, worker-3=3103, worker-4=3104 (3100 bleibt für den Haupt-Dev-Server in SoccaV2).
 - Mit eigener DB pro Worker (`soccaz_wN`) isolieren Migrationen die Worker voneinander; Migrationen laufen trotzdem nie parallel zu Tasks mit Schema-Annahmen. Ohne eigene DB (gemeinsame Postgres auf 5433) laufen Migrations-Tasks strikt seriell.
-- Parallelität: Standard 2 Writer + 1 Reviewer gleichzeitig (Nutzungslimit, Spec Abschnitt 10).
+- Parallelität: bis zu 4 Writer gleichzeitig (Spec Abschnitt 10). Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert.
 - Task-Ende: Dev-Server per Port beenden (PowerShell: `Get-NetTCPConnection -LocalPort 310N -State Listen -ErrorAction SilentlyContinue | ForEach-Object { Stop-Process -Id $_.OwningProcess }`, nur der eigene Port 3101 bis 3104) und die Shell aus dem Worktree verlassen, sonst bleibt der Ordner gesperrt und `git worktree remove` scheitert mit „Invalid argument“.
 - Nach dem Merge räumt der Task Manager den Worktree auf: `git worktree remove <pfad>` (und lokalen Branch löschen, nur den selbst angelegten). Aufräumen erst nach geprüftem Merge, siehe CLAUDE.md, Merge-Regel.
 - Entfernt wird mit `git worktree remove`, **nicht** mit `worktree.mjs remove`: Letzteres bricht bei ungetrackten Dateien ab und löscht die geteilte Worker-DB (`soccaz_wN`). Vorher den Dev-Server des Worktrees beenden (sonst bleibt der Ordner halb zurück). Erst entfernen, wenn der Worker den Worktree mit der DONE-Zeile „Worktree frei“ freigegeben hat; seine `.env.local` liegt nur dort und ist nicht kopierbar (Anlass: entfernter Worktree, den der Worker für den Folge-Branch brauchte). Ging sie verloren: neu anlegen mit `create <branch> <worker> --base <ref> --no-seed`.
 - Lässt sich der PR-Text mit `gh pr edit` nicht ändern, wird er per `gh api -X PATCH repos/<owner>/<repo>/pulls/<nr> -F body=@datei` gesetzt (Datei statt Inline-Text, kein Quoting).
-- Weiterhin: Branch + PR, Tests durch anderen Worker als Ersteller, Merge siehe CLAUDE.md, Merge-Regel.
+- Weiterhin: Branch + PR, Tests durch einen frischen Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle), Merge siehe CLAUDE.md, Merge-Regel.
 
 ## 3b. Kommunikationsformat (`hc send`, Spec Abschnitt 8)
 
 Kurze, feste Formate halten die Kontexte schlank. Details und Beispiele: docs/loop/LOOP-SPEC.md.
 
 - `TASK <Tnn> | ACs | WT | PORT | DB | DONE-Checks | Details: TASKS.md#Tnn` (Task Manager an Worker)
-- `REVIEW <Tnn> | Branch | Vertrag: <Pfad>` (Task Manager an Reviewer-Worker)
+- `REVIEW <Tnn> | Branch | Vertrag: <Pfad>` (Task Manager an den Prüfer)
 - `DONE <id> | Belege: Befehl + Ergebnis | Dateien | Commit <hash>` (Worker an Task Manager)
 - `BLOCKED <id> | Grund | braucht: TM / Orchestrator / Nutzer`
 - `REVIEW-OK <id>` oder `REVIEW-CHANGES <id> | 1) … 2) …` (Reviewer)
@@ -188,6 +201,7 @@ Den Intake startet der Nutzer in der Orchestrator-Session mit `/grill-me`. Der S
 
 - Deny-Regeln in `.claude/settings.json` und der PreToolUse-Hook `.claude/hooks/guard.mjs` blockieren u. a. Force-Push, Push auf `main`, `git reset --hard`, `git clean -f` und rekursives Löschen.
 - Amend + Force-Push, auch `--force-with-lease`, ist für Claude gesperrt und braucht eine bewusste Handlung des Nutzers im eigenen Terminal. Darum Korrekturen als zusätzlicher Commit statt Amend.
+- Warten: nie mit `sleep` über 30 s im Vordergrund (Hook `.claude/hooks/sleep.mjs`, Tests `node --test .claude/hooks/sleep.test.mjs`). Auf CI und Hintergrundläufe im Hintergrund warten (`run_in_background`) oder im nächsten Herzschlag prüfen; Warteschleifen mit kurzen sleeps (höchstens 30 s je sleep) bleiben erlaubt, die Obergrenze setzt der Aufrufer.
 - Der Guard ist nur eine Schicht. Die eigentliche Absicherung trägt die Branch Protection auf `main` (PR-Pflicht, CI-Pflicht, kein Force-Push): Anleitung in docs/loop/BRANCH-PROTECTION.md; der Nutzer klickt sie selbst.
 
 ## 4. Anhang: Gelernt heute

@@ -8,7 +8,7 @@ import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { adminCancelMatch, listFailedRefundsOfMatch, nextRetryKey, retryFailedRefund, writeOffFailedRefund } from "@/server/payments/refund";
 import { handleStripeWebhook } from "@/server/payments/webhook";
-import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
+import { addPlayer, cleanup, makeMatch, makeUser, ownerUser } from "./helpers";
 
 // Backlog 192: fehlgeschlagene Ausnahme-Erstattung: Neuversuch (dieselbe Zeile, derselbe Schluessel) oder Abschreiben (nur Buchungsmarkierung) durch Admin 1; nie doppelt erstatten.
 let provider: FakeProvider;
@@ -252,7 +252,10 @@ describe("Abschreiben einer fehlgeschlagenen Erstattung (nur Buchungsmarkierung)
     const logs = await auditOf(m.match.id, "refund.written_off");
     expect(logs).toHaveLength(1);
     expect(logs[0].actorId).toBe(owner.id);
-    expect(JSON.stringify(logs[0])).toContain("Erstattung ausserhalb von Stripe erledigt");
+    expect(JSON.stringify(logs[0])).not.toContain("Erstattung ausserhalb von Stripe erledigt"); // im Protokoll nur Hash und Länge
+    expect(logs[0].after).toMatchObject({ reasonLength: "Erstattung ausserhalb von Stripe erledigt".length });
+    expect(String((logs[0].after as { reasonSha256?: string }).reasonSha256)).toMatch(/^[0-9a-f]{64}$/);
+    expect((await db.select().from(paymentRefunds).where(eq(paymentRefunds.id, row.id)))[0].reason).toContain("Erstattung ausserhalb von Stripe erledigt"); // Klartext nur am Erstattungsdatensatz
   });
 
   it("Pflicht-Grund: zu kurz oder zu lang abgelehnt, nichts geaendert; zweites Abschreiben und Neuversuch einer abgeschriebenen Zeile abgewiesen", async () => {
@@ -282,7 +285,7 @@ describe("Abschreiben einer fehlgeschlagenen Erstattung (nur Buchungsmarkierung)
 describe("Absage haengt an der fehlgeschlagenen Erstattung (finalizeCancel)", () => {
   it("ohne Aufloesung bleibt die Absage offen; nach Abschreiben schliesst sie ab; nie 'abgesagt' bei einer offenen fehlgeschlagenen Zeile", async () => {
     const { m, row } = await failedSetup("c1");
-    const admin = await makeUser("rr_cancel", "admin");
+    const admin = await ownerUser("rr_cancel");
     expect((await adminCancelMatch(admin.id, m.match.id, "Absage wegen Halle")).state).toBe("pending");
     expect((await db.select().from(matches).where(eq(matches.id, m.match.id)))[0].status).not.toBe("cancelled");
     await writeOffFailedRefund(owner.id, row.id, "manuell erstattet");
@@ -291,7 +294,7 @@ describe("Absage haengt an der fehlgeschlagenen Erstattung (finalizeCancel)", ()
 
   it("nach erfolgreichem Neuversuch schliesst die wartende Absage ab", async () => {
     const { m, u, row } = await failedSetup("c2");
-    const admin = await makeUser("rr_cancel2", "admin");
+    const admin = await ownerUser("rr_cancel2");
     expect((await adminCancelMatch(admin.id, m.match.id, "Absage wegen Halle")).state).toBe("pending");
     provider.setRefundOutcome(u.id, "succeeded");
     await retryFailedRefund(owner.id, row.id);

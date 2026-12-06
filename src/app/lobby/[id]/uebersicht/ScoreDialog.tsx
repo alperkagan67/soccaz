@@ -66,8 +66,8 @@ export function ScoreDialog({ matchId, home, away, players, existing, quiet = fa
                 <li key={i} className="flex items-center justify-between gap-2 rounded-lg border border-accent/50 px-3 py-2" data-testid="score-goal">
                   <span>Tor {g.teamId === home.id ? home.name : away.name}</span>
                   <span className="flex items-center gap-2">
-                    <input aria-label="Spielminute" type="number" inputMode="numeric" min={1} max={120} value={g.minute} onChange={(e) => setMinute(i, e.target.value)} placeholder="Min" className="field !min-h-9 !w-16 !px-2 !py-1 text-center text-sm" />
-                    <select aria-label="Torschütze" value={g.scorerId} onChange={(e) => setScorer(i, e.target.value)} className="field !min-h-9 !py-1 text-sm">
+                    <input aria-label="Spielminute" type="number" inputMode="numeric" min={1} max={120} value={g.minute} onChange={(e) => setMinute(i, e.target.value)} placeholder="Min" className="field !w-16 !px-2 !py-1 text-center text-sm" />
+                    <select aria-label="Torschütze" value={g.scorerId} onChange={(e) => setScorer(i, e.target.value)} className="field !py-1 text-sm">
                       <option value="">Torschütze: unbekannt</option>
                       {players.filter((p) => p.teamId === g.teamId).map((p) => (
                         <option key={p.userId} value={p.userId}>{p.name}</option>

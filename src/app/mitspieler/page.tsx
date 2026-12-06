@@ -8,6 +8,9 @@ import { listPosts } from "@/server/freeplayers";
 import { myAdminTeams } from "@/server/requests";
 import { getViewerSicht } from "@/server/viewer-sicht";
 import { ClosePostButton, PostForm, RequestPlayerButton } from "./PostForm";
+import { lookAn } from "@/server/look-schalter";
+import { ListenKopf } from "@/components/look/ListenLook";
+import { positionAnzeige } from "@/lib/position-anzeige";
 
 export const metadata: Metadata = { title: "Mitspieler gesucht" };
 
@@ -18,12 +21,17 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
   const adminTeams = user?.onboardedAt ? await myAdminTeams(user.id) : [];
   const min = toBerlinInputValue(new Date()).slice(0, 10);
 
+  const imLook = await lookAn(); // Neuer Look (Paket L7c, Schalter look_start_enabled, Standard AUS): nur der Kopf ändert sich, Inhalte und Formulare sind dieselben Elemente
   return (
-    <div className="space-y-5">
+    <div className="space-y-5" {...(imLook ? { "data-liste": "" } : {})}>
+      {imLook ? (
+        <ListenKopf titel="Mitspieler gesucht" lead="Spieler, die an einem Tag Lust auf ein Spiel haben. Fehlt dir jemand? Frag ihn an." />
+      ) : (
       <header className="space-y-1">
         <h1 className="text-3xl font-bold">Mitspieler gesucht</h1>
         <p className="text-muted">Spieler, die an einem Tag Lust auf ein Spiel haben. Fehlt dir jemand? Frag ihn an.</p>
       </header>
+      )}
 
       {user?.onboardedAt ? (
         <PostForm defaultCity={user.city} min={min} />
@@ -52,7 +60,7 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
               <div className="flex items-center justify-between gap-2">
                 <span>
                   <PersonName person={personRef(sicht, p.userId, p.name, i)} className="font-semibold" />
-                  <span className="block text-sm text-muted">{[sicht === "member" ? p.position : null, p.city].filter(Boolean).join(" · ")}</span>
+                  <span className="block text-sm text-muted">{[sicht === "member" ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="text-right text-sm">{formatDate(new Date(`${p.day}T12:00:00Z`))}</span>
               </div>

@@ -3,7 +3,7 @@ import { closeContexts, createTeam, futureLocal, matchIdFromUrl, newUser, run, t
 import { query, setPlatformSetting } from "./helpers-db";
 
 // Vertrag 004, AC-3 und AC-9: Der normale Teamspiel-Ablauf (Zahlungen aus):
-// Team A öffnet eine Lobby, Team B findet sie unter den offenen Lobbys und tritt an bzw. fordert A heraus.
+// Team A öffnet eine Lobby, Team B findet sie unter den offenen Spielen und tritt an bzw. fordert A heraus.
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
 
@@ -34,10 +34,10 @@ async function setup(browser: import("@playwright/test").Browser, key: string) {
 async function openLobby(page: Page) {
   await page.goto("/matchmaking");
   await page.waitForLoadState("networkidle");
-  await page.getByLabel("Zeitfenster 1", { exact: true }).fill(futureLocal(3).slice(0, 10));
-  await page.getByLabel("Von", { exact: true }).first().fill("18:00");
-  await page.getByLabel("Bis", { exact: true }).first().fill("21:00");
-  await page.getByRole("button", { name: "Lobby aufmachen", exact: true }).click();
+  await page.getByLabel(/^Zeitfenster 1/).fill(futureLocal(3).slice(0, 10));
+  await page.getByLabel(/^Von/).first().fill("18:00");
+  await page.getByLabel(/^Bis/).first().fill("21:00");
+  await page.getByRole("button", { name: "Spiel anbieten", exact: true }).click();
   await expect(page).toHaveURL(/\/lobby\/offen\/[0-9a-f-]{36}$/, { timeout: 30_000 });
 }
 
@@ -46,11 +46,11 @@ async function matchesBetween(teamA: string, teamB: string) {
   return rows.map((r) => r.id);
 }
 
-test("AC-3: A öffnet eine Lobby, B findet sie unter den offenen Lobbys und tritt an: genau ein Spiel, beide sehen /lobby/{id}", async ({ browser }) => {
+test("AC-3: A öffnet eine Lobby, B findet sie unter den offenen Spielen und tritt an: genau ein Spiel, beide sehen /lobby/{id}", async ({ browser }) => {
   const { a, b, nameA, nameB } = await setup(browser, "tr");
   await openLobby(a);
 
-  // B findet die Lobby unter "Offene Lobbys" (/suche) und im Matchmaking
+  // B findet die Lobby unter "Offene Spiele" (/suche) und im Matchmaking
   await b.goto("/suche");
   await expect(b.getByTestId("lobby-board").getByTestId("board-entry").filter({ hasText: nameA })).toBeVisible();
   await b.goto("/matchmaking");

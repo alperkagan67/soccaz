@@ -2,17 +2,19 @@
 // Anmeldung im Browser über den Dev-Login mit  demo-a@soccav2.local  bzw.  demo-b@soccav2.local  (beliebiger Name).
 // Aufruf: node --env-file=.env.local scripts/seed-demo.mjs        Aufräumen: node --env-file=.env.local scripts/seed-demo.mjs --clean
 // Braucht zur Laufzeit `tsx` (devDependency, lädt scripts/lib/seed-guard.ts): nach `npm ci`, nicht mit `npm ci --omit=dev` (z. B. nicht im Produktions-Image).
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import pg from "pg";
 import { tsImport } from "tsx/esm/api";
 
 // Schutz wie bei den anderen Seed-Skripten (scripts/lib/seed-guard.ts, Backlog 56): nur localhost:5433 mit soccav2 oder soccaz_w1 bis soccaz_w4, keine
 // Query-Parameter (?host= würde den Hostnamen umgehen). tsx lädt die TypeScript-Datei, damit es nur EINE Regel gibt (Aufruf bleibt: node scripts/seed-demo.mjs).
 const { assertSeedAllowed } = await tsImport("./lib/seed-guard.ts", import.meta.url);
-const { enableCardModel } = await tsImport("./lib/seed-switches.ts", import.meta.url);
+const { enableCardModelMerken, restoreCardModel } = await tsImport("./lib/seed-switches.ts", import.meta.url);
 try {
   assertSeedAllowed({ nodeEnv: process.env.NODE_ENV, databaseUrl: process.env.DATABASE_URL });
 } catch (e) {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(sichereFehlerzeile(e));
   process.exit(1);
 }
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
@@ -22,6 +24,9 @@ if (process.argv.includes("--clean")) {
   await pool.query("delete from teams where slug like 'demo-%'");
   await pool.query("delete from users where email like 'demo-%@soccav2.local'");
   console.log("Demo-Daten entfernt.");
+  const zurueck = await restoreCardModel(pool); // Backlog 433: nur die Schalter, die dieser Seed eingeschaltet hat
+  if (zurueck === null) console.log("Zahlungsschalter unverändert (nichts gemerkt); Stand bei Bedarf unter /admin/einstellungen prüfen.");
+  else if (zurueck.length) console.log(`Schalter wieder ausgeschaltet: ${zurueck.join(", ")}.`);
   await pool.end();
   process.exit(0);
 }
@@ -59,7 +64,7 @@ for (let i = 1; i <= 4; i++) {
 await team("demo-alpha", "Demo Alpha", 3, a, aPlayers);
 await team("demo-bravo", "Demo Bravo", 3, b, bPlayers);
 // Schalter-Flip: Dev schaltet Zahlungen UND Kartenmodell EIN (nur hinter seed-guard; Produktion bleibt AUS/AUS). Mit PAYMENTS_FAKE=1 im Dev-Server gibt es die Karte ohne Stripe.
-const switched = await enableCardModel(pool);
-if (switched.length) console.log(`Schalter eingeschaltet: ${switched.join(", ")} (Kartenmodell, nur lokal).`);
+const switched = await enableCardModelMerken(pool);
+if (switched.length) console.log(`Schalter eingeschaltet: ${switched.join(", ")} (Kartenmodell, nur lokal). --clean schaltet sie wieder aus.`);
 console.log("Fertig: Teams 'Demo Alpha' (Admin demo-a@soccav2.local) und 'Demo Bravo' (Admin demo-b@soccav2.local), je 5 Spieler.");
 await pool.end();

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
+import { DateTimeField } from "@/components/ui/DateTimeField";
 import { formatDateTime } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { cancelProEventAction, createProEventAction, drawProEventAction } from "@/server/league-actions";
@@ -41,14 +42,8 @@ export default async function AdminProDayPage() {
               <label className="label" htmlFor="slots">Plätze</label>
               <input id="slots" name="slots" type="number" min={1} max={12} defaultValue={4} className="field" />
             </div>
-            <div>
-              <label className="label" htmlFor="startsAt">Beginn (deutsche Zeit)</label>
-              <input id="startsAt" name="startsAt" type="datetime-local" className="field" required />
-            </div>
-            <div>
-              <label className="label" htmlFor="applyUntil">Bewerbung bis</label>
-              <input id="applyUntil" name="applyUntil" type="datetime-local" className="field" required />
-            </div>
+            <DateTimeField name="startsAt" label="Beginn (deutsche Zeit)" required />
+            <DateTimeField name="applyUntil" label="Bewerbung bis" required />
             <div>
               <label className="label" htmlFor="slotMinutes">Dauer je Spiel</label>
               <select id="slotMinutes" name="slotMinutes" className="field">
@@ -74,8 +69,8 @@ export default async function AdminProDayPage() {
             </span>
             {e.status === "open" && (
               <span className="flex gap-2">
-                <ActionButton action={drawProEventAction.bind(null, e.id)} label="Jetzt auslosen" confirm="Jetzt auslosen? Die Spiele werden sofort angelegt." className="btn btn-primary !min-h-9 !px-3 text-xs" />
-                <ActionButton action={cancelProEventAction.bind(null, e.id)} label="Absagen" confirm="Profi-Tag absagen?" className="btn btn-danger !min-h-9 !px-3 text-xs" />
+                <ActionButton action={drawProEventAction.bind(null, e.id)} label="Jetzt auslosen" confirm="Jetzt auslosen? Die Spiele werden sofort angelegt." className="btn btn-primary !px-3 text-xs" />
+                <ActionButton action={cancelProEventAction.bind(null, e.id)} label="Absagen" confirm="Profi-Tag absagen?" className="btn btn-danger !px-3 text-xs" />
               </span>
             )}
           </div>

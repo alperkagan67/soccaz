@@ -16,17 +16,32 @@ import { myChargeFailures } from "@/server/my-games";
 import { myChallenges } from "@/server/requests";
 import { requireUser } from "@/server/session";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
+import { zahlungenAus } from "@/server/zahlungen-aus";
+import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { sucheAssistentAn } from "@/server/suche-assistent";
 import { TurnierDashboard } from "./TurnierDashboard";
+import { LookSeite } from "@/components/look/LookSeite";
+import { lookAn } from "@/server/look-schalter";
+import { MeineSpieleLook } from "./MeineSpieleLook";
+import { TurnierDashboardLook } from "./TurnierDashboardLook";
 import { listMyTeams } from "@/server/teams";
+import { profilMeta } from "@/lib/profil-meta";
 
 export const metadata: Metadata = { title: "Meine Spiele" };
 
 // 013 M3 PR 4: „Meine Spiele“ (/app). Reihenfolge: Dein Stand mit der EINEN Hauptaktion im Seitenkopf, Fehlerzustand (eigene fehlgeschlagene Abbuchung), aktuelle Spiele, Herausforderungen,
 // Meine Spiele nach Spielart gruppiert (Zeile mit Zustandswort), Meine Teams. Kein Kontostand (AC-14). Alle Test-IDs bleiben (AC-5).
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<"/app">) {
   const user = await requireUser("/app");
+  // Nach „Lobby schließen“ (Schalter Spiel suchen AN) landet man hier: ein kurzer Hinweis, nur dieser eine feste Wert (kein frei gewählter Text)
+  const sp = await searchParams;
+  const hinweis = sp.lobby === "geschlossen" ? <p role="status" className="card text-sm" data-testid="lobby-geschlossen">Lobby geschlossen. Euer Team sucht keinen Gegner mehr.</p> : null;
+  // Neuer Look (Schalter look_start_enabled, Standard AUS, derselbe wie auf der Startseite): ohne ihn bleibt alles darunter wie bisher
+  if (await lookAn()) return <LookSeite>{hinweis}{gesperrtFuerNutzer(user) ? <TurnierDashboardLook user={user} /> : <MeineSpieleLook user={user} />}</LookSeite>;
   if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
   const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
+  const einstieg = sucheEinstieg(await sucheAssistentAn(), true);
+  const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage auf /app (auch nicht zu alten Abbuchungen)
   const now = new Date();
   const stand = dashboardStand({ games: current.games, open: current.open, teamCount: myTeams.length, incoming: challenges.incoming.map((c) => ({ id: c.id, fromTeam: c.fromTeam, toTeam: c.toTeam, startsAt: c.startsAt, href: c.href, deadline: c.href ? c.startsAt : null })), now }, formatDateTime); // Frist: bei Lobby-Herausforderungen ist startsAt die Antwortfrist der wartenden Lobby (requests.ts: deadline ?? Anstoß), bei Spielsuchen der angefragte Anstoß und damit keine Antwortfrist
   const groups = groupByKind(games, now);
@@ -34,9 +49,10 @@ export default async function DashboardPage() {
 
   return (
     <PageShell width="narrow">
+      {hinweis}
       <PageHeader
         title={`Hey ${firstName}`}
-        meta={`${user.position} · ${user.city}`}
+        meta={profilMeta(user.position, user.city)}
         stand={
           <>
             <p className="font-semibold">{stand.line}</p>
@@ -52,7 +68,7 @@ export default async function DashboardPage() {
         action={stand.action}
       />
 
-      {failures.length > 0 && (
+      {!aus && failures.length > 0 && (
         <div data-testid="charge-failed-self">
           <StateMessage
             kind="error"
@@ -68,10 +84,11 @@ export default async function DashboardPage() {
       {myTeams.length === 0 && games.length === 0 && (
         <section className="card space-y-3" aria-label="So startest du" data-testid="first-steps">
           <h2 className="font-semibold">So startest du</h2>
+          <p className="text-sm text-muted">Spiele und Turniere gibt es mit einem Team.</p>
           <ol className="space-y-2 text-sm text-muted">
             <li><strong className="text-ink">1. Team gründen</strong> oder den Einladungslink deines Teams öffnen.</li>
             <li><strong className="text-ink">2. Mitspieler einladen</strong> (Link per WhatsApp).</li>
-            <li><strong className="text-ink">3. Lobby aufmachen</strong> und auf ein Team warten, das antritt.</li>
+            <li><strong className="text-ink">3. {einstieg.label}</strong> und auf ein Team warten, das antritt.</li>
           </ol>
           <LinkButton href="/hilfe">Wie funktioniert das?</LinkButton>
         </section>
@@ -81,7 +98,7 @@ export default async function DashboardPage() {
         <h2 className="text-lg font-semibold">Meine Spiele</h2>
         {current.open.length > 0 && (
           <div className="space-y-2" data-testid="my-matches-open">
-            <h3 className="text-sm font-semibold text-muted">Offene Lobbys deiner Teams</h3>
+            <h3 className="text-sm font-semibold text-muted">Offene Spiele deiner Teams</h3>
             <ul className="space-y-2">
               {current.open.map((o) => (
                 <li key={o.id}>
@@ -130,7 +147,7 @@ export default async function DashboardPage() {
           <LinkButton href="/app/teams/neu" size="sm">Team gründen</LinkButton>
         </div>
         {myTeams.length === 0 ? (
-          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir ein Team-Admin schickt.</p>
+          <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>
         ) : (
           <ul className="space-y-2">
             {myTeams.map((t) => (
@@ -140,7 +157,7 @@ export default async function DashboardPage() {
                     <span className="font-semibold"><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</span>
                     <span className="block text-sm text-muted">{t.city}</span>
                   </span>
-                  <span className="text-sm text-muted">{t.role === "admin" ? "Team-Admin" : "Spieler"}</span>
+                  <span className="text-sm text-muted">{t.role === "admin" ? "Captain" : "Spieler"}</span>
                 </Link>
               </li>
             ))}
@@ -148,7 +165,7 @@ export default async function DashboardPage() {
         )}
       </section>
 
-      <GameModes signedIn quiet />
+      <GameModes signedIn quiet aus={aus} einstieg={einstieg} />
 
       <nav aria-label="Schnellzugriff" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <Link href={`/spieler/${user.id}`} className="card flex min-h-11 items-center justify-center text-center hover:border-accent">Mein Profil</Link>

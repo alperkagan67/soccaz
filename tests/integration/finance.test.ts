@@ -1,5 +1,5 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matches } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
@@ -60,8 +60,8 @@ describe("Finanz-Reporting", () => {
     expect(o.topupsCents - base.topupsCents).toBe(0); // Kartenpfad: keine Aufladung
     expect(o.refundsCents - base.refundsCents).toBe(0); // keine Abrechnungsdifferenz, der Anteil wird genau abgebucht
     expect(o.liabilityCents - base.liabilityCents).toBe(0); // kein Restguthaben
-    expect(o.feesCents).toBe(0);
-    expect(o.promoCents).toBe(0);
+    expect(o.feesCents - base.feesCents).toBe(0); // Differenz zum Grundstand: Reste der Entwicklungsdaten zählen nicht mit
+    expect(o.promoCents - base.promoCents).toBe(0);
   });
 
   it("Spieleliste zeigt Zahler, Einnahmen, Kosten und Marge", async () => {
@@ -133,9 +133,23 @@ describe("Finanz-Reporting", () => {
     expect(csv).toContain("venue_cost");
   });
 
+  it("CSV: neue letzte Spalte 'Datum Berlin' passt zum Berliner Monat; die Spalte 'Datum' bleibt UTC", async () => {
+    await recordExpense(a.adminA.id, { matchId: a.match.id, kind: "venue", amountCents: 123, note: "Monatsgrenze CSV" });
+    await db.transaction(async (tx) => {
+      await tx.execute(sql`set local socaz.ledger_maintenance = 'on'`);
+      await tx.execute(sql`update ledger_entries set at = '2099-02-28T23:30:00Z' where match_id = ${a.match.id} and amount_cents = 123`);
+    });
+    const [header, ...lines] = (await exportLedgerCsv(monthPeriod("2099-03")!)).replace("\uFEFF", "").trim().split("\r\n");
+    expect(header).toBe("Datum;Buchungs-ID;Art;Soll;Haben;Betrag EUR;Spiel;Zahlungs-ID;Nutzer;Grund;Datum Berlin");
+    expect(lines).toHaveLength(1);
+    expect(lines[0].startsWith("2099-02-28T23:30:00.000Z;")).toBe(true);
+    expect(lines[0].endsWith(";2099-03-01 00:30")).toBe(true);
+  });
+
   it("Monatsparser", () => {
-    expect(monthPeriod("2026-11")).toEqual({ from: new Date("2026-11-01T00:00:00Z"), to: new Date("2026-12-01T00:00:00Z") });
-    expect(monthPeriod("2026-12")?.to.toISOString()).toBe("2027-01-01T00:00:00.000Z");
+    // Berliner Kalendermonat (Backlog 267), Einzelfälle in tests/unit/finanz-monate.test.ts
+    expect(monthPeriod("2026-11")).toEqual({ from: new Date("2026-10-31T23:00:00Z"), to: new Date("2026-11-30T23:00:00Z") });
+    expect(monthPeriod("2026-12")?.to.toISOString()).toBe("2026-12-31T23:00:00.000Z");
     expect(monthPeriod("2026-13")).toBeNull();
     expect(monthPeriod("abc")).toBeNull();
   });

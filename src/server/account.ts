@@ -1,14 +1,16 @@
 import { and, eq, gt, inArray, or, sql } from "drizzle-orm";
-import { revokeAccessOfUser } from "./venue-access";
+import { hallenAnfragenDesKontos, lockVenues, revokeAccessOfUser } from "./venue-access";
 import { db } from "@/db";
-import { matchParticipants, matches, notifications, paymentCharges, paymentDisputes, paymentErasureTasks, paymentProfiles, paymentRefunds, paymentSetupIntents, teamMembers, teams, users } from "@/db/schema";
+import { matchParticipants, matchRequests, matches, notifications, paymentCharges, paymentDisputes, paymentErasureTasks, paymentProfiles, paymentRefunds, paymentSetupIntents, teamMembers, teams, users } from "@/db/schema";
 import { evidenceActor, ledgerEntries, payments, receipts } from "@/db/schema-finance";
 import { tournamentMatches, tournamentPlayers, tournaments } from "@/db/schema-league";
 import { lockGamesNoWait } from "./tournaments";
 import { comments, media, venueReviews } from "@/db/schema-content";
 import { mvpVotes, playerStats, userBadges, userReliability } from "@/db/schema-community";
+import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { CITIES } from "@/lib/validation";
 import { ACCENTS, FEET } from "@/lib/profile-options";
+import { entscheideGastProfil, gastWahlAus } from "@/lib/profil-gast";
 import { audit } from "./audit";
 import { walletBalance } from "./ledger";
 import { DomainError } from "./teams";
@@ -29,7 +31,7 @@ const cleanLine = (v: string | undefined, max: number, label: string) => {
   return t || null;
 };
 
-export type ProfileInput = { name: string; city: string; position: string; profilePublic: boolean; bio?: string; nickname?: string; accentColor?: string; shirtNumber?: string | number | null; favoriteClub?: string; strongFoot?: string };
+export type ProfileInput = { name: string; city: string; position: string; profilePublic: boolean; /** Wahl "Profil für Gäste sichtbar": "ja", "nein" oder leer (keine Änderung, bei Bestandskonten weiter ohne Wahl). */ gastProfil?: string; /** Selbstauskunft "ich bin mindestens 18" (Kästchen, wird NICHT gespeichert); Pflicht beim Einschalten der Gäste-Sichtbarkeit. */ ueber18?: boolean; bio?: string; nickname?: string; accentColor?: string; shirtNumber?: string | number | null; favoriteClub?: string; strongFoot?: string };
 
 export async function updateProfile(userId: string, input: ProfileInput) {
   const bio = cleanBio(input.bio);
@@ -43,8 +45,36 @@ export async function updateProfile(userId: string, input: ProfileInput) {
   if (name.length < 2 || name.length > 60) throw new DomainError("Der Name braucht 2 bis 60 Zeichen.");
   if (!(CITIES as readonly string[]).includes(input.city)) throw new DomainError("Bitte wähle eine Stadt.");
   if (!POSITIONS.includes(input.position)) throw new DomainError("Bitte wähle eine Position.");
-  await db.update(users).set({ name, city: input.city, position: input.position, profilePublic: input.profilePublic, bio, nickname, accentColor, shirtNumber: rawNumber, favoriteClub, strongFoot }).where(eq(users.id, userId));
-  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic } });
+  // Profil für Gäste (Entscheid t2q, Variante B): eigene Wahl, nur zusammen mit "für Mitglieder sichtbar"; Einschalten nur mit der Selbstauskunft "mindestens 18" (nicht gespeichert, kein Alter in der Datenbank)
+  await db.transaction(async (tx) => {
+  const [vorher] = await tx.select({ gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt }).from(users).where(eq(users.id, userId)).for("update"); // Vorzustand unter Zeilensperre (wie setzeGastProfil)
+  const e = entscheideGastProfil({ vorherGast: vorher?.gast ?? false, vorherEntschieden: Boolean(vorher?.entschieden), wahl: gastWahlAus(input.gastProfil), profilePublic: input.profilePublic, ueber18: input.ueber18 === true });
+  if ("fehler" in e) throw new DomainError(e.fehler);
+  const gastSichtbar = e.gast;
+  const entschieden = e.entschieden ?? undefined; // erste ausdrückliche Wahl: der Hinweis "Profil für Gäste sichtbar machen?" verschwindet
+  await tx
+    .update(users)
+    .set({ name, city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar, ...(entschieden ? { profileGuestDecidedAt: entschieden } : {}), bio, nickname, accentColor, shirtNumber: rawNumber, favoriteClub, strongFoot })
+    .where(eq(users.id, userId));
+  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar } }, tx);
+  });
+}
+
+/**
+ * Nur die Wahl "Profil für Gäste sichtbar" ändern (Hinweis auf dem eigenen Profil, ohne die übrigen Profilfelder). Dieselben Regeln wie in den Einstellungen (entscheideGastProfil):
+ * Einschalten nur mit der Selbstauskunft "mindestens 18" (nicht gespeichert) und nur bei Mitglieder-Sichtbarkeit; die erste Wahl setzt den Zeitpunkt.
+ */
+export async function setzeGastProfil(userId: string, wahlText: string, ueber18: boolean) {
+  await db.transaction(async (tx) => {
+    const [u] = await tx.select({ pub: users.profilePublic, gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt }).from(users).where(eq(users.id, userId)).for("update");
+    if (!u) throw new DomainError("Dieses Konto gibt es nicht mehr.");
+    const wahl = gastWahlAus(wahlText);
+    if (wahl === null) throw new DomainError("Bitte wähle Ja oder Nein.");
+    const e = entscheideGastProfil({ vorherGast: u.gast, vorherEntschieden: Boolean(u.entschieden), wahl, profilePublic: u.pub, ueber18 });
+    if ("fehler" in e) throw new DomainError(e.fehler);
+    await tx.update(users).set({ profileGuestVisible: e.gast, ...(e.entschieden ? { profileGuestDecidedAt: e.entschieden } : {}) }).where(eq(users.id, userId));
+    await audit(userId, "profile.update", "user", userId, { after: { profileGuestVisible: e.gast } }, tx);
+  });
 }
 
 /** Alle Daten, die zu dieser Person gespeichert sind (Auskunft und Datenübertragbarkeit nach DSGVO). */
@@ -105,7 +135,7 @@ export async function exportCardData(userId: string) {
 
 export async function exportMyData(userId: string) {
   const [user] = await db
-    .select({ id: users.id, email: users.email, name: users.name, bio: users.bio, city: users.city, position: users.position, profilePublic: users.profilePublic, locale: users.locale, createdAt: users.createdAt, onboardedAt: users.onboardedAt, termsAcceptedAt: users.termsAcceptedAt, appleId: users.appleId })
+    .select({ id: users.id, email: users.email, name: users.name, bio: users.bio, city: users.city, position: users.position, profilePublic: users.profilePublic, profileGuestVisible: users.profileGuestVisible, profileGuestDecidedAt: users.profileGuestDecidedAt, locale: users.locale, createdAt: users.createdAt, onboardedAt: users.onboardedAt, termsAcceptedAt: users.termsAcceptedAt, appleId: users.appleId })
     .from(users)
     .where(eq(users.id, userId));
   const [memberships, participations, myComments, stats, badges, reliability, ledger, myPayments, myReceipts, myNotifications, votes, myReviews] = await Promise.all([
@@ -138,13 +168,41 @@ export async function exportMyData(userId: string) {
  * Löscht das Konto, indem alle persönlichen Angaben entfernt werden. Spiele, Ergebnisse und Buchungen bleiben ohne Personenbezug erhalten
  * (Belege und Buchungen müssen wir aufbewahren). Nicht möglich bei Guthaben, offenen Spielen oder wenn man das einzige Team-Admin eines Teams mit Mitspielern ist.
  */
+const KONTO_WIEDERHOLEN = "Dein Konto wird gerade in einem Team oder Spiel geändert. Bitte versuche es in einem Moment noch einmal.";
+const pgCode = (e: unknown): string | undefined => {
+  let x = e as { code?: unknown; cause?: unknown } | undefined;
+  for (let i = 0; i < 4 && x; i++) {
+    if (typeof x.code === "string") return x.code;
+    x = x.cause as typeof x;
+  }
+  return undefined;
+};
+
+/**
+ * Konto löschen. Postgres bricht bei einem Sperrkonflikt eine Transaktion ab (Verklemmung 40P01, Team-Zeile besetzt 55P03 durch NOWAIT): das Konto bleibt dann unverändert, und der Mensch bekommt eine freundliche Meldung
+ * statt eines rohen Datenbankfehlers. Bekannte, sehr enge Ausnahme (kein Datenschaden): ein gleichzeitiges Einfügen mit Spiel- und Team-Bezug (z. B. mutateLobby) hält das Spiel und braucht den Fremdschlüssel auf die
+ * Team-Zeile, die dieser Pfad schon sperrt: Reihenfolge Spiel -> Team gegen Team -> Spiel; die Löschung lässt sich wiederholen.
+ */
 export async function deleteAccount(userId: string) {
+  try {
+    await loescheKonto(userId);
+  } catch (e) {
+    const code = pgCode(e);
+    if (code === "40P01" || code === "55P03") throw new DomainError(KONTO_WIEDERHOLEN);
+    throw e;
+  }
+}
+
+async function loescheKonto(userId: string) {
   await db.transaction(async (tx) => {
     // Zuerst derselbe Advisory-Lock wie bei createCardSetup (Review M4b-1, Fund 3): Kartenanlage und Loeschung serialisieren, sonst legt ein paralleler Setup nach der Loeschung einen neuen Stripe-Kunden
     // mit der alten E-Mail an. Nie warten (wie dort): ist gerade eine Karteneinrichtung dran, bitte gleich noch einmal versuchen.
     const [adv] = (await tx.execute(sql`select pg_try_advisory_xact_lock(hashtextextended(${"card-setup:" + userId}, 0)) as ok`)).rows as { ok: boolean }[];
     if (!adv.ok) throw new DomainError("Deine Karte wird gerade eingerichtet. Bitte versuche es in einem Moment noch einmal.");
 
+    // Backlog 291: die Hallen, zu denen das Konto Zugang hat, ZUERST sperren (Reihenfolge Halle -> Zugang -> Turnier -> Spiel -> Zeile -> Nutzer, docs/BETRIEB.md); ihre offenen Hallenanfragen werden unten bei den Spielen gesperrt.
+    const hallenDesKontos = await hallenAnfragenDesKontos(tx, userId);
+    await lockVenues(tx, hallenDesKontos.venueIds);
     // Zahlungszeilen des Nutzers (als Platz UND als Zahler, 012 M4b): Reihenfolge Spiel -> Abbuchungszeile -> payment_refunds -> Nutzer (Plan 5.2, wie applyChargeInTx und der Streit-Handler).
     // Welche Spiele und Zeilen das sind, steht ohne Sperre fest; gesperrt wird in dieser Reihenfolge, gelesen wird danach unter der Sperre.
     const myChargeIds = await tx.select({ id: paymentCharges.id, matchId: paymentCharges.matchId }).from(paymentCharges).where(or(eq(paymentCharges.userId, userId), eq(paymentCharges.payerUserId, userId)));
@@ -169,6 +227,20 @@ export async function deleteAccount(userId: string) {
     if (lockedTournaments.some((t) => mineInOpenTournament.has(t.id) && ["registration", "payment", "running"].includes(t.status))) {
       throw new DomainError("Du bist noch in einem Turnier eingetragen. Bitte melde dich zuerst ab oder warte, bis es beendet ist.");
     }
+    // Backlog 405: die Team-Zeilen der Mitgliedschaften sperren (nach id sortiert), BEVOR die Nutzerzeile gesperrt wird (Reihenfolge Halle -> Turnier -> TEAM -> Spiel -> Zeile -> Nutzer): mergeTeams sperrt Team -> Spiele und
+    // kopiert Mitglieder ins Zielteam; ohne diese Sperre löschte dieser Pfad nur die schon sichtbaren Zeilen, und ein gleichzeitig kopiertes Mitglied blieb als gelöschtes Konto im Zielteam stehen. Die Teamsperre kommt
+    // VOR der Nutzerzeile: leaveTeam/removeMember halten Team und brauchen danach die Nutzerzeile (Benachrichtigung = Fremdschlüssel), die umgekehrte Reihenfolge wäre ein Zyklus. Gelesen wird erst ohne, dann unter der Sperre
+    // (neues Team: nachsperren, solange noch keine Nutzersperre gehalten wird).
+    const gesperrteTeams = new Set<string>();
+    for (let durchgang = 0; durchgang < 5; durchgang++) {
+      const ids = [...new Set((await tx.select({ teamId: teamMembers.teamId }).from(teamMembers).where(eq(teamMembers.userId, userId))).map((m) => m.teamId))].filter((id) => !gesperrteTeams.has(id)).sort();
+      if (ids.length === 0) break;
+      // NOWAIT: hier ist die Turniersperre schon gehalten, unter ihr wird nie blockierend gewartet (Absage/Finalizer: Turnier -> Spiel; mergeTeams hält ein Team und wartet auf ein Spiel: Dreierzyklus möglich). Ist ein Team
+      // gerade besetzt, bricht die Löschung ab (55P03 -> freundliche Meldung, Konto unverändert). NO KEY UPDATE statt UPDATE: es hält mergeTeams/leaveTeam/removeMember (FOR UPDATE) fern, blockiert aber den Fremdschlüssel-Einfügen
+      // (KEY SHARE) von joinLobby u. a. NICHT; sonst Verklemmung Team -> Spiel (diese Löschung, Spiel danach) gegen Spiel -> Team (joinLobby), belegt in konto-loeschen-halle-antwort-gleichzeitig.test.ts.
+      await tx.select({ id: teams.id }).from(teams).where(inArray(teams.id, ids)).orderBy(teams.id).for("no key update", { noWait: true });
+      for (const id of ids) gesperrteTeams.add(id);
+    }
     // Spiele, die zu einem Turnier gehoeren (auch abgeschlossener/abgesagter Turniere), OHNE Warten sperren (Turnier -> Spiel, nie warten unter der Turniersperre); Teamspiele danach wie bisher blockierend
     const tournamentGameIds = allMatchIds.length === 0 ? [] : (await tx.select({ id: tournamentMatches.matchId }).from(tournamentMatches).where(inArray(tournamentMatches.matchId, allMatchIds))).map((r) => r.id).filter((id): id is string => id !== null);
     await lockGamesNoWait(tx, tournamentGameIds);
@@ -184,9 +256,14 @@ export async function deleteAccount(userId: string) {
             .orderBy(matches.id)
       // NO KEY UPDATE statt UPDATE: hält Phase A, claimNext und mutateLobby (FOR UPDATE/FOR SHARE) fern, verträgt sich aber mit Fremdschlüssel-Einfügern (Key-Share auf das Spiel,
       // z. B. manualRefund: Nutzer zuerst, dann Ledger-Eintrag mit match_id). So gibt es keinen Zyklus Nutzer -> Spiel gegen Spiel -> Nutzer.
-      // Bekannter, sehr enger Rest-Zyklus: mergeTeams sperrt Team -> Spiele, dieser Pfad Spiel -> Team (archiviert unten das Team des einzigen Admins). Folge wäre der Abbruch einer
+      // (Backlog 405: die Team-Zeilen sind oben schon gesperrt, der frühere Rest-Zyklus mergeTeams Team -> Spiele gegen Spiel -> Team entfällt) Folge eines Sperrkonflikts wäre der Abbruch einer
       // der beiden Transaktionen (Deadlock-Erkennung), nichts wird beschädigt; siehe docs/BETRIEB.md.
             .for("no key update", { of: matches });
+    // Backlog 291: Spiele mit einer offenen Hallenanfrage an eine Halle dieses Kontos (revokeAccessOfUser gibt sie unten frei) ebenfalls VOR der Nutzerzeile sperren (die Hallen sind oben schon gesperrt: Halle -> Spiel -> Nutzer):
+    // answerHallRequest hält das Spiel und braucht beim Protokolleintrag einen Schlüssel-Share auf die Nutzerzeile; ohne diese Vorabsperre hielt dieser Pfad die Nutzerzeile und wartete auf das Spiel (Zyklus, 40P01).
+    // Nicht Teil von lockedGames (das sind die Spiele des Nutzers selbst).
+    const hallenSpiele = hallenDesKontos.matchIds.filter((id) => !allMatchIds.includes(id));
+    if (hallenSpiele.length > 0) await tx.select({ id: matches.id }).from(matches).where(inArray(matches.id, hallenSpiele)).orderBy(matches.id).for("no key update");
     const lockedGames = lockedAll.filter((g) => ["lobby", "confirmed"].includes(g.status)); // offene Spiele, Stand beim Sperren
     // Abbuchungszeilen (sortiert), dann Erstattungszeilen (sortiert)
     const chargeIds = myChargeIds.map((c) => c.id).sort();
@@ -244,10 +321,17 @@ export async function deleteAccount(userId: string) {
     await tx.execute(sql`update tournaments set venue_confirmed_by = null where venue_confirmed_by = ${userId}`);
 
     const mine = await tx.select({ teamId: teamMembers.teamId, role: teamMembers.role }).from(teamMembers).where(eq(teamMembers.userId, userId));
+    // unter den Teamsperren neu gelesen (Backlog 405): ein Team, das erst jetzt dazugekommen ist, ist nicht gesperrt und darf hier nicht mehr nachgesperrt werden (Nutzerzeile gehalten: Zyklusgefahr); bitte wiederholen
+    if (mine.some((m) => !gesperrteTeams.has(m.teamId))) throw new DomainError(KONTO_WIEDERHOLEN);
     for (const m of mine.filter((x) => x.role === "admin")) {
       const others = await tx.select({ userId: teamMembers.userId, role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.teamId), sql`${teamMembers.userId} <> ${userId}`));
-      if (others.length > 0 && !others.some((o) => o.role === "admin")) throw new DomainError("Du bist der einzige Admin eines Teams mit Mitgliedern. Bitte mache zuerst jemanden zum Admin.");
-      if (others.length === 0) await tx.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, m.teamId));
+      if (others.length > 0 && !others.some((o) => o.role === "admin")) throw new DomainError("Du bist der einzige Admin eines Teams mit weiteren Spielern. Bitte mache zuerst jemanden zum Admin.");
+      if (others.length === 0) {
+        // wie beim Auflösen eines Teams (team-admin.ts): offene Ausschreibungen und Warteschlange enden mit dem Team
+        await tx.update(matchRequests).set({ status: "cancelled" }).where(and(eq(matchRequests.teamId, m.teamId), eq(matchRequests.status, "open")));
+        await tx.update(matchmakingQueue).set({ status: "cancelled" }).where(and(eq(matchmakingQueue.teamId, m.teamId), eq(matchmakingQueue.status, "waiting")));
+        await tx.update(teams).set({ archivedAt: new Date() }).where(eq(teams.id, m.teamId));
+      }
     }
 
     await tx.delete(teamMembers).where(eq(teamMembers.userId, userId));
@@ -286,6 +370,7 @@ export async function deleteAccount(userId: string) {
         position: null,
         isVerifiedPro: false,
         profilePublic: false,
+        profileGuestVisible: false,
         bannedAt: new Date(),
       })
       .where(eq(users.id, userId));

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { currentMonth, getAlerts, listMatchFinance, monthPeriod, overview, venueCommissionOverview } from "@/server/finance";
+import { listTournamentsWithFailedRefunds } from "@/server/payments/refund";
 import { requirePermission } from "@/server/session";
 
 export const metadata: Metadata = { title: "Admin: Finanzen" };
@@ -15,7 +16,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
   const month = raw && monthPeriod(raw) ? raw : currentMonth();
   const period = monthPeriod(month)!;
 
-  const [o, alerts, matchRows, venueRows] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period)]);
+  const [o, alerts, matchRows, venueRows, turnierErstattungen] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period), listTournamentsWithFailedRefunds()]);
   const cards: [string, number, string?][] = [
     ["Einnahmen (netto nach Erstattungen)", o.revenueCents],
     ["Hallenkosten", o.venueCostCents],
@@ -32,8 +33,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-2xl font-bold">Finanzen</h1>
         <div className="flex gap-2 text-sm">
-          <Link href="/admin/finanzen/ausgaben" className="btn btn-ghost !min-h-9">Ausgaben</Link>
-          <a href={`/admin/finanzen/export?monat=${month}`} className="btn btn-ghost !min-h-9">CSV für {month}</a>
+          <Link href="/admin/finanzen/ausgaben" className="btn btn-ghost">Ausgaben</Link>
+          <a href={`/admin/finanzen/export?monat=${month}`} className="btn btn-ghost">CSV für {month}</a>
         </div>
       </div>
 
@@ -45,6 +46,17 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
         <button className="btn btn-primary">Anzeigen</button>
       </form>
 
+      {turnierErstattungen.length > 0 && (
+        <section id="turnier-erstattungen" className="card space-y-2" aria-label="Turnier-Erstattungen" data-testid="tournament-refunds-open">
+          <h2 className="text-lg font-semibold">Turniere mit gescheiterter Erstattung</h2>
+          <ul className="space-y-1 text-sm">
+            {turnierErstattungen.map((t) => (
+              <li key={t.id}><Link href={`/admin/finanzen/turnier/${t.id}`} className="underline">{t.name}</Link> ({t.n})</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section className="space-y-2" aria-label="Alarme">
         <h2 className="text-lg font-semibold">Alarme {alerts.length > 0 && <span className="ml-1 rounded-full bg-accent px-2 py-0.5 text-xs text-accent-ink">{alerts.length}</span>}</h2>
         {alerts.length === 0 ? (
@@ -55,6 +67,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
               <li key={a.code} className={`card ${a.severity === "high" ? "border-ink" : "border-ink"}`}>
                 <p className="font-semibold">{a.title}</p>
                 <p className="text-sm text-muted">{a.detail}</p>
+                {turnierErstattungen.length > 0 && /refund|dispute/.test(a.code) && <Link href="#turnier-erstattungen" className="text-sm underline">Zu den Turnieren mit gescheiterter Erstattung</Link>}
                 {safeInternalPath(a.href, null) && <Link href={safeInternalPath(a.href, null)!} className="text-sm underline">Ansehen</Link>}
               </li>
             ))}

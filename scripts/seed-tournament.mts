@@ -5,6 +5,8 @@
 //   npx tsx --env-file=.env.local scripts/seed-tournament.mts pay [turnierId] [unbezahlt=2]
 //     in der Zahlungsphase: alle Demo-Spieler zahlen ihren Anteil, bis auf die letzten `unbezahlt` Spieler
 // Ohne Turnier-ID gilt das neueste Turnier.
+import "./lib/sicherer-ausgang.mjs"; // zuerst: kein roher Datenbankfehler im Protokoll
+import { sichereFehlerzeile } from "./lib/sichere-fehlerzeile.mjs";
 import { and, asc, eq, ne } from "drizzle-orm";
 import { db } from "../src/db";
 import { paymentProfiles, teamMembers, users } from "../src/db/schema";
@@ -17,7 +19,7 @@ import { assertSeedAllowed } from "./lib/seed-guard";
 try {
   assertSeedAllowed({ nodeEnv: process.env.NODE_ENV, databaseUrl: process.env.DATABASE_URL });
 } catch (e) {
-  console.error(e instanceof Error ? e.message : e);
+  console.error(sichereFehlerzeile(e));
   process.exit(1);
 }
 
@@ -65,12 +67,15 @@ if (mode === "fill") {
   for (const [name, city] of TEAMS.slice(0, t.maxTeams - existing.length)) {
     const cap = await person(NAMES[seq % NAMES.length]);
     const team = await createTeam(cap.id, { name: `${name} ${tag.slice(-3)}`, city, strength: 3 });
-    await registerTeam(cap.id, t.id, team.id);
+    // Team-Pflicht: eine neue Anmeldung braucht ein vollständiges Team, die Mitglieder kommen deshalb VOR der Anmeldung ins Team
+    const mitspieler = [];
     for (let i = 0; i < 4; i++) {
       const u = await person(NAMES[(seq + i) % NAMES.length]);
       await db.insert(teamMembers).values({ teamId: team.id, userId: u.id, role: "player" }).onConflictDoNothing();
-      await joinAsPlayer(u.id, t.id, team.id);
+      mitspieler.push(u);
     }
+    await registerTeam(cap.id, t.id, team.id);
+    for (const u of mitspieler) await joinAsPlayer(u.id, t.id, team.id);
     demo.push(cap.id);
     await setRosterComplete(cap.id, t.id, true);
   }

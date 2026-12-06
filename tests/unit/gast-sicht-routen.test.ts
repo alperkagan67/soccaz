@@ -84,16 +84,18 @@ describe("Einträge sind vollständig", () => {
     const PERSONEN_FELDER = /\.(userName|authorName|organizerName|captainName|scorer|nickname)\b/;
     // Daten-Module, die ausschließlich Team-, Liga-, Hallen- oder Termin-Namen liefern (geprüft: sie importieren users nicht): je Route benannt statt pauschal erlaubt
     const ERLAUBT: Record<string, string[]> = {
-      "/anmelden": ["locale", "session"],
+      "/anmelden": ["locale", "session", "look-schalter", "einladung-kontext"], // einladung-kontext: nur Teamname und Stadt eines GÜLTIGEN Einladungslinks (dieselben Angaben wie die Einladungsseite für Gäste), kein users-Import, unbekannt/abgelaufen identisch leer; // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (Einstellung look_start_enabled, kein Personenbezug); dieser Test ist keine Schutzdatei
       "/agb": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/hausordnung": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
       "/datenschutz": ["zahlungen-aus"], // Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
-      "/hilfe": ["pricing", "zahlungen-aus"], // Preisliste und der Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
-      "/ligen": ["leagues"],
-      "/ligen/[id]": ["leagues", "league-actions", "requests", "session"], // Tabelle mit Teamnamen; session/requests nur für die Beitrittsschaltfläche der Team-Admins
-      "/profitag": ["pro-events"],
-      "/profitag/[id]": ["pro-events", "league-actions", "requests", "session"], // bewerbende Teams; session/requests nur für die Bewerbung der Team-Admins
-      "/hallen": ["venues"],
+      "/hilfe": ["locale", "pricing", "zahlungen-aus"], // Sprache (Cookie, Texte Deutsch/Englisch), Preisliste und der Schalter Zahlungen AUS (nur Anzeige, keine Personendaten)
+      "/ligen": ["leagues", "look-schalter"], // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (kein Personenbezug); Paket L7c
+      "/ligen/[id]": ["leagues", "league-actions", "requests", "session", "look-schalter"], // Tabelle mit Teamnamen; session/requests nur für die Beitrittsschaltfläche der Team-Admins
+      "/profitag": ["pro-events", "look-schalter"], // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (kein Personenbezug); Paket L10 (auch /ligen/[id], /profitag/[id])
+      "/profitag/[id]": ["pro-events", "league-actions", "requests", "session", "look-schalter"], // bewerbende Teams; session/requests nur für die Bewerbung der Team-Admins
+      "/hallen": ["venues", "look-schalter"], // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (kein Personenbezug)
+      "/teams": ["look-schalter"], // look-schalter: reiner Ein/Aus-Schalter des neuen Looks (Einstellung look_start_enabled, kein Personenbezug); Paket L4c
+      "/spiele": ["look-schalter"], // wie /teams (Livescore); die Personen-Prüfungen darunter (users-Import, Personen-Felder) gelten unverändert
     };
     let gelesen = 0;
     for (const [route, e] of Object.entries(ROUTEN)) {
@@ -135,9 +137,7 @@ describe("Einträge sind vollständig", () => {
         }
       });
       expect(quellen.length, `${route}: Datei nicht gefunden`).toBeGreaterThan(0);
-      // Entfernte Seite (AC-14, /app/guthaben): leitet alle ohne jede Datenabfrage um (kein Servermodul), braucht keinen Zugangsschutz
-      const nurUmleitung = quellen.length === 1 && /redirect\("\/app"\)/.test(quellen[0]) && !/@\/server\//.test(quellen[0]);
-      expect(nurUmleitung || quellen.some((q) => SCHUTZ.test(q)), `${route}: weder Seite noch Layout prüfen die Anmeldung`).toBe(true);
+      expect(quellen.some((q) => SCHUTZ.test(q)), `${route}: weder Seite noch Layout prüfen die Anmeldung`).toBe(true);
       geprueft++;
     }
     expect(geprueft).toBeGreaterThanOrEqual(30);

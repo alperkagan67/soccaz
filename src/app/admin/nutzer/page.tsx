@@ -8,6 +8,8 @@ import { disputeMarks } from "@/server/payments/dispute-admin";
 import { requirePermission } from "@/server/session";
 import { ActionButton } from "@/components/ActionButton";
 import { setOrganizerAction } from "@/server/tournament-actions";
+import { lookAn } from "@/server/look-schalter";
+import { NutzerZeileLook } from "../AdminListenLook";
 import { UserActions } from "./UserActions";
 
 export const metadata: Metadata = { title: "Admin: Nutzer" };
@@ -22,6 +24,7 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/nut
   const page = Number(one(sp.page)) || 1;
   const { rows, hasMore } = await listUsers({ q, role, banned, page });
   const marks = await disputeMarks(rows.map((u) => u.id)); // Zahlungsstreit: nur Markierung, keine automatische Sperre
+  const imLook = await lookAn(); // L9 Teil 2: Zeilen im Look (Schalter look_start_enabled, Standard AUS); bei AUS bleibt die Seite Zeichen für Zeichen die bisherige
 
   return (
     <div className="space-y-4">
@@ -50,7 +53,23 @@ export default async function AdminUsers({ searchParams }: PageProps<"/admin/nut
         <p className="card text-muted">Keine Nutzer gefunden.</p>
       ) : (
         <ul className="space-y-2">
-          {rows.map((u) => (
+          {rows.map((u) => imLook ? (
+            <NutzerZeileLook
+              key={u.id}
+              testId={`user-${u.email}`}
+              name={u.name}
+              meta={`${u.email} · ${u.city ?? "–"} · seit ${formatDateTime(u.createdAt)}`}
+              profi={Boolean(u.isVerifiedPro)}
+              gesperrt={Boolean(u.bannedAt)}
+              streit={marks.get(u.id)}
+              aktionen={
+                <>
+                  <UserActions userId={u.id} role={u.role} banned={Boolean(u.bannedAt)} pro={u.isVerifiedPro} isSelf={u.id === me.id} canSetRole={isOwner(me) && !u.isOwner} />
+                  <ActionButton action={setOrganizerAction.bind(null, u.id, !u.isOrganizer)} label={u.isOrganizer ? "Veranstalter-Recht entziehen" : "Als Turnier-Veranstalter freischalten"} />
+                </>
+              }
+            />
+          ) : (
             <li key={u.id} className="card space-y-2" data-testid={`user-${u.email}`}>
               <div>
                 <p className="font-semibold">

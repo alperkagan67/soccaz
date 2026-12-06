@@ -107,6 +107,11 @@ test.describe("Handy", () => {
       viewport: { width: 390, height: 844 },
       userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1",
     });
+    // der Hinweis kommt erst ab dem zweiten Besuch (Backlog 378): ein Vorbesuch zählt den ersten
+    const vorbesuch = await context.newPage();
+    await vorbesuch.goto("/");
+    await vorbesuch.waitForLoadState("networkidle");
+    await vorbesuch.close();
     const page = await context.newPage();
     await page.goto("/");
     await expect(page.getByText("Zum Home-Bildschirm")).toBeVisible();
@@ -125,7 +130,7 @@ test("Desktop: keine untere Leiste", async ({ page }) => {
 
 test("Push: Einstellungen erklären, wenn der Server nicht eingerichtet ist; Zustellung mit Geräte-Abo bricht nicht", async ({ page, baseURL }) => {
   await newUser(page, "pw2");
-  await page.goto("/app/einstellungen");
+  await page.goto("/app/einstellungen/benachrichtigungen");
   await expect(page.getByText("Push ist auf diesem Server noch nicht eingerichtet.")).toBeVisible();
 
   // Ein Geräte-Abo ist hinterlegt, aber Web-Push ist nicht konfiguriert: protokollieren statt abstürzen

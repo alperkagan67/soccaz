@@ -169,12 +169,26 @@
   --radius-card: var(--radius);
 }
 
+/* Handy (unter sm): Die feste untere Navigation (BottomNav, ca. 57 px, der Mittelknopf ragt 16 px darüber) darf nie ein Ziel verdecken, zu dem der Browser scrollt
+   (Fokus per Tab oder Enter, Anker, scrollIntoView, Klick-Werkzeuge). scroll-padding gilt für alle Seiten, auch für die ohne Footer-Abstand. Test: tests/e2e/anmelden-handy.spec.ts */
+@media (max-width: 639.98px) {
+  html {
+    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 body {
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Backlog 552: auf Fehlerseiten (data-fehlerseite) tritt der Installationshinweis zurück, die Meldung geht vor. Gleicher Weg wie im Assistenten: Regel auf aside[aria-label]. */
+body:has([data-fehlerseite]:not([style*="display: none"]):not([style*="display: none"] *)) aside[aria-label="App installieren"] { display: none; }
+
+/* Backlog 628: im Willkommen (ohne neuen Look) ist „Pflichtfeld“ mindestens 14 px groß */
+[data-willkommen] .text-xs, [data-willkommen] .label { font-size: 0.875rem; }
 
 ::selection {
   background: var(--accent);
@@ -229,6 +243,13 @@ h1, h2, h3 {
 /* Orange als Schrift auf der Tönung --accent-soft (Plaketten, Zähler, Kopf der aktuellen Spiele): --accent-text, mindestens 4,5:1 (AC-27). Ohne TSX-Änderung für Element UND Nachfahren. */
 .bg-accent-soft.text-accent-fg, .bg-accent-soft .text-accent-fg { color: var(--accent-text); }
 .field:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* Backlog 419: Datum und Uhrzeit (datetime-local) auf 390 px. Das native Feld hat eine eigene Mindestbreite und läuft in Flex-/Grid-Spalten über den Rand; dann wird die Uhrzeit abgeschnitten. Darum: schrumpfbar, nie breiter als der Container, Wert linksbündig und mit kleinerem Innenabstand, Teile (Tag, Monat, Jahr, Stunde, Minute) bleiben in einer Zeile. */
+input[type="datetime-local"].field { min-width: 0; max-width: 100%; box-sizing: border-box; text-align: left; padding-inline: 0.65rem; }
+input[type="datetime-local"].field::-webkit-date-and-time-value { min-width: 0; text-align: left; }
+input[type="datetime-local"].field::-webkit-datetime-edit { padding: 0; white-space: nowrap; }
+input[type="datetime-local"].field::-webkit-datetime-edit-fields-wrapper { padding: 0; }
+/* Ursache von Backlog 419 (Privatspiel anlegen, 390 px): das Feld stand in einem Zwei-Spalten-Raster und war nur ~156 px breit; die Uhrzeit passt dort nicht hinein. Ein Raster, das ein Datum-Uhrzeit-Feld enthält, ist auf schmalen Bildschirmen einspaltig (ohne Änderung der Formulare). */
+@media (max-width: 479px) { .grid:has(> [data-field] input[type="datetime-local"]) { grid-template-columns: minmax(0, 1fr); } }
 
 .label { display: block; font-size: 0.85rem; color: var(--muted); margin-bottom: 0.3rem; }
 /* Fehler: keine eigene Farbe, sondern kräftiger Strich und Gewicht in Tinte (Vertrag 007) */
@@ -271,4 +292,40 @@ h1, h2, h3 {
 @media (prefers-reduced-motion: reduce) {
   .reveal-motion.is-animating .reveal-card { animation: reveal-fade var(--dur-reduced) linear both !important; will-change: opacity; }
   .reveal-motion[data-celebrate="true"] [data-testid="player-card-tier"] { animation: none !important; }
+}
+
+/*
+ * Druck (Turniertag-Papier-Fallback, t2q Option B): IMMER hell und schwarz auf Weiß (auch wenn das Gerät im Dunkelmodus ist), ohne Kopf, Menü, Fußzeile und Knöpfe, Inhalt über die volle Breite.
+ * Gilt für alle Seiten; die Spielplan-Druckseite /turniere/<id>/druck setzt zusätzlich @page Querformat. Muss am Dateiende stehen (überstimmt die Dunkel-Regeln gleicher Spezifität).
+ */
+@media print {
+  :root,
+  :root[data-theme="dark"],
+  :root[data-theme="light"] {
+    --bg: #ffffff;
+    --panel: #ffffff;
+    --panel-2: #ffffff;
+    --line: #000000;
+    --control-line: #000000;
+    --ink: #000000;
+    --muted: #1f1f1f;
+    --rim: #000000;
+    --accent-fg: #000000;
+    --accent-text: #000000;
+    color-scheme: light;
+  }
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body > header,
+  body > footer,
+  body > nav,
+  .print-hide {
+    display: none !important;
+  }
+  body > main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
 }

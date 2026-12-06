@@ -53,9 +53,9 @@ export function matchBadge(row: { status: MatchStatus; startsAt: Date }, now: Da
 }
 
 /** Wohin führt eine Zeile? Kommende Spiele in der Lobby, alle anderen auf die Spielseite. */
-export function matchHref(row: { id: string; status: MatchStatus; startsAt: Date }, now: Date = new Date()): string {
+export function matchHref(row: { id: string; status: MatchStatus; startsAt: Date; kind?: MatchKind }, now: Date = new Date()): string {
   const upcoming = phaseOf({ status: row.status, startsAt: row.startsAt, hasPendingResult: false, now }) === "upcoming";
-  return upcoming && (row.status === "lobby" || row.status === "confirmed") ? `/lobby/${row.id}` : `/spiele/${row.id}`;
+  return upcoming && (row.status === "lobby" || row.status === "confirmed") && row.kind !== "tournament" ? `/lobby/${row.id}` : `/spiele/${row.id}`; // Turnierspiele haben keine Lobby
 }
 
 export type StandGame = { id: string; number: number; home: string; away: string; startsAt: Date; timeOpen: boolean; phase: string };

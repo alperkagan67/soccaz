@@ -8,6 +8,7 @@ import { cancelTournament, closeWithJoinedTeams, createTournament, joinAsPlayer,
 import { decideResult } from "@/server/results";
 import { setSetting } from "@/server/settings";
 import { cleanup, makeTeam, makeUser, tokenOf } from "./helpers";
+import { fuelleTeam } from "./helpers-team";
 
 // GESAMT-Test Mitteilungen (und damit Mails: der Versand schickt Titel und Text der Mitteilung): Bei Zahlungen AUS steht in KEINER Mitteilung eines Gratis-Turniers ein Zahlungswort (zahlungsWorte),
 // über den ganzen Ablauf: Anmeldung, Team zurückziehen, vollzählig, Spielplan, Erinnerung, Anmeldeschluss, Schließen mit weniger Teams, Ergebnis, Absage.
@@ -33,6 +34,7 @@ async function gratisTurnier(name: string, maxTeams: number) {
 async function team(tid: string, volllzaehlig: boolean) {
   const captain = await makeUser("cap");
   const tm = await makeTeam(captain.id, "Turnier");
+  await fuelleTeam(tm.id);
   await registerTeam(captain.id, tid, tm.id, await tokenOf(tid));
   for (let i = 1; i < 5; i++) {
     const p = await makeUser("pl");

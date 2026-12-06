@@ -7,6 +7,7 @@ import { teamName } from "./names";
 import { notifyUsers, teamAdminIds } from "./notifications";
 import { DomainError } from "./teams";
 import type { Tx } from "./tx";
+import { kennung } from "@/lib/kennung";
 
 export const CHALLENGE_REPLY_HOURS = 48;
 const MAX_OPEN_CHALLENGES_PER_TEAM = 5;
@@ -15,15 +16,18 @@ const MAX_OPEN_CHALLENGES_PER_TEAM = 5;
  * Ein Klick: Das eigene Team fordert ein anderes direkt heraus. Es entsteht sofort eine öffentliche Lobby (Team A gegen Team B),
  * in der beide Kader mit Ampel zu sehen sind. Das herausgeforderte Team muss annehmen; danach beginnt das Hallen-Veto.
  */
-export async function challengeTeam(userId: string, myTeamId: string, targetTeamId: string): Promise<string> {
+export async function challengeTeam(userId: string, eingabeMyTeamId: string, eingabeTargetTeamId: string): Promise<string> {
+  const myTeamId = kennung(eingabeMyTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  const targetTeamId = kennung(eingabeTargetTeamId); // Eingabe-Kennung in der Schreibweise der Datenbank (Backlog 461)
+  if (!myTeamId || !targetTeamId) throw new DomainError("Team nicht gefunden.");
   if (myTeamId === targetTeamId) throw new DomainError("Du kannst dein eigenes Team nicht herausfordern.");
   return db.transaction(async (tx) => {
     const [role] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, myTeamId), eq(teamMembers.userId, userId)));
-    if (role?.role !== "admin") throw new DomainError("Nur Team-Admins können herausfordern.");
+    if (role?.role !== "admin") throw new DomainError("Nur Captains können herausfordern.");
     // Beide Team-Zeilen in fester Reihenfolge (nach ID) sperren: parallele Aufrufe im selben Paar, auch in Gegenrichtung, laufen nacheinander und
     // ohne Deadlock. Die Prüfung unten sieht danach die bereits festgeschriebene Herausforderung (eigene Anweisung, frischer Snapshot).
-    const rows = await tx.select({ id: teams.id, archivedAt: teams.archivedAt }).from(teams).where(inArray(teams.id, [myTeamId, targetTeamId])).orderBy(teams.id).for("update");
-    if (rows.length !== 2 || rows.some((t) => t.archivedAt)) throw new DomainError("Team nicht gefunden.");
+    const rows = await tx.select({ id: teams.id, archivedAt: teams.archivedAt, kind: teams.kind }).from(teams).where(inArray(teams.id, [myTeamId, targetTeamId])).orderBy(teams.id).for("update");
+    if (rows.length !== 2 || rows.some((t) => t.archivedAt || t.kind !== "team")) throw new DomainError("Team nicht gefunden.");
 
     // Pro Team-Paar nur eine offene Herausforderung, und nicht zu viele auf einmal
     const open = await tx
@@ -74,7 +78,10 @@ export async function acceptChallenge(userId: string, matchId: string) {
   await db.transaction(async (tx) => {
     const m = await lockPending(tx, matchId);
     const [admin] = await tx.select({ role: teamMembers.role }).from(teamMembers).where(and(eq(teamMembers.teamId, m.awayTeamId), eq(teamMembers.userId, userId), eq(teamMembers.role, "admin")));
-    if (!admin) throw new DomainError("Nur Team-Admins des herausgeforderten Teams können annehmen.");
+    if (!admin) throw new DomainError("Nur Captains des herausgeforderten Teams können annehmen.");
+    // Ablehnen bleibt möglich (declineChallenge), nur das Annehmen nicht
+    const beteiligt = await tx.select({ archivedAt: teams.archivedAt, kind: teams.kind }).from(teams).where(inArray(teams.id, [m.homeTeamId, m.awayTeamId]));
+    if (beteiligt.some((t) => t.archivedAt || t.kind !== "team")) throw new DomainError("Diese Herausforderung ist nicht mehr offen.");
     await tx.update(matches).set({ challengeStatus: "accepted", schedulingDeadline: new Date(Date.now() + 48 * 3_600_000) }).where(eq(matches.id, matchId));
     await audit(userId, "challenge.accept", "match", matchId, {}, tx);
     await notifyUsers(
@@ -95,7 +102,7 @@ export async function declineChallenge(userId: string, matchId: string) {
       .select({ teamId: teamMembers.teamId })
       .from(teamMembers)
       .where(and(eq(teamMembers.userId, userId), eq(teamMembers.role, "admin"), inArray(teamMembers.teamId, [m.homeTeamId, m.awayTeamId])));
-    if (!admin) throw new DomainError("Nur Team-Admins der beiden Teams können das.");
+    if (!admin) throw new DomainError("Nur Captains der beiden Teams können das.");
     const withdrawn = admin.teamId === m.homeTeamId;
     await tx.update(matches).set({ schedulingOpen: false }).where(eq(matches.id, matchId));
     await cancelMatchTx(tx, m, userId, withdrawn ? "Die Herausforderung wurde zurückgezogen." : "Die Herausforderung wurde abgelehnt.");

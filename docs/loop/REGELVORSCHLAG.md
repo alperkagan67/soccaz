@@ -347,7 +347,7 @@ Vorschlag: (a) Worker starten einen Server nur mit Beendigung im selben Befehl o
 
 Wer ändert: AGENTS-SETUP.md (Rolle Writer) und CLAUDE.md (Stolperfallen); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
 
 ## 29. Dev-Server für Browserbelege: direkt `node …/next dev`, nie `npm run dev`
 
@@ -357,7 +357,7 @@ Vorschlag: Ein Dev-Server für Browserbelege wird nie über `npm run dev`, sonde
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Writer) und `CLAUDE.md` (Stolperfallen, Speicherregel); Regel-PR (Nutzer mergt). Sammelkandidat, nächster Regel-PR (nicht hetzen; Entscheid t2q).
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR).
+**Status:** nicht übernommen (Entscheid Orchestrator 2026-12-04): braucht zuerst eine Begründung.
 
 ## 30. Worktree-Aufräumen per Skript; Hilfsdateien im Scratchpad
 
@@ -367,7 +367,7 @@ Vorschlag: (a) Der Task Manager führt nach jedem Merge ein Worktree-Aufräum-Sk
 
 Wer ändert: `AGENTS-SETUP.md` (3a: Task Manager und Worker), `CLAUDE.md` (Konventionen, ein Halbsatz); Regel-PR (Nutzer mergt). Sammelkandidat, nächster Regel-PR (Entscheid t2q: JA).
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR). Vermerk (Entscheid Nutzer via t2q): die Allow-Regel für das Skript steht NUR lokal in der `settings.local.json` des Nutzers (nicht versioniert); der Aufruf nur aus dem Hauptrepo auf `main` mit absolutem Pfad steht in `docs/BETRIEB.md` (Abschnitt „Aufräum-Skript für Worktrees“). Der AGENTS-SETUP-3a-Anteil (Task Manager führt Trockenlauf und `--apply` nach jedem Merge und im Herzschlag aus) folgt im nächsten Regel-PR.
+**Status:** nicht als Regel übernommen (Entscheid Orchestrator 2026-12-04): Werkzeugfrage, als Backlog 545 geführt. Vermerk (Entscheid Nutzer via t2q): die Allow-Regel für das Skript steht NUR lokal in der `settings.local.json` des Nutzers (nicht versioniert); der Aufruf nur aus dem Hauptrepo auf `main` mit absolutem Pfad steht in `docs/BETRIEB.md` (Abschnitt „Aufräum-Skript für Worktrees“). Der 3a-Anteil läuft über Backlog 545.
 
 ## 31. Zahlungsformeln und Zahlungspflicht-Texte nie ungated; Zustand-Matrix im Review
 
@@ -377,7 +377,116 @@ Vorschlag: (a) Texte mit Rechtsfolge (Zahlungspflicht, Abbuchung, Betrag, Frist)
 
 Wer ändert: `AGENTS-SETUP.md` (Abschnitt 2.3, Reviewer-Prompt; Rolle Writer: Test-Hinweis); Regel-PR (Nutzer mergt). Sammelkandidat, nächster Regel-PR.
 
-**Status:** offen (Sammelkandidat, noch kein Regel-PR; Entscheid t2q: Kandidat 31).
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
+
+## 32. Doku bündeln: im Code-PR oder in einem Tages-Sammel-PR; main-CI nach Code-Merges; Wartezeit füllen
+
+Anlass: CI-Engpass (Nutzerweisung 2026-12-03): Viele kleine Doku-PRs (Audit, Backlog, Retro, Konzept) belegen die CI-Läufe, die für Code-PRs gebraucht werden, und jeder Doku-PR verlangt `update-branch`, Lauf und Einzel-Merge.
+
+Vorschlag: (a) Doku-Änderungen gehören in den Code-PR, zu dem sie gehören (Audit-Zeile, Backlog-Status, `docs/BETRIEB.md`), oder in EINEN gesammelten Doku-PR pro Tag (`docs/w2-sammel-<datum>`); Einzel-Doku-PRs nur, wenn etwas anderes davon abhängt. (b) Nach einer Merge-Serie prüft der Task Manager die CI von `main` und pusht erst bei grüner main-CI (steht dem Sinn nach schon in CLAUDE.md, Merge-Regel; hier nur als Verweis). (c) Wartezeit füllen: Ein Worker, dessen PR auf CI oder Merge wartet, arbeitet lokal am nächsten Auftrag weiter (steht in HERZSCHLAG.md). (d) Der Doku-Worker meldet den Sammelbranch einmal pro Tag mit SHA und PR-Text-Datei.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Doku-Worker, Abschnitt 3a/3b) und `CLAUDE.md` (Merge-Regel, ein Halbsatz „Doku gebündelt“); Regel-PR (Nutzer mergt). `docs/loop/HERZSCHLAG.md` ist bereits ergänzt (Sammel-PR vom 2026-12-03).
+
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04.
+## 33. Texte von Sicherheits-PRs vor dem Push auf Zustandsbeschreibungen prüfen
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 4); das Repo ist öffentlich.
+
+Vorschlag: Bei PRs mit Sicherheitsbezug prüft der Task Manager vor dem Push den PR-Text: „## Anlass“ bleibt neutral (Härtung mit Backlog-Nummer), „## Änderung“ beschreibt nur den Fix, so weit ihn der öffentliche Diff zeigt; keine Sätze dazu, was vorher möglich war. Dasselbe gilt für Titel und Commit-Texte.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Rolle Writer); Regel-PR (Nutzer mergt).
+
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04.
+
+## 34. Angaben zu offenen Sicherheitsfunden nie in Commits, die gepusht werden können
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 5). Ein späteres Herausnehmen genügt nicht, weil der Verlauf des Branches mit veröffentlicht würde.
+
+Vorschlag: Bis ein Fix gemergt ist, stehen Einzelheiten und Fundstellen nur außerhalb des Repos; im Repo steht höchstens eine neutrale Zeile mit Nummer. Ist doch etwas committet, wird der Branch nie gepusht, sondern die öffentliche Fassung auf einem neuen Branch von `origin/main` aufgebaut.
+
+Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt).
+
+**Status:** übernommen im Regel-PR #690 (CLAUDE.md, Stolperfallen). Entscheid Orchestrator 2026-12-04.
+
+## 35. Löschlisten für Branches immer unmittelbar vor dem Löschen berechnen
+
+Anlass: Retro `docs/retros/2026-12-03-ablauf-lehren.md` (Lehre 3).
+
+Vorschlag: Gelöscht wird nur nach einer frisch erzeugten Liste; ein Branch kommt nur hinein, wenn sein Inhalt in `origin/main` steht, er in keinem Worktree ausgecheckt ist und sein Spitzen-Commit nicht von heute ist.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager, Aufräumen); Regel-PR (Nutzer mergt).
+
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04. Zu den übrigen Lehren des Tages ist kein neuer Kandidat nötig: Warten im Vordergrund (Hook, #653) und Ende-Beleg (Browser-Regel in `CLAUDE.md`) sind schon geregelt.
+
+## 36. Typecheck in Prüfberichten nur mit Exit-Code und Ausgabe
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 1).
+
+Vorschlag: Ein Prüfauftrag verlangt für `npm run typecheck` den Befehl, den Exit-Code und die wörtliche Ausgabe (bei Erfolg die letzten Zeilen). Ein Bericht ohne diese Angaben gilt als nicht geprüft.
+
+Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 6); Regel-PR (Nutzer mergt).
+
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
+
+## 37. Gleichzeitige Testläufe nie in derselben Datenbank
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 2).
+
+Vorschlag: Läufe mit Aufräumen (Integration, Browser-Tests, Erstnutzer-Test) teilen sich nie gleichzeitig eine Datenbank; der Task Manager nennt die Datenbank im Auftrag oder legt die Läufe nacheinander.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Task Manager); Regel-PR (Nutzer mergt).
+
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.2). Entscheid Orchestrator 2026-12-04.
+
+## 38. Port vor dem Serverstart prüfen
+
+Anlass: Retro `docs/retros/2026-12-03-abend-lehren.md` (Lehre 3).
+
+Vorschlag: Vor jedem Serverstart wird der zugeteilte Port mit `netstat -ano` geprüft (Zustand „LISTENING“ oder „ABHÖREN“); danach zählt nur die Bereit-Zeile aus dem eigenen Serverlog. Bei `EADDRINUSE` wird abgebrochen und gemeldet, nie gegen den fremden Server getestet.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** übernommen im Regel-PR #690 (AGENTS-SETUP.md 2.5). Entscheid Orchestrator 2026-12-04.
+
+## 39. Browser-Sperre gilt für die ganze Worker-Datenbank
+
+Anlass: 2026-12-04, ein Integrationslauf in einem zweiten Worktree desselben Workers löschte die Testnutzer eines laufenden Erstnutzer-Tests.
+
+Vorschlag: Eine Erstnutzer- oder Browser-Sperre gilt für die ganze Worker-Datenbank, also für alle Worktrees dieses Workers; bis zum „frei“ laufen in keinem davon Datenbank-Tests. Die Sperrmeldung des Task Managers nennt die Datenbank, nicht den Worktree.
+
+Wer ändert: `AGENTS-SETUP.md` (Rollen Task Manager und Writer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden, für den nächsten gesammelten Regel-PR).
+
+## 40. Nach einem abgebrochenen Integrationslauf die Schalter prüfen
+
+Anlass: 2026-12-04, ein abgebrochener Lauf ließ Zahlungen AN; der folgende Erstnutzer-Test sah „Karte hinterlegen“.
+
+Vorschlag: Nach dem Abbruch eines Integrationslaufs prüft der Worker die Schalter seiner Worker-Datenbank (Zahlungen, Karte und weitere) und setzt sie auf den Ausgangsstand zurück, bevor ein Erstnutzer- oder Browserlauf darauf startet.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, Orchestrator einverstanden).
+
+## 41. Port-Prüfung nicht über das Zustandswort filtern
+
+Anlass: 2026-12-04, eine Messung lief auf einem belegten Port; der Filter auf „LISTENING“ trifft auf deutschem Windows nie („ABHÖREN“), frühere „frei“-Belege waren damit wertlos.
+
+Vorschlag: Der Port wird nie über das Zustandswort „LISTENING“ geprüft, sondern über die leere Gegenstelle, für IPv4 UND IPv6: `netstat -ano | grep -E ':<port> .*(0\.0\.0\.0:0|\[::\]:0)'` (keine Ausgabe = frei). Nur IPv4 zu prüfen reicht nicht, ein Server kann allein auf `[::]` lauschen. Ergänzt Kandidat 38.
+
+Wer ändert: `AGENTS-SETUP.md` (Rolle Writer und Prüfer); Regel-PR (Nutzer mergt).
+
+**Status:** offen (Kandidat, kein Beschluss).
+
+## 42. Testserver mit leerem Stripe-Schlüssel starten
+
+Anlass: 2026-12-04, ein Browser-Fall zur Erstattung schlug lokal fehl, in der CI nicht. In dem Worktree war `STRIPE_SECRET_KEY` gesetzt; ein gesetzter Schlüssel hatte damals Vorrang vor `PAYMENTS_FAKE=1` (`src/server/payments/provider.ts`), der Testserver sprach also mit Stripe statt mit dem Fake-Anbieter. Mit leerer Variable beim Start liefen die Fälle grün.
+
+Vorschlag: Lokale Test- und Dev-Server sowie Playwright-Läufe in Worktrees werden immer mit `STRIPE_SECRET_KEY= PAYMENTS_FAKE=1 …` gestartet; kein Lauf mit Zahlungen AN ohne diese Leerung. `.env*` wird dafür weder gelesen noch geprüft. Ausnahme nur für einen ausdrücklich beauftragten Test gegen die Stripe-Testumgebung.
+
+Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt). Der Task Manager hat die Vorgabe schon als Arbeitsweise angeordnet.
+
+**Status:** offen als zweite Sicherung. Seit #712 wird mit `PAYMENTS_FAKE=1` nie der echte Anbieter benutzt; die Regel bleibt als doppelte Absicherung sinnvoll (Praxis seit 2026-12-04, Regel wartet auf den Nutzer).
 
 ## Nicht Teil dieser Datei
 

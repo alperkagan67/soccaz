@@ -68,7 +68,7 @@ describe("scripts/smoke.mjs --zahlungen-aus (beide Zahlungsschalter AUS)", () =>
     ...pages,
     "/turniere": { status: 200, body: html('<a href="/turniere/' + uuid + '">Cup</a> ' + SMOKE_HINWEIS) },
     "/hilfe": { status: 200, body: html("Hilfe. " + SMOKE_HINWEIS + " Tore und Karten erfassen.") },
-    ["/turniere/" + uuid]: { status: 200, body: html("Kader füllen. Bereit melden.") },
+    ["/turniere/" + uuid]: { status: 200, body: html("Anmeldung läuft. Bereit melden.") },
   };
   const mit = (pfad: string, inner: string) => fake({ ...sauber, [pfad]: { status: 200, body: html(inner) } });
   it("sauber: bestanden (Skripte und Tags zählen nicht, Hinweissatz und Fußball-Karten sind erlaubt)", async () => {
@@ -104,9 +104,9 @@ describe("scripts/smoke.mjs --zahlungen-aus (beide Zahlungsschalter AUS)", () =>
     expect(sichtText(html("Gr&uuml;&szlig;e &quot;x&quot; a&nbsp;b")).trim()).toBe("Grüße \"x\" a b");
   });
   it("sichtText: Inhalt aus nachgeladenen Blöcken NACH </main> wird gelesen (Streaming), Kopfzeile und Skripte nicht", () => {
-    const seite = '<html><body><header>KOPFZEILE Menü</header><main><template id="P:5"></template><!--$--><!--/$--></main><footer>Fußzeile</footer><div hidden id="S:0"><h1>Datenschutz</h1><p>In Soccaz werden derzeit keine Zahlungen abgewickelt.</p></div><script>self.__next_f.push([1,"Zahlungswort Bezahlen"])</script></body></html>';
+    const seite = '<html><body><header>KOPFZEILE Menü</header><main><template id="P:5"></template><!--$--><!--/$--></main><footer>Fußzeile</footer><div hidden id="S:0"><h1>Datenschutz</h1><p>In Socaz werden derzeit keine Zahlungen abgewickelt.</p></div><script>self.__next_f.push([1,"Zahlungswort Bezahlen"])</script></body></html>';
     const text = sichtText(seite);
-    expect(text).toContain("In Soccaz werden derzeit keine Zahlungen abgewickelt.");
+    expect(text).toContain("In Socaz werden derzeit keine Zahlungen abgewickelt.");
     expect(text).not.toContain("KOPFZEILE");
     expect(text).not.toContain("Bezahlen");
   });

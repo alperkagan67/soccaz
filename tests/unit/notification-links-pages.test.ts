@@ -7,6 +7,7 @@ const rows = vi.hoisted(() => ({
   alerts: [] as { code: string; severity: "high" | "medium"; title: string; detail: string; href?: string }[],
 }));
 
+vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Paket L8: die Seite fragt den Look-Schalter; hier gilt die bisherige Darstellung
 vi.mock("@/server/session", () => ({
   requireUser: vi.fn(async () => ({ id: "u1" })),
   requirePermission: vi.fn(async () => ({ id: "u1" })),
@@ -21,6 +22,7 @@ vi.mock("@/server/finance", () => ({
   listMatchFinance: async () => [],
   venueCommissionOverview: async () => [], // Finanzseite zeigt seit 009 M2 die Provision je Halle (hier nicht Gegenstand des Tests)
 }));
+vi.mock("@/server/payments/refund", () => ({ listTournamentsWithFailedRefunds: async () => [] })); // Finanzseite: Hinweis auf Turniere mit gescheiterter Erstattung (hier nicht Gegenstand des Tests)
 const { default: NotificationsPage } = await import("../../src/app/app/benachrichtigungen/page");
 const { default: FinancePage } = await import("../../src/app/admin/finanzen/page");
 

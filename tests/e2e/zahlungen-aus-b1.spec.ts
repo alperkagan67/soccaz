@@ -16,7 +16,7 @@ test.afterEach(async ({ browser }) => {
 });
 
 const GAST_SEITEN = ["/", "/hilfe", "/kontakt", "/agb", "/hausordnung", "/impressum", "/datenschutz", "/anmelden", "/turniere"];
-const NUTZER_SEITEN = ["/app", "/app/einstellungen", "/teams"];
+const NUTZER_SEITEN = ["/app", "/app/einstellungen", "/app/einstellungen/profil", "/app/einstellungen/benachrichtigungen", "/app/einstellungen/konto-loeschen", "/teams"];
 
 async function sichtbarerText(page: Page): Promise<string> {
   // ohne script/style/noscript (Dev-Server legt Pfade und Bündel in die Seite); sonst alles inkl. zugeklappter Abschnitte (textContent)
@@ -98,7 +98,7 @@ test("Zahlungen AN (Gegenprobe): die alten Texte bleiben auf Startseite, AGB, Ha
     expect(await text("/hausordnung"), "Hausordnung").toContain("offene Zahlungen und Reservierungen");
     const nutzer = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
     await newUser(nutzer, "b1an");
-    await nutzer.goto("/app/einstellungen");
+    await nutzer.goto("/app/einstellungen/benachrichtigungen");
     expect(await sichtbarerText(nutzer), "Einstellungen").toContain("Ergebnissen und Zahlungen bekommst du immer");
   } finally {
     await setPlatformSetting("payments_enabled", false);

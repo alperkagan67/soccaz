@@ -69,18 +69,26 @@ test("Sprache: Englisch wählen, bleibt erhalten, Deutsch bleibt Standard", asyn
   await expect(page.getByRole("heading", { name: /Hallenfußball/ })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "de");
 
+  // Fußzeile ohne Umschalter: die Sprache wählt man auf /hilfe (dort sind beide Sprachen vollständig)
+  await expect(page.getByRole("button", { name: "English" })).toHaveCount(0);
+  await page.goto("/hilfe");
   await page.waitForLoadState("networkidle");
   await clickWhenReady(page, "English");
-  await expect(page.getByRole("heading", { name: /Indoor football/ })).toBeVisible();
-  await expect(page.getByRole("navigation").getByRole("link", { name: "Open lobbies" }).first()).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Help and questions", level: 1 })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: /Indoor football/ })).toBeVisible(); // der Cookie gilt auf allen Seiten
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Open games" }).first()).toBeVisible();
   await page.goto("/anmelden");
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible();
 
   await page.reload();
   await expect(page.getByRole("heading", { name: "Sign in" })).toBeVisible(); // bleibt erhalten
 
+  await page.goto("/hilfe");
   await page.waitForLoadState("networkidle");
   await clickWhenReady(page, "Deutsch");
+  await expect(page.getByRole("heading", { name: "Hilfe und Fragen", level: 1 })).toBeVisible();
+  await page.goto("/anmelden");
   await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
 });

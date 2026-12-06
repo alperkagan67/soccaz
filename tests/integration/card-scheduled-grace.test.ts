@@ -75,7 +75,7 @@ describe("Planer und Fenster", () => {
   it("zweite Schicht: cancelMatchTx (auch System/Job, actorId null) wirft bei vorhandenen Abbuchungszeilen und aendert nichts", async () => {
     const g = await game(72, 90 * 60_000);
     const m = await stateOf(g.match.id);
-    await expect(db.transaction((tx) => cancelMatchTx(tx, m, null, "Test"))).rejects.toThrow(/Abbuchung/);
+    await expect(db.transaction((tx) => cancelMatchTx(tx, m, null, "Test"))).rejects.toThrow(/schon abgebucht/);
     const after = await stateOf(g.match.id);
     expect(after.status).toBe("lobby");
     expect(after.cancelRequestedAt).toBeNull();

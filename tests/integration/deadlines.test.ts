@@ -3,20 +3,21 @@ import { and, eq, inArray, like, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLog, matchParticipants, matches, paymentCharges, teamMembers, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
-import { matchOptions, matchVetoHalls } from "@/db/schema-matchmaking";
+import { matchHallRequests, matchOptions, matchVetoHalls } from "@/db/schema-matchmaking";
 import { ledgerEntries } from "@/db/schema-finance";
 import { abortDeadline, fixDeadline, hasLongLead } from "@/lib/deadlines";
 import { audit } from "@/server/audit";
 import { acceptChallenge, challengeTeam } from "@/server/challenges";
 import { finalConfirm, joinLobby, leaveLobby, removeParticipant, setReady } from "@/server/lobby";
 import { assertMinLead } from "@/server/min-lead";
-import { createPrivateGame, joinPrivateGame } from "@/server/privategame";
-import { cancelUnderfilledLobbies, closeLobbiesAtDeadline, settleDueMatches } from "@/server/scheduled";
+import { joinPrivateGame } from "@/server/privategame";
+import { altesPrivatspiel as createPrivateGame } from "./helpers-privat-alt";
+import { cancelUnderfilledLobbies, closeLobbiesAtDeadline } from "@/server/scheduled";
 import { proposeOption, voteOption } from "@/server/scheduling";
 import { setSetting } from "@/server/settings";
 import { banHall } from "@/server/veto";
 import { leaveClosed } from "@/server/wallet";
-import { addPlayer, cleanup, grantVenueAccess, makeMatch, makeTeam, makeUser, reloadMatch, answerHall, seedShare } from "./helpers";
+import { addPlayer, cleanup, grantVenueAccess, makeMatch, makeTeam, makeUser, reloadMatch, answerHall } from "./helpers";
 
 beforeAll(async () => {
   await setSetting(null, "payments_enabled", true);
@@ -269,19 +270,6 @@ describe("Frist-Regel: Privatspiel und Altspiele", () => {
     await expect(joinPrivateGame((await makeUser("dlp")).id, closed.token)).rejects.toThrow(/gesperrt/);
   });
 
-  it("neue Privatspiele fallen nicht unter die alte 24-h-Mietprüfung; Altspiele (legacy_share_model) schon", async () => {
-    const { cancelUncoveredPrivateGames } = await import("@/server/privategame");
-    const fresh = await priv(72);
-    const old = await priv(72);
-    await db.update(matches).set({ legacyShareModel: true }).where(eq(matches.id, old.match.id));
-    const due = new Date(Date.now() + 49 * H);
-    await cancelUncoveredPrivateGames(due);
-    expect(await statusOf(fresh.match.id)).not.toBe("cancelled");
-    // die Altspiele prüfen weiter bis zu ihrem Anstoß; nicht gedeckt (nichts bezahlt) heißt Absage, wenn Zahlungen laufen
-    const afterDeadline = new Date(Date.now() + 49 * H);
-    await cancelUncoveredPrivateGames(afterDeadline);
-    expect(await statusOf(old.match.id)).toBe("cancelled");
-  });
 
   it("neue Privatspiele werden zur Frist abgesagt, wenn nicht alles bezahlt ist; Altspiel-Teamspiele bleiben bei ihrem Pfad", async () => {
     const g = await priv(72);
@@ -373,7 +361,7 @@ describe("Frist-Regel im Kartenmodell (Ersatz der Guthaben-Fristtests)", () => {
     expect(m.settledAt).toBeNull(); // in der Lobby wird nichts mehr gebucht
   });
 
-  // R-T328 A (w2/w4): Gegenstücke zu "die alte 24-h-Prüfung sagt neue Spiele nicht mehr ab" und "settleDueMatches fasst neue Spiele beim Anstoß nicht an" mit einer NICHT bereiten Lobby
+  // R-T328 A (w2/w4): Gegenstück zu "die alte 24-h-Prüfung sagt neue Spiele nicht mehr ab" mit einer NICHT bereiten Lobby
   // bzw. einem bestätigten, nicht abgerechneten Kartenspiel (die Ersatztests oben nutzten ein abbuchungsbereites Spiel und fingen die Zeilen "isDeadlineModel -> continue" in scheduled.ts nicht).
   it("die alte 24-h-Prüfung sagt neue Spiele nicht mehr ab: eine Lobby mit Karten, aber ohne Bereit wird von der Frist-Regel (48 h) abgesagt, nicht von der 24-h-Prüfung; vorher nicht, genau einmal", async () => {
     const g = await teamGame(72);
@@ -390,15 +378,6 @@ describe("Frist-Regel im Kartenmodell (Ersatz der Guthaben-Fristtests)", () => {
     await cancelUnderfilledLobbies(new Date(start.getTime() - 22 * H)); // zweiter Lauf: keine zweite Absage
     expect(await cancelAudits(g.match.id)).toHaveLength(1);
     await noLedger(g.match.id);
-  });
-
-  it("settleDueMatches fasst neue Spiele beim Anstoß nicht an: ein bestätigtes, voll 'bezahltes' (Altgeld-Fixture) Spiel wird nicht abgerechnet (gebucht wird bei der Abbuchung, nicht beim Anstoß)", async () => {
-    const g = await teamGame(72);
-    for (const p of g.all) await seedShare(p.id, g.match.id, 800); // Summe der Anteile = Preis: die alte Abrechnung KÖNNTE buchen
-    await db.update(matches).set({ status: "confirmed" }).where(eq(matches.id, g.match.id));
-    const start = await startOf(g.match.id);
-    expect(await settleDueMatches(new Date(start.getTime() + 60_000))).toBe(0);
-    expect((await reloadMatch(g.match.id)).settledAt).toBeNull();
   });
 
   it("Termin erst nachträglich festgelegt (Terminwahl): der Vorlauf zählt ab der Terminfestlegung, nicht ab der Anlage", async () => {
@@ -424,5 +403,95 @@ describe("Frist-Regel im Kartenmodell (Ersatz der Guthaben-Fristtests)", () => {
     await Promise.all([closeLobbiesAtDeadline(at), closeLobbiesAtDeadline(at)]);
     expect(await statusOf(g.match.id)).not.toBe("cancelled");
     await noLedger(g.match.id);
+  });
+});
+
+describe("Vertrag 011 AC-10, Frist-Job: Halle mit Zugang hat bis zur Frist nicht zugesagt", () => {
+  beforeAll(async () => {
+    await setSetting(null, "card_payments_enabled", true); // Kartenmodell (Zahlungen AN + Karte AUS wäre die Pause: dann sagt der Job nie ab)
+  });
+  afterAll(async () => {
+    await setSetting(null, "card_payments_enabled", false);
+  });
+  let nr = 0;
+  /** Hallenanfrage läuft (Veto "halls"): je Eintrag eine Halle; "unmanaged" = ohne Zugang, die anderen mit Zugang. */
+  async function hallenanfrage(matchId: string, stati: ("pending" | "confirmed" | "unmanaged" | "declined")[]) {
+    await db.update(matches).set({ vetoStatus: "halls", vetoTurnDeadline: new Date(Date.now() + 6 * H) }).where(eq(matches.id, matchId));
+    for (const [position, status] of stati.entries()) {
+      const [v] = await db.insert(venues).values({ name: `E2E Echtort AC10 ${++nr} ${Math.random().toString(36).slice(2, 6)}`, city: "Essen" }).returning();
+      if (status !== "unmanaged") await grantVenueAccess(v.id, (await makeUser("hz")).id);
+      await db.insert(matchHallRequests).values({ matchId, venueId: v.id, position, status });
+    }
+  }
+  const keineBuchung = async (id: string) => {
+    expect(await db.select().from(paymentCharges).where(eq(paymentCharges.matchId, id))).toHaveLength(0); // Karte bleibt unbelastet
+    expect(await entriesOf(id)).toHaveLength(0); // kein Hauptbuch-Eintrag
+  };
+
+  it("langer Vorlauf: genau zur 48-h-Frist fällt das Spiel aus (eine Millisekunde vorher nicht), nichts abgebucht", async () => {
+    const g = await teamGame(80, 10, 8); // 90 Stunden Vorlauf bei der Anlage, jetzt noch 80
+    await hallenanfrage(g.match.id, ["pending", "pending"]);
+    const start = await startOf(g.match.id);
+    await closeLobbiesAtDeadline(new Date(fixDeadline(start).getTime() - 1));
+    expect(await statusOf(g.match.id)).not.toBe("cancelled");
+    await closeLobbiesAtDeadline(fixDeadline(start));
+    expect(await statusOf(g.match.id)).toBe("cancelled");
+    await keineBuchung(g.match.id);
+  });
+
+  it("kurzer Vorlauf: genau 1 Stunde vor Anstoß fällt das Spiel aus, nichts abgebucht", async () => {
+    const g = await teamGame(5, 0, 8);
+    await hallenanfrage(g.match.id, ["pending"]);
+    const start = await startOf(g.match.id);
+    await closeLobbiesAtDeadline(new Date(abortDeadline(start).getTime() - 1));
+    expect(await statusOf(g.match.id)).not.toBe("cancelled");
+    await closeLobbiesAtDeadline(abortDeadline(start));
+    expect(await statusOf(g.match.id)).toBe("cancelled");
+    await keineBuchung(g.match.id);
+  });
+
+  it("nur additiv: mit einer Zusage, mit einer Halle ohne Zugang im Rennen, ohne offene Anfrage und ohne Anfragezeilen bleibt es bei der bisherigen Regel (keine Absage, solange das Veto läuft)", async () => {
+    for (const stati of [
+      ["confirmed", "pending"],
+      ["unmanaged", "pending"],
+      ["declined", "declined"],
+      [],
+    ] as const) {
+      const g = await teamGame(30, 100, 8);
+      await hallenanfrage(g.match.id, [...stati]);
+      const start = await startOf(g.match.id);
+      await closeLobbiesAtDeadline(new Date(abortDeadline(start).getTime() + 60_000));
+      await closeLobbiesAtDeadline(new Date(start.getTime() - 30 * 60_000));
+      expect(await statusOf(g.match.id), JSON.stringify(stati)).not.toBe("cancelled");
+    }
+  });
+
+  it("das Veto läuft schon (Zusage liegt vor): keine Absage; Hallenwahl abgeschlossen: wie bisher", async () => {
+    const g = await teamGame(30, 100, 8);
+    await hallenanfrage(g.match.id, ["confirmed"]);
+    await db.update(matches).set({ vetoStatus: "running" }).where(eq(matches.id, g.match.id));
+    const start = await startOf(g.match.id);
+    await closeLobbiesAtDeadline(new Date(abortDeadline(start).getTime() + 60_000));
+    expect(await statusOf(g.match.id)).not.toBe("cancelled");
+  });
+
+  it("Abbuchung angelaufen (Abbuchungszeilen): der Job sagt auch ohne Hallen-Zusage nie ab (Erstattung läuft über den Karten-Weg)", async () => {
+    const g = await teamGame(80, 10, 8);
+    await hallenanfrage(g.match.id, ["pending"]);
+    await db.insert(paymentCharges).values({ matchId: g.match.id, userId: g.adminA.id, amountCents: 800, idempotencyKey: `h5-ac10-${g.match.id}` });
+    const start = await startOf(g.match.id);
+    await closeLobbiesAtDeadline(fixDeadline(start));
+    expect(await statusOf(g.match.id)).not.toBe("cancelled");
+  });
+
+  it("zweiter Lauf und parallele Läufe: genau eine Absage", async () => {
+    const g = await teamGame(80, 10, 8);
+    await hallenanfrage(g.match.id, ["pending"]);
+    const start = await startOf(g.match.id);
+    const zahlen = await Promise.all([closeLobbiesAtDeadline(fixDeadline(start)), closeLobbiesAtDeadline(fixDeadline(start)), closeLobbiesAtDeadline(fixDeadline(start))]);
+    expect(zahlen.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(1);
+    expect(await statusOf(g.match.id)).toBe("cancelled");
+    expect(await closeLobbiesAtDeadline(fixDeadline(start))).toBe(0);
+    await keineBuchung(g.match.id);
   });
 });
