@@ -87,6 +87,13 @@ describe("AC-9: automatische Absage", () => {
     await runSubstitutes({ matchId: g.match.id });
     await runRefunds();
     expect((await stateOf(g.match.id)).status).toBe("cancelled");
+    const erstattet = (await refundsOf(g.match.id)).filter((r) => r.status === "succeeded");
+    expect(erstattet.length).toBeGreaterThan(0);
+    // zweiter Lauf: nichts wird doppelt erstattet
+    await runSubstitutes({ matchId: g.match.id });
+    await runRefunds();
+    expect((await refundsOf(g.match.id)).filter((r) => r.status === "succeeded")).toHaveLength(erstattet.length);
+    expect(refundCalls()).toHaveLength(erstattet.length);
   });
 
   it("solange das Fenster läuft: KEINE Absage und kein Nachrücken", async () => {

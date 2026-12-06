@@ -43,7 +43,7 @@ describe("lobbyStand: Hauptaktion je Rolle", () => {
   it("Abgesagt: keine Aktion; vorbei: Zur Spielseite; eigener Abbuchungsfehler: EIN Schritt je Fall (5b)", () => {
     expect(mit({ status: "cancelled", active: false }).aktion).toBeNull();
     expect(mit({ status: "played", active: false }).aktion).toBe("spielseite");
-    expect(mit({ cardOn: true, chargeFailure: "abgelaufen" }).aktion).toBeNull(); // nichts zu tun, der Platz wird neu vergeben
+    expect(mit({ cardOn: true, chargeFailure: "abgelaufen" }).aktion).toBeNull(); // nichts zu tun, das Spiel wird abgesagt
     expect(mit({ cardOn: true, chargeFailure: "freigabe" }).aktion).toBe("freigeben");
     expect(mit({ cardOn: true, chargeFailure: "karte" }).aktion).toBe("karte");
   });

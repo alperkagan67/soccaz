@@ -58,7 +58,7 @@ describe("Fehlerzustand in MyActions: genau EIN Primary je Fall", () => {
   it("abgelaufen: kein Primary und kein Schritt, nur der Grund und der Satz zur Neuvergabe", async () => {
     const out = await actions(abgelaufen, null);
     expect(primaries(out)).toBe(0);
-    expect(out).toContain("Dein Platz wird neu vergeben");
+    expect(out).toContain("Das Spiel wird abgesagt, alle bekommen ihr Geld zurück");
     expect(out).not.toContain("authorize-fake");
   });
   it("ohne Hauptaktion von außen bleibt auch im Fehlerzustand alles ruhig (Besitzer der Hauptaktion ist allein dein Stand)", async () => {
@@ -102,7 +102,7 @@ describe("Captain-Leiste (reine Darstellung, die Seite entscheidet, wer sie beko
     expect(out).toContain("Nächster Schritt: den Anteil übernehmen.");
     expect(out.match(/Anteil übernehmen<\/button>/g)).toHaveLength(1);
     expect(out).toContain("Der Spieler hat bis 21:10 Uhr Zeit (die Bank braucht eine Freigabe).");
-    expect(out).toContain("Der Platz wird neu vergeben.");
+    expect(out).toContain("Das Spiel wird abgesagt, alle bekommen ihr Geld zurück.");
     expect(primaries(out)).toBe(0);
   });
 });

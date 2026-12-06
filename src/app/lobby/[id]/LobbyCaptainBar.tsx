@@ -38,7 +38,7 @@ export function LobbyCaptainBar({ teams, failures, children }: { teams: CaptainT
               <li key={f.userId} className="space-y-2" data-testid="charge-failed-player">
                 <p>
                   <strong>{f.name}</strong>: {f.text}{" "}
-                  {f.step ? "Nächster Schritt: den Anteil übernehmen." : f.until ? `Der Spieler hat ${f.until} Zeit${f.authorizing ? " (die Bank braucht eine Freigabe)" : ""}.` : "Der Platz wird neu vergeben."}
+                  {f.step ? "Nächster Schritt: den Anteil übernehmen." : f.until ? `Der Spieler hat ${f.until} Zeit${f.authorizing ? " (die Bank braucht eine Freigabe)" : ""}.` : "Das Spiel wird abgesagt, alle bekommen ihr Geld zurück."}
                 </p>
                 {f.step}
               </li>

@@ -102,7 +102,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                   {/* EIN nächster Schritt je Fall (lobby-fehler.ts): abgelaufen = keiner (nur der ruhige Link „Andere Spiele suchen“, keine Hauptaktion), Freigabe = Freigabe-Knopf (andere Karte nur eingeklappt), sonst Karte ändern */}
                   {fall === "abgelaufen" && (
                     <div className="space-y-2">
-                      <p className="text-sm text-muted" data-testid="charge-failed-expired">Das Zeitfenster ist abgelaufen. Dein Platz wird neu vergeben.</p>
+                      <p className="text-sm text-muted" data-testid="charge-failed-expired">Das Zeitfenster ist abgelaufen. Das Spiel wird abgesagt, alle bekommen ihr Geld zurück.</p>
                       {/* ruhiger Ausweg (Ghost, KEINE zweite Hauptaktion; „Dein Stand“ bleibt ohne Aktion): Pilot-P2, Lauf 2 P2-7 */}
                       <Link href="/suche" className="btn btn-ghost" data-testid="charge-failed-search">Andere Spiele suchen</Link>
                     </div>
