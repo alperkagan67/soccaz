@@ -4,6 +4,8 @@ import { ConnectAccountInvalidError, ConnectAccountMismatchError, ConnectAccount
 import { connectEvent, expectNoCardData, readyAccount } from "../integration/helpers-connect";
 
 // D-Vorbau (Testplan neustart/d-testplan.md, E1 bis E11, E14): der Fake kann Connect, ohne Konto verhält er sich wie vor Connect (Gegenproben).
+// Bewusst nicht hier: E12 (Hauptbuch im Modell "connect" ist Produktcode, kommt mit D4; hier nur die Gebühr-Abfrage), E13 (Startsperre für Live-Schlüssel braucht connect_enabled, kommt mit D1)
+// und die E10-Helfer disputeEvents/applicationFeeRefundedEvent (kommen mit D5, sie brauchen den Webhook-Code; bis dahin reicht connectEvent).
 const meta = { userId: "u1", matchId: "m1" };
 const charge = (extra: object = {}, key = "k1") => ({ customerId: "cus_1", paymentMethodId: "pm_1", amountCents: 800, idempotencyKey: key, metadata: meta, ...extra });
 const refund = (pi: string, extra: object = {}, amountCents = 800, key = "r1") => ({ paymentIntentId: pi, amountCents, idempotencyKey: key, metadata: { userId: "u1", chargeId: "c1" }, ...extra });
@@ -151,7 +153,10 @@ describe("Fake: Erstattung mit Provision (E8) und Fehlerbilder (E9)", () => {
     const teil = async (cents: number, key: string) => (await p.createRefund(refund(r.id, { stripeAccount: a, refundApplicationFee: true }, cents, key))).applicationFeeRefundCents;
     expect(await teil(300, "t1")).toBe(30); // floor(80*300/800)
     expect(await teil(500, "t2")).toBe(50); // Rest, Summe 80
-    expect(await teil(100, "t3")).toBe(0); // über den Betrag hinaus: nichts mehr
+    // über den Betrag hinaus: wie Stripe abgelehnt (kein Erfolg mit 0), der Rest bleibt unberührt
+    const zuviel = await p.createRefund(refund(r.id, { stripeAccount: a, refundApplicationFee: true }, 100, "t3"));
+    expect(zuviel).toMatchObject({ status: "failed", failureCode: "charge_already_refunded" });
+    expect(zuviel).not.toHaveProperty("applicationFeeRefundCents");
     const q = new FakeProvider();
     const b = await readyAccount(q, "v1");
     const r2 = await q.createPaymentIntent(charge({ stripeAccount: b, applicationFeeCents: 99, amountCents: 799 }));
@@ -211,6 +216,47 @@ describe("Fake: Testtreue zu Stripe (Review D-Vorbau)", () => {
     const ro = await p.createPaymentIntent(charge({}, "ko"));
     await expect(p.createRefund(refund(ro.id, {}))).rejects.toBeInstanceOf(PaymentIdempotencyError); // Konto weg ebenso
     await expect(p.createRefund(refund(r.id, { stripeAccount: b }))).rejects.toBeInstanceOf(ConnectAccountMismatchError); // falsches Konto zur Zahlung bleibt ein Mismatch
+  });
+});
+
+describe("Fake: Über-Erstattung und Gebühr (Review D-Vorbau)", () => {
+  it("lehnt eine Erstattung über den erstattbaren Rest ab; Gegenprobe: genau der Rest geht, eine Wiederholung zählt nicht doppelt", async () => {
+    const p = new FakeProvider();
+    const a = await readyAccount(p, "v1");
+    const r = await p.createPaymentIntent(charge({ stripeAccount: a, applicationFeeCents: 80 }));
+    const erst = (cents: number, key: string) => p.createRefund(refund(r.id, { stripeAccount: a, refundApplicationFee: true }, cents, key));
+    expect((await erst(900, "z1")).failureCode).toBe("charge_already_refunded"); // schon die erste ist zu groß
+    expect((await erst(500, "z2")).status).toBe("succeeded");
+    expect((await erst(500, "z3")).failureCode).toBe("charge_already_refunded"); // nur 300 übrig
+    expect((await erst(500, "z2")).status).toBe("succeeded"); // Wiederholung von z2 (gleicher Schlüssel): kein zweites Mal gezählt
+    expect((await erst(300, "z4")).status).toBe("succeeded"); // genau der Rest
+    expect((await erst(1, "z5")).failureCode).toBe("charge_already_refunded");
+  });
+  it("Gegenprobe: ohne Konto bleibt das Verhalten wie vor Connect (keine Prüfung des Rests)", async () => {
+    const p = new FakeProvider();
+    const r = await p.createPaymentIntent(charge());
+    expect((await p.createRefund(refund(r.id, {}, 800, "a1"))).status).toBe("succeeded");
+    expect((await p.createRefund(refund(r.id, {}, 800, "a2"))).status).toBe("succeeded");
+  });
+  it("gleicher Schlüssel zweimal (ohne Wiederhol-Modus) gibt dieselbe Provision zurück, ohne die Basis zu verschieben", async () => {
+    const p = new FakeProvider();
+    const a = await readyAccount(p, "v1");
+    const r = await p.createPaymentIntent(charge({ stripeAccount: a, applicationFeeCents: 80 }));
+    const erst = (cents: number, key: string) => p.createRefund(refund(r.id, { stripeAccount: a, refundApplicationFee: true }, cents, key));
+    expect((await erst(300, "w1")).applicationFeeRefundCents).toBe(30);
+    expect((await erst(300, "w1")).applicationFeeRefundCents).toBe(30); // Wiederholung: gleich
+    expect((await erst(500, "w2")).applicationFeeRefundCents).toBe(50); // Basis unverändert: Summe genau 80
+  });
+  it("E12: die Gebühr einer Zahlung auf dem Konto kommt mit dem richtigen Konto, ohne oder mit falschem Konto nicht", async () => {
+    const p = new FakeProvider();
+    const a = await readyAccount(p, "v1");
+    const b = await readyAccount(p, "v2");
+    const r = await p.createPaymentIntent(charge({ stripeAccount: a, applicationFeeCents: 80 }));
+    expect(await p.retrieveChargeFee(r.id, { stripeAccount: a })).toBeNull(); // noch nicht verfügbar (Standard)
+    p.setFee(r.id, 31);
+    expect(await p.retrieveChargeFee(r.id, { stripeAccount: a })).toBe(31);
+    await expect(p.retrieveChargeFee(r.id, { stripeAccount: b })).rejects.toBeInstanceOf(ConnectAccountMismatchError);
+    await expect(p.retrieveChargeFee(r.id)).rejects.toBeInstanceOf(ConnectAccountMismatchError);
   });
 });
 

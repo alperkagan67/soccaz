@@ -26,13 +26,13 @@ export const FAKE_CONNECT_SIGNING_KEY = "fake-connect-signing-key-for-tests";
 export type FakeRefundOutcome = "succeeded" | "pending" | "failed" | "disputed" | "error" | "insufficient_funds" | "account_invalid";
 const short = (v: string) => createHash("sha256").update(v).digest("hex").slice(0, 16);
 
-/** Anbieter für Tests und lokale Entwicklung: deterministisch, ohne Netz, ohne Schlüssel. Gleicher idempotencyKey ergibt dieselbe ID. */
 type RefundInput = Parameters<ConnectProvider["createRefund"]>[0];
 
 /** Nur bei Connect-Aufrufen ins Protokoll: ohne Konto bleiben die Einträge in calls exakt wie vor Connect. */
 const connectArgs = (input: { stripeAccount?: string; applicationFeeCents?: number; refundApplicationFee?: boolean }) =>
   input.stripeAccount ? { stripeAccount: input.stripeAccount, ...(input.applicationFeeCents !== undefined ? { applicationFeeCents: input.applicationFeeCents } : {}), ...(input.refundApplicationFee !== undefined ? { refundApplicationFee: input.refundApplicationFee } : {}) } : {};
 
+/** Anbieter für Tests und lokale Entwicklung: deterministisch, ohne Netz, ohne Schlüssel. Gleicher idempotencyKey ergibt dieselbe ID. */
 export class FakeProvider implements ConnectProvider {
   readonly name = "fake" as const;
   readonly calls: { method: string; args: unknown }[] = [];
@@ -41,6 +41,17 @@ export class FakeProvider implements ConnectProvider {
   private readonly unusable = new Set<string>();
   private readonly outcomes = new Map<string, FakeChargeOutcome>();
   private readonly fees = new Map<string, number | null>();
+
+  // Connect-Zustand (Vertrag 015). Die Methoden dazu stehen im Abschnitt "Connect" weiter unten; ohne stripeAccount bleibt all das ungenutzt.
+  private readonly accounts = new Map<string, { venueId: string; chargesEnabled: boolean; detailsSubmitted: boolean; requirementsDue: string[]; disabledReason: string | null; deauthorized: boolean }>();
+  private readonly accountKeys = new Map<string, string>();
+  private readonly clones = new Map<string, { account: string; source: string; consumed: boolean }>();
+  private readonly keyAccounts = new Map<string, string | null>();
+  private chargeGate: Promise<void> | null = null;
+  private readonly refundKeyAccounts = new Map<string, string | null>(); // Idempotenzschlüssel einer Erstattung -> Konto (leer = ohne Konto)
+  private readonly refundedSoFar = new Map<string, { amount: number; fee: number }>(); // je PaymentIntent: erstatteter Betrag und zurückgegebene Provision (kumuliert)
+  private readonly refundCounted = new Set<string>(); // Schlüssel, deren Betrag schon in refundedSoFar zählt (eine Wiederholung zählt nicht doppelt)
+
   constructor(
     private readonly webhookSecret = FAKE_WEBHOOK_SECRET,
     private readonly connectSigningKey = FAKE_CONNECT_SIGNING_KEY,
@@ -188,8 +199,6 @@ export class FakeProvider implements ConnectProvider {
     this.replayRefunds = on;
   }
 
-  private readonly refundKeyAccounts = new Map<string, string | null>();
-
   private async createRefundFresh(input: RefundInput): Promise<RefundResult> {
     const gespeichert = this.intents.get(input.paymentIntentId)?.stripeAccount ?? null;
     const bekannt = this.intents.has(input.paymentIntentId);
@@ -208,12 +217,26 @@ export class FakeProvider implements ConnectProvider {
     if (outcome === "account_invalid") return { id: "", status: "failed", failureCode: "account_invalid" };
     const status = outcome === "pending" ? "pending" : "succeeded";
     if (!input.stripeAccount) return { id, status, failureCode: null }; // ohne Konto exakt wie vor Connect
+    // Wie Stripe: mehr als der noch erstattbare Rest wird abgelehnt (charge_already_refunded). Eine Wiederholung desselben Schlüssels zählt nicht noch einmal.
+    const gezahlt = this.intents.get(input.paymentIntentId)?.amountCents ?? null;
+    const schon = this.refundedSoFar.get(input.paymentIntentId)?.amount ?? 0;
+    const wiederholung = this.refundCounted.has(input.idempotencyKey);
+    if (!wiederholung && gezahlt !== null && schon + input.amountCents > gezahlt) return { id: "", status: "failed", failureCode: "charge_already_refunded" };
+    this.refundCounted.add(input.idempotencyKey);
     return { id, status, failureCode: null, applicationFeeRefundCents: input.refundApplicationFee ? this.returnFee(input) : 0 };
   }
 
   /** Provision anteilig zurück: kumuliert floor(Provision × erstattet / gezahlt), die letzte Erstattung gleicht den Rest aus; nie mehr als eingezogen. */
-  private readonly refundedSoFar = new Map<string, { amount: number; fee: number }>();
+  private readonly feeByKey = new Map<string, number>(); // gleicher Schlüssel = gleiche Provisionsrückgabe (wie bei Stripe), nie ein zweites Mal gerechnet
   private returnFee(input: RefundInput): number {
+    const bekannt = this.feeByKey.get(input.idempotencyKey);
+    if (bekannt !== undefined) return bekannt;
+    const neu = this.returnFeeNeu(input);
+    this.feeByKey.set(input.idempotencyKey, neu);
+    return neu;
+  }
+
+  private returnFeeNeu(input: RefundInput): number {
     const intent = this.intents.get(input.paymentIntentId);
     const fee = intent?.applicationFeeCents ?? 0;
     const gezahlt = intent?.amountCents ?? 0;
@@ -304,11 +327,6 @@ export class FakeProvider implements ConnectProvider {
   // ---------------------------------------------------------------------------------------------
   // Connect (Vertrag 015, nur Test-Infrastruktur): Konten, Klone, Webhook mit eigenem Schlüssel. Ohne stripeAccount ändert nichts davon das bisherige Verhalten.
   // ---------------------------------------------------------------------------------------------
-  private readonly accounts = new Map<string, { venueId: string; chargesEnabled: boolean; detailsSubmitted: boolean; requirementsDue: string[]; disabledReason: string | null; deauthorized: boolean }>();
-  private readonly accountKeys = new Map<string, string>();
-  private readonly clones = new Map<string, { account: string; source: string; consumed: boolean }>();
-  private readonly keyAccounts = new Map<string, string | null>();
-  private chargeGate: Promise<void> | null = null;
 
   async createConnectedAccount(input: { venueId: string; idempotencyKey: string }): Promise<{ id: string }> {
     this.probe("createConnectedAccount");

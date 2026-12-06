@@ -1,6 +1,8 @@
 import { expect } from "vitest";
 import type { FakeProvider } from "@/server/payments/fake";
 
+// Nicht im Vorbau (kommen mit D1/D4/D5, weil sie Spalten, Hauptbuch oder Webhook-Code brauchen): E12 Hauptbuch-Test, E13 Startsperre-Test, die E10-Helfer
+// disputeEvents/applicationFeeRefundedEvent sowie makeConnectVenue/connectGame; bis dahin genügt connectEvent.
 // Connect (Vertrag 015), D-Vorbau: Hilfen für Tests auf Anbieter-Ebene. Bewusst NICHT in helpers.ts (das nutzen alle Zahlungstests) und ohne Datenbank:
 // Hallen mit stripe_account_id und das Modell "connect" kommen mit D1 (sie brauchen die Spalten der Migration).
 
