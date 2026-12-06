@@ -116,7 +116,7 @@ test("nach der echten Bestätigung: Betroffene und Captain bleiben in der Lobby,
   await abgelehnt.page.goto(`/lobby/${matchId}`);
   await expect(abgelehnt.page).toHaveURL(lobby);
   await expect(abgelehnt.page.getByTestId("charge-failed")).toBeVisible();
-  await expect(abgelehnt.page.getByTestId("charge-failed").getByLabel(/Ich erlaube Soccaz/)).toBeVisible();
+  await expect(abgelehnt.page.getByTestId("charge-failed").getByLabel(/Ich erlaube Socaz/)).toBeVisible();
   await expect(abgelehnt.page.getByTestId("authorize-section")).toHaveCount(0);
   await expect(abgelehnt.page.getByTestId("to-overview")).toHaveAttribute("href", `/lobby/${matchId}/uebersicht`);
   // Freigabe nötig: Knopf; danach gibt es nichts mehr zu tun, die Lobby leitet wieder um
