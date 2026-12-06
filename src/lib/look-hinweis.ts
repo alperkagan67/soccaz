@@ -1,15 +1,11 @@
-// Look-Hinweis gegen den hellen ersten Frame (Backlog „Look-Marker-Lücke“): ein Bit „die Darstellung war zuletzt der neue Look“ im Browser (sessionStorage, nur dieser Tab, nie an den Server).
-// Die Look-Hülle (`LookSeite`) setzt es beim Einhängen. Ein winziges, STATISCHES Skript im <head> liest es vor dem ersten Paint und setzt `data-look-hinweis` am <html>; die Regel darunter färbt dann
-// schon den ersten Frame dunkel, bevor irgendein Stream ankommt. Kein Nutzerinput, kein Server-Wert, kein innerHTML aus Daten: beide Texte sind Konstanten. Ohne Hinweis (Standard, Schalter AUS) geschieht nichts.
-export const LOOK_HINWEIS_SCHLUESSEL = "socaz-look";
+// Look-Hinweis gegen den hellen ersten Frame (Backlog „Look-Marker-Lücke“, 518): der SERVER setzt `data-look-hinweis` am <html> schon im ersten HTML, solange der Plattform-Schalter look_start_enabled AN ist
+// (src/server/look-schalter-cache.ts, kurz gecacht; Layout: src/app/layout.tsx). Die Regel darunter färbt den ersten Frame dunkel, bevor irgendein Stream ankommt. Es wird NICHTS im Browser gespeichert
+// (Nutzerentscheid 04.12.: kein sessionStorage/localStorage). Kein Nutzerinput, kein Skript: der Wert ist ein fester Attributname ohne Inhalt. Ohne Hinweis (Schalter AUS, Standard) geschieht nichts.
 export const LOOK_HINWEIS_ATTRIBUT = "data-look-hinweis";
-
-/** Läuft vor dem ersten Paint. Fehlersicher: ohne Speicher (privater Modus, gesperrt) passiert nichts. */
-export const LOOK_HINWEIS_SKRIPT = `try{if(sessionStorage.getItem("${LOOK_HINWEIS_SCHLUESSEL}")==="1")document.documentElement.setAttribute("${LOOK_HINWEIS_ATTRIBUT}","")}catch(e){}`;
 
 /**
  * Abbau des Hinweises nach dem ersten Paint (Review-Fund: das Attribut am <html> bleibt sonst bei Client-Navigation und auf Nicht-Look-Seiten stehen):
- * - steht ein Look-Abschnitt ohne Ende-Zeichen im Dokument, übernimmt der Marker (data-look): Attribut weg, Hinweis im Speicher bleibt;
+ * - steht ein Look-Abschnitt ohne Ende-Zeichen im Dokument, übernimmt der Marker (data-look): Attribut weg;
  * - kommt er später per Stream, gilt dasselbe in dem Moment;
  * - ist die Seite fertig geladen und es gibt keinen Look-Abschnitt (Nicht-Look-Seite oder Schalter AUS): Attribut weg UND Hinweis im Speicher gelöscht (der nächste Hartaufruf ist unverändert).
  * Rein (alle Zugriffe kommen von außen), damit es ohne Browser testbar ist. Gibt die Aufräum-Funktion zurück.
@@ -18,7 +14,6 @@ export type HinweisUmgebung = {
   hatAttribut: () => boolean;
   entferneAttribut: () => void;
   lookMarkerDa: () => boolean;
-  loescheHinweis: () => void;
   beobachteDokument: (beiAenderung: () => void) => () => void;
   seiteFertig: () => boolean;
   beiFertig: (beiLoad: () => void) => () => void;
@@ -47,19 +42,18 @@ export function hinweisAbbauen(env: HinweisUmgebung): () => void {
     stopLoad();
     stopWarte();
   };
-  const abbauen = (loeschen: boolean) => {
+  const abbauen = () => {
     if (erledigt) return;
     erledigt = true;
-    aufraeumen(); // zuerst Beobachter und Load-Warten trennen, dann Attribut (und ggf. Hinweis) abbauen: kein Doppellauf, kein Rückruf nach dem Abbau
+    aufraeumen(); // zuerst Beobachter und Load-Warten trennen, dann das Attribut abbauen: kein Doppellauf, kein Rückruf nach dem Abbau
     env.entferneAttribut();
-    if (loeschen) env.loescheHinweis();
   };
   stopBeobachten = env.beobachteDokument(() => {
-    if (env.lookMarkerDa()) abbauen(false);
+    if (env.lookMarkerDa()) abbauen();
   });
   const frist = () => {
-    if (env.lookMarkerDa()) abbauen(false);
-    else stopWarte = env.warte(() => abbauen(!env.lookMarkerDa()), LOOK_HINWEIS_FRIST_MS);
+    if (env.lookMarkerDa()) abbauen();
+    else stopWarte = env.warte(abbauen, LOOK_HINWEIS_FRIST_MS);
   };
   if (env.seiteFertig()) frist();
   else stopLoad = env.beiFertig(frist);

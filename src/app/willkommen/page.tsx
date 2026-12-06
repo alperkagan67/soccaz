@@ -5,7 +5,6 @@ import { safeInternalPath } from "@/lib/safe-path";
 import { completeOnboardingAction } from "@/server/actions";
 import { anzeige } from "@/app/app/turniere/neu/anzeige-font";
 import { lookAn } from "@/server/look-schalter";
-import { LookMerker } from "@/components/look/LookMerker";
 import { einladungKontext } from "@/server/einladung-kontext";
 import { requireLoggedIn } from "@/server/session";
 import { PlayerOnboarding } from "./PlayerOnboarding";
@@ -22,7 +21,7 @@ export default async function WelcomePage({ searchParams }: PageProps<"/willkomm
   const einladungTeam = (hatEinladung ? (await einladungKontext(next))?.teamName : null) ?? ""; // nur Teamname eines gültigen Links (wie die Anmeldeseite), nie ein Fehler
 
   // Neuer Look (Schalter look_start_enabled, Standard AUS): der Assistent im Fokus-Layout (dunkel, ohne Kopf und Navigation), gleiche Schritte und Aktion
-  if (await lookAn()) return <><LookMerker /><PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} hatEinladung={hatEinladung} einladungTeam={einladungTeam} look klasse={`${anzeige.variable} ak-willkommen`} /></>;
+  if (await lookAn()) return <PlayerOnboarding defaultName={user.appleId !== null && user.name === APPLE_NAME_PLATZHALTER ? "" : user.name} next={next} userId={user.id} abschlussAction={completeOnboardingAction} hatEinladung={hatEinladung} einladungTeam={einladungTeam} look klasse={`${anzeige.variable} ak-willkommen`} />;
 
   return (
     <section className="mx-auto mt-6 max-w-md space-y-4">

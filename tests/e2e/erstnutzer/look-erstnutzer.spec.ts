@@ -141,7 +141,6 @@ test("Szenario 10: Rollback: Schalter AUS während einer Sitzung stellt die Seit
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
   expect(hell(await hintergrund(page)), "mit Look: dunkel").toBeLessThan(150);
   await bild(page, "s10-rollback-1-mit-look");
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 15_000 }).toBe("1");
   await setPlatformSetting("look_start_enabled", false);
   try {
     for (const pfad of ["/teams", "/spieler", "/spiele", "/app"]) {
@@ -157,8 +156,8 @@ test("Szenario 10: Rollback: Schalter AUS während einer Sitzung stellt die Seit
       expect(hell(await hintergrund(page)), `${pfad}: bisheriges, helles Aussehen`).toBeGreaterThanOrEqual(150);
       await bild(page, `s10-rollback-3-aus${pfad.split("/").join("-")}`);
     }
-    // der Look-Hinweis im Tab wird auf Nicht-Look-Seiten nach der Gnadenfrist (4 s) abgebaut
-    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 15_000 }).toBeNull();
+    // der Look-Hinweis wird auf Nicht-Look-Seiten nach der Gnadenfrist (4 s) abgebaut; im Browser liegt nichts
+    expect(await page.evaluate(() => sessionStorage.length + localStorage.length), "nichts im Browser-Speicher").toBe(0);
     expect(await page.evaluate(() => document.documentElement.hasAttribute("data-look-hinweis")), "kein Hinweis-Attribut am html").toBe(false);
   } finally {
     await setPlatformSetting("look_start_enabled", true);

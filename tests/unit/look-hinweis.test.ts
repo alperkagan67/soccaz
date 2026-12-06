@@ -1,43 +1,11 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import vm from "node:vm";
 import { describe, expect, it } from "vitest";
-import { buildCsp } from "@/lib/csp";
-import { LOOK_HINWEIS_ATTRIBUT, LOOK_HINWEIS_FRIST_MS, LOOK_HINWEIS_SCHLUESSEL, LOOK_HINWEIS_SKRIPT, LOOK_HINWEIS_STIL, hinweisAbbauen, type HinweisUmgebung } from "@/lib/look-hinweis";
+import { LOOK_HINWEIS_ATTRIBUT, LOOK_HINWEIS_FRIST_MS, LOOK_HINWEIS_STIL, hinweisAbbauen, type HinweisUmgebung } from "@/lib/look-hinweis";
 
-// Look-Hinweis gegen den hellen ersten Frame: statisches Skript im <head>, ein Bit im Browser (sessionStorage), nur mit gesetztem Hinweis passiert etwas.
+// Look-Hinweis gegen den hellen ersten Frame: der Server setzt das Attribut im ersten HTML (Schalter, kurz gecacht); im Browser wird nichts gespeichert (Nutzerentscheid 04.12.).
 const root = path.resolve(__dirname, "../..");
 const lesen = (p: string) => readFileSync(path.join(root, p), "utf8");
-
-/** Führt das Skript in einer minimalen Umgebung aus und meldet, welche Attribute am <html> gesetzt wurden. */
-function laufen(speicher: { getItem: (k: string) => string | null } | null): string[] {
-  const gesetzt: string[] = [];
-  const kontext = vm.createContext({
-    sessionStorage: speicher,
-    document: { documentElement: { setAttribute: (name: string) => gesetzt.push(name) } },
-  });
-  vm.runInContext(LOOK_HINWEIS_SKRIPT, kontext);
-  return gesetzt;
-}
-
-describe("Look-Hinweis: Skript", () => {
-  it("setzt das Attribut nur bei gesetztem Hinweis (Wert 1), sonst nichts", () => {
-    expect(laufen({ getItem: (k) => (k === LOOK_HINWEIS_SCHLUESSEL ? "1" : null) })).toEqual([LOOK_HINWEIS_ATTRIBUT]);
-    expect(laufen({ getItem: () => null })).toEqual([]);
-    expect(laufen({ getItem: () => "0" })).toEqual([]);
-    expect(laufen({ getItem: () => "2" })).toEqual([]);
-  });
-  it("fehlersicher: gesperrter oder fehlender Speicher wirft nie", () => {
-    expect(laufen({ getItem: () => { throw new Error("gesperrt"); } })).toEqual([]);
-    expect(laufen(null)).toEqual([]);
-  });
-  it("statisch: nur Konstanten, keine Vorlagen-Platzhalter, keine Server- oder Nutzerwerte, kein Netz, kein Schreiben in den Speicher", () => {
-    expect(LOOK_HINWEIS_SKRIPT).not.toMatch(/\$\{|fetch|XMLHttpRequest|setItem|innerHTML|document\.write|eval|location/);
-    const quelle = lesen("src/lib/look-hinweis.ts");
-    expect(quelle).not.toMatch(/process\.env|headers\(|cookies\(/);
-    expect(LOOK_HINWEIS_SKRIPT.length).toBeLessThan(200);
-  });
-});
 
 describe("Look-Hinweis: Regel", () => {
   it("wirkt NUR mit gesetztem Attribut am <html> (ohne Hinweis ändert sich nichts) und färbt den Grund dunkel", () => {
@@ -49,52 +17,55 @@ describe("Look-Hinweis: Regel", () => {
     expect(lesen("src/server/look-laden.ts")).toContain("--bg:#0f1914;--ink:#eef4f0;--muted:#a3b5ab");
     expect(LOOK_HINWEIS_STIL).toContain("--bg:#0f1914;--ink:#eef4f0;--muted:#a3b5ab");
   });
+  it("statisch: keine Vorlagen-Platzhalter, keine Umgebungs- oder Nutzerwerte", () => {
+    expect(LOOK_HINWEIS_STIL).not.toMatch(/\$\{/);
+    expect(lesen("src/lib/look-hinweis.ts")).not.toMatch(/process\.env|headers\(|cookies\(|(session|local)Storage\./);
+  });
 });
 
 describe("Look-Hinweis: Einbau", () => {
   const layout = lesen("src/app/layout.tsx");
-  it("layout.tsx: Skript und Regel im <head> aus Konstanten, suppressHydrationWarning am <html>; der übrige Aufbau (Suspense, LadenStil, main) bleibt unverändert", () => {
+  it("layout.tsx: das Attribut kommt vom Server aus dem gecachten Schalter, die Regel steht im <head>; der übrige Aufbau (Suspense, LadenStil, main) bleibt unverändert", () => {
     expect(layout).toContain("suppressHydrationWarning");
-    expect(layout).toContain("<script dangerouslySetInnerHTML={{ __html: LOOK_HINWEIS_SKRIPT }} />");
+    expect(layout).toContain("const lookHinweis = await lookHinweisAn();");
+    expect(layout).toContain('{...(lookHinweis ? { [LOOK_HINWEIS_ATTRIBUT]: "" } : {})}');
     expect(layout).toContain("<style dangerouslySetInnerHTML={{ __html: LOOK_HINWEIS_STIL }} />");
-    expect(layout.match(/dangerouslySetInnerHTML/g)).toHaveLength(2); // nur diese beiden, beide aus Konstanten
+    expect(layout.match(/dangerouslySetInnerHTML/g)).toHaveLength(1); // nur die Regel aus einer Konstante, kein Skript mehr
+    expect(layout).not.toContain("LOOK_HINWEIS_SKRIPT");
     expect(layout).toMatch(/<Suspense fallback=\{null\}>\s*<LadenStil \/>\s*<\/Suspense>/);
     expect(layout).toContain('<body className="min-h-dvh">');
   });
-  it("Willkommen im Look setzt den Hinweis wie LookSeite, nur hinter dem Start-Schalter; der Assistent selbst setzt ihn nicht (Backlog 518)", () => {
-    const merker = lesen("src/components/look/LookMerker.tsx");
-    expect(merker).toMatch(/try \{\s*sessionStorage\.setItem\(LOOK_HINWEIS_SCHLUESSEL, "1"\)/);
-    expect(merker).toContain("removeAttribute(LOOK_HINWEIS_ATTRIBUT)");
-    expect(lesen("src/app/willkommen/page.tsx")).toContain("if (await lookAn()) return <><LookMerker /><PlayerOnboarding ");
-    expect(lesen("src/app/willkommen/page.tsx").match(/<LookMerker/g)).toHaveLength(1);
+  it("der Schalter für das erste HTML ist kurz gecacht (Tag, revalidate 15 s, expire 60 s), fehlersicher und wird beim Umschalten sofort erneuert", () => {
+    const cache = lesen("src/server/look-schalter-cache.ts");
+    expect(cache).toContain('"use cache"');
+    expect(cache).toContain("cacheTag(LOOK_SCHALTER_TAG)");
+    expect(cache).toContain("cacheLife({ stale: 15, revalidate: 15, expire: 60 })");
+    expect(cache).toMatch(/catch \{\s*return false;/);
+    expect(cache).toContain('getSetting<boolean>("look_start_enabled", false)');
+    const aktion = lesen("src/server/look-schalter-actions.ts");
+    expect(aktion).toContain("updateTag(LOOK_SCHALTER_TAG)");
+  });
+  it("kein Look-Baustein schreibt etwas in den Browser-Speicher; der Willkommen-Merker ist weg", () => {
+    for (const f of ["src/components/look/LookSeite.tsx", "src/components/HinweisAbbau.tsx", "src/app/willkommen/page.tsx", "src/components/ui/Assistent.tsx"]) expect(lesen(f), f).not.toMatch(/sessionStorage|localStorage|LOOK_HINWEIS_SCHLUESSEL/);
+    expect(lesen("src/app/willkommen/page.tsx")).not.toContain("LookMerker");
+    expect(lesen("src/app/willkommen/page.tsx")).toContain("if (await lookAn()) return <PlayerOnboarding ");
     expect(lesen("src/components/ui/Assistent.tsx")).not.toContain("LOOK_HINWEIS");
   });
   it("der Abbau erkennt auch den Fokus-Abschnitt als Marker, nicht den body (Backlog 518)", () => {
     expect(lesen("src/components/HinweisAbbau.tsx")).toContain('"[data-look]:not([data-look-ende]), section[data-fokus-layout]:not([data-fokus-ende])"');
     expect(lesen("src/components/ui/Assistent.tsx")).toMatch(/<section [^>]*data-fokus-layout/);
   });
-  it("LookSeite setzt den Hinweis (nur ein Bit, in try/catch)", () => {
-    const seite = lesen("src/components/look/LookSeite.tsx");
-    expect(seite).toContain('sessionStorage.setItem(LOOK_HINWEIS_SCHLUESSEL, "1")');
-    expect(seite).toMatch(/try \{\s*sessionStorage\.setItem/);
-  });
-  it("die CSP erlaubt das Inline-Skript heute (script-src 'unsafe-inline'); wird sie verschärft (Nonce), muss der Hinweis mit", () => {
-    expect(buildCsp(true)).toMatch(/script-src[^;]*'unsafe-inline'/);
-  });
 });
 
 // Review-Fund: das Attribut darf nicht dauerhaft am <html> stehen bleiben (Client-Navigation, Nicht-Look-Seiten, Schalter AUS); Messung: Weiterleitungen per Client kommen nach dem load-Ereignis (Gnadenfrist).
 function umgebung(start: { attribut: boolean; marker: boolean; fertig: boolean }) {
-  const zustand = { ...start, geloescht: false, beobachter: null as null | (() => void), loadCb: null as null | (() => void), warteCb: null as null | (() => void), warteMs: 0, aufgeraeumt: 0 };
+  const zustand = { ...start, beobachter: null as null | (() => void), loadCb: null as null | (() => void), warteCb: null as null | (() => void), warteMs: 0, aufgeraeumt: 0 };
   const env: HinweisUmgebung = {
     hatAttribut: () => zustand.attribut,
     entferneAttribut: () => {
       zustand.attribut = false;
     },
     lookMarkerDa: () => zustand.marker,
-    loescheHinweis: () => {
-      zustand.geloescht = true;
-    },
     beobachteDokument: (cb) => {
       zustand.beobachter = cb;
       return () => {
@@ -124,25 +95,22 @@ describe("Look-Hinweis: Abbau", () => {
     const { zustand, env } = umgebung({ attribut: false, marker: false, fertig: true });
     hinweisAbbauen(env);
     expect(zustand.attribut).toBe(false);
-    expect(zustand.geloescht).toBe(false);
     expect(zustand.warteCb).toBeNull();
   });
-  it("Look-Marker schon da: Attribut weg, Hinweis im Speicher bleibt", () => {
+  it("Look-Marker schon da: Attribut weg", () => {
     const { zustand, env } = umgebung({ attribut: true, marker: true, fertig: false });
     hinweisAbbauen(env);
     expect(zustand.attribut).toBe(false);
-    expect(zustand.geloescht).toBe(false);
   });
-  it("Marker kommt später per Stream: das Attribut bleibt bis dahin (dunkler erster Frame) und geht dann weg; Hinweis bleibt", () => {
+  it("Marker kommt später per Stream: das Attribut bleibt bis dahin (dunkler erster Frame) und geht dann weg", () => {
     const { zustand, env } = umgebung({ attribut: true, marker: false, fertig: false });
     hinweisAbbauen(env);
     expect(zustand.attribut).toBe(true);
     zustand.marker = true;
     zustand.beobachter?.();
     expect(zustand.attribut).toBe(false);
-    expect(zustand.geloescht).toBe(false);
   });
-  it("nach dem Laden ohne Marker beginnt die Gnadenfrist (Weiterleitung per Client): das Attribut bleibt, erst nach der Frist Abbau UND Speicher gelöscht", () => {
+  it("nach dem Laden ohne Marker beginnt die Gnadenfrist (Weiterleitung per Client): das Attribut bleibt, erst nach der Frist Abbau", () => {
     const { zustand, env } = umgebung({ attribut: true, marker: false, fertig: false });
     hinweisAbbauen(env);
     zustand.loadCb?.();
@@ -150,18 +118,16 @@ describe("Look-Hinweis: Abbau", () => {
     expect(zustand.warteMs).toBe(LOOK_HINWEIS_FRIST_MS);
     zustand.warteCb?.();
     expect(zustand.attribut).toBe(false);
-    expect(zustand.geloescht).toBe(true);
   });
-  it("Weiterleitung auf eine Look-Seite innerhalb der Frist: der Marker übernimmt, das Bit bleibt (kein Aufblitzen, nichts gelöscht)", () => {
+  it("Weiterleitung auf eine Look-Seite innerhalb der Frist: der Marker übernimmt (kein Aufblitzen)", () => {
     const { zustand, env } = umgebung({ attribut: true, marker: false, fertig: true });
     hinweisAbbauen(env);
     expect(zustand.attribut).toBe(true);
     zustand.marker = true;
     zustand.beobachter?.();
     expect(zustand.attribut).toBe(false);
-    expect(zustand.geloescht).toBe(false);
     zustand.warteCb?.(); // die Frist läuft danach nicht mehr durch: nichts mehr zu tun
-    expect(zustand.geloescht).toBe(false);
+    expect(zustand.attribut).toBe(false);
   });
   it("Seite schon fertig geladen ohne Marker: Frist startet sofort", () => {
     const { zustand, env } = umgebung({ attribut: true, marker: false, fertig: true });
@@ -169,15 +135,6 @@ describe("Look-Hinweis: Abbau", () => {
     expect(zustand.attribut).toBe(true);
     zustand.warteCb?.();
     expect(zustand.attribut).toBe(false);
-    expect(zustand.geloescht).toBe(true);
-  });
-  it("kommt der Marker genau am Ende der Frist, wird das Bit NICHT gelöscht", () => {
-    const { zustand, env } = umgebung({ attribut: true, marker: false, fertig: true });
-    hinweisAbbauen(env);
-    zustand.marker = true;
-    zustand.warteCb?.();
-    expect(zustand.attribut).toBe(false);
-    expect(zustand.geloescht).toBe(false);
   });
   it("beim Abbau werden Beobachter, Load-Warten und Frist ZUERST getrennt, dann das Attribut abgebaut (kein Rückruf nach dem Abbau)", () => {
     const protokoll: string[] = [];
@@ -187,7 +144,6 @@ describe("Look-Hinweis: Abbau", () => {
       hatAttribut: () => true,
       entferneAttribut: () => protokoll.push("attribut-weg"),
       lookMarkerDa: () => markerDa,
-      loescheHinweis: () => protokoll.push("hinweis-geloescht"),
       beobachteDokument: (cb) => {
         beobachterRueckruf = cb;
         return () => protokoll.push("beobachter-getrennt");
@@ -205,8 +161,9 @@ describe("Look-Hinweis: Abbau", () => {
     hinweisAbbauen(env);
     zustand.marker = true;
     zustand.beobachter?.();
+    zustand.attribut = true; // würde ein zweiter Abbau das Attribut erneut entfernen, wäre es hier wieder weg
     zustand.warteCb?.();
-    expect(zustand.geloescht).toBe(false);
+    expect(zustand.attribut).toBe(true);
   });
   it("Aufräumen beendet Beobachter und Load-Warten (Frist noch nicht gestartet)", () => {
     const { zustand, env } = umgebung({ attribut: true, marker: false, fertig: false });

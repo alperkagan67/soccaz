@@ -116,11 +116,10 @@ describe("parsePlayerOnboarding", () => {
 });
 
 describe("Schritte und FormData", () => {
-  it("Feldnamen: genau die des bisherigen Formulars, je Feld einmal; nichtSpeichern = Geburtsdatum, Zustimmung, next", () => {
+  it("Feldnamen: genau die des bisherigen Formulars, je Feld einmal", () => {
     const names = PLAYER_ONBOARDING_STEPS.flatMap((s) => [...s.felder]);
     expect([...names].sort()).toEqual(["birthDate", "city", "gastProfil", "name", "next", "position", "terms"]); // gastProfil gehört in den Schritt „Dein Start“ (Paket 4c)
     expect(new Set(names).size).toBe(names.length);
-    expect(PLAYER_ONBOARDING_STEPS.flatMap((s) => [...(s.nichtSpeichern ?? [])]).sort()).toEqual(["birthDate", "einladungToken", "next", "nextBasis", "terms"]); // Oberfläche-Hilfswerte (Weg nach dem Willkommen) und Zustimmung nie im Entwurf
     expect(PLAYER_ONBOARDING_STEPS.map((s) => s.id)).toEqual(["spieler", "alter", "start", "abschluss"]); // Alter VOR dem Spiel (unter 18 entfällt die Profilfrage)
   });
 

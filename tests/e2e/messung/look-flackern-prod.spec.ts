@@ -137,7 +137,6 @@ for (const bedingung of BEDINGUNGEN) {
       // Vorlauf wie im echten Ablauf: eine Look-Seite wurde im Tab schon besucht (setzt den Look-Hinweis); die Messung beginnt danach
       await page.goto("/");
       await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 120_000 });
-      await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { timeout: 30_000 }).toBe("1");
       await page.evaluate(() => sessionStorage.removeItem("bgzeit"));
       await drosseln(page, bedingung);
       await page.goto("/app");

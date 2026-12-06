@@ -1,8 +1,9 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, updateTag } from "next/cache";
 import type { ActionState } from "@/lib/validation";
 import { setLookSchalter } from "./look-schalter-admin";
+import { LOOK_SCHALTER_TAG } from "./look-schalter-cache";
 import { requirePermission } from "./session";
 import { DomainError } from "./teams";
 
@@ -16,6 +17,7 @@ export async function setLookSchalterAction(an: boolean): Promise<ActionState> {
     if (error instanceof DomainError) return { error: error.message };
     throw error;
   }
+  updateTag(LOOK_SCHALTER_TAG); // der Hinweis im ersten HTML folgt sofort (kurz gecachter Schalter, src/server/look-schalter-cache.ts)
   revalidatePath("/", "layout"); // der Schalter wirkt auf alle Seiten
   return { ok: true };
 }

@@ -36,33 +36,24 @@ async function bild(page: Page, name: string, breite: number) {
   await page.screenshot({ path: `${BILDER}/${name}-${breite}.png`, fullPage: false });
 }
 
-// Review-Fund Marker-Fix: der Look-Hinweis (html[data-look-hinweis]) darf auf einer Nicht-Look-Seite nicht dauerhaft stehen bleiben und wird dort samt Speicher-Bit abgebaut; auf einer Look-Seite übernimmt der Marker.
-test("Look-Hinweis: Nicht-Look-Seite räumt Attribut und Speicher ab, Look-Seite behält die dunkle Haut ohne Hinweis am html", async ({ browser }) => {
+// Review-Fund Marker-Fix: der Look-Hinweis (html[data-look-hinweis]) kommt bei Schalter AN vom Server schon im ersten HTML, darf auf einer Nicht-Look-Seite nicht dauerhaft stehen bleiben und wird dort abgebaut; auf einer Look-Seite übernimmt der Marker. Im Browser wird nichts gespeichert.
+test("Look-Hinweis: Nicht-Look-Seite räumt das Attribut ab, Look-Seite behält die dunkle Haut ohne Hinweis am html, nichts im Browser-Speicher", async ({ browser }) => {
   await setPlatformSetting("look_start_enabled", true); // Vorbedingung: die anonyme Startseite trägt den Look-Abschnitt nur bei eingeschaltetem Schalter
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: "light" });
-  await context.addInitScript(() => {
-    try {
-      if (!sessionStorage.getItem("socaz-look-gesetzt")) {
-        sessionStorage.setItem("socaz-look", "1");
-        sessionStorage.setItem("socaz-look-gesetzt", "1"); // nur beim ersten Dokument des Tabs vorbelegen, danach gilt der echte Stand
-      }
-    } catch {
-      /* ohne Speicher kein Test */
-    }
-  });
   const page = await context.newPage();
+  const erstesHtml = await page.request.get("/offline"); // der Server setzt den Hinweis schon im ersten HTML (kurz gecachter Schalter: bis zu 15 s Verzögerung nach dem Einschalten per Datenbank)
+  await expect.poll(async () => /<html[^>]*data-look-hinweis/.test(await (await page.request.get("/offline")).text()), { message: "Hinweis im ersten HTML", timeout: 30_000 }).toBe(true);
+  expect(erstesHtml.ok()).toBe(true);
   await page.goto("/offline"); // kein Look-Bereich (statischer Rückfall, bewusst hell; /hallen trägt die Hülle seit dem Look für Hallen)
   await page.waitForLoadState("load");
   await expect(page.locator("html"), "Attribut nach dem Laden abgebaut").not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { message: "Hinweis im Speicher gelöscht", timeout: 15_000 }).toBeNull(); // Abbau und Löschen laufen im Effekt von HinweisAbbau, nicht atomar mit dem Attribut
   const hell = await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(hell, "Nicht-Look-Seite bleibt hell").not.toBe(DUNKEL_BG);
-  // Look-Seite: Marker übernimmt, Hinweis am html weg, Speicher-Bit wird von der Look-Seite wieder gesetzt
+  // Look-Seite: Marker übernimmt, Hinweis am html weg
   await page.goto("/");
   await expect(page.locator("[data-look]").first()).toBeVisible({ timeout: 60_000 });
   await expect(page.locator("html")).not.toHaveAttribute("data-look-hinweis", "", { timeout: 15_000 });
-  // Das Bit setzt der Effekt von LookSeite erst nach der Hydration; [data-look] steht schon im SSR. Darum warten statt sofort lesen (Rennen, main-CI rot).
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("socaz-look")), { message: "Speicher-Bit von der Look-Seite gesetzt", timeout: 15_000 }).toBe("1");
+  expect(await page.evaluate(() => sessionStorage.length + localStorage.length), "nichts im Browser-Speicher").toBe(0);
   expect(await page.locator("body").evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(DUNKEL_BG);
 });
 

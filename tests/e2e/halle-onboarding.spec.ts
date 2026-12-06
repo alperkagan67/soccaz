@@ -14,7 +14,6 @@ test.describe.configure({ mode: "serial" });
 
 const AXE = join(process.cwd(), "node_modules", "axe-core", "axe.min.js");
 const VIEWPORTS = { handy: { width: 390, height: 844 }, desktop: { width: 1280, height: 900 } } as const;
-const DRAFT = "assistent:halle-onboarding";
 
 const hall = (n: string) => `E2E Onboardinghalle ${n} ${run}`;
 const names: string[] = [];
@@ -49,7 +48,6 @@ async function userPage(browser: Browser, key: string, viewport: { width: number
 /** Alle Felder nur innerhalb des Assistenten adressieren: die Kopfzeile oder eine noch sichtbare Vorseite (/hallen hat ein Stadt-Auswahlfeld) kann dieselben Beschriftungen haben (CI-Lauf zu PR 240, strict mode). */
 const form = (page: Page) => page.getByTestId("assistent");
 const weiter = (page: Page) => page.getByTestId("assistent-weiter");
-const zurueck = (page: Page) => page.getByTestId("assistent-zurueck");
 const heading = (page: Page) => page.getByTestId("assistent-ueberschrift");
 const schritt = (page: Page, n: number) => expect(page.getByTestId("assistent")).toHaveAttribute("data-schritt", String(n));
 const contact = () => `betrieb-${run}@test.local`;
@@ -62,7 +60,7 @@ async function fillHall(page: Page, name: string) {
 }
 
 for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
-  test(`Anfrage in fünf Schritten (${viewportName}): Fehler am Feld, Entwurf ohne Kontakt, Hinweis, Abschluss, Halle bleibt unsichtbar, axe je Schritt`, async ({ browser }) => {
+  test(`Anfrage in fünf Schritten (${viewportName}): Fehler am Feld, nichts im Browser-Speicher, Abschluss, Halle bleibt unsichtbar, axe je Schritt`, async ({ browser }) => {
     const n = viewportName === "handy" ? "1" : "2";
     const page = await userPage(browser, `ho${n}`, viewport);
     names.push(hall(n));
@@ -121,26 +119,9 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     await schritt(page, 5);
     expect(await axeViolations(page), "Schritt 5").toEqual([]);
 
-    // Neuladen: der Entwurf bleibt (ohne Kontakt), der Kontakt steht NIE im sessionStorage; die Zusammenfassung weist auf den fehlenden Kontakt hin
-    const draft = await page.evaluate((k) => window.sessionStorage.getItem(k) ?? "", DRAFT);
-    expect(draft).toContain(hall(n));
-    expect(draft).not.toContain("@test.local");
-    expect(draft).not.toContain("contact");
-    await page.reload();
-    await page.waitForLoadState("networkidle");
-    await schritt(page, 5);
-    await expect(page.getByTestId("summary-contact-missing")).toBeVisible();
-    await zurueck(page).click();
-    await zurueck(page).click();
-    await zurueck(page).click();
-    await clickReady(zurueck(page));
-    await expect(form(page).getByLabel(/Name der Halle/)).toHaveValue(hall(n));
-    await expect(form(page).getByLabel(/^Kontakt/)).toHaveValue(""); // Kontakt wird nicht aus dem Entwurf wiederhergestellt
-    await form(page).getByLabel(/^Kontakt/).fill(contact());
-    await weiter(page).click();
-    await weiter(page).click();
-    await weiter(page).click();
-    await clickReady(weiter(page));
+    // Nichts im Browser-Speicher (Nutzerentscheid 04.12.): weder Entwurf noch Kontakt
+    expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0);
+    await expect(page.getByTestId("summary-contact-missing")).toHaveCount(0);
 
     // Zusammenfassung zeigt die Angaben und keinen Hinweis mehr; Abschluss ohne Zustimmung: Fehler am Feld, auch per Enter
     await expect(page.getByTestId("onboarding-summary")).toContainText(hall(n));
@@ -159,8 +140,8 @@ for (const [viewportName, viewport] of Object.entries(VIEWPORTS)) {
     await expect(page.getByTestId("onboarding-done")).toBeVisible();
     await expect(page.getByTestId("assistent-fertig")).toBeFocused();
 
-    // Entwurf nach dem Abschluss gelöscht; Datenbank: angefragt, inaktiv, 3 Plätze, zwei Preiszeilen
-    expect(await page.evaluate((k) => window.sessionStorage.getItem(k), DRAFT)).toBeNull();
+    // Nichts im Browser-Speicher; Datenbank: angefragt, inaktiv, 3 Plätze, zwei Preiszeilen
+    expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0);
     const [v] = await query<{ id: string; approval_status: string; active: boolean; court_count: number; is_partner: boolean }>("select id, approval_status, active, court_count, is_partner from venues where name = $1", [hall(n)]);
     expect(v).toMatchObject({ approval_status: "requested", active: false, court_count: 3, is_partner: false });
     const rules = await query<{ duration_min: number; price_cents: number }>("select duration_min, price_cents from price_rules where venue_id = $1 order by duration_min", [v.id]);
@@ -198,7 +179,7 @@ test("Tastatur: Enter im letzten Schritt ohne Zustimmung zeigt den Feldfehler, n
   expect(await query("select 1 from venues where name = $1", [hall(n)])).toHaveLength(0);
 });
 
-test("Erneute Anfrage: Vorbelegung aus der abgelehnten Halle (ohne Kontakt), eigener Entwurf, ein angefangener neuer Antrag bleibt unberührt, die Halle wird wieder angefragt", async ({ browser }) => {
+test("Erneute Anfrage: Vorbelegung aus der abgelehnten Halle (ohne Kontakt), ein angefangener neuer Antrag wird nicht gespeichert, die Halle wird wieder angefragt", async ({ browser }) => {
   const n = "4";
   const page = await userPage(browser, `ho${n}`, VIEWPORTS.desktop);
   names.push(hall(n));
@@ -211,7 +192,7 @@ test("Erneute Anfrage: Vorbelegung aus der abgelehnten Halle (ohne Kontakt), eig
   await query("insert into price_rules (venue_id, duration_min, price_cents, cost_cents) values ($1, 60, 4200, 4200), ($1, 90, 6000, 6000)", [h.id]);
   await query("insert into venue_opening_hours (venue_id, weekday, opens_min, closes_min) values ($1, 2, 1080, 1320)", [h.id]);
 
-  // ein angefangener NEUER Antrag (Entwurf unter der Standard-Kennung)
+  // ein angefangener NEUER Antrag (nur im Arbeitsspeicher der Seite)
   await page.goto("/halle/anfragen");
   await page.waitForLoadState("networkidle");
   await form(page).getByLabel(/Name der Halle/).fill("Anderer Entwurf");
@@ -252,12 +233,12 @@ test("Erneute Anfrage: Vorbelegung aus der abgelehnten Halle (ohne Kontakt), eig
   expect(await query("select 1 from price_rules where venue_id = $1", [h.id])).toHaveLength(2); // ersetzt, nicht verdoppelt
   expect(await query("select weekday from venue_opening_hours where venue_id = $1", [h.id])).toEqual([{ weekday: 2 }]); // vorbelegt und übernommen: ersetzt, nicht verdoppelt
 
-  // der angefangene neue Antrag liegt weiter unter seiner eigenen Kennung
+  // nichts wird wiederhergestellt: ein neuer Aufruf beginnt von vorn, im Browser liegt nichts
   await page.goto("/halle/anfragen");
   await page.waitForLoadState("networkidle");
-  await schritt(page, 2); // der Entwurf wird an der Stelle wiederhergestellt, an der er verlassen wurde (Schritt 2)
-  await zurueck(page).click();
-  await expect(form(page).getByLabel(/Name der Halle/)).toHaveValue("Anderer Entwurf");
+  await schritt(page, 1);
+  await expect(form(page).getByLabel(/Name der Halle/)).toHaveValue("");
+  expect(await page.evaluate(() => window.sessionStorage.length + window.localStorage.length)).toBe(0);
 });
 
 test("Neues Konto findet den Weg zur Hallen-Anmeldung: Footer, Hilfe und /hallen (Start auf /anmelden, kein Direktaufruf von /halle/anfragen)", async ({ browser }) => {
