@@ -18,9 +18,6 @@ export async function profilIndexierungAn(): Promise<boolean> {
   return (await getSetting<boolean>("profile_index_enabled", false)) === true;
 }
 
-/** "Öffentlich sichtbarer Spieler" für angemeldete Betrachter: Profil öffentlich, nicht gesperrt, eingerichtet. Eine Bedingung für Anfragen, die ein sichtbares Profil verlangen. */
-export const oeffentlichSichtbarWhere = () => and(eq(users.profilePublic, true), isNull(users.bannedAt), isNotNull(users.onboardedAt));
-
 /** Eingerichtetes, nicht gesperrtes Konto, unabhängig von der Profil-Sichtbarkeit (Name bleibt in Teams und Anzeigen sichtbar, Nutzerentscheid 2026-12-04). */
 export const eingerichtetWhere = () => and(isNull(users.bannedAt), isNotNull(users.onboardedAt));
 

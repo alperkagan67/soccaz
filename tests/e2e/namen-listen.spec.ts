@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run, seedUser, testDb } from "./helpers";
-import { query, seedAdmin, userIdByEmail } from "./helpers-db";
+import { profilFuerMitglieder, query, seedAdmin, userIdByEmail } from "./helpers-db";
 
 // AC-17 (Entscheid t2q 2026-11-24), PR B: Rangliste, Spielerliste und Mitspieler gesucht: Angemeldete sehen Name und Link, Gäste und reine Hallenbetreiber Initialen und Zahlen ohne Link und ohne Position.
 // Geprüft am ausgelieferten HTML UND an der RSC-Nutzlast (Header RSC: 1). Die Namenssuche der Spielerliste gilt nur angemeldet (q wird für alle anderen auch in der Adresse ignoriert).
@@ -26,6 +26,7 @@ async function rohdaten(page: Page, url: string) {
 
 test("Spielernamen in Listen je Rolle: Gast und Betreiber Initialen ohne Link, Spieler und Admin Name mit Link; nie Name oder Kennung im HTML/RSC der Gast- und Betreiber-Sicht", async ({ browser }) => {
   const id = await seedUser("knlist", NAME);
+  await profilFuerMitglieder(id); // neue Konten sind privat (0068); hier zählt die Sicht auf ein offenes Profil
   await testDb().query("insert into player_stats (user_id, matches, goals, elo) values ($1, 12, 5, 1150) on conflict (user_id) do update set matches = 12, goals = 5, elo = 1150", [id]);
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   await testDb().query("insert into free_player_posts (user_id, city, day, note) values ($1, 'Gelsenkirchen', $2, $3)", [id, tomorrow, NOTIZ]);

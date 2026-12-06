@@ -207,7 +207,7 @@ test("Wer darf dein Profil sehen: Pflichtwahl für alle (nichts vorausgewählt),
   expect(row.profile_guest_decided_at).not.toBeNull();
 
   // ab 18, „Nein, nur ich“: privat, nicht für Gäste, aber in den Ranglisten (mit Namen)
-  const privat = await freshUser(browser, "wk10");
+  const privat = await freshUser(browser, "wk13");
   await bisDeinSpiel(privat.page);
   await form(privat.page).getByLabel(/^Position/).selectOption("Abwehr");
   await form(privat.page).getByRole("radio", { name: /^Nein, nur ich/ }).check();

@@ -21,7 +21,7 @@ for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     const [zu] = await query<{ id: string }>("select id from users where id = $1", [id]);
     expect(zu.id).toBe(id);
     // Bestandskonto: nie gefragt (Neukonten bekommen die Wahl im Willkommen; dieser Test deckt den Bestand ab)
-    await query("update users set profile_guest_decided_at = null, profile_guest_visible = false where id = $1", [id]);
+    await query("update users set profile_public = true, profile_guest_decided_at = null, profile_guest_visible = false where id = $1", [id]);
 
     // Schritt 1: Profil öffnen; der Hinweis steht oben
     await page.goto(`/spieler/${id}`);
@@ -77,7 +77,7 @@ test("Einstellungen: Wahl mit Häkchen 18+ erst beim Einschalten, nichts vorausg
   const page = await (await browser.newContext({ viewport: VIEWPORTS.handy })).newPage();
   await newUser(page, "pgset");
   const id = await userIdByEmail(`pgset-${run}@test.local`);
-  await query("update users set profile_guest_decided_at = null, profile_guest_visible = false where id = $1", [id]);
+  await query("update users set profile_public = true, profile_guest_decided_at = null, profile_guest_visible = false where id = $1", [id]);
   await page.goto("/app/einstellungen/profil");
   const box = page.getByTestId("gast-profil");
   await expect(box.getByTestId("gast-profil-frage")).toBeVisible();

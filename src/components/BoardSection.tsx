@@ -15,7 +15,8 @@ import { guestBoardEntries } from "@/lib/guest-board";
 
 /** Lädt die offenen Lobbys und Suchen samt dem, was die angemeldete Person damit tun kann, und zeigt sie. `limit` kürzt die Liste. */
 export async function BoardSection({ filter = {}, limit }: { filter?: BoardFilter; limit?: number }) {
-  const [user, payOn, all, h] = await Promise.all([getCurrentUser(), paymentsEnabled(), listBoard(filter), headers()]);
+  const user = await getCurrentUser();
+  const [payOn, all, h] = await Promise.all([paymentsEnabled(), listBoard(filter, user?.id ?? null), headers()]); // Kader privater Profile: nur der eigene Team-Kader zeigt Positionen
   const adminTeams = user?.onboardedAt ? await myAdminTeams(user.id) : [];
   const mine = await Promise.all(adminTeams.map(async (t) => ({ id: t.id, name: t.name, elo: await teamElo(t.id), strength: t.strength })));
   const waiting = adminTeams.length

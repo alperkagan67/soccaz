@@ -86,7 +86,7 @@ async function teamInfo(ids: string[]): Promise<Map<string, BoardTeam>> {
  */
 export type BoardFilter = { city?: string; durationMin?: number; kind?: "match" | "search"; date?: string; minStrength?: number; maxStrength?: number };
 
-export async function listBoard(filter: BoardFilter = {}): Promise<BoardEntry[]> {
+export async function listBoard(filter: BoardFilter = {}, betrachterId: string | null = null): Promise<BoardEntry[]> {
   await connection();
   const day = filter.date ? berlinDayRange(filter.date) : null;
   const strengthOk = (s: number) => (filter.minStrength === undefined || s >= filter.minStrength) && (filter.maxStrength === undefined || s <= filter.maxStrength);
@@ -161,7 +161,7 @@ export async function listBoard(filter: BoardFilter = {}): Promise<BoardEntry[]>
       .orderBy(asc(matchRequests.startsAt))
       .limit(60);
     const info = await teamInfo([...new Set([...queue.map((q) => q.teamId), ...requests.flatMap((r) => (r.targetTeamId ? [r.teamId, r.targetTeamId] : [r.teamId]))])]);
-    const rosterOf = async (teamId: string): Promise<RosterEntry[]> => (await teamRoster(teamId)).map((m) => ({ userId: m.userId, name: m.name, position: m.position, elo: m.elo, isAdmin: m.isAdmin }));
+    const rosterOf = async (teamId: string): Promise<RosterEntry[]> => (await teamRoster(teamId, { betrachterId })).map((m) => ({ userId: m.userId, name: m.name, position: m.position, elo: m.elo, isAdmin: m.isAdmin }));
     for (const q of queue) {
       const team = info.get(q.teamId)!;
       if (!strengthOk(team.strength)) continue;

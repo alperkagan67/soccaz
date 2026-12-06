@@ -105,7 +105,7 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
   let rank: number | null = null;
   if (user.rankingsVisible && stats && stats.matches >= ELO_MIN_GAMES_FOR_RANKING) { // wer sich aus den Ranglisten abgewählt hat, bekommt auch keinen Stadtrang angezeigt
     const [r] = rows<{ n: number }>(
-      await db.execute(sql`select count(*)::int + 1 as n from player_stats s join users u on u.id = s.user_id where s.matches >= ${ELO_MIN_GAMES_FOR_RANKING} and s.elo > ${stats.elo} and u.rankings_visible and u.banned_at is null and u.city is not distinct from ${user.city}`),
+      await db.execute(sql`select count(*)::int + 1 as n from player_stats s join users u on u.id = s.user_id where s.matches >= ${ELO_MIN_GAMES_FOR_RANKING} and s.elo > ${stats.elo} and u.rankings_visible and u.banned_at is null and u.onboarded_at is not null and u.city is not distinct from ${user.city}`),
     );
     rank = r.n;
   }
@@ -217,7 +217,19 @@ export async function listPlayers(filter: { q?: string; city?: string; page?: nu
   await connection();
   const page = Math.max(1, filter.page ?? 1);
   const list = await db
-    .select({ id: users.id, name: users.name, city: users.city, position: users.position, isVerifiedPro: users.isVerifiedPro, matches: playerStats.matches, goals: playerStats.goals, elo: playerStats.elo, gastSichtbar: users.profileGuestVisible, profilOffen: users.profilePublic })
+    // Bei privatem Profil nur der Name (Nutzerentscheid F1, 2026-12-06): die übrigen Felder verlassen die Datenbank dort gar nicht erst (null), sie werden nicht nur ausgeblendet
+    .select({
+      id: users.id,
+      name: users.name,
+      city: sql<string | null>`case when ${users.profilePublic} then ${users.city} end`,
+      position: sql<string | null>`case when ${users.profilePublic} then ${users.position} end`,
+      isVerifiedPro: sql<boolean>`(${users.profilePublic} and ${users.isVerifiedPro})`,
+      matches: sql<number | null>`case when ${users.profilePublic} then ${playerStats.matches} end`,
+      goals: sql<number | null>`case when ${users.profilePublic} then ${playerStats.goals} end`,
+      elo: sql<number | null>`case when ${users.profilePublic} then ${playerStats.elo} end`,
+      gastSichtbar: users.profileGuestVisible,
+      profilOffen: users.profilePublic,
+    })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
     .where(and(ranglistenWhere(), filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
@@ -381,7 +393,18 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
     .limit(30);
 
   const playerBase = db
-    .select({ id: users.id, name: users.name, city: users.city, isVerifiedPro: users.isVerifiedPro, elo: playerStats.elo, matches: playerStats.matches, goals: playerStats.goals, gastSichtbar: users.profileGuestVisible, profilOffen: users.profilePublic })
+    // Rangliste (Nutzerentscheid F1, 2026-12-06): Name und Ranglistenwerte (Elo, Spiele, Tore); Stadt und Profi-Kennzeichen nur bei freigegebenem Profil, sonst null aus der Datenbank
+    .select({
+      id: users.id,
+      name: users.name,
+      city: sql<string | null>`case when ${users.profilePublic} then ${users.city} end`,
+      isVerifiedPro: sql<boolean>`(${users.profilePublic} and ${users.isVerifiedPro})`,
+      elo: playerStats.elo,
+      matches: playerStats.matches,
+      goals: playerStats.goals,
+      gastSichtbar: users.profileGuestVisible,
+      profilOffen: users.profilePublic,
+    })
     .from(playerStats)
     .innerJoin(users, eq(users.id, playerStats.userId));
   const visible = and(ranglistenWhere(), city ? eq(users.city, city) : undefined); // nur eingerichtete Konten, die in Ranglisten erscheinen wollen; private Profile mit Namen, aber ohne Link (profilOffen)

@@ -37,7 +37,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
     : null;
   const acceptTeams = adminTeams.filter((t) => t.id !== request.teamId && (!challenge || t.id === challenge.id));
 
-  const [roster, strength] = await Promise.all([teamRoster(request.teamId), teamStrength(request.teamId)]);
+  const [roster, strength] = await Promise.all([teamRoster(request.teamId, { betrachterId: user?.id ?? null }), teamStrength(request.teamId)]);
 
   const closedText =
     request.status === "matched"

@@ -24,7 +24,7 @@ function ProfilHinweis({ profilOeffentlich }: { profilOeffentlich: boolean }) {
           Profil für angemeldete Mitglieder freigeben
         </button>
       )}
-      {frei && !profilOeffentlich && <p className="text-accent-fg" role="status">Dein Profil ist jetzt für angemeldete Mitglieder sichtbar.</p>}
+      {frei && <p className="text-accent-fg" role="status">Dein Profil ist jetzt für angemeldete Mitglieder sichtbar.</p>}
     </div>
   );
 }

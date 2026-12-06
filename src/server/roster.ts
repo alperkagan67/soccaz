@@ -7,8 +7,12 @@ import { teamStats } from "@/db/schema-community";
 
 export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number };
 
-/** Alle Mitglieder eines Teams mit Position und Spielstärke, Admins zuerst. Öffentlich sichtbar wie die Teamseite. */
-export async function teamRoster(teamId: string): Promise<RosterMember[]> {
+/**
+ * Alle Mitglieder eines Teams mit Position und Spielstärke, Admins zuerst. Ohne `sicht` (Lobby: Beteiligte eines gemeinsamen Spiels) vollständig.
+ * Mit `sicht` (Spielsuche, Ausschreibungs-Board; Nutzerentscheid F2, 2026-12-06): Mitglieder des Teams selbst sehen alles; alle anderen bei privatem Profil nur den Namen
+ * (Position, Wertung, Spiele und Profi-Kennzeichen werden serverseitig weggelassen, nicht nur ausgeblendet).
+ */
+export async function teamRoster(teamId: string, sicht?: { betrachterId: string | null }): Promise<RosterMember[]> {
   const rows = await db
     .select({ userId: users.id, name: users.name, position: users.position, isVerifiedPro: users.isVerifiedPro, role: teamMembers.role, elo: playerStats.elo, matches: playerStats.matches, profilePublic: users.profilePublic })
     .from(teamMembers)
@@ -16,7 +20,11 @@ export async function teamRoster(teamId: string): Promise<RosterMember[]> {
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
     .where(eq(teamMembers.teamId, teamId))
     .orderBy(asc(teamMembers.role), asc(users.name));
-  return rows.map((r) => ({ userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0 }));
+  const eigenes = Boolean(sicht?.betrachterId) && rows.some((r) => r.userId === sicht!.betrachterId);
+  return rows.map((r) => {
+    const voll: RosterMember = { userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0 };
+    return sicht && !eigenes && !r.profilePublic ? { ...voll, position: null, isVerifiedPro: false, elo: null, matches: 0 } : voll;
+  });
 }
 
 export async function teamStrength(teamId: string): Promise<{ elo: number; matches: number }> {
