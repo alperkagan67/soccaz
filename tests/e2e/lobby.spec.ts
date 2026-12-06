@@ -57,7 +57,7 @@ test("Lobby: Ort live, Bereit, automatische Bestätigung, Rücknahme, Absage", a
 
   // B wird bereit: beide Teams 4, Spiel ist bestätigt, auch bei A ohne Neuladen
   await clickWhenReady(b, "Ich bin bereit");
-  await expect(b.getByTestId("match-status").filter({ hasText: "Teams bereit" })).toBeVisible(); // „Bestätigt“ erst nach beiden Captains
+  await expect(b.getByTestId("match-status").filter({ hasText: "Teams bereit" })).toBeVisible(); // 569: „Bestätigt“ erst nach beiden Captains
   await expect(a.getByTestId("match-status").filter({ hasText: "Teams bereit" })).toBeVisible({ timeout: 15_000 });
 
   // B nimmt Bereit zurück: wieder Wartet auf Spieler

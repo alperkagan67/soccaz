@@ -19,6 +19,7 @@ test("Letzte Bestätigung beider Captains öffnet die Spielübersicht mit Ort, N
   const { a, b, matchId, nameA, nameB } = await setupLobby(browser, "ue");
   const teamA = await teamIdByName(nameA);
   const teamB = await teamIdByName(nameB);
+  await query("update matches set venue_text = 'E2E Testhalle' where id = $1", [matchId]); // 569: ohne Spielort keine Bestätigung
   for (const [team, tag] of [[teamA, "ha"], [teamB, "ga"]] as const) {
     for (let i = 1; i <= 3; i++) {
       const id = await seedUser(`ue${tag}${i}`);
@@ -121,7 +122,8 @@ test("Bezahlung pausiert (Zahlungen AN, Kartenzahlung AUS, Spiel mit Preis): „
 });
 
 test("Zu wenige Spieler in der Lobby: eigener Grund mit „Spieler einladen“, und die Lobby nennt die Frist", async ({ browser }) => {
-  const { a } = await setupLobby(browser, "uew"); // je Team nur der Captain
+  const { a, matchId } = await setupLobby(browser, "uew"); // je Team nur der Captain
+  await query("update matches set venue_text = 'E2E Testhalle' where id = $1", [matchId]); // 569: ohne Spielort keine Bestätigung
   await a.reload();
   const feld = a.getByTestId("final-confirm");
   await expect(feld.getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled({ timeout: 60_000 });

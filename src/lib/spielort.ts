@@ -1,0 +1,17 @@
+/**
+ * Backlog 569: Ein Spielort steht fest, wenn eine Plattform-Halle hängt ODER ein Ort eingetragen ist. Ohne beides keine Bestätigung und keine Abbuchung.
+ * Unsichtbare Zeichen (Formatzeichen Cf: Zero-Width, Bidi, U+2060, U+FEFF, Soft-Hyphen; dazu Braille-Leerzeichen U+2800, Hangul-Füller U+3164, U+115F, U+1160, U+FFA0) zählen nicht als Inhalt, Steuerzeichen werden zu Leerzeichen: ein „leer“ aussehender Ort ist kein Ort.
+ */
+export const bereinigeOrt = (text: string | null | undefined): string =>
+  (text ?? "")
+    .replace(/\p{Cc}/gu, " ")
+    .replace(/[\p{Cf}⠀ㅤᅟᅠﾠ­]/gu, "")
+    .trim();
+
+/** Halle über die Kennung (Server) oder den Namen der verknüpften Halle (Seite); beides heißt „Plattform-Halle“. */
+export const hatSpielort = (m: { venueId?: string | null; venueName?: string | null; venueText?: string | null }): boolean =>
+  Boolean(m.venueId || m.venueName || bereinigeOrt(m.venueText));
+
+export const SPIELORT_FEHLT = "Erst muss der Spielort feststehen.";
+export const SPIELORT_UNSICHTBAR = "Bitte einen Ort mit sichtbaren Zeichen eintragen.";
+export const SPIELORT_NICHT_LEER = "Nach einer Bestätigung kann der Spielort nur geändert, nicht mehr geleert werden.";

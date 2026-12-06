@@ -64,6 +64,13 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
       {!cancelled && started && !played && !result && <MatchClock startsAtIso={match.startsAt.toISOString()} durationMin={match.durationMin} />}
       {!cancelled && !started && <KickoffCountdown startsAtIso={match.startsAt.toISOString()} />}
 
+      {/* Backlog 569: Ort ändern nach beiden Bestätigungen: nur Captains/Admins, nur mit eingetragenem (freiem) Ort, nur solange nicht abgebucht wird */}
+      {v.canManage && !abgebucht && !started && !cancelled && !match.venueName && (
+        <section className="card space-y-2" data-testid="ort-aendern">
+          <p className="text-sm text-muted">Das andere Team muss den neuen Ort bestätigen. Abgebucht wird erst danach.</p>
+          <Link href={`/lobby/${match.id}?ort=1`} className="btn btn-ghost w-full">Spielort ändern</Link>
+        </section>
+      )}
       {venueName && <VenueBox name={venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
 
       {!cancelled && (played || started) && (

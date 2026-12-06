@@ -215,12 +215,19 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
   );
 }
 
-export function VenueForm({ matchId, venue }: { matchId: string; venue: string }) {
+export function VenueForm({ matchId, venue, fokus = false }: { matchId: string; venue: string; fokus?: boolean }) {
   const { error, pending, run } = useRun();
+  // Backlog 569: „Spielort ändern“ (?ort=1) landet im Ortsfeld, wie der Link „Spielort festlegen"
+  useEffect(() => {
+    if (!fokus) return;
+    const feld = document.getElementById("venue");
+    feld?.scrollIntoView({ block: "center" });
+    feld?.focus();
+  }, [fokus]);
   const hydrated = useHydrated(); // Klick vor der Hydration wäre ein GET mit dem Feld in der Adresse
   const [value, setValue] = useState(venue);
   const [dirty, setDirty] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
 
   // Änderungen des anderen Team-Admins live übernehmen, solange hier nicht getippt wird
   const [seenVenue, setSeenVenue] = useState(venue);
@@ -236,11 +243,11 @@ export function VenueForm({ matchId, venue }: { matchId: string; venue: string }
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        setSaved(false);
+        setSaved(null);
         run(async () => {
           const result = await setVenueAction(matchId, value);
           if (!result?.error) {
-            setSaved(true);
+            setSaved(value.trim() === "" ? "Spielort entfernt." : "Gespeichert.");
             setDirty(false);
           }
           return result;
@@ -252,7 +259,7 @@ export function VenueForm({ matchId, venue }: { matchId: string; venue: string }
         <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field scroll-mt-36" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
-      {saved && !error && <p className="text-sm text-accent-fg">Gespeichert.</p>}
+      {saved && !error && <p className="text-sm text-accent-fg">{saved}</p>}
       <ErrorText message={error} />
     </form>
   );
