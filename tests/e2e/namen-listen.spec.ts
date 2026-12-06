@@ -16,7 +16,7 @@ test.afterAll(async () => {
 
 const NAME = `Zorro Vollname${run}`;
 const NOTIZ = `Notiz Listen ${run}`;
-const SEITEN = ["/rangliste", "/spieler", "/mitspieler"];
+const SEITEN = ["/rangliste", `/spieler?q=${encodeURIComponent(NAME)}`, "/mitspieler"]; // Gäste sortieren Profile ohne Gäste-Freigabe ans Ende: gezielt nach dem Seed suchen
 
 async function rohdaten(page: Page, url: string) {
   const html = await (await page.request.get(url)).text();

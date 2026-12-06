@@ -193,7 +193,7 @@ async function browserZiel(ctx: BrowserContext, url: string, ziel: (u: URL) => b
 }
 
 async function probe(ctx: BrowserContext, request: APIRequestContext, route: string, e: Eintrag, s: Seed) {
-  const url = urlFor(route, s);
+  const url = route === "/spieler" ? `/spieler?q=${encodeURIComponent(NAME)}` : urlFor(route, s); // Gäste sortieren Profile ohne Gäste-Freigabe ans Ende: gezielt nach dem Seed suchen
   if (e.art === "intern" || e.art === "ausnahme") return; // keine Gast-Probe vorgesehen (Begründung in der Registry)
   if (e.art === "geprueft") {
     if (e.probe === "sse") {
