@@ -58,8 +58,8 @@ describe("Verdrahtung und Platz", () => {
   });
   it("neuer Look: der Platz für die untere Leiste steht hinter dem Hinweis, nicht davor", () => {
     const look = readFileSync("src/components/look/look.css", "utf8");
-    expect(look).toContain("[data-look-fuss]) [data-install-hinweis] { margin-bottom: calc(6rem + env(safe-area-inset-bottom)); }");
-    expect(look).toContain("[data-look-fuss]):has([data-install-hinweis]) .lk-fuss { padding-bottom: 1rem; }");
+    expect(look).toContain("[data-install-hinweis] { position: relative; margin-top: calc(1rem - 6rem - env(safe-area-inset-bottom)); margin-bottom: calc(6rem + env(safe-area-inset-bottom)); }");
+    expect(look).not.toContain(":has([data-install-hinweis])"); // der Wächter (look-ende-waechter) erlaubt am body nur Prüfungen auf sichtbare Look-Seiten
   });
   it("der Hinweis nutzt beide Regeln und steht im Fluss nach dem Seiteninhalt, nie fest darüber", () => {
     const f = readFileSync("src/components/InstallHint.tsx", "utf8");
