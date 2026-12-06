@@ -122,6 +122,8 @@ Unter `/admin/einstellungen`, Abschnitt „Neues Aussehen“ (Einstellung `look_
 
 **Admin-Oberfläche im neuen Look (L9):** Bei AN tragen auch die Admin-Seiten die dunkle Hülle; die Navigation ist ab 1024 px eine Seitenleiste (`src/app/admin/layout.tsx`, `AdminNav.tsx`), Übersicht, Nutzer, Moderation und Protokoll haben eigene Zeilen im Look. Die Rechte ändern sich nicht (Menüpunkte nach Berechtigung; Admin 2 ohne Finanzen und Einstellungen). Dieser Abschnitt ist die einzige Stelle, an der der Schalter bedient wird (nur Admin 1). Der Look bleibt AUS, bis der Nutzer ihn freigibt (`design/look-einschalten.md`, `design/look-einschalten-vorschlag.md`).
 
+Nach einem Deploy oder nach einer direkten Änderung des Schalters in der Datenbank den Schalter einmal im Admin umschalten: Der Wert wird im Layout bis zu 5 Minuten zwischengespeichert, das Umschalten im Admin wirkt sofort (gilt, sobald der Zweig „Browser-Speicher weg“ gemergt ist).
+
 ## Spiel suchen als Assistent ein- und ausschalten (Einstellung `suche_assistent_enabled`)
 
 Standard **AUS**: „Spiel anbieten“ führt wie bisher auf `/matchmaking`. Bei AN heißt der Einstieg „Spiel suchen“ und führt in den Assistenten `/app/suche/neu` (fünf Schritte); `/matchmaking` leitet dann weiter. **Es gibt keinen Knopf in der Admin-Oberfläche:** die Einstellung wird in der Tabelle `settings` gesetzt (Wert `true`/`false`, wie `profile_index_enabled`). Schlägt das Lesen fehl, gilt AUS. Im Betrieb „nur Turniere“ sind `/suche`, `/matchmaking` und `/app/suche` ohnehin gesperrt. Rückfall: Einstellung auf `false`, kein Neustart, keine Migration. Details: `ARCHITEKTUR.md` Abschnitt 11.5.
