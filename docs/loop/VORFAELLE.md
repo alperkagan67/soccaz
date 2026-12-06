@@ -45,6 +45,12 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 - **Sperre jetzt:** nur Regeltext (`CLAUDE.md`: Meldung nur mit `state`, `mergedAt`, `mergeCommit`).
 - **Geplante Sperre:** keine bekannt.
 
+### Lokaler Playwright-Lauf ohne gesetzte Adresse traf den Haupt-Server (2026-12-06)
+- **Ereignis:** Zwei lokale e2e-Läufe einer Spec liefen ohne `E2E_BASE_URL` und trafen den Haupt-Port 3100 statt des zugeteilten Worker-Ports. Dort legten die Läufe Testkonten (`…@test.local`) in der Haupt-Datenbank an; es wurde nichts gelöscht oder geändert, kein Turnier eingefügt. Gemeldet wurde es sofort; ob und wie aufgeräumt wird, entscheidet der Orchestrator.
+- **Ursache:** `playwright.config.ts` fiel ohne gesetzte Variable still auf `http://127.0.0.1:3100` zurück; die Datenbankzugriffe der Tests gingen an die Worker-Datenbank, die Seitenaufrufe an den falschen Server.
+- **Sperre jetzt:** Test: die Konfiguration bricht ohne `E2E_BASE_URL` mit klarer Meldung ab, kein Standardwert (`tests/e2e/base-url.ts`, `tests/unit/e2e-base-url.test.ts`, Zweig `fix/e2e-baseurl-pflicht`; bis zum Merge nur Regeltext). Die CI setzt die Adresse selbst.
+- **Geplante Sperre:** keine weitere.
+
 ## Berechtigungen und Werkzeuge
 
 ### Nach einer Ablehnung nicht konsequent innegehalten (2026-12-01)
