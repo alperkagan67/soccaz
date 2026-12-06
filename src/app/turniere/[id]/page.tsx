@@ -145,7 +145,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           {data.schedule && (
             <div className="card space-y-2 text-sm" data-testid="schedule">
               <h3 className="font-semibold">Spielplan</h3>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 Zwei Plätze, Beginn {formatDateTime(new Date(data.schedule.blocks[0].startIso))}, Ende des Plans {new Date(data.schedule.endIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr.
                 {" "}Jedes Spiel dauert {data.schedule.slotMinutes} Minuten, danach {data.schedule.gapMinutes} Minuten Puffer zum Einwechseln. {tieBreakHinweis(data.schedule.gapMinutes)} Im Finale bleibt ein Platz frei: Dort spielen die Verlierer der Halbfinals nur zum Spaß.
               </p>
@@ -189,8 +189,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <p className="text-xs text-muted">{ZP.tournamentFreeNote}</p>
-          <p className="text-xs text-muted" data-testid="tiebreak-regel">{TIEBREAK_REGEL}</p>
+          <p className="text-sm text-muted">{ZP.tournamentFreeNote}</p>
+          <p className="text-sm text-muted" data-testid="tiebreak-regel">{TIEBREAK_REGEL}</p>
         </section>
       )}
 
@@ -289,7 +289,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             <ActionButton action={reopenRostersAction.bind(null, t.id)} label="Andere Halle wählen" confirm={ZP.hallDeclinedReopenConfirm} thenGo={`/turniere/${t.id}`} className="btn btn-primary !min-h-11 !px-4 text-sm" />
             <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm={ZP.hallDeclinedCancelConfirm} className="btn btn-ghost !min-h-11 !px-4 text-sm" />
           </div>
-          <p className="text-xs text-muted">{ZP.hallDeclinedCancelNote}</p>
+          <p className="text-sm text-muted">{ZP.hallDeclinedCancelNote}</p>
         </section>
       )}
       {declined && inPayment && !manage && v && (v.myTeamId || v.captainTeamId) && (
@@ -323,7 +323,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             )}
             {!(declined && inPayment) && <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm="Turnier absagen? Alle bezahlten Anteile werden vollständig erstattet." className="btn btn-danger !min-h-11 !px-4 text-sm" />}
           </div>
-          <p className="text-xs text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Mit weniger Teams startest du über den Knopf „Anmeldung schließen“ (mindestens 4), oder du sagst das Turnier ab." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Spieleranmeldung wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
+          <p className="text-sm text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Mit weniger Teams startest du über den Knopf „Anmeldung schließen“ (mindestens 4), oder du sagst das Turnier ab." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Spieleranmeldung wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
         </OrganizerBox>
       )}
       </Spalte>
