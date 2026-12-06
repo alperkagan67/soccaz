@@ -102,6 +102,8 @@ body[data-look-an] {
 }
 .lk-btn-klein { min-height: 2.75rem; padding: 0.5rem 1rem; line-height: 1.2; text-align: center; font-size: 0.9375rem; border-radius: 12px; }
 .lk-btn[aria-disabled="true"] { cursor: not-allowed; color: var(--muted); border: 1.5px dashed var(--control-line); background: var(--panel-2); box-shadow: none; }
+/* Gesperrte Knöpfe der Lobby (.btn, nativ disabled; Erstnutzer-Test PR1, Fall 1): gedämpft, gestrichelt, ohne Verlauf, wie .lk-btn[aria-disabled]; die Regeln der Panels (.btn-primary ink) dürfen sie nicht überstimmen. Text bleibt --muted (>= 4,5:1 wie beim Look-Knopf). */
+.look .btn:disabled { color: var(--muted) !important; border: 1.5px dashed var(--control-line) !important; background: var(--panel-2) !important; box-shadow: none !important; filter: none !important; cursor: not-allowed; }
 
 /* Karten mit Tiefe: feiner Verlauf, Lichtrand oben, weicher Schatten */
 .lk-karte {
