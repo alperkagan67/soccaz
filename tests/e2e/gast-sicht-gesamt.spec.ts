@@ -3,6 +3,7 @@ import { expect, test, type APIRequestContext, type BrowserContext } from "@play
 import { closeContexts, closeTestDb, run, seedUser } from "./helpers";
 import { query } from "./helpers-db";
 import { ROUTEN, type Eintrag } from "./gast-sicht-routen";
+import { e2eBaseUrl } from "./base-url";
 
 // AC-17 Gast-Sicht-Gesamtprüfung (Dauertest, Entscheid t2q 2026-11-24): ALLE Routen aus src/app (Registry tests/e2e/gast-sicht-routen.ts, abgeleitet und gepinnt durch tests/unit/gast-sicht-routen.test.ts)
 // werden als Gast abgerufen. Ein Seed mit erkennbaren Namen ("Zorro Vollname", "Kapitan Vollname") steht in allen Rollen (Kommentar-Autor, Torschütze, Spieler des Spiels, Rangliste, Mitspieler, Turnier, Lobby, Einladung, ...).
@@ -19,7 +20,7 @@ test.afterAll(async () => {
   await closeTestDb();
 });
 
-const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
+const BASE = e2eBaseUrl();
 const NAME = `Zorro Vollname${run}`;
 const NAME_Y = `Kapitan Vollname${run}`;
 const NAME_M = `Mitspieler Vollname${run}`;
