@@ -67,6 +67,13 @@ for (const fall of faelle) {
     test.setTimeout(240_000);
     for (const f of fenster) {
       const context = await browser.newContext({ viewport: f.viewport, userAgent: fall.kennung });
+      if (fall.kennung) {
+        // der Installationshinweis kommt erst ab dem zweiten Besuch (Backlog 378): ein Vorbesuch, damit der Fall ihn überhaupt sieht
+        const vorbesuch = await context.newPage();
+        await vorbesuch.goto(fall.nach);
+        await vorbesuch.waitForLoadState("networkidle"); // erst wenn die Seite den Besuch gezählt hat
+        await vorbesuch.close();
+      }
       const frisch = await context.newPage();
       await frisch.goto(fall.nach);
       await geladen(frisch, fall.nach);
@@ -88,3 +95,25 @@ for (const fall of faelle) {
     }
   });
 }
+
+// Backlog 633: Wechsel, bevor die Ausgangsseite bedienbar ist (kein Warten): die Fußzeile der Hülle muss sichtbar bleiben, die alte ausgeblendet.
+test("Wechsel direkt nach dem Laden: die neue Fußzeile bleibt sichtbar", async ({ browser }) => {
+  test.setTimeout(240_000);
+  for (const [von, nach] of [[teamPfad, "/teams"], [spielPfad, "/spiele"]]) {
+    for (let i = 0; i < 2; i++) {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const page = await context.newPage();
+      await page.goto(von);
+      await page.waitForLoadState("load");
+      // sofort wechseln; nimmt der Router den Auftrag noch nicht an, kurz danach noch einmal (ohne zu warten, bis alles bedienbar ist)
+      await expect(async () => {
+        await page.evaluate((ziel) => (window as unknown as { next?: { router?: { push: (u: string) => void } } }).next?.router?.push(ziel), nach);
+        await expect(page).toHaveURL((u) => u.pathname === nach, { timeout: 5_000 });
+      }).toPass({ timeout: 60_000, intervals: [200] });
+      await expect(page.locator("h1:visible").first()).toBeVisible({ timeout: 60_000 });
+      await page.waitForTimeout(2000); // das Verstecken geschieht beim Umschalten und bliebe stehen
+      await expect(page.locator("main [data-look-fuss]:visible"), `${von} -> ${nach}`).toHaveCount(1);
+      await expect(page.locator("body > footer")).toBeHidden();
+    }
+  }
+});

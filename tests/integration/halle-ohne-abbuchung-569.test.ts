@@ -3,13 +3,13 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants, matches, notifications, paymentCharges, paymentProfiles, teamMembers } from "@/db/schema";
 import { priceRules } from "@/db/schema-finance";
-import { finalConfirm, getLobby, ortNeuBestaetigen, setReady, setVenue } from "@/server/lobby";
+import { finalConfirm, getLobby, ortEingetragenVon, ortNeuBestaetigen, setReady, setVenue } from "@/server/lobby";
 import { runChargesIfDue } from "@/server/payments/charge-trigger";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { CHARGES_LOCKED } from "@/server/wallet";
-import { SPIELORT_FEHLT, SPIELORT_NICHT_LEER } from "@/lib/spielort";
+import { SPIELORT_FEHLT, SPIELORT_NICHT_LEER, SPIELORT_UNSICHTBAR } from "@/lib/spielort";
 import { addPlayer, cleanup, makeMatch, makeUser, reloadMatch } from "./helpers";
 
 // Backlog 569: Ohne Spielort (Plattform-Halle oder eingetragener Ort) keine Bestätigung und keine Abbuchung; nach einer Bestätigung nur ändern (das andere Team bestätigt neu).
@@ -33,9 +33,9 @@ afterAll(async () => {
 });
 
 /** Kartenspiel mit Preis, je 5 Spieler mit Karte und bereit, noch von keinem Captain bestätigt. */
-async function bereitesSpiel(venueText: string | null) {
-  const m = await makeMatch({ hoursAhead: 72, priceCents: 6000, costCents: 6000 });
-  await db.update(matches).set({ venueText, venueId: null }).where(eq(matches.id, m.match.id));
+async function bereitesSpiel(venueText: string | null, mitHalle = false) {
+  const m = await makeMatch({ hoursAhead: 72, priceCents: 6000, costCents: 6000, ...(mitHalle ? { ledgerModel: "commission" as const } : {}) });
+  await db.update(matches).set(mitHalle ? { venueText } : { venueText, venueId: null }).where(eq(matches.id, m.match.id));
   const alle = [m.adminA, m.adminB];
   while (alle.length < 10) alle.push(await addPlayer(m.match.id, alle.length % 2 === 0 ? m.home.id : m.away.id));
   for (const p of alle) await db.insert(paymentProfiles).values({ userId: p.id, stripeCustomerId: nid("cus_569"), paymentMethodId: nid("pm_569") });
@@ -141,6 +141,58 @@ describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
     for (const cap of [m.adminA, m.adminB]) expect(await meldungen(cap.id), cap.id).toHaveLength(0);
     expect(await ortNeuBestaetigen(m.match.id, m.home.id)).toBeNull();
     expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBeNull();
+  });
+
+  it("Fund 3: Ort eingetragen vor jeder Bestätigung: das andere Team bekommt 'Spielort eingetragen' (einmal je 15 Minuten), die Lobby nennt, wer ihn eingetragen hat", async () => {
+    const m = await bereitesSpiel(null);
+    const eingetragen = (userId: string) => db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.title, "Spielort eingetragen")));
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Süd");
+    const b1 = await eingetragen(m.adminB.id);
+    expect(b1).toHaveLength(1);
+    expect(b1[0].body).toBe("Der Spielort wurde geändert. Prüft ihn in der Lobby."); // ohne Ortsnamen: bei Drosselung wäre er veraltet
+    expect(b1[0].body).not.toContain("Sporthalle");
+    expect(await eingetragen(m.adminA.id)).toHaveLength(0); // wer es selbst eingetragen hat, braucht keine Mitteilung
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    expect(await eingetragen(m.adminB.id)).toHaveLength(1); // Spam-Schutz
+    expect(await ortEingetragenVon(m.match.id)).toBe(m.home.name);
+    await setVenue(m.adminB.id, m.match.id, "Sporthalle West");
+    expect(await ortEingetragenVon(m.match.id)).toBe(m.away.name);
+    expect(await eingetragen(m.adminA.id)).toHaveLength(1);
+  });
+
+  it("Fund 3: Mitteilung 'Spiel ist angesetzt' sagt bei freiem Ort NICHT 'Halle wird gebucht', bei einer Plattform-Halle schon (Gegenprobe)", async () => {
+    const titel = async (userId: string) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "match.confirmed")))).map((n) => n.title);
+    const frei = await bereitesSpiel("Sporthalle Süd");
+    expect(await titel(frei.adminA.id)).toEqual(["Spiel ist angesetzt"]);
+    const halle = await bereitesSpiel(null, true);
+    expect(await titel(halle.adminA.id)).toEqual(["Spiel ist angesetzt, Halle wird gebucht"]);
+  });
+
+  it("Fund 4: ein Ort nur aus unsichtbaren Zeichen wird mit Fehlertext abgelehnt (kein 'Gespeichert.'), der alte Ort bleibt", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    for (const roh of ["​​", "ㅤ", "⠀ ­"]) await expect(setVenue(m.adminA.id, m.match.id, roh)).rejects.toThrow(SPIELORT_UNSICHTBAR);
+    expect(await ort(m)).toBe("Sporthalle Süd");
+    await setVenue(m.adminA.id, m.match.id, "  "); // leer (nur Leerzeichen) ist vor der Bestätigung ein Leeren und kein Fehler
+    expect(await ort(m)).toBeNull();
+  });
+
+  it("F1: vor der Bestätigung: nur Leerzeichen ohne vorherigen Ort ist ein Fehler (nicht 'Gespeichert.'); war ein Ort da, ist es ein ehrliches Entfernen", async () => {
+    const leer = await bereitesSpiel(null);
+    for (const roh of ["   ", "", "	 "]) await expect(setVenue(leer.adminA.id, leer.match.id, roh)).rejects.toThrow(SPIELORT_UNSICHTBAR);
+    expect(await ort(leer)).toBeNull();
+    const mit = await bereitesSpiel("Sporthalle Süd");
+    await setVenue(mit.adminA.id, mit.match.id, "   ");
+    expect(await ort(mit)).toBeNull(); // entfernt
+    await expect(setVenue(mit.adminA.id, mit.match.id, "   ")).rejects.toThrow(SPIELORT_UNSICHTBAR); // jetzt war keiner mehr da
+  });
+
+  it("Mitteilung 'Ort bestätigen' nennt keinen Ortsnamen (bei Drosselung wäre er veraltet)", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    await bestaetigen(m);
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    const [n] = await meldungen(m.adminB.id);
+    expect(n.body).toContain("Der Spielort wurde geändert.");
+    expect(n.body).not.toContain("Sporthalle");
   });
 
   it("wiederholte Änderung: 'Ort bestätigen' je Team höchstens einmal in 15 Minuten, das Zurücksetzen geschieht trotzdem", async () => {

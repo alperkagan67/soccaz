@@ -26,7 +26,7 @@ import { chargeAmount } from "./payments/charge-run";
 import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { pauseOderNeutral } from "@/lib/lobby-pause";
-import { bereinigeOrt, hatSpielort, SPIELORT_FEHLT, SPIELORT_NICHT_LEER } from "@/lib/spielort";
+import { bereinigeOrt, hatSpielort, SPIELORT_FEHLT, SPIELORT_NICHT_LEER, SPIELORT_UNSICHTBAR } from "@/lib/spielort";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
@@ -268,7 +268,14 @@ async function evaluateConfirmation(tx: Tx, match: MatchRow, actorId: string) {
       // ENTWURF, Rechtsprüfung (Rechtsliste, Button-Lösung § 312j BGB): Wortlaut der Mitteilung
       await notifyUsers(
         await matchParticipantIds(tx, match.id),
-        { type: "match.confirmed", title: "Spiel ist angesetzt, Halle wird gebucht", body: `Das Spiel ${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} ist angesetzt, die Halle wird gebucht. Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab und es wird nichts berechnet.`, url: `/lobby/${match.id}` },
+        {
+          type: "match.confirmed",
+          // 569: Nur bei einer Plattform-Halle bucht Socaz; bei einem frei eingetragenen Ort (venueText) gibt es keine Buchung und der Text sagt das nicht
+          ...(match.venueId
+            ? { title: "Spiel ist angesetzt, Halle wird gebucht", body: `Das Spiel ${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} ist angesetzt, die Halle wird gebucht. Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab und es wird nichts berechnet.` }
+            : { title: "Spiel ist angesetzt", body: `Das Spiel ${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} ist angesetzt. Die Captains bestätigen noch.` }),
+          url: `/lobby/${match.id}`,
+        },
         tx,
       );
     }
@@ -577,6 +584,18 @@ export async function ortNeuBestaetigen(matchId: string, eingabeTeamId: string):
   return bestaetigt ? null : m.venueText;
 }
 
+/** Backlog 569: Wer hat den eingetragenen Ort zuletzt gesetzt? Name des Teams, dessen Captain es war; kein eindeutiges Team (beide oder keins): „Die Plattform“ nur bei Plattform-Admin ohne Teamrolle, sonst null. Nur lesend. */
+export async function ortEingetragenVon(matchId: string): Promise<string | null> {
+  const [row] = await db.select({ actorId: auditLog.actorId }).from(auditLog).where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.venue"))).orderBy(desc(auditLog.at)).limit(1);
+  if (!row?.actorId) return null;
+  const [m] = await db.select({ home: matches.homeTeamId, away: matches.awayTeamId }).from(matches).where(eq(matches.id, matchId));
+  if (!m) return null;
+  const istHome = await isAdminOf(db as unknown as Tx, row.actorId, m.home);
+  const istAway = await isAdminOf(db as unknown as Tx, row.actorId, m.away);
+  if (istHome === istAway) return null;
+  return teamName(db, istHome ? m.home : m.away);
+}
+
 export function setVenue(userId: string, matchId: string, venue: string) {
   const text = bereinigeOrt(venue);
   if (text.length > 120) throw new DomainError("Der Ort darf höchstens 120 Zeichen lang sein.");
@@ -588,14 +607,30 @@ export function setVenue(userId: string, matchId: string, venue: string) {
     const bestaetigt = Boolean(match.homeFinalAt || match.awayFinalAt);
     // 569: Wer bestätigt hat, hat einem Ort zugesagt: danach nur ändern, nicht mehr leeren (ohne Ort gäbe es nichts zu bestätigen).
     if (bestaetigt && !text && hatSpielort(match)) throw new DomainError(SPIELORT_NICHT_LEER);
+    // Vor der Bestätigung: ein „leerer“ Ort (nur Leerzeichen oder unsichtbare Zeichen) ist ein Fehler, wenn vorher kein Ort da war (statt „Gespeichert.“); war einer da, ist es ehrlich ein Entfernen
+    if (!bestaetigt && !text && !hatSpielort(match)) throw new DomainError(SPIELORT_UNSICHTBAR);
+    if (!bestaetigt && !text && venue.trim() !== "") throw new DomainError(SPIELORT_UNSICHTBAR); // war ein Ort da: nur echtes Leeren (nichts getippt) ist erlaubt, unsichtbare Zeichen nicht
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
     // 569-Nachtrag: Wird der Ort nach einer Bestätigung eingetragen oder geändert, gilt die Bestätigung jedes Teams nicht mehr, dessen Captain nicht selbst geändert hat. Abgebucht
     // wird erst, wenn beide den Ort bestätigt haben (die Abbuchung verlangt beide Bestätigungen). Wer beide Teams führt (Veranstalter), bestätigt selbst und löst nichts aus; ändert ein
     // Plattform-Admin ohne Teamrolle, entfallen BEIDE Bestätigungen. Abbuchungszeilen gibt es hier nie (assertNoCharges oben).
+    const adminHome = text && geaendert ? await isAdminOf(tx, userId, match.homeTeamId) : false;
+    const adminAway = text && geaendert ? await isAdminOf(tx, userId, match.awayTeamId) : false;
+    if (text && geaendert && !bestaetigt && !(adminHome && adminAway)) {
+      // Noch niemand hat bestätigt: das andere Team erfährt trotzdem vom neuen Ort (höchstens einmal in 15 Minuten je Team)
+      const seit = new Date(Date.now() - ORT_MELDUNG_PAUSE_MS);
+      const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
+      for (const teamId of [match.homeTeamId, match.awayTeamId].filter((id) => !(id === match.homeTeamId ? adminHome : adminAway))) {
+        const empfaenger = await teamAdminIds(tx, teamId);
+        const [juengste] = empfaenger.length
+          ? await tx.select({ id: notifications.id }).from(notifications).where(and(inArray(notifications.userId, empfaenger), eq(notifications.title, "Spielort eingetragen"), eq(notifications.url, `/lobby/${matchId}`), gt(notifications.createdAt, seit))).limit(1)
+          : [];
+        if (juengste) continue;
+        await notifyUsers(empfaenger, { type: "match.found", title: "Spielort eingetragen", body: "Der Spielort wurde geändert. Prüft ihn in der Lobby.", url: `/lobby/${matchId}` }, tx, userId);
+      }
+    }
     if (text && geaendert && bestaetigt) {
-      const adminHome = await isAdminOf(tx, userId, match.homeTeamId);
-      const adminAway = await isAdminOf(tx, userId, match.awayTeamId);
       if (!(adminHome && adminAway)) {
         const betroffen = [
           { teamId: match.homeTeamId, selbst: adminHome, final: match.homeFinalAt, zuruecksetzen: { homeFinalAt: null } },
@@ -612,7 +647,7 @@ export function setVenue(userId: string, matchId: string, venue: string) {
             : [];
           if (juengste) continue;
           const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
-          await notifyUsers(empfaenger, { type: "match.found", title: "Ort bestätigen", body: `${wer} hat den Spielort eingetragen oder geändert: ${text}. Bitte bestätigt in der Lobby noch einmal.`, url: `/lobby/${matchId}` }, tx, userId);
+          await notifyUsers(empfaenger, { type: "match.found", title: "Ort bestätigen", body: "Der Spielort wurde geändert. Prüft ihn in der Lobby und bestätigt noch einmal.", url: `/lobby/${matchId}` }, tx, userId);
         }
       }
     }
