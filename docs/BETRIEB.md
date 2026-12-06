@@ -122,7 +122,7 @@ Unter `/admin/einstellungen`, Abschnitt „Neues Aussehen“ (Einstellung `look_
 
 **Admin-Oberfläche im neuen Look (L9):** Bei AN tragen auch die Admin-Seiten die dunkle Hülle; die Navigation ist ab 1024 px eine Seitenleiste (`src/app/admin/layout.tsx`, `AdminNav.tsx`), Übersicht, Nutzer, Moderation und Protokoll haben eigene Zeilen im Look. Die Rechte ändern sich nicht (Menüpunkte nach Berechtigung; Admin 2 ohne Finanzen und Einstellungen). Dieser Abschnitt ist die einzige Stelle, an der der Schalter bedient wird (nur Admin 1). Der Look bleibt AUS, bis der Nutzer ihn freigibt (`design/look-einschalten.md`, `design/look-einschalten-vorschlag.md`).
 
-Nach einem Deploy oder nach einer direkten Änderung des Schalters in der Datenbank den Schalter einmal im Admin umschalten: Der Wert wird im Layout bis zu 5 Minuten zwischengespeichert, das Umschalten im Admin wirkt sofort (gilt, sobald der Zweig „Browser-Speicher weg“ gemergt ist).
+Nach einem Deploy oder einer direkten Datenbank-Änderung des Look-Schalters im Admin den Schalter auf seinen aktuellen Stand setzen (erneuert den Zwischenspeicher); ohne das gilt der alte Wert bis zu 5 Minuten plus dem ersten Aufruf danach (gilt, sobald der Zweig „Browser-Speicher weg“ gemergt ist).
 
 ## Spiel suchen als Assistent ein- und ausschalten (Einstellung `suche_assistent_enabled`)
 
