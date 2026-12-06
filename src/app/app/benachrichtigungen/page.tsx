@@ -15,18 +15,15 @@ export default async function NotificationsPage() {
   const items = await listNotifications(user.id);
   const hasUnread = items.some((n) => !n.readAt);
   const imLook = await lookAn(); // Neuer Look (Paket L8, Schalter look_start_enabled, Standard AUS): nur Kopf und Gestaltung ändern sich, Inhalt und Aktionen sind unverändert
-  const einstellungenLink = <Link href="/app/einstellungen/benachrichtigungen" className="text-sm text-muted underline">Einstellungen</Link>;
+  // eigener Name (nicht wie der Menüpunkt „Einstellungen“), unter der Überschrift, kein Knopf: auf dieser Seite gibt es keine Hauptaktion
+  const einstellungenLink = <Link href="/app/einstellungen/benachrichtigungen" className="inline-flex min-h-11 items-center text-sm text-accent-fg underline underline-offset-4">Benachrichtigungen einstellen</Link>;
 
   return (
     <div className="space-y-4" {...(imLook ? { "data-liste": "" } : {})}>
-      {imLook ? (
-        <ListenKopf titel="Benachrichtigungen" extra={einstellungenLink} />
-      ) : (
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold">Benachrichtigungen</h1>
-          {einstellungenLink}
-        </div>
-      )}
+      <div>
+        {imLook ? <ListenKopf titel="Benachrichtigungen" /> : <h1 className="text-2xl font-bold">Benachrichtigungen</h1>}
+        {einstellungenLink}
+      </div>
 
       {hasUnread && <MarkReadOnView />}
       {items.length === 0 ? (

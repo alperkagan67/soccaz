@@ -49,6 +49,17 @@ describe("Kartenformular", () => {
     expect(await formular(false)).toContain('data-testid="card-start"');
     expect(stand.loadStripe).toHaveBeenCalledTimes(1);
   });
+  it("scheitert das Laden, versucht es das nächste Anzeigen erneut; ein geglücktes Laden bleibt gemerkt", async () => {
+    stand.loadStripe.mockRejectedValueOnce(new Error("Netz"));
+    const { CardForm } = await import("@/app/lobby/[id]/CardForm");
+    const anzeigen = () => zeige(createElement(CardForm, { matchId: "m1", mandateText: "Mandat", fake: false, stored: null }));
+    anzeigen();
+    await new Promise((r) => setTimeout(r)); // die Ablehnung abwarten
+    anzeigen();
+    await new Promise((r) => setTimeout(r));
+    anzeigen();
+    expect(stand.loadStripe).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("Freigabe der Bank", () => {
@@ -75,8 +86,9 @@ describe("Wächter", () => {
       const p = join(dir, n);
       return statSync(p).isDirectory() ? quellen(p) : /\.(ts|tsx|js|jsx|mjs|cjs)$/.test(n) ? [p] : [];
     });
-  // statisch (import/export … from, import "…") am Zeilenanfang; dynamisch (import(), require()) an jeder Stelle. Nur "import type"/"export type" ist frei.
-  const muster = /(^|\n)[ \t]*(import|export)(?!\s+type\b)(\s*|[^;"'()]*?\bfrom\s*)["']@stripe\/stripe-js["']|\b(import|require)\s*\(\s*(\/\*[\s\S]*?\*\/\s*)?["'`]@stripe\/stripe-js["'`]/;
+  // Jede Art von Import an jeder Stelle (auch mitten in der Zeile), auch Unterpfade; frei sind nur "…/pure" und "import type"/"export type".
+  // Der Teil bis "from" überspringt kein weiteres "import" (sonst verbände sich ein Wort "export" im Kommentar mit dem nächsten Typ-Import).
+  const muster = /\b(import|export)(?!\s+type\b)(\s*|(?:(?!\bimport\b)[^;"'()])*?\bfrom\s*)["']@stripe\/stripe-js(?!\/pure["'])(\/[^"']*)?["']|\b(import|require)\s*\(\s*(\/\*[\s\S]*?\*\/\s*)?["'`]@stripe\/stripe-js(?!\/pure["'`])(\/[^"'`]*)?["'`]/;
 
   it("das Muster erkennt jede Art von Wert-Import", () => {
     for (const treffer of [
@@ -87,9 +99,22 @@ describe("Wächter", () => {
       'export * from "@stripe/stripe-js";',
       '  const m = await import("@stripe/stripe-js");',
       'const m = require("@stripe/stripe-js");',
+      'import x from "@stripe/stripe-js/lib";',
+      'import "@stripe/stripe-js/dist/index";',
+      "const m = await import('@stripe/stripe-js/lib');",
+      'export * from "@stripe/stripe-js/pure-nicht";',
+      'const a = 1; import { loadStripe } from "@stripe/stripe-js";',
+      'x();import "@stripe/stripe-js";',
     ])
       expect(muster.test(treffer), treffer).toBe(true);
-    for (const frei of ['import type { Stripe } from "@stripe/stripe-js";', 'import { loadStripe } from "@stripe/stripe-js/pure";', 'const m = await import("@stripe/stripe-js/pure");'])
+    for (const frei of [
+      'import type { Stripe } from "@stripe/stripe-js";',
+      'a(); import type { Stripe } from "@stripe/stripe-js/dist/index";',
+      '// das export im Kommentar\nimport type { Stripe } from "@stripe/stripe-js";',
+      'import { loadStripe } from "@stripe/stripe-js/pure";',
+      'const m = await import("@stripe/stripe-js/pure");',
+      'import { Elements } from "@stripe/react-stripe-js";',
+    ])
       expect(muster.test(frei), frei).toBe(false);
   });
 
