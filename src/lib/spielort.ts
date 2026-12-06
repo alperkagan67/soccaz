@@ -1,11 +1,11 @@
 /**
  * Backlog 569: Ein Spielort steht fest, wenn eine Plattform-Halle hängt ODER ein Ort eingetragen ist. Ohne beides keine Bestätigung und keine Abbuchung.
- * Unsichtbare Zeichen (Zero-Width U+200B bis U+200D, U+2060, U+FEFF) zählen nicht als Inhalt, Steuerzeichen werden zu Leerzeichen: ein „leer“ aussehender Ort ist kein Ort.
+ * Unsichtbare Zeichen (Formatzeichen Cf: Zero-Width, Bidi, U+2060, U+FEFF, Soft-Hyphen; dazu Braille-Leerzeichen U+2800, Hangul-Füller U+3164, U+115F, U+1160, U+FFA0) zählen nicht als Inhalt, Steuerzeichen werden zu Leerzeichen: ein „leer“ aussehender Ort ist kein Ort.
  */
 export const bereinigeOrt = (text: string | null | undefined): string =>
   (text ?? "")
-    .replace(/[​-‍⁠﻿]/g, "")
-    .replace(/[\u0000-\u001F\u007F-\u009F]/g, " ")
+    .replace(/\p{Cc}/gu, " ")
+    .replace(/[\p{Cf}⠀ㅤᅟᅠﾠ­]/gu, "")
     .trim();
 
 /** Halle über die Kennung (Server) oder den Namen der verknüpften Halle (Seite); beides heißt „Plattform-Halle“. */

@@ -10,7 +10,7 @@ import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { CHARGES_LOCKED } from "@/server/wallet";
 import { SPIELORT_FEHLT, SPIELORT_NICHT_LEER } from "@/lib/spielort";
-import { addPlayer, cleanup, makeMatch, reloadMatch } from "./helpers";
+import { addPlayer, cleanup, makeMatch, makeUser, reloadMatch } from "./helpers";
 
 // Backlog 569: Ohne Spielort (Plattform-Halle oder eingetragener Ort) keine Bestätigung und keine Abbuchung; nach einer Bestätigung nur ändern (das andere Team bestätigt neu).
 let seq = 0;
@@ -54,6 +54,7 @@ const abbuchen = async (m: Spiel) => {
   await runChargesIfDue(m.match.id, new Date(startsAt.getTime() - 48 * 3_600_000 + 60_000));
   return db.select().from(paymentCharges).where(eq(paymentCharges.matchId, m.match.id));
 };
+const meldungen = (userId: string) => db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.title, "Ort bestätigen")));
 const ort = async (m: Spiel) => (await reloadMatch(m.match.id)).venueText;
 
 describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
@@ -113,6 +114,48 @@ describe("569: ohne Spielort keine Bestätigung und keine Abbuchung", () => {
     expect(await abbuchen(m)).toHaveLength(0);
     await finalConfirm(m.adminB.id, m.match.id);
     expect(await abbuchen(m)).toHaveLength(10);
+  });
+
+  it("Plattform-Admin ohne Teamrolle ändert den Ort nach beiden Bestätigungen: BEIDE Bestätigungen entfallen, beide Teams bekommen 'Ort bestätigen', 0 Abbuchungen bis beide neu bestätigt haben", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    await bestaetigen(m);
+    const admin = await makeUser("pa569", "admin");
+    await setVenue(admin.id, m.match.id, "Sporthalle Ost");
+    expect(await reloadMatch(m.match.id)).toMatchObject({ homeFinalAt: null, awayFinalAt: null, venueText: "Sporthalle Ost" });
+    for (const cap of [m.adminA, m.adminB]) expect(await meldungen(cap.id), cap.id).toHaveLength(1);
+    expect(await ortNeuBestaetigen(m.match.id, m.home.id)).toBe("Sporthalle Ost");
+    expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBe("Sporthalle Ost");
+    expect(await abbuchen(m)).toHaveLength(0);
+    await finalConfirm(m.adminA.id, m.match.id);
+    expect(await abbuchen(m)).toHaveLength(0);
+    await finalConfirm(m.adminB.id, m.match.id);
+    expect(await abbuchen(m)).toHaveLength(10);
+  });
+
+  it("wiederholte Änderung: 'Ort bestätigen' je Team höchstens einmal in 15 Minuten, das Zurücksetzen geschieht trotzdem", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    await bestaetigen(m);
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    expect((await reloadMatch(m.match.id)).awayFinalAt).toBeNull();
+    await finalConfirm(m.adminB.id, m.match.id);
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle West");
+    expect((await reloadMatch(m.match.id)).awayFinalAt).toBeNull(); // wieder zurückgesetzt
+    expect(await meldungen(m.adminB.id)).toHaveLength(1); // aber keine zweite Mitteilung
+    await db.update(notifications).set({ createdAt: new Date(Date.now() - 16 * 60_000) }).where(eq(notifications.userId, m.adminB.id));
+    await finalConfirm(m.adminB.id, m.match.id);
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Mitte");
+    expect(await meldungen(m.adminB.id)).toHaveLength(2); // nach 15 Minuten wieder
+  });
+
+  it("Hinweis nur, solange dieses Team nach dem Ortswechsel nicht bestätigt hat (kein falscher Hinweis, wenn die Bestätigung später aus anderem Grund entfällt)", async () => {
+    const m = await bereitesSpiel("Sporthalle Süd");
+    await bestaetigen(m);
+    await setVenue(m.adminA.id, m.match.id, "Sporthalle Nord");
+    expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBe("Sporthalle Nord");
+    await finalConfirm(m.adminB.id, m.match.id);
+    expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBeNull();
+    await db.update(matches).set({ awayFinalAt: null }).where(eq(matches.id, m.match.id)); // wie revalidateFinal: Bestätigung entfällt aus anderem Grund
+    expect(await ortNeuBestaetigen(m.match.id, m.away.id)).toBeNull();
   });
 
   it("635: während der Hallenwahl zeigt die Lobby bei Standardregel 0 keinen Preis 0, sondern offen", async () => {
