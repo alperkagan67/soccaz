@@ -8,13 +8,15 @@ describe("hatSpielort", () => {
     expect(hatSpielort({ venueName: "Halle Süd", venueText: null })).toBe(true);
     expect(hatSpielort({ venueId: null, venueText: " Sporthalle " })).toBe(true);
   });
-  it("leer, Leerzeichen, Zero-Width und Steuerzeichen zählen nicht", () => {
-    for (const leer of [null, undefined, "", "   ", "​", "‌‍", "⁠", "﻿", " ​ ﻿ ", "\t\n", "\u0000\u0007", "\u0085"])
+  it("leer, Leerzeichen, Zero-Width, Bidi, Füllzeichen und Steuerzeichen zählen nicht", () => {
+    const unsichtbar = ["​", "‌‍", "⁠", "﻿", "‎", "‏", "‪‮", "⁦⁩", "­", "⠀", "ㅤ", "ᅟᅠ", "ﾠ"];
+    for (const leer of [null, undefined, "", "   ", ...unsichtbar, " ​ ﻿ ", "\t\n", "\u0000\u0007", "\u0085", unsichtbar.join("")])
       expect(hatSpielort({ venueId: null, venueText: leer }), JSON.stringify(leer)).toBe(false);
   });
-  it("Gegenprobe: ein Zeichen zwischen unsichtbaren macht ihn zum Ort; bereinigeOrt entfernt nur Unsichtbares", () => {
+  it("Gegenprobe: ein sichtbares Zeichen zwischen unsichtbaren macht ihn zum Ort; bereinigeOrt entfernt nur Unsichtbares", () => {
     expect(hatSpielort({ venueId: null, venueText: "​A​" })).toBe(true);
-    expect(bereinigeOrt("​Halle﻿ Süd⁠")).toBe("Halle Süd");
+    expect(hatSpielort({ venueId: null, venueText: "⠀.ㅤ" })).toBe(true);
+    expect(bereinigeOrt("​Halle﻿ Süd⁠‮")).toBe("Halle Süd");
     expect(bereinigeOrt("Halle\nSüd")).toBe("Halle Süd");
   });
 });

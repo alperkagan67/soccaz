@@ -1,10 +1,10 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { auditLog, matchParticipants, matches, paymentCharges, teamMembers, teams, users } from "@/db/schema";
+import { auditLog, matchParticipants, matches, notifications, paymentCharges, teamMembers, teams, users } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { EINSPRINGER_MIN_MITGLIEDER, MIN_READY_PER_TEAM, hasFreeSlot, mindestJeTeam, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
 import type { Role } from "@/lib/roles";
@@ -553,18 +553,28 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
  * 569-Nachtrag: Hat das andere Team den Ort nach der Bestätigung geändert (Eintrag "lobby.venue_reconfirm" für dieses Team) und dieses Team noch nicht neu bestätigt, nennt das den Ort
  * für den Hinweis in der Lobby. Sonst null. Nur lesend; die Bestätigung selbst ist matches.homeFinalAt/awayFinalAt.
  */
+const ORT_MELDUNG_PAUSE_MS = 15 * 60_000;
+
 export async function ortNeuBestaetigen(matchId: string, eingabeTeamId: string): Promise<string | null> {
   const teamId = kennung(eingabeTeamId); // Backlog 461
   const [m] = await db.select({ home: matches.homeTeamId, homeFinalAt: matches.homeFinalAt, awayFinalAt: matches.awayFinalAt, venueText: matches.venueText }).from(matches).where(eq(matches.id, matchId));
   if (!m || !m.venueText) return null;
   if ((teamId === m.home ? m.homeFinalAt : m.awayFinalAt) !== null) return null;
   const [letzter] = await db
-    .select({ after: auditLog.after })
+    .select({ after: auditLog.after, at: auditLog.at })
     .from(auditLog)
-    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.venue_reconfirm")))
+    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.venue_reconfirm"), sql`${auditLog.after}->>'teamId' = ${teamId}`))
     .orderBy(desc(auditLog.at))
     .limit(1);
-  return (letzter?.after as { teamId?: string } | null)?.teamId === teamId ? m.venueText : null;
+  if ((letzter?.after as { teamId?: string } | null)?.teamId !== teamId) return null;
+  const letzterAt = letzter!.at;
+  // Hat dieses Team seitdem bestätigt, ist die Bestätigung aus anderem Grund entfallen (z. B. revalidateFinal): kein Hinweis auf den Ort
+  const [bestaetigt] = await db
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.final"), sql`${auditLog.after}->>'teamId' = ${teamId}`, gt(auditLog.at, letzterAt)))
+    .limit(1);
+  return bestaetigt ? null : m.venueText;
 }
 
 export function setVenue(userId: string, matchId: string, venue: string) {
@@ -580,23 +590,29 @@ export function setVenue(userId: string, matchId: string, venue: string) {
     if (bestaetigt && !text && hatSpielort(match)) throw new DomainError(SPIELORT_NICHT_LEER);
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
-    // 569-Nachtrag: Wird der Ort nach einer Bestätigung eingetragen oder geändert, gilt die Bestätigung des ANDEREN Teams nicht mehr. Abgebucht wird erst, wenn beide den Ort bestätigt haben
-    // (die Abbuchung verlangt beide Bestätigungen). Wer beide Teams führt (Veranstalter), bestätigt selbst und löst nichts aus. Abbuchungszeilen gibt es hier nie (assertNoCharges oben).
+    // 569-Nachtrag: Wird der Ort nach einer Bestätigung eingetragen oder geändert, gilt die Bestätigung jedes Teams nicht mehr, dessen Captain nicht selbst geändert hat. Abgebucht
+    // wird erst, wenn beide den Ort bestätigt haben (die Abbuchung verlangt beide Bestätigungen). Wer beide Teams führt (Veranstalter), bestätigt selbst und löst nichts aus; ändert ein
+    // Plattform-Admin ohne Teamrolle, entfallen BEIDE Bestätigungen. Abbuchungszeilen gibt es hier nie (assertNoCharges oben).
     if (text && geaendert && bestaetigt) {
       const adminHome = await isAdminOf(tx, userId, match.homeTeamId);
       const adminAway = await isAdminOf(tx, userId, match.awayTeamId);
-      if (adminHome !== adminAway) {
-        const anderes = adminHome ? match.awayTeamId : match.homeTeamId;
-        const andereBestaetigung = adminHome ? match.awayFinalAt : match.homeFinalAt;
-        if (andereBestaetigung) {
-          await tx.update(matches).set(adminHome ? { awayFinalAt: null } : { homeFinalAt: null }).where(eq(matches.id, matchId));
-          await audit(userId, "lobby.venue_reconfirm", "match", matchId, { after: { teamId: anderes } }, tx);
-          await notifyUsers(
-            await teamAdminIds(tx, anderes),
-            { type: "match.found", title: "Ort bestätigen", body: `${await teamName(tx, adminHome ? match.homeTeamId : match.awayTeamId)} hat den Spielort eingetragen oder geändert: ${text}. Bitte bestätigt in der Lobby noch einmal.`, url: `/lobby/${matchId}` },
-            tx,
-            userId,
-          );
+      if (!(adminHome && adminAway)) {
+        const betroffen = [
+          { teamId: match.homeTeamId, selbst: adminHome, final: match.homeFinalAt, zuruecksetzen: { homeFinalAt: null } },
+          { teamId: match.awayTeamId, selbst: adminAway, final: match.awayFinalAt, zuruecksetzen: { awayFinalAt: null } },
+        ].filter((x) => !x.selbst && x.final);
+        const seit = new Date(Date.now() - ORT_MELDUNG_PAUSE_MS);
+        for (const team of betroffen) {
+          await tx.update(matches).set(team.zuruecksetzen).where(eq(matches.id, matchId));
+          await audit(userId, "lobby.venue_reconfirm", "match", matchId, { after: { teamId: team.teamId } }, tx);
+          const empfaenger = await teamAdminIds(tx, team.teamId);
+          // Spam-Schutz: Das Zurücksetzen geschieht immer, die Mitteilung je Team und Spiel höchstens einmal in 15 Minuten
+          const [juengste] = empfaenger.length
+            ? await tx.select({ id: notifications.id }).from(notifications).where(and(inArray(notifications.userId, empfaenger), eq(notifications.title, "Ort bestätigen"), eq(notifications.url, `/lobby/${matchId}`), gt(notifications.createdAt, seit))).limit(1)
+            : [];
+          if (juengste) continue;
+          const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
+          await notifyUsers(empfaenger, { type: "match.found", title: "Ort bestätigen", body: `${wer} hat den Spielort eingetragen oder geändert: ${text}. Bitte bestätigt in der Lobby noch einmal.`, url: `/lobby/${matchId}` }, tx, userId);
         }
       }
     }
