@@ -410,6 +410,11 @@ body:has([data-look]:not([data-look-ende]):not([style*="display: none"]):not([st
 
 /* Politur v8, Abnahme: die letzte Zeile der Fußzeile liegt am Handy nie hinter der festen unteren Navigation; die Sprache steht in einer eigenen, ruhigen Zeile */
 @media (max-width: 639px) { .lk-fuss { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); } }
+/* Installationshinweis (378): er steht nach dem Inhalt, also auch nach dem Look-Fuß; dessen Platz für die feste untere Leiste (6rem Innenabstand) wandert dann hinter den Hinweis (die globale Fußzeile ist hier ausgeblendet).
+   Der negative obere Rand zieht den Hinweis in den leeren Innenabstand des Fußes (1rem Abstand zum Fuß bleibt; position: relative, damit der Hinweis über dessen Kasten liegt), der untere Rand hält den Platz hinter dem Hinweis frei. Die Prüfung am body trifft nur sichtbare Look-Seiten (Wächter look-ende-waechter). */
+@media (max-width: 639px) {
+  body:has([data-look]:not([data-look-ende]) [data-look-fuss]:not([style*="display: none"]):not([style*="display: none"] *)) [data-install-hinweis] { position: relative; margin-top: calc(1rem - 6rem - env(safe-area-inset-bottom)); margin-bottom: calc(6rem + env(safe-area-inset-bottom)); }
+}
 .lk-fuss-gruppe:last-child { grid-column: 1 / -1; display: flex; align-items: center; gap: 1rem; padding-top: 0.5rem; border-top: 1px solid var(--line); }
 .lk-fuss-gruppe:last-child .lk-fuss-titel { margin: 0; }
 
@@ -893,3 +898,6 @@ body:has([data-look]:not([data-look-ende]) [data-einladungsseite]:not([style*="d
 /* Zustand „angemeldet ohne Team“: nur „Eigenes Team gründen“ ist gefüllt; der Zweitweg („Link prüfen“, danach „Beitreten“) ist ein Umriss */
 .look [data-einladungsseite] [data-testid="gegner-kein-team"] form .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
 .look [data-einladungsseite] [data-testid="einladungslink-bestaetigen"] .btn-primary { background: transparent; color: var(--ink); border: 1.5px solid var(--control-line); box-shadow: none; }
+
+/* 633: Klammer um den Seiteninhalt der Hülle (LookHuelle), ohne eigenen Kasten */
+.look > [data-look-inhalt] { display: contents; }

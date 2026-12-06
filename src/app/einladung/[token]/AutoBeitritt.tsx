@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { beitretenMitAbsichtAction } from "@/server/einladung-absicht-actions";
+import { merkeAktion } from "@/lib/install-hinweis";
 
 /**
  * Auto-Beitritt nach Anmeldung und Willkommen (Team-Pflicht): ruft GENAU EINMAL die Server-Aktion auf (POST) und geht danach auf die Teamseite.
@@ -19,7 +20,10 @@ export function AutoBeitritt({ token, statusText, className, statusClassName, fe
     gestartet.current = true;
     beitretenMitAbsichtAction(token).then(
       (r) => {
-        if (r.ok) router.replace(`/teams/${r.teamSlug}?beigetreten=1`);
+        if (r.ok) {
+          merkeAktion(window.localStorage); // sinnvolle Aktion: danach darf der Installationshinweis kommen (Backlog 378)
+          router.replace(`/teams/${r.teamSlug}?beigetreten=1`);
+        }
         else setFehler(r.error);
       },
       () => setFehler("Das hat nicht geklappt. Bitte versuch es noch einmal."),

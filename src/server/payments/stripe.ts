@@ -1,5 +1,5 @@
 import Stripe from "stripe";
-import { PaymentIdempotencyError, PaymentsUnavailableError, WebhookSignatureError, type CardDisplay, type ChargeResult, type FoundIntent, type RefundResult, type PaymentProvider, type ProviderEvent } from "./provider";
+import { ConnectNotImplementedError, PaymentIdempotencyError, PaymentsUnavailableError, WebhookSignatureError, type CardDisplay, type ChargeResult, type ConnectOptions, type FoundIntent, type RefundResult, type PaymentProvider, type ProviderEvent } from "./provider";
 
 /** Kürzere Grenzen für das Einrichten der Karte (läuft unter einer Datenbanktransaktion): höchstens etwa 16 Sekunden je Aufruf statt 45. */
 const SETUP_REQUEST = { timeout: 8_000, maxNetworkRetries: 1 } as const;
@@ -11,6 +11,14 @@ const SETUP_REQUEST = { timeout: 8_000, maxNetworkRetries: 1 } as const;
 export const STRIPE_API_VERSION = "2026-10-28.endive" as const;
 
 type Config = { secretKey?: string; webhookSecret?: string };
+
+/**
+ * Fail-Closed (Connect, Vertrag 015): bis D1 die echten Aufrufe umsetzt, verweigert der StripeProvider jedes Konto und jede Provision.
+ * Sonst würde ein stripeAccount still ignoriert und das Geld läge auf dem Plattformkonto. Geprüft VOR jedem Netzaufruf und vor dem Lesen des Schlüssels.
+ */
+function verweigereConnect(input: { stripeAccount?: string; applicationFeeCents?: number; refundApplicationFee?: boolean } | undefined) {
+  if (input && (input.stripeAccount !== undefined || input.applicationFeeCents !== undefined || input.refundApplicationFee !== undefined)) throw new ConnectNotImplementedError();
+}
 
 /** Echter Stripe-Client. Schlüssel werden erst beim ersten Aufruf gelesen (kein Absturz beim Build); fehlen sie, kommt PaymentsUnavailableError. */
 export class StripeProvider implements PaymentProvider {
@@ -44,7 +52,8 @@ export class StripeProvider implements PaymentProvider {
     return { id: pm.id, brand: pm.card?.brand ?? null, last4: pm.card?.last4 ?? null };
   }
 
-  async createPaymentIntent(input: { customerId: string; paymentMethodId: string; amountCents: number; idempotencyKey: string; metadata: { matchId?: string; tournamentId?: string; userId: string } }): Promise<ChargeResult> {
+  async createPaymentIntent(input: { customerId: string; paymentMethodId: string; amountCents: number; idempotencyKey: string; metadata: { matchId?: string; tournamentId?: string; userId: string } } & ConnectOptions & { applicationFeeCents?: number }): Promise<ChargeResult> {
+    verweigereConnect(input);
     try {
       const pi = await this.stripe().paymentIntents.create(
         { amount: input.amountCents, currency: "eur", customer: input.customerId, payment_method: input.paymentMethodId, off_session: true, confirm: true, metadata: input.metadata },
@@ -66,7 +75,8 @@ export class StripeProvider implements PaymentProvider {
     }
   }
 
-  async createRefund(input: { paymentIntentId: string; amountCents: number; idempotencyKey: string; metadata: { matchId?: string; tournamentId?: string; userId: string; chargeId: string } }): Promise<RefundResult> {
+  async createRefund(input: { paymentIntentId: string; amountCents: number; idempotencyKey: string; metadata: { matchId?: string; tournamentId?: string; userId: string; chargeId: string } } & ConnectOptions & { refundApplicationFee?: boolean }): Promise<RefundResult> {
+    verweigereConnect(input);
     try {
       const r = await this.stripe().refunds.create(
         { payment_intent: input.paymentIntentId, amount: input.amountCents, metadata: input.metadata },
@@ -85,7 +95,8 @@ export class StripeProvider implements PaymentProvider {
     }
   }
 
-  async retrieveDispute(disputeId: string): Promise<Record<string, unknown> | null> {
+  async retrieveDispute(disputeId: string, opts?: ConnectOptions): Promise<Record<string, unknown> | null> {
+    verweigereConnect(opts);
     if (!/^dp_[A-Za-z0-9_]{1,64}$/.test(disputeId)) return null;
     try {
       const d = await this.stripe().disputes.retrieve(disputeId, { expand: ["balance_transactions"] }, SETUP_REQUEST);
@@ -96,7 +107,8 @@ export class StripeProvider implements PaymentProvider {
     }
   }
 
-  async retrievePaymentIntent(paymentIntentId: string): Promise<FoundIntent | null> {
+  async retrievePaymentIntent(paymentIntentId: string, opts?: ConnectOptions): Promise<FoundIntent | null> {
+    verweigereConnect(opts);
     if (!/^pi_[A-Za-z0-9_]{1,64}$/.test(paymentIntentId)) return null;
     try {
       const pi = await this.stripe().paymentIntents.retrieve(paymentIntentId, {}, SETUP_REQUEST);
@@ -114,7 +126,8 @@ export class StripeProvider implements PaymentProvider {
     }
   }
 
-  async retrievePaymentIntentSecret(paymentIntentId: string): Promise<{ intent: FoundIntent; clientSecret: string } | null> {
+  async retrievePaymentIntentSecret(paymentIntentId: string, opts?: ConnectOptions): Promise<{ intent: FoundIntent; clientSecret: string } | null> {
+    verweigereConnect(opts);
     if (!/^pi_[A-Za-z0-9_]{1,64}$/.test(paymentIntentId)) return null;
     try {
       const pi = await this.stripe().paymentIntents.retrieve(paymentIntentId, {}, SETUP_REQUEST);
@@ -136,7 +149,8 @@ export class StripeProvider implements PaymentProvider {
     }
   }
 
-  async cancelPaymentIntent(paymentIntentId: string): Promise<{ status: "canceled" | "succeeded" | "other" }> {
+  async cancelPaymentIntent(paymentIntentId: string, opts?: ConnectOptions): Promise<{ status: "canceled" | "succeeded" | "other" }> {
+    verweigereConnect(opts);
     if (!/^pi_[A-Za-z0-9_]{1,64}$/.test(paymentIntentId)) return { status: "other" };
     try {
       await this.stripe().paymentIntents.cancel(paymentIntentId, {}, SETUP_REQUEST);
@@ -166,7 +180,8 @@ export class StripeProvider implements PaymentProvider {
     }));
   }
 
-  async retrieveChargeFee(paymentIntentId: string): Promise<number | null> {
+  async retrieveChargeFee(paymentIntentId: string, opts?: ConnectOptions): Promise<number | null> {
+    verweigereConnect(opts);
     const pi = await this.stripe().paymentIntents.retrieve(paymentIntentId, { expand: ["latest_charge.balance_transaction"] });
     const charge = typeof pi.latest_charge === "object" && pi.latest_charge ? pi.latest_charge : null;
     const bt = charge && typeof charge.balance_transaction === "object" && charge.balance_transaction ? charge.balance_transaction : null;

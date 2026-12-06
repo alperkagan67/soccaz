@@ -94,6 +94,16 @@ Die Apple-Anmeldung ist im Code (Schalter `APPLE_LOGIN_ENABLED=1` plus `AUTH_APP
 
 **Auf Staging:** in den Befehlen unten `sh scripts/staging-compose.sh` statt `docker compose` tippen (sonst läuft die Seite ohne Zugangsschutz, noindex und Banner).
 
+**Vor dem Deploy der Spielort-Pflicht** prüfen, ob Spiele mit offenen Abbuchungen ohne Halle und ohne eingetragenen Ort existieren; diese von Hand klären. Beispielabfrage (nur lesend, ändert keine Daten):
+
+```sql
+SELECT m.id, m.starts_at
+FROM matches m
+WHERE m.venue_id IS NULL
+  AND (m.venue_text IS NULL OR btrim(m.venue_text) = '')
+  AND EXISTS (SELECT 1 FROM payment_charges c WHERE c.match_id = m.id AND c.status IN ('pending', 'requires_action'));
+```
+
 **Vor jedem Update** die Vorbereitung aus [`design/notaus.md`](design/notaus.md), Abschnitt 3, dann:
 
 ```
@@ -102,7 +112,7 @@ docker compose up -d --force-recreate caddy
 docker compose up -d --force-recreate backup   # sonst sichert nach einer Skript-Änderung weiter das alte Skript
 ```
 
-Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
+Die zweite Zeile ist nötig: Das `Caddyfile` ist als einzelne Datei eingebunden, bei unveränderter Dienstdefinition liest der laufende Container eine neue Fassung sonst nicht. Mit dem alten Container verschwinden auch seine Protokolle (sie können Einladungs-Token enthalten). Das gilt auch für den Protokollfilter: Das Fehlerprotokoll von Caddy enthält ab dieser Fassung weder Adresse noch Köpfe noch die IP des Absenders (`remote_ip`, `remote_port`, `client_ip` gelöscht), aber erst nach diesem Neu-Erstellen. Nach einer Änderung der Dienstdefinition (etwa der Protokoll-Einstellungen) wird auch die Datenbank einmal neu erstellt (kurze Unterbrechung; nicht während des Code-Freeze).
 
 Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (mit Migrationsprüfung; Datenbankänderungen sind nur vorwärts).
 
@@ -111,6 +121,8 @@ Rückgängig **nur** nach [`design/notaus.md`](design/notaus.md), Abschnitt 3 (m
 Unter `/admin/einstellungen`, Abschnitt „Neues Aussehen“ (Einstellung `look_start_enabled`, Standard AUS), mit Rückfrage. Der Server prüft Admin 1 selbst; jede Änderung steht im Protokoll (`look.on`/`look.off`, Person, Zeit, alt/neu). Wirkung für alle Besucher ab dem nächsten Seitenaufruf; der dunkle Lade-Fallback ist je Instanz 10 Sekunden zwischengespeichert (`src/server/look-laden.ts`) und folgt entsprechend später. Rückfall: denselben Schalter auf AUS, ohne Neustart und ohne Migration.
 
 **Admin-Oberfläche im neuen Look (L9):** Bei AN tragen auch die Admin-Seiten die dunkle Hülle; die Navigation ist ab 1024 px eine Seitenleiste (`src/app/admin/layout.tsx`, `AdminNav.tsx`), Übersicht, Nutzer, Moderation und Protokoll haben eigene Zeilen im Look. Die Rechte ändern sich nicht (Menüpunkte nach Berechtigung; Admin 2 ohne Finanzen und Einstellungen). Dieser Abschnitt ist die einzige Stelle, an der der Schalter bedient wird (nur Admin 1). Der Look bleibt AUS, bis der Nutzer ihn freigibt (`design/look-einschalten.md`, `design/look-einschalten-vorschlag.md`).
+
+Nach einem Deploy oder einer direkten Datenbank-Änderung des Look-Schalters im Admin den Schalter auf seinen aktuellen Stand setzen (erneuert den Zwischenspeicher); ohne das gilt der alte Wert bis zu 5 Minuten plus dem ersten Aufruf danach (gilt, sobald der Zweig „Browser-Speicher weg“ gemergt ist).
 
 ## Spiel suchen als Assistent ein- und ausschalten (Einstellung `suche_assistent_enabled`)
 

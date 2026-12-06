@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run, seedUser, testDb } from "./helpers";
 import { query, seedAdmin, userIdByEmail } from "./helpers-db";
+import { e2eBaseUrl } from "./base-url";
 
 // AC-17 (Entscheid t2q 2026-11-24), PR C: Spielbericht (/spiele/[id]): Torschütze im Spielverlauf und "Spieler des Spiels" nur für Angemeldete mit Name und Link, Gäste und reine Hallenbetreiber Initialen ohne Link.
 // Kanäle: Server-HTML, RSC-Nutzlast (Header RSC: 1), öffentliches JSON /api/spiele/[id]/live (immer Initialen), SSE (nur "update"), Overlay (nur Teamnamen).
@@ -15,7 +16,7 @@ test.afterAll(async () => {
 });
 
 const NAME = `Zorro Vollname${run}`;
-const BASE = process.env.E2E_BASE_URL ?? "http://127.0.0.1:3100";
+const BASE = e2eBaseUrl();
 
 async function rohdaten(page: Page, url: string) {
   const html = await (await page.request.get(url)).text();
