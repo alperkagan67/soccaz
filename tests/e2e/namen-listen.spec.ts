@@ -16,9 +16,19 @@ test.afterAll(async () => {
 
 const NAME = `Zorro Vollname${run}`;
 const NOTIZ = `Notiz Listen ${run}`;
-const SEITEN = ["/rangliste", `/spieler?q=${encodeURIComponent(NAME)}`, "/mitspieler"]; // Gäste sortieren Profile ohne Gäste-Freigabe ans Ende: gezielt nach dem Seed suchen
+const SEITEN = ["/rangliste", "/spieler", "/mitspieler"];
 
-async function rohdaten(page: Page, url: string) {
+/** Gäste und Betreiber sehen Profile ohne Gäste-Freigabe zuletzt und alphabetisch (Sortierung ohne verborgene Zahlen) und können nicht nach Namen suchen: die Spielerliste Seite für Seite durchgehen, bis die Initialen des Seeds vorkommen. */
+async function spielerSeite(page: Page): Promise<string> {
+  for (let n = 1; n <= 80; n++) {
+    const url = `/spieler?page=${n}`;
+    if ((await (await page.request.get(url)).text()).includes(">ZV<")) return url;
+  }
+  return "/spieler";
+}
+
+async function rohdaten(page: Page, seite: string) {
+  const url = seite === "/spieler" ? await spielerSeite(page) : seite;
   const html = await (await page.request.get(url)).text();
   const rsc = await (await page.request.get(url, { headers: { RSC: "1" } })).text();
   return { html, rsc };

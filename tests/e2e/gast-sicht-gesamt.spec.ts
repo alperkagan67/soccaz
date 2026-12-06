@@ -193,7 +193,17 @@ async function browserZiel(ctx: BrowserContext, url: string, ziel: (u: URL) => b
 }
 
 async function probe(ctx: BrowserContext, request: APIRequestContext, route: string, e: Eintrag, s: Seed) {
-  const url = route === "/spieler" ? `/spieler?q=${encodeURIComponent(NAME)}` : urlFor(route, s); // Gäste sortieren Profile ohne Gäste-Freigabe ans Ende: gezielt nach dem Seed suchen
+  let url = urlFor(route, s);
+  if (route === "/spieler") {
+    // Gäste sehen Profile ohne Gäste-Freigabe zuletzt und alphabetisch und können nicht nach Namen suchen: Seite für Seite, bis die Initialen des Seeds vorkommen
+    for (let n = 1; n <= 80; n++) {
+      const kandidat = `/spieler?page=${n}`;
+      if ((await (await request.get(kandidat)).text()).includes(">ZV<")) {
+        url = kandidat;
+        break;
+      }
+    }
+  }
   if (e.art === "intern" || e.art === "ausnahme") return; // keine Gast-Probe vorgesehen (Begründung in der Registry)
   if (e.art === "geprueft") {
     if (e.probe === "sse") {

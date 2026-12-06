@@ -82,6 +82,9 @@ describe("Eine Regel für Name, Link und Felder (Review C-Fixes F1, F2, F4)", ()
     const eintrag = (g: boolean) => ({ kind: "search", roster: [spieler(g)] }) as never;
     const frei = (guestBoardEntries([eintrag(true)])[0] as unknown as { roster: { name: string; userId: string }[] }).roster[0];
     const privat = (guestBoardEntries([eintrag(false)])[0] as unknown as { roster: { name: string; userId: string }[] }).roster[0];
+    const halle = (guestBoardEntries([eintrag(true)], false)[0] as unknown as { roster: { name: string; userId: string }[] }).roster[0];
+    expect(halle.name).not.toContain("Müller"); // Hallenbetreiber: nie Namen, auch nicht bei Gäste-Freigabe
+    expect(halle.userId).not.toContain("geheim");
     expect(frei.name).toBe("Alex Müller");
     expect(privat.name).not.toContain("Müller");
     expect(privat.userId).not.toContain("geheim");

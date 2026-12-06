@@ -7,13 +7,14 @@ import { initialsOf } from "@/lib/guest-roster";
  * Ampel je Person im HTML oder in den RSC-Props des Browsers landen.
  */
 // Gäste-Freigabe (Nutzerentscheid C): wer sein Profil für Gäste freigegeben hat, steht auch hier mit Namen (Kennung nötig für den Link); alle anderen nur Initialen
-const guestPlayers = (players: BoardPlayer[]): BoardPlayer[] =>
-  players.map((p, i) => (p.gastSichtbar ? { userId: p.userId, name: p.name, light: null, isSubstitute: false, isPro: false, privat: true, profilOffen: false, gastSichtbar: true } : { userId: `g${i}`, name: initialsOf(p.name), light: null, isSubstitute: false, isPro: false, privat: true, profilOffen: false, gastSichtbar: false }));
+const guestPlayers = (players: BoardPlayer[], mitFreigabe: boolean): BoardPlayer[] =>
+  players.map((p, i) => (mitFreigabe && p.gastSichtbar ? { userId: p.userId, name: p.name, light: null, isSubstitute: false, isPro: false, privat: true, profilOffen: false, gastSichtbar: true } : { userId: `g${i}`, name: initialsOf(p.name), light: null, isSubstitute: false, isPro: false, privat: true, profilOffen: false, gastSichtbar: false }));
 
-export function guestBoardEntries(entries: BoardEntry[]): BoardEntry[] {
+/** `mitFreigabe` false (reiner Hallenbetreiber): nie Namen, auch nicht bei Gäste-Freigabe. */
+export function guestBoardEntries(entries: BoardEntry[], mitFreigabe = true): BoardEntry[] {
   return entries.map((e) =>
     e.kind === "search"
-      ? { ...e, roster: e.roster.map((p, i) => (p.gastSichtbar ? { userId: p.userId, name: p.name, position: null, elo: null, isAdmin: false, privat: true, profilOffen: false, gastSichtbar: true } : { userId: `g${i}`, name: initialsOf(p.name), position: null, elo: null, isAdmin: false, privat: true, profilOffen: false, gastSichtbar: false })) }
-      : { ...e, homePlayers: guestPlayers(e.homePlayers), awayPlayers: guestPlayers(e.awayPlayers) },
+      ? { ...e, roster: e.roster.map((p, i) => (mitFreigabe && p.gastSichtbar ? { userId: p.userId, name: p.name, position: null, elo: null, isAdmin: false, privat: true, profilOffen: false, gastSichtbar: true } : { userId: `g${i}`, name: initialsOf(p.name), position: null, elo: null, isAdmin: false, privat: true, profilOffen: false, gastSichtbar: false })) }
+      : { ...e, homePlayers: guestPlayers(e.homePlayers, mitFreigabe), awayPlayers: guestPlayers(e.awayPlayers, mitFreigabe) },
   );
 }
