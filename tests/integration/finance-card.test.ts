@@ -107,7 +107,7 @@ describe("Admin-Finanzen im Kartenmodell: Detailseite = Spieleliste = Übersicht
 
   it("Provisionsmodell: die Abbuchung liegt auf venue_payable (durchlaufend, kein Ertrag), erst die Provision ist Einnahme; Detailseite = Liste = Übersicht", async () => {
     const before = await overview(wide);
-    const [v] = await db.insert(venues).values({ name: `FC Halle ${nid("v")}`, city: "Essen", source: "manual", commissionPercent: "10" }).returning();
+    const [v] = await db.insert(venues).values({ name: `E2E FC Halle ${nid("v")}`, city: "Essen", source: "manual", commissionPercent: "10" }).returning();
     const m = await makeMatch({ hoursAhead: 72, priceCents: 8000, costCents: 8000, ledgerModel: "commission" });
     await db.update(matches).set({ venueId: v.id }).where(eq(matches.id, m.match.id));
     const u = await addPlayer(m.match.id, m.home.id, "fp");
@@ -138,7 +138,7 @@ describe("Admin-Finanzen im Kartenmodell: Detailseite = Spieleliste = Übersicht
 
   it("Altmodell (Guthaben) im Provisionsmodell: wallet -> venue_payable ist durchlaufend, die Provision die Einnahme; Detailseite = Liste = Übersicht (Verhaltensänderung: Einnahmen nur revenue + commission)", async () => {
     const before = await overview(wide);
-    const [v] = await db.insert(venues).values({ name: `FC Halle ${nid("v")}`, city: "Essen", source: "manual", commissionPercent: "10" }).returning();
+    const [v] = await db.insert(venues).values({ name: `E2E FC Halle ${nid("v")}`, city: "Essen", source: "manual", commissionPercent: "10" }).returning();
     const m = await makeMatch({ hoursAhead: 72, priceCents: 8000, costCents: 8000, ledgerModel: "commission" });
     await db.update(matches).set({ venueId: v.id }).where(eq(matches.id, m.match.id));
     const u = await addPlayer(m.match.id, m.home.id, "fw");

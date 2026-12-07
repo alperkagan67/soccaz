@@ -45,10 +45,10 @@ describe("Halle: Ablehnen mit Hinweis 'Die Ablehnung ist endgültig'", () => {
   it("Seite: Ablehnen nur ohne Abbuchungszeile; abgelehnte Turniere zeigen 'Bitte den Veranstalter, die Halle erneut zu wählen' statt der Knöpfe", () => {
     const halle = src("src/app/halle/page.tsx");
     expect(halle).toContain("declineTournamentVenueFormAction.bind(null, c.tournamentId)");
-    expect(halle).toContain("notice={HALL_DECLINE_FINAL_NOTE}");
+    expect(halle).toContain('notice={t("halle.ablehnen.endgueltig")}'); // Wortlaut über den Schlüssel; Gleichheit mit der Konstante prüft halle-en-a
     expect(halle).toContain("c.chargesStarted ?");
     expect(halle).toContain("{c.declined ? (");
-    expect(halle).toContain("{HALL_DECLINE_FINAL_NOTE} {HALL_DECLINE_NEXT}");
+    expect(halle).toContain('{t("halle.ablehnen.endgueltig")} {t("halle.ablehnen.naechster")}');
   });
 });
 

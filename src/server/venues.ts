@@ -1,8 +1,10 @@
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { matches, teams, users } from "@/db/schema";
 import { priceRules, venues } from "@/db/schema-finance";
+import { DEFAULT_LOCALE, translate, type Locale } from "@/lib/i18n";
+import { hatBuchbareHalle } from "@/lib/spielort";
 import { audit } from "./audit";
 import { defaultCommissionPercent } from "./commission";
 import { DomainError } from "./teams";
@@ -126,6 +128,29 @@ export async function listPublicVenues(city?: string, seite?: number) {
         from venues v where v.active and v.approval_status = 'approved' ${city ? sql`and v.city = ${city}` : sql``} order by v.is_partner desc, v.city, v.name, v.id ${ausschnitt}`,
   );
   return rows.rows;
+}
+
+/**
+ * Die wählbaren Hallen für einen Spielort (569): alle, die `hatBuchbareHalle` besteht, optional nur einer Stadt. EINE Funktion für alle Formulare; D3 füllt den Haken in spielort.ts.
+ */
+export async function hallenFuerAuswahl(city?: string) {
+  const rows = await db.select({ id: venues.id, name: venues.name, city: venues.city, active: venues.active, approvalStatus: venues.approvalStatus }).from(venues).where(and(eq(venues.active, true), eq(venues.approvalStatus, "approved"), city ? eq(venues.city, city) : undefined)).orderBy(asc(venues.city), asc(venues.name));
+  return rows.filter(hatBuchbareHalle).map(({ id, name, city: stadt }) => ({ id, name, city: stadt }));
+}
+
+/** Spielstadt für die Hallenauswahl: Stadt der gewählten Halle, sonst Stadt des Heim-Teams; null, wenn unbekannt. */
+export async function spielstadtVon(matchId: string): Promise<string | null> {
+  const [m] = await db.select({ venueCity: venues.city, teamCity: teams.city }).from(matches).leftJoin(venues, eq(venues.id, matches.venueId)).leftJoin(teams, eq(teams.id, matches.homeTeamId)).where(eq(matches.id, matchId));
+  return m?.venueCity ?? m?.teamCity ?? null;
+}
+
+/** Löst die gewählte Halle auf (Name für den Spielort) oder wirft "Wähle eine Halle.": ungültige Kennung, unbekannte oder nicht wählbare Halle. */
+export async function waehleHalle(venueId: string | null | undefined, locale: Locale = DEFAULT_LOCALE): Promise<{ id: string; name: string }> {
+  const fehler = translate(locale, "spielort.waehleHalle");
+  if (!venueId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(venueId)) throw new DomainError(fehler);
+  const [v] = await db.select({ id: venues.id, name: venues.name, active: venues.active, approvalStatus: venues.approvalStatus }).from(venues).where(eq(venues.id, venueId));
+  if (!v || !hatBuchbareHalle(v)) throw new DomainError(fehler);
+  return { id: v.id, name: v.name };
 }
 
 export async function getPublicVenue(id: string) {
