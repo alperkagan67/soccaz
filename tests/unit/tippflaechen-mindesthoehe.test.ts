@@ -42,3 +42,19 @@ describe("Mindesthöhe von Knöpfen und Feldern", () => {
     expect(funde).toEqual(OFFEN);
   });
 });
+
+// Backlog 730: eigenständige Text-Links (Spieler, Torjäger, Rangliste, Gast-Anmeldung) brauchen 44 px; Links in einem Fließtext-Satz sind ausgenommen (WCAG 2.5.8).
+describe("Tippflächen eigenständiger Links (Backlog 730)", () => {
+  const stellen: [datei: string, ziel: string, anzahl: number][] = [
+    ["src/app/teams/[slug]/page.tsx", "href={`/spieler/${m.userId}`} className=", 1],
+    ["src/app/teams/[slug]/page.tsx", "href={`/anmelden?next=", 2],
+    ["src/app/teams/[slug]/TopScorers.tsx", "href={`/spieler/${s.id}`}", 1],
+    ["src/app/suche/[id]/page.tsx", "href={`/spieler/${m.userId}`}", 1],
+    ["src/app/rangliste/page.tsx", "href={`/teams/${t.slug}`}", 2],
+  ];
+  it.each(stellen)("%s: %s", (datei, ziel, anzahl) => {
+    const tags = readFileSync(datei, "utf8").split("<Link ").slice(1).filter((t) => t.startsWith(ziel)).map((t) => /className="([^"]*)"/.exec(t)?.[1] ?? "");
+    expect(tags).toHaveLength(anzahl);
+    for (const klassen of tags) expect(klassen.split(" ")).toEqual(expect.arrayContaining(["inline-flex", "min-h-11", "items-center"]));
+  });
+});
