@@ -23,7 +23,8 @@ describe("fristText", () => {
   });
   it("die Lobby nutzt fristText an allen Fristanzeigen (Termin, Veto, Hallen, Lobby-Frist, Austritt)", () => {
     const s = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
-    expect(s.match(/fristText\(/g)).toHaveLength(6);
+    expect(s.match(/fristText\(/g)).toHaveLength(7);
+    expect(s).not.toMatch(/formatDateTime\(frist\./); // auch die Kurzzeile (598) erklärt die „krumme“ Uhrzeit
     expect(s).not.toMatch(/formatDateTime\((match\.schedulingDeadline|veto\.deadline|match\.vetoTurnDeadline)\)/);
   });
 });

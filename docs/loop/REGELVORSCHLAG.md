@@ -486,7 +486,7 @@ Vorschlag: Lokale Test- und Dev-Server sowie Playwright-Läufe in Worktrees werd
 
 Wer ändert: `CLAUDE.md` (Stolperfallen); Regel-PR (Nutzer mergt). Der Task Manager hat die Vorgabe schon als Arbeitsweise angeordnet.
 
-**Status:** offen als zweite Sicherung. Seit #712 wird mit `PAYMENTS_FAKE=1` nie der echte Anbieter benutzt; die Regel bleibt als doppelte Absicherung sinnvoll (Praxis seit 2026-12-04, Regel wartet auf den Nutzer).
+**Status:** erledigt (aufgenommen in `CLAUDE.md` über #730; Stand 2026-12-07). Vorher: offen als zweite Sicherung, seit #712 wird mit `PAYMENTS_FAKE=1` nie der echte Anbieter benutzt.
 
 ## 43. Fertig-Beleg: voller Unit-Lauf mit echtem Exit-Code
 
@@ -496,7 +496,7 @@ Vorschlag: Jede Fertig-Meldung mit Code- oder Teständerung belegt `npx vitest r
 
 Wer ändert: `CLAUDE.md` (Konventionen); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** angenommen (Entscheid Orchestrator, Stand 2026-12-07); der Regel-PR folgt gesammelt (Nutzer mergt).
 
 ## 44. Merge-Fenster: Code-PRs zuerst, Dependabot und Doku gebündelt danach
 
@@ -508,7 +508,7 @@ Entscheid Orchestrator 06.12.: Kandidat 44 nur teilweise angenommen (Bündeln na
 
 Wer ändert: `docs/loop/LOOP-SPEC.md` (Phase 8); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** teilweise angenommen (Stand 2026-12-07): Merge-Fenster (Code-PRs zuerst, Dependabot und Doku gebündelt danach) ja; `update-branch` bleibt vor jedem Code-Merge.
 
 ## 45. Erstnutzer-Seed: Plan-Zustand per DB-Abfrage belegen, bevor der Agent startet
 
@@ -518,7 +518,7 @@ Vorschlag: Der Server-Worker belegt vor dem Start des Agenten jeden Seed aus dem
 
 Wer ändert: `AGENTS-SETUP.md` (Rolle Server-Worker); Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** angenommen (Entscheid Orchestrator, Stand 2026-12-07); der Regel-PR folgt gesammelt (Nutzer mergt).
 
 ## 46. Wächtertests: Gegenprobe gegen Umgehung, Ausnahmen mit Datei und Zeile
 
@@ -528,7 +528,7 @@ Vorschlag: Jeder neue Wächtertest bekommt eine Gegenprobe, die ihn absichtlich 
 
 Wer ändert: `CLAUDE.md` (Konventionen) oder Prüferliste in `AGENTS-SETUP.md`; Regel-PR (Nutzer mergt).
 
-**Status:** offen (Kandidat, kein Beschluss).
+**Status:** angenommen (Entscheid Orchestrator, Stand 2026-12-07); der Regel-PR folgt gesammelt (Nutzer mergt).
 
 ## Nicht Teil dieser Datei
 

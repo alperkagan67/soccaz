@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef } from "react";
 
 export type NavLabels = { teamGame: string; privateGame: string; tournaments: string; profile: string; findGame: string; main: string; teams: string; help: string };
 
@@ -53,6 +54,31 @@ export function aktiverEintrag(pathname: string, nurTurnier = false): Label | nu
 export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/suche" }: { signedIn: boolean; labels: NavLabels; nurTurnier?: boolean; findHref?: string }) {
   const pathname = usePathname();
   const aktiv = aktiverEintrag(pathname, nurTurnier);
+  const leiste = useRef<HTMLElement>(null);
+  // Die Höhe der Navigation schwankt (56 bis 86 px, je nach Umbruch der Beschriftungen): sie misst sich selbst und gibt sie als --bottomnav-h weiter; die feste Aktionsleiste (PageHeader) sitzt darüber.
+  useLayoutEffect(() => {
+    const el = leiste.current;
+    if (!el) return;
+    const wurzel = document.documentElement;
+    // --bottomnav-over: um wie viel der Mittelknopf über die Oberkante der Navigation ragt (16 px; im Turnier-Menü ohne Mittelknopf 0).
+    // Der Mittelknopf wird bei jeder Messung neu gesucht und nur gewertet, wenn er im Dokument hängt: BottomNav sitzt im Root-Layout, nurTurnier kann ohne Neuaufbau wechseln.
+    const setze = () => {
+      wurzel.style.setProperty("--bottomnav-h", `${el.offsetHeight}px`);
+      const mitte = el.querySelector("[data-nav-mitte]");
+      const ueber = mitte && mitte.isConnected ? Math.max(0, Math.round(el.getBoundingClientRect().top - mitte.getBoundingClientRect().top)) : 0;
+      wurzel.style.setProperty("--bottomnav-over", `${ueber}px`);
+    };
+    setze();
+    const beobachter = new ResizeObserver(setze);
+    beobachter.observe(el);
+    const mitte = el.querySelector("[data-nav-mitte]");
+    if (mitte) beobachter.observe(mitte);
+    return () => {
+      beobachter.disconnect();
+      wurzel.style.removeProperty("--bottomnav-h");
+      wurzel.style.removeProperty("--bottomnav-over");
+    };
+  }, [nurTurnier]);
   const entry = (item: Item) => {
     const active = item.label === aktiv;
     const needsLogin = item.href.startsWith("/app");
@@ -62,7 +88,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
         <Link
           href={href}
           aria-current={active ? "page" : undefined}
-          className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs ${active ? "font-semibold text-ink" : "text-muted"}`}
+          className={`relative flex min-h-14 flex-col items-center justify-start gap-0.5 pt-1.5 text-sm px-1 text-center ${active ? "font-semibold text-ink" : "text-muted"}`}
         >
           {active && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent" aria-hidden />}
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
@@ -75,7 +101,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
   };
   if (nurTurnier) {
     return (
-      <nav aria-label={labels.main} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur sm:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }} data-testid="bottom-nav-turnier">
+      <nav ref={leiste} aria-label={labels.main} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur sm:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }} data-testid="bottom-nav-turnier">
         <ul className="mx-auto grid max-w-3xl grid-cols-4">{TURNIER_NAV.map(entry)}</ul>
       </nav>
     );
@@ -83,6 +109,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
   const searchActive = aktiv === "findGame";
   return (
     <nav
+      ref={leiste}
       aria-label={labels.main}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur sm:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
@@ -92,8 +119,9 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
         <li className="flex justify-center">
           <Link
             href={findHref}
+            data-nav-mitte=""
             aria-current={searchActive ? "page" : undefined}
-            className="-mt-4 flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-bg bg-accent px-2 text-center text-xs font-bold leading-tight text-accent-ink"
+            className="-mt-4 flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-bg bg-accent px-2 text-center text-sm font-bold leading-tight text-accent-ink"
           >
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
               <path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zm9 16-4-4" />

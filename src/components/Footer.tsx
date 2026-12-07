@@ -16,7 +16,7 @@ export async function Footer() {
   // "Für Hallenbetreiber": mit eigener Halle auf die Hallenseite, sonst (auch als Gast) zur Anmeldung der Halle; /halle gibt es nur mit Hallenzugang (sonst 404)
   const hallenHref = user && (await isVenueManager(user.id)) ? "/halle" : "/halle/anfragen";
   return (
-    <footer className="mx-auto w-full max-w-3xl space-y-3 px-4 pb-24 text-sm text-muted sm:px-6 sm:pb-8">
+    <footer className="mx-auto w-full max-w-3xl fuss-abstand space-y-3 px-4 text-sm text-muted sm:px-6 sm:pb-8">
       <nav aria-label={t("footer.legal")} className="flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-4">
         {show("/hilfe") && <Link href="/hilfe" className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">{t("footer.help")}</Link>}
         {show("/kontakt") && <Link href="/kontakt" className="inline-flex min-h-11 min-w-11 items-center justify-center hover:text-ink">{t("footer.contact")}</Link>}
