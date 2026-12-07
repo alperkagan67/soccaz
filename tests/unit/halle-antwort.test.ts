@@ -53,7 +53,7 @@ describe("beiErfolg: überlappende Klicks auf zwei Karten", () => {
 describe("AntwortRahmen", () => {
   it("leerer Status-Bereich vor den Karten, kein Text ohne Meldung", () => {
     const m = renderToStaticMarkup(createElement(AntwortRahmen, null, createElement("p", null, "Karten")));
-    expect(m).toBe('<div role="status" data-testid="halle-antwort"></div><p>Karten</p>');
+    expect(m).toBe('<div role="status" data-testid="halle-antwort" tabindex="-1" class="outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"></div><p>Karten</p>');
   });
 });
 
