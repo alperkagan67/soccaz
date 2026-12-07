@@ -14,10 +14,19 @@ describe("beiErfolg", () => {
     for (const r of [undefined, { error: "Diese Anfrage ist schon beantwortet." }, { fieldErrors: { reason: "x" } }]) {
       expect(await beiErfolg(r, melde, "Danke")).toBe(r);
     }
-    expect(melde).not.toHaveBeenCalled();
+    expect(melde.mock.calls.every(([t]) => t === "")).toBe(true); // nie ein Text, nur das Leeren
+    melde.mockClear();
     const ok = { ok: true };
     expect(await beiErfolg(Promise.resolve(ok), melde, "Danke")).toBe(ok);
-    expect(melde).toHaveBeenCalledExactlyOnceWith("Danke");
+    expect(melde.mock.calls.map(([t]) => t)).toEqual(["", "Danke"]);
+  });
+  it("leert eine frühere Erfolgsmeldung beim nächsten Klick, auch wenn dieser mit einem Fehler endet (H1)", async () => {
+    let angezeigt = "";
+    const melde = (t: string) => { angezeigt = t; };
+    await beiErfolg({ ok: true }, melde, "Danke, die Halle ist als frei gemeldet.");
+    expect(angezeigt).toBe("Danke, die Halle ist als frei gemeldet.");
+    await beiErfolg({ error: "Diese Anfrage ist schon beantwortet." }, melde, "Danke, die Halle ist als frei gemeldet.");
+    expect(angezeigt).toBe(""); // die Meldung widerspricht dem Fehler an der Karte nicht mehr
   });
 });
 

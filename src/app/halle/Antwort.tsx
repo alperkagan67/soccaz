@@ -9,8 +9,12 @@ import type { ActionState } from "@/lib/validation";
 const Meldung = createContext<(text: string) => void>(() => {});
 export const useMeldung = () => useContext(Meldung);
 
-/** Meldet nur einen ERFOLG; Fehler zeigen weiter der Knopf, der Dialog oder das Formular selbst. */
+/**
+ * Meldet nur einen ERFOLG; Fehler zeigen weiter der Knopf, der Dialog oder das Formular selbst. Die Meldung einer früheren Antwort wird mit dem nächsten Klick geleert,
+ * damit sie nach einem späteren Fehler an einer Karte nicht stehen bleibt und ihm widerspricht (Nutzerführung H1).
+ */
 export async function beiErfolg(ergebnis: Promise<ActionState> | ActionState, melde: (text: string) => void, text: string): Promise<ActionState> {
+  melde("");
   const r = await ergebnis;
   if (r?.ok) melde(text);
   return r;
