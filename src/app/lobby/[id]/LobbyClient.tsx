@@ -105,7 +105,6 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                     <p className="font-semibold">Abbuchung fehlgeschlagen</p>
                     <p className="text-sm" data-testid="charge-failed-reason">{card.failure.text}</p>
                   </div>
-                  {fall !== "abgelaufen" && <p className="text-sm text-muted" data-testid="charge-failed-folgen">Klappt die Zahlung nicht rechtzeitig, wird das Spiel abgesagt und alle bekommen ihr Geld zurück. {RUECKBUCHUNG_ZUSATZ_DE}</p>}
                   {/* EIN nächster Schritt je Fall (lobby-fehler.ts): abgelaufen = keiner (nur der ruhige Link „Andere Spiele suchen“, keine Hauptaktion), Freigabe = Freigabe-Knopf (andere Karte nur eingeklappt), sonst Karte ändern */}
                   {fall === "abgelaufen" && (
                     <div className="space-y-2">
@@ -136,6 +135,8 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                       <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={null} change quiet={main !== "karte"} />
                     </>
                   )}
+                  {/* Reihenfolge Status, Knopf, Folgen: der Hauptknopf bleibt in der ersten Ansicht (390x844) */}
+                  {fall !== "abgelaufen" && <p className="text-sm text-muted" data-testid="charge-failed-folgen">Klappt die Zahlung nicht rechtzeitig, wird das Spiel abgesagt und alle bekommen ihr Geld zurück. {RUECKBUCHUNG_ZUSATZ_DE}</p>}
                 </div>
               )}
               {card && !card.ready && !card.failure && (
