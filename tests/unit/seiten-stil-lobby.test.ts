@@ -62,7 +62,8 @@ describe("AC-30 b: eine Hauptaktion je Zustand", () => {
     expect(src(`${dir}/SchedulingPanel.tsx`).match(/btn-primary/g)).toHaveLength(1); // nur die Hauptoption, per mainOptionId (Lauf 3, P2-1)
     expect(src(`${dir}/page.tsx`)).toContain('testId="game-invite" quiet');
     expect(src(`${dir}/page.tsx`)).toContain("<InviteBox key={t.id} teamId={t.id} teamName={t.name} quiet />"); // Team einladen: kein orange Knopf, keine Karte in der Karte
-    expect(src(`${dir}/page.tsx`)).toContain('btn btn-ghost w-full" disabled>Bereit machen');
+    expect(src(`${dir}/page.tsx`)).toContain("btn btn-ghost w-full ${GESPERRT_KLASSEN}`} disabled"); // ruhig (ghost) und gesperrt aussehend, Klassen aus EINER Quelle
+    expect(src(`${dir}/page.tsx`)).toContain('data-testid="bereit-spaeter">Bereit machen</button>');
   });
 
   const card = (o: Record<string, unknown> = {}) => ({ ready: true, mandateText: "Mandat", fake: false, priceCents: 6000, estimateCents: 1500, estimateFixed: false, stored: null, failure: null, ...o });

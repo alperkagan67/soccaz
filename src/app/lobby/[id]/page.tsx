@@ -30,6 +30,7 @@ import { audienceFor, canSeeAnyStatus } from "@/lib/card-visibility";
 import { chargeFailureText } from "@/lib/charge-failure-text";
 import { graceText } from "@/lib/grace";
 import { lobbySicht, personRef } from "@/lib/lobby-namen";
+import { GESPERRT_KLASSEN } from "@/lib/gesperrt-klassen";
 import { lobbyStand, mainTermOption } from "@/lib/lobby-stand";
 import { istZahlungspflichtig, preisZustand } from "@/lib/zahlungspflicht";
 import { grundUnterKnopf, LOBBY_PAUSE_TEXT, lobbyPause } from "@/lib/lobby-pause";
@@ -207,7 +208,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   const sicht = lobbySicht({ userId: user?.id ?? null, hallOperator, participant: Boolean(v.participant), teamAdmin: v.adminOf.length > 0, platformAdmin: v.platformAdmin });
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
-  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
+  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
   const ortVon = !open && !match.venueName && hatSpielort(match) ? await ortEingetragenVon(match.id) : null; // 569: wer den Ort eingetragen hat
   const ortGeaendert = active && !open && myFinalTeamId ? await ortNeuBestaetigen(match.id, myFinalTeamId) : null; // 569-Nachtrag
   const finalTeams = [
@@ -286,7 +287,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   const fristKurz = frist && !open && <p className="text-sm font-semibold leading-5" data-testid="lobby-frist-kurz">Frist: Bis {fristText(frist.frist, match.startsAt)}</p>;
   const fristHinweis = frist && (
     <p className="card text-sm" data-testid="lobby-frist">
-      {open ? `Frist: Bis ${fristText(frist.frist, match.startsAt)}` : "Bis dahin"} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
+      {open ? `Frist: Bis ${fristText(frist.frist, match.startsAt)}` : "Bis dahin"} {frist.art === "halle" ? "muss eine Halle zugesagt haben" : cardOn && payments.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben" : "müssen alle bereit sein und beide Captains bestätigt haben"}, sonst fällt das Spiel aus.
       {frist.beitrittEndet ? " Danach kann auch niemand mehr beitreten." : ""}
       {frist.austrittBis ? ` Austreten geht nur bis ${fristText(frist.austrittBis, match.startsAt)}.` : ""}
     </p>
@@ -542,8 +543,8 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
 
       {active && open && mode === "participant" && (
         <section className="card space-y-2" data-testid="ready-later">
-          {!isPrivate && <button className="btn btn-ghost w-full" disabled>Bereit machen</button>}
-          <p className="text-sm text-muted">{isPrivate ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle zugesagt hat." : scheduling ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Captains Uhrzeit und Halle gewählt haben." : "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle feststeht."}</p>
+          {!isPrivate && <button className={`btn btn-ghost w-full ${GESPERRT_KLASSEN}`} disabled aria-describedby="bereit-spaeter-grund" data-testid="bereit-spaeter">Bereit machen</button>}
+          <p id="bereit-spaeter-grund" className="text-sm text-muted">{isPrivate ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle zugesagt hat." : scheduling ? "Du bist in der Lobby. Bereit machen kannst du, sobald die Captains Uhrzeit und Halle gewählt haben." : "Du bist in der Lobby. Bereit machen kannst du, sobald die Halle feststeht."}</p>
         </section>
       )}
 

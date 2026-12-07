@@ -83,7 +83,8 @@ describe("Stil und Layout", () => {
     const s = lesen("src/app/layout.tsx");
     expect(s).toMatch(/<Suspense fallback=\{null\}>\s*<LadenStil \/>\s*<\/Suspense>/);
     expect(s).toContain('<Suspense fallback={<p data-laedt className="mx-auto max-w-3xl p-6 text-muted">Lädt…</p>}>');
-    expect(s).toContain("export default function RootLayout("); // bleibt synchron: alle dynamischen Zugriffe stehen in Suspense
-    expect(s).not.toMatch(/data-look|components\/look|look\.css|look-schalter/);
+    expect(s).toContain("export default async function RootLayout("); // einziger Await: der kurz gecachte Look-Hinweis (use cache, src/server/look-schalter-cache.ts); alle dynamischen Zugriffe stehen weiter in Suspense
+    expect(s).toContain("await lookHinweisAn()");
+    expect(s).not.toMatch(/data-look|components\/look|look\.css|look-schalter(?!-cache)/);
   });
 });

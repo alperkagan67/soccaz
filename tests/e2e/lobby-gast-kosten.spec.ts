@@ -52,7 +52,7 @@ test("Gast sieht Hallenpreis, aber keinen persönlichen Betrag und keinen Karten
   for (const body of [html, rsc]) {
     expect(body).not.toContain("shareCents");
     expect(body).not.toContain("mandateText");
-    expect(body).not.toContain("Ich erlaube Soccaz");
+    expect(body).not.toContain("Ich erlaube Socaz");
     expect(body).not.toContain("Dein Anteil");
   }
 

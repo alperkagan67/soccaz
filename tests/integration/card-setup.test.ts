@@ -466,3 +466,20 @@ describe("Webhook-Route /api/stripe/webhook", () => {
     expect(sent).toBeLessThan(16); // abgebrochen, lange bevor alles gelesen war
   });
 });
+
+describe("Backlog 651: Wortlaut Socaz ändert keine alten Belege", () => {
+  it("eine ältere Mandatszeile mit altem Text bleibt unverändert, wenn jemand anderes eine Karte einrichtet", async () => {
+    const { match, me, other } = await lobby();
+    const altText = "Ich erlaube Soccaz, meine hinterlegte Karte für meinen Anteil an den Spielen, für die ich mich anmelde, zu belasten.";
+    const altZeit = new Date("2026-01-02T03:04:05.000Z");
+    const altId = `seti_cs_alt_${other.id}`;
+    await db.insert(paymentSetupIntents).values({ id: altId, userId: other.id, matchId: match.id, status: "succeeded", mandateText: altText, mandateAcceptedAt: altZeit });
+    const setup = await createCardSetup(me.id, { matchId: match.id, mandateAccepted: true });
+    const [neu] = await db.select().from(paymentSetupIntents).where(eq(paymentSetupIntents.id, setup.setupIntentId));
+    expect(neu.mandateText).toBe(MANDATE_TEXT);
+    expect(neu.mandateText.startsWith("Ich erlaube Socaz")).toBe(true);
+    const [alt] = await db.select().from(paymentSetupIntents).where(eq(paymentSetupIntents.id, altId));
+    expect(alt.mandateText).toBe(altText);
+    expect(alt.mandateAcceptedAt.getTime()).toBe(altZeit.getTime());
+  });
+});

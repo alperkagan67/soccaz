@@ -43,6 +43,14 @@ async function setup(browser: Browser, n: string, deadline = "now() + interval '
 
 const inquiryOf = (boss: Page, n: string) => boss.getByTestId("inquiry").filter({ hasText: hall(n) });
 
+// F2 (Erstnutzer 680): die Meldung liegt im sichtbaren Bereich UNTER der sticky Kopfleiste (57 px) und wird nicht von ihr verdeckt.
+async function meldungSichtbar(page: Page, ort: import("@playwright/test").Locator) {
+  await expect(ort).toBeInViewport();
+  const box = (await ort.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(57);
+  expect(await ort.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+}
+
 test("Ablehnen-Formular: Fehler am Feld, Fokus auf die Radiogruppe, sonstiges braucht Text (Browser), zu kurzer Text (Aktion), Grund wird gespeichert", async ({ browser }) => {
   const { boss, matchId, venueId } = await setup(browser, "1");
   await boss.goto("/halle");
@@ -72,6 +80,8 @@ test("Ablehnen-Formular: Fehler am Feld, Fokus auf die Radiogruppe, sonstiges br
   await inquiry.getByLabel(/Anmerkung/).fill("  Platz   gesperrt ");
   await clickReady(inquiry.getByRole("button", { name: "Ablehnung senden" }));
   await expect(inquiryOf(boss, "1")).toHaveCount(0);
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // Review 680: nach 'Ablehnung senden' Fokus auf der Statuszeile, nicht BODY
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort"));
   // die einzige angefragte Halle ist belegt: „keine Halle frei“ löscht die Anfragezeilen (der Beweiseintrag bleibt), die Teams wählen einen neuen Termin
   expect(await query("select 1 from match_hall_requests where match_id = $1 and venue_id = $2", [matchId, venueId])).toHaveLength(0);
   const [ev] = await query<{ reason_code: string; reason: string | null; hash_version: number }>("select reason_code, reason, hash_version from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId]);
@@ -223,4 +233,92 @@ test("Antwort nach Fristende: neutraler Text, Zeile bleibt, genau ein late_attem
   expect(row.status).toBe("pending");
   const [n] = await query<{ n: string }>("select count(*)::text as n from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'late_attempt'", [matchId, venueId]);
   expect(n.n).toBe("1");
+});
+
+// Backlog 157 (am Spiel): die Seite ist veraltet, während der Betreiber noch den alten Stand sieht. In jedem Fall: nichts geändert.
+// In jedem Fall steht die Meldung an der Karte (Backlog 577): bei „schon beantwortet“ und entzogenem Zugang lädt die Seite deshalb nicht von selbst neu.
+const statusOf = async (matchId: string, venueId: string) => (await query<{ status: string }>("select status from match_hall_requests where match_id = $1 and venue_id = $2", [matchId, venueId]))[0]?.status;
+
+test("Veraltete Anfrage (neuer Termin): die alte Seite ändert nichts, die neue Anfrage bleibt offen", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "9");
+  await boss.goto("/halle");
+  const inquiry = inquiryOf(boss, "9");
+  await boss.waitForLoadState("networkidle");
+  // neue Runde wie bei einem neuen Termin: die Anfragezeile entsteht neu
+  await query("delete from match_hall_requests where match_id = $1", [matchId]);
+  await query("insert into match_hall_requests (match_id, venue_id, position, status) values ($1, $2, 0, 'pending')", [matchId, venueId]);
+  await clickReady(inquiry.getByRole("button", { name: "Halle ist frei" }));
+  await expect(boss.getByText("Diese Anfrage hat sich geändert").first()).toBeVisible();
+  await expect(boss.getByText("Bitte lade die Seite neu")).toHaveCount(0); // Backlog 680 a: die Liste ist schon aktualisiert, keine Bitte um Neuladen
+  await expect(boss.getByText("Die Liste ist jetzt aktualisiert").first()).toBeVisible();
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // F3: veraltete Seite: Fokus auf der Statuszeile mit der Meldung, nie BODY
+  await expect(boss.getByTestId("halle-antwort")).toContainText("Diese Anfrage hat sich geändert");
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort"));
+  expect(await statusOf(matchId, venueId)).toBe("pending");
+});
+
+test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "10");
+  // eine zweite Halle steht davor und ist noch offen: so bleibt die Prüfung nach der ersten Antwort offen
+  names.push(hall("10 davor"));
+  const [vor] = await query<{ id: string }>("insert into venues (name, city) values ($1, 'Gelsenkirchen') returning id", [hall("10 davor")]);
+  await query("update match_hall_requests set position = 1 where match_id = $1", [matchId]);
+  await query("insert into match_hall_requests (match_id, venue_id, position, status) values ($1, $2, 0, 'pending')", [matchId, vor.id]);
+  const zweites = await boss.context().newPage();
+  for (const p of [boss, zweites]) {
+    await p.goto("/halle");
+    await p.waitForLoadState("networkidle");
+  }
+  await clickReady(inquiryOf(zweites, "10").getByRole("button", { name: "Halle ist frei" }));
+  await expect.poll(() => statusOf(matchId, venueId)).toBe("confirmed");
+  // die Prüfung ist noch offen: sonst käme „nicht mehr offen“ statt „schon beantwortet“
+  expect(await query("select veto_status from matches where id = $1", [matchId])).toEqual([{ veto_status: "halls" }]);
+  expect(await statusOf(matchId, vor.id)).toBe("pending");
+  await clickReady(inquiryOf(boss, "10").getByText("Halle ist belegt (Grund angeben)"));
+  await inquiryOf(boss, "10").getByRole("radio", { name: "Belegt" }).check();
+  await clickReady(inquiryOf(boss, "10").getByRole("button", { name: "Ablehnung senden" }));
+  const karte = inquiryOf(boss, "10");
+  await expect(karte.getByText("Diese Anfrage ist schon beantwortet. Du musst nichts weiter tun.")).toBeVisible(); // die Meldung steht an der Karte
+  await expect(karte.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe mehr
+  await expect(karte.getByTestId("inquiry-erledigt")).toBeFocused(); // F1: der Fokus liegt auf der Meldung der Karte, nicht auf BODY
+  await meldungSichtbar(boss, karte.getByTestId("inquiry-erledigt")); // F2
+  await clickReady(karte.getByRole("button", { name: "Liste aktualisieren" })); // nächster Schritt: weiche Aktualisierung
+  await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // danach ist die alte Karte weg
+  await expect(boss.getByText("Die Liste ist aktualisiert.")).toBeVisible();
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // F1: Fokus auf die Statuszeile am Listenkopf, nie BODY
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort")); // und in Sicht, nicht unter der Kopfleiste (F2)
+  expect(await statusOf(matchId, venueId)).toBe("confirmed");
+  expect(await query("select 1 from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId])).toHaveLength(0);
+});
+
+test("Zugang zwischen Anzeige und Klick entzogen: nichts geändert, die Seite ist danach nicht mehr erreichbar", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "11");
+  await boss.goto("/halle");
+  const inquiry = inquiryOf(boss, "11");
+  await boss.waitForLoadState("networkidle");
+  await query("update venue_access set status = 'revoked', revoked_at = now() where venue_id = $1", [venueId]);
+  await clickReady(inquiry.getByRole("button", { name: "Halle ist frei" }));
+  await expect(inquiry.getByText("Für diese Halle ist dein Zugang nicht mehr gültig.")).toBeVisible();
+  await expect(inquiry.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe, kein Aktualisieren-Knopf
+  await expect(inquiry.getByRole("button", { name: "Liste aktualisieren" })).toHaveCount(0);
+  await expect(inquiry.getByTestId("inquiry-erledigt")).toBeFocused(); // F1: Fokus auf der Meldung, nicht auf BODY
+  await meldungSichtbar(boss, inquiry.getByTestId("inquiry-erledigt")); // F2
+  const kontakt = inquiry.getByRole("link", { name: "schreib uns." });
+  await expect(kontakt).toHaveAttribute("href", "/kontakt");
+  expect((await kontakt.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  expect(await statusOf(matchId, venueId)).toBe("pending");
+  await boss.reload();
+  await expect(boss.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible(); // ohne weitere Halle gibt es /halle nicht mehr
+  await expect(boss).toHaveTitle(/^Seite nicht gefunden/); // Backlog 680 c: nicht „Meine Halle“
+});
+
+// Review 680: nach „Halle ist frei“ verschwindet die Karte; Fokus und Sicht liegen auf der Statuszeile am Listenkopf (nie BODY).
+test("Halle ist frei (Erfolg): Statuszeile ist fokussiert und in Sicht", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "12");
+  await boss.goto("/halle");
+  await boss.waitForLoadState("networkidle");
+  await clickReady(inquiryOf(boss, "12").getByRole("button", { name: "Halle ist frei" }));
+  await expect.poll(() => statusOf(matchId, venueId)).toBe("confirmed");
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused();
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort"));
 });
