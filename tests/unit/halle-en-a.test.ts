@@ -92,13 +92,14 @@ describe("/halle", () => {
     const m = await render("en", { deadline: new Date("2030-01-05T12:00:00Z") });
     for (const s of ["My venue", "Opening hours and closures", "Staff", "Two teams have agreed on a time.", "Rot vs Blau · Game #7 · 10 players", "60 minutes", "Sat 5 Jan, 19:00", "Reply by ", "Venue is free", "Venue is taken (give a reason)", "The request was declined: Adresse fehlt. After a change you can send it again.", "Request again", "Venue confirmation", "1 team · Venue rent €160.00", "Confirm by ", "Decline tournament (give a reason)", "Confirm"]) expect(m, s).toContain(s);
     expect(m).not.toMatch(/Uhr|Minuten|Spieler|Zusage|gegen|SERVER-FORMAT/);
-    expect(m).not.toMatch(DEUTSCH.source.replace(/\|Anfrage|\|Turnier/g, "")); // Eigennamen (Hallencup) und Servertext der Ablehnung bleiben
+    expect(m).not.toMatch(new RegExp(DEUTSCH.source.replace(/\|Anfrage|\|Turnier/g, ""))); // Eigennamen (Hallencup) und Servertext der Ablehnung bleiben
   });
   it("Englisch: Ablehnen-Formulare in Anfrage UND Turnier-Zusage, Frist mit 24-h-Zeit", async () => {
     const m = await render("en", { deadline: new Date("2030-01-05T12:00:00Z") });
     expect(m.split("Reason for declining (required)").length - 1).toBe(2); // Anfragekarte (AnfrageAntwort) und Turnier-Zusage
     expect(m.split("Send decline").length - 1).toBe(2);
-    expect(m).toContain("Reply by Sat 5 Jan, 13:00");
+    expect(m).toContain('Reply by <time dateTime="2030-01-05T12:00:00.000Z">Sat 5 Jan, 13:00</time>'); // <time> mit dateTime bleibt um den Wert
+    expect(await render("de", { deadline: new Date("2030-01-05T12:00:00Z") })).toMatch(/Antwort bis <time dateTime="2030-01-05T12:00:00\.000Z">[^<]+ Uhr<\/time>/);
     expect(m).toContain("Confirm by Sun 20 Jan, 11:00");
     expect(m).not.toMatch(/Grund der Ablehnung|Ablehnung senden|Belegt/);
     const src = readFileSync("src/app/halle/page.tsx", "utf8");
@@ -169,5 +170,22 @@ describe("Wächter: kein fester deutscher Text", () => {
   }
   it("Gegenprobe: der Wächter schlägt bei festem Text an", () => {
     expect(festerText("export const A = () => <p>Halle ist frei</p>;").length).toBeGreaterThan(0);
+  });
+});
+
+vi.mock("@/server/venue-access", () => ({ listColleagues: async () => [], MAX_ACCESS_PER_VENUE: 5 }));
+vi.mock("@/server/venue-staff-actions", () => ({ inviteColleagueAction: async () => ({}), removeColleagueAction: async () => ({}) }));
+
+describe("Mitarbeiter-Seite im neuen Look: Rückweg in der Sprache der Seite", () => {
+  it("EN: 'My venue', DE: 'Meine Halle'", async () => {
+    const Seite2 = (await import("@/app/halle/mitarbeiter/page")).default;
+    Object.assign(stand, { locale: "en", look: true });
+    const en = renderToStaticMarkup((await Seite2()) as ReactElement);
+    expect(en).toContain('data-testid="halle-rueckweg"');
+    expect(en).toContain(">My venue<");
+    expect(en).not.toContain("Meine Halle");
+    Object.assign(stand, { locale: "de", look: true });
+    expect(renderToStaticMarkup((await Seite2()) as ReactElement)).toContain(">Meine Halle<");
+    stand.look = false;
   });
 });

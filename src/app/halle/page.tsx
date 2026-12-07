@@ -103,7 +103,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                     </p>
                     {q.deadline && window.state !== "expired" && (
                       <p className="text-sm" data-testid="inquiry-deadline">
-                        {t("halle.anfr.antwortBis", { zeit: formatDateTime(q.deadline, locale) })}
+                        {t("halle.anfr.antwortBis")}<time dateTime={q.deadline.toISOString()}>{t("halle.uebersicht.uhr", { zeit: formatDateTime(q.deadline, locale) })}</time>
                         {window.remainingText ? t("halle.anfr.noch", { rest: window.remainingText }) : ""}
                         {window.state === "soon" && <strong className="ml-2 whitespace-nowrap"><span aria-hidden>⏱</span> {t("halle.anfr.bald")}</strong>}
                         <span className="block text-xs text-muted">{t("halle.anfr.stand")}</span>
