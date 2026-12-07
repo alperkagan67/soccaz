@@ -7,7 +7,8 @@ import { runChargesIfDue } from "@/server/payments/charge-trigger";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { runSubstitutes } from "@/server/payments/substitute";
-import { resumeUntil } from "@/server/pause-resume";
+import { resumeUntil, windowEndAfterResume } from "@/server/pause-resume";
+import { resumeCycle } from "./pause-helpers";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch, reloadMatch } from "./helpers";
 
@@ -55,11 +56,26 @@ const abbuchen = async (matchId: string) => {
   const { startsAt } = await reloadMatch(matchId);
   await runChargesIfDue(matchId, new Date(startsAt.getTime() - 48 * 3_600_000 + 60_000));
 };
+/**
+ * Abgelaufenes Fensterende, das in KEINER vorhandenen Karten-Pause liegt (fremde card_switch-Zeilen im audit_log verlängern sonst das Fenster, Karenz nach der Pause: korrektes
+ * Produktverhalten, aber nicht Gegenstand dieses Tests). Es wird nichts gelöscht; das Ende rückt notfalls vor den Beginn der Pause.
+ */
+async function abgelaufenesEnde(vorMs: number) {
+  const info = await resumeUntil();
+  let ende = new Date(Date.now() + vorMs);
+  for (let i = 0; i < 20; i++) {
+    const p = info?.pauses.find((x) => ende.getTime() > x.offAt.getTime() && ende.getTime() <= x.onAt.getTime());
+    if (!p) return ende;
+    ende = new Date(p.offAt.getTime() - 1000);
+  }
+  throw new Error(`Kein pausenfreies Fensterende gefunden: ${JSON.stringify(info)}`);
+}
+
 /** Nach der Abbuchung: die Zeile eines Spielers ist abgelehnt (wie nach dem Webhook payment_failed), Fensterende in `fensterMs` ab jetzt. */
 async function abgelehnt(g: Awaited<ReturnType<typeof spiel>>, fensterMs: number) {
   await abbuchen(g.match.id);
   const [row] = await db.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, g.match.id), eq(paymentCharges.userId, g.alle[3].id)));
-  await db.update(paymentCharges).set({ status: "failed", failureCode: "card_declined", graceUntil: new Date(Date.now() + fensterMs), paymentIntentId: nid("pi_wfk") }).where(eq(paymentCharges.id, row.id));
+  await db.update(paymentCharges).set({ status: "failed", failureCode: "card_declined", graceUntil: fensterMs < 0 ? await abgelaufenesEnde(fensterMs) : new Date(Date.now() + fensterMs), paymentIntentId: nid("pi_wfk") }).where(eq(paymentCharges.id, row.id));
   await db.update(matchParticipants).set({ cardStatus: "failed" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.alle[3].id)));
   return { ...row, status: "failed" as const };
 }
@@ -102,6 +118,18 @@ describe("Wartende: das Feld steht mit der Abbuchung fest", () => {
     const spielJetzt = (await db.select().from(matches).where(eq(matches.id, g.match.id)))[0];
     const diagnose = JSON.stringify({ res, status: spielJetzt.status, karte: await cardPaymentsEnabled(), zahlungen: await paymentsEnabled(), pause: await resumeUntil(), zeile: (await db.select().from(paymentCharges).where(eq(paymentCharges.id, fail.id)))[0] });
     expect(spielJetzt.cancelRequestedAt, diagnose).not.toBeNull();
+  });
+
+  it("auch mit einer fremden Pause über der Gegenwart im audit_log bleibt der Test eindeutig: das Fensterende liegt davor und es wird abgesagt", async () => {
+    await resumeCycle(new Date(Date.now() + 3_600_000), new Date(Date.now() - 3_600_000));
+    const g = await spiel(1);
+    const fail = await abgelehnt(g, -60_000);
+    const info = await resumeUntil();
+    const [m] = await db.select().from(matches).where(eq(matches.id, g.match.id));
+    const [zeile] = await db.select().from(paymentCharges).where(eq(paymentCharges.id, fail.id));
+    expect(windowEndAfterResume(zeile.graceUntil, m.startsAt, info)!.getTime(), "Fensterende liegt trotz Pause in der Vergangenheit").toBeLessThanOrEqual(Date.now());
+    await runSubstitutes({ matchId: g.match.id });
+    expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].cancelRequestedAt).not.toBeNull();
   });
 
   it("solange das Fenster läuft: keine Absage und kein Nachrücken", async () => {
