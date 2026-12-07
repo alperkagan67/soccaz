@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
-import { abgleichMeldung, istGeklaert } from "@/lib/zahlstand";
+import { ABGLEICH_TEXT, abgleichMeldung, istGeklaert } from "@/lib/zahlstand";
 
 vi.mock("@/server/admin-finance-actions", () => ({ recheckZahlstandAction: async () => ({ ok: true }) }));
 
@@ -86,6 +86,14 @@ describe("Admin-Liste", () => {
     expect(mit(true)).toContain("Spiel absagen und erstatten");
     expect(mit(false)).toContain("lässt sich nicht mehr absagen");
     expect(mit(false)).not.toContain("Spiel absagen und erstatten");
+  });
+  it("erklärt 'stehen lassen' an allen drei Stellen, passend zur Sache", () => {
+    for (const [entity, satz] of [["match", "Stehen lassen heißt: nichts tun – das Spiel läuft weiter."], ["tournament", "Stehen lassen heißt: nichts tun – das Turnier läuft weiter."]] as const) {
+      const e = { ...eintrag("6", nach, "go"), entity };
+      expect(renderToStaticMarkup(createElement(ZahlstandListe, { eintraege: [e], jetzt }))).toContain(satz);
+      expect(renderToStaticMarkup(createElement(ZahlstandSpielHinweis, { eintrag: e, jetzt }))).toContain(satz);
+    }
+    expect(ABGLEICH_TEXT.go).toBe("Nicht bezahlt: Es wurde noch keine Zahlung versucht.");
   });
   it("Hinweis nach dem Start nennt nur die passende Sache", () => {
     for (const [entity, wort, anderes] of [["match", "im Spiel entscheiden", "Turnier"], ["tournament", "im Turnier entscheiden", "Spiel "]] as const) {

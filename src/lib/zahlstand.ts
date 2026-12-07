@@ -6,7 +6,7 @@ export type Abgleich = "booked" | "open" | "go" | "skip" | "unknown" | "abweichu
 export const ABGLEICH_TEXT: Record<Abgleich, string> = {
   booked: "Zahlung gefunden und verbucht.",
   open: "Nicht bezahlt: Der Versuch beim Anbieter ist offen oder abgelehnt.",
-  go: "Nicht bezahlt: Beim Anbieter liegt kein Versuch vor.",
+  go: "Nicht bezahlt: Es wurde noch keine Zahlung versucht.",
   skip: "Der Anbieter bearbeitet die Zahlung noch.",
   unknown: "Der Anbieter war wieder nicht abfragbar.",
   abweichung: "Der Anbieter meldet eine Zahlung, sie ließ sich aber nicht verbuchen. Bitte beim Anbieter prüfen.",

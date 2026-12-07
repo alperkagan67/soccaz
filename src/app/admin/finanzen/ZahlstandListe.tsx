@@ -6,9 +6,11 @@ import { ABGLEICH_TEXT, istGeklaert, zahlstandHinweis } from "@/lib/zahlstand";
 import { recheckZahlstandAction } from "@/server/admin-finance-actions";
 import type { ZahlstandEintrag } from "@/server/payments/state-unknown-admin";
 
+const stehenLassen = (entity: ZahlstandEintrag["entity"]) => `Stehen lassen heißt: nichts tun – ${entity === "match" ? "das Spiel" : "das Turnier"} läuft weiter.`;
+
 const entscheidSatz = (entity: ZahlstandEintrag["entity"]) => {
   const sache = entity === "match" ? "das Spiel" : "das Turnier";
-  return `Öffne ${sache} und entscheide dort: absagen und Gezahltes erstatten, oder ${sache} stehen lassen.`;
+  return `Öffne ${sache} und entscheide dort: absagen und Gezahltes erstatten, oder ${sache} stehen lassen. ${stehenLassen(entity)}`;
 };
 
 function Eintrag({ e, jetzt, geklaert }: { e: ZahlstandEintrag; jetzt: Date; geklaert: boolean }) {
@@ -53,7 +55,7 @@ export function ZahlstandSpielHinweis({ eintrag, jetzt, absagbar = true }: { ein
   if (!eintrag) return null;
   const geklaert = istGeklaert(eintrag.startsAt, jetzt, eintrag.abgleich?.ergebnis);
   const turnier = eintrag.entity === "tournament";
-  const entscheiden = turnier ? entscheidSatz("tournament") : absagbar ? "Entscheide unten: „Spiel absagen und erstatten“, oder das Spiel stehen lassen." : "Das Spiel lässt sich nicht mehr absagen.";
+  const entscheiden = turnier ? entscheidSatz("tournament") : absagbar ? `Entscheide unten: „Spiel absagen und erstatten“, oder das Spiel stehen lassen. ${stehenLassen("match")}` : "Das Spiel lässt sich nicht mehr absagen.";
   return (
     <p className="card text-sm" role="status" data-testid="zahlstand-hinweis">
       <strong className="block">{geklaert ? "Zahlstand geklärt: nicht bezahlt – Entscheidung nötig" : "Zahlstand ungeklärt"}</strong>
