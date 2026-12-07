@@ -8,18 +8,19 @@ vi.mock("@/server/session", () => ({ requireUser: async () => { throw new Error(
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 vi.mock("@/server/turnier-only", () => ({ assertSpielOffen: async () => {}, assertBereichOffen: async () => {} })); // Betriebsart-Sperre ist nicht Gegenstand; sie braucht einen Anfragekontext
 
+// Backlog 721h: Kaltimport auf oberster Ebene (zählt nicht gegen das Zeitlimit eines Tests); die Mocks sind per vi.mock vorgezogen, die Sperren lesen die Umgebung beim Aufruf.
+const { fakeCardReadyAction } = await import("@/server/payments/fake-card-actions");
+
 afterEach(() => vi.unstubAllEnvs());
 
 describe("Sperren (Verhalten)", () => {
   it("ohne PAYMENTS_FAKE: verweigert, kein Datenbank- und kein Sitzungszugriff", async () => {
     vi.stubEnv("PAYMENTS_FAKE", "");
-    const { fakeCardReadyAction } = await import("@/server/payments/fake-card-actions");
     expect(await fakeCardReadyAction("0f6c2c1e-1111-2222-3333-444455556666")).toEqual({ error: "Nicht verfügbar." });
   });
   it("in Produktion (auch mit PAYMENTS_FAKE=1): harter Fehler, nichts wird angelegt", async () => {
     vi.stubEnv("PAYMENTS_FAKE", "1");
     vi.stubEnv("NODE_ENV", "production");
-    const { fakeCardReadyAction } = await import("@/server/payments/fake-card-actions");
     await expect(fakeCardReadyAction("0f6c2c1e-1111-2222-3333-444455556666")).rejects.toThrow("PAYMENTS_FAKE=1 ist in Produktion verboten");
   });
 });
