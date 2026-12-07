@@ -43,7 +43,7 @@ describe("lobbyStand: Hauptaktion je Rolle", () => {
   it("Abgesagt: keine Aktion; vorbei: Zur Spielseite; eigener Abbuchungsfehler: EIN Schritt je Fall (5b)", () => {
     expect(mit({ status: "cancelled", active: false }).aktion).toBeNull();
     expect(mit({ status: "played", active: false }).aktion).toBe("spielseite");
-    expect(mit({ cardOn: true, chargeFailure: "abgelaufen" }).aktion).toBeNull(); // nichts zu tun, der Platz wird neu vergeben
+    expect(mit({ cardOn: true, chargeFailure: "abgelaufen" }).aktion).toBeNull(); // nichts zu tun, das Spiel wird abgesagt
     expect(mit({ cardOn: true, chargeFailure: "freigabe" }).aktion).toBe("freigeben");
     expect(mit({ cardOn: true, chargeFailure: "karte" }).aktion).toBe("karte");
   });
@@ -151,8 +151,8 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
     expect(mit({ ...ohne, cardReady: true })).toEqual({ zeile: "Die Captains legen den Spielort fest.", aktion: "bereit" });
     expect(mit({ ...ohne, karteVorab: false })).toEqual({ zeile: "Die Captains legen den Spielort fest.", aktion: "karte" });
   });
-  it("Vorrang bleibt: Letzte Bestätigung, fehlgeschlagene Abbuchung, nicht eingeteilt; mit Halle alles wie bisher", () => {
-    expect(mit({ ...ohne, darfOrtSetzen: true, ready: true, cardReady: true, finalTeam: { confirmed: false, complete: true } }).aktion).toBe("final");
+  it("Vorrang: Spielort vor der Letzten Bestätigung (569); fehlgeschlagene Abbuchung, nicht eingeteilt; mit Halle alles wie bisher", () => {
+    expect(mit({ ...ohne, darfOrtSetzen: true, ready: true, cardReady: true, finalTeam: { confirmed: false, complete: true } }).aktion).toBe("spielort");
     expect(mit({ ...ohne, darfOrtSetzen: true, chargeFailure: "karte" }).aktion).toBe("karte");
     expect(mit({ ...ohne, halleFehlt: false, darfOrtSetzen: true }).zeile).toBe("Du bist dabei, aber noch nicht bereit. Nächster Schritt: Karte hinterlegen.");
   });
@@ -169,16 +169,24 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
     expect(mit({ ...ohne, participant: false, canJoin: true }).aktion).toBe("beitreten");
     expect(mit({ ...ohne, hasTeam: false }).zeile).toBe("Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.");
   });
+  it("Erstnutzer B1: Wartender nach der Abbuchung liest NICHT zugleich Zuweisung und Feld steht fest", () => {
+    const fest = mit({ ...ohne, hasTeam: false, feldFest: true });
+    expect(fest.zeile).not.toContain("wartest auf die Zuweisung");
+    expect(fest.zeile).toContain("Das Feld steht fest");
+    expect(fest.aktion).toBeNull();
+    expect(mit({ ...ohne, hasTeam: false, feldFest: false }).zeile).toContain("wartest auf die Zuweisung"); // Gegenprobe: vor der Abbuchung bleibt der Satz
+    expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("feldFest,"); // die Seite reicht den Zustand an lobbyStand
+  });
   it("Seite: ohne Halle behaupten Preiszeile und Ansetz-Hinweis keine Halle, das Kartenfeld erfährt davon", () => {
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
     expect(seite).toContain('{match.venueName || match.venueText ? "Halle" : "Preis für"} {match.durationMin} Minuten:');
     expect(seite).toContain('Das Spiel ist angesetzt{match.venueName || match.venueText ? " und die Halle wird gebucht" : ""}, sobald');
-    expect(seite).toContain("halleFehlt={!match.venueName && !match.venueText}");
+    expect(seite).toContain("halleFehlt={!hatSpielort(match)}");
   });
   it("Seite: dieselbe Hallen-Regel wie die Schrittanzeige, Karte nur aus istZahlungspflichtig, Knopf führt zum Spielort-Feld (beide Ansichten)", () => {
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
-    expect(seite).toContain("halleFehlt: active && !open && !match.venueName && !match.venueText,");
-    expect(seite).toContain("halleOffen={!match.venueName && !match.venueText}");
+    expect(seite).toContain("halleFehlt: active && !open && !hatSpielort(match),");
+    expect(seite).toContain("halleOffen={!hatSpielort(match)}");
     expect(seite).toContain("darfOrtSetzen: v.canManage,");
     expect(seite).toContain("karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),");
     expect(seite).toContain('<a href="#venue" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">');
@@ -215,7 +223,8 @@ describe("lobbyStand: Vorrang des Spielorts, einzeln je Bedingung (Review 361)",
     expect(mit({ ...komplett, priceOpen: true, halleFehlt: true, darfOrtSetzen: true })).toEqual(ORT);
     for (const rest of [{ halleFehlt: true }, { darfOrtSetzen: true }]) expect(mit({ ...komplett, priceOpen: true, ...rest }).zeile).toContain("Dein Team ist komplett bereit. ");
   });
-  it("ohne Pause und mit Preis bleibt die Letzte Bestätigung vor dem Spielort", () => {
-    expect(mit({ ...komplett, halleFehlt: true, darfOrtSetzen: true }).aktion).toBe("final");
+  it("auch ohne Pause und mit Preis: ohne Spielort keine Letzte Bestätigung, der Server lehnt sie ab (569)", () => {
+    expect(mit({ ...komplett, halleFehlt: true, darfOrtSetzen: true })).toEqual(ORT);
+    expect(mit({ ...komplett, halleFehlt: false, darfOrtSetzen: true }).aktion).toBe("final");
   });
 });

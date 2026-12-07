@@ -5,10 +5,13 @@
 //  D  (Tx, Spielsperre)  sind alle Zeilen erfolgreich: Spiel gebucht (in applyChargeInTx -> settleIfComplete).
 // Wiederholung ist ungefährlich: Zeilen sind eindeutig, eine an einen PaymentIntent gebundene Zeile bekommt nie einen zweiten, derselbe Schlüssel liefert bei Stripe
 // denselben PaymentIntent. Nach 20 Stunden ohne Ergebnis wird nicht mehr gesendet (der Schlüssel gilt bei Stripe nur etwa 24 Stunden): Zeile failed, Audit.
+import { hatSpielort } from "@/lib/spielort";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants, matches, paymentCharges, paymentProfiles } from "@/db/schema";
 import { audit } from "../audit";
+import { teamName } from "../names";
+import { notifyUsers } from "../notifications";
 import type { Tx } from "../tx";
 import { hasLongLead, dueWithGrace, fixDeadline } from "@/lib/deadlines";
 import { cardModeActive, leadStart, payAndReadyPossible } from "../wallet";
@@ -51,7 +54,7 @@ export async function chargeDue(tx: Tx, match: typeof matches.$inferSelect, now:
   return now.getTime() >= dueWithGrace(fixDeadline(match.startsAt), payOpenAt, match.startsAt, match.createdAt).getTime();
 }
 
-export type EligibilityReason = "not_open" | "not_due" | "not_card_mode" | "not_confirmed" | "not_fixed" | "free" | "no_players" | "cards_missing" | "uncovered" | "ready";
+export type EligibilityReason = "not_open" | "not_due" | "not_card_mode" | "not_confirmed" | "no_venue" | "not_fixed" | "free" | "no_players" | "cards_missing" | "uncovered" | "ready";
 
 /**
  * Darf dieses Spiel jetzt abgebucht werden? Läuft in der Transaktion des Aufrufers unter der Spielsperre.
@@ -62,6 +65,7 @@ export async function chargeEligibility(tx: Tx, match: typeof matches.$inferSele
   if (!["lobby", "confirmed"].includes(match.status) || match.settledAt !== null || match.cancelRequestedAt !== null || match.startsAt.getTime() <= now.getTime()) return none("not_open");
   if (!(await cardModeActive(tx, match))) return none("not_card_mode");
   if (!match.homeFinalAt || !match.awayFinalAt) return none("not_confirmed");
+  if (!hatSpielort(match)) return none("no_venue"); // 569: ohne Spielort wird nichts abgebucht, auch bei vorhandenen Bestätigungen
   if (match.finalShareCents === null) return none("not_fixed");
   if (requireDue && !(await chargeDue(tx, match, now))) return none("not_due");
   const amount = chargeAmount(match.priceCents, match.finalShareCents);
@@ -78,6 +82,24 @@ export async function chargeEligibility(tx: Tx, match: typeof matches.$inferSele
   if (seated.some((s) => s.cardStatus !== "card_ready" && !payers.has(s.userId))) return { reason: "cards_missing", seated: ids, amountCents: amount, payers };
   if (seated.length * amount < (match.priceCents ?? 0)) return { reason: "uncovered", seated: ids, amountCents: amount, payers };
   return { reason: "ready", seated: ids, amountCents: amount, payers };
+}
+
+/**
+ * Warteliste-Umbau B: Wer beim Abbuchen noch wartet (ohne Team), erfaehrt "Das Feld steht fest". Laeuft NACH dem Commit von Phase A und darf die Abbuchung nie stoeren:
+ * ein Fehler hier wird verschluckt (nur die Mitteilung fehlt dann). Eigener Typ "lobby.field", abschaltbar.
+ */
+async function meldeFeldSteht(matchId: string, a: { reason: string; wartende?: string[]; homeTeamId?: string; awayTeamId?: string }): Promise<void> {
+  if (a.reason !== "ready" || !a.wartende?.length || !a.homeTeamId || !a.awayTeamId) return;
+  try {
+    await notifyUsers(a.wartende, {
+      type: "lobby.field",
+      title: "Das Feld steht fest",
+      body: `${await teamName(db, a.homeTeamId)} gegen ${await teamName(db, a.awayTeamId)}: Die Plätze sind jetzt vergeben und abgebucht. Du hattest keinen Platz, es wird nichts abgebucht. Es rückt niemand mehr nach.`,
+      url: `/lobby/${matchId}`,
+    });
+  } catch {
+    // Mitteilung ist Zugabe; die Abbuchung bleibt unberuehrt
+  }
 }
 
 export type RunResult = { reason: EligibilityReason | "rows_exist"; created: number; attempted: number; settled: boolean };
@@ -101,8 +123,13 @@ export async function runCharges(matchId: string, now: Date = new Date(), opts: 
       await tx.update(matchParticipants).set({ cardStatus: "charge_pending" }).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, userId)));
     }
     await audit(null, "charge.created", "match", matchId, { after: { players: e.seated.length, amountCents: e.amountCents } }, tx);
-    return { reason: "ready" as const, created: e.seated.length };
+    // Warteliste-Umbau B: Mit der Abbuchung steht das Feld fest, es rueckt niemand mehr nach. Wer noch wartet (ohne Team), erfaehrt das genau einmal (die Zeilen entstehen nur einmal);
+    // gesendet wird NACH dem Commit (siehe unten), damit ein Fehler dort keine Abbuchungszeilen zurueckrollt.
+    const wartende = await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), isNull(matchParticipants.teamId)));
+    return { reason: "ready" as const, created: e.seated.length, wartende: wartende.map((w) => w.userId), homeTeamId: match.homeTeamId, awayTeamId: match.awayTeamId };
   }); // <- Commit: die Zeilen stehen, bevor Stripe etwas sieht
+
+  await meldeFeldSteht(matchId, phaseA);
 
   // Phase B und C
   let attempted = 0;

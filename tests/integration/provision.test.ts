@@ -45,7 +45,7 @@ let seq = 0;
 const nid = (p: string) => `${p}_${Date.now().toString(36)}_${++seq}`;
 
 async function venue(o: { percent?: string; bonus?: boolean } = {}) {
-  const [v] = await db.insert(venues).values({ name: `Prov Halle ${nid("v")}`, city: "Essen", source: "manual", commissionPercent: o.percent ?? "10", commissionBonusEnabled: o.bonus ?? false }).returning();
+  const [v] = await db.insert(venues).values({ name: `E2E Prov Halle ${nid("v")}`, city: "Essen", source: "manual", commissionPercent: o.percent ?? "10", commissionBonusEnabled: o.bonus ?? false }).returning();
   return v;
 }
 /** Ein Spiel im Provisionsmodell an einer Halle (Hallenmiete = costCents). */
@@ -321,10 +321,10 @@ describe("Provisionssatz einstellen (AC-5): nur Admin 1, Pflicht-Begründung, We
 
   it("neue Halle übernimmt die Vorgabe (Einstellung tournament_commission_percent, Standard 10)", async () => {
     const owner = await makeUser("pr6", "owner");
-    const a = await createVenue(owner.id, { name: `Vorgabe A ${nid("x")}`, city: "Essen" });
+    const a = await createVenue(owner.id, { name: `E2E Vorgabe A ${nid("x")}`, city: "Essen" });
     expect(Number(a.commissionPercent)).toBe(10);
     await setSetting(owner.id, "tournament_commission_percent", 15);
-    const b = await createVenue(owner.id, { name: `Vorgabe B ${nid("x")}`, city: "Essen" });
+    const b = await createVenue(owner.id, { name: `E2E Vorgabe B ${nid("x")}`, city: "Essen" });
     expect(Number(b.commissionPercent)).toBe(15);
     await setSetting(owner.id, "tournament_commission_percent", 10);
   });
@@ -412,16 +412,16 @@ describe("Review-Fixes 009 M2 (t1d): Konten je Pfad, Unveränderlichkeit, Vorgab
   });
 
   it("Entscheid t9: bestehende Hallen starten mit Satz 0 (Spaltenvorgabe), neue Hallen mit der Vorgabe aus der Einstellung", async () => {
-    const [raw] = await db.insert(venues).values({ name: `Altbestand ${nid("v")}`, city: "Essen", source: "osm" }).returning();
+    const [raw] = await db.insert(venues).values({ name: `E2E Altbestand ${nid("v")}`, city: "Essen", source: "osm" }).returning();
     expect(Number(raw.commissionPercent)).toBe(0);
     const owner = await makeUser("pr7", "owner");
-    const fresh = await createVenue(owner.id, { name: `Neu ${nid("v")}`, city: "Essen" });
+    const fresh = await createVenue(owner.id, { name: `E2E Neu ${nid("v")}`, city: "Essen" });
     expect(Number(fresh.commissionPercent)).toBe(10);
   });
 
   it("Entscheid t9: Alarm 'Provision nicht gesetzt' für Partnerhallen mit Satz 0 ohne Protokolleintrag; weg nach bewusstem Setzen (auch 0), nicht für Nicht-Partner und nicht bei Satz > 0", async () => {
     const owner = await makeUser("pr8", "owner");
-    const mk = async (o: { partner: boolean; percent: string }) => (await db.insert(venues).values({ name: `Alarm ${nid("v")}`, city: "Essen", source: "manual", isPartner: o.partner, commissionPercent: o.percent }).returning())[0];
+    const mk = async (o: { partner: boolean; percent: string }) => (await db.insert(venues).values({ name: `E2E Alarm ${nid("v")}`, city: "Essen", source: "manual", isPartner: o.partner, commissionPercent: o.percent }).returning())[0];
     const unset = await mk({ partner: true, percent: "0" });
     const noPartner = await mk({ partner: false, percent: "0" });
     const withRate = await mk({ partner: true, percent: "12" });

@@ -14,15 +14,18 @@ function bezeichner(datei: string): Set<string> {
     if (ts.isIdentifier(n)) namen.add(n.text);
     ts.forEachChild(n, lauf);
   };
-  lauf(ts.createSourceFile(datei, readFileSync(datei, "utf8"), ts.ScriptTarget.Latest, true, datei.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS));
+  lauf(ts.createSourceFile(datei, INHALT.get(datei)!, ts.ScriptTarget.Latest, true, datei.endsWith("x") ? ts.ScriptKind.TSX : ts.ScriptKind.TS));
   return namen;
 }
+
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const INHALT = new Map(dateien("src").map((f) => [f, readFileSync(f, "utf8")]));
 
 describe("kein Guthaben-Weg mehr in src", () => {
   it("die entfernten Funktionen kommen nirgends mehr vor", () => {
     // Text-Vorfilter: nur Dateien, in denen ein Name überhaupt als Text vorkommt, werden geparst (Kommentare filtert danach der Syntaxbaum); einmal parsen statt je Name (vorher 8 Parsings je Datei: 6,8 s, unter Last über dem 15-s-Limit)
-    const funde = dateien("src").flatMap((f) => {
-      const text = readFileSync(f, "utf8");
+    const funde = [...INHALT.keys()].flatMap((f) => {
+      const text = INHALT.get(f)!;
       if (!WEG.some((w) => text.includes(w))) return [];
       const namen = bezeichner(f);
       return WEG.filter((w) => namen.has(w)).map((w) => `${f}: ${w}`);

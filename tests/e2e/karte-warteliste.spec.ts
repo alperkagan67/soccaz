@@ -1,11 +1,12 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady, clickWhenReady } from "./flows";
 import { closeContexts, closeTestDb, futureLocal, newUser, run } from "./helpers";
+import { halleWaehlen } from "./halle-auswahl";
 import { alsAltspiel, vollesTeamAnlegen } from "./helpers-team";
 import { query, seedCardReady, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
-// Vertrag 012, AC-8: Nachrücken kann nur, wer eine Karte hinterlegt hat. Ein Wartender (Platz ohne Team) muss das in der Lobby tun können,
-// auch noch nach der Bestätigung beider Captains (die Lobby leitet ihn dann nicht zur Übersicht um). Fake-Pfad wie karte-lobby.spec.ts.
+// Vertrag 012, AC-8 (Warteliste-Umbau B, Entscheid 04.12.): Wartende (Platz ohne Team) brauchen KEINE Karte und rücken nach der Abbuchung nicht nach. Die Lobby zeigt ihnen
+// nur einen Hinweis (ohne Kartenformular) und bleibt auch nach der Bestätigung beider Captains ihre Seite (kein Umleiten zur Übersicht). Fake-Pfad wie karte-lobby.spec.ts.
 test.skip(process.env.PAYMENTS_FAKE !== "1", "braucht PAYMENTS_FAKE=1 (nur Tests)");
 test.describe.configure({ mode: "serial" });
 
@@ -32,19 +33,20 @@ async function person(browser: Browser, key: string): Promise<{ key: string; pag
 const idOf = (key: string) => userIdByEmail(`${key}-${run}@test.local`);
 const platz = async (matchId: string, userId: string) => (await query<{ team_id: string | null; card_status: string }>("select team_id, card_status from match_participants where match_id = $1 and user_id = $2", [matchId, userId]))[0];
 
-async function karteHinterlegen(page: Page) {
+async function hinweisOhneKartenformular(page: Page) {
   await expect(page.getByTestId("waitlist-card-hint")).toBeVisible();
-  await page.getByLabel(/Ich erlaube Socaz/).check();
-  await clickReady(page.getByTestId("card-fake"));
+  await expect(page.getByTestId("waitlist-card-hint")).toContainText("rückt niemand mehr nach");
+  await expect(page.getByTestId("card-fake")).toHaveCount(0);
+  await expect(page.getByLabel(/Ich erlaube Socaz/)).toHaveCount(0);
 }
 
-test("Wartende hinterlegen ihre Karte in der Lobby, vor und nach der Bestätigung beider Captains", async ({ browser }) => {
+test("Wartende sehen nur einen Hinweis (keine Kartenbitte), vor und nach der Bestätigung beider Captains, und bleiben in der Lobby", async ({ browser }) => {
   test.setTimeout(600_000);
   const org = await person(browser, "wlorg");
   await vollesTeamAnlegen(org.page, org.key, run);
   await org.page.goto("/app/privatspiel/neu");
   await org.page.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
-  await org.page.getByLabel("Halle und Adresse").fill(`E2E Wartehalle ${run}, Hauptstr. 8`);
+  await halleWaehlen(org.page);
   await slow(org.page.getByLabel("Spieler insgesamt")).toHaveValue("10");
   await org.page.getByLabel("Spieler insgesamt").fill("12");
   await org.page.getByLabel("Miete als Betrag").check();
@@ -55,8 +57,7 @@ test("Wartende hinterlegen ihre Karte in der Lobby, vor und nach der Bestätigun
   await alsAltspiel(matchId); // Einzelspieler-Szenario: Altspiel (Veranstalter teilt ein)
   await org.page.reload();
   const lobby = new RegExp(`/lobby/${matchId}$`);
-  const uebersicht = new RegExp(`/lobby/${matchId}/uebersicht$`);
-  const link = await org.page.getByTestId("game-invite").getByRole("textbox").inputValue();
+    const link = await org.page.getByTestId("game-invite").getByRole("textbox").inputValue();
 
   // sieben Plätze aus dem Seed, zusammen mit dem Veranstalter 8 Eingeteilte
   const gesetzt: string[] = [];
@@ -79,12 +80,10 @@ test("Wartende hinterlegen ihre Karte in der Lobby, vor und nach der Bestätigun
     expect((await platz(matchId, await idOf(p.key))).team_id).toBeNull();
   }
 
-  // vor der Bestätigung: Karte hinterlegen, der Platz wird bereit
-  await karteHinterlegen(frueh.page);
-  await slow(frueh.page.getByTestId("card-ready-text")).toContainText("nachrücken");
-  await expect(frueh.page.getByTestId("card-ready-text")).toContainText("ohne weitere Bestätigung");
-  await expect(frueh.page.getByTestId("card-costs")).not.toContainText("zur Frist von deiner Karte");
-  expect(await platz(matchId, await idOf(frueh.key))).toMatchObject({ team_id: null, card_status: "card_ready" });
+  // vor der Bestätigung: nur der Hinweis, keine Kartenbitte, der Platz bleibt ohne Karte
+  await hinweisOhneKartenformular(frueh.page);
+  expect(await platz(matchId, await idOf(frueh.key))).toMatchObject({ team_id: null });
+  expect((await platz(matchId, await idOf(frueh.key))).card_status).not.toBe("card_ready");
 
   // echte Bestätigung beider Teams durch den Veranstalter
   await seedCardReady(matchId, await idOf(org.key));
@@ -97,14 +96,10 @@ test("Wartende hinterlegen ihre Karte in der Lobby, vor und nach der Bestätigun
   await clickReady(org.page.getByRole("button", { name: "Ja, mein Team ist komplett: Preis bestätigen und zahlungspflichtig zusagen" }));
   await slow.poll(async () => (await query<{ a: Date | null }>("select away_final_at as a from matches where id = $1", [matchId]))[0].a).not.toBeNull();
 
-  // mit Karte: wie alle zur Übersicht
-  await frueh.page.goto(`/lobby/${matchId}`);
-  await slow(frueh.page).toHaveURL(uebersicht);
-  // ohne Karte: die Lobby bleibt, hinterlegen geht noch; danach Übersicht
-  await spaet.page.goto(`/lobby/${matchId}`);
-  await expect(spaet.page).toHaveURL(lobby);
-  await karteHinterlegen(spaet.page);
-  await slow.poll(async () => (await platz(matchId, await idOf(spaet.key))).card_status).toBe("card_ready");
-  await spaet.page.goto(`/lobby/${matchId}`);
-  await slow(spaet.page).toHaveURL(uebersicht);
+  // beide Wartenden bleiben in der Lobby (dort steht, was für sie gilt), auch nach der Bestätigung; weiter nur der Hinweis
+  for (const p of [frueh, spaet]) {
+    await p.page.goto(`/lobby/${matchId}`);
+    await expect(p.page).toHaveURL(lobby);
+    await hinweisOhneKartenformular(p.page);
+  }
 });

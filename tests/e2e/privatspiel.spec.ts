@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, devLogin, futureLocal, newUser, onboard, run } from "./helpers";
+import { halleWaehlen } from "./halle-auswahl";
 import { callJob, query, seedCardReady, setMatchTimes, setPlatformSetting, userIdByEmail } from "./helpers-db";
 import { clickWhenReady } from "./flows";
 import { alsAltspiel, vollesTeamAnlegen } from "./helpers-team";
@@ -36,7 +37,7 @@ test("Privatspiel: anlegen, per Link beitreten (auch neu registriert), nicht öf
   await expect(org).toHaveURL(/\/app\/privatspiel\/neu/);
 
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(5, "19:00"));
-  await org.getByLabel("Halle und Adresse").fill(`E2E Kickhalle ${run}, Hauptstr. 1`);
+  await halleWaehlen(org);
   await expect(org.getByLabel("Spieler insgesamt")).toHaveValue("10"); // Standard sind 10 Spieler
   // Miete ist Pflicht: ohne ausdrückliche Wahl (Betrag oder kostenlos) wird nichts angelegt
   await clickWhenReady(org, "Privatspiel anlegen");
@@ -114,7 +115,7 @@ test("Privatspiel kostenlos: bewusst gewählt, die Lobby zeigt 'kostenlos' statt
   await vollesTeamAnlegen(org, "pgfree", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
-  await org.getByLabel("Halle und Adresse").fill(`E2E Gratishalle ${run}, Hauptstr. 2`);
+  await halleWaehlen(org);
   await org.getByLabel("Kostenlos (0 €)").check();
   await expect(org.getByLabel("Hallenmiete in Euro")).toBeDisabled(); // bei kostenlos kein Betrag
   await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
@@ -131,7 +132,7 @@ test("Privatspiel: Fremde und Anonyme bekommen überall dieselbe Fehlerseite wie
   await vollesTeamAnlegen(org, "pgsecret", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(7, "19:00"));
-  await org.getByLabel("Halle und Adresse").fill(`E2E Geheimhalle ${run}, Hauptstr. 3`);
+  await halleWaehlen(org);
   await org.getByLabel("Miete als Betrag").check();
   await org.getByLabel("Hallenmiete in Euro").fill("80");
   await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
@@ -222,7 +223,7 @@ test("Privatspiel: Einladungslink zurückziehen und neu erzeugen (AC-10)", async
   await vollesTeamAnlegen(org, "pglink", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "20:00"));
-  await org.getByLabel("Halle und Adresse").fill(`E2E Linkhalle ${run}, Hauptstr. 3`);
+  await halleWaehlen(org);
   await org.getByLabel("Kostenlos (0 €)").check();
   await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
@@ -271,7 +272,7 @@ test("Privatspiel: Teilen per WhatsApp enthält den Einladungslink, nur der Vera
   await vollesTeamAnlegen(org, "pgwa", run);
   await org.goto("/app/privatspiel/neu");
   await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "18:00"));
-  await org.getByLabel("Halle und Adresse").fill(`E2E Teilenhalle ${run}, Hauptstr. 4`);
+  await halleWaehlen(org);
   await org.getByLabel("Kostenlos (0 €)").check();
   await org.getByRole("button", { name: "Privatspiel anlegen" }).click();
   await expect(org).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
@@ -303,7 +304,7 @@ test("Privatspiel: sinkt die Spielerzahl, bleibt der Platz der anderen bestehen 
     await vollesTeamAnlegen(org, "pgdue", run);
     await org.goto("/app/privatspiel/neu");
     await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
-    await org.getByLabel("Halle und Adresse").fill(`E2E Nachzahlhalle ${run}, Hauptstr. 5`);
+    await halleWaehlen(org);
     await org.getByLabel("Spieler insgesamt").fill("4");
     await org.getByLabel("Miete als Betrag").check();
     await org.getByLabel("Hallenmiete in Euro").fill("100");
@@ -357,7 +358,7 @@ test("Privatspiel Gesamtablauf: Miete, Link teilen, 10 Spieler (einer neu), alle
     await vollesTeamAnlegen(org, "pgfull", run);
     await org.goto("/app/privatspiel/neu");
     await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
-    await org.getByLabel("Halle und Adresse").fill(`E2E Gesamthalle ${run}, Hauptstr. 6`);
+    const halleName = await halleWaehlen(org);
     await slow(org.getByLabel("Spieler insgesamt")).toHaveValue("10");
     await org.getByLabel("Miete als Betrag").check();
     await org.getByLabel("Hallenmiete in Euro").fill("100"); // 100 € / 10 Spieler = 10,00 € Anteil
@@ -417,19 +418,19 @@ test("Privatspiel Gesamtablauf: Miete, Link teilen, 10 Spieler (einer neu), alle
     expect((await query<{ f: number }>("select final_share_cents as f from matches where id = $1", [matchId]))[0].f).toBe(1000); // Anteil 100 € / 10, die zehn Anteile decken die Miete
     // nach der Bestätigung beider Captains steht die Spielübersicht mit allen Infos offen
     await org.goto(`/lobby/${matchId}/uebersicht`);
-    await slow(org.getByText(`E2E Gesamthalle ${run}`).first()).toBeVisible();
+    await slow(org.getByText(halleName).first()).toBeVisible();
 
     // nicht öffentlich: nicht in der Suche, Fremde sehen Fehlerseiten wie bei einem nicht vorhandenen Spiel, nicht in der Rangliste
     const anon = await (await browser.newContext()).newPage();
     await anon.goto("/suche");
-    await slow(anon.getByText(`E2E Gesamthalle ${run}`)).toHaveCount(0);
+    await slow(anon.getByText(halleName)).toHaveCount(0);
     const stranger = await (await browser.newContext()).newPage();
     await newUser(stranger, "pgfullfremd");
     const missing = await stranger.goto("/spiele/00000000-0000-4000-8000-000000000000");
     for (const path of [`/spiele/${matchId}`, `/lobby/${matchId}`]) {
       const response = await stranger.goto(path);
       expect(response?.status(), path).toBe(missing?.status());
-      await slow(stranger.getByText(`E2E Gesamthalle ${run}`)).toHaveCount(0);
+      await slow(stranger.getByText(halleName)).toHaveCount(0);
     }
     const teamIds = await query<{ home: string; away: string }>("select home_team_id as home, away_team_id as away from matches where id = $1", [matchId]);
     expect((await query("select 1 from team_stats where team_id in ($1, $2)", [teamIds[0].home, teamIds[0].away])).length).toBe(0);
@@ -453,7 +454,7 @@ test("Privatspiel ohne volle Miete: zur 48-h-Frist vor Anstoß wird abgesagt (ni
     await vollesTeamAnlegen(org, "pgcov", run);
     await org.goto("/app/privatspiel/neu");
     await org.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
-    await org.getByLabel("Halle und Adresse").fill(`E2E Deckungshalle ${run}, Hauptstr. 7`);
+    await halleWaehlen(org);
     await org.getByLabel("Spieler insgesamt").fill("4");
     await org.getByLabel("Miete als Betrag").check();
     await org.getByLabel("Hallenmiete in Euro").fill("100"); // 100 € / 4 = 25,00 € Anteil

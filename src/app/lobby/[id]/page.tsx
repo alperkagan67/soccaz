@@ -24,7 +24,7 @@ import { cardModeActive, hasChargeRows, isDeadlineModel } from "@/server/wallet"
 import { cardPaymentsEnabled } from "@/server/settings";
 import { cardView, karteGefragt } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
-import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
+import { waitingMayLeave } from "@/server/payments/substitute";
 import { hasOpenAuthorization } from "@/server/payments/authorize";
 import { audienceFor, canSeeAnyStatus } from "@/lib/card-visibility";
 import { chargeFailureText } from "@/lib/charge-failure-text";
@@ -38,7 +38,9 @@ import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
-import { bereitStand, bestaetigungsStand, canViewLobby, getLobby } from "@/server/lobby";
+import { bereitStand, bestaetigungsStand, canViewLobby, getLobby, ortEingetragenVon, ortNeuBestaetigen } from "@/server/lobby";
+import { getT } from "@/server/locale";
+import { hallenFuerAuswahl, spielstadtVon } from "@/server/venues";
 import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
@@ -53,6 +55,7 @@ import { SchedulingPanel } from "./SchedulingPanel";
 import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
+import { hatSpielort, privatspielPanelSichtbar } from "@/lib/spielort";
 import { lookAn } from "@/server/look-schalter";
 import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
 import { LobbyAktionsleiste } from "./LobbyAktionsleiste";
@@ -67,8 +70,9 @@ import { fristText } from "@/lib/frist-text";
 
 export const metadata: Metadata = { title: "Lobby", robots: { index: false } };
 
-export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
+export default async function LobbyPage({ params, searchParams }: PageProps<"/lobby/[id]">) {
   const { id } = await params;
+  const ortAendernGewuenscht = (await searchParams).ort === "1"; // Backlog 569: „Spielort ändern“ aus der Übersicht
   const user = await getCurrentUser(); // Öffentliche Lobbys kann jeder ansehen
   const view = await getLobby(id, user ? { id: user.id, role: user.role } : null);
   if (!view) notFound();
@@ -130,16 +134,15 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const coverAmounts = coverPost !== null ? { own: formatEuro(coverPost), target: formatEuro(coverPost), total: formatEuro(coverPost * 2), estimated: !finalDone } : null;
   const coverMandate = translate(DEFAULT_LOCALE, "cover.mandate.v1.entwurf"); // Entwurf, Rechtstext durch Anwalt
   const seatName = (id: string) => participants.find((p) => p.userId === id)?.name ?? "Mitspieler";
-  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist oder ein Wartender noch keine Karte hat
+  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist
   const zurUebersicht = finalDone && match.status !== "cancelled" && Boolean(user && (v.participant || v.membershipTeamId || v.platformAdmin));
-  // Wartende (Platz ohne Team): Karte nur erbitten, solange Nachrücken noch möglich ist; Abmelden nur anbieten, wenn es geht
+  // Wartende (Platz ohne Team): keine Karte nötig, nach der Abbuchung steht das Feld fest (kein Nachrücken); Abmelden nur anbieten, wenn es geht
   const wartend = cardOn && Boolean(user && v.participant && !v.participant.teamId);
-  const nachrueckbar = wartend && user ? await canMoveUp(match.id, user.id) : false;
+  const feldFest = wartend ? await hasChargeRows(db, match.id) : false;
   const wartendDarfGehen = wartend ? await waitingMayLeave(match.id, nowForWindow) : true;
   // Offene Freigabe (3-D-Secure) für einen ÜBERNOMMENEN Anteil: nur der Zahler, nur Ja/Nein (nie Daten des Übernommenen); die eigene steht im Fehlerblock
   const payerFreigabe = cardOn && Boolean(user) && !myFailure?.authorize && user ? await hasOpenAuthorization(user.id, match.id) : false;
-  const wartetOhneKarte = nachrueckbar && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, wartend, ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht, wartendeZuweisen: v.canManage && !abgebucht && pendingStrangers.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   // Backlog 430: Kopf und Dein Stand aus derselben Phase. 569: „Bestätigt“ heißt im Rohstatus nur „genug Spieler bereit“; vor der Bestätigung beider Captains sagt der Kopf „Teams bereit“
   const status = PHASE_LABEL[view.phase];
@@ -207,7 +210,14 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
   const sicht = lobbySicht({ userId: user?.id ?? null, hallOperator, participant: Boolean(v.participant), teamAdmin: v.adminOf.length > 0, platformAdmin: v.platformAdmin });
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
-  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
+  const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
+  // 569: bei Privatspielen ändert das Feld "Halle und Termin" (PrivateHallPanel) den Ort; kein zweites Auswahlfeld
+  const panelSichtbar = privatspielPanelSichtbar({ kind: match.kind, status: match.status, homeId: match.homeId, adminOf: v.adminOf }); // der Veranstalter sieht das Feld "Halle und Termin" (PrivateHallSection)
+  const ortFeldOffen = !open && !match.venueName && active && v.canManage && !isPrivate;
+  const ortHallen = ortFeldOffen ? await hallenFuerAuswahl() : [];
+  const ortStadt = ortFeldOffen ? await spielstadtVon(match.id) : null; // 569: Spielort nur aus der Hallenliste
+  const ortVon = !open && !match.venueName && hatSpielort(match) ? await ortEingetragenVon(match.id) : null; // 569: wer den Ort eingetragen hat
+  const ortGeaendert = active && !open && myFinalTeamId ? await ortNeuBestaetigen(match.id, myFinalTeamId) : null; // 569-Nachtrag
   const finalTeams = [
     { id: match.homeId, name: match.homeName, final: match.homeFinalAt },
     { id: match.awayId, name: match.awayName, final: match.awayFinalAt },
@@ -236,6 +246,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     challengeRole: v.adminOf.includes(match.awayId) ? "target" : v.adminOf.includes(match.homeId) ? "challenger" : "viewer",
     participant: Boolean(v.participant),
     hasTeam: Boolean(v.participant?.teamId),
+    feldFest,
     ready: v.participant?.ready ?? false,
     canJoin: v.canJoin,
     canJoinAsSubstitute: v.canJoinAsSubstitute,
@@ -244,7 +255,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
     pausiert,
     priceOpen: preisZustand(cardOn, payments.priceCents) === "offen",
     cardReady: hasCard(user?.id ?? "") || cover.covered || bereit?.karteFehlt === false, // verlangt der Server keine Karte (Preis 0), ist der nächste Schritt „bereit machen“
-    halleFehlt: active && !open && !match.venueName && !match.venueText,
+    halleFehlt: active && !open && !hatSpielort(match),
     darfOrtSetzen: v.canManage,
     karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),
     chargeFailure: myFailure ? lobbyFehlerFall(myFailure) : null,
@@ -300,7 +311,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
             erklaerung={erklaerung}
             heim={match.homeName}
             gast={match.awayName}
-            meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}</>}
+            meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <Countdown startsAtIso={match.startsAt.toISOString()} trenner />}</>}
             status={kopfWort}
             statusTon={STATUS_TON_LOBBY[view.phase] ?? "info"}
             chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
@@ -327,7 +338,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         </h1>
         <p className="text-muted">
           {scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}
-          {active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}
+          {active && !open && <Countdown startsAtIso={match.startsAt.toISOString()} trenner />}
         </p>
         <p className={`text-sm font-semibold ${status.tone}`} data-testid="match-status">{kopfWort}</p>
         {!isPrivate && <p className="text-sm text-muted" data-testid="win-chance">
@@ -370,7 +381,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         />
       )}
 
-      {isPrivate && <PrivateHallSection matchId={match.id} userId={user?.id ?? null} />}
+      {isPrivate && <PrivateHallSection matchId={match.id} userId={user?.id ?? null} fokus={ortAendernGewuenscht} />}
 
       {veto && (
         <VetoPanel
@@ -401,6 +412,12 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
         />
       )}
 
+      {ortGeaendert && (
+        <p className="card text-sm text-ink" role="status" data-testid="ort-geaendert">
+          Der Ort wurde geändert: {ortGeaendert}. Bitte bestätigen.
+        </p>
+      )}
+
       {active && !open && stand.aktion === "final" && (
         <FinalConfirm
           matchId={match.id}
@@ -419,7 +436,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {active && !open && (
         <MyActions
           aus={ohnePreis || kartenhinweisAus(zahlungenAusSeite, cardOn)}
-          halleFehlt={!match.venueName && !match.venueText}
+          halleFehlt={!hatSpielort(match)}
           matchId={match.id}
           mode={mode}
           ready={v.participant?.ready ?? false}
@@ -428,7 +445,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           sperre={bereitGrund}
           pausiert={pausiert}
           karteNoetig={bereit ? bereit.karteFehlt : true}
-          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
+          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: wartend, feldFest, canLeave: wartendDarfGehen } : null}
         />
       )}
 
@@ -465,7 +482,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!match.venueName && !match.venueText} captainsOffen={!finalDone} ortFeld={!open && !match.venueName && active && v.canManage} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!hatSpielort(match)} captainsOffen={!finalDone} ortFeld={ortFeldOffen} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -492,14 +509,20 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
 
       {match.status === "cancelled" && <p className="card text-sm text-ink">Dieses Spiel wurde abgesagt.</p>}
 
+      {ortVon && match.venueText && (
+        <p className="card text-sm text-ink" data-testid="spielort-eingetragen">Spielort: {match.venueText} (eingetragen von {ortVon})</p>
+      )}
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
-      {!open && !match.venueName && active && v.canManage && (
+      {ortFeldOffen && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
-          <VenueForm matchId={match.id} venue={match.venueText ?? ""} />
+          <VenueForm matchId={match.id} venue={match.venueText ?? ""} hallen={ortHallen} spielstadt={ortStadt} fokus={ortAendernGewuenscht} locale={(await getT()).locale} />
+          {(match.homeFinalAt || match.awayFinalAt) && (
+            <p className="text-sm text-muted" data-testid="spielort-aenderung-hinweis">Ändert ihr den Ort nach einer Bestätigung, muss das andere Team neu bestätigen; abgebucht wird erst danach.</p>
+          )}
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" tabIndex={-1} className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
+      {!open && !match.venueName && !ortFeldOffen && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : !panelSichtbar && <p id="spielort" tabIndex={-1} className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">
@@ -515,7 +538,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
           </p>
           <p className="text-muted">
             {v.participant?.teamId && estimateCents !== null ? <>{estimateFixed ? "Dein Anteil" : "Dein Anteil aktuell"}: <strong className="text-ink">{formatEuro(estimateCents)}</strong> (Miete geteilt durch die eingeteilten Spieler, mindestens {formatEuro(MIN_CHARGE_CENTS)} je Abbuchung). </> : null}
-            Ändert sich die Spielerzahl, ändert sich der Anteil.{v.participant?.teamId ? " Dein Anteil wird zur Frist von deiner Karte abgebucht; bis dahin wird nichts abgebucht." : null}{/* Wartende: ihr Hinweis steht beim Kartenformular (sofortige Abbuchung beim Nachrücken, nicht zur Frist) */}
+            Ändert sich die Spielerzahl, ändert sich der Anteil.{v.participant?.teamId ? " Dein Anteil wird zur Frist von deiner Karte abgebucht; bis dahin wird nichts abgebucht." : null}{/* Wartende: ihr Hinweis steht im Wartebereich (keine Karte, kein Nachrücken) */}
           </p>
         </section>
       )}
@@ -604,6 +627,7 @@ export default async function LobbyPage({ params }: PageProps<"/lobby/[id]">) {
       {pendingStrangers.length > 0 && (
         <section className="card space-y-2">
           <h2 className="font-semibold">{isPrivate ? "Spieler warten auf ihr Team" : "Ersatzspieler warten auf Zuweisung"}</h2>
+          {v.canManage && finalTeams.some((ft) => ft.confirmed) && <p className="text-sm text-muted" data-testid="zuweisung-setzt-zurueck">Weist du jemanden zu, müssen beide Captains neu bestätigen.</p>}
           <ul className="space-y-2 text-sm">
             {pendingStrangers.map((p, i) => (
               <li key={personRef(sicht, p.userId, p.name, i).key} className="flex items-center justify-between gap-2">

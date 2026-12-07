@@ -22,7 +22,7 @@ afterAll(async () => {
 });
 
 async function venue() {
-  const [v] = await db.insert(venues).values({ name: `Test Halle ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual" }).returning();
+  const [v] = await db.insert(venues).values({ name: `E2E Test Halle ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual" }).returning();
   return v;
 }
 const form = (email: string) => {

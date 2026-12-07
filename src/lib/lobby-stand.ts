@@ -7,6 +7,8 @@ import { ZP } from "./zahlungspflicht-texte";
 export type LobbyAktion = "anmelden" | "annehmen" | "beitreten" | "ersatz" | "karte" | "freigeben" | "abstimmen" | "vorschlagen" | "bereit" | "final" | "spielort" | "spielseite" | null;
 
 export type LobbyStandInput = {
+  /** Wartender (ohne Team) und die Abbuchung hat begonnen: das Feld steht fest, es rückt niemand mehr nach. */
+  feldFest?: boolean;
   signedIn: boolean;
   status: string; // lobby | confirmed | cancelled | played | disputed
   active: boolean; // Spiel läuft noch (Lobby/bestätigt, nicht vorbei)
@@ -92,8 +94,8 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     return { zeile: s.participant ? "Die Captains wählen Uhrzeit und Halle. Bereit machen kannst du danach." : "Die Captains wählen Uhrzeit und Halle.", aktion: null };
   }
   // Captain mit komplett bereitem Team bestätigt, auch ohne selbst in der Lobby zu stehen (complete verlangt, dass alle Eingeteilten bereit sind)
-  // Spielort hat Vorrang, solange bestätigen ohnehin nicht geht (Bezahlpause oder Preis offen): den Ort festlegen geht schon
-  if (s.finalTeam && !s.finalTeam.confirmed && s.finalTeam.complete && !(s.halleFehlt && s.darfOrtSetzen && (s.pausiert || s.priceOpen))) {
+  // Ohne Spielort lehnt der Server die Bestätigung ab (569): dann ist der Ort der nächste Schritt (unten)
+  if (s.finalTeam && !s.finalTeam.confirmed && s.finalTeam.complete && !(s.halleFehlt && s.darfOrtSetzen)) {
     if (s.pausiert) return { zeile: "Dein Team ist komplett bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null };
     if (s.priceOpen) return { zeile: `Dein Team ist komplett bereit. ${ZP.finalPriceOpen}`, aktion: null }; // keine Hauptaktion, solange der Server die Bestätigung abweist
     return { zeile: "Dein Team ist komplett bereit. Nächster Schritt: die Letzte Bestätigung.", aktion: "final" };
@@ -106,7 +108,8 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     if (s.canJoinAsSubstitute) return { zeile: "Du bist noch nicht dabei. Nächster Schritt: als Einspringer beitreten.", aktion: "ersatz" };
     return { zeile: "Du schaust zu.", aktion: null };
   }
-  if (!s.hasTeam) return { zeile: "Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.", aktion: null };
+  // Wartender nach der Abbuchung: das Feld steht fest, es wird nicht mehr zugewiesen (Erstnutzer B1, 07.12.: beide Sätze zugleich waren ein Widerspruch)
+  if (!s.hasTeam) return { zeile: s.feldFest ? "Das Feld steht fest. Du hattest keinen Platz, es wird nichts abgebucht." : "Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.", aktion: null };
   if (s.chargeFailure === "abgelaufen") return { zeile: "Deine Abbuchung ist fehlgeschlagen und das Zeitfenster ist abgelaufen.", aktion: null };
   if (s.chargeFailure === "freigabe") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Zahlung freigeben.", aktion: "freigeben" };
   if (s.chargeFailure === "karte") return { zeile: "Deine Abbuchung ist fehlgeschlagen. Nächster Schritt: die Karte ändern.", aktion: "karte" };

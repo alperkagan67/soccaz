@@ -1,8 +1,11 @@
 "use client";
 
+import { RUECKBUCHUNG_ZUSATZ_DE } from "@/lib/rueckbuchung-zusatz";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useHydrated } from "@/components/useHydrated";
+import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
+import { hallenNachStadt } from "@/lib/spielort";
 import {
   assignSubstituteAction,
   unassignParticipantAction,
@@ -39,11 +42,12 @@ function useRun() {
   return { error: state.error, needsTopupCents: state.needsTopupCents, pending, run };
 }
 
-function ErrorText({ message }: { message?: string }) {
-  return message ? <p className="error" role="alert">{message}</p> : null;
+function ErrorText({ message, id }: { message?: string; id?: string }) {
+  return message ? <p className="error" role="alert" id={id}>{message}</p> : null;
 }
 
-export function Countdown({ startsAtIso }: { startsAtIso: string }) {
+/** `trenner`: der Trenner " · " gehört zum Text und erscheint nur, wenn es einen gibt (sonst bliebe er allein am Zeilenende stehen). */
+export function Countdown({ startsAtIso, trenner = false }: { startsAtIso: string; trenner?: boolean }) {
   const [text, setText] = useState<string>();
   useEffect(() => {
     const update = () => setText(countdownText(new Date(startsAtIso).getTime() - Date.now()));
@@ -51,7 +55,8 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
     const timer = setInterval(update, 30_000);
     return () => clearInterval(timer);
   }, [startsAtIso]);
-  return <span suppressHydrationWarning>{text ?? ""}</span>;
+  if (!text) return null;
+  return <span suppressHydrationWarning>{trenner ? " · " : ""}<span className="text-ink">{text}</span></span>;
 }
 
 type MyActionsProps = {
@@ -74,15 +79,11 @@ type MyActionsProps = {
   /** Nur gesetzt, wenn Zahlungen eingeschaltet sind. */
   /** Wie viele Spieler des eigenen Teams haben schon bezahlt? Bereit geht erst, wenn alle bezahlt haben. */
   /** Nur im Kartenmodell (Schalter card_payments_enabled EIN): Karte hinterlegen, Vertrag 012. */
-  card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; waitlist?: boolean; canLeave?: boolean; gedeckt?: boolean; freigabeNoetig?: boolean; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
+  card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; waitlist?: boolean; feldFest?: boolean; canLeave?: boolean; gedeckt?: boolean; freigabeNoetig?: boolean; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
 };
 
 // Gesperrt sieht gesperrt aus: ohne Füllung, gedämpfte Schrift, gestrichelter Rand (Schrift ≥ 4,5:1; reine Deckkraft reichte dafür nicht). Gleiche Klassen in CardForm.
 const GESPERRT = GESPERRT_KLASSEN;
-
-/** ENTWURF, Rechtsprüfung (Anwalt): was beim Nachrücken passiert. Der Mandatstext selbst ist unverändert. */
-const nachrueckHinweis = (cents: number | null) =>
-  `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
 export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, halleFehlt = false, sperre = null, karteNoetig = true, pausiert = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
@@ -107,7 +108,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                   {/* EIN nächster Schritt je Fall (lobby-fehler.ts): abgelaufen = keiner (nur der ruhige Link „Andere Spiele suchen“, keine Hauptaktion), Freigabe = Freigabe-Knopf (andere Karte nur eingeklappt), sonst Karte ändern */}
                   {fall === "abgelaufen" && (
                     <div className="space-y-2">
-                      <p className="text-sm text-muted" data-testid="charge-failed-expired">Das Zeitfenster ist abgelaufen. Dein Platz wird neu vergeben.</p>
+                      <p className="text-sm text-muted" data-testid="charge-failed-expired">Das Zeitfenster ist abgelaufen. Das Spiel wird abgesagt, alle bekommen ihr Geld zurück. {RUECKBUCHUNG_ZUSATZ_DE}</p>
                       {/* ruhiger Ausweg (Ghost, KEINE zweite Hauptaktion; „Dein Stand“ bleibt ohne Aktion): Pilot-P2, Lauf 2 P2-7 */}
                       <Link href="/suche" className="btn btn-ghost" data-testid="charge-failed-search">Andere Spiele suchen</Link>
                     </div>
@@ -134,6 +135,8 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                       <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={null} change quiet={main !== "karte"} />
                     </>
                   )}
+                  {/* Reihenfolge Status, Knopf, Folgen: der Hauptknopf bleibt in der ersten Ansicht (390x844) */}
+                  {fall !== "abgelaufen" && <p className="text-sm text-muted" data-testid="charge-failed-folgen">Klappt die Zahlung nicht rechtzeitig, wird das Spiel abgesagt und alle bekommen ihr Geld zurück. {RUECKBUCHUNG_ZUSATZ_DE}</p>}
                 </div>
               )}
               {card && !card.ready && !card.failure && (
@@ -171,17 +174,15 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
             </>
           ) : (
             <>
-              <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Captain.</p>
-              {/* Warteliste (AC-8): nachrücken kann nur, wer eine Karte hinterlegt hat. ENTWURF, Rechtsprüfung wie die übrigen Bezahltexte. */}
-              {payable && card?.waitlist && !card.ready && (
-                <>
-                  <p className="text-sm text-muted" data-testid="waitlist-card-hint">
-                    Mit hinterlegter Karte kannst du bis zum Anstoß nachrücken, wenn ein Platz frei wird. {nachrueckHinweis(card.estimateCents)}
-                  </p>
-                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet />
-                </>
+              {!(card?.waitlist && card.feldFest) && <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Captain.</p>}
+              {/* Warteliste (Entscheid 04.12.): keine Karte nötig, nach der Abbuchung steht das Feld fest und es rückt niemand nach. ENTWURF, Rechtsprüfung wie die übrigen Bezahltexte. */}
+              {payable && card?.waitlist && (
+                <p className="text-sm text-muted" data-testid="waitlist-card-hint">
+                  {card.feldFest
+                    ? "Das Feld steht fest: Die Plätze sind vergeben und abgebucht. Du hattest keinen Platz, es wird nichts abgebucht, und es rückt niemand mehr nach."
+                    : `Wird dir ein Platz zugewiesen, hinterlegst du danach deine Karte. ${card.canLeave !== false ? "Bis zur Abbuchung kannst du dich abmelden. " : ""}Ab der Abbuchung steht das Feld fest: Dann rückt niemand mehr nach, und du bekommst Bescheid.`}
+                </p>
               )}
-              {payable && card?.waitlist && card.ready && <p className="text-sm text-accent-fg" data-testid="card-ready-text">Deine Karte ist hinterlegt. Du kannst nachrücken. {nachrueckHinweis(card.estimateCents)}</p>}
             </>
           )}
           {(hasTeam || card?.canLeave !== false) && (
@@ -215,18 +216,34 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
   );
 }
 
-export function VenueForm({ matchId, venue }: { matchId: string; venue: string }) {
+export function VenueForm({ matchId, venue, hallen, spielstadt = null, fokus = false, locale = DEFAULT_LOCALE }: { matchId: string; venue: string; hallen: { id: string; name: string; city: string }[]; spielstadt?: string | null; fokus?: boolean; locale?: Locale }) {
+  const t = translator(locale);
   const { error, pending, run } = useRun();
+  // Backlog 569: „Spielort ändern“ (?ort=1) landet im Ortsfeld, wie der Link „Spielort festlegen"
+  useEffect(() => {
+    if (!fokus) return;
+    const feld = document.getElementById("venue");
+    feld?.scrollIntoView({ block: "center" });
+    feld?.focus();
+  }, [fokus]);
+  // Fehler (z. B. „Wähle eine Halle.“): der Fokus geht zurück ins Feld, nicht auf die Seite (Erstnutzer 569)
+  useEffect(() => {
+    if (!error) return;
+    document.getElementById("venue")?.focus();
+  }, [error]);
   const hydrated = useHydrated(); // Klick vor der Hydration wäre ein GET mit dem Feld in der Adresse
-  const [value, setValue] = useState(venue);
+  // 569: der Spielort ist eine Halle aus der Liste; ein alter Freitext-Ort bleibt lesbar ("Bisher"), ist aber keine Auswahl
+  const gruppen = hallenNachStadt(hallen, spielstadt);
+  const idZu = (name: string) => hallen.find((h) => h.name === name)?.id ?? "";
+  const [value, setValue] = useState(idZu(venue));
   const [dirty, setDirty] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
 
   // Änderungen des anderen Team-Admins live übernehmen, solange hier nicht getippt wird
   const [seenVenue, setSeenVenue] = useState(venue);
   if (venue !== seenVenue) {
     setSeenVenue(venue);
-    if (!dirty) setValue(venue);
+    if (!dirty) setValue(idZu(venue));
   }
 
   return (
@@ -236,24 +253,37 @@ export function VenueForm({ matchId, venue }: { matchId: string; venue: string }
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        setSaved(false);
+        setSaved(null);
         run(async () => {
           const result = await setVenueAction(matchId, value);
           if (!result?.error) {
-            setSaved(true);
+            setSaved("Gespeichert.");
             setDirty(false);
           }
           return result;
         });
       }}
     >
-      <label className="label" htmlFor="venue">Ort / Halle</label>
+      <label className="label" htmlFor="venue">{t("spielort.labelHalle")}</label>
       <div className="flex gap-2">
-        <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field scroll-mt-36" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
+        <select id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} className="field scroll-mt-36" data-testid="venue-select" aria-invalid={error ? true : undefined} aria-describedby={error ? "venue-fehler" : undefined}>
+          <option value="" disabled>{venue && !idZu(venue) ? t("spielort.bisher", { name: venue }) : t("spielort.halleWaehlen")}</option>
+          {gruppen.eigene.length > 0 && (
+            <optgroup label={t("spielort.eigeneStadt", { stadt: spielstadt ?? "" })}>
+              {gruppen.eigene.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
+          )}
+          {gruppen.andere.map((g) => (
+            <optgroup key={g.city} label={gruppen.eigene.length > 0 ? `${t("spielort.andereStaedte")}: ${g.city}` : g.city}>
+              {g.hallen.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
-      {saved && !error && <p className="text-sm text-accent-fg">Gespeichert.</p>}
-      <ErrorText message={error} />
+      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <Link href="/hallen" className="inline-flex min-h-11 items-center underline">{t("spielort.fehltLink")}</Link></p>
+      {saved && !error && <p className="text-sm text-accent-fg" role="status">{saved}</p>}
+      <ErrorText message={error} id="venue-fehler" />
     </form>
   );
 }
