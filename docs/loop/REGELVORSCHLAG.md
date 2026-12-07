@@ -538,7 +538,7 @@ Vorschlag: den Schalter aus dem Beispielaufruf entfernen.
 
 Wer ändert: `AGENTS-SETUP.md`; Regel-PR (NEEDS-USER, der Nutzer mergt).
 
-**Status:** Kandidat für den nächsten Regel-PR.
+**Status:** umgesetzt in diesem PR (Regel-PR vom 2026-12-07).
 
 ## Nicht Teil dieser Datei
 
