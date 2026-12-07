@@ -17,8 +17,10 @@ type Lesen = { get(name: string): FormDataEntryValue | null };
 const text = (v: FormDataEntryValue | null) => (typeof v === "string" ? v.trim() : "");
 
 /** Sperrzeit für Anzeige und Rückfrage MIT Jahr: "Mo., 21.12.2026, 21:04 Uhr" (Berliner Zeit). */
-export const alsSperrzeit = (d: Date): string =>
-  `${d.toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr`;
+export const alsSperrzeit = (d: Date, locale: "de" | "en" = "de"): string =>
+  locale === "en"
+    ? d.toLocaleString("en-GB", { timeZone: "Europe/Berlin", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }).replace(",", "") // "Mon 21 Dec 2026, 21:04"
+    : `${d.toLocaleString("de-DE", { timeZone: "Europe/Berlin", weekday: "short", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })} Uhr`;
 
 /** Komfort-Taste: die Zeiten von Montag auf Dienstag bis Freitag übernehmen. Der Text sagt vorher, dass vorhandene Zeiten von Dienstag bis Freitag ersetzt werden. */
 export const WERKTAGE_TASTE = "Montagszeiten auf Dienstag bis Freitag übernehmen";
