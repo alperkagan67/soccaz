@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { SubmitButton } from "@/components/FormBits";
 import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
@@ -48,6 +49,12 @@ export function PrivateHallPanel({
     feld?.focus();
   }, [fokus]);
   const { state, pending, onSubmit, formAction } = useFormAction(aenderePrivatspielAction.bind(null, matchId));
+  const hallenFehler = state?.error === t("spielort.waehleHalle");
+  // „Wähle eine Halle.“: Fokus zurück ins Feld (Erstnutzer 569)
+  useEffect(() => {
+    if (!hallenFehler) return;
+    document.getElementById("phVenueId")?.focus();
+  }, [hallenFehler]);
   const [venueId, setVenueId] = useState(aktuelleHalleId ?? "");
   const gewaehlt = hallen.find((h) => h.id === venueId);
   const spielstadt = hallen.find((h) => h.id === aktuelleHalleId)?.city ?? null;
@@ -56,7 +63,7 @@ export function PrivateHallPanel({
     <form action={formAction} onSubmit={onSubmit} id="halle-termin" className="space-y-3" data-testid="private-hall-form">
       <div id="spielort" className="scroll-mt-20">
         <label className="label" htmlFor="phVenueId">{t("spielort.labelHalle")}</label>
-        <select id="phVenueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
+        <select id="phVenueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field" aria-invalid={hallenFehler ? true : undefined} aria-describedby={hallenFehler ? "phVenueFehler" : undefined}>
           <option value="" disabled={!halleName}>{halleName ? t("spielort.bleibt", { name: halleName }) : t("spielort.halleWaehlen")}</option>
           {gruppen.eigene.length > 0 && (
             <optgroup label={t("spielort.eigeneStadt", { stadt: spielstadt ?? "" })}>
@@ -75,14 +82,14 @@ export function PrivateHallPanel({
           </p>
         )}
       </div>
-      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <a href="/hallen" className="underline">{t("spielort.fehltLink")}</a></p>
+      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <Link href="/hallen" className="inline-flex min-h-11 items-center underline">{t("spielort.fehltLink")}</Link></p>
       <div>
         <label className="label" htmlFor="phStartsAt">Anstoß (Datum und Uhrzeit)</label>
         <input id="phStartsAt" name="startsAt" type="datetime-local" min={min} step={900} defaultValue={startsAtInput} className="field" required />
       </div>
       {/* Hauptknopf nur nach der Absage (dann ist die neue Wahl der nächste Schritt); sonst ist das Ändern freiwillig und steht neben der eigentlichen Hauptaktion (AC-30) */}
       <SubmitButton pending={pending} className={zustand === "abgesagt" ? "btn btn-primary w-full" : "btn btn-ghost w-full"}>Halle und Termin speichern</SubmitButton>
-      {state?.error && <p className="error" role="alert">{state.error}</p>}
+      {state?.error && <p className="error" role="alert" id={hallenFehler ? "phVenueFehler" : undefined}>{state.error}</p>}
       {state?.ok && !state.error && <p className="text-sm" role="status">Gespeichert. Danach macht sich dein Team wieder bereit.</p>}
     </form>
   );

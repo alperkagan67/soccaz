@@ -41,8 +41,8 @@ function useRun() {
   return { error: state.error, needsTopupCents: state.needsTopupCents, pending, run };
 }
 
-function ErrorText({ message }: { message?: string }) {
-  return message ? <p className="error" role="alert">{message}</p> : null;
+function ErrorText({ message, id }: { message?: string; id?: string }) {
+  return message ? <p className="error" role="alert" id={id}>{message}</p> : null;
 }
 
 /** `trenner`: der Trenner " · " gehört zum Text und erscheint nur, wenn es einen gibt (sonst bliebe er allein am Zeilenende stehen). */
@@ -229,6 +229,11 @@ export function VenueForm({ matchId, venue, hallen, spielstadt = null, fokus = f
     feld?.scrollIntoView({ block: "center" });
     feld?.focus();
   }, [fokus]);
+  // Fehler (z. B. „Wähle eine Halle.“): der Fokus geht zurück ins Feld, nicht auf die Seite (Erstnutzer 569)
+  useEffect(() => {
+    if (!error) return;
+    document.getElementById("venue")?.focus();
+  }, [error]);
   const hydrated = useHydrated(); // Klick vor der Hydration wäre ein GET mit dem Feld in der Adresse
   // 569: der Spielort ist eine Halle aus der Liste; ein alter Freitext-Ort bleibt lesbar ("Bisher"), ist aber keine Auswahl
   const gruppen = hallenNachStadt(hallen, spielstadt);
@@ -264,7 +269,7 @@ export function VenueForm({ matchId, venue, hallen, spielstadt = null, fokus = f
     >
       <label className="label" htmlFor="venue">{t("spielort.labelHalle")}</label>
       <div className="flex gap-2">
-        <select id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} className="field scroll-mt-36" data-testid="venue-select">
+        <select id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} className="field scroll-mt-36" data-testid="venue-select" aria-invalid={error ? true : undefined} aria-describedby={error ? "venue-fehler" : undefined}>
           <option value="" disabled>{venue && !idZu(venue) ? t("spielort.bisher", { name: venue }) : t("spielort.halleWaehlen")}</option>
           {gruppen.eigene.length > 0 && (
             <optgroup label={t("spielort.eigeneStadt", { stadt: spielstadt ?? "" })}>
@@ -279,9 +284,9 @@ export function VenueForm({ matchId, venue, hallen, spielstadt = null, fokus = f
         </select>
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
-      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <a href="/hallen" className="underline">{t("spielort.fehltLink")}</a></p>
-      {saved && !error && <p className="text-sm text-accent-fg">{saved}</p>}
-      <ErrorText message={error} />
+      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <Link href="/hallen" className="inline-flex min-h-11 items-center underline">{t("spielort.fehltLink")}</Link></p>
+      {saved && !error && <p className="text-sm text-accent-fg" role="status">{saved}</p>}
+      <ErrorText message={error} id="venue-fehler" />
     </form>
   );
 }

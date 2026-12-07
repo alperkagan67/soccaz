@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
 import { DateTimeField } from "@/components/ui/DateTimeField";
@@ -84,7 +85,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
         {/* 569: ein Spielort ist eine Halle aus der Liste; fehlt deine, kann sie sich unter Hallen anmelden */}
         <p className="mt-1 text-sm text-muted" data-testid="halle-fehlt">
           {hier.length === 0 ? `${t("spielort.keineInStadt", { stadt: city })} ` : `${t("spielort.fehlt")} `}
-          <a href="/hallen" className="underline">{t("spielort.fehltLink")}</a>
+          <Link href="/hallen" className="inline-flex min-h-11 items-center underline">{t("spielort.fehltLink")}</Link>
         </p>
       </div>
       {aus ? (

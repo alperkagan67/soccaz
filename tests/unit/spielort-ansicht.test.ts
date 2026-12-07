@@ -9,7 +9,8 @@ const uebersicht = src("src/app/lobby/[id]/uebersicht/page.tsx");
 describe("Spielort-Ansicht bei Privatspielen ohne Plattform-Halle", () => {
   it("Nicht-Veranstalter (Gast-Captain, Plattform-Admin) bekommen den Ort lesend oder einen Hinweis; das Feld fehlt nur dem, der das Panel sieht", () => {
     expect(seite).toContain("const panelSichtbar = privatspielPanelSichtbar(");
-    expect(seite).toContain("{!open && !match.venueName && !ortFeldOffen && !panelSichtbar && (");
+    expect(seite).toContain("{!open && !match.venueName && !ortFeldOffen && (match.venueText ? <VenueBox"); // der Veranstalter sieht einen alten Freitext-Ort weiter (Erstnutzer 569, Auflage 4)
+    expect(seite).toContain(": !panelSichtbar && <p id=\"spielort\"");
     expect(seite).not.toContain("{!open && !match.venueName && !(active && v.canManage) && (");
   });
   it("Übersicht: „Spielort ändern“ bei Privatspielen nur für den Veranstalter", () => {

@@ -22,7 +22,7 @@ describe("Fund 1: Spielort ändern aus der Übersicht", () => {
   it("Übersicht: Knopf nur für Captains/Admins, nur ohne Abbuchung, mit Vorab-Satz; Lobby wertet ?ort=1 nur für sie und nur ohne Abbuchung aus", () => {
     const uebersicht = readFileSync("src/app/lobby/[id]/uebersicht/page.tsx", "utf8");
     expect(uebersicht).toContain("v.canManage && !abgebucht && !started && !cancelled && !match.venueName");
-    expect(uebersicht).toContain("Das andere Team muss den neuen Ort bestätigen.");
+    expect(uebersicht).toContain("Ändert ihr den Ort, muss das andere Team ihn neu bestätigen.");
     expect(uebersicht).toContain("?ort=1");
     const lobby = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
     expect(lobby).toContain('ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht');
