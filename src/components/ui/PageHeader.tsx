@@ -41,7 +41,7 @@ export function PageHeader({ title, stand, action, meta }: PageHeaderProps) {
             <div
               data-testid="page-action"
               data-page-action=""
-              className="fixed inset-x-0 bottom-[calc(3.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg px-4 py-3 sm:static sm:z-auto sm:shrink-0 sm:border-0 sm:bg-transparent sm:p-0 [&>*]:w-full sm:[&>*]:w-auto"
+              className="fixed inset-x-0 bottom-[var(--bottomnav-h,calc(3.5rem+env(safe-area-inset-bottom)))] z-20 border-t border-line bg-bg px-4 pt-3 pb-[calc(0.75rem+var(--bottomnav-over,1rem))] sm:static sm:z-auto sm:shrink-0 sm:border-0 sm:bg-transparent sm:p-0 [&>*]:w-full sm:[&>*]:w-auto"
             >
               <ActionButton action={action} />
             </div>

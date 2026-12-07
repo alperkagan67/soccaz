@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { LOBBY_PAUSE_KURZ } from "../../src/lib/lobby-pause";
 import { clickWhenReady, setupLobby, clickReady } from "./flows";
 import { addParticipant, addTeamMember, closeContexts, closeTestDb, run, seedUser, teamIdByName } from "./helpers";
 import { query, setPlatformSetting } from "./helpers-db";
@@ -101,14 +102,18 @@ test("Letzte Bestätigung beider Captains öffnet die Spielübersicht mit Ort, N
 
 test("Bezahlung pausiert (Zahlungen AN, Kartenzahlung AUS, Spiel mit Preis): „Spiel bestätigen“ ist gesperrt und nennt die Bezahlung", async ({ browser }) => {
   const { a, matchId } = await setupLobby(browser, "uep");
-  await query("update matches set price_cents = 8000, cost_cents = 8000 where id = $1", [matchId]);
+  await query("update matches set price_cents = 8000, cost_cents = 8000, venue_text = 'E2E Pausenhalle' where id = $1", [matchId]);
   await setPlatformSetting("card_payments_enabled", false);
   await setPlatformSetting("payments_enabled", true);
   try {
     await a.reload();
     const feld = a.getByTestId("final-confirm");
     await expect(feld.getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled({ timeout: 60_000 });
-    await expect(feld).toContainText("Bezahlung ist gerade nicht möglich");
+    await expect(feld).toContainText(LOBBY_PAUSE_KURZ);
+    await expect(a.getByTestId("lobby-pause-hinweis")).toBeVisible(); // der ganze Satz steht oben
+    await expect(a.getByRole("button", { name: "Ich bin bereit" })).toBeDisabled(); // der Server wiese ab
+    await expect(a.getByTestId("bereit-grund")).toHaveText(LOBBY_PAUSE_KURZ);
+    await expect(a.getByTestId("lobby-stand-text")).toHaveText("Du bist dabei, aber noch nicht bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.");
     await expect(feld).not.toContainText("Noch nicht möglich"); // genau ein Grund (Backlog 364)
   } finally {
     await setPlatformSetting("payments_enabled", false);
@@ -122,7 +127,10 @@ test("Zu wenige Spieler in der Lobby: eigener Grund mit „Spieler einladen“, 
   await expect(feld.getByRole("button", { name: /(Preis|Spiel) bestätigen/ })).toBeDisabled({ timeout: 60_000 });
   await expect(feld).toContainText(/Noch nicht möglich\. Erst 1 von 4 Spielern in der Lobby/);
   await expect(feld.getByTestId("final-team").first()).toContainText("0 von 4 bereit"); // eine Zählweise: nie „0 von 0“ oder „1 von 1“ neben der Sperre
-  await expect(a.getByTestId("lobby-frist")).toContainText("Frist: Bis ");
+  // Die Frist steht einmal (598): die Zeit in der Kurzzeile, die Bedingungen darunter ohne Wiederholung
+  await expect(a.getByTestId("lobby-frist-kurz")).toHaveText(/^Frist: Bis .+ Uhr/);
+  await expect(a.getByTestId("lobby-frist")).toHaveText(/^Bis dahin (müssen alle bereit sein|muss eine Halle zugesagt haben)/);
+  await expect(a.locator("main").getByText("Frist: Bis ")).toHaveCount(1);
   await clickReady(feld.getByTestId("final-confirm-einladen"));
   await expect(a.locator("#spieler-einladen")).toBeInViewport();
   expect(await a.locator("#spieler-einladen").count()).toBe(1);

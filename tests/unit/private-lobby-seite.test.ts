@@ -12,7 +12,7 @@ describe("Lobby-Seite im Privatspiel", () => {
   it("offene Neuwahl blendet Bezahlen und Bereit aus und steht in der Ablaufleiste bei Schritt 2 (Halle offen, kein Haken)", () => {
     expect(page).toContain("const open = Boolean(scheduling) || planning || (isPrivate && match.schedulingOpen);");
     expect(page).toContain("planning || (isPrivate && match.schedulingOpen) ? 2 :");
-    expect(page).toContain('{!isPrivate && <button className="btn btn-ghost w-full" disabled>Bereit machen</button>}');
+    expect(page).toContain('{!isPrivate && <button className={`btn btn-ghost w-full ${GESPERRT_KLASSEN}`} disabled aria-describedby="bereit-spaeter-grund" data-testid="bereit-spaeter">Bereit machen</button>}');
   });
   it("Texte der Ablaufleiste: eine Zeile für die Halle, kein Streichen", () => {
     expect(page).toContain('isPrivate ? "Die Halle muss zusagen." : "Die Captains streichen abwechselnd Hallen."');
