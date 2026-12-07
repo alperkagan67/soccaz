@@ -210,7 +210,13 @@ describe("Trefferfläche mindestens 44 px", () => {
   it("Kalender-Seite (alter Look): Rückweg", () => {
     expect(readFileSync("src/app/halle/kalender/page.tsx", "utf8")).toContain('<Link href="/halle" className="underline inline-flex min-h-11 items-center">');
   });
-  it("Anmeldung: Haken mit Text in einer Zeile von mindestens 44 px", () => {
-    expect(readFileSync("src/app/halle/anfragen/HalleOnboarding.tsx", "utf8")).toContain('<div className="[&_label]:flex [&_label]:min-h-11 [&_label]:items-center">');
+  it("Anmeldung: Haken (Duschen, Parkplatz, Bedingungen) liegen in einem label-Element mit mindestens 44 px (min-h auf dem label selbst)", () => {
+    const alle = buildHalleSteps(10, "en").map((st) => renderToStaticMarkup(createElement(Fragment, null, st.render(props(voll))))).join("");
+    for (const n of ["hasShowers", "hasParking", "terms"]) {
+      expect(alle, n).toMatch(new RegExp('<label[^>]*class="[^"]*min-h-11[^"]*"[^>]*>((?!</label>)[^])*?name="' + n + '"'));
+    }
+  });
+  it("Anmeldung: der Haken ist nicht mehr auf einen Nachfahren-Wrapper angewiesen", () => {
+    expect(readFileSync("src/app/halle/anfragen/HalleOnboarding.tsx", "utf8")).not.toContain("[&_label]:min-h-11");
   });
 });

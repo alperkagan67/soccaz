@@ -7,7 +7,7 @@ import Link from "next/link";
 import { Fragment, useState, type ReactNode } from "react";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
-import { DEFAULT_LOCALE, translator, type Locale, type Translator } from "@/lib/i18n";
+import { DEFAULT_LOCALE, translate, translator, type Locale, type Translator } from "@/lib/i18n";
 import { istVorschlag, montagZeiten, STANDARD_BIS, STANDARD_VON } from "@/lib/halle-kalender";
 import { stadtLabel } from "@/lib/stadt-text";
 import { formatEuro, parseEuro } from "@/lib/money";
@@ -21,13 +21,47 @@ export const onboardingDraftId = (resubmitVenueId?: string | null): string => (r
 type Tag = 1 | 2 | 3 | 4 | 5 | 6 | 7;
 const info = (id: OnboardingStepId) => ONBOARDING_STEPS.find((s) => s.id === id)!;
 
-/** Häkchen als gesteuertes Feld: der Wert ist "on" oder leer (wie im FormData). */
+/**
+ * Häkchen als gesteuertes Feld: der Wert ist "on" oder leer (wie im FormData). Haken, Text und "Pflichtfeld" liegen in EINEM label-Element mit mindestens 44 px Höhe (wie die Öffnungstage);
+ * der Wrapper-Weg über `Field` genügte nicht: das `label` dort ist durch `.label { display: block }` (globals.css) kein Flex-Container.
+ */
 function Check({ name, label, p, locale, required = false, hint }: { name: string; label: ReactNode; p: SchrittProps; locale: Locale; required?: boolean; hint?: ReactNode }) {
+  const id = `field-${name}`;
+  const fehler = p.fehler[name];
+  const hintId = hint ? `${id}-hint` : undefined;
+  const errorId = fehler ? `${id}-error` : undefined;
   return (
-    <div className="[&_label]:flex [&_label]:min-h-11 [&_label]:items-center">
-      <Field name={name} label={label} required={required} hint={hint} error={p.fehler[name]} locale={locale}>
-        <input type="checkbox" className="h-5 w-5 ui-focus" checked={p.werte[name] === "on"} onChange={(e) => p.setze(name, e.target.checked ? "on" : "")} />
-      </Field>
+    <div className="space-y-1" data-field={name}>
+      <label htmlFor={id} className="flex min-h-11 cursor-pointer items-center gap-3 text-base">
+        <input
+          id={id}
+          name={name}
+          type="checkbox"
+          className="h-5 w-5 ui-focus"
+          required={required || undefined}
+          aria-required={required || undefined}
+          aria-invalid={fehler ? true : undefined}
+          aria-describedby={[hintId, errorId].filter(Boolean).join(" ") || undefined}
+          checked={p.werte[name] === "on"}
+          onChange={(e) => p.setze(name, e.target.checked ? "on" : "")}
+        />
+        <span>
+          {label}
+          {required && " "}
+          {required && <span className="text-xs font-semibold text-ink">{translate(locale, "ui.required")}</span>}
+        </span>
+      </label>
+      {hint && (
+        <p id={hintId} className="text-sm text-muted">
+          {hint}
+        </p>
+      )}
+      {fehler && (
+        <p id={errorId} role="alert" className="error flex items-start gap-2 text-sm" data-testid={`error-${name}`}>
+          <span aria-hidden>⚠</span>
+          <span>{fehler}</span>
+        </p>
+      )}
     </div>
   );
 }
