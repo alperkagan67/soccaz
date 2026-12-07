@@ -241,7 +241,7 @@ h1, h2, h3 {
 @media (max-width: 639.98px) {
   body[data-lobbyleiste] footer { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
   body[data-lobbyleiste] aside[aria-label="App installieren"] { display: none; }
-  html:has(body[data-lobbyleiste]) { scroll-padding-bottom: calc(var(--bottomnav-h, calc(4.5rem + env(safe-area-inset-bottom))) + 5rem); }
+  html:has(body[data-lobbyleiste]) { scroll-padding-bottom: calc(var(--bottomnav-h, calc(3.5rem + env(safe-area-inset-bottom))) + var(--bottomnav-over, 1rem) + 5rem); }
 }
 .btn-ghost { background: transparent; border-color: var(--control-line); color: var(--ink); }
 .btn-ghost:hover { border-color: var(--accent); }

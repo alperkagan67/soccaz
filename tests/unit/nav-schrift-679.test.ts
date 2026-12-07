@@ -142,9 +142,9 @@ describe("Navigation: Überstand des Mittelknopfs und freies Seitenende", () => 
     expect(regeln[0]).toContain("var(--bottomnav-over");
     expect(regeln[1]).toContain("6.5rem"); // Selektor steht auf der Zeile davor: html:has([data-page-action] …) (unten geprüft)
     expect(regeln[2]).toContain("data-lobbyleiste");
-    expect(regeln[2]).toContain("var(--bottomnav-h, calc(4.5rem + env(safe-area-inset-bottom)))");
-    // die Lobby-Leiste sitzt auf der gemessenen Navigation (bei 86 px hoher Navigation nicht darunter)
-    expect(readFileSync("src/app/lobby/[id]/LobbyAktionsleiste.tsx", "utf8")).toContain("bottom-[var(--bottomnav-h,calc(4.5rem+env(safe-area-inset-bottom)))]");
+    expect(regeln[2]).toContain("var(--bottomnav-h, calc(3.5rem + env(safe-area-inset-bottom))) + var(--bottomnav-over, 1rem) + 5rem"); // Rückfall = 9.5rem + Sicherheitsabstand wie vor 679
+    // die Lobby-Leiste sitzt auf der gemessenen Navigation samt Überstand des Mittelknopfs (bei 86 px hoher Navigation nicht darunter, Knopf bleibt frei)
+    expect(readFileSync("src/app/lobby/[id]/LobbyAktionsleiste.tsx", "utf8")).toContain("bottom-[calc(var(--bottomnav-h,calc(3.5rem+env(safe-area-inset-bottom)))+var(--bottomnav-over,1rem))]");
     expect(css).toContain("html:has([data-page-action]:not([style*=");
   });
   it("Footer und PageShell rechnen den Abstand am Seitenende aus den Variablen (kein festes pb-24 mehr)", () => {
