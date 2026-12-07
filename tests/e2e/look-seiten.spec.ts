@@ -25,7 +25,7 @@ async function gefuellteFlaechen(page: Page): Promise<string[]> {
     const akzent = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return [...document.querySelectorAll("button, a, [role='button']")]
-      .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36)
+      .filter((e) => e.getClientRects().length > 0 && !e.closest("[data-lobby-leiste]") && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36) // die feste Leiste am Handy führt nur zum echten Hauptknopf (steht nur, solange er nicht ganz zu sehen ist: nie beides)
       .map((e) => (e.textContent ?? "").trim().slice(0, 30));
   });
 }
