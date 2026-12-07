@@ -1,3 +1,4 @@
+import { NO_SHOW_WINDOW_DAYS } from "@/lib/fristen";
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matchEvents, matchParticipants, matchResults, matches, teams, users } from "@/db/schema";
@@ -15,7 +16,7 @@ import type { Tx } from "./tx";
 const UUID_KENNUNG = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const MVP_WINDOW_HOURS = 24;
-export const NO_SHOW_WINDOW_DAYS = 7;
+export { NO_SHOW_WINDOW_DAYS };
 
 async function ensureTeamStats(tx: Tx, teamId: string) {
   const [existing] = await tx.select().from(teamStats).where(eq(teamStats.teamId, teamId));
