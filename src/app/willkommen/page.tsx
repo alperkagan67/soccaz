@@ -12,9 +12,9 @@ import { PlayerOnboarding } from "./PlayerOnboarding";
 export const metadata: Metadata = { title: "Willkommen" };
 
 export default async function WelcomePage({ searchParams }: PageProps<"/willkommen">) {
-  const user = await requireLoggedIn();
   const params = await searchParams;
-  const next = safeInternalPath(params.next);
+  const next = safeInternalPath(params.next); // vor dem Zugangsschutz lesen: ohne Sitzung führt die Anmeldung zum Ziel zurück
+  const user = await requireLoggedIn(next);
   if (user.onboardedAt) redirect(next);
   // Führt das Ziel schon auf eine Einladung (Link oder Absicht), entfällt im Schritt „Dein Start“ die Einstiegsweiche (die Rolle ist bekannt)
   const hatEinladung = /^\/einladung\/[A-Za-z0-9_-]{22}\/?$/.test(next);
