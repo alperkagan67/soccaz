@@ -53,3 +53,17 @@ describe("Hinweise der Turnierseite sind 14 px", () => {
     expect(klein('<p className="text-sm text-muted">')).toBe(false);
   });
 });
+
+describe("Look: Runden-Nav über dem Turnierbaum (Fund F1)", () => {
+  const css = readFileSync("src/components/look/look.css", "utf8");
+  const regel = css.split("\n").find((z) => z.startsWith(".look .lk-runden-nav .lk-pille")) ?? "";
+  it("die Regel für die Runden-Pillen setzt eine Schrift von mindestens 0.875rem (14 px)", () => {
+    expect(regel, "Regel gefunden").not.toBe("");
+    const m = /font-size:\s*([\d.]+)rem/.exec(regel);
+    expect(m, "font-size in rem gesetzt").not.toBeNull();
+    expect(Number(m?.[1])).toBeGreaterThanOrEqual(0.875);
+  });
+  it("Gegenprobe: eine Regel ohne eigene Schrift wird erkannt", () => {
+    expect(/font-size:\s*([\d.]+)rem/.exec(".look .lk-runden-nav .lk-pille { min-height: 2.75rem; }")).toBeNull();
+  });
+});

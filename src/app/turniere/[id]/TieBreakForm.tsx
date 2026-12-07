@@ -20,7 +20,7 @@ import {
  * Entscheidung bei offenem Gleichstand im K.-o.-Spiel (Veranstalter/Admin): PFLICHTAUSWAHL (Golden Goal für A/B oder Neunmeter, Sieger A/B), bei Neunmetern optional die Trefferzahlen,
  * dann EINE Hauptaktion mit großer Bestätigung "A 2 : 2 B → Golden Goal für A". Der Server (decideTieAction) prüft Rechte, Gleichstand und Zahlen erneut; seine Fehlertexte stehen 1:1 im Dialog.
  */
-export function TieBreakForm({ tournamentId, tournamentMatchId, teamA, teamB, nameA, nameB, score, compact = false }: { tournamentId: string; tournamentMatchId: string; teamA: string; teamB: string; nameA: string; nameB: string; score: number; compact?: boolean }) {
+export function TieBreakForm({ tournamentId, tournamentMatchId, teamA, teamB, nameA, nameB, score }: { tournamentId: string; tournamentMatchId: string; teamA: string; teamB: string; nameA: string; nameB: string; score: number; compact?: boolean }) {
   const gruppe = useId();
   const [key, setKey] = useState<string>("");
   const [a, setA] = useState("");
@@ -33,7 +33,7 @@ export function TieBreakForm({ tournamentId, tournamentMatchId, teamA, teamB, na
   return (
     <div className="space-y-2 text-left" data-testid="tiebreak-form">
       <fieldset className="space-y-1">
-        <legend className={`font-semibold ${compact ? "text-sm" : "text-sm"}`}>{TIEBREAK_FORM_TITEL}</legend>
+        <legend className="font-semibold text-sm">{TIEBREAK_FORM_TITEL}</legend>
         {tieOptionen(nameA, nameB).map((o) => (
           <label key={o.key} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm" htmlFor={`${gruppe}-${o.key}`}>
             <input id={`${gruppe}-${o.key}`} type="radio" name={gruppe} value={o.key} checked={key === o.key} onChange={() => setKey(o.key)} className="size-5 accent-accent" />
