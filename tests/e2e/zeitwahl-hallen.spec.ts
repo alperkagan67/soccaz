@@ -28,11 +28,11 @@ test.afterEach(async ({ browser }) => {
   }
 });
 
-/** Eine Stadt ohne Halle, mit einer Testhalle (Mo bis Fr 17 bis 22 Uhr). */
+/** Eine Stadt ohne echte Halle (die Testhallen aus global-setup zählen nicht), mit einer Testhalle (Mo bis Fr 17 bis 22 Uhr). */
 async function teststadt(): Promise<string> {
   for (const c of CITIES) {
     if (c === "Andere (NRW)") continue;
-    const [{ n }] = await query<{ n: number }>("select count(*)::int as n from venues where city = $1", [c]);
+    const [{ n }] = await query<{ n: number }>("select count(*)::int as n from venues where city = $1 and name not like $2", [c, "E2E Testhalle %"]); // die Testhallen aus global-setup (569, je Stadt eine, ohne Zeiten) zählen nicht als Halle
     if (n === 0) {
       const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active, approval_status) values ($1, $2, true, true, 'approved') returning id", [`E2E Zeitwahl Halle ${run}`, c]);
       halleIds.push(v.id);
