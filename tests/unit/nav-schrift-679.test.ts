@@ -12,6 +12,9 @@ describe("Untere Hauptnavigation: 14 px", () => {
     const treffer = nav.split("\n").map((z, i) => [i + 1, z] as const).filter(([, z]) => klein(z)).map(([n]) => n);
     expect(treffer).toEqual([]);
   });
+  it("jede Beschriftung ist zentriert (zweizeilige stehen mittig unter dem Icon)", () => {
+    for (const z of zeilen(nav, "min-h-14")) expect(z, z).toContain("text-center");
+  });
   it("die Einträge (Link mit min-h-14) und der Mittelknopf setzen text-sm", () => {
     const eintraege = zeilen(nav, "min-h-14");
     expect(eintraege.length).toBe(2); // normaler Eintrag und Mittelknopf

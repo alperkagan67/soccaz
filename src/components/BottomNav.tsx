@@ -62,7 +62,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
         <Link
           href={href}
           aria-current={active ? "page" : undefined}
-          className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-sm ${active ? "font-semibold text-ink" : "text-muted"}`}
+          className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 text-sm text-center ${active ? "font-semibold text-ink" : "text-muted"}`}
         >
           {active && <span className="absolute inset-x-4 top-0 h-0.5 rounded-full bg-accent" aria-hidden />}
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>

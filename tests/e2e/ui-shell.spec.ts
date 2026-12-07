@@ -142,6 +142,15 @@ for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"], [390, "e
         expect(m.font, m.text ?? "").toBeGreaterThanOrEqual(14);
         expect(m.h, m.text ?? "").toBeGreaterThanOrEqual(44);
         expect(m.ueberlauf, `${m.text} läuft über`).toBe(false);
+        // Beschriftung (auch zweizeilig) mittig in der Spalte: der Mittelpunkt jeder Textzeile liegt höchstens 3 px neben dem Mittelpunkt des Eintrags
+        const abweichung = await links.nth(i).evaluate((a) => {
+          const r = a.getBoundingClientRect();
+          const bereich = document.createRange();
+          const abst: number[] = [];
+          for (const n of Array.from(a.childNodes)) if (n.nodeType === 3 && n.textContent?.trim()) { bereich.selectNodeContents(n); for (const q of Array.from(bereich.getClientRects())) if (q.width > 0) abst.push(Math.abs(q.left + q.width / 2 - (r.left + r.width / 2))); }
+          return Math.max(0, ...abst);
+        });
+        expect(abweichung, `${m.text} nicht mittig`).toBeLessThanOrEqual(3);
       }
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
