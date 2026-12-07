@@ -12,6 +12,14 @@ describe("Untere Hauptnavigation: 14 px", () => {
     const treffer = nav.split("\n").map((z, i) => [i + 1, z] as const).filter(([, z]) => klein(z)).map(([n]) => n);
     expect(treffer).toEqual([]);
   });
+  it("die normalen Einträge richten die Icons oben aus (justify-start mit festem oberen Abstand), nicht mittig: ein- und zweizeilige Beschriftungen haben dieselbe Icon-Linie", () => {
+    const eintrag = zeilen(nav, "relative flex min-h-14");
+    expect(eintrag.length).toBe(1);
+    const klassen = eintrag[0].split(" ");
+    expect(klassen).toContain("justify-start");
+    expect(klassen).toContain("pt-1.5");
+    expect(klassen).not.toContain("justify-center");
+  });
   it("jede Beschriftung ist zentriert (zweizeilige stehen mittig unter dem Icon)", () => {
     for (const z of zeilen(nav, "min-h-14")) expect(z, z).toContain("text-center");
   });

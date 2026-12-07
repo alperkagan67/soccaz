@@ -160,6 +160,10 @@ for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"], [390, "e
         });
         expect(abweichung, `${m.text} nicht mittig`).toBeLessThanOrEqual(3);
       }
+      // Icons auf einer Linie: die Oberkanten der Icons der normalen Einträge (ohne Mittelknopf) weichen höchstens 1 px voneinander ab, auch wenn Beschriftungen ein- oder zweizeilig sind
+      const oben = await nav.locator("a:not(.bg-accent) svg").evaluateAll((s) => s.map((e) => e.getBoundingClientRect().top));
+      expect(oben.length).toBe(4);
+      expect(Math.max(...oben) - Math.min(...oben), `Icon-Oberkanten ${oben.join(", ")}`).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     });
   });
