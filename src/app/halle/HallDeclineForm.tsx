@@ -8,7 +8,7 @@ import { Form } from "@/components/ui/Form";
 import { FormErrorsContext } from "@/components/ui/form-context";
 import { DECLINE_CODES, DECLINE_LABELS, DECLINE_TEXT_MAX, DECLINE_TEXT_MIN, type DeclineCode } from "@/lib/hall-decline";
 import type { ActionState } from "@/lib/validation";
-import { beiErfolg, useMeldung } from "./Antwort";
+import { beiErfolg, beiErledigt, useMeldung, type Erledigt } from "./Antwort";
 
 type Props = {
   /** Server-Aktion (vorher, formData) => ActionState; die Ids und die Runde sind schon gebunden oder kommen als Hidden-Felder. */
@@ -21,6 +21,8 @@ type Props = {
   notice?: string;
   /** Rückmeldung nach Erfolg, oben auf der Seite (die Karte verschwindet). */
   erfolg?: string;
+  /** Wird gerufen, wenn die Antwort sagt, dass die Anfrage erledigt ist (Backlog 680); die Server-Aktion bleibt unverändert die Form-Aktion (Absenden ohne JavaScript). */
+  onErledigt?: (e: Erledigt) => void;
 };
 
 /** Fehler der Radiogruppe: unter der Gruppe, mit Symbol und Wort, `role="alert"` (wie `Field`). */
@@ -73,11 +75,11 @@ export function HallDeclineFields({ uid }: { uid: string }) {
 
 const niemals = () => () => {};
 
-export function HallDeclineForm({ action, uid, round = null, notice, erfolg }: Props) {
+export function HallDeclineForm({ action, uid, round = null, notice, erfolg, onErledigt }: Props) {
   const melde = useMeldung();
   // VOR der Hydration bleibt die Server-Aktion selbst im Formular (Absenden ohne JavaScript, useFormAction); erst danach wird sie um die Rückmeldung ergänzt.
   const bereit = useSyncExternalStore(niemals, () => true, () => false);
-  const mitMeldung = (prev: ActionState, data: FormData) => beiErfolg(action(prev, data), melde, erfolg!);
+  const mitMeldung = (prev: ActionState, data: FormData) => beiErfolg(onErledigt ? beiErledigt(action(prev, data), onErledigt) : action(prev, data), melde, erfolg!);
   return (
     <Form action={bereit && erfolg ? mitMeldung : action} submitLabel="Ablehnung senden" danger>
       {notice && (

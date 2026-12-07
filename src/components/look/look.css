@@ -102,6 +102,8 @@ body[data-look-an] {
 }
 .lk-btn-klein { min-height: 2.75rem; padding: 0.5rem 1rem; line-height: 1.2; text-align: center; font-size: 0.9375rem; border-radius: 12px; }
 .lk-btn[aria-disabled="true"] { cursor: not-allowed; color: var(--muted); border: 1.5px dashed var(--control-line); background: var(--panel-2); box-shadow: none; }
+/* Gesperrte Knöpfe der Lobby (.btn, nativ disabled; Erstnutzer-Test PR1, Fall 1): gedämpft, gestrichelt, ohne Verlauf, wie .lk-btn[aria-disabled]; die Regeln der Panels (.btn-primary ink) dürfen sie nicht überstimmen. Text bleibt --muted (>= 4,5:1 wie beim Look-Knopf). */
+.look .btn:disabled { color: var(--muted) !important; border: 1.5px dashed var(--control-line) !important; background: var(--panel-2) !important; box-shadow: none !important; filter: none !important; cursor: not-allowed; }
 
 /* Karten mit Tiefe: feiner Verlauf, Lichtrand oben, weicher Schatten */
 .lk-karte {
@@ -611,7 +613,7 @@ body:has([data-look]:not([data-look-ende]) [data-turnierseite]:not([style*="disp
 /* Paket 5b-2c: Turnierbaum im Look: Handy eine Runde je Bildschirm (einrastend, volle Breite), ab 1024 px Gitter über die volle Breite mit Verbindungslinien; Freilos gekennzeichnet, Namen in einer Zeile */
 .look .lk-baum-info { max-width: 22rem; margin: 0 auto 1rem; }
 .look .lk-runden-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
-.look .lk-runden-nav .lk-pille { box-sizing: border-box; min-height: 2.75rem; padding-inline: 1rem; text-decoration: none; color: var(--ink); }
+.look .lk-runden-nav .lk-pille { box-sizing: border-box; min-height: 2.75rem; font-size: 0.875rem; padding-inline: 1rem; text-decoration: none; color: var(--ink); }
 .look .lk-baum-spalten { display: flex; gap: 0; overflow-x: auto; padding-bottom: 0.75rem; scroll-snap-type: x mandatory; }
 .look .lk-baum-runde { display: flex; flex: 0 0 100%; flex-direction: column; gap: 0.5rem; padding-right: 0.5rem; scroll-snap-align: start; }
 .look .lk-baum-titel { margin: 0; font-size: 1.0625rem; font-weight: 800; text-align: left; }
@@ -901,3 +903,14 @@ body:has([data-look]:not([data-look-ende]) [data-einladungsseite]:not([style*="d
 
 /* 633: Klammer um den Seiteninhalt der Hülle (LookHuelle), ohne eigenen Kasten */
 .look > [data-look-inhalt] { display: contents; }
+
+/* Lobby mit Aktionsleiste am Handy: die Look-Fußzeile bekommt unten denselben Platz wie die gewöhnliche (globals.css: 11rem), sonst verdeckt die Leiste die letzten Links. Weniger als die 6rem von .lk-fuss darf hier nie stehen. */
+@media (max-width: 639.98px) {
+  body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]:not([style*="display: none"]):not([style*="display: none"] *))[data-lobbyleiste] [data-look-fuss] { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+}
+
+/* Backlog 546: Lobby am Handy, kompakter Kopf: die Hauptaktion bleibt in der ersten Ansicht über der unteren Leiste */
+@media (max-width: 639px) {
+  .look [data-lobbyseite] .lk-lobby-titel { gap: 0.125rem 0.5rem; font-size: 1.375rem; line-height: 1.15; }
+  .look [data-lobbyseite] .lk-stand { padding: 0.875rem; }
+}

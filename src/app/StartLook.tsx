@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { getCurrentUser } from "@/server/session";
 import { Suspense } from "react";
 import { BoardSection } from "@/components/BoardSection";
 import { LookHero } from "@/components/look/LookHero";
@@ -78,7 +77,7 @@ function Laden({ n = 1, hoch = false }: { n?: number; hoch?: boolean }) {
 
 /** Offene Spiele: bei leerem Brett eine echte Karte mit Knopf, sonst die bisherige Liste. */
 async function OffeneLobbys({ t, einstieg }: { t: Translator; einstieg: SucheEinstieg }) {
-  const eintraege = await listBoard({}, (await getCurrentUser())?.id ?? null);
+  const eintraege = await listBoard({});
   return (
     <section className="space-y-3">
       <h2 className="lk-abschnitt">{t("home.openRequests")}</h2>

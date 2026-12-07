@@ -7,6 +7,7 @@ import { playerStats, ratingHistory, teamStats, userBadges, userReliability } fr
 import { reliabilityPercent } from "@/lib/badges";
 import { ELO_MIN_GAMES_FOR_RANKING, ELO_START } from "@/lib/elo";
 import type { Role } from "@/lib/roles";
+import { maskiereGruppe } from "@/lib/profil-felder";
 import { gastSichtbarWhere, istGastSichtbar, ranglistenWhere } from "./profil-sicht";
 
 /** Elo-Verlauf einer Person oder eines Teams: Startwert plus Wert nach jedem der letzten Spiele (älteste zuerst). */
@@ -259,7 +260,7 @@ export async function getTeamMemberElos(teamId: string): Promise<number[]> {
  * Kader eines Teams für die Teamseite. Datenschutz: Namen, IDs, Positionen und die Elo je Mitglied bekommen nur eingeloggte Nutzer (Mitglieder und Fremde);
  * Gäste (`viewerId` null) bekommen nur die Anzahl. Die Auswahl passiert hier im Server, nicht erst in der Oberfläche.
  */
-export async function getTeamRosterView(teamId: string, viewerId: string | null, plattformAdmin = false) {
+export async function getTeamRosterView(teamId: string, viewerId: string | null, viewerAdmin = false) {
   if (!viewerId) {
     // Gäste: nur zählen, die Namen werden gar nicht erst gelesen
     const [{ n }] = await db.select({ n: sql<number>`count(*)::int` }).from(teamMembers).where(eq(teamMembers.teamId, teamId));
@@ -270,19 +271,17 @@ export async function getTeamRosterView(teamId: string, viewerId: string | null,
       .innerJoin(users, eq(users.id, teamMembers.userId))
       .where(and(eq(teamMembers.teamId, teamId), gastSichtbarWhere()))
       .orderBy(teamMembers.role, teamMembers.joinedAt);
-    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number; privat: boolean; offen: boolean }[], offeneMitglieder: offen };
+    return { count: n, members: [] as { userId: string; name: string; position: string | null; role: "admin" | "player"; isVerifiedPro: boolean; elo: number; profilOffen: boolean; felderSichtbar: boolean }[], offeneMitglieder: offen };
   }
   const list = await db
-    .select({ userId: users.id, name: users.name, position: users.position, role: teamMembers.role, isVerifiedPro: users.isVerifiedPro, profilePublic: users.profilePublic, elo: sql<number>`coalesce(${playerStats.elo}, ${ELO_START})`.mapWith(Number) })
+    .select({ userId: users.id, name: users.name, position: users.position, role: teamMembers.role, isVerifiedPro: users.isVerifiedPro, profilOffen: users.profilePublic, elo: sql<number>`coalesce(${playerStats.elo}, ${ELO_START})`.mapWith(Number) })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
     .where(eq(teamMembers.teamId, teamId))
     .orderBy(teamMembers.role, teamMembers.joinedAt);
-  // F2 (Nutzerentscheid 2026-12-06, Security-Fund 2): volle Sicht nur für Mitglieder des eigenen Teams (und Plattform-Admins); alle anderen Angemeldeten sehen bei privatem Profil nur den Namen, die übrigen Felder verlassen den Server gar nicht erst
-  const eigenes = plattformAdmin || list.some((m) => m.userId === viewerId);
-  const members = list.map(({ profilePublic, ...m }) => (eigenes || profilePublic ? { ...m, privat: false, offen: profilePublic } : { ...m, position: null, isVerifiedPro: false, elo: ELO_START, privat: true, offen: false }));
-  return { count: list.length, members, offeneMitglieder: [] as { userId: string; name: string }[] };
+  // Profilsicht: Fremde sehen bei privatem Profil nur den Namen (Position, Wertung, Profi-Kennzeichen und Link nur für das Team selbst, den Inhaber und Plattform-Admins); die Maske läuft hier im Server
+  return { count: list.length, members: maskiereGruppe(list, { id: viewerId, plattformAdmin: viewerAdmin }), offeneMitglieder: [] as { userId: string; name: string }[] };
 }
 
 /**

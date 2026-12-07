@@ -9,7 +9,7 @@ import { getPaymentProvider } from "./provider";
 
 /** Der Text, dem der Spieler beim Hinterlegen der Karte zustimmt (Mandat). Wird mit dem Zeitpunkt je SetupIntent gespeichert. */
 export const MANDATE_TEXT =
-  "Ich erlaube Soccaz, meine hinterlegte Karte für meinen Anteil an den Spielen, für die ich mich anmelde, zu belasten. Abgebucht wird erst, wenn der Anteil feststeht (48 Stunden vor Anstoß, bei kürzerem Vorlauf sofort). Bis dahin wird nichts abgebucht.";
+  "Ich erlaube Socaz, meine hinterlegte Karte für meinen Anteil an den Spielen, für die ich mich anmelde, zu belasten. Abgebucht wird erst, wenn der Anteil feststeht (48 Stunden vor Anstoß, bei kürzerem Vorlauf sofort). Bis dahin wird nichts abgebucht.";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

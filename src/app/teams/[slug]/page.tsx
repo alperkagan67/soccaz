@@ -321,9 +321,9 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           <ul className="lk-liste" data-testid="roster">
             {members.map((m, mi) => (
               <li key={viewer.kind === "member" ? m.userId : `m${mi}`} data-testid="member">
-                {m.privat ? <span className="text-sm" data-testid="member-nur-name">{viewer.kind === "hall" ? "Spieler" : m.name}</span> : <KaderZeile
+                {!m.felderSichtbar ? <span className="lk-karte lk-text" data-testid="member-nur-name">{viewer.kind === "hall" ? `Spieler ${mi + 1}` : m.name}</span> : <KaderZeile
                   data={playerCardFor(viewer, { name: m.name, elo: m.elo, position: m.position, teamColor: team.color ?? null, teamSlug: team.slug }, RATING)}
-                  href={viewer.kind === "member" && m.offen ? `/spieler/${m.userId}` : undefined}
+                  href={viewer.kind === "member" && m.profilOffen ? `/spieler/${m.userId}` : undefined}
                   profi={m.isVerifiedPro}
                   captain={captainIds.has(m.userId)}
                   kontrolle={admin ? <MemberControls teamId={team.id} userId={m.userId} isAdmin={captainIds.has(m.userId)} isSelf={m.userId === user?.id} /> : undefined}
@@ -343,9 +343,9 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           <ul className="card divide-y divide-line" data-testid="roster">
             {members.map((m, mi) => (
               <li key={viewer.kind === "member" ? m.userId : `m${mi}`} className="space-y-2 py-3 first:pt-0 last:pb-0" data-testid="member">
-                {m.privat ? <span className="text-sm" data-testid="member-nur-name">{viewer.kind === "hall" ? "Spieler" : m.name}</span> : <PlayerRow
+                {!m.felderSichtbar ? <span className="text-sm" data-testid="member-nur-name">{viewer.kind === "hall" ? `Spieler ${mi + 1}` : m.name}</span> : <PlayerRow
                   data={playerCardFor(viewer, { name: m.name, elo: m.elo, position: m.position, teamColor: team.color ?? null, teamSlug: team.slug }, RATING)}
-                  href={viewer.kind === "member" && m.offen ? `/spieler/${m.userId}` : undefined}
+                  href={viewer.kind === "member" && m.profilOffen ? `/spieler/${m.userId}` : undefined}
                   badges={m.isVerifiedPro ? <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-sm font-normal text-accent-fg">Profi</span> : null}
                   trailing={captainIds.has(m.userId) ? <span className="text-sm text-muted">Captain</span> : null}
                 />}

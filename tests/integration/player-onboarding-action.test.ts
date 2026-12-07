@@ -23,6 +23,12 @@ vi.mock("@/auth", () => ({
     signOutCalls.push(opts);
   },
 }));
+// abmelden() löscht das Einladungs-Absichtscookie über cookies(): ohne Request gibt es das nicht, darum ersetzt wie in den anderen Integrationstests (next/headers)
+const cookieDeletes: unknown[] = [];
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({ get: () => undefined, getAll: () => [], has: () => false, delete: (c: unknown) => { cookieDeletes.push(c); } }),
+}));
 vi.mock("next/navigation", () => ({
   redirect: (url: string) => {
     throw new Error(`REDIRECT:${url}`);
@@ -37,6 +43,7 @@ afterAll(async () => {
 beforeEach(() => {
   currentUserId = "";
   signOutCalls.length = 0;
+  cookieDeletes.length = 0;
 });
 
 /** Neues Konto, noch nicht eingerichtet (wie nach der Anmeldung). */
@@ -98,6 +105,7 @@ describe("completeOnboardingAction: unter 16 (Rechtsaussage unveraendert)", () =
     await completeOnboardingAction(undefined, form({ birthDate: yearsAgo(16, 1) }));
     expect(await db.select().from(users).where(eq(users.id, u.id))).toHaveLength(0);
     expect(signOutCalls).toEqual([{ redirectTo: "/unter-16" }]);
+    expect(cookieDeletes).toEqual([{ name: "socaz_einladung", path: "/" }]); // das Absichtscookie ist mit der Abmeldung gelöscht
   });
 
   it("deutlich unter 16 (10 Jahre): ebenso", async () => {

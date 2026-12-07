@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { and, eq, inArray, sql } from "drizzle-orm";
+import { HallClosedError } from "@/server/hall-answer-error";
 import { db } from "@/db";
 import { matches, notifications, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
@@ -54,9 +55,11 @@ describe("Hallen-Anfrage nach dem Termin", () => {
     expect(await pendingHallInquiries(d.a.id)).toHaveLength(0);
 
     // nur der eigene Betreiber darf antworten
-    await expect(answerHall(d.a.id, d.id, d.rows[0].id, true)).rejects.toThrow(/nicht zu deinem Konto/);
+    await expect(answerHall(d.a.id, d.id, d.rows[0].id, true)).rejects.toThrow(/Zugang nicht mehr gültig/);
+    await expect(answerHall(d.a.id, d.id, d.rows[0].id, true)).rejects.toBeInstanceOf(HallClosedError);
     await answerHall(d.manager.id, d.id, d.rows[0].id, true);
     await expect(answerHall(d.manager.id, d.id, d.rows[0].id, false, REASON)).rejects.toThrow(/schon beantwortet/);
+    await expect(answerHall(d.manager.id, d.id, d.rows[0].id, false, REASON)).rejects.toBeInstanceOf(HallClosedError);
     expect((await db.select().from(matches).where(eq(matches.id, d.id)))[0].vetoStatus).toBe("halls"); // eine Antwort fehlt noch
     await answerHall(d.manager.id, d.id, d.rows[1].id, false, REASON); // belegt
 
@@ -67,6 +70,9 @@ describe("Hallen-Anfrage nach dem Termin", () => {
     expect(pool.some((h) => h.venueId === d.rows[1].id)).toBe(false); // belegte Halle steht nicht im Veto
     expect(pool.some((h) => h.venueId === d.rows[2].id)).toBe(true); // Halle ohne Konto bleibt im Rennen
     await expect(answerHall(d.manager.id, d.id, d.rows[0].id, true)).rejects.toThrow(/nicht mehr offen/);
+    await expect(answerHall(d.manager.id, d.id, d.rows[0].id, true)).rejects.toBeInstanceOf(HallClosedError);
+    await db.update(matches).set({ status: "cancelled" }).where(eq(matches.id, d.id)); // Spiel nicht mehr in der Lobby
+    await expect(answerHall(d.manager.id, d.id, d.rows[0].id, true)).rejects.toBeInstanceOf(HallClosedError);
   });
 
   it("keine Antwort bis zur Frist zählt als belegt", async () => {

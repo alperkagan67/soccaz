@@ -19,8 +19,8 @@ const rollen = {
   betreiberUndPlattformAdmin: lobbySicht({ userId: "u7", hallOperator: true, participant: false, teamAdmin: false, platformAdmin: true }),
 };
 const members = [
-  { userId: "m1", name: "Zorro Quasimodo", position: "Angriff", elo: 1236, isAdmin: true, profilOffen: true },
-  { userId: "m2", name: "Berta Beispiel", position: "Tor", elo: null, isAdmin: false, profilOffen: true },
+  { userId: "m1", name: "Zorro Quasimodo", position: "Angriff", elo: 1236, isAdmin: true, profilOffen: true, felderSichtbar: true },
+  { userId: "m2", name: "Berta Beispiel", position: "Tor", elo: null, isAdmin: false, profilOffen: true, felderSichtbar: true },
 ];
 const roster = (s: LobbySicht) => renderToStaticMarkup(createElement(LobbyRoster, { teamSlug: "die-wilden", members, sicht: s }));
 const name = (s: LobbySicht) => renderToStaticMarkup(createElement(ParticipantName, { name: "Zorro Quasimodo", sicht: s, index: 2, gastSichtbar: false }));

@@ -8,7 +8,8 @@ import { RANG_ALTER_FEHLER } from "@/lib/profil-gast";
 import { getPlayerProfile, getTeamProfile, getTeamRosterView, leaderboards, listPlayers } from "@/server/profiles";
 import { listBoard } from "@/server/board";
 import { getLobby } from "@/server/lobby";
-import { teamRoster } from "@/server/roster";
+import { teamRoster, teamRosterFuer } from "@/server/roster";
+import { boardFuerAngemeldete, guestBoardEntries } from "@/lib/guest-board";
 import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
 
 // Nutzerentscheid 2026-12-04: Name bleibt in Teams und Listen sichtbar, auch bei privatem Profil (ohne Link); "In Ranglisten anzeigen" gilt nur für die plattformweiten Listen; Wieder-Einschalten nur mit "mindestens 18".
@@ -123,12 +124,12 @@ describe("F2: Kader in Suche und Board", () => {
     await db.insert(playerStats).values({ userId: u.id, matches: 5, goals: 0, elo: 1450 });
     const voll = (await teamRoster(home.id)).find((m) => m.userId === u.id)!;
     expect(voll).toMatchObject({ position: "Abwehr", isVerifiedPro: true, elo: 1450, matches: 5 });
-    const fremd = await teamRoster(home.id, { betrachterId: adminB.id });
-    expect(fremd.find((m) => m.userId === u.id)).toMatchObject({ name: u.name, position: null, isVerifiedPro: false, elo: null, matches: 0 });
+    const fremd = await teamRosterFuer(home.id, { id: adminB.id, plattformAdmin: false });
+    expect(fremd.find((m) => m.userId === u.id)).toMatchObject({ name: u.name, position: null, isVerifiedPro: false, elo: null });
     expect(fremd.find((m) => m.userId === adminA.id)?.name).toBe(adminA.name); // offene Profile bleiben
-    const gast = await teamRoster(home.id, { betrachterId: null });
+    const gast = await teamRosterFuer(home.id, { id: null, plattformAdmin: false });
     expect(gast.find((m) => m.userId === u.id)?.position).toBeNull();
-    const eigen = await teamRoster(home.id, { betrachterId: adminA.id }); // Mitglied des eigenen Teams
+    const eigen = await teamRosterFuer(home.id, { id: adminA.id, plattformAdmin: false }); // Mitglied des eigenen Teams
     expect(eigen.find((m) => m.userId === u.id)).toMatchObject({ position: "Abwehr", elo: 1450 });
   });
 });
@@ -175,11 +176,11 @@ describe("Teamseite, Lobby und Board: volle Sicht nur eigenes Team und Teilnehme
     await db.insert(teamMembers).values({ teamId: home.id, userId: u.id, role: "player" });
     await db.update(users).set({ profilePublic: false, position: "Abwehr", isVerifiedPro: true }).where(eq(users.id, u.id));
     const von = async (viewer: string | null, admin = false) => (await getTeamRosterView(home.id, viewer, admin)).members.find((m) => m.userId === u.id);
-    expect(await von(adminA.id)).toMatchObject({ position: "Abwehr", isVerifiedPro: true, privat: false }); // eigenes Team
-    expect(await von(adminB.id)).toMatchObject({ name: u.name, position: null, isVerifiedPro: false, privat: true }); // Fremder
-    expect(await von(adminB.id, true)).toMatchObject({ position: "Abwehr", privat: false }); // Plattform-Admin
+    expect(await von(adminA.id)).toMatchObject({ position: "Abwehr", isVerifiedPro: true, felderSichtbar: true }); // eigenes Team
+    expect(await von(adminB.id)).toMatchObject({ name: u.name, position: null, isVerifiedPro: false, felderSichtbar: false }); // Fremder
+    expect(await von(adminB.id, true)).toMatchObject({ position: "Abwehr", felderSichtbar: true }); // Plattform-Admin
     await db.update(users).set({ profilePublic: true }).where(eq(users.id, u.id));
-    expect(await von(adminB.id)).toMatchObject({ position: "Abwehr", privat: false }); // Gegenprobe: freigegeben
+    expect(await von(adminB.id)).toMatchObject({ position: "Abwehr", felderSichtbar: true }); // Gegenprobe: freigegeben
   });
 
   it("Lobby: Teilnehmer sehen Profi und Kader, Fremde bei privatem Profil nur den Namen ohne Profi-Kennzeichen", async () => {
@@ -197,7 +198,7 @@ describe("Teamseite, Lobby und Board: volle Sicht nur eigenes Team und Teilnehme
     expect(kaderVon(t)).toMatchObject({ position: "Angriff", isVerifiedPro: true });
     const f = await sicht(fremd.id); // Fremder
     expect(proVon(f)).toBe(false);
-    expect(kaderVon(f)).toMatchObject({ name: nur.name, position: null, isVerifiedPro: false, privat: true });
+    expect(kaderVon(f)).toMatchObject({ name: nur.name, position: null, isVerifiedPro: false, felderSichtbar: false });
   });
 
   it("Board: Profi-Kennzeichen privater Teilnehmer nur für Beteiligte sichtbar; Kader fremder Teams ohne Position und mit Kennzeichen privat", async () => {
@@ -206,14 +207,16 @@ describe("Teamseite, Lobby und Board: volle Sicht nur eigenes Team und Teilnehme
     await db.update(users).set({ profilePublic: false, isVerifiedPro: true }).where(eq(users.id, teil.id));
     const fremd = await makeUser("bdf");
     const proIn = async (viewer: string | null) => {
-      const e = (await listBoard({}, viewer)).find((x) => x.kind === "match" && x.id === match.id);
+      const alle = await listBoard({});
+      const sichtbar = viewer ? boardFuerAngemeldete(alle, { id: viewer, plattformAdmin: false }) : guestBoardEntries(alle);
+      const e = sichtbar.find((x) => x.kind === "match" && x.id === match.id);
       expect(e).toBeTruthy();
-      const p = (e as { homePlayers: { userId: string; isPro: boolean; privat: boolean }[] }).homePlayers.find((x) => x.userId === teil.id)!;
+      const p = (e as { homePlayers: { userId: string; isPro: boolean; felderSichtbar: boolean }[] }).homePlayers.find((x) => x.userId === teil.id)!;
       return p;
     };
-    expect(await proIn(adminA.id)).toMatchObject({ isPro: true, privat: false });
-    expect(await proIn(fremd.id)).toMatchObject({ isPro: false, privat: true });
-    expect(await proIn(null)).toMatchObject({ isPro: false, privat: true });
+    expect(await proIn(adminA.id)).toMatchObject({ isPro: true, felderSichtbar: true });
+    expect(await proIn(fremd.id)).toMatchObject({ isPro: false, felderSichtbar: false });
+    expect(await proIn(null)).toBeUndefined(); // Gäste: nur Initialen, die Kennung der Person kommt gar nicht erst an
   });
 });
 
@@ -231,7 +234,7 @@ describe("H1/H2: volle Sicht nur für Eingeteilte, Mitglieder und Admins", () =>
     await db.insert(matchParticipants).values({ matchId: match.id, userId: fremd.id, teamId: null }); // beigetreten ohne Team
     const l = (await getLobby(match.id, { id: fremd.id, role: "player" }))!;
     expect(l.participants.find((p) => p.userId === teil.id)!.isVerifiedPro).toBe(false);
-    const e = (await listBoard({}, fremd.id)).find((x) => x.kind === "match" && x.id === match.id) as { homePlayers: { userId: string; isPro: boolean }[] };
+    const e = boardFuerAngemeldete(await listBoard({}), { id: fremd.id, plattformAdmin: false }).find((x) => x.kind === "match" && x.id === match.id) as { homePlayers: { userId: string; isPro: boolean }[] };
     expect(e.homePlayers.find((x) => x.userId === teil.id)!.isPro).toBe(false);
     await db.delete(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.userId, fremd.id))); // Verlassen ändert nichts
     const eingeteilt = await addPlayer(match.id, home.id, "h1e");

@@ -139,7 +139,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               { label: "Status", value: STATUS[t.status] },
             ].map((c) => (
               <div key={c.label} className="card text-center">
-                <p className="text-xs text-muted">{c.label}</p>
+                <p className="text-sm text-muted">{c.label}</p>
                 <p className="font-heading text-lg font-bold">{c.value}</p>
               </div>
             ))}
@@ -148,7 +148,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
           {data.schedule && (
             <div className="card space-y-2 text-sm" data-testid="schedule">
               <h3 className="font-semibold">Spielplan</h3>
-              <p className="text-xs text-muted">
+              <p className="text-sm text-muted">
                 Zwei Plätze, Beginn {formatDateTime(new Date(data.schedule.blocks[0].startIso))}, Ende des Plans {new Date(data.schedule.endIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr.
                 {" "}Jedes Spiel dauert {data.schedule.slotMinutes} Minuten, danach {data.schedule.gapMinutes} Minuten Puffer zum Einwechseln. {tieBreakHinweis(data.schedule.gapMinutes)} Im Finale bleibt ein Platz frei: Dort spielen die Verlierer der Halbfinals nur zum Spaß.
               </p>
@@ -158,10 +158,10 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               <ol className="space-y-1.5">
                 {data.schedule.blocks.map((b, i) => (
                   <li key={i} className="rounded-lg border border-line p-2">
-                    <p className="text-xs font-semibold">
+                    <p className="text-sm font-semibold">
                       {new Date(b.startIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} bis {new Date(b.endIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr · {b.label}{(data.schedule?.gapMinutes ?? 0) > 0 ? ` · Puffer ${data.schedule?.gapMinutes} Min` : ""}
                     </p>
-                    <ul className="text-xs text-muted">
+                    <ul className="text-sm text-muted">
                       {b.games.map((g) => (
                         <li key={g.court}>
                           Platz {g.court}: {g.fun ? "Spaßspiel, " : ""}
@@ -192,8 +192,8 @@ export default async function TournamentPage({ params, searchParams }: PageProps
               <li key={step}>{step}</li>
             ))}
           </ol>
-          <p className="text-xs text-muted">{ZP.tournamentFreeNote}</p>
-          <p className="text-xs text-muted" data-testid="tiebreak-regel">{TIEBREAK_REGEL}</p>
+          <p className="text-sm text-muted">{ZP.tournamentFreeNote}</p>
+          <p className="text-sm text-muted" data-testid="tiebreak-regel">{TIEBREAK_REGEL}</p>
         </section>
       )}
 
@@ -299,7 +299,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             <ActionButton action={reopenRostersAction.bind(null, t.id)} label="Andere Halle wählen" confirm={ZP.hallDeclinedReopenConfirm} thenGo={`/turniere/${t.id}`} className="btn btn-primary !min-h-11 !px-4 text-sm" />
             <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm={ZP.hallDeclinedCancelConfirm} className="btn btn-ghost !min-h-11 !px-4 text-sm" />
           </div>
-          <p className="text-xs text-muted">{ZP.hallDeclinedCancelNote}</p>
+          <p className="text-sm text-muted">{ZP.hallDeclinedCancelNote}</p>
         </section>
       )}
       {declined && inPayment && !manage && v && (v.myTeamId || v.captainTeamId) && (
@@ -333,7 +333,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
             )}
             {!(declined && inPayment) && <ActionButton action={cancelTournamentAction.bind(null, t.id)} label="Turnier absagen" confirm="Turnier absagen? Alle bezahlten Anteile werden vollständig erstattet." className="btn btn-danger !min-h-11 !px-4 text-sm" />}
           </div>
-          <p className="text-xs text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Sobald mindestens 4 Teams komplett sind, erscheint hier der Knopf zum Starten. Sonst kannst du das Turnier absagen." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Spieleranmeldung wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
+          <p className="text-sm text-muted">{noMoney ? "Du kannst Teams entfernen und durch neue ersetzen, solange der Spielplan noch nicht steht. Sobald mindestens 4 Teams komplett sind, erscheint hier der Knopf zum Starten. Sonst kannst du das Turnier absagen." : "Bis zum Anmeldeschluss kannst du Teams entfernen und durch neue ersetzen. Danach kannst du mit weniger Teams starten (mindestens 4) oder absagen. Wenn in der Zahlungsphase jemand nicht zahlt, öffne die Spieleranmeldung wieder: Alles wird erstattet und der Preis neu berechnet."}</p>
         </OrganizerBox>
       )}
       </Spalte>
@@ -347,7 +347,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
         {data.paymentsPaused && !noMoney && <p className="text-sm text-muted" data-testid="payments-paused">Zahlungen sind gerade pausiert. Abgebucht wird erst, wenn sie wieder eingeschaltet sind.</p>}
         {data.cardMode && !(v?.isOrganizer || v?.myTeamId) && <p className="text-sm text-muted" data-testid="teams-count">Teams angemeldet: {teams.length} · {STATUS[t.status]}</p>}
         {(inRegistration || inPayment) && !(data.cardMode && !(v?.isOrganizer || v?.myTeamId)) && (
-          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted" data-testid="tournament-legend">
+          <p className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted" data-testid="tournament-legend">
             <span className="flex items-center gap-1.5"><PlayerLight light="red" paymentsOn={!noMoney} labels={ampelWorte} /> angemeldet</span>
             <span className="flex items-center gap-1.5"><PlayerLight light="orange" paymentsOn={!noMoney} labels={ampelWorte} /> Team komplett{noMoney ? "" : data.cardMode ? ", noch keine Karte" : ", noch nicht bezahlt"}</span>
             <span className="flex items-center gap-1.5"><PlayerLight light="green" paymentsOn={!noMoney} labels={ampelWorte} /> {noMoney ? "bereit" : data.cardMode ? "Karte hinterlegt" : "bezahlt"}</span>
@@ -368,40 +368,40 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                 <section key={team.teamId} className="card space-y-2" data-testid="tournament-team" data-ready={team.ready} data-paid-ready={team.paidReady}>
                   <div className="flex items-baseline justify-between gap-2">
                     <h3 className="font-semibold"><Link href={`/teams/${team.slug}`} className="inline-flex min-h-11 items-center hover:text-accent-fg">{team.name}</Link></h3>
-                    <span className={`text-xs font-semibold ${team.ready ? "text-accent-fg" : "text-muted"}`}>{inPayment && team.paidReady ? "✓ Bereit" : team.ready ? "✓ Team komplett" : "Team noch nicht komplett"}</span>
+                    <span className={`text-sm font-semibold ${team.ready ? "text-accent-fg" : "text-muted"}`}>{inPayment && team.paidReady ? "✓ Bereit" : team.ready ? "✓ Team komplett" : "Team noch nicht komplett"}</span>
                   </div>
-                  <p className="text-xs text-muted" data-testid="team-captain">Captain: {team.captainName === "–" ? "–" : autorLabel(team.captainName, sicht)} · {team.players.length} Spieler{priceFixed && !noMoney && (!data.cardMode || team.showLights) ? ` · ${paid} ${data.cardMode ? "gedeckt" : "bezahlt"}` : ""}</p>
+                  <p className="text-sm text-muted" data-testid="team-captain">Captain: {team.captainName === "–" ? "–" : autorLabel(team.captainName, sicht)} · {team.players.length} Spieler{priceFixed && !noMoney && (!data.cardMode || team.showLights) ? ` · ${paid} ${data.cardMode ? "gedeckt" : "bezahlt"}` : ""}</p>
                   {mine && inPayment && team.dueCents === 0 && team.cardMissing === 0 && team.players.length > 0 && !team.paidReady && (
                     <div className="space-y-1" data-testid="paid-ready-box">
                       <ActionButton action={setPaidReadyAction.bind(null, t.id)} label={tournamentReadyLabel({ cardMode: data.cardMode, free: noMoney, paused: Boolean(data.paymentsPaused) })} className="btn btn-primary w-full" />
-                      <p className="text-xs text-muted">{noMoney ? "Drücke Bereit; das Bracket entsteht, sobald alle Teams bereit sind." : data.cardMode ? (data.paymentsPaused ? ZP.tournamentReadyPause : "Alle in eurem Team haben eine Karte hinterlegt. Drücke Bereit; abgebucht wird erst zur Frist.") : "Euer Team hat komplett bezahlt. Drücke Bereit; das Bracket entsteht, sobald alle Teams bereit sind."}</p>
+                      <p className="text-sm text-muted">{noMoney ? "Drücke Bereit; das Bracket entsteht, sobald alle Teams bereit sind." : data.cardMode ? (data.paymentsPaused ? ZP.tournamentReadyPause : "Alle in eurem Team haben eine Karte hinterlegt. Drücke Bereit; abgebucht wird erst zur Frist.") : "Euer Team hat komplett bezahlt. Drücke Bereit; das Bracket entsteht, sobald alle Teams bereit sind."}</p>
                     </div>
                   )}
-                  {data.cardMode && !noMoney && team.cardsComplete !== null && <p className="text-xs text-muted" data-testid="team-cards-state">{team.cardsComplete ? "Karten komplett" : "Karten unvollständig"}</p>}
+                  {data.cardMode && !noMoney && team.cardsComplete !== null && <p className="text-sm text-muted" data-testid="team-cards-state">{team.cardsComplete ? "Karten komplett" : "Karten unvollständig"}</p>}
                   <ul className="space-y-1.5 text-sm">
                     {team.players.map((p, pi) => (
                       <li key={personRef(sicht, p.userId, p.name, pi, p.gastSichtbar, p.profilOffen).key} className="flex items-center justify-between gap-2" data-testid="tournament-player" data-paid={p.paid}>
                         <span>
                           <PersonName person={personRef(sicht, p.userId, p.name, pi, p.gastSichtbar, p.profilOffen)} />
-                          {p.isCaptain && <span className="ml-2 text-xs text-muted">Captain</span>}
-                          {p.paidByOther && !noMoney && <span className="ml-2 text-xs text-muted">vom Captain bezahlt</span>}
-                          {p.userId === user?.id && <span className="ml-2 text-xs text-muted">(du)</span>}
+                          {p.isCaptain && <span className="ml-2 text-sm text-muted">Captain</span>}
+                          {p.paidByOther && !noMoney && <span className="ml-2 text-sm text-muted">vom Captain bezahlt</span>}
+                          {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
                         </span>
                         <span className="flex items-center gap-2">
                           {team.showLights && <PlayerLight light={lightOf(team.ready, p.paid || (free && inPayment))} paymentsOn={!noMoney} labels={ampelWorte} />}
-                          {inRegistration && !p.isCaptain && (mine || manage) && <ActionButton action={leavePlayerAction.bind(null, t.id, p.userId)} label="Entfernen" confirm="Spieler aus dem Kader nehmen?" />}
+                          {inRegistration && !p.isCaptain && (mine || manage) && <ActionButton action={leavePlayerAction.bind(null, t.id, p.userId)} label="Entfernen" confirm="Spieler aus dem Kader nehmen?" className="btn btn-ghost !min-h-11 !px-3 text-sm" />}
                         </span>
                       </li>
                     ))}
                     {inRegistration && Array.from({ length: Math.max(4 - team.players.length, 0) }, (_, i) => (
-                      <li key={`free-${i}`} className="flex justify-between text-muted"><span>Wartet auf Spieler {team.players.length + i + 1}</span><span className="text-xs">frei</span></li>
+                      <li key={`free-${i}`} className="flex justify-between text-muted"><span>Wartet auf Spieler {team.players.length + i + 1}</span><span className="text-sm">frei</span></li>
                     ))}
                   </ul>
                   {inRegistration && v?.joinableTeamIds.includes(team.teamId) && (
                     <ActionButton action={joinAsPlayerAction.bind(null, t.id, team.teamId)} label={`Für ${team.name} mitspielen`} className="btn btn-primary w-full" />
                   )}
                   {inRegistration && !noMoney && v?.joinableTeamIds.includes(team.teamId) && (
-                    <p className="text-xs text-muted" data-testid="kader-hint">{ZP.hintLater}</p>
+                    <p className="text-sm text-muted" data-testid="kader-hint">{ZP.hintLater}</p>
                   )}
                   {mine && inRegistration && data.registrationOpen && <InviteBox teamId={team.teamId} teamName={team.name} kontoSatz={kontoSatzText} />}
                   {mine && inRegistration && (
@@ -411,11 +411,11 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                       ) : (
                         <ActionButton action={setRosterCompleteAction.bind(null, t.id, true)} label="Team ist komplett" className="btn btn-primary w-full" />
                       )}
-                      {!team.ready && <p className="text-xs text-muted">Drücke das erst, wenn euer Team komplett ist (mindestens 4 Spieler). Danach wartet ihr auf die anderen Teams{noMoney ? "." : ", dann wird der Preis berechnet."}</p>}
+                      {!team.ready && <p className="text-sm text-muted">Drücke das erst, wenn euer Team komplett ist (mindestens 4 Spieler). Danach wartet ihr auf die anderen Teams{noMoney ? "." : ", dann wird der Preis berechnet."}</p>}
                     </div>
                   )}
                   {inRegistration && (mine || manage) && (
-                    <ActionButton action={withdrawTeamAction.bind(null, t.id, team.teamId)} label={manage && !mine ? "Team entfernen" : "Team abmelden"} confirm="Team aus dem Turnier nehmen?" />
+                    <ActionButton action={withdrawTeamAction.bind(null, t.id, team.teamId)} label={manage && !mine ? "Team entfernen" : "Team abmelden"} confirm="Team aus dem Turnier nehmen?" className="btn btn-ghost !min-h-11 !px-3 text-sm" />
                   )}
                 </section>
               );

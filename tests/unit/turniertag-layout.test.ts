@@ -9,7 +9,7 @@ describe("M1 Bracket", () => {
   it("schmale Spalten (zwei Runden passen auf 390 px: 2 x 160 + 32 = 352) und Wisch-Hinweis ab drei Runden", () => {
     expect(b).toContain("minmax(160px, 1fr)");
     expect(b).toContain("rounds.length * 160 + (rounds.length - 1) * 32");
-    expect(b).toMatch(/rounds\.length > 2 && <p className="mb-2 text-xs text-muted sm:hidden" data-testid="bracket-hint">/);
+    expect(b).toMatch(/rounds\.length > 2 && <p className="mb-2 text-sm text-muted sm:hidden" data-testid="bracket-hint">/);
   });
   it("Abstand der Spalten bleibt 32 px (die Verbindungslinien sind je 16 px lang)", () => {
     expect(b).toContain("gap-x-8");
