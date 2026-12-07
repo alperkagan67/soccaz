@@ -123,14 +123,16 @@ test.describe("Desktop 1280 px", () => {
 });
 
 // Backlog 679: Die untere Hauptnavigation hat mindestens 14 px, ohne Umbruch der Beschriftung, ohne seitliches Scrollen, Tippfläche mindestens 44 px.
-for (const breite of [360, 390]) {
-  test.describe(`Untere Hauptnavigation ${breite} px`, () => {
+for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"], [390, "en"]] as const) {
+  test.describe(`Untere Hauptnavigation ${breite} px ${sprache}`, () => {
     test.use({ viewport: { width: breite, height: 800 } });
-    test("14 px, jede Beschriftung in einer Zeile innerhalb ihrer Spalte, Tippfläche >= 44 px, kein seitliches Scrollen", async ({ page }) => {
+    test("14 px, keine Beschriftung ragt über ihre Spalte, Tippfläche >= 44 px, kein seitliches Scrollen", async ({ page, baseURL }) => {
+      await page.context().addCookies([{ name: "socaz_locale", value: sprache, url: baseURL! }]);
       await page.goto("/", { timeout: 90_000 });
-      const nav = page.getByRole("navigation", { name: "Hauptnavigation" }).last();
+      const nav = page.getByRole("navigation", { name: sprache === "en" ? "Main navigation" : "Hauptnavigation" }).last();
       await expect(nav).toBeVisible({ timeout: 60_000 });
       const links = nav.locator("a");
+      if (sprache === "en") await expect(nav.getByRole("link", { name: "Tournaments" })).toHaveCount(1); // zugänglicher Name bleibt glatt, die weiche Trennstelle ist nur Darstellung
       expect(await links.count()).toBe(5);
       for (let i = 0; i < 5; i++) {
         const m = await links.nth(i).evaluate((a) => {

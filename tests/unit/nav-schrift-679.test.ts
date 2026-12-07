@@ -39,3 +39,30 @@ describe("Gegenprobe", () => {
     expect(klein('<a className="flex text-sm">')).toBe(false);
   });
 });
+
+// Englisch: „Tournaments“ ist bei 14 px in einer Spalte von 72 px zu breit; die Leiste hat einen eigenen Schlüssel mit weicher Trennstelle (U+00AD), Überschrift/Kopfleiste behalten den glatten Text.
+import { MESSAGES } from "../../src/lib/i18n";
+const layout = readFileSync("src/app/layout.tsx", "utf8");
+describe("Englisch: weiche Trennstelle nur in der Leiste", () => {
+  it("der Leistenschlüssel hat im Englischen genau eine Trennstelle, geschrieben als Escape, ohne sie ist es „Tournaments“", () => {
+    const en = MESSAGES.en["nav.tournamentsBar"];
+    expect(en.split("\u00AD").length - 1).toBe(1);
+    expect(en.replace("\u00AD", "")).toBe("Tournaments");
+    expect(en).toBe("Tour\u00ADnaments");
+  });
+  it("Deutsch hat keine Trennstelle (einzeilig)", () => {
+    expect(MESSAGES.de["nav.tournamentsBar"]).toBe("Turniere");
+  });
+  it("der Quelltext von i18n.ts enthält das Zeichen nicht unsichtbar, nur als Escape", () => {
+    expect(readFileSync("src/lib/i18n.ts", "utf8")).not.toContain("\u00AD");
+  });
+  it("der Schlüssel nav.tournaments (Kopfleiste) bleibt ohne Trennstelle", () => {
+    expect(MESSAGES.en["nav.tournaments"]).toBe("Tournaments");
+    expect(MESSAGES.de["nav.tournaments"]).toBe("Turniere");
+  });
+  it("die untere Leiste bekommt den Leistenschlüssel, die Kopfleiste nicht", () => {
+    expect(layout).toContain('tournaments: t("nav.tournamentsBar")');
+    expect(kopf).toContain('t("nav.tournaments")');
+    expect(kopf).not.toContain("tournamentsBar");
+  });
+});
