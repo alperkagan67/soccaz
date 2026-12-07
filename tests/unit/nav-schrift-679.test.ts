@@ -117,3 +117,37 @@ describe("Nav-Höhe als eine Quelle (--bottomnav-h)", () => {
     expect(zeile).not.toContain("bottom-[calc(3.5rem");
   });
 });
+
+// Folgepunkte der höheren Navigation: Überstand des Mittelknopfs (--bottomnav-over), Seitenende (Footer, PageShell), scroll-padding, Aktionsleiste.
+const css = readFileSync("src/app/globals.css", "utf8");
+const fuss = readFileSync("src/components/Footer.tsx", "utf8");
+const huelle = readFileSync("src/components/ui/PageShell.tsx", "utf8");
+const NL = String.fromCharCode(10);
+describe("Navigation: Überstand des Mittelknopfs und freies Seitenende", () => {
+  it("die Navigation misst den Überstand des Mittelknopfs und setzt --bottomnav-over; der Mittelknopf trägt data-nav-mitte", () => {
+    expect(nav).toContain("--bottomnav-over");
+    expect(nav).toContain("data-nav-mitte");
+  });
+  it("die Aktionsleiste: oben 12 px, unten 12 px plus Überstand, sitzt auf der Navigation (kein py-3 mehr)", () => {
+    const zeile = zeilen(kopfzeile, "fixed inset-x-0")[0] ?? "";
+    expect(zeile).toContain("pb-[calc(0.75rem+var(--bottomnav-over,1rem))]");
+    expect(zeile.split(" ")).toContain("pt-3");
+    expect(zeile.split(" ")).not.toContain("py-3");
+  });
+  it("scroll-padding-bottom rechnet mit --bottomnav-h und --bottomnav-over, mit eigener Regel für Seiten mit fester Aktionsleiste", () => {
+    const regeln = css.split(NL).filter((z) => z.includes("scroll-padding-bottom"));
+    expect(regeln.length).toBe(2);
+    for (const z of regeln) expect(z, z).toContain("var(--bottomnav-h");
+    expect(regeln[0]).toContain("var(--bottomnav-over");
+    expect(css).toContain("html:has([data-page-action]:not([style*=");
+  });
+  it("Footer und PageShell rechnen den Abstand am Seitenende aus den Variablen (kein festes pb-24 mehr)", () => {
+    expect(fuss).toContain("fuss-abstand");
+    expect(fuss).not.toContain("pb-24");
+    const regel = css.slice(css.indexOf(".fuss-abstand {"));
+    expect(regel.slice(0, regel.indexOf("}"))).toContain("var(--bottomnav-h");
+    expect(css).toContain("body:has([data-page-action]:not([style*=");
+    expect(huelle).toContain("var(--bottomnav-over");
+    expect(huelle).not.toContain("pb-24");
+  });
+});

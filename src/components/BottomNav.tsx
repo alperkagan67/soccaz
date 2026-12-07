@@ -60,13 +60,21 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
     const el = leiste.current;
     if (!el) return;
     const wurzel = document.documentElement;
-    const setze = () => wurzel.style.setProperty("--bottomnav-h", `${el.offsetHeight}px`);
+    const mitte = el.querySelector("[data-nav-mitte]");
+    // --bottomnav-over: um wie viel der Mittelknopf über die Oberkante der Navigation ragt (16 px; im Turnier-Menü ohne Mittelknopf 0)
+    const setze = () => {
+      wurzel.style.setProperty("--bottomnav-h", `${el.offsetHeight}px`);
+      const ueber = mitte ? Math.max(0, Math.round(el.getBoundingClientRect().top - mitte.getBoundingClientRect().top)) : 0;
+      wurzel.style.setProperty("--bottomnav-over", `${ueber}px`);
+    };
     setze();
     const beobachter = new ResizeObserver(setze);
     beobachter.observe(el);
+    if (mitte) beobachter.observe(mitte);
     return () => {
       beobachter.disconnect();
       wurzel.style.removeProperty("--bottomnav-h");
+      wurzel.style.removeProperty("--bottomnav-over");
     };
   }, []);
   const entry = (item: Item) => {
@@ -109,6 +117,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
         <li className="flex justify-center">
           <Link
             href={findHref}
+            data-nav-mitte=""
             aria-current={searchActive ? "page" : undefined}
             className="-mt-4 flex min-h-14 min-w-14 flex-col items-center justify-center gap-0.5 rounded-2xl border-2 border-bg bg-accent px-2 text-center text-sm font-bold leading-tight text-accent-ink"
           >

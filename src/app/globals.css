@@ -169,11 +169,22 @@
   --radius-card: var(--radius);
 }
 
-/* Handy (unter sm): Die feste untere Navigation (BottomNav, ca. 57 px, der Mittelknopf ragt 16 px darüber) darf nie ein Ziel verdecken, zu dem der Browser scrollt
+/* Handy (unter sm): Die feste untere Navigation (BottomNav, 56 bis 86 px hoch je nach Umbruch, misst sich selbst: --bottomnav-h; der Mittelknopf ragt --bottomnav-over, 16 px, darüber) darf nie ein Ziel verdecken, zu dem der Browser scrollt
    (Fokus per Tab oder Enter, Anker, scrollIntoView, Klick-Werkzeuge). scroll-padding gilt für alle Seiten, auch für die ohne Footer-Abstand. Test: tests/e2e/anmelden-handy.spec.ts */
 @media (max-width: 639.98px) {
   html {
-    scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--bottomnav-h, 3.5625rem) + var(--bottomnav-over, 1rem) + 1rem);
+  }
+  /* mit fester Aktionsleiste (PageHeader, ca. 5.5 rem hoch) über der Navigation */
+  html:has([data-page-action]:not([style*="display: none"]):not([style*="display: none"] *)) {
+    scroll-padding-bottom: calc(var(--bottomnav-h, 3.5625rem) + 6.5rem);
+  }
+  /* Seitenende (Footer): frei über Navigation, Mittelknopf und ggf. fester Aktionsleiste; --bottomnav-h enthält schon den Sicherheitsabstand */
+  .fuss-abstand {
+    padding-bottom: calc(var(--bottomnav-h, 3.5625rem) + var(--bottomnav-over, 1rem) + 1rem);
+  }
+  body:has([data-page-action]:not([style*="display: none"]):not([style*="display: none"] *)) .fuss-abstand {
+    padding-bottom: calc(var(--bottomnav-h, 3.5625rem) + 6.5rem);
   }
 }
 

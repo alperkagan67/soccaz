@@ -217,6 +217,24 @@ for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"]] as const
       });
       expect(m.aUnten, `Leiste unten ${m.aUnten} gegen Navigation oben ${m.nOben} (Höhe ${m.nHoehe})`).toBeLessThanOrEqual(m.nOben + 0.5);
       expect(m.aUnten, "kein sichtbarer Spalt").toBeGreaterThanOrEqual(m.nOben - 1.5);
+      // der Mittelknopf der Navigation ragt in die Leiste, verdeckt aber nicht ihren Knopf: der Punkt unten in der Mitte des Knopfes gehört zur Aktionsleiste
+      const treffer = await page.evaluate(() => {
+        const knopf = document.querySelector("[data-page-action] button, [data-page-action] a")!.getBoundingClientRect();
+        const el = document.elementFromPoint(knopf.left + knopf.width / 2, knopf.bottom - 2);
+        return { inLeiste: Boolean(el?.closest("[data-page-action]")), tag: el?.tagName ?? "" };
+      });
+      expect(treffer.inLeiste, "unten mittig im Aktionsknopf liegt nichts anderes darüber (" + treffer.tag + ")").toBe(true);
+      // Seitenende bleibt frei: nach dem Scrollen ans Ende liegt der letzte Fußzeilen-Link über der Aktionsleiste und der Navigation
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      const ende = await page.evaluate(() => {
+        const links = document.querySelectorAll("footer a, footer button");
+        const letzter = links[links.length - 1].getBoundingClientRect();
+        const leiste = document.querySelector("[data-page-action]")!.getBoundingClientRect();
+        const n = [...document.querySelectorAll("nav")].find((x) => getComputedStyle(x).position === "fixed")!.getBoundingClientRect();
+        return { unten: letzter.bottom, leisteOben: leiste.top, navOben: n.top };
+      });
+      expect(ende.unten, `Fußzeile unten ${ende.unten} gegen Leiste oben ${ende.leisteOben}, Navigation oben ${ende.navOben}`).toBeLessThanOrEqual(Math.min(ende.leisteOben, ende.navOben) + 0.5);
     });
   });
 }
