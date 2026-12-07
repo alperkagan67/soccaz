@@ -35,11 +35,11 @@ describe("Kopfwort: „Teams bereit“ vor der Bestätigung beider Captains, Fok
     expect(lobby).toContain('const kopfWort = view.phase === "bestaetigt" && !finalDone ? "Teams bereit" : status.label;');
     expect(lobby).toContain("status={kopfWort}");
   });
-  it("Ortsfeld wird mit ?ort=1 fokussiert und die Rückmeldung unterscheidet Speichern und Entfernen", () => {
+  it("Ortsfeld wird mit ?ort=1 fokussiert und der Ort wird aus der Hallenliste gewählt", () => {
     expect(lobby).toContain("fokus={ortAendernGewuenscht}");
     const client = readFileSync("src/app/lobby/[id]/LobbyClient.tsx", "utf8");
     expect(client).toContain('document.getElementById("venue")');
-    expect(client).toContain('"Spielort entfernt."');
+    expect(client).not.toContain('"Spielort entfernt."'); // 569: der Ort wird nur noch gewählt, nie geleert
   });
 });
 

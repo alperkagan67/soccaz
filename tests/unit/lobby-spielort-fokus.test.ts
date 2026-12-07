@@ -10,7 +10,7 @@ describe("Lobby: Sprungziel Spielort", () => {
   it("die Hauptknöpfe beider Ansichten zeigen auf das Eingabefeld", () => {
     expect(seite).toContain('<a href="#venue" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">');
     expect(look).toContain('label: "Spielort festlegen", href: "#venue"');
-    expect(lesen("src/app/lobby/[id]/LobbyClient.tsx")).toMatch(/<input id="venue" [^\n]*className="field scroll-mt-36"/);
+    expect(lesen("src/app/lobby/[id]/LobbyClient.tsx")).toMatch(/<select id="venue" [^\n]*className="field scroll-mt-36"/);
   });
   it("„zum Spielort“ in den Schritten: ins Feld, wenn es eines gibt, sonst zum Hinweis", () => {
     expect(lesen("src/app/lobby/[id]/Steps.tsx")).toContain('href={ortFeld ? "#venue" : "#spielort"}');
