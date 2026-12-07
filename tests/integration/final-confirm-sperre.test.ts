@@ -2,6 +2,7 @@ import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants } from "@/db/schema";
+import { LOBBY_PAUSE_TEXT } from "@/lib/lobby-pause";
 import { bestaetigungsStand, finalConfirm, setReady } from "@/server/lobby";
 import { setSetting } from "@/server/settings";
 import { BEZAHLUNG_NICHT_MOEGLICH } from "@/server/wallet";
@@ -42,7 +43,7 @@ describe("Sperren der letzten Bestätigung", () => {
   it("Preis, Zahlungen AN, Kartenschalter AUS: Sperre „bezahlung“ mit der Meldung der Aktion, auch wenn schon Geld im Spiel steht", async () => {
     await setSetting(null, "card_payments_enabled", false);
     const g = await spiel(8000);
-    expect(await sperre(g.match.id, g.home.id)).toEqual({ code: "bezahlung", text: BEZAHLUNG_NICHT_MOEGLICH });
+    expect(await sperre(g.match.id, g.home.id)).toEqual({ code: "bezahlung", text: LOBBY_PAUSE_TEXT });
     await db.update(matchParticipants).set({ paidCents: 800 }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.adminA.id)));
     expect((await sperre(g.match.id, g.home.id))?.code).toBe("bezahlung");
     await expect(finalConfirm(g.adminA.id, g.match.id)).rejects.toThrow(BEZAHLUNG_NICHT_MOEGLICH);

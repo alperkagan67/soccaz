@@ -81,7 +81,7 @@ describe("Startseite: Hero", () => {
 });
 
 describe("Karten 'Was möchtest du spielen?'", () => {
-  const html = (props: Parameters<typeof GameModes>[0]) => text(renderToStaticMarkup(GameModes(props)));
+  const html = (props: Omit<Parameters<typeof GameModes>[0], "t">) => text(renderToStaticMarkup(GameModes({ t: translator("de"), ...props } as Parameters<typeof GameModes>[0]))); // Backlog 684: t ist Pflicht, Deutsch wortgleich
 
   it("aus und Zahlungen AN: der bisherige Satz samt Eintritt, alle drei Karten", () => {
     const h = html({ signedIn: false, aus: false });
@@ -98,12 +98,12 @@ describe("Karten 'Was möchtest du spielen?'", () => {
   });
   it("an: nur die Turnier-Karte, ohne Eintritt, auch bei Zahlungen AN; de und en", () => {
     for (const aus of [true, false]) {
-      const h = html({ signedIn: false, aus, nurTurnier: true, t: translator("de") });
+      const h = html({ signedIn: false, aus, nurTurnier: true, t: translator("de") } as never);
       expect(h).toContain("Mitspielen oder veranstalten");
       expect(h).toContain("K.-o.-System, ein Sieger.");
       expect(h).not.toMatch(/Teamspiel|Privatspiel|Eintritt|Was möchtest du spielen/);
     }
-    expect(html({ signedIn: false, aus: true, nurTurnier: true, t: translator("en") })).toContain("Host a tournament");
+    expect(html({ signedIn: false, aus: true, nurTurnier: true, t: translator("en") } as never)).toContain("Host a tournament");
   });
 });
 

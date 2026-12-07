@@ -1,3 +1,4 @@
+import type { MessageKey } from "./i18n";
 import { phaseOf, PHASE_LABEL, type MatchPhase } from "./result-rules";
 
 // 013 M3 PR 4 (/app, „Meine Spiele“): Gruppierung nach Spielart und Zustandswort je Spiel (rein rechnend, testbar ohne Datenbank).
@@ -62,7 +63,7 @@ export type StandGame = { id: string; number: number; home: string; away: string
 export type StandOpen = { id: string; number: number; team: string };
 /** deadline: Ablauffrist der Herausforderung (Antwort bis); leer = ohne Frist (zählt nicht für die Dringlichkeit). */
 export type StandChallenge = { id: string; fromTeam: string; toTeam: string; startsAt: Date; href?: string; deadline?: Date | null };
-export type StandAction = { label: string; href: string };
+export type StandAction = { label: string; href: string; /** Schlüssel des Labels (i18n); `label` bleibt der deutsche Wortlaut */ key: MessageKey; vars?: { n: number } };
 /** Die zweite Zeile: der Eintrag, der nicht die Hauptaktion ist, bleibt sichtbar (nie verdeckt), mit ruhigem Knopf. */
 export type Stand = { line: string; detail?: string; action: StandAction; second?: { line: string; action: StandAction } };
 
@@ -76,7 +77,7 @@ function challengeEntry(incoming: readonly StandChallenge[], formatDate: (d: Dat
   return {
     line: `Dein Team ist herausgefordert: ${c.fromTeam} gegen ${c.toTeam}`,
     detail: n > 1 ? `${n} Herausforderungen warten auf eure Antwort.` : c.href ? `Antwort bis ${formatDate(c.startsAt)} Uhr` : `${formatDate(c.startsAt)} Uhr`,
-    action: n > 1 ? { label: `Herausforderungen ansehen (${n})`, href: CHALLENGES_ANCHOR } : { label: "Herausforderung ansehen", href: c.href ?? `/suche/${c.id}` },
+    action: n > 1 ? { label: `Herausforderungen ansehen (${n})`, href: CHALLENGES_ANCHOR, key: "stand.act.challenges" as const, vars: { n } } : { label: "Herausforderung ansehen", href: c.href ?? `/suche/${c.id}`, key: "stand.act.challenge" as const },
   };
 }
 
@@ -97,7 +98,7 @@ export function dashboardStand(input: { games: readonly StandGame[]; open: reado
     ? {
         line: `Nächstes Spiel: #${next.number} ${next.home} gegen ${next.away}`,
         detail: `${next.timeOpen ? "Uhrzeit noch offen" : `${formatDate(next.startsAt)} Uhr`} · ${next.phase}`,
-        action: { label: "Zur Lobby", href: `/lobby/${next.id}` },
+        action: { label: "Zur Lobby", href: `/lobby/${next.id}`, key: "stand.act.lobby" as const },
       }
     : null;
   if (ch && gameEntry && next) {
@@ -112,10 +113,10 @@ export function dashboardStand(input: { games: readonly StandGame[]; open: reado
   if (gameEntry) return gameEntry;
   const open = input.open[0];
   if (open) {
-    return { line: `Eure Lobby #${open.number} (${open.team}) ist offen`, detail: "Sie wartet auf einen Gegner.", action: { label: "Zur Lobby", href: `/lobby/offen/${open.id}` } };
+    return { line: `Eure Lobby #${open.number} (${open.team}) ist offen`, detail: "Sie wartet auf einen Gegner.", action: { label: "Zur Lobby", href: `/lobby/offen/${open.id}`, key: "stand.act.lobby" as const } };
   }
   if (input.teamCount === 0) {
-    return { line: "Du bist noch in keinem Team.", detail: "Gründe eins oder öffne den Einladungslink deines Teams.", action: { label: "Team gründen", href: "/app/teams/neu" } };
+    return { line: "Du bist noch in keinem Team.", detail: "Gründe eins oder öffne den Einladungslink deines Teams.", action: { label: "Team gründen", href: "/app/teams/neu", key: "home.createTeam" as const } };
   }
-  return { line: "Du hast gerade kein Spiel.", detail: "Such einen Gegner oder nimm eine Spielsuche an.", action: { label: "Spiel suchen", href: "/suche" } };
+  return { line: "Du hast gerade kein Spiel.", detail: "Such einen Gegner oder nimm eine Spielsuche an.", action: { label: "Spiel suchen", href: "/suche", key: "nav.findGame" as const } };
 }
