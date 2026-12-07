@@ -151,3 +151,21 @@ describe("Navigation: Überstand des Mittelknopfs und freies Seitenende", () => 
     expect(huelle).not.toContain("pb-24");
   });
 });
+
+// Wechsel Normal <-> Turnier-Menü ohne Remount (BottomNav sitzt im Root-Layout, nurTurnier kann sich ändern): der Effekt darf den Mittelknopf nicht nur beim Mount lesen.
+describe("Navigation: Wechsel zwischen normalem Menü und Turnier-Menü", () => {
+  const effekt = nav.slice(nav.indexOf("useLayoutEffect(() => {"), nav.indexOf("const entry = "));
+  it("der Effekt hängt von nurTurnier ab (läuft beim Wechsel neu, räumt auf und misst neu)", () => {
+    expect(effekt).toContain("[nurTurnier]");
+    expect(effekt).not.toContain("}, []);");
+  });
+  it("der Mittelknopf wird in setze() jedes Mal neu gesucht und nur gewertet, wenn er im Dokument hängt (isConnected)", () => {
+    const setze = effekt.slice(effekt.indexOf("const setze = () => {"), effekt.indexOf("setze();"));
+    expect(setze).toContain('querySelector("[data-nav-mitte]")');
+    expect(setze).toContain("isConnected");
+  });
+  it("der Beobachter erfasst den Mittelknopf nach dem Wechsel neu (Effekt-Lauf je nurTurnier)", () => {
+    expect(effekt).toContain("beobachter.disconnect()");
+    expect(effekt).toContain("observe(mitte)");
+  });
+});

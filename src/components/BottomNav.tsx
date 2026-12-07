@@ -60,23 +60,25 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
     const el = leiste.current;
     if (!el) return;
     const wurzel = document.documentElement;
-    const mitte = el.querySelector("[data-nav-mitte]");
-    // --bottomnav-over: um wie viel der Mittelknopf über die Oberkante der Navigation ragt (16 px; im Turnier-Menü ohne Mittelknopf 0)
+    // --bottomnav-over: um wie viel der Mittelknopf über die Oberkante der Navigation ragt (16 px; im Turnier-Menü ohne Mittelknopf 0).
+    // Der Mittelknopf wird bei jeder Messung neu gesucht und nur gewertet, wenn er im Dokument hängt: BottomNav sitzt im Root-Layout, nurTurnier kann ohne Neuaufbau wechseln.
     const setze = () => {
       wurzel.style.setProperty("--bottomnav-h", `${el.offsetHeight}px`);
-      const ueber = mitte ? Math.max(0, Math.round(el.getBoundingClientRect().top - mitte.getBoundingClientRect().top)) : 0;
+      const mitte = el.querySelector("[data-nav-mitte]");
+      const ueber = mitte && mitte.isConnected ? Math.max(0, Math.round(el.getBoundingClientRect().top - mitte.getBoundingClientRect().top)) : 0;
       wurzel.style.setProperty("--bottomnav-over", `${ueber}px`);
     };
     setze();
     const beobachter = new ResizeObserver(setze);
     beobachter.observe(el);
+    const mitte = el.querySelector("[data-nav-mitte]");
     if (mitte) beobachter.observe(mitte);
     return () => {
       beobachter.disconnect();
       wurzel.style.removeProperty("--bottomnav-h");
       wurzel.style.removeProperty("--bottomnav-over");
     };
-  }, []);
+  }, [nurTurnier]);
   const entry = (item: Item) => {
     const active = item.label === aktiv;
     const needsLogin = item.href.startsWith("/app");
