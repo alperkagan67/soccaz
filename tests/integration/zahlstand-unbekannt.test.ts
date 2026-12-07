@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, matches, matchParticipants, notifications, paymentCharges, paymentProfiles, paymentRefunds, users } from "@/db/schema";
+import { auditLog, matches, matchParticipants, notifications, paymentCharges, paymentProfiles, paymentRefunds } from "@/db/schema";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { retryChargesInWindow } from "@/server/payments/charge-retry";
@@ -9,7 +9,7 @@ import { runSubstitutes } from "@/server/payments/substitute";
 import { listZahlstandUnbekannt, zahlstandErneutAbfragen } from "@/server/payments/state-unknown-admin";
 import { adminCancelMatch } from "@/server/payments/refund";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
-import { addPlayer, cleanup, makeMatch, makeUser, reloadMatch } from "./helpers";
+import { addPlayer, cleanup, makeMatch, makeUser, ownerUser, reloadMatch } from "./helpers";
 
 // Zahlstand unbekannt: wirft die Abfrage beim Anbieter, wird nichts abgebucht, abgesagt oder erstattet, aber geloggt, einmal je Spiel gemeldet und in der Admin-Liste geführt.
 let provider: FakeProvider;
@@ -36,11 +36,7 @@ afterAll(async () => {
 let seq = 0;
 const nid = (p: string) => `${p}_${Date.now().toString(36)}_${++seq}`;
 
-async function admin1() {
-  const u = await makeUser("zsadm");
-  await db.update(users).set({ role: "admin", isOwner: true }).where(eq(users.id, u.id));
-  return u;
-}
+const admin1 = () => ownerUser("zsadm"); // es gibt genau einen Admin 1
 
 /** Gescheiterte Abbuchung; Fensterende `fensterMs` ab jetzt. Der PaymentIntent liegt nur beim werfenden/fragenden Anbieter. */
 async function gescheitert(fensterMs: number) {
@@ -48,12 +44,13 @@ async function gescheitert(fensterMs: number) {
   const u = await addPlayer(m.match.id, m.home.id, "zs");
   await db.insert(paymentProfiles).values({ userId: u.id, stripeCustomerId: nid("cus_zs"), paymentMethodId: nid("pm_zs") });
   await db.update(matchParticipants).set({ cardStatus: "failed" }).where(and(eq(matchParticipants.matchId, m.match.id), eq(matchParticipants.userId, u.id)));
+  const [profil] = await db.select().from(paymentProfiles).where(eq(paymentProfiles.userId, u.id));
   const [row] = await db.insert(paymentCharges).values({ matchId: m.match.id, userId: u.id, amountCents: 800, status: "failed", failureCode: "card_declined", graceUntil: new Date(Date.now() + fensterMs), idempotencyKey: nid("zs"), paymentIntentId: nid("pi_zs") }).returning();
-  return { ...m, u, row };
+  return { ...m, u, row, customerId: profil.stripeCustomerId };
 }
 type G = Awaited<ReturnType<typeof gescheitert>>;
 const kaputt = () => vi.spyOn(provider, "retrievePaymentIntent").mockRejectedValue(new TypeError("geheim pm_4242 sk_test_x"));
-const intent = (status: string) => vi.spyOn(provider, "retrievePaymentIntent").mockImplementation(async (id) => ({ id, status, amountCents: 800, currency: "eur", customerId: null, failureCode: null }) as never);
+const intent = (status: string, customerId: string | null = null) => vi.spyOn(provider, "retrievePaymentIntent").mockImplementation(async (id) => ({ id, status, amountCents: 800, currency: "eur", customerId, failureCode: null }) as never);
 const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.matchId === g.match.id);
 const audits = (g: G, action: string) => db.select().from(auditLog).where(and(eq(auditLog.action, action), eq(auditLog.entityId, g.match.id)));
 const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.match.id));
@@ -138,11 +135,20 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
 
   it("gefundener Erfolg wird verbucht (kein neues Geld), der Eintrag verschwindet", async () => {
     const { boss, g } = await gemeldet();
-    intent("succeeded");
+    intent("succeeded", g.customerId);
     expect(await zahlstandErneutAbfragen(boss.id, g.match.id)).toBe("booked");
     expect((await db.select().from(paymentCharges).where(eq(paymentCharges.id, g.row.id)))[0].status).toBe("succeeded");
     expect(geldAufrufe()).toHaveLength(0);
     expect(await eintrag(g)).toBeUndefined();
+  });
+
+  it("Erfolg, der nicht zur Zeile passt (fremder Kunde): nicht als verbucht gemeldet, Eintrag bleibt", async () => {
+    const { boss, g } = await gemeldet();
+    intent("succeeded", "cus_fremd");
+    expect(await zahlstandErneutAbfragen(boss.id, g.match.id)).toBe("abweichung");
+    expect((await db.select().from(paymentCharges).where(eq(paymentCharges.id, g.row.id)))[0].status).toBe("failed");
+    expect(geldAufrufe()).toHaveLength(0);
+    expect(await eintrag(g)).toBeDefined();
   });
 
   it("wirft die Abfrage wieder, bleibt es 'unknown'", async () => {

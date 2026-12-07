@@ -1,7 +1,7 @@
 // Zahlstand ungeklärt (Admin): Texte der Liste und die Ergebnisse eines Abgleichs mit dem Anbieter.
 
-/** booked: Zahlung gefunden und verbucht. open: gefunden, nicht bezahlt. go: kein Versuch, der noch zählt. skip: Anbieter arbeitet noch. unknown: nicht abfragbar. */
-export type Abgleich = "booked" | "open" | "go" | "skip" | "unknown";
+/** booked: Zahlung gefunden und verbucht. open: gefunden, nicht bezahlt. go: kein Versuch, der noch zählt. skip: Anbieter arbeitet noch. unknown: nicht abfragbar. abweichung: Erfolg gefunden, aber nicht zuordenbar. */
+export type Abgleich = "booked" | "open" | "go" | "skip" | "unknown" | "abweichung";
 
 export const ABGLEICH_TEXT: Record<Abgleich, string> = {
   booked: "Zahlung gefunden und verbucht.",
@@ -9,6 +9,7 @@ export const ABGLEICH_TEXT: Record<Abgleich, string> = {
   go: "Nicht bezahlt: Beim Anbieter liegt kein Versuch vor.",
   skip: "Der Anbieter bearbeitet die Zahlung noch.",
   unknown: "Der Anbieter war wieder nicht abfragbar.",
+  abweichung: "Der Anbieter meldet eine Zahlung, sie ließ sich aber nicht verbuchen. Bitte beim Anbieter prüfen.",
 };
 
 export function zahlstandHinweis(startsAt: Date, now: Date): string {

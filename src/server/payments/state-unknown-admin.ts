@@ -47,7 +47,7 @@ export async function listZahlstandUnbekannt(): Promise<ZahlstandEintrag[]> {
 }
 
 // schlechtestes Ergebnis zuerst: eine einzige unklare Zeile hält das Spiel unklar
-const RANG: Abgleich[] = ["unknown", "skip", "open", "go", "booked"];
+const RANG: Abgleich[] = ["abweichung", "unknown", "skip", "open", "go", "booked"];
 
 export async function zahlstandErneutAbfragen(actorId: string, matchId: string): Promise<Abgleich> {
   const [actor] = await db.select({ role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.id, actorId));
@@ -57,7 +57,13 @@ export async function zahlstandErneutAbfragen(actorId: string, matchId: string):
   if (zeilen.length === 0) throw new DomainError("Dieser Eintrag ist nicht mehr offen.");
   const ergebnisse: Abgleich[] = [];
   for (const { row } of zeilen) {
-    ergebnisse.push(await reconcileKnownIntents({ id: row.id, matchId: matchIdOf(row), userId: row.userId, attempt: row.currentAttempt, amountCents: row.amountCents }, row.paymentIntentId, { abbrechen: false }));
+    let stand = await reconcileKnownIntents({ id: row.id, matchId: matchIdOf(row), userId: row.userId, attempt: row.currentAttempt, amountCents: row.amountCents }, row.paymentIntentId, { abbrechen: false });
+    if (stand === "booked") {
+      // "booked" heißt nur: der Anbieter meldet Erfolg. Passt er nicht zur Zeile (Kunde, Betrag), bleibt sie stehen: das darf hier nicht als verbucht erscheinen
+      const [jetzt] = await db.select({ status: paymentCharges.status }).from(paymentCharges).where(eq(paymentCharges.id, row.id));
+      if (jetzt?.status !== "succeeded") stand = "abweichung";
+    }
+    ergebnisse.push(stand);
   }
   const ergebnis = RANG.find((r) => ergebnisse.includes(r))!;
   await audit(actorId, STATE_RECHECK_ACTION, "match", matchId, { after: { ergebnis, zeilen: ergebnisse.length } });

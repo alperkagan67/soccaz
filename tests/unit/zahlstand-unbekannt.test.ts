@@ -19,7 +19,7 @@ describe("Zahlstand ungeklärt: Hinweis je Eintrag", () => {
     }
   });
   it("jedes Abgleich-Ergebnis hat einen Satz; keiner verspricht Abbuchung oder Erstattung", () => {
-    expect(Object.keys(ABGLEICH_TEXT).sort()).toEqual(["booked", "go", "open", "skip", "unknown"]);
+    expect(Object.keys(ABGLEICH_TEXT).sort()).toEqual(["abweichung", "booked", "go", "open", "skip", "unknown"]);
     for (const t of Object.values(ABGLEICH_TEXT)) expect(t).not.toMatch(/wird (abgebucht|erstattet)/);
   });
 });
