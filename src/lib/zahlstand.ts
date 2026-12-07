@@ -12,7 +12,11 @@ export const ABGLEICH_TEXT: Record<Abgleich, string> = {
   abweichung: "Der Anbieter meldet eine Zahlung, sie ließ sich aber nicht verbuchen. Bitte beim Anbieter prüfen.",
 };
 
-export function zahlstandHinweis(startsAt: Date, now: Date): string {
+/** Beim Anbieter nachgesehen und nichts Bezahltes gefunden. */
+export const nichtBezahlt = (ergebnis: Abgleich | undefined) => ergebnis === "go" || ergebnis === "open";
+
+export function zahlstandHinweis(startsAt: Date, now: Date, ergebnis?: Abgleich): string {
+  if (startsAt.getTime() <= now.getTime() && nichtBezahlt(ergebnis)) return "Stand geklärt: nicht bezahlt – Admin entscheidet.";
   return startsAt.getTime() > now.getTime()
     ? "Das System fragt weiter automatisch nach. Solange der Stand unbekannt ist, wird nichts abgesagt oder erstattet."
     : "Wird nicht mehr automatisch geprüft. Bitte den Zahlstand erneut abfragen oder im Spiel entscheiden.";

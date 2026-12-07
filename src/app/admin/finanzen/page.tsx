@@ -71,7 +71,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
               <li key={e.matchId} className="space-y-2">
                 <Link href={`/admin/finanzen/spiel/${e.matchId}`} className="inline-flex min-h-11 items-center font-semibold underline">Spiel am {formatDateTime(e.startsAt)} ansehen</Link>
                 <p className="text-sm text-muted">Seit {formatDateTime(e.seit)}{e.fensterEnde ? `, Fensterende ${formatDateTime(e.fensterEnde)}` : ""}.</p>
-                <p className="text-sm">{zahlstandHinweis(e.startsAt, jetzt)}</p>
+                <p className="text-sm">{zahlstandHinweis(e.startsAt, jetzt, e.abgleich?.ergebnis)}</p>
                 {e.abgleich && <p className="text-sm" data-testid="zahlstand-abgleich">Abgefragt am {formatDateTime(e.abgleich.at)}: {ABGLEICH_TEXT[e.abgleich.ergebnis]}</p>}
                 <ActionForm action={recheckZahlstandAction.bind(null, e.matchId)} submit="Zahlstand erneut abfragen" className="space-y-2" quiet />
               </li>

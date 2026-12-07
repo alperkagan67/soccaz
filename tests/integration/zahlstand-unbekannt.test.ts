@@ -184,6 +184,33 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     expect(await eintrag(g)).toBeDefined();
   });
 
+  it("vor dem Anstoß geklärt 'nicht bezahlt': Eintrag verschwindet; wirft die Abfrage danach wieder, ist er zurück, ohne zweite Mitteilung", async () => {
+    const { boss, g } = await gemeldet();
+    intent("requires_payment_method");
+    expect(await zahlstandErneutAbfragen(boss.id, g.match.id)).toBe("open");
+    expect(await eintrag(g)).toBeUndefined();
+    kaputt();
+    await runSubstitutes({ matchId: g.match.id });
+    expect(await eintrag(g)).toBeDefined();
+    expect(await mitteilungen(boss.id, g)).toHaveLength(1);
+  });
+
+  it("nach dem Anstoß geklärt 'nicht bezahlt': Eintrag bleibt mit diesem Stand", async () => {
+    const { boss, g } = await gemeldet();
+    await db.update(matches).set({ startsAt: new Date(Date.now() - 3_600_000) }).where(eq(matches.id, g.match.id));
+    intent("requires_payment_method");
+    expect(await zahlstandErneutAbfragen(boss.id, g.match.id)).toBe("open");
+    expect((await eintrag(g))?.abgleich?.ergebnis).toBe("open");
+  });
+
+  it("keine gültige ID oder ein Spiel ohne Meldung: neutrale Absage, keine Abfrage beim Anbieter", async () => {
+    const boss = await admin1();
+    const ohne = await gescheitert(-60_000);
+    for (const id of ["kein-uuid", ohne.match.id]) await expect(zahlstandErneutAbfragen(boss.id, id)).rejects.toThrow("nicht mehr offen");
+    expect(aufrufe("retrievePaymentIntent")).toHaveLength(0);
+    expect(await audits(ohne, "charge.state_recheck")).toHaveLength(0);
+  });
+
   it("nur Admin 1; und nicht mehr, wenn die Absage schon angefordert ist", async () => {
     const { boss, g } = await gemeldet();
     const fremd = await makeUser("zsfremd");
