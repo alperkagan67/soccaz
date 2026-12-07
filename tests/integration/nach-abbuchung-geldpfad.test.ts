@@ -8,7 +8,7 @@ import { runCardCharges } from "@/server/payments/charge-trigger";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { handleStripeWebhook } from "@/server/payments/webhook";
-import { setSetting } from "@/server/settings";
+import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { createInvite, joinWithInvite } from "@/server/teams";
 import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
 
@@ -17,7 +17,9 @@ import { addPlayer, cleanup, makeMatch, makeUser } from "./helpers";
 // (b) Nachzahlen/Retry bucht nie doppelt: zwei Retries, Kartenwechsel nach Erfolg + Retry, Webhook-Nachzügler.
 
 let provider: FakeProvider;
+let vorher = { zahlungen: false, karte: false };
 beforeAll(async () => {
+  vorher = { zahlungen: await paymentsEnabled(), karte: await cardPaymentsEnabled() };
   await db.delete(stripeEvents).where(like(stripeEvents.eventId, "evt_ng_%"));
   await setSetting(null, "payments_enabled", true);
 });
@@ -29,8 +31,8 @@ beforeEach(async () => {
 afterEach(() => setPaymentProviderForTests(null));
 afterAll(async () => {
   await db.delete(stripeEvents).where(like(stripeEvents.eventId, "evt_ng_%"));
-  await setSetting(null, "card_payments_enabled", false);
-  await setSetting(null, "payments_enabled", false);
+  await setSetting(null, "card_payments_enabled", vorher.karte); // Stand vor dem Lauf
+  await setSetting(null, "payments_enabled", vorher.zahlungen);
   await cleanup();
 });
 
@@ -59,7 +61,8 @@ function senden(g: Pick<G, "match" | "u" | "customerId">, piId: string, type: st
 }
 async function karteAendern(g: G) {
   await db.update(paymentProfiles).set({ paymentMethodId: nid("pm_new") }).where(eq(paymentProfiles.userId, g.u.id));
-  await db.update(matchParticipants).set({ cardStatus: "card_ready" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.u.id)));
+  // wie im Produkt (stored-card.ts, webhook.ts): nur ein gescheiterter Platz wird wieder card_ready, ein bezahlter (charged) bleibt
+  await db.update(matchParticipants).set({ cardStatus: "card_ready" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.u.id), eq(matchParticipants.cardStatus, "failed")));
 }
 const zeilen = (g: G) => db.select().from(paymentCharges).where(eq(paymentCharges.matchId, g.match.id));
 const buchungen = (g: G) => db.select().from(ledgerEntries).where(eq(ledgerEntries.matchId, g.match.id));
@@ -99,7 +102,7 @@ describe("(b) Nachzahlen bucht nie doppelt", () => {
     const g = await gescheitert();
     await karteAendern(g);
     await retryChargesInWindow({ userId: g.u.id });
-    await karteAendern(g); // zweiter Kartenwechsel, Platz wieder card_ready, Zeile aber schon bezahlt
+    await karteAendern(g); // zweiter Kartenwechsel: neue Karte, der Platz bleibt charged, die Zeile ist schon bezahlt
     expect(await retryChargesInWindow({ userId: g.u.id })).toBe(0);
     await runCardCharges();
     expect(anlegen()).toHaveLength(1);
