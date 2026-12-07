@@ -68,3 +68,19 @@ export function lateSuccess(provider: FakeProvider, g: SlotGame, piId: string, u
   const e = provider.signEvent({ id: nid("evt_sh"), type: "payment_intent.succeeded", object: { id: piId, amount: 800, currency: "eur", customer, metadata: { matchId: g.match.id, userId } } });
   return handleStripeWebhook(e.rawBody, e.signature);
 }
+
+/**
+ * Altbestand (vor Warteliste-Umbau B): Ein Nachruecker wurde fuer den Platz der Ursprungszeile eingesetzt (resolution 'replaced', Folgezeile mit slotOf). Neue Nachruecker entstehen nicht mehr
+ * (kein Nachruecken nach der Abbuchung); dieser Aufbau stellt den alten Zustand her, damit die Verarbeitung alter Zeilen (spaeter Erfolg, Erstattung, Absage) getestet bleibt.
+ */
+export async function altNachrueckerEinsetzen(g: SlotGame, waiterIndex = 0, status: "succeeded" | "failed" = "succeeded") {
+  const w = g.waiters[waiterIndex];
+  await db.update(paymentCharges).set({ resolution: "replaced", slotTeamId: g.home.id }).where(eq(paymentCharges.id, g.rootRow.id));
+  const pi = nid("pi_alt");
+  const [kid] = await db
+    .insert(paymentCharges)
+    .values({ matchId: g.match.id, userId: w.id, amountCents: 800, status, failureCode: status === "failed" ? "card_declined" : null, resolution: status === "failed" ? "replaced" : null, slotOf: g.rootRow.id, slotTeamId: g.home.id, idempotencyKey: `charge:${g.match.id}:${w.id}`, paymentIntentId: pi })
+    .returning();
+  await db.update(matchParticipants).set({ teamId: g.home.id, cardStatus: status === "succeeded" ? "charged" : "failed" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, w.id)));
+  return kid;
+}
