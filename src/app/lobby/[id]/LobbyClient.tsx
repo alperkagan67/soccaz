@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useHydrated } from "@/components/useHydrated";
+import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
+import { hallenNachStadt } from "@/lib/spielort";
 import {
   assignSubstituteAction,
   unassignParticipantAction,
@@ -39,11 +41,12 @@ function useRun() {
   return { error: state.error, needsTopupCents: state.needsTopupCents, pending, run };
 }
 
-function ErrorText({ message }: { message?: string }) {
-  return message ? <p className="error" role="alert">{message}</p> : null;
+function ErrorText({ message, id }: { message?: string; id?: string }) {
+  return message ? <p className="error" role="alert" id={id}>{message}</p> : null;
 }
 
-export function Countdown({ startsAtIso }: { startsAtIso: string }) {
+/** `trenner`: der Trenner " · " gehört zum Text und erscheint nur, wenn es einen gibt (sonst bliebe er allein am Zeilenende stehen). */
+export function Countdown({ startsAtIso, trenner = false }: { startsAtIso: string; trenner?: boolean }) {
   const [text, setText] = useState<string>();
   useEffect(() => {
     const update = () => setText(countdownText(new Date(startsAtIso).getTime() - Date.now()));
@@ -51,7 +54,8 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
     const timer = setInterval(update, 30_000);
     return () => clearInterval(timer);
   }, [startsAtIso]);
-  return <span suppressHydrationWarning>{text ?? ""}</span>;
+  if (!text) return null;
+  return <span suppressHydrationWarning>{trenner ? " · " : ""}<span className="text-ink">{text}</span></span>;
 }
 
 type MyActionsProps = {
@@ -215,18 +219,34 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
   );
 }
 
-export function VenueForm({ matchId, venue }: { matchId: string; venue: string }) {
+export function VenueForm({ matchId, venue, hallen, spielstadt = null, fokus = false, locale = DEFAULT_LOCALE }: { matchId: string; venue: string; hallen: { id: string; name: string; city: string }[]; spielstadt?: string | null; fokus?: boolean; locale?: Locale }) {
+  const t = translator(locale);
   const { error, pending, run } = useRun();
+  // Backlog 569: „Spielort ändern“ (?ort=1) landet im Ortsfeld, wie der Link „Spielort festlegen"
+  useEffect(() => {
+    if (!fokus) return;
+    const feld = document.getElementById("venue");
+    feld?.scrollIntoView({ block: "center" });
+    feld?.focus();
+  }, [fokus]);
+  // Fehler (z. B. „Wähle eine Halle.“): der Fokus geht zurück ins Feld, nicht auf die Seite (Erstnutzer 569)
+  useEffect(() => {
+    if (!error) return;
+    document.getElementById("venue")?.focus();
+  }, [error]);
   const hydrated = useHydrated(); // Klick vor der Hydration wäre ein GET mit dem Feld in der Adresse
-  const [value, setValue] = useState(venue);
+  // 569: der Spielort ist eine Halle aus der Liste; ein alter Freitext-Ort bleibt lesbar ("Bisher"), ist aber keine Auswahl
+  const gruppen = hallenNachStadt(hallen, spielstadt);
+  const idZu = (name: string) => hallen.find((h) => h.name === name)?.id ?? "";
+  const [value, setValue] = useState(idZu(venue));
   const [dirty, setDirty] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const [saved, setSaved] = useState<string | null>(null);
 
   // Änderungen des anderen Team-Admins live übernehmen, solange hier nicht getippt wird
   const [seenVenue, setSeenVenue] = useState(venue);
   if (venue !== seenVenue) {
     setSeenVenue(venue);
-    if (!dirty) setValue(venue);
+    if (!dirty) setValue(idZu(venue));
   }
 
   return (
@@ -236,24 +256,37 @@ export function VenueForm({ matchId, venue }: { matchId: string; venue: string }
       className="space-y-2"
       onSubmit={(e) => {
         e.preventDefault();
-        setSaved(false);
+        setSaved(null);
         run(async () => {
           const result = await setVenueAction(matchId, value);
           if (!result?.error) {
-            setSaved(true);
+            setSaved("Gespeichert.");
             setDirty(false);
           }
           return result;
         });
       }}
     >
-      <label className="label" htmlFor="venue">Ort / Halle</label>
+      <label className="label" htmlFor="venue">{t("spielort.labelHalle")}</label>
       <div className="flex gap-2">
-        <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field scroll-mt-36" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
+        <select id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} className="field scroll-mt-36" data-testid="venue-select" aria-invalid={error ? true : undefined} aria-describedby={error ? "venue-fehler" : undefined}>
+          <option value="" disabled>{venue && !idZu(venue) ? t("spielort.bisher", { name: venue }) : t("spielort.halleWaehlen")}</option>
+          {gruppen.eigene.length > 0 && (
+            <optgroup label={t("spielort.eigeneStadt", { stadt: spielstadt ?? "" })}>
+              {gruppen.eigene.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
+          )}
+          {gruppen.andere.map((g) => (
+            <optgroup key={g.city} label={gruppen.eigene.length > 0 ? `${t("spielort.andereStaedte")}: ${g.city}` : g.city}>
+              {g.hallen.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
+          ))}
+        </select>
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
-      {saved && !error && <p className="text-sm text-accent-fg">Gespeichert.</p>}
-      <ErrorText message={error} />
+      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <Link href="/hallen" className="inline-flex min-h-11 items-center underline">{t("spielort.fehltLink")}</Link></p>
+      {saved && !error && <p className="text-sm text-accent-fg" role="status">{saved}</p>}
+      <ErrorText message={error} id="venue-fehler" />
     </form>
   );
 }

@@ -5,6 +5,7 @@
 //  D  (Tx, Spielsperre)  sind alle Zeilen erfolgreich: Spiel gebucht (in applyChargeInTx -> settleIfComplete).
 // Wiederholung ist ungefährlich: Zeilen sind eindeutig, eine an einen PaymentIntent gebundene Zeile bekommt nie einen zweiten, derselbe Schlüssel liefert bei Stripe
 // denselben PaymentIntent. Nach 20 Stunden ohne Ergebnis wird nicht mehr gesendet (der Schlüssel gilt bei Stripe nur etwa 24 Stunden): Zeile failed, Audit.
+import { hatSpielort } from "@/lib/spielort";
 import { and, asc, eq, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matchParticipants, matches, paymentCharges, paymentProfiles } from "@/db/schema";
@@ -51,7 +52,7 @@ export async function chargeDue(tx: Tx, match: typeof matches.$inferSelect, now:
   return now.getTime() >= dueWithGrace(fixDeadline(match.startsAt), payOpenAt, match.startsAt, match.createdAt).getTime();
 }
 
-export type EligibilityReason = "not_open" | "not_due" | "not_card_mode" | "not_confirmed" | "not_fixed" | "free" | "no_players" | "cards_missing" | "uncovered" | "ready";
+export type EligibilityReason = "not_open" | "not_due" | "not_card_mode" | "not_confirmed" | "no_venue" | "not_fixed" | "free" | "no_players" | "cards_missing" | "uncovered" | "ready";
 
 /**
  * Darf dieses Spiel jetzt abgebucht werden? Läuft in der Transaktion des Aufrufers unter der Spielsperre.
@@ -62,6 +63,7 @@ export async function chargeEligibility(tx: Tx, match: typeof matches.$inferSele
   if (!["lobby", "confirmed"].includes(match.status) || match.settledAt !== null || match.cancelRequestedAt !== null || match.startsAt.getTime() <= now.getTime()) return none("not_open");
   if (!(await cardModeActive(tx, match))) return none("not_card_mode");
   if (!match.homeFinalAt || !match.awayFinalAt) return none("not_confirmed");
+  if (!hatSpielort(match)) return none("no_venue"); // 569: ohne Spielort wird nichts abgebucht, auch bei vorhandenen Bestätigungen
   if (match.finalShareCents === null) return none("not_fixed");
   if (requireDue && !(await chargeDue(tx, match, now))) return none("not_due");
   const amount = chargeAmount(match.priceCents, match.finalShareCents);
