@@ -77,6 +77,16 @@ describe("Anzeige", () => {
     expect(render("en")).not.toContain("50,00");
     expect(render("de")).toContain("Hallenmiete 50,00");
   });
+  it("Durchlaufgeld: Summe und alle drei Zeilenbeträge in der Sprache der Seite (Delta-Review 688-B)", () => {
+    const zahl = (locale: "de" | "en") => renderToStaticMarkup(createElement(HalleUebersichtAnsicht, { buchungen: { ...(kopf as object), rows: [] } as never, auszahlungen: { rows: [{ matchId: "m", tournamentId: null, title: "T", startsAt: new Date("2026-10-05T17:00:00Z"), venueName: "Halle A", creditedCents: 20000, deductedCents: 7700, netCents: 12300 }], totalNetCents: 99900 } as never, locale }));
+    const en = zahl("en");
+    // vier verschiedene Beträge: Summe, eingezogen, abgezogen, vorgemerkt; jeder steht einzeln im englischen Format
+    for (const s of ["€999.00", "€200.00", "€77.00", "€123.00"]) expect(en, s).toContain(s);
+    expect(en).not.toMatch(/,\d\d\s*€|\d,\d\d/);
+    const de = zahl("de");
+    for (const s of ["999,00", "200,00", "77,00", "123,00"]) expect(de, s).toContain(s);
+    expect(de).not.toContain("€999.00");
+  });
   it("Einzahl: 1 player / 1 Spieler, sonst Mehrzahl (Review 688-B 2)", () => {
     const eins = (locale: "de" | "en", n: number) => renderToStaticMarkup(createElement(HalleUebersichtAnsicht, { buchungen: { ...(kopf as object), rows: [{ ...zeile, countLabel: "Spieler", count: n }] } as never, auszahlungen: { rows: [], totalNetCents: 0 } as never, locale }));
     expect(eins("en", 1)).toContain("· 1 player ·");
