@@ -34,3 +34,14 @@ describe("maskiereJeSeite", () => {
     expect(maskiereJeSeite(l, { id: "k", plattformAdmin: false }, { t1: ["k"] })[0].felderSichtbar).toBe(true);
   });
 });
+
+describe("data-sicht der Lobby-Namen", () => {
+  it("trägt die echte Sichtstufe: Angemeldeter ohne Zugriff auf die Felder = name, mit Zugriff = member", async () => {
+    const { createElement } = await import("react");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const { ParticipantName } = await import("@/app/lobby/[id]/LobbyRoster");
+    const html = (felder: boolean) => renderToStaticMarkup(createElement(ParticipantName, { name: "Alex Müller", sicht: "member", index: 0, felderSichtbar: felder }));
+    expect(html(false)).toContain('data-sicht="name"');
+    expect(html(true)).toContain('data-sicht="member"');
+  });
+});

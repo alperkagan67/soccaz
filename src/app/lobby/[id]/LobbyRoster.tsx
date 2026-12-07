@@ -7,8 +7,9 @@ import { positionAnzeige } from "@/lib/position-anzeige";
 // Mitglied: Name, Link und Daten. Gast: Anzahl und Initialen. Reiner Hallenbetreiber: nur die Anzahl, keine Namen, Initialen, Links, Positionen oder Elo (Vertrag 012 AC-12, 013 Sichtbarkeitsmatrix).
 export type RosterRow = { userId: string; name: string; position: string | null; elo: number | null; isAdmin: boolean; felderSichtbar: boolean };
 
-export function ParticipantName({ name, sicht, index }: { name: string; sicht: LobbySicht; index: number }) {
-  return <span data-testid="participant-name" data-sicht={sicht}>{personLabel(name, sicht, index)}</span>;
+/** data-sicht trägt die echte Sichtstufe: Angemeldete ohne Zugriff auf die Profilfelder (privates Profil, fremde Gruppe) stehen als "name" (nur der Name), nicht als "member". */
+export function ParticipantName({ name, sicht, index, felderSichtbar = true }: { name: string; sicht: LobbySicht; index: number; felderSichtbar?: boolean }) {
+  return <span data-testid="participant-name" data-sicht={sicht === "member" && !felderSichtbar ? "name" : sicht}>{personLabel(name, sicht, index)}</span>;
 }
 
 export function LobbyRoster({ teamSlug, members, sicht }: { teamSlug: string; members: RosterRow[]; sicht: LobbySicht }) {
