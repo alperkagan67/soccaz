@@ -77,7 +77,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
           {v.status === "rejected" && !ohneSpiele && (
             <>
               {" "}
-              <Link href={`/halle/anfragen?erneut=${v.id}`} className="underline" data-testid="venue-resubmit">Erneut anfragen</Link>
+              <Link href={`/halle/anfragen?erneut=${v.id}`} className="underline inline-flex min-h-11 items-center" data-testid="venue-resubmit">Erneut anfragen</Link>
             </>
           )}
         </p>
