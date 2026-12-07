@@ -18,10 +18,11 @@ export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) 
   const hallenHref = user && (await isVenueManager(user.id)) ? "/halle" : "/halle/anfragen";
   const assistentAn = await sucheAssistentAn();
   const einstieg = sucheEinstieg(assistentAn, Boolean(user));
-  const gruppen: { titel: string; label: string; links: [string, string][] }[] = [
+  const gruppen: { id: string; titel: string; label: string; links: [string, string][] }[] = [
     {
-      titel: "Entdecken",
-      label: "Entdecken",
+      id: "entdecken",
+      titel: t("footer.discover"),
+      label: t("footer.discover"),
       links: [
         ["/spiele", t("nav.live")],
         ["/rangliste", t("nav.ranking")],
@@ -33,16 +34,18 @@ export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) 
       ],
     },
     {
-      titel: "Hilfe",
-      label: "Hilfe und Kontakt",
+      id: "hilfe",
+      titel: t("footer.help"),
+      label: t("footer.helpContact"),
       links: [
         ["/hilfe", t("footer.help")],
         ["/kontakt", t("footer.contact")],
-        [hallenHref, "Für Hallenbetreiber"],
+        [hallenHref, t("footer.operators")],
       ],
     },
     {
-      titel: "Rechtliches",
+      id: "rechtliches",
+      titel: t("footer.legal"),
       label: t("footer.legal"),
       links: [
         ["/impressum", t("footer.imprint")],
@@ -55,11 +58,11 @@ export async function LookFuss({ kompakt = false }: { kompakt?: boolean } = {}) 
   return (
     <div className={kompakt ? "lk-fuss lk-fuss-kompakt" : "lk-fuss"} data-look-fuss data-testid="look-fuss">
       <div className="lk-fuss-gruppen">
-        {gruppen.filter((g) => !kompakt || g.titel === "Rechtliches").map((g) => {
+        {gruppen.filter((g) => !kompakt || g.id === "rechtliches").map((g) => {
           const links = g.links.filter(([href]) => show(href.startsWith("/anmelden?next=") ? SUCHE_ASSISTENT_PFAD : href)); // Gäste: der Anmeldeumweg gilt wie der Pfad dahinter
           if (links.length === 0) return null;
           return (
-            <nav key={g.titel} aria-label={g.label} className="lk-fuss-gruppe">
+            <nav key={g.id} aria-label={g.label} className="lk-fuss-gruppe">
               <p className="lk-fuss-titel" aria-hidden>{g.titel}</p>
               <ul className="lk-liste">
                 {links.map(([href, text]) => (
