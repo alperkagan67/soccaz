@@ -15,7 +15,7 @@ const mmss = (ms: number) => {
 
 function Games({ games, spielQuery = "" }: { games: ClockGame[]; spielQuery?: string }) {
   return (
-    <ul className="space-y-0.5 text-left text-xs">
+    <ul className="space-y-0.5 text-left text-sm">
       {games.map((g) => (
         <li key={g.court} className="flex gap-1.5">
           <span className="shrink-0 text-muted">Platz {g.court}</span>
@@ -53,11 +53,11 @@ export function BoardClock({ blocks, slotMinutes, gapMinutes, spielQuery = "" }:
     const next = t.find((b) => b.start > now);
     return (
       <div className="w-full space-y-1.5 rounded-lg border border-line bg-panel p-3 text-center" data-testid="board-clock" data-state="done">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Beendet um {new Date(fertigUm).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr · {live.label}</p>
+        <p className="text-sm font-semibold uppercase tracking-wide text-muted">Beendet um {new Date(fertigUm).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr · {live.label}</p>
         {next ? (
           <>
             <p className="font-heading text-3xl font-extrabold tabular-nums" role="timer" aria-label="Countdown">{mmss(next.start - now)}</p>
-            <p className="text-xs text-muted">Als Nächstes: {next.label}</p>
+            <p className="text-sm text-muted">Als Nächstes: {next.label}</p>
           </>
         ) : (
           <p className="text-sm">{live.games.some((g) => g.fun) ? "Finale beendet. Das Spaßspiel läuft ohne Wertung." : "Letzter Block beendet."}</p>
@@ -71,7 +71,7 @@ export function BoardClock({ blocks, slotMinutes, gapMinutes, spielQuery = "" }:
     const pct = Math.min(100, Math.round((elapsed / (slotMinutes * 60_000)) * 100));
     return (
       <div className="w-full space-y-1.5 rounded-lg border border-accent/60 bg-panel p-3 text-center" data-testid="board-clock" data-state="live">
-        <p className="flex items-center justify-center gap-2 text-xs font-semibold uppercase tracking-wide text-accent-fg">
+        <p className="flex items-center justify-center gap-2 text-sm font-semibold uppercase tracking-wide text-accent-fg">
           <span className="inline-block h-2 w-2 animate-pulse rounded-full bg-accent" aria-hidden /> Läuft gerade · {live.label}
         </p>
         <p className="font-heading text-3xl font-extrabold tabular-nums" role="timer" aria-label="Spielzeit">
@@ -89,11 +89,11 @@ export function BoardClock({ blocks, slotMinutes, gapMinutes, spielQuery = "" }:
     const first = upcoming === t[0];
     return (
       <div className="w-full space-y-1.5 rounded-lg border border-line bg-panel p-3 text-center" data-testid="board-clock" data-state={first ? "before" : "pause"}>
-        <p className="text-xs uppercase tracking-wide text-muted">{first ? "Anstoß in" : `Pause · neues Team wechselt ein (${gapMinutes} Min)`}</p>
+        <p className="text-sm uppercase tracking-wide text-muted">{first ? "Anstoß in" : `Pause · neues Team wechselt ein (${gapMinutes} Min)`}</p>
         <p className="font-heading text-3xl font-extrabold tabular-nums" role="timer" aria-label="Countdown">
           {first && upcoming.start - now > 86_400_000 ? `${Math.floor((upcoming.start - now) / 86_400_000)} T ${mmss((upcoming.start - now) % 86_400_000)}` : mmss(upcoming.start - now)}
         </p>
-        <p className="text-xs text-muted">Als Nächstes: {upcoming.label}</p>
+        <p className="text-sm text-muted">Als Nächstes: {upcoming.label}</p>
         <Games games={upcoming.games} spielQuery={spielQuery} />
       </div>
     );

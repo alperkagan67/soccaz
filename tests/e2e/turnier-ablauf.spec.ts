@@ -45,6 +45,8 @@ test("Turnier-Ablauf: Einladungslink, neuer Nutzer, Team gründen und zurück, K
   await expect(org).toHaveURL(/\/turniere\/[0-9a-f-]{36}/, { timeout: 40_000 });
   const tid = org.url().split("/turniere/")[1].split("?")[0];
   await expect(org.getByTestId("tournament-meta")).toContainText("privat");
+  // 641: der Hinweis unter dem Einladungslink ist mindestens 14 px groß (Messung ohne Klick auf den Kopieren-Knopf)
+  expect(await org.getByText(/^Nur wer diesen Link hat/).evaluate((e) => parseFloat(getComputedStyle(e).fontSize))).toBeGreaterThanOrEqual(14);
   const link = await org.getByLabel("Einladungslink zum Turnier").first().inputValue();
   const token = link.split("?t=")[1];
   expect(link).toContain(`/turniere/${tid}?t=`);
