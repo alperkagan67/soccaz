@@ -10,7 +10,7 @@ import { MESSAGES, translator } from "@/lib/i18n";
 import { festerText } from "./fester-text";
 
 // Backlog 688-C: Hallen-Anmeldung (/halle/anfragen) und Öffnungs-/Sperrzeiten (/halle/kalender) in Deutsch und Englisch; Deutsch bleibt Zeichen für Zeichen.
-const stand = vi.hoisted(() => ({ locale: "de" as "de" | "en", an: false, aufAnfrage: false }));
+const stand = vi.hoisted(() => ({ locale: "de" as "de" | "en", an: false, aufAnfrage: false, admin: false, erneut: false }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/halle/kalender", redirect: () => {}, notFound: () => {} }));
 vi.mock("@/server/locale", async () => { const { translator: tr } = await import("@/lib/i18n"); return { getLocale: async () => stand.locale, getT: async () => ({ locale: stand.locale, t: tr(stand.locale) }) }; });
@@ -22,8 +22,14 @@ vi.mock("@/server/venue-calendar", () => ({
   venueCalendar: async () => ({ hours: stand.aufAnfrage ? [] : [{ weekday: 1, opensMin: 17 * 60, closesMin: 21 * 60 + 30 }], closures: [{ id: "c1", startsAt: new Date("2026-12-21T20:04:00Z"), endsAt: new Date("2026-12-22T08:00:00Z") }] }),
 }));
 
+vi.mock("@/server/session", () => ({ requireUser: async () => ({ id: "u1", role: stand.admin ? "admin" : "user" }) }));
+vi.mock("@/server/commission", () => ({ defaultCommissionPercent: async () => 10 }));
+vi.mock("@/server/venue-request-actions", () => ({ requestVenueAction: async () => ({}), resubmitVenueAction: async () => ({}) }));
+vi.mock("@/server/venue-resubmit-data", () => ({ rejectedVenueForm: async () => (stand.erneut ? { id: "v1", name: "Halle Nord", values: {} } : null) }));
+
 const { buildHalleSteps } = await import("@/app/halle/anfragen/HalleOnboarding");
 const KalenderPage = (await import("@/app/halle/kalender/page")).default;
+const { default: AnfragenSeite, generateMetadata: anfragenMeta } = await import("@/app/halle/anfragen/page");
 
 describe("Schlüssel", () => {
   it("Parität: gleiche Schlüssel, alle befüllt, alle in MESSAGES", () => {
@@ -160,5 +166,37 @@ describe("Rahmen des Assistenten (Assistent.tsx, locale optional)", () => {
   it("Quelltext: Assistent.tsx hat keine feste Sprache mehr, HalleOnboarding reicht locale durch", () => {
     expect(readFileSync("src/components/ui/Assistent.tsx", "utf8")).toContain("translate(locale, key, vars)");
     expect(readFileSync("src/app/halle/anfragen/HalleOnboarding.tsx", "utf8")).toContain("locale={locale}\n      abschlussAction");
+  });
+});
+
+describe("Anfragen-Seite (/halle/anfragen)", () => {
+  const seite = async (locale: "de" | "en", o: { admin?: boolean; erneut?: boolean; look?: boolean } = {}) => {
+    Object.assign(stand, { locale, admin: o.admin ?? false, erneut: o.erneut ?? false, an: o.look ?? false });
+    return renderToStaticMarkup((await AnfragenSeite({ searchParams: Promise.resolve(o.erneut ? { erneut: "v1" } : {}) } as never)) as never);
+  };
+  it("Englisch: Titel, Einleitung und der Assistenten-Rahmen 'Step 1 of 6' (locale an HalleOnboarding durchgereicht)", async () => {
+    const m = await seite("en");
+    for (const s of ["Register a venue", "Do you run a venue and want to offer games and tournaments through Socaz?", "Step 1 of 6", "Venue registration", "Your venue", "Venue name"]) expect(m, s).toContain(s);
+    expect(m).not.toMatch(/Schritt 1 von|Weiter|Halle anmelden|Du betreibst|Anmeldung der Halle|Name der Halle/);
+    expect((await anfragenMeta()).title).toBe("Register a venue");
+  });
+  it("Deutsch wie bisher", async () => {
+    const m = await seite("de");
+    for (const s of ["Halle anmelden", "Du betreibst eine Halle und möchtest Spiele und Turniere über Socaz anbieten?", "Schritt 1 von 6", "Anmeldung der Halle", "Deine Halle"]) expect(m, s).toContain(s);
+    expect((await anfragenMeta()).title).toBe("Halle anmelden");
+  });
+  it("Erneut anmelden und Admin-Hinweis in beiden Sprachen", async () => {
+    expect(await seite("en", { erneut: true })).toContain("Register venue again: Halle Nord");
+    expect(await seite("de", { erneut: true })).toContain("Halle erneut anmelden: Halle Nord");
+    const a = await seite("en", { admin: true });
+    expect(a).toContain("You cannot register a venue with an admin account. Sign in with a regular account or add the venue under <a");
+    expect(a).toContain(">Venues</a>.");
+    expect(a).not.toContain("Step 1 of 6");
+    expect(await seite("de", { admin: true })).toContain("Mit einem Admin-Konto kannst du keine Halle anmelden.");
+  });
+  it("neuer Look: Kopf englisch", async () => {
+    const m = await seite("en", { look: true });
+    expect(m).toContain("Register a venue");
+    expect(m).not.toContain("Halle anmelden");
   });
 });
