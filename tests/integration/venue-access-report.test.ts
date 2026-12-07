@@ -18,7 +18,7 @@ afterAll(async () => {
 });
 
 async function venue(name: string, managerId: string | null) {
-  const [v] = await db.insert(venues).values({ name: `Bericht ${name} ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual", managerUserId: managerId }).returning();
+  const [v] = await db.insert(venues).values({ name: `E2E Bericht ${name} ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual", managerUserId: managerId }).returning();
   return v;
 }
 type Row = { id: string; geaendert: boolean };

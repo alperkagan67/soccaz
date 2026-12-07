@@ -18,7 +18,7 @@ const DAY = 86_400_000;
 const ago = (days: number) => new Date(Date.now() - days * DAY);
 
 async function venue() {
-  const [v] = await db.insert(venues).values({ name: `Ablauf Halle ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual" }).returning();
+  const [v] = await db.insert(venues).values({ name: `E2E Ablauf Halle ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual" }).returning();
   return v;
 }
 async function invite(venueId: string, days: number, email = `einladung-${Math.random().toString(36).slice(2, 8)}@test.local`) {
