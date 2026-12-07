@@ -188,7 +188,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           {jerseys.map((j, i) => (
             <span key={j.id}>
               {i > 0 && ", "}
-              <a href={`/api/sponsor/${j.id}`} rel="sponsored noopener" target="_blank" className="font-semibold text-ink hover:text-accent-fg">{j.name}</a>
+              <a href={`/api/sponsor/${j.id}`} rel="sponsored noopener" target="_blank" className="inline-flex min-h-11 items-center font-semibold text-ink hover:text-accent-fg">{j.name}</a>
             </span>
           ))}
         </p>
@@ -222,7 +222,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           <ul className="flex flex-wrap gap-2">
             {leagues.map((l) => (
               <li key={l.id}>
-                <Link href={`/ligen/${l.id}`} className="rounded-full border border-line px-3 py-1 text-sm hover:border-accent/50">
+                <Link href={`/ligen/${l.id}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 py-1 text-sm hover:border-accent/50">
                   {l.name}{l.champion === team.id ? " 🏆" : ""}
                 </Link>
               </li>

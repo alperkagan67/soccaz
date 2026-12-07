@@ -55,7 +55,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
           {challenge ? "Herausforderung" : request.visibility === "private" ? "Private Spielsuche (nur über Link)" : "Öffentliche Spielsuche"}
         </p>
         <h1 className="text-2xl font-bold">
-          <Link href={`/teams/${request.teamSlug}`} className="hover:text-accent-fg">{request.teamName}</Link>{" "}
+          <Link href={`/teams/${request.teamSlug}`} className="inline-flex min-h-11 items-center hover:text-accent-fg">{request.teamName}</Link>{" "}
           {challenge ? (
             <>
               fordert <Link href={`/teams/${challenge.slug}`} className="hover:text-accent-fg">{challenge.name}</Link> heraus

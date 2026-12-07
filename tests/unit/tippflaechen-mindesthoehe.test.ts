@@ -58,3 +58,26 @@ describe("Tippflächen eigenständiger Links (Backlog 730)", () => {
     for (const klassen of tags) expect(klassen.split(" ")).toEqual(expect.arrayContaining(["inline-flex", "min-h-11", "items-center"]));
   });
 });
+
+// Backlog 751: Sponsor-Name, Liga-Chip und Team-Überschrift der Spielsuche; die „lk-textlink“-Links bringen die 44 px aus look.css mit.
+describe("Tippflächen eigenständiger Links (Backlog 751)", () => {
+  const klein = (quelle: string, ziel: string) => quelle.split(/<(?:Link|a) /).slice(1).filter((t) => t.startsWith(ziel)).map((t) => /className="([^"]*)"/.exec(t)?.[1] ?? "");
+  const gross = (klassen: string) => ["inline-flex", "min-h-11", "items-center"].every((k) => klassen.split(" ").includes(k));
+  it.each([
+    ["src/app/teams/[slug]/page.tsx", "href={`/api/sponsor/${j.id}`}"],
+    ["src/app/teams/[slug]/page.tsx", "href={`/ligen/${l.id}`}"],
+    ["src/app/suche/[id]/page.tsx", "href={`/teams/${request.teamSlug}`}"],
+  ])("%s: %s", (datei, ziel) => {
+    const quelle = readFileSync(datei, "utf8");
+    const tags = klein(quelle, ziel);
+    expect(tags).toHaveLength(1);
+    expect(gross(tags[0])).toBe(true);
+    // Gegenprobe: ohne die Mindesthöhe schlägt die Prüfung an
+    expect(gross(klein(quelle.replaceAll("min-h-11 ", ""), ziel)[0])).toBe(false);
+  });
+  it("lk-textlink und lk-textlink-still sind 44 px hoch", () => {
+    const css = readFileSync("src/components/look/look.css", "utf8");
+    expect(css).toMatch(/^\.lk-textlink \{ display: inline-flex; min-height: 2\.75rem;/m);
+    expect(css).toMatch(/\.look \.lk-textlink-still \{ min-height: 2\.75rem;/);
+  });
+});
