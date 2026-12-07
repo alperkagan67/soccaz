@@ -59,7 +59,7 @@ export function HalleUebersichtAnsicht({ buchungen, auszahlungen, aus = false, l
           <ul className="space-y-3">
             {buchungen.rows.map((b) => (
               <li key={b.matchId ?? b.tournamentId} className="card space-y-2" data-testid="halle-buchung">
-                <h3 className="font-semibold break-words">{b.title}</h3>
+                <h3 className="font-semibold break-words">{b.teams ? t("halle.uebersicht.vs", { home: b.teams[0], away: b.teams[1] }) : b.title}</h3>
                 <p className="text-sm">
                   <time dateTime={b.startsAt.toISOString()}>{uhr(b.startsAt)}</time>
                   {b.durationMin ? ` · ${t("halle.uebersicht.minuten", { n: b.durationMin })}` : ""}
@@ -94,7 +94,7 @@ export function HalleUebersichtAnsicht({ buchungen, auszahlungen, aus = false, l
             <ul className="space-y-3">
               {auszahlungen.rows.map((a) => (
                 <li key={a.matchId ?? a.tournamentId} className="card space-y-2" data-testid="halle-durchlauf">
-                  <h3 className="font-semibold break-words">{a.title}</h3>
+                  <h3 className="font-semibold break-words">{a.teams ? t("halle.uebersicht.vs", { home: a.teams[0], away: a.teams[1] }) : a.title}</h3>
                   <p className="text-sm text-muted">
                     <time dateTime={a.startsAt.toISOString()}>{uhr(a.startsAt)}</time>
                     {mehrere ? ` · ${a.venueName}` : ""}

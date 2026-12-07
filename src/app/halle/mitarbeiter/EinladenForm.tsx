@@ -25,11 +25,11 @@ export function EinladenForm({ action, uid, locale = "de" }: { action: (prev: Ac
       className="space-y-4"
       data-testid="einladen-form"
     >
-      <Field name="email" label={t("halle.mitarbeiter.email")} required error={fehler} hint={t("halle.mitarbeiter.emailHinweis")}>
+      <Field name="email" label={t("halle.mitarbeiter.email")} locale={locale} required error={fehler} hint={t("halle.mitarbeiter.emailHinweis")}>
         <input id={`mitarbeiter-email-${uid}`} type="email" autoComplete="off" inputMode="email" maxLength={254} className={FIELD_CONTROL} />
       </Field>
       <div>
-        <Button type="submit" variant="primary" pending={pending}>
+        <Button type="submit" variant="primary" pending={pending} pendingLabel={t("ui.pending")}>
           {t("halle.mitarbeiter.einladen")}
         </Button>
       </div>

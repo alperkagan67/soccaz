@@ -101,3 +101,39 @@ describe("Anzeige", () => {
     expect(monatsName("2026-10")).toBe("Oktober 2026");
   });
 });
+
+// Erstnutzer-Lauf 688-B (Nachbesserung): Spieltitel, Pflichtfeld, "Bitte warten", Trefferfläche der Links.
+describe("Nachbesserung nach dem Erstnutzer-Lauf", () => {
+  const mitTeams = (locale: "de" | "en") =>
+    renderToStaticMarkup(createElement(HalleUebersichtAnsicht, { buchungen: { ...(kopf as object), rows: [{ ...(zeile as object), title: "Rot gegen Blau", teams: ["Rot", "Blau"] }] } as never, auszahlungen: { rows: [], totalNetCents: 0 } as never, locale }));
+  it("(1) Spieltitel: Englisch 'Rot vs Blau', Deutsch 'Rot gegen Blau'", () => {
+    expect(mitTeams("en")).toContain("Rot vs Blau");
+    expect(mitTeams("en")).not.toContain("gegen");
+    expect(mitTeams("de")).toContain("Rot gegen Blau");
+  });
+  it("(1) Turniertitel und Zeile ohne Teams bleiben unverändert", () => {
+    expect(render("en")).toContain(">T<");
+  });
+  it("(1) venue-reporting liefert die Teams getrennt", () => {
+    const src = readFileSync("src/server/venue-reporting.ts", "utf8");
+    expect(src.match(/teams: \[/g)?.length).toBe(2);
+  });
+  it("(2) Pflichtfeld: das Feld der Einladung nimmt die Sprache", async () => {
+    const { EinladenForm } = await import("@/app/halle/mitarbeiter/EinladenForm");
+    const html = renderToStaticMarkup(createElement(EinladenForm, { action: async () => ({}) as never, uid: "u", locale: "en" }));
+    expect(html).toContain(MESSAGES.en["ui.required"]);
+    expect(html).not.toContain("Pflichtfeld");
+  });
+  it("(3) 'Bitte warten' des Einladen-Knopfs in der Sprache", () => {
+    expect(readFileSync("src/app/halle/mitarbeiter/EinladenForm.tsx", "utf8")).toContain('pendingLabel={t("ui.pending")}');
+  });
+  it("(4) Eigenständige Links haben mindestens 44 px Trefferfläche", async () => {
+    const { HalleKopf } = await import("@/app/halle/HalleLook");
+    expect(renderToStaticMarkup(createElement(HalleKopf, { titel: "x", rueckweg: true }))).toMatch(/class="lk-textlink[^"]*min-h-11/);
+    const seite = readFileSync("src/app/halle/page.tsx", "utf8");
+    for (const id of ["kalender-link", "mitarbeiter-link", "zeiten-link"]) expect(seite, id).toMatch(new RegExp(`className="[^"]*min-h-11[^"]*" data-testid="${id}"`));
+    const ma = readFileSync("src/app/halle/mitarbeiter/page.tsx", "utf8");
+    expect(ma.match(/<Link href="\/halle" className="[^"]*min-h-11/g)?.length).toBe(1);
+    expect(ma.match(/<Link href="\/kontakt" className="[^"]*min-h-11/g)?.length).toBe(1);
+  });
+});
