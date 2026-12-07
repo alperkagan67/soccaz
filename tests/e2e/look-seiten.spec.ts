@@ -17,17 +17,18 @@ import { e2eBaseUrl } from "./base-url";
 // Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder bei 390 und 1440 ab.
 const BILDER = process.env.BILDER_ZIEL;
 /** Politur 2: Zahl der sichtbaren GEFÜLLTEN Akzentflächen (Knopf oder Link, mindestens 36 px hoch) auf der ganzen Seite inklusive Kopf und unterer Navigation. Ziel: höchstens eine je Bildschirm. */
-async function gefuellteFlaechen(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+async function gefuellteFlaechen(page: Page, imFenster = false): Promise<string[]> {
+  return page.evaluate((imFenster) => {
     const probe = document.createElement("div");
     probe.style.background = "var(--accent)";
     document.body.appendChild(probe);
     const akzent = getComputedStyle(probe).backgroundColor;
     probe.remove();
     return [...document.querySelectorAll("button, a, [role='button']")]
-      .filter((e) => e.getClientRects().length > 0 && !e.closest("[data-lobby-leiste]") && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36) // die feste Leiste am Handy führt nur zum echten Hauptknopf (steht nur, solange er nicht ganz zu sehen ist: nie beides)
+      .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36)
+      .filter((e) => { const r = e.getBoundingClientRect(); return !imFenster || (r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth); }) // im Fenster: die Leiste zählt mit, ein echter Knopf unterhalb der ersten Ansicht nicht (nie beides gleichzeitig zu sehen)
       .map((e) => (e.textContent ?? "").trim().slice(0, 30));
-  });
+  }, imFenster);
 }
 const DUNKEL = 150; // Summe der Kanäle (Rasengrund 15, 25, 20 liegt weit darunter, jedes Hell weit darüber)
 
@@ -806,7 +807,7 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
       await kontrastMessen(page, `${name}`, breite, gemessen);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
       if (name !== "mitteilungen") {
-        const gefuellt = await gefuellteFlaechen(page);
+        const gefuellt = await gefuellteFlaechen(page, name === "lobby-uebersicht"); // Übersicht: nur was im Fenster liegt (Leiste zählt mit)
         expect(gefuellt, `${name} ${breite}: höchstens eine gefüllte Primärfläche (inkl. Kopf und Navigation): ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
       }
       await bild(page, `${name}-l8`, breite);
