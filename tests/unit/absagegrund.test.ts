@@ -37,7 +37,11 @@ describe("Erstattungssatz und Betrag je Rolle", () => {
   const ohneUmbruch = (s: string) => s.split(String.fromCharCode(160)).join(" "); // formatEuro nutzt ein geschütztes Leerzeichen
   it("Zahler: bisheriger Grund unverändert, dazu Betrag und 'dieselbe Karte'", () => {
     const t = ohneUmbruch(absagegrundFuer(CANCEL_REASON, true, { cents: 546, uebernommen: false }));
-    expect(t).toBe(`${CANCEL_REASON} Du hast 5,46 € gezahlt. Das Geld geht auf dieselbe Karte zurück.`);
+    expect(t).toBe(`${CANCEL_REASON.replace(` ${RUECKBUCHUNG_ZUSATZ_DE}`, "")} Du hast 5,46 € gezahlt. Das Geld geht auf dieselbe Karte zurück. ${RUECKBUCHUNG_ZUSATZ_DE}`);
+    expect(t.split(RUECKBUCHUNG_ZUSATZ_DE), "Zusatz genau einmal").toHaveLength(2);
+  });
+  it("Zahler bei einem Grund ohne Zusatz (Absage durch Menschen): der Zusatz steht trotzdem beim Erstattungssatz", () => {
+    expect(absagegrundFuer("Die Halle ist nicht verfügbar.", true, { cents: 600, uebernommen: false }).endsWith(`Das Geld geht auf dieselbe Karte zurück. ${RUECKBUCHUNG_ZUSATZ_DE}`)).toBe(true);
   });
   it("Platzinhaber nach Übernahme (nichts selbst gezahlt): eigener Satz ohne Namen, nichts von 'Alle bekommen' und kein Zusatz", () => {
     const t = absagegrundFuer(CANCEL_REASON, true, { cents: 0, uebernommen: true });
