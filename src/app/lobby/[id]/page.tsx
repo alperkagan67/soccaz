@@ -239,6 +239,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
     challengeRole: v.adminOf.includes(match.awayId) ? "target" : v.adminOf.includes(match.homeId) ? "challenger" : "viewer",
     participant: Boolean(v.participant),
     hasTeam: Boolean(v.participant?.teamId),
+    feldFest,
     ready: v.participant?.ready ?? false,
     canJoin: v.canJoin,
     canJoinAsSubstitute: v.canJoinAsSubstitute,
