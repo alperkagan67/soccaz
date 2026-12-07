@@ -11,6 +11,7 @@ vi.mock("@/server/suche-assistent", () => ({ sucheAssistentAn: async () => false
 vi.mock("@/server/look-schalter", () => ({ lookAn: async () => zustand.an }));
 vi.mock("@/server/session", () => ({ requireUser: async () => nutzer }));
 vi.mock("@/lib/turnier-only", () => ({ gesperrtFuerNutzer: () => zustand.nurTurnier }));
+vi.mock("@/server/locale", () => ({ getT: async () => ({ t: (await import("@/lib/i18n")).translator("de") }) })); // Backlog 684: /app liest die Sprache; im Test Deutsch
 vi.mock("@/server/zahlungen-aus", () => ({ zahlungenAus: async () => false }));
 vi.mock("@/server/lobby", () => ({ myMatches: async () => [] }));
 vi.mock("@/server/mygame", () => ({ myCurrent: async () => ({ games: [], open: [] }) }));
@@ -81,7 +82,7 @@ describe("/app: Schalter look_start_enabled", () => {
   });
   it("die Weiche ist klein: der bisherige JSX steht unverändert in page.tsx (Quelltext-Wächter bleiben gültig)", () => {
     const s = lesen("src/app/app/page.tsx");
-    expect(s).toContain("action={stand.action}");
+    expect(s).toContain("action={{ ...stand.action, label: t(stand.action.key, stand.action.vars) }}"); // Backlog 684: Label über den Schlüssel
     expect(s).toContain('data-testid="first-steps"');
     expect(s).toMatch(/if \(await lookAn\(\)\) return <LookSeite>/);
   });
@@ -101,7 +102,7 @@ describe("Meine Spiele im Look: Test-IDs, Zweige, gleichwertige Wege, nichts wir
   it("Neuling: zwei gleichwertige Wege (Team gründen, Einladungslink einfügen), keiner ist die Hauptaktion; die Stand-Karte bekommt dann keine", () => {
     expect(spiele).toContain('data-testid="weg-team-gruenden"');
     expect(spiele).toContain('data-testid="weg-einladungslink"');
-    expect(spiele).toContain("aktion={neuling ? undefined : stand.action}");
+    expect(spiele).toContain("aktion={neuling ? undefined : { ...stand.action, label: t(stand.action.key, stand.action.vars) }}"); // Backlog 684
     expect(turnier).toContain('data-testid="weg-einladungslink"');
     const neulingTeil = spiele.slice(spiele.indexOf('data-testid="first-steps"'), spiele.indexOf('data-testid="my-matches"'));
     expect(neulingTeil.match(/lk-btn-haupt/g), "im Neuling-Zustand ist „Team gründen“ die einzige Hauptaktion (orange), der Einladungslink steht gleichwertig daneben").toHaveLength(1);
@@ -131,7 +132,7 @@ describe("Meine Spiele im Look: Test-IDs, Zweige, gleichwertige Wege, nichts wir
   });
   it("Zweige und Texte wie bisher: Zahlungen AUS ohne Abbuchungsmeldung, Turnier-Betrieb ohne Spiele, kein Guthaben", () => {
     expect(spiele).toContain("!aus && failures.length > 0");
-    expect(turnier).toContain('payment: "Bereit melden"');
+    expect(turnier).toContain("turnierStatusSchluessel(t.status, aus)"); // Backlog 689a: Zustandswort über den Schlüssel; Zahlungen AUS = Bereit melden (Test in app-en-689.test.ts)
     expect(spiele + turnier).not.toMatch(/Guthaben|Aufladen|walletBalance/);
     expect(turnier).not.toContain("LookSpielarten");
   });
