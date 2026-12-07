@@ -153,9 +153,9 @@ export async function leaveClosed(tx: Pick<Tx, "select">, match: DeadlineFields,
   return privateListLocked(match);
 }
 
-/** Preis, den die Lobby-Seite zeigt UND den die letzte Bestaetigung prueft (Backlog 233): der am Spiel gespeicherte, sonst der Standardpreis der Preisregeln, sonst null (unbekannt). */
-export async function displayPriceCents(exec: Parameters<typeof priceFor>[0], match: Pick<MatchRow, "priceCents" | "durationMin">): Promise<number | null> {
-  return match.priceCents ?? (await priceFor(exec, null, match.durationMin))?.priceCents ?? null;
+/** Preis, den die Lobby-Seite zeigt UND den die Sperren pruefen (Backlog 233): der am Spiel gespeicherte, sonst der Preis der Regel, die `ensurePrice` fixiert (Halle des Spiels vor Standard, Backlog 586), sonst null (unbekannt). */
+export async function displayPriceCents(exec: Parameters<typeof priceFor>[0], match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId">): Promise<number | null> {
+  return match.priceCents ?? (await priceFor(exec, match.venueId, match.durationMin))?.priceCents ?? null;
 }
 
 /** Preis des Spiels, falls noch nicht festgelegt aus den Preisregeln (Halle oder Standard) ermitteln und am Spiel speichern. */
@@ -163,8 +163,10 @@ export async function ensurePrice(tx: Tx, match: MatchRow): Promise<{ priceCents
   if (match.priceCents !== null && match.costCents !== null) return { priceCents: match.priceCents, costCents: match.costCents, match };
   const price = await priceFor(tx, match.venueId, match.durationMin);
   if (!price) throw new DomainError("Für diese Spieldauer ist noch kein Preis hinterlegt. Bitte wende dich an die Admins.");
-  const [updated] = await tx.update(matches).set({ priceCents: price.priceCents, costCents: price.costCents }).where(eq(matches.id, match.id)).returning();
-  return { ...price, match: updated };
+  // Ein schon gespeicherter Preis bleibt (Härtung Backlog 591): fehlt nur der Kostenwert, wird nur dieser nachgetragen
+  const priceCents = match.priceCents ?? price.priceCents;
+  const [updated] = await tx.update(matches).set({ priceCents, costCents: price.costCents }).where(eq(matches.id, match.id)).returning();
+  return { priceCents, costCents: price.costCents, match: updated };
 }
 
 /** Betrag, den ein Spieler jetzt zahlt: vor der Abrechnung die Reservierung (höchster Anteil), danach der endgültige Anteil. */

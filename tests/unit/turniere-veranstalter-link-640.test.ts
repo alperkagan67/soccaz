@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 // Backlog 640: „So wirst du Veranstalter“ war als Link im Satz nur 38 px hoch (Mindestmaß 44 px). Der Link steht jetzt in einer eigenen Zeile mit 44 px Mindesthöhe.
 describe("Link „So wirst du Veranstalter“ auf /turniere", () => {
   const quelle = readFileSync("src/app/turniere/page.tsx", "utf8");
-  const zeile = quelle.split("\n").find((z) => z.includes("So wirst du Veranstalter")) ?? "";
+  const zeile = quelle.split("\n").find((z) => z.includes("page.turniere.hostLink")) ?? "";
 
   it("der Link hat mindestens 44 px Höhe und zeigt auf /kontakt", () => {
     expect(zeile).toContain('href="/kontakt"');
