@@ -20,8 +20,9 @@ describe("Fußzeile und BottomNav", () => {
     expect(f).toContain("text-sm text-muted");
     expect(f).not.toMatch(/<footer[^>]*text-xs/);
   });
-  it("BottomNav bleibt unverändert (Look-Änderung, steht in docs/design/look-liste.md)", () => {
-    expect(src("src/components/BottomNav.tsx")).toContain("gap-0.5 text-xs");
+  // Bewusst geändert (Backlog 679, Barrierefreiheit, Entscheid Orchestrator 07.12.2026): Die BottomNav-Beschriftung hat jetzt mindestens 14 px (text-sm); der Entscheid t2q vom 24.11. („BottomNav nein“) ist damit aufgehoben, siehe docs/design/look-liste.md Zeile 1.
+  it("BottomNav-Beschriftung ist 14 px (Backlog 679, Look-Liste Zeile 1 erledigt)", () => {
+    expect(src("src/components/BottomNav.tsx")).toContain("gap-0.5 text-sm");
     expect(src("docs/design/look-liste.md")).toContain("BottomNav-Beschriftung");
   });
 });

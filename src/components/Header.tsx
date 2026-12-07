@@ -61,7 +61,7 @@ export async function Header() {
                   <path d="M10.3 21a1.94 1.94 0 0 0 3.4 0" />
                 </svg>
                 {unread > 0 && (
-                  <span data-testid="unread-badge" className="absolute -right-1 -top-1 min-w-5 rounded-full bg-accent px-1 text-center text-xs font-bold leading-5 text-accent-ink">
+                  <span data-testid="unread-badge" className="absolute -right-1 -top-1 min-w-5 rounded-full bg-accent px-1 text-center text-sm font-bold leading-5 text-accent-ink">
                     {unread > 9 ? "9+" : unread}
                   </span>
                 )}

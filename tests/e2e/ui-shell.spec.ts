@@ -121,3 +121,27 @@ test.describe("Desktop 1280 px", () => {
     expect(shellWidth).toBeLessThanOrEqual(1040.5);
   });
 });
+
+// Backlog 679: Die untere Hauptnavigation hat mindestens 14 px, ohne Umbruch der Beschriftung, ohne seitliches Scrollen, Tippfläche mindestens 44 px.
+for (const breite of [360, 390]) {
+  test.describe(`Untere Hauptnavigation ${breite} px`, () => {
+    test.use({ viewport: { width: breite, height: 800 } });
+    test("14 px, jede Beschriftung in einer Zeile innerhalb ihrer Spalte, Tippfläche >= 44 px, kein seitliches Scrollen", async ({ page }) => {
+      await page.goto("/", { timeout: 90_000 });
+      const nav = page.getByRole("navigation", { name: "Hauptnavigation" }).last();
+      await expect(nav).toBeVisible({ timeout: 60_000 });
+      const links = nav.locator("a");
+      expect(await links.count()).toBe(5);
+      for (let i = 0; i < 5; i++) {
+        const m = await links.nth(i).evaluate((a) => {
+          const r = a.getBoundingClientRect();
+          return { font: parseFloat(getComputedStyle(a).fontSize), h: r.height, ueberlauf: a.scrollWidth > a.clientWidth, text: a.textContent?.trim() };
+        });
+        expect(m.font, m.text ?? "").toBeGreaterThanOrEqual(14);
+        expect(m.h, m.text ?? "").toBeGreaterThanOrEqual(44);
+        expect(m.ueberlauf, `${m.text} läuft über`).toBe(false);
+      }
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  });
+}
