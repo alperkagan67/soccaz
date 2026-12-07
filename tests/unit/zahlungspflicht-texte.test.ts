@@ -179,7 +179,11 @@ describe("Lobby: Ich bin bereit ist bei unbekanntem Preis nicht klickbar (payAnd
     expect(payAndReadyPossible({ schedulingOpen: false, vetoStatus: "done" })).toBe(true);
     expect(payAndReadyPossible({ schedulingOpen: false, vetoStatus: "none" })).toBe(true);
     const lobby = read("src/server/lobby.ts");
-    expect(lobby).toMatch(/if \(ready && match\.schedulingOpen\) throw new DomainError/); // setReady: Termin und Ort zuerst
+    // setReady: Termin und Ort zuerst. Die Prüfung liegt in bereitSperre (Backlog 363): (a) sie lehnt bei offener Planung ab, (b) setReady wirft ihren Text beim Bereit-Werden
+    const sperre = lobby.slice(lobby.indexOf("export async function bereitSperre("), lobby.indexOf("export async function bereitStand("));
+    expect(sperre).toMatch(/\{\n\s*if \(match\.schedulingOpen\) return \{ code: "planung"/); // erste Prüfung der Funktion
+    const setReady = lobby.slice(lobby.indexOf("export function setReady("), lobby.indexOf("export function setVenue("));
+    expect(setReady).toMatch(/const sperre = ready \? await bereitSperre\(tx, match, me, userId\) : null;[^\n]*\n\s*if \(sperre\) throw new DomainError\(sperre\.text\);[\s\S]*\.update\(matchParticipants\)/); // vor dem Schreiben
     expect(read("src/app/lobby/[id]/page.tsx")).toContain("scheduling"); // die Seite zeigt den Bereit-Knopf im Termin-/Veto-Zustand gesperrt (Zeile unter dem Knopf)
   }, 60_000);
 });

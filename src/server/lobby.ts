@@ -20,11 +20,12 @@ import type { Tx } from "./tx";
 import { createBookingJob, withdrawBookingJob } from "./booking";
 import { validCovers } from "./payments/cover";
 import { recordLateCancel } from "./stats";
-import { paymentsEnabled } from "./settings";
+import { cardPaymentsEnabled, paymentsEnabled } from "./settings";
 import { startChargesInBackground } from "./payments/charge-trigger";
 import { chargeAmount } from "./payments/charge-run";
 import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
+import { pauseOderNeutral } from "@/lib/lobby-pause";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
@@ -51,6 +52,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       startsAt: matches.startsAt,
       durationMin: matches.durationMin,
       venueText: matches.venueText,
+      venueId: matches.venueId, // nur für den Preis (Regel der Halle), wird vor der Rückgabe entfernt
       venueName: venues.name,
       venueAddress: venues.address,
       venueContact: venues.contact,
@@ -129,6 +131,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   const me = viewer ? (participants.find((p) => p.userId === viewer.id) ?? null) : null;
   const platformAdmin = viewer?.role === "admin";
   const { dbJetzt, ...matchOhneUhr } = match; // die Datenbankuhr ist nur Rechengröße: nicht im zurückgegebenen match (geht sonst an Client-Komponenten)
+  delete (matchOhneUhr as { venueId?: string | null }).venueId; // die Halle-Kennung bleibt serverseitig
   const phase = lobbyPhase(match.status, match.startsAt, new Date(dbJetzt));
   const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
@@ -294,6 +297,14 @@ async function mutateLobby(userId: string, matchId: string, fn: (tx: Tx, match: 
   });
 }
 
+/** Die Teams wählen noch die Halle: der spätere Preis ist offen. */
+const hallenwahlOffen = (m: Pick<MatchRow, "venueId" | "vetoStatus">) => !m.venueId && (m.vetoStatus === "halls" || m.vetoStatus === "running");
+const HALLE_OFFEN_TEXT = "Erst müssen Uhrzeit und Halle feststehen.";
+
+/** Kostenlos? Nach demselben Preis, den die Seite zeigt und die Fixierung nimmt (`displayPriceCents`, Backlog 541/559/586). Unbekannter Preis ist nicht kostenlos, offene Hallenwahl auch nicht. */
+const spielKostenlos = async (tx: Tx, match: Pick<MatchRow, "priceCents" | "durationMin" | "venueId" | "vetoStatus">): Promise<boolean> =>
+  (match.priceCents !== null || !hallenwahlOffen(match)) && (await displayPriceCents(tx, match)) === 0;
+
 /**
  * Ist das Team komplett? Mindestens so viele Spieler wie nötig, alle bereit und (bei eingeschalteten Zahlungen) alle bezahlt.
  * Kartenmodell (Vertrag 012): statt "bezahlt" muss jeder eingeteilte Spieler eine Karte hinterlegt haben (card_status card_ready).
@@ -303,9 +314,9 @@ export async function teamComplete(tx: Tx, matchId: string, teamId: string): Pro
     .select({ userId: matchParticipants.userId, ready: matchParticipants.readyAt, paid: matchParticipants.paidCents, card: matchParticipants.cardStatus })
     .from(matchParticipants)
     .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.teamId, teamId)));
-  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
+  const [m] = await tx.select({ id: matches.id, priceCents: matches.priceCents, durationMin: matches.durationMin, venueId: matches.venueId, vetoStatus: matches.vetoStatus, kind: matches.kind, maxPlayers: matches.maxPlayers, legacyShareModel: matches.legacyShareModel }).from(matches).where(eq(matches.id, matchId));
   const mindest = m ? mindestJeTeam(m) : MIN_READY_PER_TEAM; // nur die Mindestzahl hängt vom Spielformat ab, die Zahlungs- und Bereitprüfung bleibt
-  const free = m?.priceCents === 0; // kostenlos (0 €): keine Zahlungspflicht
+  const free = m ? await spielKostenlos(tx, m) : false; // kostenlos (0 €): keine Zahlungspflicht
   if (m && (await cardModeActive(tx, m))) {
     const covered = await validCovers(tx, matchId); // gültig übernommene Plätze zählen als gedeckt (Backlog 103)
     return rows.length >= mindest && rows.every((r) => r.ready !== null && (free || CARD_PRESENT.includes(r.card) || covered.has(r.userId)));
@@ -334,9 +345,15 @@ export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bez
 
 /** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel. */
 export async function spielSperre(tx: Tx, match: MatchRow): Promise<BestaetigungsSperre | null> {
-  if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: "Erst müssen Uhrzeit und Halle feststehen." };
+  if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: HALLE_OFFEN_TEXT };
   if (await legacyMoneyBlocked(tx, match)) return { code: "altgeld", text: LEGACY_STILLGELEGT }; // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
   return null;
+}
+
+/** Meldung, wenn bei Zahlungen AN nicht bezahlt werden kann (nur dort aufrufen: Zahlungen AN, kein Kartenfluss, Preis nicht 0). Dieselbe Bedingung wie der Hinweis in der Lobby. */
+async function bezahlSperrText(tx: Tx, match: MatchRow): Promise<string> {
+  const lage = { paymentsOn: true, cardSwitchOn: await cardPaymentsEnabled(tx), deadlineModel: isDeadlineModel(match), hasLegacyMoney: (await legacyMoney(tx, match.id)).rows > 0, priceCents: await displayPriceCents(tx, match), active: true };
+  return pauseOderNeutral(lage, BEZAHLUNG_NICHT_MOEGLICH);
 }
 
 /** Sperren für das Team des Captains: Preis offen (Kartenmodell), Bezahlung nicht möglich, Team nicht komplett. */
@@ -345,7 +362,7 @@ export async function teamSperre(tx: Tx, match: MatchRow, teamId: string): Promi
   // Backlog 233 (R-T365d): im Kartenmodell nie bestaetigen (= zahlungspflichtig zusagen), solange der Preis unbekannt ist; der Preis, den die Seite zeigt, ist derselbe (displayPriceCents)
   if (preisZustand(card, await displayPriceCents(tx, match)) === "offen") return { code: "preis", text: ZP.finalPriceOpen };
   // Zahlungen AN ohne Kartenfluss (Notschalter, Altgeld) und ein Preis: Bezahlen ist gerade nicht möglich, also auch keine Zusage (Backlog 209)
-  if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) return { code: "bezahlung", text: BEZAHLUNG_NICHT_MOEGLICH };
+  if (!card && (await paymentsEnabled(tx)) && (await displayPriceCents(tx, match)) !== 0) return { code: "bezahlung", text: await bezahlSperrText(tx, match) };
   if (!(await teamComplete(tx, match.id, teamId))) {
     const mindest = mindestJeTeam(match);
     const inLobby = (await tx.select({ userId: matchParticipants.userId }).from(matchParticipants).where(and(eq(matchParticipants.matchId, match.id), eq(matchParticipants.teamId, teamId)))).length;
@@ -388,11 +405,25 @@ export async function finalConfirm(userId: string, matchId: string) {
     }
     await audit(userId, "lobby.final", "match", matchId, { after: { teamId: admin.teamId } }, tx);
     const [fresh] = await tx.select().from(matches).where(eq(matches.id, matchId));
-    const bothDone = Boolean(fresh.homeFinalAt && fresh.awayFinalAt);
+    // Härtung Backlog 587: Mit der zweiten Bestätigung müssen JETZT beide Teams komplett sein. Sonst wird nichts fixiert, und revalidateFinal (danach in mutateLobby) hebt die
+    // überholte Bestätigung auf. Dieselben Ausnahmen wie dort: mit Abbuchungszeilen und im fixierten Privatspiel bleiben die Bestätigungen.
+    const beide = Boolean(fresh.homeFinalAt && fresh.awayFinalAt);
+    const bleibt = (await hasChargeRows(tx, matchId)) || (fresh.kind === "private" && fresh.finalShareCents !== null);
+    const ueberholt = beide && !bleibt && !((await teamComplete(tx, matchId, fresh.homeTeamId)) && (await teamComplete(tx, matchId, fresh.awayTeamId)));
+    const bothDone = beide && !ueberholt;
     bothConfirmed = bothDone;
     // Privatspiel und neues Teamspiel: mit dem zweiten Bereit steht die Spielerzahl fest, der Anteil wird fixiert (genau einmal; zu wenig bezahlt -> Fehler, nichts wird bestätigt)
     if (bothDone) {
       await fixShare(tx, fresh);
+    }
+    if (ueberholt) {
+      await notifyUsers(
+        await teamAdminIds(tx, admin.teamId === match.homeTeamId ? match.awayTeamId : match.homeTeamId),
+        { type: "match.found", title: "Bitte bestätigt noch einmal", body: `${await teamName(tx, admin.teamId)} hat bestätigt, aber euer Team ist nicht mehr komplett. Prüft die Lobby und bestätigt dann erneut.`, url: `/lobby/${matchId}` },
+        tx,
+        userId,
+      );
+      return;
     }
     await notifyUsers(
       [...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
@@ -471,18 +502,42 @@ export function leaveLobby(userId: string, matchId: string) {
   });
 }
 
+/** Warum jemand gerade nicht „bereit“ werden kann; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 363, Muster wie spielSperre). */
+export async function bereitSperre(tx: Tx, match: MatchRow, me: { paidCents: number; cardStatus: string | null }, userId: string): Promise<{ code: "planung" | "karte" | "bezahlung"; text: string } | null> {
+  if (match.schedulingOpen) return { code: "planung", text: "Erst müssen die Teams Termin und Ort gemeinsam wählen." };
+  const karte = await cardModeActive(tx, match);
+  // Während der Hallenwahl sieht ein Spiel nach 0 € aus, wenn nur die Standardregel 0 ist: bei Zahlungen AN erst „bereit“, wenn die Halle feststeht (sonst Zusage ohne Karte)
+  if (match.priceCents === null && hallenwahlOffen(match) && (karte || (await paymentsEnabled(tx))) && (await displayPriceCents(tx, match)) === 0) return { code: "planung", text: HALLE_OFFEN_TEXT };
+  if (karte) {
+    // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
+    // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
+    if (!(await spielKostenlos(tx, match)) && me.cardStatus !== "card_ready" && !(await validCovers(tx, match.id)).has(userId)) return { code: "karte", text: "Bitte hinterlege zuerst eine Karte." };
+  } else if ((await paymentsEnabled(tx)) && !(await spielKostenlos(tx, match)) && me.paidCents <= 0) return { code: "bezahlung", text: await bezahlSperrText(tx, match) };
+  return null;
+}
+
+/** Für die Anzeige am Knopf „Ich bin bereit“ (nur lesend): `grund`, aus dem die Aktion ablehnen würde; `karteFehlt` für den Kartenfall, der schon seinen eigenen Hinweis hat. */
+export async function bereitStand(matchId: string, userId: string): Promise<{ grund: string | null; code?: string; karteFehlt: boolean }> {
+  const frei = { grund: null, karteFehlt: false };
+  const lesend = db as unknown as Tx;
+  const [match] = await lesend.select().from(matches).where(eq(matches.id, matchId));
+  if (!match) return frei;
+  const me = await findParticipant(lesend, matchId, userId);
+  if (!me?.teamId) return frei;
+  if (await hasChargeRows(lesend, matchId)) return { grund: CHARGES_LOCKED, code: "abbuchung", karteFehlt: false };
+  const sperre = await bereitSperre(lesend, match, me, userId);
+  if (!sperre) return frei;
+  return sperre.code === "karte" ? { grund: null, karteFehlt: true } : { grund: sperre.text, code: sperre.code, karteFehlt: false };
+}
+
 export function setReady(userId: string, matchId: string, ready: boolean) {
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // Abbuchung läuft: Bereit ist nicht mehr änderbar
     const me = await findParticipant(tx, matchId, userId);
     if (!me) throw new DomainError("Tritt zuerst der Lobby bei.");
     if (!me.teamId) throw new DomainError("Erst muss ein Captain dich einem Team zuweisen.");
-    if (ready && match.schedulingOpen) throw new DomainError("Erst müssen die Teams Termin und Ort gemeinsam wählen.");
-    if (ready && (await cardModeActive(tx, match))) {
-      // Kartenmodell: "Bereit" heißt "Karte hinterlegt" (Vertrag 012, AC-2); es wird nichts bezahlt
-      // Ein Platz ohne eigene Karte, dessen Anteil ein anderer Spieler gültig übernommen hat, darf bereit werden (Backlog 103): die Übernahme trägt den Anteil
-      if (match.priceCents !== 0 && me.cardStatus !== "card_ready" && !(await validCovers(tx, matchId)).has(userId)) throw new DomainError("Bitte hinterlege zuerst eine Karte.");
-    } else if (ready && (await paymentsEnabled(tx)) && match.priceCents !== 0 && me.paidCents <= 0) throw new DomainError(BEZAHLUNG_NICHT_MOEGLICH);
+    const sperre = ready ? await bereitSperre(tx, match, me, userId) : null; // dieselbe Prüfung wie die Anzeige (bereitStand, Backlog 363)
+    if (sperre) throw new DomainError(sperre.text);
     await tx
       .update(matchParticipants)
       .set({ readyAt: ready ? new Date() : null })

@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { signOut } from "@/auth";
+import { abmeldenAction } from "@/server/abmelden-action";
 import { canUser } from "@/lib/roles";
 import { UserMenu } from "./UserMenu";
 import { unreadCount } from "@/server/notifications";
@@ -75,10 +75,7 @@ export async function Header() {
                 showVenueSignup={!isVenueManager && !(nurTurnier && pfadGesperrt("/halle/anfragen"))} // ohne Halle: Weg zur Anmeldung; im Turnier-Betrieb ist /halle/anfragen gesperrt
                 showVenue={isVenueManager} // auch im Turnier-Betrieb: /halle ist für Konten mit Hallenzugang offen (halleGesperrt)
                 labels={{ games: t("menu.games"), profile: t("menu.profile"), venue: t("menu.venue"), venueSignup: t("menu.venueSignup"), settings: t("menu.settings"), notifications: t("nav.notifications"), admin: t("nav.admin"), signOut: t("nav.signOut"), signingOut: t("nav.signingOut"), help: t("footer.help"), account: t("menu.account"), unread: t("menu.unread") }}
-                signOutAction={async () => {
-                  "use server";
-                  await signOut({ redirectTo: "/" });
-                }}
+                signOutAction={abmeldenAction}
               />
             </>
           ) : (
