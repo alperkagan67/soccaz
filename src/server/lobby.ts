@@ -12,6 +12,8 @@ import { audit } from "./audit";
 import { reverseCommission } from "./commission";
 import { teamName, userName } from "./names";
 import { einspringerGrenzenOk, meldeTeamVollstaendig, teamZeileSperrenOhneWarten } from "./team-pflicht";
+import { absagegrundFuer } from "@/lib/absagegrund";
+import { jeGezahltIds } from "./payments/hat-gezahlt";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { istAltPrivatspiel } from "./privategame";
@@ -878,12 +880,14 @@ export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | n
   await reverseCommission(tx, match.id); // Vertrag 009 M2 (Entscheid t9 P7): Absage -> Provision ganz storniert (ein ausgeloester 10er-Bonus bleibt)
   await withdrawBookingJob(tx, match.id);
   await audit(actorId, "match.cancel", "match", match.id, { before: { status: match.status }, after: { status: "cancelled", reason } }, tx);
-  await notifyUsers(
-    [...(await matchParticipantIds(tx, match.id)), ...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: spielLink(match.kind, match.id) },
-    tx,
-    actorId,
-  );
+  // Wer nie etwas gezahlt hat (Wartende, Nicht-Zahler), liest den Satz für sich statt "Alle bekommen ihren Anteil zurück" (absagegrundFuer)
+  const empfaenger = [...new Set([...(await matchParticipantIds(tx, match.id)), ...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))])];
+  const gezahlt = await jeGezahltIds(tx, match.id);
+  const spielText = `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: `;
+  for (const [ids, mitZahlung] of [[empfaenger.filter((u) => gezahlt.has(u)), true], [empfaenger.filter((u) => !gezahlt.has(u)), false]] as const) {
+    if (ids.length === 0) continue;
+    await notifyUsers(ids, { type: "match.cancelled", title: "Spiel abgesagt", body: spielText + absagegrundFuer(reason, mitZahlung), url: spielLink(match.kind, match.id) }, tx, actorId);
+  }
 }
 
 /** Spiele einer Person: als Teilnehmer oder als Mitglied eines der beiden Teams. */

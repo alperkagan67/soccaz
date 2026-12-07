@@ -1,0 +1,37 @@
+import { and, eq, or } from "drizzle-orm";
+import { matches, paymentCharges } from "@/db/schema";
+import { absagegrundFuer } from "@/lib/absagegrund";
+import type { db } from "@/db";
+
+type Exec = Pick<typeof db, "select">;
+
+/**
+ * "Hat gezahlt": für dieses Spiel gab es je eine erfolgreiche Abbuchung dieser Person (als Spieler oder als Zahler einer Übernahme).
+ * Der Status einer Abbuchung bleibt 'succeeded', auch wenn sie später erstattet oder angefochten wird (Erstattungen und Streit stehen in eigenen Tabellen): "jemals abgebucht".
+ */
+export async function hatJeGezahlt(exec: Exec, matchId: string, userId: string): Promise<boolean> {
+  const [z] = await exec
+    .select({ id: paymentCharges.id })
+    .from(paymentCharges)
+    .where(and(eq(paymentCharges.matchId, matchId), eq(paymentCharges.status, "succeeded"), or(eq(paymentCharges.userId, userId), eq(paymentCharges.payerUserId, userId))))
+    .limit(1);
+  return Boolean(z);
+}
+
+/** Alle, die zu diesem Spiel je gezahlt haben (Spieler und Zahler). */
+export async function jeGezahltIds(exec: Exec, matchId: string): Promise<Set<string>> {
+  const rows = await exec.select({ u: paymentCharges.userId, p: paymentCharges.payerUserId }).from(paymentCharges).where(and(eq(paymentCharges.matchId, matchId), eq(paymentCharges.status, "succeeded")));
+  const out = new Set<string>();
+  for (const r of rows) {
+    out.add(r.u);
+    if (r.p) out.add(r.p);
+  }
+  return out;
+}
+
+/** Der Absagegrund so, wie ihn diese Person liest (Gäste: userId null = nie gezahlt). null, wenn das Spiel keinen Grund hat. */
+export async function absagegrundFuerBetrachter(exec: Exec, matchId: string, userId: string | null): Promise<string | null> {
+  const [m] = await exec.select({ grund: matches.cancelReason }).from(matches).where(eq(matches.id, matchId));
+  if (!m?.grund) return null;
+  return absagegrundFuer(m.grund, userId ? await hatJeGezahlt(exec, matchId, userId) : false);
+}
