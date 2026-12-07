@@ -7,7 +7,7 @@
 // (Auswahlfelder oder Look) und für „mit/ohne Einladungslink“ (ohne Link kommt die Einstiegsweiche dazu).
 import type { ReactNode } from "react";
 import "@/app/app/turniere/neu/assistent-look.css";
-import { wk, wkFehler } from "@/lib/i18n-willkommen";
+import { LESEHILFE_EN, wk, wkFehler } from "@/lib/i18n-willkommen";
 import type { Locale } from "@/lib/i18n";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
 import { DateParts } from "@/components/ui/DateParts";
@@ -163,6 +163,7 @@ export function buildPlayerSteps(look = false, hatEinladung = false, locale: Loc
         <div className="space-y-4">
           <Kurzzeile p={p} locale={locale} />
           <Check name="terms" label={t("Ich akzeptiere die Datenschutzerklärung und die Hausordnung.")} required p={p} locale={locale} />
+          {locale === "en" ? <p className="text-sm text-muted">{LESEHILFE_EN}</p> : null}
         </div>
       ),
     },

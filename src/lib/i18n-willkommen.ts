@@ -39,15 +39,17 @@ const EN: Record<string, string> = {
   "Flexibel": "Flexible",
   "Los geht's": "Let's go",
   "Noch eine Bestätigung, dann kannst du loslegen.": "One more confirmation and you are ready to go.",
+  // LESEHILFE, rechtlich NICHT geprüft (Kanzlei-Frage 29): verbindlich bleibt Deutsch. Gilt für die Zustimmungszeile und ihre Fehlermeldung.
   "Ich akzeptiere die Datenschutzerklärung und die Hausordnung.": "I accept the privacy policy and the house rules.",
   "Du trittst {team} bei.": "You are joining {team}.",
   "Geburtsdatum eingegeben": "Date of birth entered",
   "Ändern": "Change",
-  "Das Geburtsdatum wird nicht im Entwurf gespeichert. Bitte gehe mit „Zurück“ zum Schritt „Alter“ und gib es erneut ein.": "The date of birth is not kept. Please use “Back” to return to the “Age” step and enter it again.",
+  "Das Geburtsdatum wird nicht im Entwurf gespeichert. Bitte gehe mit „Zurück“ zum Schritt „Alter“ und gib es erneut ein.": "The date of birth is not kept in the draft. Please use “Back” to return to the “Age” step and enter it again.",
+  // LESEHILFE, rechtlich NICHT geprüft (Kanzlei-Frage 29): verbindlich bleibt Deutsch. Gilt für die Sichtbarkeitswahl samt Gäste-Text.
   "Wer darf dein Profil sehen?": "Who can see your profile?",
   "Nein, nur ich": "No, only me",
   "Angemeldete Mitglieder": "Signed-in members",
-  "Auch Gäste ohne Anmeldung": "Also guests without an account",
+  "Auch Gäste ohne Anmeldung": "Also guests without signing in",
   "Dein Name steht in Teams, Lobbys und Ergebnissen immer. Mitglieder sehen mit Freigabe zusätzlich Statistik, Abzeichen und Teams": "Your name always appears in teams, lobbies and results. With your permission, members also see statistics, badges and teams",
   "; Gäste (Besucher ohne Anmeldung) dann {was}": "; guests (visitors who are not signed in) then see {was}",
   [GAST_SICHT_TEXT]: "name, profile picture, city, position, statistics (games, wins, draws, losses, goals, rank in the city), playing strength (Elo), badges (including the pro badge) and teams",
@@ -95,6 +97,9 @@ const EN: Record<string, string> = {
   [translate("de", "team.einladung.ungueltig")]: translate("en", "team.einladung.ungueltig"),
   [translate("de", "team.einladung.zuViele")]: translate("en", "team.einladung.zuViele"),
 };
+
+/** Nur in der englischen Ansicht, an den Texten mit Rechtsbezug. */
+export const LESEHILFE_EN = "This English text is a reading aid. The German version is binding.";
 
 export function wk(locale: Locale, deutsch: string, vars?: Record<string, string | number>): string {
   const text = (locale === "en" ? EN[deutsch] : undefined) ?? deutsch;
