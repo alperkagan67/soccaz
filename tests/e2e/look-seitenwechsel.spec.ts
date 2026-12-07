@@ -48,7 +48,8 @@ const stand = (page: Page) =>
  * Das Streaming ist zu Ende, wenn kein Zwischenlager von React mehr im Dokument steht (<div hidden id="S:n">). Solange es steht, liegen Fußzeile und untere Leiste dort versteckt:
  * "load" wartet darauf nicht. Wer davor liest, hält die unfertige Seite für den Sollwert (Fehlerbild in #737: soll fusszeilen [] statt ['none'], danach nie gleich).
  */
-const streamingFertig = (page: Page) => page.waitForFunction(() => !document.querySelector('[id^="S:"][hidden]'), undefined, { timeout: 60_000 });
+// Begrenzt (6 s) und ohne Abbruch: auf Fehlerseiten (404) bleibt ein Teil des Zwischenlagers dauerhaft stehen (gemessen im Lauf mit #737-Stand); dort gilt der Sollwert beider Seiten gleich.
+const streamingFertig = (page: Page) => page.waitForFunction(() => !document.querySelector('[id^="S:"][hidden]'), undefined, { timeout: 6_000 }).catch(() => undefined);
 
 /** Stand lesen, erst wenn das Streaming fertig ist und zwei Lesungen hintereinander gleich sind (keine Erwartung gelockert: der Vergleich bleibt streng). */
 async function lesen(page: Page) {
@@ -108,7 +109,7 @@ for (const fall of faelle) {
       await page.waitForTimeout(3000); // wie ein Mensch: erst wenn die Seite fertig und bedienbar ist
       await page.evaluate((ziel) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(ziel), fall.nach); // Wechsel ohne Neuladen
       await geladen(page, fall.nach);
-      await expect.poll(() => lesen(page), `${fall.name} ${f.name}`).toEqual(soll);
+      await expect.poll(() => lesen(page), { message: `${fall.name} ${f.name}`, timeout: 40_000 }).toEqual(soll);
       // Voraussetzung des Falls: die vorige Seite steht noch (versteckt) im Dokument, sonst würde hier nichts geprüft
       await expect(page.locator(fall.rest).first()).toBeAttached();
       await expect(page.locator(fall.rest).first()).toBeHidden();

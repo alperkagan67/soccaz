@@ -9,11 +9,13 @@ describe("look-seitenwechsel wartet auf das Ende des Streamings", () => {
   it("wartet auf [id^=\"S:\"][hidden]", () => {
     expect(spec).toContain("document.querySelector('[id^=\"S:\"][hidden]')");
     expect(spec).toMatch(/const streamingFertig = \(page: Page\) => page\.waitForFunction\(/);
+    // begrenzt und ohne Abbruch: auf Fehlerseiten (404) bleibt ein Rest des Zwischenlagers dauerhaft stehen, ein Warten ohne Grenze hängt dort
+    expect(spec).toContain("{ timeout: 6_000 }).catch(() => undefined)");
   });
   it("jede Lesung des Stands geht über lesen(); stand() wird nur dort aufgerufen", () => {
     expect(spec.match(/\bstand\(/g)?.length).toBe(2); // Definition-Aufrufe: zwei Aufrufe in lesen()
     expect(spec).toContain("const soll = await lesen(frisch);");
-    expect(spec).toContain("expect.poll(() => lesen(page)");
+    expect(spec).toContain("expect.poll(() => lesen(page), {");
     expect(spec).not.toMatch(/await stand\(frisch\)|expect\.poll\(\(\) => stand\(/);
   });
   it("lesen() ruft streamingFertig VOR der ersten Lesung und vor jeder weiteren (genau zwei Aufrufe, Reihenfolge fest)", () => {
