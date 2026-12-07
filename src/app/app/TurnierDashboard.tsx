@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getT } from "@/server/locale";
 import { TeamColorDot } from "@/components/TeamColor";
 import { LinkButton } from "@/components/ui/LinkButton";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -20,6 +21,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
   const [turniere, teams, aus] = await Promise.all([myTournamentsAsPlayerOrOrganizer(user.id), listMyTeams(user.id), zahlungenAus()]);
   const status = aus ? { ...STATUS, payment: "Bereit melden" } : STATUS; // wie die Turnierliste: ohne Zahlungen heißt die Phase "Bereit melden"
   const firstName = user.name.split(" ")[0];
+  const { t } = await getT();
   const offen = turniere.filter((t) => t.status !== "finished" && t.status !== "cancelled").length;
   return (
     <PageShell width="narrow">
@@ -58,7 +60,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Meine Teams</h2>
-          <LinkButton href="/app/teams/neu" size="sm">Team gründen</LinkButton>
+          <LinkButton href="/app/teams/neu" size="sm">{t("home.createTeam")}</LinkButton>
         </div>
         {teams.length === 0 ? (
           <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>

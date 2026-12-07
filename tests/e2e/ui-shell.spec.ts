@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { devLogin, seedUser, run } from "./helpers";
+import { query } from "./helpers-db";
 
 // M2-2b: Skip-Link, h1, Tab-Reihenfolge, Aktionsleiste und Seitenleiste auf der Showcase /dev/komponenten.
 // Das Layout (Header, BottomNav) bekommt den Skip-Link erst im Einbau-Schritt; hier gilt die Reihenfolge innerhalb der Seite.
@@ -121,3 +123,118 @@ test.describe("Desktop 1280 px", () => {
     expect(shellWidth).toBeLessThanOrEqual(1040.5);
   });
 });
+
+// Backlog 679: Die untere Hauptnavigation hat mindestens 14 px, ohne Umbruch der Beschriftung, ohne seitliches Scrollen, Tippfläche mindestens 44 px.
+for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"], [390, "en"]] as const) {
+  test.describe(`Untere Hauptnavigation ${breite} px ${sprache}`, () => {
+    test.use({ viewport: { width: breite, height: 800 } });
+    test("14 px, keine Beschriftung ragt über ihre Spalte, Tippfläche >= 44 px, kein seitliches Scrollen", async ({ page, baseURL }) => {
+      await page.context().addCookies([{ name: "socaz_locale", value: sprache, url: baseURL! }]);
+      await page.goto("/", { timeout: 90_000 });
+      const nav = page.getByRole("navigation", { name: sprache === "en" ? "Main navigation" : "Hauptnavigation" }).last();
+      await expect(nav).toBeVisible({ timeout: 60_000 });
+      const links = nav.locator("a");
+      if (sprache === "en") await expect(nav.getByRole("link", { name: "Tournaments" })).toHaveCount(1); // zugänglicher Name bleibt glatt, die weiche Trennstelle ist nur Darstellung
+      expect(await links.count()).toBe(5);
+      for (let i = 0; i < 5; i++) {
+        const m = await links.nth(i).evaluate((a) => {
+          const r = a.getBoundingClientRect();
+          return { font: parseFloat(getComputedStyle(a).fontSize), h: r.height, ueberlauf: a.scrollWidth > a.clientWidth, text: a.textContent?.trim() };
+        });
+        expect(m.font, m.text ?? "").toBeGreaterThanOrEqual(14);
+        expect(m.h, m.text ?? "").toBeGreaterThanOrEqual(44);
+        expect(m.ueberlauf, `${m.text} läuft über`).toBe(false);
+        // Beschriftung (auch zweizeilig) mittig in der Spalte: je Textzeile (Rechtecke gleicher Oberkante zusammengefasst, der erzeugte Trennstrich ist ein eigenes Rechteck) liegt der Mittelpunkt höchstens 3 px neben dem Mittelpunkt des Eintrags
+        const abweichung = await links.nth(i).evaluate((a) => {
+          const r = a.getBoundingClientRect();
+          const bereich = document.createRange();
+          const zeilen = new Map<number, { von: number; bis: number }>();
+          for (const n of Array.from(a.childNodes)) {
+            if (n.nodeType !== 3 || !n.textContent?.trim()) continue;
+            bereich.selectNodeContents(n);
+            for (const q of Array.from(bereich.getClientRects())) {
+              if (q.width <= 0) continue;
+              const z = zeilen.get(Math.round(q.top)) ?? { von: q.left, bis: q.right };
+              zeilen.set(Math.round(q.top), { von: Math.min(z.von, q.left), bis: Math.max(z.bis, q.right) });
+            }
+          }
+          return Math.max(0, ...Array.from(zeilen.values()).map((z) => Math.abs((z.von + z.bis) / 2 - (r.left + r.width / 2))));
+        });
+        expect(abweichung, `${m.text} nicht mittig`).toBeLessThanOrEqual(3);
+      }
+      // Lücke zwischen den Nachbarn (Textkanten, je Eintrag über alle Zeilen): DE bei 360 px mindestens 12 px, DE bei 390 px einzeilig; zugängliche Namen glatt
+      const kanten = await nav.locator("a").evaluateAll((as) =>
+        as.map((a) => {
+          const rg = document.createRange();
+          let l = Infinity;
+          let r = -Infinity;
+          const zeilen = new Set<number>();
+          for (const n of Array.from(a.childNodes)) {
+            if (n.nodeType !== 3 || !n.textContent?.trim()) continue;
+            rg.selectNodeContents(n);
+            for (const q of Array.from(rg.getClientRects())) if (q.width > 0) { l = Math.min(l, q.left); r = Math.max(r, q.right); zeilen.add(Math.round(q.top)); }
+          }
+          return { l, r, zeilen: zeilen.size };
+        }),
+      );
+      if (sprache === "de") {
+        await expect(nav.getByRole("link", { name: "Teamspiel" })).toHaveCount(1);
+        await expect(nav.getByRole("link", { name: "Privatspiel" })).toHaveCount(1);
+        const luecken = kanten.slice(0, -1).map((k, i) => kanten[i + 1].l - k.r);
+        if (breite === 360) expect(Math.min(...luecken), `Lücken ${luecken.join(", ")}`).toBeGreaterThanOrEqual(12);
+        // 390 px: die vier normalen Einträge (ohne Mittelknopf) bleiben einzeilig
+        if (breite === 390) expect([0, 1, 3, 4].map((i) => kanten[i].zeilen), "DE 390 px einzeilig").toEqual([1, 1, 1, 1]);
+      }
+      // Icons auf einer Linie: die Oberkanten der Icons der normalen Einträge (ohne Mittelknopf) weichen höchstens 1 px voneinander ab, auch wenn Beschriftungen ein- oder zweizeilig sind
+      const oben = await nav.locator("a:not(.bg-accent) svg").evaluateAll((s) => s.map((e) => e.getBoundingClientRect().top));
+      expect(oben.length).toBe(4);
+      expect(Math.max(...oben) - Math.min(...oben), `Icon-Oberkanten ${oben.join(", ")}`).toBeLessThanOrEqual(1);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  });
+}
+
+// Die feste Aktionsleiste (PageHeader) und die untere Navigation überlappen sich nicht und lassen keinen Spalt: die Navigation ist je nach Umbruch 56 bis 86 px hoch.
+for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"]] as const) {
+  test.describe(`Aktionsleiste über der Navigation ${breite} px ${sprache}`, () => {
+    test.use({ viewport: { width: breite, height: 800 } });
+    test("liegt bündig über der unteren Navigation (angemeldet auf /app)", async ({ page, context, baseURL }) => {
+      const key = `nav679${breite}${sprache}`;
+      const id = await seedUser(key, "Nav Test"); // fertig eingerichtet, sonst führt /app zum Willkommen
+      // mit eigenem Team, sonst zeigt /app die Einstiegsseite ohne feste Aktionsleiste
+      const [team] = await query<{ id: string }>("insert into teams (name, slug, city, color, created_by) values ($1, $2, 'Essen', 'blue', $3) returning id", [`Nav Team ${key}`, `nav-team-${key}-${run}`, id]);
+      await query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin')", [team.id, id]);
+      await devLogin(page, `${key}-${run}@test.local`, "Nav Test");
+      await expect(page).not.toHaveURL(/anmelden/, { timeout: 60_000 });
+      await context.addCookies([{ name: "socaz_locale", value: sprache, url: baseURL! }]);
+      await page.goto("/app", { timeout: 90_000 });
+      await expect(page.locator("[data-page-action]")).toBeVisible({ timeout: 60_000 }); // die feste Leiste des PageHeader (im Look AN nutzt /app eine eigene Aktion)
+      await expect(page.getByRole("navigation", { name: sprache === "en" ? "Main navigation" : "Hauptnavigation" }).last()).toBeVisible();
+      const m = await page.evaluate(() => {
+        const a = document.querySelector("[data-page-action]")!.getBoundingClientRect();
+        const n = [...document.querySelectorAll("nav")].find((x) => getComputedStyle(x).position === "fixed")!.getBoundingClientRect();
+        return { aUnten: a.bottom, nOben: n.top, nHoehe: n.height };
+      });
+      expect(m.aUnten, `Leiste unten ${m.aUnten} gegen Navigation oben ${m.nOben} (Höhe ${m.nHoehe})`).toBeLessThanOrEqual(m.nOben + 0.5);
+      expect(m.aUnten, "kein sichtbarer Spalt").toBeGreaterThanOrEqual(m.nOben - 1.5);
+      // der Mittelknopf der Navigation ragt in die Leiste, verdeckt aber nicht ihren Knopf: der Punkt unten in der Mitte des Knopfes gehört zur Aktionsleiste
+      const treffer = await page.evaluate(() => {
+        const knopf = document.querySelector("[data-page-action] button, [data-page-action] a")!.getBoundingClientRect();
+        const el = document.elementFromPoint(knopf.left + knopf.width / 2, knopf.bottom - 2);
+        return { inLeiste: Boolean(el?.closest("[data-page-action]")), tag: el?.tagName ?? "" };
+      });
+      expect(treffer.inLeiste, "unten mittig im Aktionsknopf liegt nichts anderes darüber (" + treffer.tag + ")").toBe(true);
+      // Seitenende bleibt frei: nach dem Scrollen ans Ende liegt der letzte Fußzeilen-Link über der Aktionsleiste und der Navigation
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await page.waitForTimeout(300);
+      const ende = await page.evaluate(() => {
+        const links = document.querySelectorAll("footer a, footer button");
+        const letzter = links[links.length - 1].getBoundingClientRect();
+        const leiste = document.querySelector("[data-page-action]")!.getBoundingClientRect();
+        const n = [...document.querySelectorAll("nav")].find((x) => getComputedStyle(x).position === "fixed")!.getBoundingClientRect();
+        return { unten: letzter.bottom, leisteOben: leiste.top, navOben: n.top };
+      });
+      expect(ende.unten, `Fußzeile unten ${ende.unten} gegen Leiste oben ${ende.leisteOben}, Navigation oben ${ende.navOben}`).toBeLessThanOrEqual(Math.min(ende.leisteOben, ende.navOben) + 0.5);
+    });
+  });
+}
