@@ -48,8 +48,8 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   const einstieg = sucheEinstieg(await sucheAssistentAn(), true);
   const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage auf /app (auch nicht zu alten Abbuchungen)
   const now = new Date();
-  const stand = dashboardStand({ games: current.games, open: current.open, teamCount: myTeams.length, incoming: challenges.incoming.map((c) => ({ id: c.id, fromTeam: c.fromTeam, toTeam: c.toTeam, startsAt: c.startsAt, href: c.href, deadline: c.href ? c.startsAt : null })), now }, formatDateTime); // Frist: bei Lobby-Herausforderungen ist startsAt die Antwortfrist der wartenden Lobby (requests.ts: deadline ?? Anstoß), bei Spielsuchen der angefragte Anstoß und damit keine Antwortfrist
-  const groups = groupByKind(games, now);
+  const stand = dashboardStand({ games: current.games, open: current.open, teamCount: myTeams.length, incoming: challenges.incoming.map((c) => ({ id: c.id, fromTeam: c.fromTeam, toTeam: c.toTeam, startsAt: c.startsAt, href: c.href, deadline: c.href ? c.startsAt : null })), now }, (d) => formatDateTime(d, locale), t); // Frist: bei Lobby-Herausforderungen ist startsAt die Antwortfrist der wartenden Lobby (requests.ts: deadline ?? Anstoß), bei Spielsuchen der angefragte Anstoß und damit keine Antwortfrist
+  const groups = groupByKind(games, now, t);
   const firstName = user.name.split(" ")[0];
 
   return (
@@ -127,7 +127,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
               <h3 className="text-sm font-semibold text-muted">{group.label}</h3>
               <ul className="space-y-2">
                 {group.rows.map((g) => {
-                  const badge = matchBadge(g, now);
+                  const badge = matchBadge(g, now, t);
                   return (
                     <li key={g.id}>
                       <Link href={matchHref(g, now)} className="card flex min-h-11 flex-wrap items-center justify-between gap-x-3 gap-y-2 hover:border-accent" data-testid="my-match-row">

@@ -33,6 +33,8 @@ type Nutzer = { id: string; name: string; position: string | null; city: string 
  */
 export async function MeineSpieleLook({ user }: { user: Nutzer }) {
   const [myTeams, games, challenges, current, failures, turniere] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id), myTournamentsAsPlayerOrOrganizer(user.id)]);
+  const { t, locale } = await getT();
+  const tr = t; // in den Listen unten steht t für das Turnier oder das Team
   const offeneTurniere = turniere.filter((t) => t.status !== "finished" && t.status !== "cancelled").slice(0, 2); // wie auf der Startseite: bis zu zwei laufende oder kommende
   const assistentAn = await sucheAssistentAn();
   const einstieg = sucheEinstieg(assistentAn, true);
@@ -40,13 +42,12 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
   const now = new Date();
   const stand = dashboardStand(
     { games: current.games, open: current.open, teamCount: myTeams.length, incoming: challenges.incoming.map((c) => ({ id: c.id, fromTeam: c.fromTeam, toTeam: c.toTeam, startsAt: c.startsAt, href: c.href, deadline: c.href ? c.startsAt : null })), now },
-    formatDateTime,
+    (d) => formatDateTime(d, locale),
+    t,
   );
-  const groups = groupByKind(games, now);
+  const groups = groupByKind(games, now, t);
   const firstName = user.name.split(" ")[0];
   const neuling = myTeams.length === 0 && games.length === 0;
-  const { t, locale } = await getT();
-  const tr = t; // in den Listen unten steht t für das Turnier oder das Team
   const einladungTexte = { label: t("app.invite.label"), hint: t("app.invite.hint"), error: t("app.invite.error"), go: t("app.invite.go") };
 
   return (
@@ -148,7 +149,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
               <h3 className="lk-unterabschnitt">{group.label}</h3>
               <ul className="lk-liste space-y-2">
                 {group.rows.map((g) => {
-                  const badge = matchBadge(g, now);
+                  const badge = matchBadge(g, now, t);
                   return (
                     <li key={g.id}>
                       <LookZeile
