@@ -51,12 +51,27 @@ describe("kein fester deutscher Text in den Seiten (Wächter)", () => {
   it.each(dateien)("%s", (d) => {
     expect(festerText(quelle(d))).toEqual([]);
   });
-  it("Gegenproben: gemischter Text, Literal in {…} und Literal in einer Bedingung werden erkannt (M2/M3)", () => {
-    expect(festerText('<span>Gegner {m.city} gefunden</span>')).not.toEqual([]); // gemischter Text
-    expect(festerText('<span>{"Gegner gefunden"}</span>')).not.toEqual([]); // Literal im Ausdruck
-    expect(festerText('<span>{ok ? "Gegner gefunden" : t("x")}</span>')).not.toEqual([]); // Literal in der Bedingung
-    expect(festerText('<button aria-label="Filtern">{t("x")}</button>')).not.toEqual([]); // Attribut
-    expect(festerText('<span>{t("page.matchmaking.title")} {m.city}</span>')).toEqual([]); // nur Schlüssel und Daten: sauber
+  it("Gegenproben (Parser): M2 gemischter Text, M3a Literal im Ausdruck, M3b Literal in der Bedingung, verschachtelte Klammern, Template-String, Kleinschreibung, sichtbares Attribut", () => {
+    const seite = (inhalt: string) => `export const x = (${inhalt});`;
+    for (const [name, quelle] of [
+      ["M2 gemischter Text", "<span>Gegner {m.city} gefunden</span>"],
+      ["M3a Literal im Ausdruck", '<span>{"Gegner gefunden"}</span>'],
+      ["M3b Literal in der Bedingung", '<span>{ok ? "Gegner gefunden" : t("x")}</span>'],
+      ["verschachtelte Klammern", "<span>Gegner {t('x', { n: 1 })} gefunden</span>"],
+      ["Template-String", "<span>{`Gegner ${x} gefunden`}</span>"],
+      ["Template-String ohne Platzhalter", "<span>{`Gegner gefunden`}</span>"],
+      ["Kleinschreibung im Text", "<span>gegner gefunden</span>"],
+      ["Kleinschreibung im Literal", '<span>{"gegner gefunden"}</span>'],
+      ["Umlaut im Literal", '<span>{ok && "für dich"}</span>'],
+      ["sichtbares Attribut", '<button aria-label="Filtern">{t("x")}</button>'],
+      ["Attribut mit Ausdruck", '<input placeholder={ok ? "Suche" : t("x")} />'],
+    ] as const) expect(festerText(seite(quelle)), name).not.toEqual([]);
+    for (const [name, quelle] of [
+      ["nur Schlüssel und Daten", '<span>{t("page.matchmaking.title")} {m.city}</span>'],
+      ["technische Attribute", '<a className="card text-sm" href="/anmelden?next=/matchmaking" data-testid="my-queue">{t("x")}</a>'],
+      ["Zahl und Zeichen im Text", "<strong>1.</strong>"],
+      ["Elo ist derselbe Name", "<p>Elo {s.elo}</p>"],
+    ] as const) expect(festerText(seite(quelle)), name).toEqual([]);
   });
   it("beide Seiten setzen den Seitentitel per generateMetadata aus der Sprache", () => {
     for (const d of ["src/app/matchmaking/page.tsx", "src/app/turniere/page.tsx"]) {
