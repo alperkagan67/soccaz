@@ -5,6 +5,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { matchParticipants, matches, users } from "@/db/schema";
 import { chargeFailureText, needsBankConfirmation } from "@/lib/charge-failure-text";
 import { graceText } from "@/lib/grace";
+import { RUECKBUCHUNG_ZUSATZ_DE } from "@/lib/rueckbuchung-zusatz";
 import { formatEuro } from "@/lib/money";
 import { teamName } from "../names";
 import { notifyUsers, teamAdminIds } from "../notifications";
@@ -33,8 +34,8 @@ export async function notifyChargeProblem(tx: Tx, row: { matchId: string; userId
   const amount = formatEuro(row.amountCents);
   const url = `/lobby/${row.matchId}`;
   const label = `${home} gegen ${away}`;
-  const forVictim = grace ? ` Du hast ${graceText(grace)} Zeit. Klappt das nicht, wird das Spiel abgesagt und allen alles erstattet.` : ""; // Warteliste-Umbau B: kein Nachrücken, nach dem Fenster Absage
-  const forCaptain = grace ? ` Der Spieler hat ${graceText(grace)} Zeit. Sonst wird das Spiel abgesagt und allen alles erstattet.` : "";
+  const forVictim = grace ? ` Du hast ${graceText(grace)} Zeit. Klappt das nicht, wird das Spiel abgesagt und allen alles erstattet. ${RUECKBUCHUNG_ZUSATZ_DE}` : ""; // Warteliste-Umbau B: kein Nachrücken, nach dem Fenster Absage
+  const forCaptain = grace ? ` Der Spieler hat ${graceText(grace)} Zeit. Sonst wird das Spiel abgesagt und allen alles erstattet. ${RUECKBUCHUNG_ZUSATZ_DE}` : "";
 
   await notifyUsers(
     victimActive ? [victimActive] : [],

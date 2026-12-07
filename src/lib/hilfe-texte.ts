@@ -4,6 +4,7 @@
 // {gast} (was Gäste auf einem gast-sichtbaren Profil sehen), {anmeldeweg} (Google bzw. Google oder Apple, je nach Schalter der Apple-Anmeldung). Absätze mit `{ an, aus }` unterscheiden den Modus "Zahlungen AUS".
 // Englische Wortwahl (Entscheid t2q): Captain, waiting area (Wartebereich), find a game (Spiel suchen), offer a game (Spiel anbieten), open games (Offene Spiele), venue selection (Hallenwahl), remove venue (Halle streichen);
 // Einspringer = "substitute player", mit Erklärung im Text.
+import { RUECKBUCHUNG_ZUSATZ_DE, RUECKBUCHUNG_ZUSATZ_EN } from "@/lib/rueckbuchung-zusatz";
 import { GAST_SICHT_TEXT } from "./profil-gast";
 import type { HilfeBereich } from "./hilfe-sichtbar";
 import { ZAHLUNGEN_AUS_HINWEIS } from "./zahlungen-aus";
@@ -108,7 +109,7 @@ export const HILFE_DE: HilfeTexte = {
         { id: "kostet", bereich: "offen", q: "Was kostet das?", absaetze: [p("Die Anmeldung und alle Funktionen sind kostenlos. Bezahlt wird nur die Halle: **{p60}** für 60 Minuten, **{p90}** für 90 Minuten. Der Preis wird durch alle zahlenden Spieler geteilt.")] },
         { id: "anteil", bereich: "offen", q: "Wie viel zahle ich genau?", absaetze: [p("Dein Anteil ist der Hallenpreis geteilt durch die Zahl der zahlenden Spieler. Du machst dich bereit; abgerechnet wird erst zur Frist. Je mehr mitspielen, desto weniger zahlt jeder. Bei 12 Spielern sind es {anteil12}.")] },
         { id: "bezahlen", bereich: "offen", q: "Wie bezahle ich?", absaetze: [p("Dein Anteil wird zur Frist abgerechnet, vorher wird nichts berechnet. Wie du bezahlst, siehst du in der Lobby. Einen Beleg als PDF bekommst du automatisch.")] },
-        { id: "rueckerstattung", bereich: "offen", q: "Wann bekomme ich mein Geld zurück?", liste: ["Bis 48 Stunden vor Anstoß abmelden: Es wird nichts berechnet.", "Spiel abgesagt oder zu wenige Spieler: Ein bereits gezahlter Betrag wird erstattet, auf dem Zahlungsweg, den du genutzt hast.", "Eine Zahlung klappt nicht: Du hast 2 Stunden zum Nachzahlen. Klappt auch das nicht, wird das Spiel abgesagt, und alle bekommen ihr Geld zurück."] },
+        { id: "rueckerstattung", bereich: "offen", q: "Wann bekomme ich mein Geld zurück?", liste: ["Bis 48 Stunden vor Anstoß abmelden: Es wird nichts berechnet.", "Spiel abgesagt oder zu wenige Spieler: Ein bereits gezahlter Betrag wird erstattet, auf dem Zahlungsweg, den du genutzt hast.", "Eine Zahlung klappt nicht: Du hast 2 Stunden zum Nachzahlen. Klappt auch das nicht, wird das Spiel abgesagt, und alle bekommen ihr Geld zurück.", RUECKBUCHUNG_ZUSATZ_DE] },
       ],
     },
     {
@@ -219,7 +220,7 @@ export const HILFE_EN: HilfeTexte = {
         { id: "kostet", bereich: "offen", q: "What does it cost?", absaetze: [p("Signing up and all features are free of charge. Only the venue is paid for: **{p60}** for 60 minutes, **{p90}** for 90 minutes. The price is split among all paying players.")] },
         { id: "anteil", bereich: "offen", q: "How much exactly do I pay?", absaetze: [p("Your share is the venue price divided by the number of paying players. You mark yourself as ready; you are only charged at the deadline. The more players join, the less each one pays. With 12 players it is {anteil12}.")] },
         { id: "bezahlen", bereich: "offen", q: "How do I pay?", absaetze: [p("Your share is charged at the deadline; nothing is charged before. You see how you pay in the lobby. You automatically receive a receipt as a PDF.")] },
-        { id: "rueckerstattung", bereich: "offen", q: "When do I get my money back?", liste: ["Withdraw from the game up to 48 hours before kick-off: nothing is charged.", "Game cancelled or too few players: anything you have already paid is refunded to the payment method you used.", "A payment fails: you have 2 hours to pay again. If that does not work either, the game is cancelled and everyone is refunded."] },
+        { id: "rueckerstattung", bereich: "offen", q: "When do I get my money back?", liste: ["Withdraw from the game up to 48 hours before kick-off: nothing is charged.", "Game cancelled or too few players: anything you have already paid is refunded to the payment method you used.", "A payment fails: you have 2 hours to pay again. If that does not work either, the game is cancelled and everyone is refunded.", RUECKBUCHUNG_ZUSATZ_EN] },
       ],
     },
     {

@@ -3,6 +3,7 @@
 // Job-Schritt (alle 5 Minuten, auch sofort aufrufbar): Ist das Nachzahlfenster einer gescheiterten Abbuchung abgelaufen (Kartenfehler, Fenster nach grace.ts), wird das Spiel
 // AUTOMATISCH abgesagt (System-Absage ohne Akteur) und alle bereits Abgebuchten bekommen ihren Anteil voll zurueck. Zuvor wird bei Stripe geklaert, dass kein bestaetigbarer
 // PaymentIntent der Zeile mehr offen ist (prepareReleases): ein spaeter Erfolg wuerde sonst doppelt zahlen lassen.
+import { RUECKBUCHUNG_ZUSATZ_DE } from "@/lib/rueckbuchung-zusatz";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { matches, paymentCharges } from "@/db/schema";
@@ -13,7 +14,7 @@ import { reconcileKnownIntents } from "./charge-retry";
 import { requestMatchCancel } from "./refund";
 import { matchIdOf } from "./charge-context";
 
-export const CANCEL_REASON = "Zur Frist ist die Zahlung nicht für alle Plätze zustande gekommen. Alle bekommen ihren Anteil zurück.";
+export const CANCEL_REASON = "Zur Frist ist die Zahlung nicht für alle Plätze zustande gekommen. Alle bekommen ihren Anteil zurück. " + RUECKBUCHUNG_ZUSATZ_DE;
 
 /**
  * Offener Platz: eine Ursprungszeile ohne Ersatz (resolution null) ODER eine Altzeile aus der Nachruecker-Zeit (resolution 'replaced'), deren Nachruecker nichts bezahlt hat
