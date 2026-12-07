@@ -7,6 +7,7 @@ import { runChargesIfDue } from "@/server/payments/charge-trigger";
 import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { runSubstitutes } from "@/server/payments/substitute";
+import { resumeUntil } from "@/server/pause-resume";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch, reloadMatch } from "./helpers";
 
@@ -97,7 +98,10 @@ describe("Wartende: das Feld steht mit der Abbuchung fest", () => {
     expect(res).toMatchObject({ released: 0, filled: 0 });
     expect((await platz(g.match.id, g.warten[0].id)).teamId).toBeNull();
     expect(await db.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, g.match.id), eq(paymentCharges.userId, g.warten[0].id)))).toHaveLength(0);
-    expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].cancelRequestedAt).not.toBeNull();
+    // Diagnose (einmal rot im Volllauf, allein grün): warum wurde nicht abgesagt?
+    const spielJetzt = (await db.select().from(matches).where(eq(matches.id, g.match.id)))[0];
+    const diagnose = JSON.stringify({ res, status: spielJetzt.status, karte: await cardPaymentsEnabled(), zahlungen: await paymentsEnabled(), pause: await resumeUntil(), zeile: (await db.select().from(paymentCharges).where(eq(paymentCharges.id, fail.id)))[0] });
+    expect(spielJetzt.cancelRequestedAt, diagnose).not.toBeNull();
   });
 
   it("solange das Fenster läuft: keine Absage und kein Nachrücken", async () => {
