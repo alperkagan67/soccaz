@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync, statSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { MESSAGES, translator, type MessageKey } from "@/lib/i18n";
 import { dashboardStand, groupByKind, matchBadge } from "@/lib/my-games";
@@ -47,6 +48,8 @@ const DE_ALT: Record<string, string> = {
   "myGame.window": "{from} bis {to} Uhr",
   "myGame.minutes": "{min} Min"
 };
+// Schlüssel, deren Text in beiden Sprachen gleich ist (nur Platzhalter, Kürzel)
+const GLEICH_ERLAUBT = new Set(["myGame.vs", "stand.detail.game"]);
 const en = translator("en");
 const fmt = (d: Date) => "D" + d.getUTCDate();
 const D = (tag: number) => new Date(Date.UTC(2026, 11, tag, 18, 0));
@@ -60,6 +63,7 @@ describe("Schlüssel stand.*, badge.*, kind.*, phase.*", () => {
       expect(d, k).toBe(alt);
       expect(e?.trim().length, k).toBeGreaterThan(0);
       expect(e, k).not.toMatch(/[äöüß]/);
+      if (!GLEICH_ERLAUBT.has(k)) expect(e, `${k}: Englisch ist noch der deutsche Text`).not.toBe(d);
       expect(vars(e), k).toEqual(vars(d));
     }
   });
@@ -150,5 +154,51 @@ describe("MyGames.tsx (Start, Suche): kein fester deutscher Text", () => {
     const { readFileSync } = await import("node:fs");
     const { festerText } = await import("./fester-text");
     expect(festerText(readFileSync("src/components/MyGames.tsx", "utf8"))).toEqual([]);
+  });
+});
+
+/** Letztes Argument des Aufrufs, der bei `start` (Index des Namens) beginnt (Klammern und Zeichenketten werden mitgezählt). */
+function letztesArgument(text: string, start: number): string {
+  let i = text.indexOf("(", start);
+  let tiefe = 0;
+  let aktuell = "";
+  const args: string[] = [];
+  for (; i < text.length; i++) {
+    const z = text[i];
+    if (z === "(" || z === "{" || z === "[") tiefe++;
+    if (z === ")" || z === "}" || z === "]") tiefe--;
+    if (tiefe === 0) break;
+    if (z === "," && tiefe === 1) { args.push(aktuell); aktuell = ""; } else if (!(tiefe === 1 && (z === "(" ))) aktuell += z;
+  }
+  args.push(aktuell);
+  return args.map((x) => x.trim()).filter(Boolean).pop() ?? ""; // ein abschließendes Komma zählt nicht
+}
+const alle = (dir: string): string[] => readdirSync(dir).flatMap((n) => { const p = dir + "/" + n; return statSync(p).isDirectory() ? alle(p) : [p]; });
+
+describe("t kommt an jeder Aufrufstelle an (Backlog 689b1, Review: ein fehlendes t fiel keinem Test auf)", () => {
+  const quellen = alle("src").filter((p) => p.endsWith(".ts") || p.endsWith(".tsx")).filter((p) => !p.endsWith("src/lib/my-games.ts"));
+  for (const name of ["dashboardStand", "matchBadge", "groupByKind"]) {
+    it(name + ": jeder Aufruf außerhalb der Definition übergibt t als letztes Argument", () => {
+      let gefunden = 0;
+      for (const datei of quellen) {
+        const text = readFileSync(datei, "utf8");
+        for (let i = text.indexOf(name + "("); i >= 0; i = text.indexOf(name + "(", i + 1)) {
+          if (text.slice(Math.max(0, i - 9), i) === "function ") continue;
+          gefunden++;
+          expect(letztesArgument(text, i), datei + ": " + name).toBe("t");
+        }
+      }
+      expect(gefunden, name + ": mindestens die Aufrufe in page.tsx und MeineSpieleLook.tsx").toBeGreaterThanOrEqual(2);
+    });
+  }
+  it("MyGames.tsx zeigt die Phase über den Schlüssel, nicht den deutschen Satz", () => {
+    const q = readFileSync("src/components/MyGames.tsx", "utf8");
+    expect(q).toContain("t(g.phaseKey)");
+    expect(q).not.toContain("{g.phase}");
+  });
+  it("Gegenprobe des Lesers: erkennt ein fehlendes t", () => {
+    expect(letztesArgument("x = matchBadge(g, now)", 4)).toBe("now");
+    expect(letztesArgument("x = matchBadge(g, now, t)", 4)).toBe("t");
+    expect(letztesArgument("dashboardStand({ a: f(1, 2), b: [1, 2] }, (d) => g(d, l), t)", 0)).toBe("t");
   });
 });
