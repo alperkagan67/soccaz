@@ -133,8 +133,8 @@ async function scenario(browser: import("@playwright/test").Browser, model: Mode
   expect(venueText[0].venue_text).toContain(venueName);
   await a.reload();
   await expect(async () => {
-    // Spielort: Box mit Name (Halle aus der Liste) oder Eingabefeld (freier Text)
-    if (await a.getByLabel("Ort / Halle").count()) await expect(a.getByLabel("Ort / Halle")).toHaveValue(new RegExp(venueName));
+    // Spielort: Box mit Name (Halle aus der Liste) oder Auswahlfeld (569: kein freier Text mehr)
+    if (await a.getByTestId("venue-select").count()) await expect(a.locator("#venue option:checked")).toContainText(venueName);
     else await expect(a.getByTestId("venue-name")).toContainText(venueName);
   }).toPass({ timeout: 10_000 });
 

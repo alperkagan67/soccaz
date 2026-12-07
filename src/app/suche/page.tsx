@@ -5,6 +5,8 @@ import { DateField } from "@/components/ui/DateField";
 import { BoardSection } from "@/components/BoardSection";
 import { MyGames } from "@/components/MyGames";
 import { Challenges } from "@/components/Challenges";
+import { translate } from "@/lib/i18n";
+import { getLocale } from "@/server/locale";
 import { SPIELART_TEXT } from "@/lib/spielarten-texte";
 import { CITIES, filterSchema } from "@/lib/validation";
 import { myChallenges } from "@/server/requests";
@@ -14,7 +16,10 @@ import { sucheAssistentAn } from "@/server/suche-assistent";
 import { lookAn } from "@/server/look-schalter";
 import { ListenKopf } from "@/components/look/ListenLook";
 
-export const metadata: Metadata = { title: "Offene Spiele" };
+// Seitentitel (Tab) in der Sprache des Nutzers (Backlog 712); Deutsch bleibt "Offene Spiele".
+export async function generateMetadata(): Promise<Metadata> {
+  return { title: translate(await getLocale(), "nav.requests") };
+}
 
 export default async function SearchPage({ searchParams }: PageProps<"/suche">) {
   const raw = await searchParams;

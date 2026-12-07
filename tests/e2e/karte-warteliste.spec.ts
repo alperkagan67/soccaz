@@ -1,6 +1,7 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady, clickWhenReady } from "./flows";
 import { closeContexts, closeTestDb, futureLocal, newUser, run } from "./helpers";
+import { halleWaehlen } from "./halle-auswahl";
 import { alsAltspiel, vollesTeamAnlegen } from "./helpers-team";
 import { query, seedCardReady, setPlatformSetting, userIdByEmail } from "./helpers-db";
 
@@ -45,7 +46,7 @@ test("Wartende sehen nur einen Hinweis (keine Kartenbitte), vor und nach der Bes
   await vollesTeamAnlegen(org.page, org.key, run);
   await org.page.goto("/app/privatspiel/neu");
   await org.page.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
-  await org.page.getByLabel("Halle und Adresse").fill(`E2E Wartehalle ${run}, Hauptstr. 8`);
+  await halleWaehlen(org.page);
   await slow(org.page.getByLabel("Spieler insgesamt")).toHaveValue("10");
   await org.page.getByLabel("Spieler insgesamt").fill("12");
   await org.page.getByLabel("Miete als Betrag").check();

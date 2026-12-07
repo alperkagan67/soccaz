@@ -58,9 +58,11 @@ describe("PrivateHallPanel", () => {
     expect(steht).toContain("Halle oder Termin ändern");
     expect(steht).not.toContain("Die Halle hat nicht zugesagt");
   });
-  it("Halle ohne Zugang gewählt: kein Zusage-Hinweis; ohne Halle: Freitextfeld", () => {
+  it("Halle ohne Zugang gewählt: kein Zusage-Hinweis; ohne Halle: kein Freitextfeld, Auswahl und Hinweis zur Hallenliste", () => {
     expect(panel({ aktuelleHalleId: "h2" })).not.toContain("private-hall-muss-zusagen");
-    expect(panel({ aktuelleHalleId: null })).toContain('name="venueText"');
+    const ohne = panel({ aktuelleHalleId: null });
+    expect(ohne).not.toContain('name="venueText"');
+    expect(ohne).toContain('href="/hallen"');
   });
   it("Zustand: nur Privatspiele in der Lobby; Neuwahl offen = abgesagt, Anfrage läuft = angefragt, sonst steht", () => {
     const base = { kind: "private", status: "lobby", schedulingOpen: false, vetoStatus: "none" } as const;
