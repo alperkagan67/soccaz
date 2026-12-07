@@ -136,3 +136,32 @@ describe("Fokus nach Zusage (Review 680)", () => {
     expect(q).toContain("<Statuszeile.Provider value={statuszeile}>");
   });
 });
+
+describe("F2 (unter der Kopfleiste) und F3 (veraltete Seite)", () => {
+  it("F2: beide Fokusziele haben scroll-mt-20 (80 px > Kopfleiste 57 px)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const q = readFileSync("src/app/halle/Antwort.tsx", "utf8");
+    expect(q).toMatch(/data-testid="halle-antwort"[^>]*className="scroll-mt-20 /);
+    expect(q).toMatch(/className="scroll-mt-20 [^"]*" data-testid="inquiry-erledigt"/);
+  });
+  it("F3: eine veraltete Seite meldet den Hinweis an die Statuszeile (art hinweis), ein anderer Fehler nicht", async () => {
+    const { beiErfolg } = await import("@/app/halle/Antwort");
+    const melde = vi.fn();
+    await beiErfolg({ error: HALL_TEXTS.stale }, melde, "erfolg");
+    expect(melde).toHaveBeenLastCalledWith(HALL_TEXTS.stale, "hinweis");
+    melde.mockClear();
+    await beiErfolg({ error: HALL_TEXTS.late }, melde, "erfolg");
+    expect(melde).toHaveBeenCalledTimes(1); // nur das Leeren am Anfang
+    expect(melde).toHaveBeenCalledWith("");
+    melde.mockClear();
+    await beiErfolg({ ok: true }, melde, "erfolg");
+    expect(melde).toHaveBeenLastCalledWith("erfolg");
+  });
+  it("F3: Hinweis-Meldung wird mit Warnzeichen und Fehlerstil gerendert, Erfolg mit Haken", async () => {
+    const { naechsteMeldung } = await import("@/app/halle/Antwort");
+    expect(naechsteMeldung({ text: "", nr: 0 }, "x", "hinweis")).toMatchObject({ art: "hinweis", nr: 1 });
+    expect(naechsteMeldung({ text: "", nr: 0 }, "x")).toMatchObject({ art: "ok" });
+    const { readFileSync } = await import("node:fs");
+    expect(readFileSync("src/app/halle/Antwort.tsx", "utf8")).toContain('art === "hinweis" ? "card error font-semibold"');
+  });
+});

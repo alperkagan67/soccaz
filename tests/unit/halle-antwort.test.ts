@@ -53,7 +53,7 @@ describe("beiErfolg: überlappende Klicks auf zwei Karten", () => {
 describe("AntwortRahmen", () => {
   it("leerer Status-Bereich vor den Karten, kein Text ohne Meldung", () => {
     const m = renderToStaticMarkup(createElement(AntwortRahmen, null, createElement("p", null, "Karten")));
-    expect(m).toBe('<div role="status" data-testid="halle-antwort" tabindex="-1" class="outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"></div><p>Karten</p>');
+    expect(m).toBe('<div role="status" data-testid="halle-antwort" tabindex="-1" class="scroll-mt-20 outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"></div><p>Karten</p>');
   });
 });
 
@@ -64,8 +64,8 @@ describe("zweimal derselbe Wortlaut", () => {
     expect(zwei.text).toBe(eins.text);
     expect(zwei.nr).toBe(eins.nr + 1);
     const f = lies("src/app/halle/Antwort.tsx");
-    expect(f).toContain("<p key={nr} ");
-    expect(f).toContain("setStand((alt) => naechsteMeldung(alt, neu))");
+    expect(f).toContain("<p key={nr} className=");
+    expect(f).toContain("setStand((alt) => naechsteMeldung(alt, neu, a))");
   });
 });
 

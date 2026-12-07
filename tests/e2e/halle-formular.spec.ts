@@ -43,6 +43,14 @@ async function setup(browser: Browser, n: string, deadline = "now() + interval '
 
 const inquiryOf = (boss: Page, n: string) => boss.getByTestId("inquiry").filter({ hasText: hall(n) });
 
+// F2 (Erstnutzer 680): die Meldung liegt im sichtbaren Bereich UNTER der sticky Kopfleiste (57 px) und wird nicht von ihr verdeckt.
+async function meldungSichtbar(page: Page, ort: import("@playwright/test").Locator) {
+  await expect(ort).toBeInViewport();
+  const box = (await ort.boundingBox())!;
+  expect(box.y).toBeGreaterThanOrEqual(57);
+  expect(await ort.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+}
+
 test("Ablehnen-Formular: Fehler am Feld, Fokus auf die Radiogruppe, sonstiges braucht Text (Browser), zu kurzer Text (Aktion), Grund wird gespeichert", async ({ browser }) => {
   const { boss, matchId, venueId } = await setup(browser, "1");
   await boss.goto("/halle");
@@ -73,7 +81,7 @@ test("Ablehnen-Formular: Fehler am Feld, Fokus auf die Radiogruppe, sonstiges br
   await clickReady(inquiry.getByRole("button", { name: "Ablehnung senden" }));
   await expect(inquiryOf(boss, "1")).toHaveCount(0);
   await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // Review 680: nach 'Ablehnung senden' Fokus auf der Statuszeile, nicht BODY
-  await expect(boss.getByTestId("halle-antwort")).toBeInViewport();
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort"));
   // die einzige angefragte Halle ist belegt: „keine Halle frei“ löscht die Anfragezeilen (der Beweiseintrag bleibt), die Teams wählen einen neuen Termin
   expect(await query("select 1 from match_hall_requests where match_id = $1 and venue_id = $2", [matchId, venueId])).toHaveLength(0);
   const [ev] = await query<{ reason_code: string; reason: string | null; hash_version: number }>("select reason_code, reason, hash_version from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId]);
@@ -243,6 +251,9 @@ test("Veraltete Anfrage (neuer Termin): die alte Seite ändert nichts, die neue 
   await expect(boss.getByText("Diese Anfrage hat sich geändert").first()).toBeVisible();
   await expect(boss.getByText("Bitte lade die Seite neu")).toHaveCount(0); // Backlog 680 a: die Liste ist schon aktualisiert, keine Bitte um Neuladen
   await expect(boss.getByText("Die Liste ist jetzt aktualisiert").first()).toBeVisible();
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // F3: veraltete Seite: Fokus auf der Statuszeile mit der Meldung, nie BODY
+  await expect(boss.getByTestId("halle-antwort")).toContainText("Diese Anfrage hat sich geändert");
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort"));
   expect(await statusOf(matchId, venueId)).toBe("pending");
 });
 
@@ -270,11 +281,12 @@ test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", a
   await expect(karte.getByText("Diese Anfrage ist schon beantwortet. Du musst nichts weiter tun.")).toBeVisible(); // die Meldung steht an der Karte
   await expect(karte.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe mehr
   await expect(karte.getByTestId("inquiry-erledigt")).toBeFocused(); // F1: der Fokus liegt auf der Meldung der Karte, nicht auf BODY
+  await meldungSichtbar(boss, karte.getByTestId("inquiry-erledigt")); // F2
   await clickReady(karte.getByRole("button", { name: "Liste aktualisieren" })); // nächster Schritt: weiche Aktualisierung
   await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // danach ist die alte Karte weg
   await expect(boss.getByText("Die Liste ist aktualisiert.")).toBeVisible();
   await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // F1: Fokus auf die Statuszeile am Listenkopf, nie BODY
-  await expect(boss.getByTestId("halle-antwort")).toBeInViewport(); // und in Sicht (nearest)
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort")); // und in Sicht, nicht unter der Kopfleiste (F2)
   expect(await statusOf(matchId, venueId)).toBe("confirmed");
   expect(await query("select 1 from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId])).toHaveLength(0);
 });
@@ -290,6 +302,7 @@ test("Zugang zwischen Anzeige und Klick entzogen: nichts geändert, die Seite is
   await expect(inquiry.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe, kein Aktualisieren-Knopf
   await expect(inquiry.getByRole("button", { name: "Liste aktualisieren" })).toHaveCount(0);
   await expect(inquiry.getByTestId("inquiry-erledigt")).toBeFocused(); // F1: Fokus auf der Meldung, nicht auf BODY
+  await meldungSichtbar(boss, inquiry.getByTestId("inquiry-erledigt")); // F2
   const kontakt = inquiry.getByRole("link", { name: "schreib uns." });
   await expect(kontakt).toHaveAttribute("href", "/kontakt");
   expect((await kontakt.boundingBox())!.height).toBeGreaterThanOrEqual(44);
@@ -307,5 +320,5 @@ test("Halle ist frei (Erfolg): Statuszeile ist fokussiert und in Sicht", async (
   await clickReady(inquiryOf(boss, "12").getByRole("button", { name: "Halle ist frei" }));
   await expect.poll(() => statusOf(matchId, venueId)).toBe("confirmed");
   await expect(boss.getByTestId("halle-antwort")).toBeFocused();
-  await expect(boss.getByTestId("halle-antwort")).toBeInViewport();
+  await meldungSichtbar(boss, boss.getByTestId("halle-antwort"));
 });
