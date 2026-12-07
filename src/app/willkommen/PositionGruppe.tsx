@@ -4,6 +4,8 @@
 // „Position, Gruppe, Tor, 1 von 5“). Gespeichert werden die vorhandenen Werte (POSITIONS in src/lib/validation.ts); „Tor“ und „Sturm“ sind nur die Beschriftung von Torwart und Angriff.
 import type { SchrittProps } from "@/components/ui/Assistent";
 import { positionAnzeige } from "@/lib/position-anzeige";
+import { wk } from "@/lib/i18n-willkommen";
+import type { Locale } from "@/lib/i18n";
 
 const OPTIONEN = [
   ["Torwart", positionAnzeige("Torwart")],
@@ -16,14 +18,14 @@ const OPTIONEN = [
 /** Anzeigebeschriftung zum gespeicherten Wert (nur Anzeige: gespeichert wird weiter Torwart/Angriff). */
 export const positionBeschriftung = (wert: string): string => positionAnzeige(wert);
 
-export function PositionGruppe({ p }: { p: SchrittProps }) {
+export function PositionGruppe({ p, locale = "de" }: { p: SchrittProps; locale?: Locale }) {
   const gewaehlt = p.werte.position ?? "";
   const fehler = p.fehler.position;
   const fehlerId = "field-position-error";
   return (
     <fieldset role="radiogroup" className="ak-pos-gruppe" data-field="position" aria-required="true" aria-invalid={fehler ? true : undefined} aria-describedby={fehler ? fehlerId : undefined}>
       <legend className="label">
-        Position <span>Pflichtfeld</span>
+        {wk(locale, "Position")} <span>{wk(locale, "Pflichtfeld")}</span>
       </legend>
       <div className="ak-pos-raster">
         {OPTIONEN.map(([wert, beschriftung], i) => (
@@ -37,7 +39,7 @@ export function PositionGruppe({ p }: { p: SchrittProps }) {
               required
               {...(fehler && i === 0 ? { "data-fehler-fokus": true } : {})}
             />
-            <span>{beschriftung}</span>
+            <span>{wk(locale, beschriftung)}</span>
           </label>
         ))}
       </div>
