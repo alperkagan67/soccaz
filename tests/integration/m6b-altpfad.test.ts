@@ -4,6 +4,7 @@ import { db } from "@/db";
 import { auditLog, matchParticipants, matches } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
 import { ALTGELD_ABSAGE_HINWEIS, ALTGELD_PLATZ_GESPERRT, BEZAHLUNG_NICHT_MOEGLICH } from "@/server/wallet";
+import { LOBBY_PAUSE_TEXT } from "@/lib/lobby-pause";
 import { cancelMatch, finalConfirm, leaveLobby, removeParticipant, setReady } from "@/server/lobby";
 import { closeLobbiesAtDeadline } from "@/server/scheduled";
 import { setSetting } from "@/server/settings";
@@ -37,17 +38,18 @@ async function privatspiel(hoursAhead: number, priceCents = 8000) {
 }
 
 describe("Zahlungen AN, Karte AUS: Bezahlen ist gerade nicht möglich", () => {
-  it("neues Bereit wird mit dem neutralen Text abgewiesen; nichts gebucht, nicht bereit", async () => {
+  it("neues Bereit wird mit dem Text der Bezahlpause abgewiesen; nichts gebucht, nicht bereit", async () => {
     const m = await makeMatch({ hoursAhead: 72, priceCents: 8000, costCents: 8000 });
-    await expect(setReady(m.adminA.id, m.match.id, true)).rejects.toThrow(BEZAHLUNG_NICHT_MOEGLICH);
+    await expect(setReady(m.adminA.id, m.match.id, true)).rejects.toThrow(LOBBY_PAUSE_TEXT);
     expect((await platz(m.match.id, m.adminA.id)).readyAt).toBeNull();
     expect(await buchungen(m.match.id)).toHaveLength(0);
     expect(BEZAHLUNG_NICHT_MOEGLICH).not.toMatch(/Guthaben|Support|Aufladen/);
+    expect(LOBBY_PAUSE_TEXT).not.toMatch(/Guthaben|Support|Aufladen/); // der in der Pause geworfene Text
   });
 
   it("die letzte Bestätigung wird abgewiesen, nichts fixiert, nichts abgerechnet (auch bei kurzem Vorlauf)", async () => {
     const m = await privatspiel(30);
-    await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(BEZAHLUNG_NICHT_MOEGLICH);
+    await expect(finalConfirm(m.adminA.id, m.match.id)).rejects.toThrow(LOBBY_PAUSE_TEXT);
     const nach = await reloadMatch(m.match.id);
     expect([nach.homeFinalAt, nach.finalShareCents, nach.settledAt]).toEqual([null, null, null]);
     expect(await buchungen(m.match.id)).toHaveLength(0);

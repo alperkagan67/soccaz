@@ -11,7 +11,8 @@ import { paymentsEnabled } from "@/server/settings";
 import { sucheAssistentAn } from "@/server/suche-assistent";
 import { EINSTIEG_ALT, sucheEinstieg } from "@/lib/suche-einstieg";
 import { LobbyBoard } from "./LobbyBoard";
-import { guestBoardEntries } from "@/lib/guest-board";
+import { isPlatformAdmin } from "@/lib/roles";
+import { boardFuerAngemeldete, guestBoardEntries } from "@/lib/guest-board";
 
 /** Lädt die offenen Lobbys und Suchen samt dem, was die angemeldete Person damit tun kann, und zeigt sie. `limit` kürzt die Liste. */
 export async function BoardSection({ filter = {}, limit }: { filter?: BoardFilter; limit?: number }) {
@@ -25,7 +26,7 @@ export async function BoardSection({ filter = {}, limit }: { filter?: BoardFilte
   const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
   const proto = h.get("x-forwarded-proto") ?? (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
   const cut = limit ? all.slice(0, limit) : all;
-  const shown = user ? cut : guestBoardEntries(cut); // Gäste: nur Initialen, schon auf dem Server (nicht erst im Browser)
+  const shown = user ? boardFuerAngemeldete(cut, { id: user.id, plattformAdmin: isPlatformAdmin(user) }) : guestBoardEntries(cut); // Gäste: nur Initialen, schon auf dem Server (nicht erst im Browser)
   // Leere Liste (Erstnutzer B4, Befund 5): bei eingeschaltetem Assistenten eine Aktion „Spiel suchen“, nur auf /suche (ohne limit); die Startseite (limit 6) hat die Karte „Teamspiel“ mit demselben Knopf; Schalter AUS bleibt der Text wie bisher
   const einstieg = sucheEinstieg(await sucheAssistentAn(), Boolean(user));
   const leerAktion = limit || einstieg.label === EINSTIEG_ALT.label ? null : einstieg;
