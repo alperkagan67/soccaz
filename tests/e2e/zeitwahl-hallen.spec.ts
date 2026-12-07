@@ -12,9 +12,11 @@ test.setTimeout(150_000);
 
 const halleIds: string[] = [];
 const teamIds: string[] = [];
+const pausierteTesthallen: string[] = []; // Testhallen aus global-setup (569), die für die Dauer eines Tests ruhen und danach wieder aktiv werden
 
 test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
+  for (const id of pausierteTesthallen.splice(0)) await query("update venues set active = true where id = $1", [id]);
   for (const id of halleIds.splice(0)) {
     await query("delete from venue_closures where venue_id = $1", [id]);
     await query("delete from venue_opening_hours where venue_id = $1", [id]);
@@ -34,6 +36,8 @@ async function teststadt(): Promise<string> {
     if (c === "Andere (NRW)") continue;
     const [{ n }] = await query<{ n: number }>("select count(*)::int as n from venues where city = $1 and name not like $2", [c, "E2E Testhalle %"]); // die Testhallen aus global-setup (569, je Stadt eine, ohne Zeiten) zählen nicht als Halle
     if (n === 0) {
+      // die Testhalle der Stadt (aufAnfrage, ohne Zeiten) ruht für diesen Test: sonst wäre die Stadt nie „ohne freie Halle“
+      for (const t of await query<{ id: string }>("update venues set active = false where city = $1 and name like $2 and active returning id", [c, "E2E Testhalle %"])) pausierteTesthallen.push(t.id);
       const [v] = await query<{ id: string }>("insert into venues (name, city, is_partner, active, approval_status) values ($1, $2, true, true, 'approved') returning id", [`E2E Zeitwahl Halle ${run}`, c]);
       halleIds.push(v.id);
       await query("insert into venue_opening_hours (venue_id, weekday, opens_min, closes_min) select $1, d, 1020, 1320 from generate_series(1, 5) d", [v.id]);

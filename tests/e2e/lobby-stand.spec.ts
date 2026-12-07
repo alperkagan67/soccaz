@@ -429,7 +429,6 @@ test("Leiste, gescrollt: Spielort-Karte halb unter der Kopfzeile = Leiste; Haupt
   await setPlatformSetting("payments_enabled", false);
   const { a, matchId } = await setupLobby(browser, "llg");
   const url = `/lobby/${matchId}`;
-  await query("update matches set kind = 'private' where id = $1", [matchId]);
   await a.setViewportSize({ width: 390, height: 844 });
   const bereit = async (aktion: string) => {
     await a.goto(url);
@@ -450,6 +449,8 @@ test("Leiste, gescrollt: Spielort-Karte halb unter der Kopfzeile = Leiste; Haupt
   expect(feld.abschnittOben, "Aufbau: der Abschnitt beginnt über der Kopfzeile").toBeLessThan(feld.kopf);
   expect(feld.feldUnten, "Aufbau: das Feld selbst liegt schon unter der Kopfzeile verschwunden").toBeLessThanOrEqual(feld.kopf + 1);
   await expect(a.locator("[data-lobby-leiste]"), "Spielort halb unter der Kopfzeile: die Leiste steht").toHaveCount(1);
+  // ab hier als Privatspiel (der Hauptknopf-Fall bleibt unverändert); das Privatspiel ohne Halle prüft der Test „Leiste, Privatspiel des Veranstalters“ weiter oben (dort ist das Feld im Panel eingeklappt; mit abgesagter Halle gibt es keine Hauptaktion und damit keine Leiste)
+  await query("update matches set kind = 'private' where id = $1", [matchId]);
   // 2) Hauptknopf: nach dem Setzen der Halle ist „Bereit machen“ der echte Hauptknopf; halb unter der Kopfzeile = keine Leiste
   await halleSetzen(matchId);
   await bereit("bereit");
