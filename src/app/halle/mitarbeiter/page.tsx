@@ -9,8 +9,12 @@ import { EinladenForm } from "./EinladenForm";
 import { EntfernenKnopf } from "./EntfernenKnopf";
 import { lookAn } from "@/server/look-schalter";
 import { HalleKopf } from "@/app/halle/HalleLook";
+import { getT } from "@/server/locale";
 
-export const metadata: Metadata = { title: "Mitarbeiter", robots: { index: false } };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("halle.mitarbeiter.title"), robots: { index: false } };
+}
 
 /**
  * Für Hallenbetreiber: Mitarbeiter der eigenen Halle einladen und entfernen (Vertrag 011 v4, AC-17/18). Jeder Mitarbeiter hat einen eigenen, persönlichen Zugang (eigenes Google-Konto).
@@ -18,6 +22,7 @@ export const metadata: Metadata = { title: "Mitarbeiter", robots: { index: false
  */
 export default async function MitarbeiterPage() {
   await connection();
+  const { locale, t } = await getT();
   const user = await requireVenueManager("/halle/mitarbeiter");
   const hallen = await meineHallenKalender(user.id);
   const teams = await Promise.all(hallen.map(async (h) => ({ halle: h, zeilen: await listColleagues(user.id, h.id) })));
@@ -25,22 +30,22 @@ export default async function MitarbeiterPage() {
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-6" {...(imLook ? { "data-halle": "" } : {})}>
       {imLook ? (
-        <HalleKopf titel="Mitarbeiter" rueckweg />
+        <HalleKopf titel={t("halle.mitarbeiter.title")} rueckweg />
       ) : (
         <>
           <p>
             <Link href="/halle" className="underline">
-              Meine Halle
+              {t("halle.mitarbeiter.zurueck")}
             </Link>
           </p>
-          <h1 className="text-2xl font-bold">Mitarbeiter</h1>
+          <h1 className="text-2xl font-bold">{t("halle.mitarbeiter.title")}</h1>
         </>
       )}
-      <p className="text-sm text-muted">Jeder Mitarbeiter meldet sich mit seinem eigenen Google-Konto an und beantwortet Anfragen für die Halle. Zugänge teilst du nicht: Lade jede Person einzeln ein.</p>
+      <p className="text-sm text-muted">{t("halle.mitarbeiter.lead")}</p>
       {teams.map(({ halle, zeilen }) => (
         <div key={halle.id} className="card space-y-4" data-testid={`mitarbeiter-${halle.id}`}>
           {hallen.length > 1 && <h2 className="text-lg font-semibold">{halle.name}</h2>}
-          <ul className="space-y-2" aria-label={`Zugänge ${halle.name}`}>
+          <ul className="space-y-2" aria-label={t("halle.mitarbeiter.zugaenge", { name: halle.name })}>
             {zeilen.map((z) => {
               const letzte = z.isMe && zeilen.filter((x) => x.kind === "active").length <= 1; // die einzige aktive Person: kein Entfernen anbieten (der Server weist es ohnehin ab)
               return (
@@ -48,32 +53,32 @@ export default async function MitarbeiterPage() {
                 <span>
                   {z.kind === "invited" ? (
                     <>
-                      {z.invitedEmail} <span className="text-sm text-muted">(eingeladen, wartet auf die Anmeldung)</span>
+                      {z.invitedEmail} <span className="text-sm text-muted">{t("halle.mitarbeiter.eingeladen")}</span>
                     </>
                   ) : (
                     <>
-                      {z.name ?? "Mitarbeiter"} {z.isMe && <span className="text-sm text-muted">(du)</span>}
+                      {z.name ?? t("halle.mitarbeiter.standardName")} {z.isMe && <span className="text-sm text-muted">{t("halle.mitarbeiter.du")}</span>}
                     </>
                   )}
                 </span>
                 {letzte ? (
                   <span className="basis-full text-sm text-muted" data-testid="mitarbeiter-letzte">
-                    Du bist die einzige Person mit Zugang. Möchtest du dich entfernen, wende dich an Socaz:{" "}
+                    {t("halle.mitarbeiter.einzige")}{" "}
                     <Link href="/kontakt" className="underline">
-                      Kontakt
+                      {t("halle.mitarbeiter.kontakt")}
                     </Link>
                   </span>
                 ) : (
-                  <EntfernenKnopf action={removeColleagueAction.bind(null, halle.id, z.id)} label={z.kind === "invited" ? "Die Einladung" : z.isMe ? "Dich" : (z.name ?? "Den Mitarbeiter")} />
+                  <EntfernenKnopf action={removeColleagueAction.bind(null, halle.id, z.id)} label={z.kind === "invited" ? t("halle.mitarbeiter.dieEinladung") : z.isMe ? t("halle.mitarbeiter.dich") : (z.name ?? t("halle.mitarbeiter.denMitarbeiter"))} locale={locale} />
                 )}
               </li>
               );
             })}
           </ul>
           {zeilen.length < MAX_ACCESS_PER_VENUE ? (
-            <EinladenForm action={inviteColleagueAction.bind(null, halle.id)} uid={halle.id} />
+            <EinladenForm action={inviteColleagueAction.bind(null, halle.id)} uid={halle.id} locale={locale} />
           ) : (
-            <p className="text-sm">Diese Halle hat die höchste Zahl an Zugängen ({MAX_ACCESS_PER_VENUE}). Entferne zuerst jemanden, um eine weitere Person einzuladen.</p>
+            <p className="text-sm">{t("halle.mitarbeiter.hoechste", { max: MAX_ACCESS_PER_VENUE })}</p>
           )}
         </div>
       ))}
