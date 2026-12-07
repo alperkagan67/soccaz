@@ -17,7 +17,6 @@ const treffer = (text: string): number =>
 
 // Noch offene Stellen mit genauer Anzahl (gerade in anderen Zweigen oder Bereichen bearbeitet). Zahlen dürfen nur sinken; wer eine Datei bereinigt, senkt oder streicht hier den Eintrag.
 const OFFEN: Record<string, number> = {
-  "src/app/matchmaking/page.tsx": 3,
   "src/app/mitspieler/PostForm.tsx": 2,
   "src/app/teams/[slug]/TeamManage.tsx": 1,
   "src/components/ImageUpload.tsx": 1,
