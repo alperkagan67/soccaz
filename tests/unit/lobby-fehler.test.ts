@@ -127,6 +127,7 @@ describe("nach der Bestätigung beider Captains: Lobby bleibt, solange eine gesc
   it("Captain sieht gescheiterte Abbuchungen: Lobby bleibt", () => expect(lobbyBleibtOffen({ ...basis, sichtbareFehler: 2 })).toBe(true));
   it("ohne Fehler: weiter zur Übersicht", () => expect(lobbyBleibtOffen(basis)).toBe(false));
   it("Wartende bleiben in der Lobby (dort steht, was für sie gilt)", () => { expect(lobbyBleibtOffen({ ...basis, wartend: true })).toBe(true); expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, wartend: true })).toBe(false); });
+  it("Erstnutzer B1 Fund 1: Captain mit Wartenden bleibt in der Lobby, solange zugewiesen werden kann", () => { expect(lobbyBleibtOffen({ ...basis, wartendeZuweisen: true })).toBe(true); expect(lobbyBleibtOffen({ ...basis, wartendeZuweisen: false })).toBe(false); expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, wartendeZuweisen: true })).toBe(false); });
   it("ab Anstoß gibt es nichts mehr zu tun", () => expect(lobbyBleibtOffen({ ...basis, vorAnstoss: false, eigenerFehler: true, sichtbareFehler: 1 })).toBe(false));
 });
 

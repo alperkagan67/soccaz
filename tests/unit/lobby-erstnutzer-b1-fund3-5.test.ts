@@ -20,4 +20,11 @@ describe("Lobby für Wartende und Betroffene (Erstnutzer B1)", () => {
     expect(block).toContain("RUECKBUCHUNG_ZUSATZ_DE");
     expect(block, "nur vor Fensterende").toMatch(/fall !== "abgelaufen"/);
   });
+  it("Fund 3 (Teil 1): Hinweis, dass eine Zuweisung die Bestätigungen zurücksetzt, steht in der Warteliste der Captains", () => {
+    const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8").split(String.fromCharCode(13)).join("");
+    const i = seite.indexOf("zuweisung-setzt-zurueck");
+    expect(i, "Hinweis vorhanden").toBeGreaterThan(-1);
+    expect(seite.slice(i - 250, i + 250)).toContain("finalTeams.some");
+    expect(seite.slice(i, i + 400)).toContain("müssen beide Captains neu bestätigen");
+  });
 });

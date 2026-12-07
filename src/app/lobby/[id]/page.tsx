@@ -140,7 +140,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   const wartendDarfGehen = wartend ? await waitingMayLeave(match.id, nowForWindow) : true;
   // Offene Freigabe (3-D-Secure) für einen ÜBERNOMMENEN Anteil: nur der Zahler, nur Ja/Nein (nie Daten des Übernommenen); die eigene steht im Fehlerblock
   const payerFreigabe = cardOn && Boolean(user) && !myFailure?.authorize && user ? await hasOpenAuthorization(user.id, match.id) : false;
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, wartend, ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht })) redirect(`/lobby/${match.id}/uebersicht`);
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, wartend, ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht, wartendeZuweisen: v.canManage && !abgebucht && pendingStrangers.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   // Backlog 430: Kopf und Dein Stand aus derselben Phase. 569: „Bestätigt“ heißt im Rohstatus nur „genug Spieler bereit“; vor der Bestätigung beider Captains sagt der Kopf „Teams bereit“
   const status = PHASE_LABEL[view.phase];
@@ -620,6 +620,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       {pendingStrangers.length > 0 && (
         <section className="card space-y-2">
           <h2 className="font-semibold">{isPrivate ? "Spieler warten auf ihr Team" : "Ersatzspieler warten auf Zuweisung"}</h2>
+          {v.canManage && finalTeams.some((ft) => ft.confirmed) && <p className="text-sm text-muted" data-testid="zuweisung-setzt-zurueck">Weist du jemanden zu, müssen beide Captains neu bestätigen.</p>}
           <ul className="space-y-2 text-sm">
             {pendingStrangers.map((p, i) => (
               <li key={personRef(sicht, p.userId, p.name, i).key} className="flex items-center justify-between gap-2">
