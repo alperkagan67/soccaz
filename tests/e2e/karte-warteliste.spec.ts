@@ -37,7 +37,7 @@ async function hinweisOhneKartenformular(page: Page) {
   await expect(page.getByTestId("waitlist-card-hint")).toBeVisible();
   await expect(page.getByTestId("waitlist-card-hint")).toContainText("rückt niemand mehr nach");
   await expect(page.getByTestId("card-fake")).toHaveCount(0);
-  await expect(page.getByLabel(/Ich erlaube Soccaz/)).toHaveCount(0);
+  await expect(page.getByLabel(/Ich erlaube Socaz/)).toHaveCount(0);
 }
 
 test("Wartende sehen nur einen Hinweis (keine Kartenbitte), vor und nach der Bestätigung beider Captains, und bleiben in der Lobby", async ({ browser }) => {
