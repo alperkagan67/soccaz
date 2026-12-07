@@ -87,6 +87,7 @@ Deine Rolle:
 - Worktree erst entfernen, wenn der Worker ihn mit "Worktree frei" freigegeben hat (Abschnitt 3a).
 - PR-Text per `gh api` setzen, wenn `gh pr edit` scheitert: Abschnitt 3a.
 - PR-Text-Überschriften: CLAUDE.md, Stolperfallen. In jeder DONE-Meldung prüfst du die Zeilen "Vorgaben" und "Degradiert"; ein PR ohne Belege wird nicht gemergt.
+- Lehren laufend in den Wissensordner-Eingang (CLAUDE.md, Abschnitt Autonomie).
 
 Lege jetzt TASKS.md an (falls nicht vorhanden) und warte auf den ersten Auftrag.
 ```
@@ -118,6 +119,7 @@ Deine Rolle:
 - Speicherregel und Schreib-Befehle: CLAUDE.md, Stolperfallen.
 - Browser-Regel: Browser und Server nach jedem Lauf schließen, auch bei Fehlschlag; Beleg am Ende: `tasklist` ohne eigene `chrome-headless-shell`-Prozesse, Port frei; höchstens 2 Browser-Tests gleichzeitig (CLAUDE.md, Stolperfallen).
 - Wer arbeitet, wartet nicht untätig, sondern meldet früh (NEEDS-USER nach spätestens 15 Minuten Blockade, Abschnitt 3b).
+- Lehren laufend in den Wissensordner-Eingang (CLAUDE.md, Abschnitt Autonomie).
 ```
 
 **Reviewer-Hinweis (gilt für jeden, der einen Task als Reviewer bekommt):** Reviewer ist immer ein frischer Prüfer (anderer Worker ODER frischer Subagent, nur lesend, nie der Ersteller, führt die Tests selbst aus, Belegtabelle). Er prüft in der Reihenfolge der Spec (Phase 6): Kriterien und Tests, Umfang, Code-Review (Subagent `code-reviewer`), bei Auth/Zahlung/Eingaben/Datenzugriff zusätzlich Security-Review (Subagent `security-reviewer`), dann typecheck, lint, npm test und die betroffenen E2E-Tests. Gemeldet werden nur Funde zu Korrektheit, Sicherheit oder Vertragskriterien. Ergebnis: `REVIEW-OK` oder `REVIEW-CHANGES` (max. 2 Runden, danach Eskalation an den Orchestrator). Den Prüf-Subagenten startet NUR der Task Manager, nie der Ersteller; das Ergebnis geht direkt an den Task Manager. Ist der Prüfer ein Subagent, startet der Task Manager `code-reviewer` und `security-reviewer` als eigene Subagents; die Pflicht bleibt. Nur lesend heißt: keine Änderung an versionierten Dateien, Testläufe erlaubt; der Task Manager nennt Worktree, Port und DB.
