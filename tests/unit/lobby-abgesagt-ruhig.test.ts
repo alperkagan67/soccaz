@@ -33,8 +33,8 @@ describe("Lobby-Seite bei status cancelled", () => {
 });
 
 describe("Absage-Mitteilung", () => {
-  it("geht in zwei Gruppen: wer gezahlt hat und wer nicht (absagegrundFuer)", () => {
-    expect(lobby).toContain("jeGezahltIds(tx, match.id)");
-    expect(lobby).toContain("absagegrundFuer(reason, mitZahlung)");
+  it("je Empfänger der passende Absagesatz (Zahlungslage), gleiche Texte zusammen gesendet", () => {
+    expect(lobby).toContain("zahlungslagen(tx, match.id)");
+    expect(lobby).toContain("absagegrundFuer(reason, lagen.has(u), lagen.get(u))");
   });
 });

@@ -32,3 +32,29 @@ describe("Mitteilung bei Abbuchungsfehler: neuer Versuch", () => {
     expect(q).toContain("body: neuerVersuch ? captainNeu :");
   });
 });
+
+describe("Erstattungssatz und Betrag je Rolle", () => {
+  const ohneUmbruch = (s: string) => s.split(String.fromCharCode(160)).join(" "); // formatEuro nutzt ein geschütztes Leerzeichen
+  it("Zahler: bisheriger Grund unverändert, dazu Betrag und 'dieselbe Karte'", () => {
+    const t = ohneUmbruch(absagegrundFuer(CANCEL_REASON, true, { cents: 546, uebernommen: false }));
+    expect(t).toBe(`${CANCEL_REASON} Du hast 5,46 € gezahlt. Das Geld geht auf dieselbe Karte zurück.`);
+  });
+  it("Platzinhaber nach Übernahme (nichts selbst gezahlt): eigener Satz ohne Namen, nichts von 'Alle bekommen' und kein Zusatz", () => {
+    const t = absagegrundFuer(CANCEL_REASON, true, { cents: 0, uebernommen: true });
+    expect(t).toContain("Dein Anteil wurde übernommen. Der Betrag geht an die Person zurück, die ihn bezahlt hat.");
+    expect(t).not.toContain(SATZ_ANTEIL_ZURUECK);
+    expect(t).not.toContain(RUECKBUCHUNG_ZUSATZ_DE);
+    expect(t).not.toContain("dieselbe Karte");
+  });
+  it("Platzinhaber nach Übernahme bei einem Grund ohne den Anteil-Satz: Satz wird angehängt", () => {
+    expect(absagegrundFuer("Die Halle ist nicht verfügbar.", true, { cents: 0, uebernommen: true })).toBe("Die Halle ist nicht verfügbar. Dein Anteil wurde übernommen. Der Betrag geht an die Person zurück, die ihn bezahlt hat.");
+  });
+  it("wer auch selbst gezahlt hat (z. B. Übernehmer eines anderen Platzes), ist Zahler", () => {
+    expect(ohneUmbruch(absagegrundFuer(CANCEL_REASON, true, { cents: 1092, uebernommen: true }))).toContain("Du hast 10,92 € gezahlt.");
+  });
+  it("Nicht-Zahler: wie bisher, kein Betrag und keine Karte", () => {
+    const t = absagegrundFuer(CANCEL_REASON, false, { cents: 0, uebernommen: false });
+    expect(t).toContain(SATZ_NICHTS_ABGEBUCHT);
+    expect(t).not.toMatch(/dieselbe Karte|gezahlt\./);
+  });
+});
