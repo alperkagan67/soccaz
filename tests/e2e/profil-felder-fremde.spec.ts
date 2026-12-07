@@ -8,6 +8,8 @@ test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
 
+// Profi-Kennzeichen im HTML (>Profi<) oder in der RSC-Nutzlast ("children":"Profi")
+const PROFI = /(>|"children":")Profi(<|")/;
 const GEHEIM_NAME = `Geheimname${run}`;
 
 async function seite(browser: Browser, key: string, name: string, pfad: string): Promise<string> {
@@ -39,10 +41,12 @@ test("Teamseite und Lobby: privates Profil für Fremde nur mit Namen, für das T
     expect(fremd, `Fremder auf ${pfad}`).toContain(GEHEIM_NAME);
     expect(fremd, `Fremder: Profil-Link auf ${pfad}`).not.toContain(`/spieler/${privat}`);
     expect(fremd, `Fremder: Position auf ${pfad}`).not.toMatch(/Angriff|Stürmer/);
-    expect(fremd, `Fremder: Profi-Kennzeichen auf ${pfad}`).not.toMatch(/>Profi</);
+    expect(fremd, `Fremder: Profi-Kennzeichen auf ${pfad}`).not.toMatch(PROFI);
 
     const mitglied = await seite(browser, "pvsm", `Mate ${run}`, pfad);
-    expect(mitglied, `Teammitglied auf ${pfad}`).toContain(`/spieler/${privat}`);
+    // Teamseite: Profil-Link; Lobby: die Teilnehmerzeile hat keinen Link, dort zeigt das Profi-Kennzeichen, dass die Felder frei sind
+    if (pfad.startsWith("/teams/")) expect(mitglied, `Teammitglied auf ${pfad}`).toContain(`/spieler/${privat}`);
+    else expect(mitglied, `Teammitglied auf ${pfad}`).toMatch(PROFI);
 
     const inhaber = await seite(browser, "pvsp", GEHEIM_NAME, pfad);
     expect(inhaber, `Inhaber auf ${pfad}`).toContain(GEHEIM_NAME);

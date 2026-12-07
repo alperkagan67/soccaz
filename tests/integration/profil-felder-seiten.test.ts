@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/db";
-import { matchParticipants, matches, users } from "@/db/schema";
+import { matchParticipants, matches, teamMembers, users } from "@/db/schema";
 import { playerStats } from "@/db/schema-community";
 import { boardFuerAngemeldete } from "@/lib/guest-board";
 import { listBoard } from "@/server/board";
@@ -95,5 +95,15 @@ describe("Board: boardFuerAngemeldete", () => {
     const p = [...e.homePlayers, ...e.awayPlayers].find((x) => x.userId === s.privat.id)!;
     expect(p.isPro, name).toBe(sieht);
     expect(p.felderSichtbar, name).toBe(sieht);
+  });
+});
+
+describe("Teammitglied, das nicht in der Lobby steht", () => {
+  it("sieht die Felder des privaten Teilnehmers (Kader derselben Seite)", async () => {
+    const s = await aufbau();
+    const kader = await makeUser("ka");
+    await db.insert(teamMembers).values({ teamId: s.home.id, userId: kader.id, role: "player" });
+    const view = (await getLobby(s.match.id, { id: kader.id, role: "player" }))!;
+    expect(view.participants.find((x) => x.userId === s.privat.id)).toMatchObject({ isVerifiedPro: true, felderSichtbar: true });
   });
 });
