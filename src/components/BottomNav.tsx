@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useLayoutEffect, useRef } from "react";
 
 export type NavLabels = { teamGame: string; privateGame: string; tournaments: string; profile: string; findGame: string; main: string; teams: string; help: string };
 
@@ -53,6 +54,21 @@ export function aktiverEintrag(pathname: string, nurTurnier = false): Label | nu
 export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/suche" }: { signedIn: boolean; labels: NavLabels; nurTurnier?: boolean; findHref?: string }) {
   const pathname = usePathname();
   const aktiv = aktiverEintrag(pathname, nurTurnier);
+  const leiste = useRef<HTMLElement>(null);
+  // Die Höhe der Navigation schwankt (56 bis 86 px, je nach Umbruch der Beschriftungen): sie misst sich selbst und gibt sie als --bottomnav-h weiter; die feste Aktionsleiste (PageHeader) sitzt darüber.
+  useLayoutEffect(() => {
+    const el = leiste.current;
+    if (!el) return;
+    const wurzel = document.documentElement;
+    const setze = () => wurzel.style.setProperty("--bottomnav-h", `${el.offsetHeight}px`);
+    setze();
+    const beobachter = new ResizeObserver(setze);
+    beobachter.observe(el);
+    return () => {
+      beobachter.disconnect();
+      wurzel.style.removeProperty("--bottomnav-h");
+    };
+  }, []);
   const entry = (item: Item) => {
     const active = item.label === aktiv;
     const needsLogin = item.href.startsWith("/app");
@@ -75,7 +91,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
   };
   if (nurTurnier) {
     return (
-      <nav aria-label={labels.main} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur sm:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }} data-testid="bottom-nav-turnier">
+      <nav ref={leiste} aria-label={labels.main} className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur sm:hidden" style={{ paddingBottom: "env(safe-area-inset-bottom)" }} data-testid="bottom-nav-turnier">
         <ul className="mx-auto grid max-w-3xl grid-cols-4">{TURNIER_NAV.map(entry)}</ul>
       </nav>
     );
@@ -83,6 +99,7 @@ export function BottomNav({ signedIn, labels, nurTurnier = false, findHref = "/s
   const searchActive = aktiv === "findGame";
   return (
     <nav
+      ref={leiste}
       aria-label={labels.main}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-bg/95 backdrop-blur sm:hidden"
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}

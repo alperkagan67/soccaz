@@ -1,4 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
+import { devLogin, seedUser, run } from "./helpers";
+import { query } from "./helpers-db";
 
 // M2-2b: Skip-Link, h1, Tab-Reihenfolge, Aktionsleiste und Seitenleiste auf der Showcase /dev/komponenten.
 // Das Layout (Header, BottomNav) bekommt den Skip-Link erst im Einbau-Schritt; hier gilt die Reihenfolge innerhalb der Seite.
@@ -188,6 +190,33 @@ for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"], [390, "e
       expect(oben.length).toBe(4);
       expect(Math.max(...oben) - Math.min(...oben), `Icon-Oberkanten ${oben.join(", ")}`).toBeLessThanOrEqual(1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    });
+  });
+}
+
+// Die feste Aktionsleiste (PageHeader) und die untere Navigation überlappen sich nicht und lassen keinen Spalt: die Navigation ist je nach Umbruch 56 bis 86 px hoch.
+for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"]] as const) {
+  test.describe(`Aktionsleiste über der Navigation ${breite} px ${sprache}`, () => {
+    test.use({ viewport: { width: breite, height: 800 } });
+    test("liegt bündig über der unteren Navigation (angemeldet auf /app)", async ({ page, context, baseURL }) => {
+      const key = `nav679${breite}${sprache}`;
+      const id = await seedUser(key, "Nav Test"); // fertig eingerichtet, sonst führt /app zum Willkommen
+      // mit eigenem Team, sonst zeigt /app die Einstiegsseite ohne feste Aktionsleiste
+      const [team] = await query<{ id: string }>("insert into teams (name, slug, city, color, created_by) values ($1, $2, 'Essen', 'blue', $3) returning id", [`Nav Team ${key}`, `nav-team-${key}-${run}`, id]);
+      await query("insert into team_members (team_id, user_id, role) values ($1, $2, 'admin')", [team.id, id]);
+      await devLogin(page, `${key}-${run}@test.local`, "Nav Test");
+      await expect(page).not.toHaveURL(/anmelden/, { timeout: 60_000 });
+      await context.addCookies([{ name: "socaz_locale", value: sprache, url: baseURL! }]);
+      await page.goto("/app", { timeout: 90_000 });
+      await expect(page.locator("[data-page-action]")).toBeVisible({ timeout: 60_000 }); // die feste Leiste des PageHeader (im Look AN nutzt /app eine eigene Aktion)
+      await expect(page.getByRole("navigation", { name: sprache === "en" ? "Main navigation" : "Hauptnavigation" }).last()).toBeVisible();
+      const m = await page.evaluate(() => {
+        const a = document.querySelector("[data-page-action]")!.getBoundingClientRect();
+        const n = [...document.querySelectorAll("nav")].find((x) => getComputedStyle(x).position === "fixed")!.getBoundingClientRect();
+        return { aUnten: a.bottom, nOben: n.top, nHoehe: n.height };
+      });
+      expect(m.aUnten, `Leiste unten ${m.aUnten} gegen Navigation oben ${m.nOben} (Höhe ${m.nHoehe})`).toBeLessThanOrEqual(m.nOben + 0.5);
+      expect(m.aUnten, "kein sichtbarer Spalt").toBeGreaterThanOrEqual(m.nOben - 1.5);
     });
   });
 }

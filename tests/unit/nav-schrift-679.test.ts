@@ -101,3 +101,19 @@ describe("Deutsch: Teamspiel und Privatspiel brechen bei Platzmangel", () => {
     expect(eintrag[0].split(" ")).toContain("px-1");
   });
 });
+
+// Die feste Hauptaktions-Leiste (PageHeader) sitzt über der unteren Navigation; deren Höhe schwankt (56 bis 86 px je nach Umbruch), daher EINE Quelle: die Navigation misst sich und setzt --bottomnav-h.
+const kopfzeile = readFileSync("src/components/ui/PageHeader.tsx", "utf8");
+describe("Nav-Höhe als eine Quelle (--bottomnav-h)", () => {
+  it("die Navigation setzt --bottomnav-h aus ihrer eigenen Höhe (messen und beobachten) und räumt beim Entfernen auf", () => {
+    expect(nav).toContain("--bottomnav-h");
+    expect(nav).toContain("ResizeObserver");
+    expect(nav).toContain("removeProperty");
+  });
+  it("die Aktionsleiste rechnet mit der Variablen, Rückfall 3.5rem plus Sicherheitsabstand, und hat keine feste Höhe mehr", () => {
+    const zeile = zeilen(kopfzeile, "fixed inset-x-0")[0] ?? "";
+    expect(zeile).not.toBe("");
+    expect(zeile).toContain("var(--bottomnav-h,calc(3.5rem+env(safe-area-inset-bottom)))");
+    expect(zeile).not.toContain("bottom-[calc(3.5rem");
+  });
+});
