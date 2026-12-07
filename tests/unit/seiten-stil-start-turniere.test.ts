@@ -74,7 +74,7 @@ describe("Turnier-Anmelden: nur Captain und offen (Anzeige), Hinweis für alle a
     expect(s).toContain('t.teams < t.maxTeams && !t.deadlinePassed'); // nach Anmeldeschluss kein Knopf (R-T370 a)
     expect(src("src/server/tournaments.ts")).toContain("deadlinePassed: sql<boolean>"); // Liste liefert den Anmeldeschluss
     expect(s).toMatch(/captain \? \(/);
-    expect(s).toContain("Nur Captains melden Teams an");
+    expect(s).toContain("page.turniere.captainsOnly"); // Wortlaut: "Nur Captains melden Teams an" (i18n, seiten-en-matchmaking-turniere.test.ts)
     expect(s).toContain('data-testid="tournament-register"');
     expect(s).toContain("isCaptainOfAnyTeam");
   });
