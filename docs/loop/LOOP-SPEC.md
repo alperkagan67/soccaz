@@ -146,6 +146,7 @@
   5. `npm run typecheck`, `npm run lint`, `npm test`, betroffene E2E-Tests
 - **Wichtig:** Nur Funde melden, die Korrektheit, Sicherheit oder Vertragskriterien betreffen. Stilfragen sind optional. Sonst entsteht Über-Engineering.
 - **Ergebnis:** `REVIEW-OK` oder `REVIEW-CHANGES` mit konkreter Liste → zurück an Writer (max. 2 Runden, danach Eskalation an Orchestrator)
+- **Definition of Done:** CLAUDE.md, Abschnitt Konventionen.
 
 #### Erstnutzer-Test (Pflicht je Ablauf)
 - **Wann:** Für jeden neuen oder geänderten Ablauf mit Oberfläche, vor dem Merge. Gilt ab dem Merge dieser Regel; Altabläufe werden im Umbau nachgeholt und blockieren nicht rückwirkend. Ein Auftrag ohne Vertrag (Fix, Härtung) nennt das Kriterium direkt im Task.
