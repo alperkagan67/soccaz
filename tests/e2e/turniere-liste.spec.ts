@@ -72,6 +72,8 @@ test("Turnier anlegen: eingerichteter Veranstalter erreicht den Assistenten mit 
   await spieler.goto("/turniere");
   await expect(spieler.getByTestId("turnier-anlegen")).toHaveCount(0);
   await expect(spieler.getByTestId("veranstalter-hinweis").getByRole("link", { name: "So wirst du Veranstalter" })).toHaveAttribute("href", "/kontakt");
+  // 640: die Tippfläche des Links ist mindestens 44 px hoch
+  expect((await spieler.getByTestId("veranstalter-hinweis").getByRole("link", { name: "So wirst du Veranstalter" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
   // Gast: ebenfalls kein Knopf
   const gast = await (await browser.newContext()).newPage();
