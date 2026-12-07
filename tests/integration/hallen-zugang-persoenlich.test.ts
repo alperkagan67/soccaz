@@ -167,7 +167,7 @@ describe("AC-17: mehrere persönliche Zugänge je Halle", () => {
       expect((await pendingHallInquiries(b.id)).map((q) => q.venueId)).toEqual([v.id]); // beide sehen dieselbe Anfrage
       expect((await pendingHallInquiries(a.id)).map((q) => q.venueId)).toEqual([v.id]);
       expect(await pendingHallInquiries(fremd.id)).toEqual([]);
-      await expect(answerHall(fremd.id, id, v.id, true)).rejects.toThrow(/nicht zu deinem Konto/);
+      await expect(answerHall(fremd.id, id, v.id, true)).rejects.toThrow(/Zugang nicht mehr gültig/);
       await answerHall(b.id, id, v.id, true); // der Kollege antwortet, nicht die erste Person
       const [req] = await db.select().from(matchHallRequests).where(eq(matchHallRequests.matchId, id));
       expect(req.answeredBy).toBe(b.id);

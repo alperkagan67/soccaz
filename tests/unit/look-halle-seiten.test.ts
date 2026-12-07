@@ -23,7 +23,8 @@ describe("Halle-Seiten im Look (L6b)", () => {
   it("Inhalte je einmal vorhanden (nicht doppelt gebildet)", () => {
     expect(zaehle(seiten.uebersicht, "<HalleUebersicht ")).toBe(1);
     expect(zaehle(seiten.uebersicht, "<ZusageDialog")).toBe(1);
-    expect(zaehle(seiten.uebersicht, "<HallDeclineForm")).toBe(2); // Spielanfrage und Turnier (wie bisher)
+    expect(zaehle(seiten.uebersicht, "<HallDeclineForm")).toBe(1); // Turnier; die Spielanfrage sitzt seit Backlog 680 in <AnfrageAntwort> (eine Stelle, im Look gleich)
+    expect(zaehle(seiten.uebersicht, "<AnfrageAntwort")).toBe(1);
     expect(zaehle(seiten.mitarbeiter, "<EinladenForm ")).toBe(1);
     expect(zaehle(seiten.anfragen, "<HalleOnboarding")).toBe(1);
   });

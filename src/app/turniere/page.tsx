@@ -3,25 +3,29 @@ import Link from "next/link";
 import { LookHuelle } from "@/components/look/LookHuelle";
 import { formatEuro } from "@/lib/money";
 import { isPlatformAdmin } from "@/lib/roles";
+import { stadtLabel } from "@/lib/stadt-text";
 import { CITIES } from "@/lib/validation";
 import { getCurrentUser } from "@/server/session";
 import { zahlungenAus } from "@/server/zahlungen-aus";
-import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
+import { getT } from "@/server/locale";
 import { isCaptainOfAnyTeam, listTournaments } from "@/server/tournaments";
 
-export const metadata: Metadata = { title: "Turniere" };
-
-const FORMAT = { round_robin: "Jeder gegen jeden", knockout: "K.-o.-System", groups_ko: "Gruppen und K.-o.-Runde" } as const;
-const STATUS_BASIS = { registration: "Anmeldung läuft", payment: "Zahlung läuft", running: "Läuft", finished: "Beendet", cancelled: "Abgesagt" } as const;
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("page.turniere.title") };
+}
 
 // 013 M3 PR 2: Turnierliste als einfache Zeilen in EINER Karte (AC-30 c), keine Hauptaktion in den Zeilen (AC-30 b), Größen 3xl, base, sm (AC-30 e).
 // "Team anmelden" zeigt nur, wer Captain ist und wo die Anmeldung offen und nicht voll ist; angemeldet wird auf der Turnierseite, und `registerTeam` prüft Team-Admin und offene Anmeldung am SERVER (nicht diese Seite).
 export default async function TournamentsPage({ searchParams }: PageProps<"/turniere">) {
+  const { t: tr } = await getT();
   const sp = await searchParams;
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
   const user = await getCurrentUser();
   const aus = await zahlungenAus(); // Modus Zahlungen AUS (Go-live): keine Preis- und Zahlungstexte
-  const STATUS = aus ? { ...STATUS_BASIS, payment: "Bereit melden" } : STATUS_BASIS;
+  const STATUS_BASIS = { registration: tr("page.turniere.status.registration"), payment: tr("page.turniere.status.payment"), running: tr("page.turniere.status.running"), finished: tr("page.turniere.status.finished"), cancelled: tr("page.turniere.status.cancelled") } as const;
+  const STATUS = aus ? { ...STATUS_BASIS, payment: tr("page.turniere.status.paymentOff") } : STATUS_BASIS;
+  const FORMAT = { round_robin: tr("page.turniere.format.round_robin"), knockout: tr("page.turniere.format.knockout"), groups_ko: tr("page.turniere.format.groups_ko") } as const;
   const [list, captain] = await Promise.all([listTournaments({ city, viewerId: user?.id ?? null }), user ? isCaptainOfAnyTeam(user.id) : Promise.resolve(false)]);
   // Turnier anlegen: nur Anzeige. Wer die Seite wirklich nutzen darf, entscheidet /app/turniere/neu am Server (isOrganizer oder Plattform-Admin); ein Nutzer ohne abgeschlossenes Willkommen geht über /willkommen?next=/app/turniere/neu und kommt danach zum Assistenten zurück.
   const mayHost = Boolean(user && (user.isOrganizer || isPlatformAdmin(user)));
@@ -29,25 +33,25 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
     <LookHuelle>
     <div className="space-y-6">
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">Turniere</h1>
-        <p className="text-muted">Öffentliche Turniere und deine eigenen. Private Turniere erreichst du nur über den Einladungslink des Veranstalters. {aus ? ZAHLUNGEN_AUS_HINWEIS : "Jeder Spieler zahlt seinen Eintritt selbst."}</p>
+        <h1 className="text-3xl font-bold">{tr("page.turniere.title")}</h1>
+        <p className="text-muted">{tr("page.turniere.lead")} {aus ? tr("page.turniere.leadOff") : tr("page.turniere.leadFee")}</p>
       </header>
       {mayHost && (
         <Link href="/app/turniere/neu" className="btn btn-primary w-full" data-testid="turnier-anlegen">
-          Turnier anlegen
+          {tr("page.turniere.create")}
         </Link>
       )}
-      <form className="flex gap-2">
-        <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto flex-1">
-          <option value="">Alle Städte</option>
+      <form className="flex flex-wrap gap-2">
+        <select name="city" defaultValue={city ?? ""} aria-label={tr("page.turniere.city")} className="field !w-auto min-w-[9rem] flex-1">
+          <option value="">{tr("page.turniere.allCities")}</option>
           {CITIES.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>{stadtLabel(tr, c)}</option>
           ))}
         </select>
-        <button className="btn btn-ghost">Anzeigen</button>
+        <button className="btn btn-ghost whitespace-nowrap">{tr("page.turniere.show")}</button>
       </form>
       {list.length === 0 ? (
-        <p className="card text-muted">Aktuell sind keine Turniere eingetragen.</p>
+        <p className="card text-muted">{tr("page.turniere.empty")}</p>
       ) : (
         <ul className="card divide-y divide-line" data-testid="tournament-list">
           {list.map((t) => {
@@ -57,24 +61,24 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
                 <Link href={`/turniere/${t.id}`} className="block space-y-1 hover:text-accent-fg">
                   <span className="font-semibold">
                     {t.name}
-                    {t.isPrivate && <span className="ml-2 rounded border border-line px-2 py-0.5 text-sm font-normal text-muted">privat</span>}
+                    {t.isPrivate && <span className="ml-2 rounded border border-line px-2 py-0.5 text-sm font-normal text-muted">{tr("page.turniere.private")}</span>}
                   </span>
                   <span className="block text-sm text-muted">
-                    {t.city} · {t.startsOn} · {FORMAT[t.format]}
+                    {stadtLabel(tr, t.city)} · {t.startsOn} · {FORMAT[t.format]}
                   </span>
                 </Link>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm text-muted">
-                    <span className="font-semibold text-ink">{aus && t.entryFeeCents === 0 ? STATUS[t.status] : STATUS_BASIS[t.status]}</span> · {t.teams}/{t.maxTeams} Teams{aus && t.entryFeeCents === 0 ? "" : ` · ${t.entryFeeCents > 0 ? `${formatEuro(t.entryFeeCents)} pro Spieler` : "kostenlos"}`}
+                    <span className="font-semibold text-ink">{aus && t.entryFeeCents === 0 ? STATUS[t.status] : STATUS_BASIS[t.status]}</span> · {tr("page.turniere.teams", { n: t.teams, max: t.maxTeams })}{aus && t.entryFeeCents === 0 ? "" : ` · ${t.entryFeeCents > 0 ? tr("page.turniere.perPlayer", { price: formatEuro(t.entryFeeCents) }) : tr("page.turniere.free")}`}
                   </p>
                   {open &&
                     (captain ? (
                       <Link href={`/turniere/${t.id}`} className="btn btn-ghost" data-testid="tournament-register">
-                        Team anmelden
+                        {tr("page.turniere.register")}
                       </Link>
                     ) : (
                       <p className="text-sm text-muted" data-testid="tournament-captains-only">
-                        Nur Captains melden Teams an
+                        {tr("page.turniere.captainsOnly")}
                       </p>
                     ))}
                 </div>
@@ -85,8 +89,8 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
       )}
       {!mayHost && (
         <p className="text-sm text-muted" data-testid="veranstalter-hinweis">
-          Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an.<br />
-          <Link href="/kontakt" className="inline-flex min-h-11 items-center text-accent-fg underline">So wirst du Veranstalter</Link>
+          {tr("page.turniere.host")}<br />
+          <Link href="/kontakt" className="inline-flex min-h-11 items-center text-accent-fg underline">{tr("page.turniere.hostLink")}</Link>
         </p>
       )}
     </div>

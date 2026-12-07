@@ -44,6 +44,29 @@ const stand = (page: Page) =>
     };
   });
 
+/**
+ * Das Streaming ist zu Ende, wenn kein Zwischenlager von React mehr im Dokument steht (<div hidden id="S:n">). Solange es steht, liegen Fußzeile und untere Leiste dort versteckt:
+ * "load" wartet darauf nicht. Wer davor liest, hält die unfertige Seite für den Sollwert (Fehlerbild in #737: soll fusszeilen [] statt ['none'], danach nie gleich).
+ */
+// Begrenzt je Fall und ohne Abbruch: Team- und Spielseite warten bis 20 s (das Streaming endet dort immer); auf Fehlerseiten (404) bleibt ein Teil des Zwischenlagers dauerhaft stehen
+// (gemessen im Lauf mit #737-Stand), dort reichen 6 s, danach gilt der Sollwert beider Seiten gleich. Ein zu knapp gewähltes Limit macht den Test rot, nie grün (Vergleich bleibt streng).
+const STREAMING_MS = { seite: 20_000, fehlerseite: 6_000 } as const;
+const streamingFertig = (page: Page, grenze: number) => page.waitForFunction(() => !document.querySelector('[id^="S:"][hidden]'), undefined, { timeout: grenze }).catch(() => undefined);
+
+/** Stand lesen, erst wenn das Streaming fertig ist und zwei Lesungen hintereinander gleich sind (keine Erwartung gelockert: der Vergleich bleibt streng). */
+async function lesen(page: Page, grenze: number) {
+  await streamingFertig(page, grenze);
+  let letzter = JSON.stringify(await stand(page));
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(150);
+    await streamingFertig(page, grenze);
+    const jetzt = JSON.stringify(await stand(page));
+    if (jetzt === letzter) return JSON.parse(jetzt) as Awaited<ReturnType<typeof stand>>;
+    letzter = jetzt;
+  }
+  return JSON.parse(letzter) as Awaited<ReturnType<typeof stand>>;
+}
+
 async function geladen(page: Page, pfad: string) {
   await expect(page).toHaveURL((u) => u.pathname === pfad, { timeout: 60_000 });
   await expect(page.locator("h1:visible").first()).toBeVisible({ timeout: 60_000 });
@@ -53,9 +76,9 @@ async function geladen(page: Page, pfad: string) {
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
 
 const faelle = [
-  { name: "Teamseite nach Teams", von: () => teamPfad, nach: "/teams", rest: "[data-teamseite]" },
-  { name: "Spielseite nach Livescore", von: () => spielPfad, nach: "/spiele", rest: "h1.sr-only" },
-  { name: "Fehlerseite nach Start", von: () => "/teams/gibt-es-nicht", nach: "/", rest: "[data-fehlerseite]", kennung: IPHONE },
+  { name: "Teamseite nach Teams", von: () => teamPfad, nach: "/teams", rest: "[data-teamseite]", streamingMs: STREAMING_MS.seite },
+  { name: "Spielseite nach Livescore", von: () => spielPfad, nach: "/spiele", rest: "h1.sr-only", streamingMs: STREAMING_MS.seite },
+  { name: "Fehlerseite nach Start", von: () => "/teams/gibt-es-nicht", nach: "/", rest: "[data-fehlerseite]", kennung: IPHONE, streamingMs: STREAMING_MS.fehlerseite },
 ];
 const fenster = [
   { name: "390", viewport: { width: 390, height: 844 } },
@@ -79,7 +102,7 @@ for (const fall of faelle) {
       await geladen(frisch, fall.nach);
       await frisch.waitForLoadState("load");
       if (fall.kennung) await expect(frisch.locator('aside[aria-label="App installieren"]')).toBeVisible();
-      const soll = await stand(frisch);
+      const soll = await lesen(frisch, fall.streamingMs);
 
       const page = await context.newPage();
       await page.goto(fall.von());
@@ -88,7 +111,7 @@ for (const fall of faelle) {
       await page.waitForTimeout(3000); // wie ein Mensch: erst wenn die Seite fertig und bedienbar ist
       await page.evaluate((ziel) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(ziel), fall.nach); // Wechsel ohne Neuladen
       await geladen(page, fall.nach);
-      await expect.poll(() => stand(page), `${fall.name} ${f.name}`).toEqual(soll);
+      await expect.poll(() => lesen(page, fall.streamingMs), { message: `${fall.name} ${f.name}`, timeout: 90_000 }).toEqual(soll);
       // Voraussetzung des Falls: die vorige Seite steht noch (versteckt) im Dokument, sonst würde hier nichts geprüft
       await expect(page.locator(fall.rest).first()).toBeAttached();
       await expect(page.locator(fall.rest).first()).toBeHidden();
