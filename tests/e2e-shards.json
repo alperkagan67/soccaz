@@ -79,7 +79,8 @@
       "l11-veranstalter.spec.ts",
       "l11-captain.spec.ts",
       "nicht-gefunden.spec.ts",
-      "installhinweis.spec.ts"
+      "installhinweis.spec.ts",
+      "profil-felder-fremde.spec.ts"
     ],
     "4": [
       "halle-turnier.spec.ts",
