@@ -22,7 +22,7 @@ describe("Fund 1: Spielort ändern aus der Übersicht", () => {
   it("Übersicht: Knopf nur für Captains/Admins, nur ohne Abbuchung, mit Vorab-Satz; Lobby wertet ?ort=1 nur für sie und nur ohne Abbuchung aus", () => {
     const uebersicht = readFileSync("src/app/lobby/[id]/uebersicht/page.tsx", "utf8");
     expect(uebersicht).toContain("v.canManage && !abgebucht && !started && !cancelled && !match.venueName");
-    expect(uebersicht).toContain("Das andere Team muss den neuen Ort bestätigen.");
+    expect(uebersicht).toContain("Ändert ihr den Ort, muss das andere Team ihn neu bestätigen.");
     expect(uebersicht).toContain("?ort=1");
     const lobby = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
     expect(lobby).toContain('ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht');
@@ -35,11 +35,11 @@ describe("Kopfwort: „Teams bereit“ vor der Bestätigung beider Captains, Fok
     expect(lobby).toContain('const kopfWort = view.phase === "bestaetigt" && !finalDone ? "Teams bereit" : status.label;');
     expect(lobby).toContain("status={kopfWort}");
   });
-  it("Ortsfeld wird mit ?ort=1 fokussiert und die Rückmeldung unterscheidet Speichern und Entfernen", () => {
+  it("Ortsfeld wird mit ?ort=1 fokussiert und der Ort wird aus der Hallenliste gewählt", () => {
     expect(lobby).toContain("fokus={ortAendernGewuenscht}");
     const client = readFileSync("src/app/lobby/[id]/LobbyClient.tsx", "utf8");
     expect(client).toContain('document.getElementById("venue")');
-    expect(client).toContain('"Spielort entfernt."');
+    expect(client).not.toContain('"Spielort entfernt."'); // 569: der Ort wird nur noch gewählt, nie geleert
   });
 });
 

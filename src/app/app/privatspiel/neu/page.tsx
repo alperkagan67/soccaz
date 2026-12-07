@@ -6,6 +6,7 @@ import { privatspielTeamsFuer } from "@/server/privategame";
 import { requireUser } from "@/server/session";
 import { accessHolders } from "@/server/venue-access-rules";
 import { listPublicVenues } from "@/server/venues";
+import { getT } from "@/server/locale";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { PrivateGameForm } from "./PrivateGameForm";
 
@@ -31,7 +32,7 @@ export default async function NewPrivateGamePage() {
           <p className="text-sm text-muted">Spielst du schon in einem Team, legt dessen Captain das Spiel an; du trägst dich danach in der Lobby ein.</p>
         </div>
       ) : (
-        <PrivateGameForm min={nextQuarterHourInput()} defaultCity={user.city} aus={await zahlungenAus()} hallen={hallen} teams={teams} />
+        <PrivateGameForm min={nextQuarterHourInput()} defaultCity={user.city} aus={await zahlungenAus()} hallen={hallen} teams={teams} locale={(await getT()).locale} />
       )}
     </section>
   );

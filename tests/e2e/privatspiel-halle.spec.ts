@@ -77,9 +77,10 @@ test("Halle ohne Zugang: kein Hinweis, Freitext entfällt, das Spiel entsteht ab
   expect(m).toMatchObject({ veto_status: "none", venue_id: ohneId });
   expect(await query("select 1 from match_hall_requests where match_id = $1", [matchId])).toHaveLength(0);
 
-  // Freitext bleibt: wieder "Keine, ich trage die Halle selbst ein"
+  // 569: kein Freitext mehr; fehlt die Halle, führt der Hinweis zur Hallenliste
   await org.goto("/app/privatspiel/neu");
   await waitHydrated(org.getByLabel("Stadt"));
   await org.getByLabel("Stadt").selectOption("Essen");
-  await expect(org.getByLabel("Halle und Adresse")).toBeVisible();
+  await expect(org.getByLabel("Halle und Adresse")).toHaveCount(0);
+  await expect(org.getByTestId("halle-fehlt").getByRole("link")).toHaveAttribute("href", "/hallen");
 });

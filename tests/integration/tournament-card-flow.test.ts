@@ -29,7 +29,7 @@ beforeAll(async () => {
   owner = await makeUser("adm1", "owner");
   await setSetting(null, "payments_enabled", true);
   await setSetting(null, "card_payments_enabled", true);
-  const [v] = await db.insert(venues).values({ name: `TKF Halle ${Date.now()}`, city: "Essen", isPartner: true, active: true, commissionPercent: "10" }).returning();
+  const [v] = await db.insert(venues).values({ name: `E2E TKF Halle ${Date.now()}`, city: "Essen", isPartner: true, active: true, commissionPercent: "10" }).returning();
   hall = v.id;
 });
 beforeEach(() => {

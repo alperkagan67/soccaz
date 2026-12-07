@@ -530,6 +530,16 @@ Wer ändert: `CLAUDE.md` (Konventionen) oder Prüferliste in `AGENTS-SETUP.md`; 
 
 **Status:** angenommen (Entscheid Orchestrator, Stand 2026-12-07); der Regel-PR folgt gesammelt (Nutzer mergt).
 
+## 47. AGENTS-SETUP.md: Hinweis auf `-ExecutionPolicy Bypass` entfernen
+
+Anlass: 2026-12-07, der Stop-Hook läuft seit #736 ohne `-ExecutionPolicy Bypass`; `AGENTS-SETUP.md` (Zeile 215) zeigt den Aufruf noch mit dem Schalter.
+
+Vorschlag: den Schalter aus dem Beispielaufruf entfernen.
+
+Wer ändert: `AGENTS-SETUP.md`; Regel-PR (NEEDS-USER, der Nutzer mergt).
+
+**Status:** umgesetzt in diesem PR (Regel-PR vom 2026-12-07).
+
 ## Nicht Teil dieser Datei
 
 Keine Rechtsfragen, keine Produktentscheidungen, keine Änderung an `.claude/` oder `.github/`. Reihenfolge und Zuschnitt der Regel-PRs entscheidet der Orchestrator mit dem Nutzer.

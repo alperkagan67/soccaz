@@ -55,7 +55,7 @@ async function MobileNav() {
   return (
     <>
       <HtmlLang locale={locale} />
-      <BottomNav signedIn={Boolean(user)} nurTurnier={gesperrtFuerNutzer(user)} findHref={findGameHref(await sucheAssistentAn(), Boolean(user))} labels={{ teams: t("footer.teams"), help: t("footer.help"),  teamGame: t("nav.teamGame"), privateGame: t("nav.privateGame"), tournaments: t("nav.tournaments"), profile: t("nav.profile"), findGame: t("nav.findGame"), main: t("nav.main") }} />
+      <BottomNav signedIn={Boolean(user)} nurTurnier={gesperrtFuerNutzer(user)} findHref={findGameHref(await sucheAssistentAn(), Boolean(user))} labels={{ teams: t("footer.teams"), help: t("footer.help"),  teamGame: t("nav.teamGameBar"), privateGame: t("nav.privateGameBar"), tournaments: t("nav.tournamentsBar"), profile: t("nav.profile"), findGame: t("nav.findGame"), main: t("nav.main") }} />
     </>
   );
 }
