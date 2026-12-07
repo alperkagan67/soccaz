@@ -142,13 +142,21 @@ for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"], [390, "e
         expect(m.font, m.text ?? "").toBeGreaterThanOrEqual(14);
         expect(m.h, m.text ?? "").toBeGreaterThanOrEqual(44);
         expect(m.ueberlauf, `${m.text} läuft über`).toBe(false);
-        // Beschriftung (auch zweizeilig) mittig in der Spalte: der Mittelpunkt jeder Textzeile liegt höchstens 3 px neben dem Mittelpunkt des Eintrags
+        // Beschriftung (auch zweizeilig) mittig in der Spalte: je Textzeile (Rechtecke gleicher Oberkante zusammengefasst, der erzeugte Trennstrich ist ein eigenes Rechteck) liegt der Mittelpunkt höchstens 3 px neben dem Mittelpunkt des Eintrags
         const abweichung = await links.nth(i).evaluate((a) => {
           const r = a.getBoundingClientRect();
           const bereich = document.createRange();
-          const abst: number[] = [];
-          for (const n of Array.from(a.childNodes)) if (n.nodeType === 3 && n.textContent?.trim()) { bereich.selectNodeContents(n); for (const q of Array.from(bereich.getClientRects())) if (q.width > 0) abst.push(Math.abs(q.left + q.width / 2 - (r.left + r.width / 2))); }
-          return Math.max(0, ...abst);
+          const zeilen = new Map<number, { von: number; bis: number }>();
+          for (const n of Array.from(a.childNodes)) {
+            if (n.nodeType !== 3 || !n.textContent?.trim()) continue;
+            bereich.selectNodeContents(n);
+            for (const q of Array.from(bereich.getClientRects())) {
+              if (q.width <= 0) continue;
+              const z = zeilen.get(Math.round(q.top)) ?? { von: q.left, bis: q.right };
+              zeilen.set(Math.round(q.top), { von: Math.min(z.von, q.left), bis: Math.max(z.bis, q.right) });
+            }
+          }
+          return Math.max(0, ...Array.from(zeilen.values()).map((z) => Math.abs((z.von + z.bis) / 2 - (r.left + r.width / 2))));
         });
         expect(abweichung, `${m.text} nicht mittig`).toBeLessThanOrEqual(3);
       }
