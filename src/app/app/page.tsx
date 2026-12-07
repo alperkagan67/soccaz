@@ -21,6 +21,7 @@ import { sucheEinstieg } from "@/lib/suche-einstieg";
 import { sucheAssistentAn } from "@/server/suche-assistent";
 import { getT } from "@/server/locale";
 import { TurnierDashboard } from "./TurnierDashboard";
+import type { Translator } from "@/lib/i18n";
 import { LookSeite } from "@/components/look/LookSeite";
 import { lookAn } from "@/server/look-schalter";
 import { MeineSpieleLook } from "./MeineSpieleLook";
@@ -32,12 +33,21 @@ export const metadata: Metadata = { title: "Meine Spiele" };
 
 // 013 M3 PR 4: „Meine Spiele“ (/app). Reihenfolge: Dein Stand mit der EINEN Hauptaktion im Seitenkopf, Fehlerzustand (eigene fehlgeschlagene Abbuchung), aktuelle Spiele, Herausforderungen,
 // Meine Spiele nach Spielart gruppiert (Zeile mit Zustandswort), Meine Teams. Kein Kontostand (AC-14). Alle Test-IDs bleiben (AC-5).
+/** Admin-Seite ohne Recht (session.ts): was ist los, warum, nächster Schritt. */
+function keineBerechtigung(t: Translator) {
+  return (
+    <div data-testid="keine-berechtigung">
+      <StateMessage kind="forbidden" title={t("app.keineBerechtigung")} reason={t("app.keineBerechtigung.grund")} action={{ label: t("app.keineBerechtigung.weiter"), href: "/app" }} />
+    </div>
+  );
+}
+
 export default async function DashboardPage({ searchParams }: PageProps<"/app">) {
   const user = await requireUser("/app");
   // Nach „Lobby schließen“ (Schalter Spiel suchen AN) landet man hier: ein kurzer Hinweis, nur dieser eine feste Wert (kein frei gewählter Text)
   const sp = await searchParams;
   const hinweis =
-    sp.hinweis === "keine-berechtigung" ? <p role="status" className="card text-sm" data-testid="keine-berechtigung">{(await getT()).t("app.keineBerechtigung")}</p>
+    sp.hinweis === "keine-berechtigung" ? keineBerechtigung((await getT()).t)
     : sp.lobby === "geschlossen" ? <p role="status" className="card text-sm" data-testid="lobby-geschlossen">Lobby geschlossen. Euer Team sucht keinen Gegner mehr.</p>
     : null;
   // Neuer Look (Schalter look_start_enabled, Standard AUS, derselbe wie auf der Startseite): ohne ihn bleibt alles darunter wie bisher

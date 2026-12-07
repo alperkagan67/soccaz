@@ -336,6 +336,8 @@ const de = {
   "spielort.eigeneStadt": "Hallen in {stadt}",
   "spielort.andereStaedte": "Hallen in anderen Städten",
   "app.keineBerechtigung": "Dafür fehlt dir die Berechtigung.",
+  "app.keineBerechtigung.grund": "Dieser Bereich ist nur für das Socaz-Team.",
+  "app.keineBerechtigung.weiter": "Weiter zu deinen Spielen",
 } as const;
 
 export type MessageKey = keyof typeof de;
@@ -661,6 +663,8 @@ const en: Record<MessageKey, string> = {
   "spielort.eigeneStadt": "Halls in {stadt}",
   "spielort.andereStaedte": "Halls in other cities",
   "app.keineBerechtigung": "You don't have permission for that.",
+  "app.keineBerechtigung.grund": "This area is only for the Socaz team.",
+  "app.keineBerechtigung.weiter": "Continue to your matches",
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { de, en };

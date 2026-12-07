@@ -47,6 +47,9 @@ beforeEach(() => {
   z.sprache = "de";
 });
 
+/** Angaben der Meldung (StateMessage) im markierten Block. */
+const meldung = async () => ((await seite({ hinweis: "keine-berechtigung" }))?.props?.children as Knoten | undefined)?.props;
+
 describe("requirePermission", () => {
   it("ohne Recht: festes Ziel mit Hinweis, egal welche Seite oder ID", async () => {
     await expect(requirePermission("admin", "/admin/nutzer")).rejects.toThrow(new RegExp(`^REDIRECT /app\\?hinweis=keine-berechtigung$`));
@@ -64,7 +67,7 @@ describe("requirePermission", () => {
 
 describe("/app zeigt den Hinweis", () => {
   it("nur beim festen Wert", async () => {
-    expect((await seite({ hinweis: "keine-berechtigung" }))?.props).toMatchObject({ role: "status", children: "Dafür fehlt dir die Berechtigung." });
+    expect(await meldung()).toMatchObject({ kind: "forbidden", title: "Dafür fehlt dir die Berechtigung.", reason: "Dieser Bereich ist nur für das Socaz-Team.", action: { label: "Weiter zu deinen Spielen", href: "/app" } });
     for (const sp of [{}, { hinweis: "<b>x</b>" }, { hinweis: ["keine-berechtigung", "x"] }]) expect(await seite(sp)).toBeNull();
   });
   it("auch im Turnier-Betrieb", async () => {
@@ -74,7 +77,7 @@ describe("/app zeigt den Hinweis", () => {
   });
   it("auf Englisch", async () => {
     z.sprache = "en";
-    expect((await seite({ hinweis: "keine-berechtigung" }))?.props?.children).toBe("You don't have permission for that.");
+    expect(await meldung()).toMatchObject({ title: "You don't have permission for that.", reason: "This area is only for the Socaz team.", action: { label: "Continue to your matches", href: "/app" } });
     expect(translate("de", "app.keineBerechtigung")).toBe("Dafür fehlt dir die Berechtigung.");
   });
 });

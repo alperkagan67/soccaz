@@ -61,10 +61,10 @@ test("Zahlungsstreit: Spieler und die entfallenen Teilrollen kommen nicht hinein
   await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   await player.goto(`/admin/zahlungsstreit/${detail.id}`);
   await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
-  await expect(player.getByTestId("keine-berechtigung")).toHaveText("Dafür fehlt dir die Berechtigung.");
+  await expect(player.getByTestId("keine-berechtigung")).toContainText("Dafür fehlt dir die Berechtigung.");
   await player.goto("/admin/zahlungsstreit/00000000-0000-0000-0000-000000000000"); // erfundene ID: dieselbe Antwort
   await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
-  await expect(player.getByTestId("keine-berechtigung")).toHaveText("Dafür fehlt dir die Berechtigung.");
+  await expect(player.getByTestId("keine-berechtigung")).toContainText("Dafür fehlt dir die Berechtigung.");
 
   for (const role of ["moderator", "finance", "booking"]) {
     await seedUserRole(`zs${role}`, role);
