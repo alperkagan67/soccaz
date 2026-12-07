@@ -21,4 +21,9 @@ describe("Spielsuche: Kader für Gäste", () => {
     expect(s).toContain("<GuestRoster zeilen={guestRosterZeilen(roster)} />");
     expect(s).not.toMatch(/<GuestRoster [^>]*roster=\{roster\}/);
   });
+  it("der Satz zu den Namen passt zur Lage: bei Freigaben \"Weitere Namen\", ohne Freigabe \"Namen\", wenn alle frei sind gar keiner", () => {
+    const s = readFileSync("src/app/suche/[id]/page.tsx", "utf8").replace(/\r\n/g, "\n");
+    expect(s).toContain("zeilen.some((z) => z.frei) ? \"Weitere Namen\" : \"Namen\"");
+    expect(s).toContain("siehst du nach der Anmeldung.");
+  });
 });

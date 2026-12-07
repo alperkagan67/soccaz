@@ -119,7 +119,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
 function GuestRoster({ zeilen }: { zeilen: GastZeile[] }) {
   return (
     <div className="space-y-2 text-sm" data-testid="request-roster-guest">
-      <p className="text-muted">{zeilen.length} Spieler. Namen siehst du nach der Anmeldung.</p>
+      <p className="text-muted">{zeilen.length} Spieler.{zeilen.some((z) => !z.frei) ? ` ${zeilen.some((z) => z.frei) ? "Weitere Namen" : "Namen"} siehst du nach der Anmeldung.` : ""}</p>
       <ul className="flex flex-wrap gap-2" aria-label="Initialen der Spieler">
         {zeilen.map((z, n) => (
           <li key={n} className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{z.text}</li>
