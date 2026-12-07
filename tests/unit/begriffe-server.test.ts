@@ -21,9 +21,12 @@ const ohneKommentare = (quelle: string): string =>
     .map((zeile) => zeile.replace(/(^|[^:"'`])\/\/.*$/, "$1"))
     .join("\n");
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const SERVER = dateien("src/server").map((rel) => ({ rel, text: readFileSync(path.join(root, rel), "utf8") }));
+
 describe("Meldungen und Mitteilungen des Servers", () => {
   it("kein „Team-Admin“ in Zeichenketten von src/server", () => {
-    const treffer = dateien("src/server").filter((rel) => /Team-Admin/.test(ohneKommentare(readFileSync(path.join(root, rel), "utf8"))));
+    const treffer = SERVER.filter((q) => /Team-Admin/.test(ohneKommentare(q.text))).map((q) => q.rel);
     expect(treffer).toEqual([]);
   });
 
