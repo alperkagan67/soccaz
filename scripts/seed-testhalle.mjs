@@ -1,4 +1,5 @@
 // Nur Dev/Test (Backlog 569): legt je Stadt eine Testhalle an, damit „Spielort aus der Hallenliste“ lokal wählbar ist. Idempotent. Aufruf: node --env-file=.env.local scripts/seed-testhalle.mjs
+import "./lib/sicherer-ausgang.mjs";
 import pg from "pg";
 
 const STAEDTE = ["Gelsenkirchen", "Essen", "Bochum", "Dortmund", "Duisburg", "Oberhausen", "Herne", "Recklinghausen", "Bottrop", "Mülheim an der Ruhr", "Düsseldorf", "Köln", "Münster", "Bielefeld", "Andere (NRW)"]; // wie CITIES in src/lib/validation.ts
