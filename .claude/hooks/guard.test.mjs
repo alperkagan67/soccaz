@@ -263,6 +263,32 @@ const gesperrt = [
   [`${tmp}/fehlt`, "git push -u origin main"],
 ];
 
+// Form ohne Ziel: git waehlt Remote und Refspecs aus der Config.
+const mitConfig = (name, k, v) => repo(name, WISSEN_URL, [[k, v]]);
+function aufBranch(name, key, value) {
+  const dir = repo(name, WISSEN_URL);
+  assert.equal(spawnSync("git", ["-C", dir, "symbolic-ref", "HEAD", "refs/heads/main"]).status, 0);
+  assert.equal(spawnSync("git", ["-C", dir, "config", key, value]).status, 0);
+  return dir;
+}
+erlaubt.push([aufBranch("remote-origin", "branch.main.remote", "origin"), "git push"]);
+erlaubt.push([mitConfig("mirror-aus", "remote.origin.mirror", "false"), "git push"]);
+
+gesperrt.push(
+  [aufBranch("br-pushremote", "branch.main.pushRemote", "other"), "git push"],
+  [aufBranch("br-remote", "branch.main.remote", "other"), "git push"],
+  [mitConfig("pushdefault", "remote.pushDefault", "other"), "git push"],
+  [mitConfig("refspec", "remote.origin.push", "+refs/heads/*:refs/heads/*"), "git push"],
+  [mitConfig("mirror", "remote.origin.mirror", "true"), "git push"],
+  [socaz, "cd C:x && git push -u origin main"],
+  [wissen, "cd C: && git push -u origin main"],
+  [wissen, `git -C ${q(wissen)} -C ${q(socaz)} push -u origin main`],
+  [wissen, `git --git-dir=${q(socaz + "/.git")} push -u origin main`],
+  [wissen, "env git push -u origin main"],
+  [wissen, "command git push -u origin main"],
+  [wissen, "git push --all"],
+);
+
 for (const [cwd, cmd] of erlaubt) {
   test(`Wissen erlaubt: ${cmd.replaceAll(tmp, "<tmp>")} [${cwd.slice(tmp.length + 1)}]`, () => {
     assert.equal(runIn(cwd, cmd).code, 0);

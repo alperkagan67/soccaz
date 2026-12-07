@@ -257,6 +257,7 @@ const gesehen = { push: false, ordner: [] };
 /** Ordner wie die Bash ihn meint; null, wenn das nicht sicher ist. */
 function ordnerPfad(basis, ziel) {
   if (!ziel || /^[-~]|[$`*?[{]/.test(ziel)) return null;
+  if (/^[a-zA-Z]:(?![\\/])/.test(ziel)) return null; // laufwerksrelativ (C:, C:ordner)
   let z = ziel;
   if (process.platform === "win32" && z.startsWith("/")) {
     const m = /^\/([a-zA-Z])(\/.*)?$/.exec(z); // Git Bash: /c/... ; /tmp u. a. sind nicht sicher abbildbar
@@ -291,6 +292,25 @@ function beruehrtWissen(cwd) {
     if (art === "cd") hier = dir;
   }
   return [...kandidaten].some((d) => originUrls(d).some((u) => WISSEN_URL.test(u)));
+}
+
+/**
+ * "git push" ohne Ziel: Remote und Refspecs kommen aus der Config. true nur, wenn nichts davon
+ * vom einfachen Push nach origin abweicht; jeder Lesefehler gilt als Abweichung.
+ */
+function zielloserPushSicher(dir) {
+  const lesen = (args) => {
+    try {
+      return execFileSync("git", ["-C", dir, ...args], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch (e) {
+      if (e.status === 1) return ""; // nicht gesetzt bzw. kein Branch (loser HEAD)
+      throw e;
+    }
+  };
+  const config = (key, ...extra) => lesen(["config", ...extra, "--get-all", key]);
+  const branch = lesen(["symbolic-ref", "-q", "--short", "HEAD"]);
+  if (branch && (config(`branch.${branch}.pushRemote`) || !["", "origin"].includes(config(`branch.${branch}.remote`)))) return false;
+  return !config("remote.pushDefault") && !config("remote.origin.push") && !config("remote.origin.mirror", "--type=bool").includes("true");
 }
 
 /** Strenger Zerleger: nur Woerter, Anfuehrungszeichen und &&. Alles andere: null. */
@@ -351,7 +371,8 @@ function wissenPushErlaubt(command, cwd) {
     if (letzter) {
       if (sub !== "push" || !PUSH_FORMEN.has(rest.join(" ")) || gitOrdner.size !== 1) return false;
       const urls = originUrls(dir);
-      return urls.length > 0 && urls.every((u) => WISSEN_URL.test(u));
+      if (!urls.length || !urls.every((u) => WISSEN_URL.test(u))) return false;
+      return rest.length > 0 || zielloserPushSicher(dir); // Lesefehler wirft: main() blockiert
     }
     const harmlos = sub === "add" || sub === "status" || (sub === "commit" && commitHarmlos(rest));
     if (!harmlos) return false;
