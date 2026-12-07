@@ -36,10 +36,13 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   const user = await requireUser("/app");
   // Nach „Lobby schließen“ (Schalter Spiel suchen AN) landet man hier: ein kurzer Hinweis, nur dieser eine feste Wert (kein frei gewählter Text)
   const sp = await searchParams;
-  const hinweis = sp.lobby === "geschlossen" ? <p role="status" className="card text-sm" data-testid="lobby-geschlossen">Lobby geschlossen. Euer Team sucht keinen Gegner mehr.</p> : null;
+  const hinweis =
+    sp.hinweis === "keine-berechtigung" ? <p role="status" className="card text-sm" data-testid="keine-berechtigung">{(await getT()).t("app.keineBerechtigung")}</p>
+    : sp.lobby === "geschlossen" ? <p role="status" className="card text-sm" data-testid="lobby-geschlossen">Lobby geschlossen. Euer Team sucht keinen Gegner mehr.</p>
+    : null;
   // Neuer Look (Schalter look_start_enabled, Standard AUS, derselbe wie auf der Startseite): ohne ihn bleibt alles darunter wie bisher
   if (await lookAn()) return <LookSeite>{hinweis}{gesperrtFuerNutzer(user) ? <TurnierDashboardLook user={user} /> : <MeineSpieleLook user={user} />}</LookSeite>;
-  if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
+  if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} hinweis={hinweis} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
   const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
   const { t } = await getT();
   const einstieg = sucheEinstieg(await sucheAssistentAn(), true);

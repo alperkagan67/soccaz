@@ -335,6 +335,7 @@ const de = {
   "spielort.nochmal": "Bitte wähle die Halle noch einmal aus, damit die Halle gefragt werden kann.",
   "spielort.eigeneStadt": "Hallen in {stadt}",
   "spielort.andereStaedte": "Hallen in anderen Städten",
+  "app.keineBerechtigung": "Dafür fehlt dir die Berechtigung.",
 } as const;
 
 export type MessageKey = keyof typeof de;
@@ -659,6 +660,7 @@ const en: Record<MessageKey, string> = {
   "spielort.nochmal": "Please choose the hall again so the hall can be asked.",
   "spielort.eigeneStadt": "Halls in {stadt}",
   "spielort.andereStaedte": "Halls in other cities",
+  "app.keineBerechtigung": "You don't have permission for that.",
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { de, en };

@@ -71,9 +71,9 @@ test("Admin 2 sieht das Provisionsformular nicht; Rechnungsseite und Abruf-Route
   await expect(page.getByTestId("commission-percent")).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Provision übernehmen" })).toHaveCount(0);
   await page.goto("/admin/finanzen/rechnungen");
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   await page.goto("/admin/einstellungen");
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   const res = await page.request.get("/api/rechnungen/00000000-0000-4000-8000-000000000000");
   expect(res.status()).toBe(404);
   const bad = await page.request.get("/api/rechnungen/kein-uuid");

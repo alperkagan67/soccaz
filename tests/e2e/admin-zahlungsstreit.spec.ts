@@ -58,22 +58,26 @@ test("Zahlungsstreit: Spieler und die entfallenen Teilrollen kommen nicht hinein
   const player = await (await browser.newContext()).newPage();
   await newUser(player, "zsq");
   await player.goto("/admin/zahlungsstreit");
-  await expect(player).toHaveURL(/\/app$/);
+  await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   await player.goto(`/admin/zahlungsstreit/${detail.id}`);
-  await expect(player).toHaveURL(/\/app$/);
+  await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
+  await expect(player.getByTestId("keine-berechtigung")).toHaveText("Dafür fehlt dir die Berechtigung.");
+  await player.goto("/admin/zahlungsstreit/00000000-0000-0000-0000-000000000000"); // erfundene ID: dieselbe Antwort
+  await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
+  await expect(player.getByTestId("keine-berechtigung")).toHaveText("Dafür fehlt dir die Berechtigung.");
 
   for (const role of ["moderator", "finance", "booking"]) {
     await seedUserRole(`zs${role}`, role);
     const p = await (await browser.newContext()).newPage();
     await devLogin(p, `zs${role}-${run}@test.local`, `${role} zs`, "/admin");
     // Teilrollen entfallen (Vertrag 009 v4): ein Altbestand-Konto hat keine Rechte mehr, auch nicht die Admin-Uebersicht
-    await expect(p).toHaveURL(/\/app$/);
+    await expect(p).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
     await p.goto("/admin");
-    await expect(p).toHaveURL(/\/app$/);
+    await expect(p).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
     await p.goto("/admin/zahlungsstreit");
-    await expect(p).toHaveURL(/\/app$/);
+    await expect(p).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
     await p.goto(`/admin/zahlungsstreit/${detail.id}`);
-    await expect(p).toHaveURL(/\/app$/);
+    await expect(p).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
     await expect(p.getByTestId("dispute-status")).toHaveCount(0); // keine Beweis-Ansicht gerendert
   }
 });
