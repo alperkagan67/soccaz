@@ -1,5 +1,6 @@
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
 import { eq, inArray, sql } from "drizzle-orm";
+import { HallClosedError } from "@/server/hall-answer-error";
 import { db } from "@/db";
 import { matches, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
@@ -144,7 +145,7 @@ describe("Antwort des Betreibers (011 M2a-2)", () => {
     expect(await answerHall(d.manager.id, d.id, d.v[0].id, true)).toEqual({ status: "answered" });
     const d2 = await duel();
     await db.update(matches).set({ vetoTurnDeadline: new Date(Date.now() - 60_000) }).where(eq(matches.id, d2.id));
-    await expect(answerHall(d2.other.id, d2.id, d2.v[0].id, true)).rejects.toThrow(/nicht zu deinem Konto/);
+    await expect(answerHall(d2.other.id, d2.id, d2.v[0].id, true)).rejects.toThrow(/Zugang nicht mehr gültig/);
     expect((await evidenceOf(d2.id, d2.v[0].id)).filter((e) => e.kind === "late_attempt")).toHaveLength(0);
   });
 
@@ -236,7 +237,23 @@ describe("Antwort des Betreibers (011 M2a-2)", () => {
     const round = await currentRoundOf(db, d.id);
     await db.delete(matchHallRequests).where(eq(matchHallRequests.matchId, d.id));
     await expect(answerHall(d.manager.id, d.id, d.v[0].id, true, { round })).rejects.toThrow(/nicht mehr offen/);
+    await expect(answerHall(d.manager.id, d.id, d.v[0].id, true, { round })).rejects.toBeInstanceOf(HallClosedError);
     expect((await evidenceOf(d.id, d.v[0].id)).filter((e) => e.kind === "late_attempt")).toHaveLength(0);
+  });
+
+  it("Reihenfolge: ohne Zugang zur Halle ist die Antwort immer dieselbe, gleich in welchem Stand das Spiel ist (Backlog 581)", async () => {
+    const d = await duel();
+    const round = await currentRoundOf(db, d.id);
+    const versuch = (matchId: string) => answerHall(d.other.id, matchId, d.v[0].id, true, { round });
+    const zugang = /Zugang nicht mehr gültig/;
+    await expect(versuch(d.id)).rejects.toThrow(zugang); // Spiel offen
+    await db.update(matches).set({ status: "cancelled" }).where(eq(matches.id, d.id));
+    await expect(versuch(d.id)).rejects.toThrow(zugang); // Spiel nicht mehr offen
+    await expect(versuch("00000000-0000-4000-8000-000000000000")).rejects.toThrow(zugang); // Spiel gibt es nicht
+    await expect(versuch(d.id)).rejects.toBeInstanceOf(HallClosedError);
+    expect(await statusOf(d.id, d.v[0].id)).toBe("pending");
+    // mit Zugang bleibt es bei „nicht mehr offen“
+    await expect(answerHall(d.manager.id, d.id, d.v[0].id, true, { round })).rejects.toThrow(/nicht mehr offen/);
   });
 
   it("Gleichheitsfall der Frist: genau transaction_timestamp() = nicht abgelaufen, eine Mikrosekunde früher = abgelaufen", async () => {

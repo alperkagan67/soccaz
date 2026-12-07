@@ -4,6 +4,9 @@ import { connection } from "next/server";
 import { HALL_DECLINE_FINAL_NOTE, HALL_DECLINE_NEXT } from "@/lib/hall-decline";
 import { replyWindow } from "@/lib/hall-reply-view";
 import { formatDateTime } from "@/lib/time";
+import { getCurrentUser } from "@/server/session";
+import { getT } from "@/server/locale";
+import { isVenueManager } from "@/server/venue-access-rules";
 import { answerHallAction, declineHallAction } from "@/server/matchmaking-actions";
 import { listTournamentConfirmations, rentText } from "@/server/tournament-confirm";
 import { confirmTournamentVenueAction, declineTournamentVenueFormAction } from "@/server/tournament-confirm-actions";
@@ -16,11 +19,17 @@ import { pendingHallInquiries } from "@/server/veto";
 import { lookAn } from "@/server/look-schalter";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { HalleKopf } from "@/app/halle/HalleLook";
-import { AntwortRahmen, FreiKnopf, ZusageDialog } from "./Antwort";
+import { AnfrageAntwort } from "./AnfrageAntwort";
+import { AntwortRahmen, ZusageDialog } from "./Antwort";
 import { HallDeclineForm } from "./HallDeclineForm";
 import { HalleUebersicht } from "./HalleUebersicht";
 
-export const metadata: Metadata = { title: "Meine Halle", robots: { index: false } };
+/** Titel nur für Betreiber: ohne Zugang zeigt /halle die 404-Seite, und die trägt dann nicht „Meine Halle“ (Backlog 680 c). */
+export async function generateMetadata(): Promise<Metadata> {
+  const user = await getCurrentUser();
+  const betreiber = user ? await isVenueManager(user.id) : false;
+  return { title: betreiber ? "Meine Halle" : "Seite nicht gefunden", robots: { index: false } };
+}
 
 /**
  * Für Hallenbetreiber: Welche Teams wollen zu welchem Termin in meine Halle? Frei = bestätigen, belegt = ablehnen (mit Grund).
@@ -30,6 +39,8 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
   await connection(); // die Restzeit hängt an der aktuellen Zeit (Cache Components)
   const now = new Date();
   const user = await requireVenueManager("/halle");
+  const { t } = await getT();
+  const erledigtTexte = { aktualisieren: t("halle.liste.aktualisieren"), aktualisiert: t("halle.liste.aktualisiert"), irrtumVor: t("halle.zugang.irrtumVor"), irrtumLink: t("halle.zugang.irrtumLink") };
   // TURNIER_ONLY: Spielanfragen und Hallen-Onboarding sind gesperrt (die Aktionen prüfen das selbst). Sie werden ausgeblendet, damit die Halle nicht in eine Sackgasse klickt; die Zusage zu Turnieren bleibt.
   const ohneSpiele = await bereichGesperrt();
   const inquiries = ohneSpiele ? [] : await pendingHallInquiries(user.id);
@@ -101,15 +112,12 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                         <span aria-hidden>■ </span>Die Antwortfrist ist abgelaufen. Die Anfrage gilt als nicht beantwortet.
                       </p>
                     ) : (
-                      <div className="flex flex-wrap items-start gap-2">
-                        <FreiKnopf action={answerHallAction.bind(null, q.matchId, q.venueId, true, q.round)} erfolg="Danke, die Halle ist als frei gemeldet." label="Halle ist frei" className="btn btn-primary !min-h-11 !px-4 text-sm" />
-                        <details className="w-full" data-testid="decline">
-                          <summary className="btn btn-ghost ui-focus !min-h-11 !px-4 cursor-pointer list-none text-sm">Halle ist belegt (Grund angeben)</summary>
-                          <div className="mt-2">
-                            <HallDeclineForm action={declineHallAction.bind(null, q.matchId, q.venueId, q.round)} uid={uid} erfolg="Die Halle ist als belegt gemeldet." />
-                          </div>
-                        </details>
-                      </div>
+                      <AnfrageAntwort
+                        frei={answerHallAction.bind(null, q.matchId, q.venueId, true, q.round)}
+                        ablehnen={declineHallAction.bind(null, q.matchId, q.venueId, q.round)}
+                        uid={uid}
+                        labels={erledigtTexte}
+                      />
                     )}
                   </li>
                 );
