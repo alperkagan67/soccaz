@@ -267,7 +267,7 @@ test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", a
   const karte = inquiryOf(boss, "10");
   await expect(karte.getByText("Diese Anfrage ist schon beantwortet. Du musst nichts weiter tun.")).toBeVisible(); // die Meldung steht an der Karte
   await expect(karte.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe mehr
-  await karte.getByRole("button", { name: "Liste aktualisieren" }).click(); // nächster Schritt: weiche Aktualisierung
+  await clickReady(karte.getByRole("button", { name: "Liste aktualisieren" })); // nächster Schritt: weiche Aktualisierung
   await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // danach ist die alte Karte weg
   await expect(boss.getByText("Die Liste ist aktualisiert.")).toBeVisible();
   expect(await statusOf(matchId, venueId)).toBe("confirmed");

@@ -12,11 +12,13 @@ type AntwortProps = {
   ablehnen: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   uid: string;
   labels: ErledigtLabels;
+  /** Nur für Tests und die Darstellung: Karte startet schon im Zustand „erledigt“. */
+  startErledigt?: Erledigt;
 };
 
 /** Antwortknöpfe einer Anfragekarte. Ist die Anfrage erledigt, ersetzt der Hinweis mit dem nächsten Schritt die Knöpfe (nichts mehr zum Anklicken). */
-export function AnfrageAntwort({ frei, ablehnen, uid, labels }: AntwortProps) {
-  const [erledigt, setErledigt] = useState<Erledigt | null>(null);
+export function AnfrageAntwort({ frei, ablehnen, uid, labels, startErledigt }: AntwortProps) {
+  const [erledigt, setErledigt] = useState<Erledigt | null>(startErledigt ?? null);
   const router = useRouter();
   const melde = useMeldung();
   if (erledigt) {

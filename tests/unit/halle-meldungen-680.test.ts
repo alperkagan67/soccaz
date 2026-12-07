@@ -66,3 +66,41 @@ describe("i18n (Deutsch und Englisch)", () => {
     expect(MESSAGES.de["halle.zugang.irrtumLink"]).toBe("schreib uns.");
   });
 });
+
+// Review 680: die Karte im Zustand „erledigt“ (Mutationen „erledigt && false“ und „onErledigt entfernt“ müssen auffallen).
+const { AnfrageAntwort } = await import("@/app/halle/AnfrageAntwort");
+const karte = (text: string, art: "closed" | "no-access" | null) =>
+  renderToStaticMarkup(
+    createElement(AnfrageAntwort, { frei: async () => ({ ok: true }), ablehnen: async () => ({ ok: true }), uid: "m-v", labels, ...(art ? { startErledigt: { art, text } } : {}) }),
+  );
+
+describe("AnfrageAntwort", () => {
+  it("offene Anfrage: beide Antwortwege sind da, kein Hinweis", () => {
+    const m = karte("", null);
+    expect(m).toContain("Halle ist frei");
+    expect(m).toContain("Halle ist belegt (Grund angeben)");
+    expect(m).not.toContain('data-testid="inquiry-erledigt"');
+  });
+  it.each([
+    ["schon beantwortet", HALL_TEXTS.alreadyAnswered, "closed" as const, true],
+    ["nicht mehr offen", HALL_TEXTS.notOpen, "closed" as const, true],
+    ["Zugang weg", HALL_TEXTS.noAccess, "no-access" as const, false],
+  ])("%s: keine Antwortknöpfe, Hinweis mit Text; Knopf 'Liste aktualisieren' nur wo es die Seite noch gibt", (_n, text, art, aktualisieren) => {
+    const m = karte(text, art);
+    expect(m).not.toContain("Halle ist frei");
+    expect(m).not.toContain("Halle ist belegt");
+    expect(m).not.toContain("Ablehnung senden");
+    expect(m).toContain(text);
+    expect(m.includes("Liste aktualisieren")).toBe(aktualisieren);
+    expect(m.includes('href="/kontakt"')).toBe(!aktualisieren);
+  });
+  it("Verdrahtung: beide Antwortwege melden 'erledigt' an die Karte (frei über beiErledigt, ablehnen über onErledigt)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const q = readFileSync("src/app/halle/AnfrageAntwort.tsx", "utf8");
+    expect(q).toContain("beiErledigt(frei(), setErledigt)");
+    expect(q).toContain("onErledigt={setErledigt}");
+    expect(q).toContain("if (erledigt) {");
+    const form = readFileSync("src/app/halle/HallDeclineForm.tsx", "utf8");
+    expect(form).toContain("beiErledigt(action(prev, data), onErledigt)");
+  });
+});
