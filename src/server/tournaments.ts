@@ -3,6 +3,7 @@ import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } fr
 import { connection } from "next/server";
 import { db } from "@/db";
 import { auditLog, matchParticipants, matchResults, matches, notifications, paymentCharges, teamMembers, teams, users } from "@/db/schema";
+import { offeneMeldung, STATE_UNKNOWN_ACTION } from "./payments/state-unknown";
 import { tournamentMatches, tournamentPlayers, tournamentTeams, tournaments } from "@/db/schema-league";
 import { abortDeadline, dueWithGrace, fixDeadline, FIX_DEADLINE_HOURS, hasLongLead } from "@/lib/deadlines";
 import { MAX_PER_TEAM, MIN_READY_PER_TEAM } from "@/lib/lobby-rules";
@@ -889,6 +890,13 @@ export async function closeTournamentsAtDeadline(now: Date = new Date()): Promis
   return cancelled;
 }
 
+async function abStartGemeldet(ziel: { entity: "tournament"; id: string }, now: Date): Promise<boolean> {
+  const [t] = await db.select({ startsAt: tournaments.startsAt }).from(tournaments).where(eq(tournaments.id, ziel.id));
+  if (!t?.startsAt || t.startsAt.getTime() > now.getTime()) return false;
+  const [gemeldet] = await db.select({ id: auditLog.id }).from(auditLog).where(and(eq(auditLog.action, STATE_UNKNOWN_ACTION), eq(auditLog.entity, ziel.entity), eq(auditLog.entityId, ziel.id))).limit(1);
+  return Boolean(gemeldet);
+}
+
 /**
  * Alles-oder-nichts (Vertrag 012, Z3): ist bei einem Turnier im Kartenmodell eine Abbuchung gescheitert und das Nachzahlfenster dieser Zeile abgelaufen (effektives Ende: das fruehere von
  * grace_until und Start minus 1 Stunde), wird das Turnier abgesagt; alle erfolgreichen Abbuchungen werden erstattet, die Provision storniert (cancelTournamentTx). Nur Kartenprobleme zaehlen
@@ -905,11 +913,18 @@ export async function cancelTournamentsAfterWindow(now: Date = new Date()): Prom
         and ${windowEndSql(sql`c.grace_until`, sql`t.starts_at`, resume)} <= ${now}`);
   const candidates = (await expired(db, null, preResume)).rows as { id: string }[];
   let cancelled = 0;
+  const { klaereTurnierZahlstand } = await import("./payments/tournament-charge"); // spät geladen: tournament-charge importiert dieses Modul
   for (const c of candidates) {
     try {
+      const ziel = { entity: "tournament", id: c.id } as const;
+      // ab dem Start entscheidet bei einem je gemeldeten Zahlstand der Admin
+      if (await abStartGemeldet(ziel, now)) continue;
+      // Zahlstand vorher prüfen (ohne abzubrechen, gefundene Erfolge verbuchen)
+      if (!(await klaereTurnierZahlstand(c.id))) continue;
       await db.transaction(async (tx) => {
         const t = await lockTournament(tx, c.id);
         if (t.status !== "payment" || t.bracketGeneratedAt || t.settledAt) return;
+        if (await offeneMeldung(tx, ziel)) return; // inzwischen gemeldet
         if ((await expired(tx, c.id, await resumeUntil(tx))).rows.length === 0) return; // inzwischen nachgezahlt oder anderer Stand
         await cancelTournamentTx(tx, t, null, () => "Eine Abbuchung ist nicht gelungen und das Nachzahlfenster ist abgelaufen.");
         cancelled += 1;

@@ -51,7 +51,7 @@ async function gescheitert(fensterMs: number) {
 type G = Awaited<ReturnType<typeof gescheitert>>;
 const kaputt = () => vi.spyOn(provider, "retrievePaymentIntent").mockRejectedValue(new TypeError("geheim pm_4242 sk_test_x"));
 const intent = (status: string, customerId: string | null = null) => vi.spyOn(provider, "retrievePaymentIntent").mockImplementation(async (id) => ({ id, status, amountCents: 800, currency: "eur", customerId, failureCode: null }) as never);
-const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.matchId === g.match.id);
+const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.id === g.match.id);
 const audits = (g: G, action: string) => db.select().from(auditLog).where(and(eq(auditLog.action, action), eq(auditLog.entityId, g.match.id)));
 const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.match.id));
 const aufrufe = (...namen: string[]) => provider.calls.filter((c) => namen.includes(c.method));

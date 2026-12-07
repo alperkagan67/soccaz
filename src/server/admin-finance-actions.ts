@@ -84,8 +84,8 @@ export async function cancelWithRefundAction(matchId: string, reason: string): P
 }
 
 /** Zahlstand ungeklärt: nur beim Anbieter nachfragen (nie abbuchen, erstatten oder abbrechen); nur Admin 1 (Berechtigung "finance" und noch einmal in der Funktion). */
-export async function recheckZahlstandAction(matchId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
-  return refreshOnError(await guarded("finance", "/admin/finanzen", (actor) => zahlstandErneutAbfragen(actor, matchId).then(() => undefined)), "/admin/finanzen");
+export async function recheckZahlstandAction(entity: "match" | "tournament", id: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
+  return refreshOnError(await guarded("finance", "/admin/finanzen", (actor) => zahlstandErneutAbfragen(actor, id, entity === "tournament" ? "tournament" : "match").then(() => undefined)), "/admin/finanzen");
 }
 
 /** Backlog 192: fehlgeschlagene Ausnahme-Erstattung neu versuchen (nur Admin 1: Berechtigung "finance" und noch einmal in der Funktion). */

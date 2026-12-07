@@ -15,9 +15,10 @@ export const ABGLEICH_TEXT: Record<Abgleich, string> = {
 /** Beim Anbieter nachgesehen und nichts Bezahltes gefunden. */
 export const nichtBezahlt = (ergebnis: Abgleich | undefined) => ergebnis === "go" || ergebnis === "open";
 
-export function zahlstandHinweis(startsAt: Date, now: Date, ergebnis?: Abgleich): string {
-  if (startsAt.getTime() <= now.getTime() && nichtBezahlt(ergebnis)) return "Stand geklärt: nicht bezahlt – Admin entscheidet.";
-  return startsAt.getTime() > now.getTime()
+export function zahlstandHinweis(startsAt: Date | null, now: Date, ergebnis?: Abgleich): string {
+  const vorAnstoss = !startsAt || startsAt.getTime() > now.getTime();
+  if (!vorAnstoss && nichtBezahlt(ergebnis)) return "Stand geklärt: nicht bezahlt – Admin entscheidet.";
+  return vorAnstoss
     ? "Das System fragt weiter automatisch nach. Solange der Stand unbekannt ist, wird nichts abgesagt oder erstattet."
-    : "Wird nicht mehr automatisch geprüft. Bitte den Zahlstand erneut abfragen oder im Spiel entscheiden.";
+    : "Wird nicht mehr automatisch geprüft. Bitte den Zahlstand erneut abfragen oder im Spiel bzw. Turnier entscheiden.";
 }
