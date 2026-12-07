@@ -36,6 +36,8 @@ Next.js-Regeln: AGENTS.md (nicht überschreiben, nicht ändern).
 - Worker pushen nie; gepusht wird nur der PR-Branch, durch den Task Manager.
 - Node mindestens 22.13 (`.nvmrc`, `engines`, `scripts/check-node.mjs`).
 - Grundsatz: Best Practice; Details entscheidet der Orchestrator. Der Nutzer entscheidet nur bei Produktentscheidungen (G1-Vertragsfreigabe), Geld, Recht, Sicherheit, Look-Abnahme sowie Ausnahme- und Regel-PRs.
+- Definition of Done: Eine Aufgabe ist erst fertig, wenn Tests, Lint, Typprüfung und, wo betroffen, e2e grün sind und der Beweis (Befehl + Ergebnis) im PR steht. Vor jeder Fertig-Meldung den Diff der genannten Stellen lesen; jeder Fix hat einen Test, der ohne ihn rot ist. "Sieht gut aus" zählt nicht.
+- Saubere Übergabe: Am Sitzungsende (auch vor /clear) keine halbfertigen, uncommitteten Änderungen: committen (lokal, Task-Branch) oder in der Neustart-Datei genau beschreiben, wo was liegt.
 
 ## Merge-Regel
 
