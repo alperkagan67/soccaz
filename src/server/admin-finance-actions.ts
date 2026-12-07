@@ -7,6 +7,7 @@ import { recordExpense, updateBookingJob, type BookingPatch, type BookingStatus 
 import { setVenueCommission } from "./commission";
 import { parseVatMode } from "@/lib/invoice";
 import { manualRefund } from "./finance";
+import { zahlstandErneutAbfragen } from "./payments/state-unknown-admin";
 import { adminCancelMatch, retryFailedRefund, writeOffFailedRefund } from "./payments/refund";
 import { requirePermission } from "./session";
 import { setSetting } from "./settings";
@@ -80,6 +81,11 @@ export async function cancelWithRefundAction(matchId: string, reason: string): P
   const result = await guarded("finance", `/admin/finanzen/spiel/${matchId}`, (actor) => adminCancelMatch(actor, matchId, typeof reason === "string" ? reason : "").then(() => undefined));
   if (result?.ok) revalidatePath("/admin/finanzen");
   return result;
+}
+
+/** Zahlstand ungeklärt: nur beim Anbieter nachfragen (nie abbuchen, erstatten oder abbrechen); nur Admin 1 (Berechtigung "finance" und noch einmal in der Funktion). */
+export async function recheckZahlstandAction(matchId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
+  return refreshOnError(await guarded("finance", "/admin/finanzen", (actor) => zahlstandErneutAbfragen(actor, matchId).then(() => undefined)), "/admin/finanzen");
 }
 
 /** Backlog 192: fehlgeschlagene Ausnahme-Erstattung neu versuchen (nur Admin 1: Berechtigung "finance" und noch einmal in der Funktion). */

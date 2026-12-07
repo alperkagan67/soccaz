@@ -1,6 +1,10 @@
 import type { Metadata } from "next";
 import { safeInternalPath } from "@/lib/safe-path";
 import Link from "next/link";
+import { ActionForm } from "@/components/ActionForm";
+import { ABGLEICH_TEXT, zahlstandHinweis } from "@/lib/zahlstand";
+import { recheckZahlstandAction } from "@/server/admin-finance-actions";
+import { listZahlstandUnbekannt } from "@/server/payments/state-unknown-admin";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { currentMonth, getAlerts, listMatchFinance, monthPeriod, overview, venueCommissionOverview } from "@/server/finance";
@@ -17,6 +21,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
   const period = monthPeriod(month)!;
 
   const [o, alerts, matchRows, venueRows, turnierErstattungen] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period), listTournamentsWithFailedRefunds()]);
+  const ungeklaert = await listZahlstandUnbekannt();
+  const jetzt = new Date(); // nach requirePermission und getAlerts (connection): dynamisch
   const cards: [string, number, string?][] = [
     ["Einnahmen (netto nach Erstattungen)", o.revenueCents],
     ["Hallenkosten", o.venueCostCents],
@@ -52,6 +58,23 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
           <ul className="space-y-1 text-sm">
             {turnierErstattungen.map((t) => (
               <li key={t.id}><Link href={`/admin/finanzen/turnier/${t.id}`} className="underline">{t.name}</Link> ({t.n})</li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {ungeklaert.length > 0 && (
+        <section id="zahlstand-ungeklaert" className="card space-y-3" aria-label="Zahlstand ungeklärt" data-testid="zahlstand-ungeklaert">
+          <h2 className="text-lg font-semibold">Zahlstand ungeklärt</h2>
+          <ul className="space-y-4">
+            {ungeklaert.map((e) => (
+              <li key={e.matchId} className="space-y-2">
+                <Link href={`/admin/finanzen/spiel/${e.matchId}`} className="inline-flex min-h-11 items-center font-semibold underline">Spiel am {formatDateTime(e.startsAt)} ansehen</Link>
+                <p className="text-sm text-muted">Seit {formatDateTime(e.seit)}{e.fensterEnde ? `, Fensterende ${formatDateTime(e.fensterEnde)}` : ""}.</p>
+                <p className="text-sm">{zahlstandHinweis(e.startsAt, jetzt)}</p>
+                {e.abgleich && <p className="text-sm" data-testid="zahlstand-abgleich">Abgefragt am {formatDateTime(e.abgleich.at)}: {ABGLEICH_TEXT[e.abgleich.ergebnis]}</p>}
+                <ActionForm action={recheckZahlstandAction.bind(null, e.matchId)} submit="Zahlstand erneut abfragen" className="space-y-2" quiet />
+              </li>
             ))}
           </ul>
         </section>
