@@ -7,7 +7,10 @@ import { describe, expect, it } from "vitest";
 const seite = readFileSync("src/app/turniere/[id]/page.tsx", "utf8");
 const kopie = readFileSync("src/app/turniere/[id]/CopyLink.tsx", "utf8");
 const WURZEL = "src/app/turniere/[id]";
-const dateien = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(path.join(dir, e.name)) : /.(ts|tsx)$/.test(e.name) ? [path.join(dir, e.name)] : []));
+const dateien = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(path.join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [path.join(dir, e.name)] : []));
+/** Zeilennummern (Beginn) aller <ActionButton ...>-Aufrufe ohne className; der Aufruf wird als Block bis zum schließenden „/>“ gelesen. */
+const aufrufeOhneClassName = (quelle: string): number[] =>
+  [...quelle.matchAll(/<ActionButton\b[\s\S]*?\/>/g)].filter((m) => !/\bclassName=/.test(m[0])).map((m) => quelle.slice(0, m.index).split("\n").length);
 const zeileMit = (quelle: string, muster: string): string => quelle.split("\n").find((z) => z.includes(muster)) ?? "";
 const klein = (z: string): boolean => /\btext-xs\b/.test(z);
 
@@ -35,9 +38,15 @@ describe("Hinweise der Turnierseite sind 14 px", () => {
     );
     expect(treffer).toEqual([]);
   });
-  it("jeder ActionButton der Turnierseite bekommt eine eigene className (der Standard des Bausteins ist text-xs, 12 px); ohne text-xs", () => {
-    const ohne = seite.split("\n").map((z, i) => [i + 1, z] as const).filter(([, z]) => z.includes("<ActionButton ") && !/className="/.test(z)).map(([n]) => n);
+  it("jeder ActionButton in einer Datei unter src/app/turniere/[id]/ (auch mehrzeilig) hat eine eigene className (der Standard des Bausteins ist text-xs, 12 px)", () => {
+    const ohne = dateien(WURZEL).flatMap((d) => aufrufeOhneClassName(readFileSync(d, "utf8")).map((n) => `${path.relative(WURZEL, d)}:${n}`));
     expect(ohne).toEqual([]);
+  });
+  it("Gegenprobe: ein ActionButton ohne className wird erkannt, einzeilig wie mehrzeilig; mit className nicht", () => {
+    expect(aufrufeOhneClassName('<ActionButton action={a} label="x" />')).toEqual([1]);
+    expect(aufrufeOhneClassName('a\n<ActionButton\n  key={1}\n  action={a}\n  label="x"\n/>')).toEqual([2]);
+    expect(aufrufeOhneClassName('<ActionButton\n  action={a}\n  className="btn btn-ghost text-sm"\n/>')).toEqual([]);
+    expect(aufrufeOhneClassName('<ActionButton action={a} label="x" className="btn" /> <ActionButton action={b} />')).toEqual([1]);
   });
   it("Gegenprobe: text-xs wird erkannt", () => {
     expect(klein('<p className="text-xs text-muted">')).toBe(true);
