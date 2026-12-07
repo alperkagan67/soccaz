@@ -524,7 +524,7 @@ flowchart TD
   OK -- nein --> GRACE["Nachzahlfenster: höchstens 2 Stunden oder bis Anstoß minus 1 Stunde; 3-D-Secure-Freigabe möglich"]:::sys
   GRACE --> RETRY{"Gelöst?"}
   RETRY -- ja --> CHARGE
-  RETRY -- nein --> SUBST["Platz wird frei: Nachrücker von der Warteliste oder 'Anteil übernehmen' durch einen Mitspieler"]:::sys
+  RETRY -- nein --> SUBST["Fenster ohne Zahlung: Absage und Erstattung (kein Nachrücken; Übernahme im Fenster: Paket B2)"]:::sys
   SUBST --> CHARGE
   LEDGER --> BOOK["Buchungsauftrag: Halle wird gebucht (booking_jobs)"]:::adm
   BOOK --> VENUE["Hallenmiete, Provision je Halle (Standard 10 Prozent), monatliche Sammelrechnung"]:::adm
