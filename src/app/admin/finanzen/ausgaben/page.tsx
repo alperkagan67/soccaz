@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { DateField } from "@/components/ui/DateField";
 import { formatEuro } from "@/lib/money";
 import { recordExpenseAction } from "@/server/admin-finance-actions";
 import { currentMonth, listExpenses, monthPeriod } from "@/server/finance";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Ausgaben" };
+export const generateMetadata = adminMetadata("finance", "Admin: Ausgaben");
 
 export default async function ExpensesPage({ searchParams }: PageProps<"/admin/finanzen/ausgaben">) {
   await requirePermission("finance", "/admin/finanzen/ausgaben");

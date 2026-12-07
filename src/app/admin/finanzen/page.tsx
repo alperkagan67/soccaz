@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { safeInternalPath } from "@/lib/safe-path";
 import Link from "next/link";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { currentMonth, getAlerts, listMatchFinance, monthPeriod, overview, venueCommissionOverview } from "@/server/finance";
 import { listTournamentsWithFailedRefunds } from "@/server/payments/refund";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Finanzen" };
+export const generateMetadata = adminMetadata("finance", "Admin: Finanzen");
 
 export default async function FinancePage({ searchParams }: PageProps<"/admin/finanzen">) {
   await requirePermission("finance", "/admin/finanzen");
