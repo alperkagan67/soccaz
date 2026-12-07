@@ -44,6 +44,26 @@ const stand = (page: Page) =>
     };
   });
 
+/**
+ * Das Streaming ist zu Ende, wenn kein Zwischenlager von React mehr im Dokument steht (<div hidden id="S:n">). Solange es steht, liegen Fußzeile und untere Leiste dort versteckt:
+ * "load" wartet darauf nicht. Wer davor liest, hält die unfertige Seite für den Sollwert (Fehlerbild in #737: soll fusszeilen [] statt ['none'], danach nie gleich).
+ */
+const streamingFertig = (page: Page) => page.waitForFunction(() => !document.querySelector('[id^="S:"][hidden]'), undefined, { timeout: 60_000 });
+
+/** Stand lesen, erst wenn das Streaming fertig ist und zwei Lesungen hintereinander gleich sind (keine Erwartung gelockert: der Vergleich bleibt streng). */
+async function lesen(page: Page) {
+  await streamingFertig(page);
+  let letzter = JSON.stringify(await stand(page));
+  for (let i = 0; i < 20; i++) {
+    await page.waitForTimeout(150);
+    await streamingFertig(page);
+    const jetzt = JSON.stringify(await stand(page));
+    if (jetzt === letzter) return JSON.parse(jetzt) as Awaited<ReturnType<typeof stand>>;
+    letzter = jetzt;
+  }
+  return JSON.parse(letzter) as Awaited<ReturnType<typeof stand>>;
+}
+
 async function geladen(page: Page, pfad: string) {
   await expect(page).toHaveURL((u) => u.pathname === pfad, { timeout: 60_000 });
   await expect(page.locator("h1:visible").first()).toBeVisible({ timeout: 60_000 });
@@ -79,7 +99,7 @@ for (const fall of faelle) {
       await geladen(frisch, fall.nach);
       await frisch.waitForLoadState("load");
       if (fall.kennung) await expect(frisch.locator('aside[aria-label="App installieren"]')).toBeVisible();
-      const soll = await stand(frisch);
+      const soll = await lesen(frisch);
 
       const page = await context.newPage();
       await page.goto(fall.von());
@@ -88,7 +108,7 @@ for (const fall of faelle) {
       await page.waitForTimeout(3000); // wie ein Mensch: erst wenn die Seite fertig und bedienbar ist
       await page.evaluate((ziel) => (window as unknown as { next: { router: { push: (u: string) => void } } }).next.router.push(ziel), fall.nach); // Wechsel ohne Neuladen
       await geladen(page, fall.nach);
-      await expect.poll(() => stand(page), `${fall.name} ${f.name}`).toEqual(soll);
+      await expect.poll(() => lesen(page), `${fall.name} ${f.name}`).toEqual(soll);
       // Voraussetzung des Falls: die vorige Seite steht noch (versteckt) im Dokument, sonst würde hier nichts geprüft
       await expect(page.locator(fall.rest).first()).toBeAttached();
       await expect(page.locator(fall.rest).first()).toBeHidden();
