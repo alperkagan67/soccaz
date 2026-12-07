@@ -15,8 +15,7 @@ export function zeigtFelder(person: { userId: string; profilOffen: boolean }, be
 type Maskierbar = { userId: string; profilOffen: boolean; position?: string | null; elo?: number | null; isVerifiedPro?: boolean; isPro?: boolean };
 
 /** Maskiert eine Liste einer Gruppe: wer die Felder nicht sehen darf, behält Kennung und Name, aber keine Position, Wertung, kein Profi-Kennzeichen. `felderSichtbar` sagt der Seite, ob ein Link erlaubt ist. */
-export function maskiereGruppe<T extends Maskierbar>(liste: readonly T[], betrachter: FeldBetrachter): (T & { felderSichtbar: boolean })[] {
-  const gruppe = liste.map((p) => p.userId);
+export function maskiereGruppe<T extends Maskierbar>(liste: readonly T[], betrachter: FeldBetrachter, gruppe: readonly string[] = liste.map((p) => p.userId)): (T & { felderSichtbar: boolean })[] {
   return liste.map((p) => {
     if (zeigtFelder(p, betrachter, gruppe)) return { ...p, felderSichtbar: true };
     const m: T & { felderSichtbar: boolean } = { ...p, felderSichtbar: false };
@@ -25,5 +24,16 @@ export function maskiereGruppe<T extends Maskierbar>(liste: readonly T[], betrac
     if ("isVerifiedPro" in m) (m as { isVerifiedPro: boolean }).isVerifiedPro = false;
     if ("isPro" in m) (m as { isPro: boolean }).isPro = false;
     return m;
+  });
+}
+
+/**
+ * Teilnehmer eines Spiels: die Gruppe ist JE SEITE (Team) die Teilnehmer dieser Seite plus der Kader (`kader[teamId]`); Wartende ohne Team (teamId null) bilden KEINE Gruppe
+ * (sie können sich selbst eintragen, das darf keine Felder öffnen). Reihenfolge der Liste bleibt erhalten.
+ */
+export function maskiereJeSeite<T extends Maskierbar & { teamId: string | null }>(liste: readonly T[], betrachter: FeldBetrachter, kader: Record<string, readonly string[]> = {}): (T & { felderSichtbar: boolean })[] {
+  return liste.map((p) => {
+    const gruppe = p.teamId === null ? [] : [...liste.filter((q) => q.teamId === p.teamId).map((q) => q.userId), ...(kader[p.teamId] ?? [])];
+    return maskiereGruppe([p], betrachter, gruppe)[0];
   });
 }

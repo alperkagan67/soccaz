@@ -2,6 +2,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { teamMembers, teams, users } from "@/db/schema";
 import { playerStats } from "@/db/schema-community";
+import { maskiereGruppe, type FeldBetrachter } from "@/lib/profil-felder";
 import { initialTeamElo } from "@/lib/elo";
 import { teamStats } from "@/db/schema-community";
 
@@ -17,6 +18,11 @@ export async function teamRoster(teamId: string): Promise<RosterMember[]> {
     .where(eq(teamMembers.teamId, teamId))
     .orderBy(asc(teamMembers.role), asc(users.name));
   return rows.map((r) => ({ userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0, profilOffen: r.profilePublic }));
+}
+
+/** Kader für einen Betrachter: wie `teamRoster`, aber maskiert (Fremde sehen bei privatem Profil nur den Namen). Für alle Seiten, die einen Kader zeigen. */
+export async function teamRosterFuer(teamId: string, betrachter: FeldBetrachter) {
+  return maskiereGruppe(await teamRoster(teamId), betrachter);
 }
 
 export async function teamStrength(teamId: string): Promise<{ elo: number; matches: number }> {
