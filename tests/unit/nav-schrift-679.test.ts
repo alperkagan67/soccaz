@@ -77,3 +77,27 @@ describe("Englisch: weiche Trennstelle nur in der Leiste", () => {
     expect(kopf).not.toContain("tournamentsBar");
   });
 });
+
+// Deutsch: „Teamspiel“ und „Privatspiel“ standen bei 360 px nur 4 px auseinander; eigene Leistenschlüssel mit weicher Trennstelle (U+00AD) und 4 px Innenabstand, der Umbruch entsteht nur bei Platzmangel.
+describe("Deutsch: Teamspiel und Privatspiel brechen bei Platzmangel", () => {
+  it("die Leistenschlüssel haben im Deutschen genau eine Trennstelle; ohne sie stehen dort 'Teamspiel' und 'Privatspiel'", () => {
+    expect(MESSAGES.de["nav.teamGameBar"]).toBe("Team\u00ADspiel");
+    expect(MESSAGES.de["nav.privateGameBar"]).toBe("Privat\u00ADspiel");
+    expect(MESSAGES.de["nav.teamGameBar"].replace("\u00AD", "")).toBe(MESSAGES.de["nav.teamGame"]);
+    expect(MESSAGES.de["nav.privateGameBar"].replace("\u00AD", "")).toBe(MESSAGES.de["nav.privateGame"]);
+  });
+  it("Englisch bleibt glatt, die Überschriften behalten die Schlüssel nav.teamGame/nav.privateGame ohne Trennstelle", () => {
+    expect(MESSAGES.en["nav.teamGameBar"]).toBe("Team game");
+    expect(MESSAGES.en["nav.privateGameBar"]).toBe("Private game");
+    for (const k of ["nav.teamGame", "nav.privateGame"] as const) for (const l of ["de", "en"] as const) expect(MESSAGES[l][k]).not.toContain("\u00AD");
+  });
+  it("die untere Leiste nutzt die Leistenschlüssel, die Kopfleiste nicht", () => {
+    expect(layout).toContain('teamGame: t("nav.teamGameBar")');
+    expect(layout).toContain('privateGame: t("nav.privateGameBar")');
+    expect(kopf).not.toContain("GameBar");
+  });
+  it("die normalen Einträge haben 4 px waagerechten Innenabstand (px-1), sonst bricht ein einzelnes Wort nicht", () => {
+    const eintrag = zeilen(nav, "relative flex min-h-14");
+    expect(eintrag[0].split(" ")).toContain("px-1");
+  });
+});

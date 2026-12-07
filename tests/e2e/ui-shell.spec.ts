@@ -160,6 +160,29 @@ for (const [breite, sprache] of [[360, "de"], [390, "de"], [360, "en"], [390, "e
         });
         expect(abweichung, `${m.text} nicht mittig`).toBeLessThanOrEqual(3);
       }
+      // Lücke zwischen den Nachbarn (Textkanten, je Eintrag über alle Zeilen): DE bei 360 px mindestens 12 px, DE bei 390 px einzeilig; zugängliche Namen glatt
+      const kanten = await nav.locator("a").evaluateAll((as) =>
+        as.map((a) => {
+          const rg = document.createRange();
+          let l = Infinity;
+          let r = -Infinity;
+          const zeilen = new Set<number>();
+          for (const n of Array.from(a.childNodes)) {
+            if (n.nodeType !== 3 || !n.textContent?.trim()) continue;
+            rg.selectNodeContents(n);
+            for (const q of Array.from(rg.getClientRects())) if (q.width > 0) { l = Math.min(l, q.left); r = Math.max(r, q.right); zeilen.add(Math.round(q.top)); }
+          }
+          return { l, r, zeilen: zeilen.size };
+        }),
+      );
+      if (sprache === "de") {
+        await expect(nav.getByRole("link", { name: "Teamspiel" })).toHaveCount(1);
+        await expect(nav.getByRole("link", { name: "Privatspiel" })).toHaveCount(1);
+        const luecken = kanten.slice(0, -1).map((k, i) => kanten[i + 1].l - k.r);
+        if (breite === 360) expect(Math.min(...luecken), `Lücken ${luecken.join(", ")}`).toBeGreaterThanOrEqual(12);
+        // 390 px: die vier normalen Einträge (ohne Mittelknopf) bleiben einzeilig
+        if (breite === 390) expect([0, 1, 3, 4].map((i) => kanten[i].zeilen), "DE 390 px einzeilig").toEqual([1, 1, 1, 1]);
+      }
       // Icons auf einer Linie: die Oberkanten der Icons der normalen Einträge (ohne Mittelknopf) weichen höchstens 1 px voneinander ab, auch wenn Beschriftungen ein- oder zweizeilig sind
       const oben = await nav.locator("a:not(.bg-accent) svg").evaluateAll((s) => s.map((e) => e.getBoundingClientRect().top));
       expect(oben.length).toBe(4);
