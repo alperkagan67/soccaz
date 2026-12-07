@@ -69,9 +69,9 @@ export function AntwortRahmen({ children }: { children: ReactNode }) {
   );
 }
 
-export function FreiKnopf({ action, erfolg, label, className }: { action: () => Promise<ActionState>; erfolg: string; label: string; className?: string }) {
+export function FreiKnopf({ action, erfolg, label, className, pendingText }: { action: () => Promise<ActionState>; erfolg: string; label: string; className?: string; pendingText?: string }) {
   const melde = useMeldung();
-  return <ActionButton action={() => beiErfolg(action(), melde, erfolg)} label={label} className={className} />;
+  return <ActionButton action={() => beiErfolg(action(), melde, erfolg)} label={label} className={className} pendingText={pendingText} />;
 }
 
 export function ZusageDialog({ action, erfolg, ...dialog }: Omit<ConfirmDialogProps, "onConfirmAction"> & { action: () => Promise<ActionState>; erfolg: string }) {
