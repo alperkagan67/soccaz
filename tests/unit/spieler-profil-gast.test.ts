@@ -50,7 +50,7 @@ beforeEach(() => {
   sess.user = null;
   prof.calls = [];
   prof.schedule = [];
-  prof.value = { hidden: false, user: { name: NAME, profileGuestVisible: false, profilePublic: true } };
+  prof.value = { hidden: false, user: { name: NAME, gastSichtbar: false, profilePublic: true } };
   nav.redirected = null;
   idx.an = false;
 });
@@ -78,14 +78,14 @@ describe("generateMetadata des Profils", () => {
     expect(prof.calls).toEqual([["u1", null]]); // als Gast gefragt: der Server entscheidet
   });
   it("Gast, gast-sichtbares Profil: Name im Titel, aber noindex, solange die Indexierung nicht eingeschaltet ist; mit Schalter index", async () => {
-    prof.value = { hidden: false, user: { name: NAME, profileGuestVisible: true, profilePublic: true } };
+    prof.value = { hidden: false, user: { name: NAME, gastSichtbar: true, profilePublic: true } };
     const { generateMetadata } = await import("@/app/spieler/[id]/page");
     const md = await generateMetadata(params("u1"));
     expect(md.title).toBe(NAME);
     expect(md.robots).toMatchObject({ index: false, follow: false });
     idx.an = true;
     expect((await generateMetadata(params("u1"))).robots).toMatchObject({ index: true });
-    prof.value = { hidden: false, user: { name: NAME, profileGuestVisible: false, profilePublic: true } }; // nur für Mitglieder sichtbar: auch mit Schalter nie index
+    prof.value = { hidden: false, user: { name: NAME, gastSichtbar: false, profilePublic: true } }; // nur für Mitglieder sichtbar: auch mit Schalter nie index
     expect((await generateMetadata(params("u1"))).robots).toMatchObject({ index: false });
   });
   it("Angemeldet: der Name steht im Titel, die Seite bleibt noindex; ein verstecktes Profil bekommt den allgemeinen Titel", async () => {

@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -1081,7 +1082,7 @@ export async function getTournament(id: string, viewer: TournamentViewer = null,
     .where(eq(tournamentTeams.tournamentId, id))
     .orderBy(asc(tournamentTeams.registeredAt));
   const players = await db
-    .select({ teamId: tournamentPlayers.teamId, userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, paidCents: tournamentPlayers.paidCents, paidBy: tournamentPlayers.paidBy, coveredBy: tournamentPlayers.coveredByUserId, profilOffen: users.profilePublic, gastSichtbar: users.profileGuestVisible })
+    .select({ teamId: tournamentPlayers.teamId, userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, paidCents: tournamentPlayers.paidCents, paidBy: tournamentPlayers.paidBy, coveredBy: tournamentPlayers.coveredByUserId, profilOffen: users.profilePublic, gastSichtbar: gastSichtbarSpalte() })
     .from(tournamentPlayers)
     .innerJoin(users, eq(users.id, tournamentPlayers.userId))
     .where(eq(tournamentPlayers.tournamentId, id))

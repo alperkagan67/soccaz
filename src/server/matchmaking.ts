@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
@@ -319,7 +320,7 @@ export async function getOpenLobby(entryId: string, viewerId: string | null): Pr
     .where(eq(matchmakingQueue.id, entryId));
   if (!e) return null;
   const rows = await db
-    .select({ userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, role: teamMembers.role, profilOffen: users.profilePublic, gastSichtbar: users.profileGuestVisible })
+    .select({ userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, role: teamMembers.role, profilOffen: users.profilePublic, gastSichtbar: gastSichtbarSpalte() })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
     .where(eq(teamMembers.teamId, e.teamId))

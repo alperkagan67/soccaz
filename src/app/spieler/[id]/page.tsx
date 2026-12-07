@@ -25,7 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): 
   if (viewer && viewer.id !== id && (await getViewerSicht()).sicht === "hall") return { title: "Spielerprofil", robots: nein }; // reiner Hallenbetreiber: nie Namen von Spielern
   const p = await getPlayerProfile(id, viewer ? { id: viewer.id, role: viewer.role } : null); // Gast: null, wenn nicht gast-sichtbar (kein Name im Head)
   if (!p || p.hidden) return { title: "Spielerprofil", robots: nein };
-  const indexierbar = p.user.profileGuestVisible && p.user.profilePublic && (await profilIndexierungAn());
+  const indexierbar = p.user.gastSichtbar && p.user.profilePublic && (await profilIndexierungAn());
   return { title: p.user.name, robots: indexierbar ? { index: true, follow: true } : nein };
 }
 

@@ -7,7 +7,7 @@ import { toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { audit } from "./audit";
 import { notifyUsers } from "./notifications";
-import { eingerichtetWhere } from "./profil-sicht";
+import { eingerichtetWhere, gastSichtbarSpalte, gastSichtbarWhere } from "./profil-sicht";
 import { DomainError } from "./teams";
 
 export const MAX_OPEN_POSTS = 3;
@@ -40,11 +40,11 @@ export async function closePost(userId: string, id: string) {
 export async function listPosts(filter: { city?: string }, ohneNamen = false) {
   await connection();
   return db
-    .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: ohneNamen ? sql<string | null>`case when ${users.profileGuestVisible} then ${freePlayerPosts.city} end` : sql<string | null>`${freePlayerPosts.city}`, day: freePlayerPosts.day, note: freePlayerPosts.note, profilOffen: users.profilePublic, gastSichtbar: users.profileGuestVisible })
+    .select({ id: freePlayerPosts.id, userId: users.id, name: users.name, position: users.position, city: ohneNamen ? sql<string | null>`case when ${gastSichtbarWhere()} then ${freePlayerPosts.city} end` : sql<string | null>`${freePlayerPosts.city}`, day: freePlayerPosts.day, note: freePlayerPosts.note, profilOffen: users.profilePublic, gastSichtbar: gastSichtbarSpalte() })
     .from(freePlayerPosts)
     .innerJoin(users, eq(users.id, freePlayerPosts.userId))
     .where(and(eq(freePlayerPosts.status, "open"), gte(freePlayerPosts.day, today()), eingerichtetWhere(), // Anzeige sichtbar wie bisher; ein privates Profil zeigt nur den Namen ohne Link (profilOffen)
-       filter.city ? and(eq(freePlayerPosts.city, filter.city), ohneNamen ? eq(users.profileGuestVisible, true) : undefined) : undefined))
+       filter.city ? and(eq(freePlayerPosts.city, filter.city), ohneNamen ? gastSichtbarWhere() : undefined) : undefined))
     .orderBy(asc(freePlayerPosts.day), asc(freePlayerPosts.createdAt))
     .limit(60);
 }

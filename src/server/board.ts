@@ -1,4 +1,5 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matchRequests, matches, teams, users } from "@/db/schema";
@@ -103,7 +104,7 @@ export async function listBoard(filter: BoardFilter = {}): Promise<BoardEntry[]>
     const info = await teamInfo(ids);
     const parts = rows.length
       ? await db
-          .select({ matchId: matchParticipants.matchId, teamId: matchParticipants.teamId, userId: users.id, name: users.name, pro: users.isVerifiedPro, profilOffen: users.profilePublic, gastSichtbar: users.profileGuestVisible, fromOutside: matchParticipants.isSubstitute, readyAt: matchParticipants.readyAt, paid: matchParticipants.paidCents })
+          .select({ matchId: matchParticipants.matchId, teamId: matchParticipants.teamId, userId: users.id, name: users.name, pro: users.isVerifiedPro, profilOffen: users.profilePublic, gastSichtbar: gastSichtbarSpalte(), fromOutside: matchParticipants.isSubstitute, readyAt: matchParticipants.readyAt, paid: matchParticipants.paidCents })
           .from(matchParticipants)
           .innerJoin(users, eq(users.id, matchParticipants.userId))
           .where(inArray(matchParticipants.matchId, rows.map((m) => m.id)))

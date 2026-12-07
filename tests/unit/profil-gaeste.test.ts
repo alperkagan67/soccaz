@@ -54,7 +54,7 @@ describe("Profilseite: Gast-Pfad (Quelltext)", () => {
   it("Head: Suchmaschinen nur mit dem Schalter UND gast-sichtbarem Profil, sonst noindex", () => {
     expect(src).toContain("profilIndexierungAn()");
     expect(src).toMatch(/indexierbar \? \{ index: true, follow: true \} : nein/);
-    expect(src).toContain("p.user.profileGuestVisible && p.user.profilePublic");
+    expect(src).toContain("p.user.gastSichtbar && p.user.profilePublic");
   });
 });
 

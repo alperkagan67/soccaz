@@ -8,7 +8,7 @@ import { reliabilityPercent } from "@/lib/badges";
 import { ELO_MIN_GAMES_FOR_RANKING, ELO_START } from "@/lib/elo";
 import type { Role } from "@/lib/roles";
 import { maskiereGruppe } from "@/lib/profil-felder";
-import { gastSichtbarWhere, istGastSichtbar, ranglistenWhere } from "./profil-sicht";
+import { gastSichtbarSpalte, gastSichtbarWhere, istGastSichtbar, ranglistenWhere } from "./profil-sicht";
 
 /** Elo-Verlauf einer Person oder eines Teams: Startwert plus Wert nach jedem der letzten Spiele (älteste zuerst). */
 export async function eloSeries(kind: "user" | "team", subjectId: string, limit = 20): Promise<number[]> {
@@ -129,7 +129,7 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
     goalsPerGame: viewer && played ? Math.round(((stats?.goals ?? 0) / played) * 10) / 10 : null,
     // Gäste bekommen (Nutzerentscheid K11): Name, Bild, Stadt, Position, Spiele/Siege/Unentschieden/Niederlagen/Tore, Spielstärke, Abzeichen und Teams (Wortlaut: GAST_SICHT_TEXT); Steckbrief, Spitzname, Trikotnummer, Verein und Fuß bleiben Mitgliedern vor
     gamer: !viewer ? { nickname: null, accentColor: user.accentColor, shirtNumber: null, favoriteClub: null, strongFoot: null } : { nickname: user.nickname, accentColor: user.accentColor, shirtNumber: user.shirtNumber, favoriteClub: user.favoriteClub, strongFoot: user.strongFoot },
-    user: { id: user.id, name: user.name, city: user.city, position: user.position, avatarUrl: user.avatarUrl, isVerifiedPro: user.isVerifiedPro, createdAt: viewer ? user.createdAt : null, profilePublic: user.profilePublic, profileGuestVisible: user.profileGuestVisible, profileGuestDecidedAt: user.profileGuestDecidedAt },
+    user: { id: user.id, name: user.name, city: user.city, position: user.position, avatarUrl: user.avatarUrl, isVerifiedPro: user.isVerifiedPro, createdAt: viewer ? user.createdAt : null, profilePublic: user.profilePublic, profileGuestVisible: user.profileGuestVisible, gastSichtbar: istGastSichtbar(user), profileGuestDecidedAt: user.profileGuestDecidedAt },
     // Gäste: Spiele, Siege, Unentschieden, Niederlagen, Tore und Spielstärke; Karten, Spieler des Spiels und Serien werden nicht geliefert
     stats: !viewer ? { matches: stats?.matches ?? 0, wins: stats?.wins ?? 0, draws: stats?.draws ?? 0, losses: stats?.losses ?? 0, goals: stats?.goals ?? 0, yellowCards: 0, redCards: 0, mvps: 0, elo: stats?.elo ?? 1000, cleanStreak: 0, winStreak: 0 } : (stats ?? { matches: 0, wins: 0, draws: 0, losses: 0, goals: 0, yellowCards: 0, redCards: 0, mvps: 0, elo: 1000, cleanStreak: 0, winStreak: 0 }),
     badges,
@@ -217,7 +217,7 @@ export async function playerSchedule(userId: string, seesPrivate: boolean, page:
 export async function listPlayers(filter: { q?: string; city?: string; page?: number }, ohneNamen = false) {
   await connection();
   // `ohneNamen`: Betrachter ist kein angemeldetes Mitglied: Stadt, Position, Zahlen und Stadtfilter nur bei Gäste-Freigabe (sonst verriete die Liste verborgene Felder)
-  const frei = ohneNamen ? users.profileGuestVisible : users.profilePublic;
+  const frei = ohneNamen ? gastSichtbarSpalte() : users.profilePublic;
   const page = Math.max(1, filter.page ?? 1);
   const list = await db
     // Bei privatem Profil nur der Name (Nutzerentscheid F1, 2026-12-06): die übrigen Felder verlassen die Datenbank dort gar nicht erst (null), sie werden nicht nur ausgeblendet
@@ -230,12 +230,12 @@ export async function listPlayers(filter: { q?: string; city?: string; page?: nu
       matches: sql<number | null>`case when ${frei} then ${playerStats.matches} end`,
       goals: sql<number | null>`case when ${frei} then ${playerStats.goals} end`,
       elo: sql<number | null>`case when ${frei} then ${playerStats.elo} end`,
-      gastSichtbar: users.profileGuestVisible,
+      gastSichtbar: gastSichtbarSpalte(),
       profilOffen: users.profilePublic,
     })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
-    .where(and(ranglistenWhere(), filter.city ? and(eq(users.city, filter.city), eq(frei, true)) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
+    .where(and(ranglistenWhere(), filter.city ? and(eq(users.city, filter.city), sql`${frei}`) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
     .orderBy(desc(sql`case when ${frei} then coalesce(${playerStats.matches}, 0) else -1 end`), asc(users.name)) // private Profile zuletzt und alphabetisch: die Reihenfolge verrät keine verborgene Spielzahl
     .limit(31)
     .offset((page - 1) * 30);
@@ -406,7 +406,7 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
       elo: playerStats.elo,
       matches: playerStats.matches,
       goals: playerStats.goals,
-      gastSichtbar: users.profileGuestVisible,
+      gastSichtbar: gastSichtbarSpalte(),
       profilOffen: users.profilePublic,
     })
     .from(playerStats)

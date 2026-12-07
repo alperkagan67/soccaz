@@ -4,7 +4,7 @@ import { teamMembers, teams, users } from "@/db/schema";
 import { playerStats } from "@/db/schema-community";
 import { maskiereGruppe, type FeldBetrachter } from "@/lib/profil-felder";
 import { initialTeamElo } from "@/lib/elo";
-import { gastSichtbarWhere } from "@/server/profil-sicht";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { teamStats } from "@/db/schema-community";
 
 export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number; profilOffen: boolean; gastSichtbar: boolean };
@@ -12,7 +12,7 @@ export type RosterMember = { userId: string; name: string; position: string | nu
 /** Alle Mitglieder eines Teams mit Position und Spielstärke, Admins zuerst. ROH: Aufrufer müssen mit `maskiereGruppe` (profil-felder.ts) maskieren, bevor sie etwas anzeigen. */
 export async function teamRoster(teamId: string): Promise<RosterMember[]> {
   const rows = await db
-    .select({ userId: users.id, name: users.name, position: users.position, isVerifiedPro: users.isVerifiedPro, role: teamMembers.role, elo: playerStats.elo, matches: playerStats.matches, profilePublic: users.profilePublic, gastFrei: sql<boolean>`coalesce(${gastSichtbarWhere()}, false)` })
+    .select({ userId: users.id, name: users.name, position: users.position, isVerifiedPro: users.isVerifiedPro, role: teamMembers.role, elo: playerStats.elo, matches: playerStats.matches, profilePublic: users.profilePublic, gastFrei: gastSichtbarSpalte() })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
