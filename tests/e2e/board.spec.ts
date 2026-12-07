@@ -72,6 +72,12 @@ test("Offene Spiele: öffentlich mit Nummer, Ampel pro Spieler, Stärke und Hera
   await expect(memberCard).not.toContainText("Bestätigt");
   await expect(memberCard.locator('[data-testid=board-player][data-light="green"]')).toHaveCount(0);
 
+  // In der Lobby selbst sieht der Teilnehmer vor den Bestätigungen die Ampel mit Legende
+  const boardUrl = member.url();
+  await member.goto(`/lobby/${matchId}`);
+  await expect(member.getByTestId("light-legend").locator("visible=true")).toBeVisible();
+  await member.goto(boardUrl);
+
   // Beide Captains haben bestätigt: die Bereiten werden grün
   await testDb().query("update matches set home_final_at = now(), away_final_at = now() where id = $1", [matchId]);
   await anon.reload();
@@ -89,9 +95,9 @@ test("Offene Spiele: öffentlich mit Nummer, Ampel pro Spieler, Stärke und Hera
   // Gaeste: keine Legende, keine Ampel je Person (AC-12/AC-20); die vorige Seite bleibt im Cache verborgen im DOM
   await expect(anon.getByTestId("light-legend").locator("visible=true")).toHaveCount(0);
   await expect(anon.locator("[data-light]").locator("visible=true")).toHaveCount(0);
-  // der angemeldete Teilnehmer sieht in derselben Lobby die Ampel
+  // nach beiden Bestätigungen führt die Lobby den Teilnehmer in die Übersicht; dort sind die Bereiten grün
   await member.goto(`/lobby/${matchId}`);
-  await expect(member.getByTestId("light-legend").locator("visible=true")).toBeVisible();
+  await expect(member).toHaveURL(new RegExp(`/lobby/${matchId}/uebersicht$`));
   await expect(member.locator('[data-light="green"]').locator("visible=true").first()).toBeVisible();
   await expect(anon.getByRole("link", { name: "Anmelden" }).locator("visible=true").first()).toBeVisible();
 
