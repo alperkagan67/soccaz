@@ -49,11 +49,11 @@ export function abortDeadline(startsAt: Date): Date {
 
 export const PAY_GRACE_HOURS = 12; // Karenz: nach dem Zeitpunkt, ab dem Zahlen und Bereit möglich sind, bleiben mindestens so viele Stunden (wie die alte Lobby-Frist)
 export const LAST_CHECK_BEFORE_START_MINUTES = 15; // die Karenz schiebt eine Frist nie näher als 15 Minuten an den Anstoß
-export const MIN_LEAD_HOURS = 1; // Mindestvorlauf für jedes Spiel: der Termin muss mindestens eine Stunde in der Zukunft liegen
+export const GAME_MIN_LEAD_HOURS = 1; // Mindestvorlauf für jedes Spiel: der Termin muss mindestens eine Stunde in der Zukunft liegen
 
 /** Hat der Termin mindestens eine Stunde Vorlauf? */
 export function hasMinLead(startsAt: Date, now: Date): boolean {
-  return startsAt.getTime() - now.getTime() >= MIN_LEAD_HOURS * 3_600_000;
+  return startsAt.getTime() - now.getTime() >= GAME_MIN_LEAD_HOURS * 3_600_000;
 }
 
 /**
