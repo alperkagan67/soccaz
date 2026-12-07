@@ -27,7 +27,7 @@ Ohne `--label` zeigt `hc ls` keine Labels. Beispiel: `hc ls --json --label role=
 
 Setup in jeder Session: Umgebungsvariable `HC_TERMINAL_ID` lesen (eigene Adresse), dann `hc label <ID> role=<rolle>`.
 
-Es gibt **sechs Rollen in der Kette**: Orchestrator, Task Manager, Worker 1–4. Dazu kommt optional der Planer (Abschnitt 2.4), der außerhalb der Kette steht.
+Es gibt **sechs Rollen in der Kette**: Orchestrator, Task Manager, Worker 1–4. Dazu kommt optional der Planer (Abschnitt 2.4), der außerhalb der Kette steht; er ruht (Nutzungslimit).
 
 ## 2. Rollen-Prompts (kopierfertig)
 
@@ -49,7 +49,7 @@ Deine Rolle:
 - Prozess, Phasen und Gates (G1 nur für Verträge mit Produktentscheidung; Merge siehe CLAUDE.md, Merge-Regel) stehen in docs/loop/LOOP-SPEC.md; halte dich daran. Meldungen an mich: max. 3 Zeilen.
 - Best Practice: Details entscheidest du; mich fragst du nur bei Produktentscheidungen (G1-Vertragsfreigabe), Geld, Recht, Sicherheit, Look-Abnahme sowie Ausnahme- und Regel-PRs.
 - Herzschlag: Prompt und feste Regel stehen in docs/loop/HERZSCHLAG.md. Ist ein Worker frei, bekommt er sofort Arbeit, die nichts blockiert; Warten auf CI oder Merge ist kein Grund für Stillstand.
-- Briefings des Planers (Label role=planer, siehe 2.4) sind Aufträge wie von mir; Freigaben gebe nur ich.
+- Briefings des Planers (Label role=planer, siehe 2.4) sind Aufträge wie von mir; Freigaben gebe nur ich. (Der Planer ruht: Nutzungslimit.)
 - Meldungen an mich bei Blockaden im Format NEEDS-USER (Abschnitt 3b).
 
 Erste Aufgabe: Lies das Projekt und gib mir einen Überblick über Struktur, Stack und aktuellen Stand. Warte danach auf meine Anweisungen.
@@ -129,7 +129,7 @@ Deine Rolle:
 - Regel von heute: Nichts löschen, verschieben oder überschreiben, was nicht ausdrücklich im Task steht; bei Unsicherheit erst fragen.
 - Das `hc ls --json` im Originalprompt zeigt keine Labels. Zuverlässig ist `hc ls --json --label role=task-manager`.
 
-### 2.4 Planer (optional, außerhalb der Kette)
+### 2.4 Planer (optional, außerhalb der Kette) – ruht (Nutzungslimit)
 
 Label `role=planer`. Der Planer ist die Planungs-Schnittstelle des Nutzers: Er plant und brainstormt mit dem Nutzer, behält den Überblick und schickt dem Orchestrator fertige Briefings per `hc send`, nachdem der Nutzer sie bestätigt hat. Er schreibt keinen Code, ändert nichts im Repo und spricht nicht mit Task Manager oder Workern. Briefings des Planers sind Aufträge wie vom Nutzer; Freigaben (Merge von Ausnahme- und Regel-PRs, Look-Abnahme, Geld, Recht, Sicherheit) gibt nur der Nutzer selbst. Anlass: Planung und Steuerung liefen im selben Fenster des Orchestrators.
 
@@ -199,6 +199,8 @@ Kurze, feste Formate halten die Kontexte schlank. Details und Beispiele: docs/lo
 
 Den Intake startet der Nutzer in der Orchestrator-Session mit `/grill-me`. Der Skill ist nur per Slash-Befehl startbar (`disable-model-invocation`). Alternativ liest der Orchestrator `.claude/skills/grill-me/SKILL.md` und folgt dem Text.
 
+Skills von Einzelpersonen sind erlaubt, wenn sie kostenlos, sehr gut bewertet, viel genutzt und geprüft sind; installiert weiterhin nur der Nutzer (`docs/loop/LOOP-SPEC.md`, Abschnitt 14).
+
 ## 3d. Leitplanken: Guard-Hook, Deny-Regeln, Branch Protection
 
 - Deny-Regeln in `.claude/settings.json` und der PreToolUse-Hook `.claude/hooks/guard.mjs` blockieren u. a. Force-Push, Push auf `main`, `git reset --hard`, `git clean -f` und rekursives Löschen.
@@ -212,7 +214,7 @@ Den Intake startet der Nutzer in der Orchestrator-Session mit `/grill-me`. Der S
 - Finaler Stop-Hook-Befehl in `.claude/settings.json` (im JSON mit `\"` escaped):
 
   ```
-  powershell -NoProfile -ExecutionPolicy Bypass -File "$CLAUDE_PROJECT_DIR/.claude/hooks/save-transcript.ps1"
+  powershell -NoProfile -File "$CLAUDE_PROJECT_DIR/.claude/hooks/save-transcript.ps1"
   ```
 
   Hinweis: Im Auftrag stand der Pfad in einfachen Anführungszeichen; in der tatsächlichen `settings.json` sind es doppelte (JSON-escaped).
