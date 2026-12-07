@@ -87,7 +87,7 @@ export default async function TurnierDruckPage({ params, searchParams }: PagePro
                 </tbody>
               </table>
             </div>
-            <p className="text-xs">Die Zeiten sind Anpfiff bis Spielende, danach folgt der Puffer von {schedule.gapMinutes} Minuten. Der Plan dauert höchstens {schedule.totalMinutes} Minuten (bis {zeit(schedule.endIso)} Uhr).</p>
+            <p className="text-sm">Die Zeiten sind Anpfiff bis Spielende, danach folgt der Puffer von {schedule.gapMinutes} Minuten. Der Plan dauert höchstens {schedule.totalMinutes} Minuten (bis {zeit(schedule.endIso)} Uhr).</p>
           </section>
 
           <section className="space-y-2 break-before-page" aria-labelledby="druck-bracket">
@@ -100,7 +100,7 @@ export default async function TurnierDruckPage({ params, searchParams }: PagePro
                     <div key={m.id} className="break-inside-avoid rounded border border-ink p-2 text-sm" data-testid="druck-bracket-spiel">
                       <p className="flex justify-between gap-2"><span className="min-w-0 [overflow-wrap:anywhere]">{m.nameA ?? "offen"}</span><span className="tabular-nums">{m.scoreA ?? ""}</span></p>
                       <p className="flex justify-between gap-2 border-t border-ink pt-1"><span className="min-w-0 [overflow-wrap:anywhere]">{m.nameB ?? "offen"}</span><span className="tabular-nums">{m.scoreB ?? ""}</span></p>
-                      {tieMarke(m) && <p className="pt-1 text-center text-xs font-semibold">{tieMarke(m)}</p>}
+                      {tieMarke(m) && <p className="pt-1 text-center text-sm font-semibold">{tieMarke(m)}</p>}
                     </div>
                   ))}
                 </div>
