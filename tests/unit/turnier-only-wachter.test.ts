@@ -110,6 +110,7 @@ const GEMISCHT: Record<string, string> = {
   "src/server/payments/fake-card-actions.ts": "Lobby-Varianten je Spiel gesperrt; Turnier-Varianten offen; in Produktion ohnehin verboten (assertNoFakeInProduction)",
 };
 const OFFEN: Record<string, string> = {
+  "src/server/abmelden-action.ts": "Abmelden (löscht das Einladungs-Absichtscookie, dann signOut)",
   "src/server/account-actions.ts": "Konto: Export, Löschen, Einstellungen",
   "src/server/admin-actions.ts": "Admin-Bereich: Berechtigung im Dienst (requirePermission), Plattform-Admin ohnehin ausgenommen",
   "src/server/admin-finance-actions.ts": "Admin-Bereich (Finanzen)",
