@@ -1,13 +1,20 @@
-import { afterAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { eq, inArray, sql } from "drizzle-orm";
 import { Pool } from "pg";
 import { db } from "@/db";
 import { auditLog, matchParticipants, matches, notifications, paymentCharges } from "@/db/schema";
+import { venues } from "@/db/schema-finance";
 import { cleanup, makeMatch } from "./helpers";
 import { closeLegacyGames, CLOSE_ACTION, CLOSE_REASON } from "../../scripts/lib/close-legacy-games";
 
 // 012 M6 (F2): Altspiele mit Guthabenzahlung schließen. Trockenlauf Standard; apply schließt nur offene Altspiele MIT Geld; idempotent; keine Ledger-Buchung.
 const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 2 });
+// Eigene Halle für die Provisionszeilen: nicht auf Hallen früherer Tests verlassen (cleanup räumt sie ab).
+let halleId = "";
+beforeAll(async () => {
+  const [v] = await db.insert(venues).values({ name: `E2E Altspiel Halle ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual", commissionPercent: "10" }).returning({ id: venues.id });
+  halleId = v.id;
+});
 afterAll(async () => {
   await pool.end();
   await cleanup();
@@ -123,7 +130,7 @@ describe("close-legacy-games (F2)", () => {
   it("Altspiel mit Provisionsbuchung im Hauptbuch wird nicht geschlossen (manuell)", async () => {
     await manualCase(async (m) => {
       const [le] = (await pool.query("select id from ledger_entries limit 1")).rows;
-      await pool.query("insert into match_commissions (match_id, venue_id, rate_percent, base_cents, commission_cents, ledger_entry_id) select $1, (select id from venues limit 1), 10, 1000, 100, $2", [m.match.id, le.id]);
+      await pool.query("insert into match_commissions (match_id, venue_id, rate_percent, base_cents, commission_cents, ledger_entry_id) select $1, $3, 10, 1000, 100, $2", [m.match.id, le.id, halleId]);
     }, /Provision/);
   });
 
@@ -153,7 +160,7 @@ describe("close-legacy-games (F2)", () => {
     expect(r1.manual).toHaveLength(0);
     expect(await statusOf(settled.match.id)).toBe("lobby");
     const m = await paidLegacy();
-    await pool.query("insert into match_commissions (match_id, venue_id, rate_percent, base_cents, commission_cents, ledger_entry_id) select $1, (select id from venues limit 1), 10, 0, 0, null", [m.match.id]);
+    await pool.query("insert into match_commissions (match_id, venue_id, rate_percent, base_cents, commission_cents, ledger_entry_id) select $1, $2, 10, 0, 0, null", [m.match.id, halleId]);
     const r2 = await closeLegacyGames(pool, { apply: true, only: [m.match.id] });
     expect(r2.closed).toBe(1);
   });

@@ -79,7 +79,7 @@ describe.skipIf(!TOOLS)(`Restore-Probe mit echter Sicherung${TOOLS ? "" : ` (ÜB
     await cleanup();
     await resetChain();
     const m = await makeMatch({ hoursAhead: 72, priceCents: 8000, costCents: 8000 });
-    const [v] = await db.insert(venues).values({ name: `Restore Halle ${Date.now().toString(36)}`, city: "Essen", source: "manual" }).returning();
+    const [v] = await db.insert(venues).values({ name: `E2E Restore Halle ${Date.now().toString(36)}`, city: "Essen", source: "manual" }).returning();
     const u = await addPlayer(m.match.id, m.home.id, "rs");
     await db.insert(ledgerEntries).values({ debitAccount: "wallet", debitUserId: u.id, creditAccount: "venue_payable", amountCents: 800, kind: "match_share", matchId: m.match.id, idempotencyKey: `restore-${Date.now()}`, reason: "Test" });
     for (const kind of ["request_sent", "request_sent", "job_open"] as const) await db.transaction((tx) => recordEvidence(tx, { matchId: m.match.id, venueId: kind === "job_open" ? null : v.id, round: 1, kind }));

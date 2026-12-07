@@ -1,5 +1,6 @@
 "use client";
 
+import { RUECKBUCHUNG_ZUSATZ_DE } from "@/lib/rueckbuchung-zusatz";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useHydrated } from "@/components/useHydrated";
@@ -78,15 +79,11 @@ type MyActionsProps = {
   /** Nur gesetzt, wenn Zahlungen eingeschaltet sind. */
   /** Wie viele Spieler des eigenen Teams haben schon bezahlt? Bereit geht erst, wenn alle bezahlt haben. */
   /** Nur im Kartenmodell (Schalter card_payments_enabled EIN): Karte hinterlegen, Vertrag 012. */
-  card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; waitlist?: boolean; canLeave?: boolean; gedeckt?: boolean; freigabeNoetig?: boolean; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
+  card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; waitlist?: boolean; feldFest?: boolean; canLeave?: boolean; gedeckt?: boolean; freigabeNoetig?: boolean; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
 };
 
 // Gesperrt sieht gesperrt aus: ohne Füllung, gedämpfte Schrift, gestrichelter Rand (Schrift ≥ 4,5:1; reine Deckkraft reichte dafür nicht). Gleiche Klassen in CardForm.
 const GESPERRT = GESPERRT_KLASSEN;
-
-/** ENTWURF, Rechtsprüfung (Anwalt): was beim Nachrücken passiert. Der Mandatstext selbst ist unverändert. */
-const nachrueckHinweis = (cents: number | null) =>
-  `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
 export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, halleFehlt = false, sperre = null, karteNoetig = true, pausiert = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
@@ -111,7 +108,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                   {/* EIN nächster Schritt je Fall (lobby-fehler.ts): abgelaufen = keiner (nur der ruhige Link „Andere Spiele suchen“, keine Hauptaktion), Freigabe = Freigabe-Knopf (andere Karte nur eingeklappt), sonst Karte ändern */}
                   {fall === "abgelaufen" && (
                     <div className="space-y-2">
-                      <p className="text-sm text-muted" data-testid="charge-failed-expired">Das Zeitfenster ist abgelaufen. Dein Platz wird neu vergeben.</p>
+                      <p className="text-sm text-muted" data-testid="charge-failed-expired">Das Zeitfenster ist abgelaufen. Das Spiel wird abgesagt, alle bekommen ihr Geld zurück. {RUECKBUCHUNG_ZUSATZ_DE}</p>
                       {/* ruhiger Ausweg (Ghost, KEINE zweite Hauptaktion; „Dein Stand“ bleibt ohne Aktion): Pilot-P2, Lauf 2 P2-7 */}
                       <Link href="/suche" className="btn btn-ghost" data-testid="charge-failed-search">Andere Spiele suchen</Link>
                     </div>
@@ -138,6 +135,8 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
                       <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={null} change quiet={main !== "karte"} />
                     </>
                   )}
+                  {/* Reihenfolge Status, Knopf, Folgen: der Hauptknopf bleibt in der ersten Ansicht (390x844) */}
+                  {fall !== "abgelaufen" && <p className="text-sm text-muted" data-testid="charge-failed-folgen">Klappt die Zahlung nicht rechtzeitig, wird das Spiel abgesagt und alle bekommen ihr Geld zurück. {RUECKBUCHUNG_ZUSATZ_DE}</p>}
                 </div>
               )}
               {card && !card.ready && !card.failure && (
@@ -175,17 +174,15 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
             </>
           ) : (
             <>
-              <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Captain.</p>
-              {/* Warteliste (AC-8): nachrücken kann nur, wer eine Karte hinterlegt hat. ENTWURF, Rechtsprüfung wie die übrigen Bezahltexte. */}
-              {payable && card?.waitlist && !card.ready && (
-                <>
-                  <p className="text-sm text-muted" data-testid="waitlist-card-hint">
-                    Mit hinterlegter Karte kannst du bis zum Anstoß nachrücken, wenn ein Platz frei wird. {nachrueckHinweis(card.estimateCents)}
-                  </p>
-                  <CardForm matchId={matchId} mandateText={card.mandateText} fake={card.fake} stored={card.stored} quiet />
-                </>
+              {!(card?.waitlist && card.feldFest) && <p className="text-sm text-muted">Du wartest auf die Zuweisung durch einen Captain.</p>}
+              {/* Warteliste (Entscheid 04.12.): keine Karte nötig, nach der Abbuchung steht das Feld fest und es rückt niemand nach. ENTWURF, Rechtsprüfung wie die übrigen Bezahltexte. */}
+              {payable && card?.waitlist && (
+                <p className="text-sm text-muted" data-testid="waitlist-card-hint">
+                  {card.feldFest
+                    ? "Das Feld steht fest: Die Plätze sind vergeben und abgebucht. Du hattest keinen Platz, es wird nichts abgebucht, und es rückt niemand mehr nach."
+                    : `Wird dir ein Platz zugewiesen, hinterlegst du danach deine Karte. ${card.canLeave !== false ? "Bis zur Abbuchung kannst du dich abmelden. " : ""}Ab der Abbuchung steht das Feld fest: Dann rückt niemand mehr nach, und du bekommst Bescheid.`}
+                </p>
               )}
-              {payable && card?.waitlist && card.ready && <p className="text-sm text-accent-fg" data-testid="card-ready-text">Deine Karte ist hinterlegt. Du kannst nachrücken. {nachrueckHinweis(card.estimateCents)}</p>}
             </>
           )}
           {(hasTeam || card?.canLeave !== false) && (
