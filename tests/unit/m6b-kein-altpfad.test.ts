@@ -20,7 +20,13 @@ function bezeichner(datei: string): Set<string> {
 
 describe("kein Guthaben-Weg mehr in src", () => {
   it("die entfernten Funktionen kommen nirgends mehr vor", () => {
-    const funde = dateien("src").flatMap((f) => WEG.filter((w) => bezeichner(f).has(w)).map((w) => `${f}: ${w}`));
+    // Text-Vorfilter: nur Dateien, in denen ein Name überhaupt als Text vorkommt, werden geparst (Kommentare filtert danach der Syntaxbaum); einmal parsen statt je Name (vorher 8 Parsings je Datei: 6,8 s, unter Last über dem 15-s-Limit)
+    const funde = dateien("src").flatMap((f) => {
+      const text = readFileSync(f, "utf8");
+      if (!WEG.some((w) => text.includes(w))) return [];
+      const namen = bezeichner(f);
+      return WEG.filter((w) => namen.has(w)).map((w) => `${f}: ${w}`);
+    });
     expect(funde).toEqual([]);
   });
   it("der entfernte Job wird auch aus dem Zeitplan der Datenbank genommen (sonst legt pg-boss weiter Aufträge ohne Bearbeiter an)", () => {
