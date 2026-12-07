@@ -54,6 +54,20 @@ async function bookFound(c: Candidate, f: FoundIntent): Promise<void> {
 }
 
 /**
+ * Verbucht einen beim Anbieter gefundenen Erfolg und prüft, ob er wirklich ankam: lehnt die Verbuchung ihn ab (fremder Kunde, Betrag u. a.), bleibt die Zeile stehen. Das ist ein
+ * ungeklärter Zahlstand ("abweichung": geloggt, gemeldet, Admin-Liste), nie "booked".
+ */
+async function verbuchen(c: Candidate, f: FoundIntent): Promise<"booked" | "abweichung"> {
+  await bookFound(c, f);
+  const [jetzt] = await db.select({ status: paymentCharges.status }).from(paymentCharges).where(eq(paymentCharges.id, c.id));
+  if (jetzt?.status === "succeeded") return "booked";
+  const grund = new Error();
+  grund.name = "VerbuchungAbgelehnt";
+  await meldeZahlstandUnbekannt(c.matchId, c.id, grund);
+  return "abweichung";
+}
+
+/**
  * Phase 2: schreibt den abgeschlossenen Versuch in die Historie und setzt die Zeile auf einen frischen pending-Versuch zurueck. Compare-and-set auf current_attempt
  * (`c.attempt`) unter Spiel- (SHARE) und Zeilensperre, alle Bedingungen werden in der Transaktion erneut geprueft. Liefert false, wenn nichts zu tun ist.
  */
@@ -226,8 +240,7 @@ export async function reconcileKnownIntents(c: Candidate, currentPi: string | nu
       const f = await provider.retrievePaymentIntent(id);
       if (f === null) continue; // bei Stripe nicht vorhanden
       if (f.status === "succeeded") {
-        await bookFound(c, f);
-        return "booked";
+        return await verbuchen(c, f);
       }
       if (f.status === "processing") return "skip"; // Ausgang noch offen: Runde auslassen, nie parallel einen zweiten Versuch starten
       if (opts.abbrechen === false) {
@@ -236,8 +249,7 @@ export async function reconcileKnownIntents(c: Candidate, currentPi: string | nu
       }
       const res = await provider.cancelPaymentIntent(f.id);
       if (res.status === "succeeded") {
-        await bookFound(c, { ...f, status: "succeeded" });
-        return "booked";
+        return await verbuchen(c, { ...f, status: "succeeded" });
       }
       if (res.status === "other") return "skip";
     }

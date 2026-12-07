@@ -110,6 +110,32 @@ describe("dauerhaft werfende Abfrage", () => {
   });
 });
 
+describe("Erfolg beim Anbieter, den die Verbuchung ablehnt (fremder Kunde)", () => {
+  it("Job: nicht als verbucht behandelt, sondern ungeklärt (Log, eine Meldung, Liste), nichts abgesagt oder erstattet", async () => {
+    const boss = await admin1();
+    const g = await gescheitert(-60_000);
+    intent("succeeded", "cus_fremd");
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (let i = 0; i < 2; i++) await runSubstitutes({ matchId: g.match.id });
+    expect((await reloadMatch(g.match.id)).cancelRequestedAt).toBeNull();
+    expect(await db.select().from(paymentRefunds).where(eq(paymentRefunds.matchId, g.match.id))).toHaveLength(0);
+    expect(geldAufrufe()).toHaveLength(0);
+    expect(await audits(g, "charge.state_unknown")).toHaveLength(1);
+    expect(await mitteilungen(boss.id, g)).toHaveLength(1);
+    expect(log.mock.calls.flat().join(" ")).toContain("VerbuchungAbgelehnt");
+    expect(await eintrag(g)).toBeDefined();
+  });
+
+  it("Gegenprobe: passt der Erfolg zur Zeile, wird verbucht, ohne Meldung und Eintrag", async () => {
+    const g = await gescheitert(-60_000);
+    intent("succeeded", g.customerId);
+    await runSubstitutes({ matchId: g.match.id });
+    expect((await db.select().from(paymentCharges).where(eq(paymentCharges.id, g.row.id)))[0].status).toBe("succeeded");
+    expect(await audits(g, "charge.state_unknown")).toHaveLength(0);
+    expect(await eintrag(g)).toBeUndefined();
+  });
+});
+
 describe("Knopf: Zahlstand erneut abfragen", () => {
   async function gemeldet() {
     const boss = await admin1();
