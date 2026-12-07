@@ -7,7 +7,7 @@ import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { retryChargesInWindow } from "@/server/payments/charge-retry";
 import { runSubstitutes } from "@/server/payments/substitute";
 import { getAlerts } from "@/server/finance";
-import { listZahlstandUnbekannt, zahlstandErneutAbfragen } from "@/server/payments/state-unknown-admin";
+import { listZahlstandUnbekannt, meldungNachAbfrage, zahlstandErneutAbfragen } from "@/server/payments/state-unknown-admin";
 import { adminCancelMatch } from "@/server/payments/refund";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch, makeUser, ownerUser, reloadMatch } from "./helpers";
@@ -215,6 +215,17 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     for (const id of ["kein-uuid", ohne.match.id]) await expect(zahlstandErneutAbfragen(boss.id, id)).rejects.toThrow("nicht mehr offen");
     expect(aufrufe("retrievePaymentIntent")).toHaveLength(0);
     expect(await audits(ohne, "charge.state_recheck")).toHaveLength(0);
+  });
+
+  it("Meldung nur zu einer eigenen, frischen Abfrage; ein präparierter Link zeigt nichts", async () => {
+    const { boss, g } = await gemeldet();
+    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBeNull(); // noch nie abgefragt
+    for (const wert of ["booked", "go", "<script>", ""]) expect(await meldungNachAbfrage(boss.id, wert)).toBeNull();
+    intent("requires_payment_method");
+    await zahlstandErneutAbfragen(boss.id, g.match.id);
+    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBe("Nicht bezahlt: Das System ist wieder zuständig.");
+    expect(await meldungNachAbfrage((await makeUser("zsander")).id, g.match.id)).toBeNull();
+    expect(await meldungNachAbfrage(boss.id, g.match.id, new Date(Date.now() + 3 * 60_000))).toBeNull();
   });
 
   it("nur Admin 1; und nicht mehr, wenn die Absage schon angefordert ist", async () => {

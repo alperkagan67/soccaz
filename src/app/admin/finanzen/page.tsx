@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { safeInternalPath } from "@/lib/safe-path";
 import Link from "next/link";
-import { abgleichMeldung } from "@/lib/zahlstand";
 import { ZahlstandListe } from "./ZahlstandListe";
-import { listZahlstandUnbekannt } from "@/server/payments/state-unknown-admin";
+import { listZahlstandUnbekannt, meldungNachAbfrage } from "@/server/payments/state-unknown-admin";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { currentMonth, getAlerts, listMatchFinance, monthPeriod, overview, venueCommissionOverview } from "@/server/finance";
@@ -13,7 +12,7 @@ import { requirePermission } from "@/server/session";
 export const metadata: Metadata = { title: "Admin: Finanzen" };
 
 export default async function FinancePage({ searchParams }: PageProps<"/admin/finanzen">) {
-  await requirePermission("finance", "/admin/finanzen");
+  const admin = await requirePermission("finance", "/admin/finanzen");
   const sp = await searchParams;
   const raw = Array.isArray(sp.monat) ? sp.monat[0] : sp.monat;
   const month = raw && monthPeriod(raw) ? raw : currentMonth();
@@ -22,7 +21,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
   const [o, alerts, matchRows, venueRows, turnierErstattungen] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period), listTournamentsWithFailedRefunds()]);
   const ungeklaert = await listZahlstandUnbekannt();
   const jetzt = new Date(); // nach requirePermission und getAlerts (connection): dynamisch
-  const meldung = typeof sp.abgleich === "string" ? abgleichMeldung(sp.abgleich, sp.offen === "1") : null;
+  const meldung = typeof sp.abgleich === "string" ? await meldungNachAbfrage(admin.id, sp.abgleich) : null;
   const cards: [string, number, string?][] = [
     ["Einnahmen (netto nach Erstattungen)", o.revenueCents],
     ["Hallenkosten", o.venueCostCents],

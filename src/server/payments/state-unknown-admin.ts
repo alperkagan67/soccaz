@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { auditLog, matches, paymentCharges, users } from "@/db/schema";
 import { effectiveGraceEnd } from "@/lib/grace";
 import { isOwner } from "@/lib/roles";
-import { type Abgleich, nichtBezahlt } from "@/lib/zahlstand";
+import { type Abgleich, abgleichMeldung, nichtBezahlt } from "@/lib/zahlstand";
 import { resumeUntil, windowEndAfterResume } from "../pause-resume";
 import { audit } from "../audit";
 import { DomainError } from "../teams";
@@ -56,6 +56,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // schlechtestes Ergebnis zuerst: eine einzige unklare Zeile hält das Spiel unklar
 const RANG: Abgleich[] = ["abweichung", "unknown", "skip", "open", "go", "booked"];
+
+/** Meldung nach dem Knopf, aus dem Protokoll statt aus der Adresse: nur zur eigenen Abfrage der letzten zwei Minuten. */
+export async function meldungNachAbfrage(actorId: string, matchId: string, now: Date = new Date()): Promise<string | null> {
+  if (!UUID.test(matchId)) return null;
+  const [letzte] = await db.select({ actorId: auditLog.actorId, after: auditLog.after, at: auditLog.at }).from(auditLog).where(and(eq(auditLog.action, STATE_RECHECK_ACTION), eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId))).orderBy(desc(auditLog.at)).limit(1);
+  if (!letzte || letzte.actorId !== actorId || now.getTime() - letzte.at.getTime() > 2 * 60_000) return null;
+  const offen = (await listZahlstandUnbekannt()).some((e) => e.matchId === matchId);
+  return abgleichMeldung((letzte.after as { ergebnis: Abgleich }).ergebnis, offen);
+}
 
 export async function zahlstandErneutAbfragen(actorId: string, matchId: string): Promise<Abgleich> {
   const [actor] = await db.select({ role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.id, actorId));
