@@ -9,7 +9,7 @@ export function KalenderKopf({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
   const tr = translator(locale);
   return (
     <header className="lk-kopf space-y-2" data-testid="kalender-kopf">
-      <Link href="/halle" className="lk-textlink" data-testid="kalender-rueckweg">{tr("halle.kal.zurueck")}</Link>
+      <Link href="/halle" className="lk-textlink inline-flex min-h-11 items-center" data-testid="kalender-rueckweg">{tr("halle.kal.zurueck")}</Link>
       <h1 className="lk-seitentitel lk-anzeige">{tr("halle.kal.titel")}</h1>
     </header>
   );

@@ -200,3 +200,17 @@ describe("Anfragen-Seite (/halle/anfragen)", () => {
     expect(m).not.toContain("Halle anmelden");
   });
 });
+
+// Erstnutzer-Lauf 688-C (Nachbesserung): eigenständige Links und der Haken "Bedingungen" haben mindestens 44 px Trefferfläche.
+describe("Trefferfläche mindestens 44 px", () => {
+  it("Kalender-Kopf (neuer Look): Rückweg", async () => {
+    const { KalenderKopf } = await import("@/app/halle/kalender/KalenderLook");
+    expect(renderToStaticMarkup(createElement(KalenderKopf, { locale: "en" }))).toMatch(/class="lk-textlink[^"]*min-h-11[^"]*" data-testid="kalender-rueckweg"/);
+  });
+  it("Kalender-Seite (alter Look): Rückweg", () => {
+    expect(readFileSync("src/app/halle/kalender/page.tsx", "utf8")).toContain('<Link href="/halle" className="underline inline-flex min-h-11 items-center">');
+  });
+  it("Anmeldung: Haken mit Text in einer Zeile von mindestens 44 px", () => {
+    expect(readFileSync("src/app/halle/anfragen/HalleOnboarding.tsx", "utf8")).toContain('<div className="[&_label]:flex [&_label]:min-h-11 [&_label]:items-center">');
+  });
+});

@@ -24,9 +24,11 @@ const info = (id: OnboardingStepId) => ONBOARDING_STEPS.find((s) => s.id === id)
 /** Häkchen als gesteuertes Feld: der Wert ist "on" oder leer (wie im FormData). */
 function Check({ name, label, p, locale, required = false, hint }: { name: string; label: ReactNode; p: SchrittProps; locale: Locale; required?: boolean; hint?: ReactNode }) {
   return (
-    <Field name={name} label={label} required={required} hint={hint} error={p.fehler[name]} locale={locale}>
-      <input type="checkbox" className="h-5 w-5 ui-focus" checked={p.werte[name] === "on"} onChange={(e) => p.setze(name, e.target.checked ? "on" : "")} />
-    </Field>
+    <div className="[&_label]:flex [&_label]:min-h-11 [&_label]:items-center">
+      <Field name={name} label={label} required={required} hint={hint} error={p.fehler[name]} locale={locale}>
+        <input type="checkbox" className="h-5 w-5 ui-focus" checked={p.werte[name] === "on"} onChange={(e) => p.setze(name, e.target.checked ? "on" : "")} />
+      </Field>
+    </div>
   );
 }
 

@@ -104,7 +104,7 @@ export default async function KalenderPage() {
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-6">
       <p>
-        <Link href="/halle" className="underline">
+        <Link href="/halle" className="underline inline-flex min-h-11 items-center">
           {tr("halle.kal.zurueck")}
         </Link>
       </p>
