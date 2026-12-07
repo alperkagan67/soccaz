@@ -18,7 +18,7 @@ export function monatsName(monat: string, locale: Locale = "de"): string {
 }
 
 const zeitraum = (t: Translator, locale: Locale, monat: string | null, standard: string[]) => (monat ? monatsName(monat, locale) : standard.map((m) => monatsName(m, locale)).reverse().join(t("halle.uebersicht.und")));
-const anzahl = (t: Translator, n: number, label: VenueBooking["countLabel"]) => (label === "Teams" ? t(n === 1 ? "halle.uebersicht.team" : "halle.uebersicht.teams", { n }) : t("halle.uebersicht.spieler", { n }));
+const anzahl = (t: Translator, n: number, label: VenueBooking["countLabel"]) => (label === "Teams" ? t(n === 1 ? "halle.uebersicht.team" : "halle.uebersicht.teams", { n }) : t(n === 1 ? "halle.uebersicht.einSpieler" : "halle.uebersicht.spieler", { n }));
 
 type Props = { buchungen: ReportView<VenueBooking>; auszahlungen: Awaited<ReturnType<typeof listVenuePayouts>>; /** Zahlungen AUS */ aus?: boolean; /** Sprache (Standard Deutsch) */ locale?: Locale };
 
@@ -65,7 +65,7 @@ export function HalleUebersichtAnsicht({ buchungen, auszahlungen, aus = false, l
                   {b.durationMin ? ` · ${t("halle.uebersicht.minuten", { n: b.durationMin })}` : ""}
                   <span className="block text-muted">
                     {t(`halle.uebersicht.art.${b.kind}` as MessageKey)} · {anzahl(t, b.count, b.countLabel)}
-                    {b.rentCents !== null ? ` · ${t("halle.uebersicht.miete", { betrag: formatEuro(b.rentCents) })}` : ""}
+                    {b.rentCents !== null ? ` · ${t("halle.uebersicht.miete", { betrag: formatEuro(b.rentCents, locale) })}` : ""}
                     {mehrere ? ` · ${b.venueName}` : ""}
                   </span>
                 </p>
@@ -89,7 +89,7 @@ export function HalleUebersichtAnsicht({ buchungen, auszahlungen, aus = false, l
           <>
             <p className="card flex flex-wrap items-baseline justify-between gap-2" data-testid="durchlaufgeld-summe">
               <span>{t("halle.uebersicht.summe")}</span>
-              <strong className="tabular-nums">{formatEuro(auszahlungen.totalNetCents)}</strong>
+              <strong className="tabular-nums">{formatEuro(auszahlungen.totalNetCents, locale)}</strong>
             </p>
             <ul className="space-y-3">
               {auszahlungen.rows.map((a) => (
@@ -101,11 +101,11 @@ export function HalleUebersichtAnsicht({ buchungen, auszahlungen, aus = false, l
                   </p>
                   <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 text-sm tabular-nums">
                     <dt>{t("halle.uebersicht.eingezogen")}</dt>
-                    <dd className="text-right">{formatEuro(a.creditedCents)}</dd>
+                    <dd className="text-right">{formatEuro(a.creditedCents, locale)}</dd>
                     <dt>{t("halle.uebersicht.abgezogen")}</dt>
-                    <dd className="text-right">{formatEuro(a.deductedCents)}</dd>
+                    <dd className="text-right">{formatEuro(a.deductedCents, locale)}</dd>
                     <dt className="font-semibold">{t("halle.uebersicht.vorgemerkt")}</dt>
-                    <dd className="text-right font-semibold">{formatEuro(a.netCents)}</dd>
+                    <dd className="text-right font-semibold">{formatEuro(a.netCents, locale)}</dd>
                   </dl>
                 </li>
               ))}

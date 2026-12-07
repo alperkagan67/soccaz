@@ -8,7 +8,6 @@ import { HalleUebersichtAnsicht as HalleUebersicht, monatsName } from "@/app/hal
 const stand = vi.hoisted(() => ({ aufrufe: [] as unknown[][], aus: false }));
 vi.mock("@/server/zahlungen-aus", () => ({ zahlungenAus: async () => stand.aus }));
 vi.mock("@/app/halle/HalleUebersicht", async (orig) => { const m = await orig<typeof import("@/app/halle/HalleUebersicht")>(); return { ...m, HalleUebersicht: m.HalleUebersichtAnsicht }; }); // die Seite ruft den async Rahmen; renderToStaticMarkup braucht die Ansicht
-vi.mock("@/server/locale", () => ({ getLocale: async () => "de", getT: async () => ({ locale: "de", t: (k: string) => k }) }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/server/locale", async () => { const { translator } = await import("@/lib/i18n"); return { getT: async () => ({ locale: "de", t: translator("de") }) }; });
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => ({ id: "b1" }) })); // Titel der Seite (Backlog 680 c)

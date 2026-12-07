@@ -69,7 +69,7 @@ export default async function MitarbeiterPage() {
                     </Link>
                   </span>
                 ) : (
-                  <EntfernenKnopf action={removeColleagueAction.bind(null, halle.id, z.id)} label={z.kind === "invited" ? t("halle.mitarbeiter.dieEinladung") : z.isMe ? t("halle.mitarbeiter.dich") : (z.name ?? t("halle.mitarbeiter.denMitarbeiter"))} locale={locale} />
+                  <EntfernenKnopf action={removeColleagueAction.bind(null, halle.id, z.id)} art={z.kind === "invited" ? "einladung" : z.isMe ? "ich" : "person"} name={z.kind === "invited" ? null : z.name} locale={locale} />
                 )}
               </li>
               );
