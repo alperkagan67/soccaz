@@ -10,6 +10,9 @@ import type { ActionState } from "@/lib/validation";
 
 const Meldung = createContext<(text: string) => void>(() => {});
 export const useMeldung = () => useContext(Meldung);
+/** Die Statuszeile am Listenkopf (Ziel des Fokus, wenn der öffnende Knopf mit seiner Karte verschwindet). */
+const Statuszeile = createContext<() => HTMLElement | null>(() => null);
+export const useStatuszeile = () => useContext(Statuszeile);
 
 /** Nummer des letzten Klicks (über alle Karten): nur die Antwort auf den jüngsten Klick darf die Meldung oben setzen. */
 let letzterKlick = 0;
@@ -44,8 +47,10 @@ export function AntwortRahmen({ children }: { children: ReactNode }) {
     if (text) fokussiere(zeile.current); // neue Meldung: Fokus und Sicht auf die Statuszeile am Listenkopf
   }, [text, nr]);
   const melde = useCallback((neu: string) => setStand((alt) => naechsteMeldung(alt, neu)), []);
+  const statuszeile = useCallback(() => zeile.current, []);
   return (
     <Meldung.Provider value={melde}>
+      <Statuszeile.Provider value={statuszeile}>
       {/* role="status" steht immer im Dokument, damit Vorleseprogramme die neue Meldung ansagen */}
       <div role="status" data-testid="halle-antwort" ref={zeile} tabIndex={-1} className="outline-none focus-visible:ring-2 focus-visible:ring-accent-fg">
         {text && (
@@ -56,6 +61,7 @@ export function AntwortRahmen({ children }: { children: ReactNode }) {
         )}
       </div>
       {children}
+      </Statuszeile.Provider>
     </Meldung.Provider>
   );
 }
@@ -67,7 +73,9 @@ export function FreiKnopf({ action, erfolg, label, className }: { action: () => 
 
 export function ZusageDialog({ action, erfolg, ...dialog }: Omit<ConfirmDialogProps, "onConfirmAction"> & { action: () => Promise<ActionState>; erfolg: string }) {
   const melde = useMeldung();
-  return <ConfirmDialog {...dialog} onConfirmAction={() => beiErfolg(action(), melde, erfolg)} />;
+  const statuszeile = useStatuszeile();
+  // Nach der Zusage ist die Karte (und damit der öffnende Knopf) weg: der Dialog gibt den Fokus an die Statuszeile (Review 680, Muster VenueRequestList)
+  return <ConfirmDialog {...dialog} focusAfterSuccessAction={statuszeile} onConfirmAction={() => beiErfolg(action(), melde, erfolg)} />;
 }
 
 /** Erledigte Anfrage (Backlog 680): beantwortet, nicht mehr offen oder Zugang weg. Die Karte zeigt dann nur noch die Meldung mit dem nächsten Schritt. */

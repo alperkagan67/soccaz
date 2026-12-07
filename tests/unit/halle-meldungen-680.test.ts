@@ -126,3 +126,13 @@ describe("Fokus (F1)", () => {
     expect(m).toContain('tabindex="-1"');
   });
 });
+
+describe("Fokus nach Zusage (Review 680)", () => {
+  it("ZusageDialog übergibt die Statuszeile als focusAfterSuccessAction", async () => {
+    const { readFileSync } = await import("node:fs");
+    const q = readFileSync("src/app/halle/Antwort.tsx", "utf8");
+    expect(q).toContain("focusAfterSuccessAction={statuszeile}");
+    expect(q).toContain("const statuszeile = useCallback(() => zeile.current, [])");
+    expect(q).toContain("<Statuszeile.Provider value={statuszeile}>");
+  });
+});

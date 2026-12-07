@@ -72,6 +72,8 @@ test("Ablehnen-Formular: Fehler am Feld, Fokus auf die Radiogruppe, sonstiges br
   await inquiry.getByLabel(/Anmerkung/).fill("  Platz   gesperrt ");
   await clickReady(inquiry.getByRole("button", { name: "Ablehnung senden" }));
   await expect(inquiryOf(boss, "1")).toHaveCount(0);
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // Review 680: nach 'Ablehnung senden' Fokus auf der Statuszeile, nicht BODY
+  await expect(boss.getByTestId("halle-antwort")).toBeInViewport();
   // die einzige angefragte Halle ist belegt: „keine Halle frei“ löscht die Anfragezeilen (der Beweiseintrag bleibt), die Teams wählen einen neuen Termin
   expect(await query("select 1 from match_hall_requests where match_id = $1 and venue_id = $2", [matchId, venueId])).toHaveLength(0);
   const [ev] = await query<{ reason_code: string; reason: string | null; hash_version: number }>("select reason_code, reason, hash_version from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId]);
@@ -295,4 +297,15 @@ test("Zugang zwischen Anzeige und Klick entzogen: nichts geändert, die Seite is
   await boss.reload();
   await expect(boss.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible(); // ohne weitere Halle gibt es /halle nicht mehr
   await expect(boss).toHaveTitle(/^Seite nicht gefunden/); // Backlog 680 c: nicht „Meine Halle“
+});
+
+// Review 680: nach „Halle ist frei“ verschwindet die Karte; Fokus und Sicht liegen auf der Statuszeile am Listenkopf (nie BODY).
+test("Halle ist frei (Erfolg): Statuszeile ist fokussiert und in Sicht", async ({ browser }) => {
+  const { boss, matchId, venueId } = await setup(browser, "12");
+  await boss.goto("/halle");
+  await boss.waitForLoadState("networkidle");
+  await clickReady(inquiryOf(boss, "12").getByRole("button", { name: "Halle ist frei" }));
+  await expect.poll(() => statusOf(matchId, venueId)).toBe("confirmed");
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused();
+  await expect(boss.getByTestId("halle-antwort")).toBeInViewport();
 });
