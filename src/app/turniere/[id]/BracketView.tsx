@@ -52,21 +52,21 @@ export function MatchBox({ m, tournamentId, manage, spielQuery, freilos, titel }
       <div className="h-px bg-line" />
       {row(m.nameB, m.scoreB, winB, freilos?.b ? <span className="lk-freilos">Freilos</span> : undefined)}
       {tieMarke(m) && (
-        <p className="border-t border-line px-3 py-1 text-center text-xs font-semibold" data-testid="tiebreak-marke">{tieMarke(m)}</p>
+        <p className="border-t border-line px-3 py-1 text-center text-sm font-semibold" data-testid="tiebreak-marke">{tieMarke(m)}</p>
       )}
       {m.court && m.startIso && (
-        <p className="border-t border-line px-3 py-1 text-center text-xs text-muted">Platz {m.court} · {new Date(m.startIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr</p>
+        <p className="border-t border-line px-3 py-1 text-center text-sm text-muted">Platz {m.court} · {new Date(m.startIso).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr</p>
       )}
       {m.matchId && !done && (
-        <p className="border-t border-line px-3 py-1 text-center text-xs">
+        <p className="border-t border-line px-3 py-1 text-center text-sm">
           <Link href={`/spiele/${m.matchId}${spielQuery}`} className="text-accent-fg underline">Zum Spiel</Link>
         </p>
       )}
       {manage && m.eigenspiel && m.teamA && m.teamB && (m.pendingShootout || !done) && (
-        <p className="border-t border-line px-3 py-1 text-center text-xs text-muted" data-testid="eigenspiel-bracket">{EIGENSPIEL_TEXT}</p>
+        <p className="border-t border-line px-3 py-1 text-center text-sm text-muted" data-testid="eigenspiel-bracket">{EIGENSPIEL_TEXT}</p>
       )}
       {m.pendingShootout && manage && !m.eigenspiel && m.teamA && m.teamB && (
-        <details className="border-t border-line px-3 py-1 text-xs" data-testid="shootout" open>
+        <details className="border-t border-line px-3 py-1 text-sm" data-testid="shootout" open>
           <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Gleichstand: Entscheidung eintragen</summary>
           <div className="pb-2">
             <TieBreakForm tournamentId={tournamentId} tournamentMatchId={m.id} teamA={m.teamA} teamB={m.teamB} nameA={m.nameA ?? "Team A"} nameB={m.nameB ?? "Team B"} score={m.scoreA ?? 0} compact />
@@ -74,7 +74,7 @@ export function MatchBox({ m, tournamentId, manage, spielQuery, freilos, titel }
         </details>
       )}
       {manage && !m.eigenspiel && !done && m.matchId && m.teamA && m.teamB && (
-        <details className="border-t border-line px-3 py-1 text-xs" data-testid="forfeit">
+        <details className="border-t border-line px-3 py-1 text-sm" data-testid="forfeit">
           <summary className="flex min-h-11 cursor-pointer items-center text-muted underline">Kampflos werten</summary>
           <div className="flex flex-col gap-1 pb-2">
             <p className="text-muted">Das andere Team tritt nicht an: Das Spiel wird mit 3:0 für das gewählte Team gewertet und endet sofort.</p>
@@ -84,13 +84,13 @@ export function MatchBox({ m, tournamentId, manage, spielQuery, freilos, titel }
                 action={forfeitMatchAction.bind(null, tournamentId, m.id, x.id)}
                 label={`${x.name ?? "Team"} gewinnt kampflos (3:0)`}
                 confirm={`${x.name ?? "Team"} kampflos mit 3:0 werten? Das Spiel ist damit endgültig entschieden.`}
-                className="btn btn-ghost !min-h-11 !px-3 text-xs"
+                className="btn btn-ghost !min-h-11 !px-3 text-sm"
               />
             ))}
           </div>
         </details>
       )}
-      {m.pendingShootout && !manage && <p className="border-t border-line px-3 py-1 text-center text-xs text-muted" data-testid="tiebreak-offen">{TIEBREAK_OFFEN_GAST}</p>}
+      {m.pendingShootout && !manage && <p className="border-t border-line px-3 py-1 text-center text-sm text-muted" data-testid="tiebreak-offen">{TIEBREAK_OFFEN_GAST}</p>}
     </div>
   );
 }
@@ -114,7 +114,7 @@ export function BracketView({ tournamentId, stages, manage, info, spielQuery = "
   const infoInGrid = rows >= 4;
   return (
     <div className="overflow-x-auto pb-2" data-testid="bracket">
-      {rounds.length > 2 && <p className="mb-2 text-xs text-muted sm:hidden" data-testid="bracket-hint">Nach rechts wischen für die weiteren Runden →</p>}
+      {rounds.length > 2 && <p className="mb-2 text-sm text-muted sm:hidden" data-testid="bracket-hint">Nach rechts wischen für die weiteren Runden →</p>}
       {info && !infoInGrid && <div className="mx-auto mb-3 max-w-xs">{info}</div>}
       <div className="grid gap-x-8 pb-2" style={cols}>
         {rounds.map((r) => (
