@@ -46,7 +46,7 @@ export function OpenSearches({ searches, mine, myWaitingTeamIds, loggedIn = true
               </div>
               <div className="text-right text-sm">
                 <p className="font-heading text-xl font-bold tabular-nums">Elo {s.elo}</p>
-                <p className="text-xs text-muted">{s.playedMatches === 0 ? t("page.matchmaking.searches.eloGuess") : t("page.matchmaking.searches.eloPlayed", { n: s.playedMatches })}</p>
+                <p className="text-xs text-muted">{s.playedMatches === 0 ? t("page.matchmaking.searches.eloGuess") : t(s.playedMatches === 1 ? "page.matchmaking.searches.eloPlayedOne" : "page.matchmaking.searches.eloPlayed", { n: s.playedMatches })}</p>
               </div>
             </div>
 
@@ -57,7 +57,7 @@ export function OpenSearches({ searches, mine, myWaitingTeamIds, loggedIn = true
               </div>
               <div>
                 <dt className="text-xs text-muted">{t("page.matchmaking.searches.players")}</dt>
-                <dd>{t("page.matchmaking.searches.playersValue", { n: s.members })}</dd>
+                <dd>{t(s.members === 1 ? "page.matchmaking.searches.playersValueOne" : "page.matchmaking.searches.playersValue", { n: s.members })}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">{t("page.matchmaking.searches.want")}</dt>

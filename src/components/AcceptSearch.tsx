@@ -47,7 +47,7 @@ export function AcceptSearch({ entryId, teams, opponent, label, quiet = false, l
         </button>
       </div>
       <p className="text-xs text-muted">
-        {t("page.matchmaking.accept.elo", { team: team.name, elo: team.elo, diff: diff === 0 ? t("page.matchmaking.accept.equal") : diff > 0 ? t("page.matchmaking.accept.stronger", { n: diff }) : t("page.matchmaking.accept.weaker", { n: -diff }) })}
+        {t("page.matchmaking.accept.elo", { team: team.name, elo: team.elo, diff: diff === 0 ? t("page.matchmaking.accept.equal") : diff > 0 ? t(diff === 1 ? "page.matchmaking.accept.strongerOne" : "page.matchmaking.accept.stronger", { n: diff }) : t(diff === -1 ? "page.matchmaking.accept.weakerOne" : "page.matchmaking.accept.weaker", { n: -diff }) })}
         {!fits && <span className="text-ink"> {t("page.matchmaking.accept.misfit", { team: team.name })}</span>}
       </p>
       {error && (

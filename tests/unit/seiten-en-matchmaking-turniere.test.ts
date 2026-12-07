@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { MESSAGES } from "@/lib/i18n";
 import { formatDateTime, formatTime } from "@/lib/time";
+import { festerText } from "./fester-text";
 
 vi.mock("@/server/matchmaking-actions", () => ({ acceptSearchAction: async () => ({}), joinQueueAction: async () => ({}), leaveQueueAction: async () => ({}) }));
 vi.mock("next/image", () => ({ default: () => null }));
@@ -46,14 +47,16 @@ describe("Schlüssel", () => {
 });
 
 describe("kein fester deutscher Text in den Seiten (Wächter)", () => {
-  // JSX-Text zwischen Tags und Textattribute mit Buchstaben; Ausdrücke in {} und Kommentare zählen nicht.
   const dateien = ["src/app/matchmaking/page.tsx", "src/app/turniere/page.tsx", "src/app/matchmaking/QueueForm.tsx", "src/components/OpenSearches.tsx", "src/components/AcceptSearch.tsx"];
   it.each(dateien)("%s", (d) => {
-    const s = quelle(d).replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/^\s*\/\/.*$/gm, "");
-    const jsxText = [...s.matchAll(/(?<![=\-])>([^<>{}=]*[A-Za-zÄÖÜäöüß]{3,}[^<>{}]*)</g)].map((m) => m[1].trim()).filter((x) => x && !x.startsWith(")") && !x.includes("&&")); // Rest von JS-Ausdrücken zwischen Tags
-    expect(jsxText, "JSX-Text").toEqual([]);
-    const attr = [...s.matchAll(/\b(?:aria-label|placeholder|label|title|submit)="([^"{}]*[A-Za-zÄÖÜäöüß]{3,}[^"{}]*)"/g)].map((m) => m[1]);
-    expect(attr, "Attribute").toEqual([]);
+    expect(festerText(quelle(d))).toEqual([]);
+  });
+  it("Gegenproben: gemischter Text, Literal in {…} und Literal in einer Bedingung werden erkannt (M2/M3)", () => {
+    expect(festerText('<span>Gegner {m.city} gefunden</span>')).not.toEqual([]); // gemischter Text
+    expect(festerText('<span>{"Gegner gefunden"}</span>')).not.toEqual([]); // Literal im Ausdruck
+    expect(festerText('<span>{ok ? "Gegner gefunden" : t("x")}</span>')).not.toEqual([]); // Literal in der Bedingung
+    expect(festerText('<button aria-label="Filtern">{t("x")}</button>')).not.toEqual([]); // Attribut
+    expect(festerText('<span>{t("page.matchmaking.title")} {m.city}</span>')).toEqual([]); // nur Schlüssel und Daten: sauber
   });
   it("beide Seiten setzen den Seitentitel per generateMetadata aus der Sprache", () => {
     for (const d of ["src/app/matchmaking/page.tsx", "src/app/turniere/page.tsx"]) {
@@ -72,6 +75,18 @@ const offen = (locale: "de" | "en", loggedIn = true, mine: { id: string; name: s
   text(renderToStaticMarkup(createElement(OpenSearches, { searches: [suche as never], mine, myWaitingTeamIds: [], loggedIn, locale })));
 
 describe("OpenSearches in zwei Sprachen", () => {
+  it("Einzahl bei genau 1 (Englisch); Deutsch unverändert", () => {
+    const eins = (locale: "de" | "en") => text(renderToStaticMarkup(createElement(OpenSearches, { searches: [{ ...suche, playedMatches: 1, members: 1 } as never], mine: [{ id: "t2", name: "Wir", elo: 1201, strength: 3 }], myWaitingTeamIds: [], locale })));
+    const en = eins("en");
+    expect(en).toContain("from 1 game");
+    expect(en).not.toContain("1 games");
+    expect(en).toContain("1 player (5 play, 1 substitute)");
+    expect(en).toContain("Wir: Elo 1201, 1 point stronger.");
+    const de = eins("de");
+    expect(de).toContain("aus 1 Spielen");
+    expect(de).toContain("1 Spieler (5 spielen, 1 Ersatz)");
+    expect(de).toContain("1 Punkte stärker");
+  });
   it("Deutsch wie bisher", () => {
     const m = offen("de", false);
     for (const t of ["Verifiziert", "Spielstärke (Selbsteinschätzung)", "3 von 5 · Gut eingespielt", "8 Spieler (5 spielen, 1 Ersatz)", "Stufe 2 bis 4 (Freizeit mit Ehrgeiz bis Sehr stark)", "geschätzt aus der Selbsteinschätzung", "Anmelden und antreten", "Essen · 60 Minuten", "Uhr"]) expect(m, t).toContain(t);
