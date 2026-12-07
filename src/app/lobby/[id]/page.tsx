@@ -55,7 +55,7 @@ import { SchedulingPanel } from "./SchedulingPanel";
 import { PrivateHallSection } from "./PrivateHallSection";
 import { LiveIndicator } from "@/components/LiveIndicator";
 import { CancelForm, Countdown, MyActions, ParticipantActions, VenueForm } from "./LobbyClient";
-import { hatSpielort } from "@/lib/spielort";
+import { hatSpielort, privatspielPanelSichtbar } from "@/lib/spielort";
 import { lookAn } from "@/server/look-schalter";
 import { LobbyKopf, LobbyStand, STATUS_TON_LOBBY } from "./LobbyLook";
 import { LobbyAktionsleiste } from "./LobbyAktionsleiste";
@@ -213,7 +213,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
   const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
   // 569: bei Privatspielen ändert das Feld "Halle und Termin" (PrivateHallPanel) den Ort; kein zweites Auswahlfeld
-  const panelSichtbar = isPrivate && match.status === "lobby" && myFinalTeamId === match.homeId; // der Veranstalter sieht das Feld "Halle und Termin" (PrivateHallSection)
+  const panelSichtbar = privatspielPanelSichtbar({ kind: match.kind, status: match.status, homeId: match.homeId, adminOf: v.adminOf }); // der Veranstalter sieht das Feld "Halle und Termin" (PrivateHallSection)
   const ortFeldOffen = !open && !match.venueName && active && v.canManage && !isPrivate;
   const ortHallen = ortFeldOffen ? await hallenFuerAuswahl() : [];
   const ortStadt = ortFeldOffen ? await spielstadtVon(match.id) : null; // 569: Spielort nur aus der Hallenliste

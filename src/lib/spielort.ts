@@ -34,3 +34,7 @@ export function hallenNachStadt<T extends { name: string; city: string }>(hallen
   const staedte = [...new Set(rest.map((h) => h.city))].sort((a, b) => a.localeCompare(b, "de"));
   return { eigene, andere: staedte.map((city) => ({ city, hallen: rest.filter((h) => h.city === city).sort(nachName) })) };
 }
+
+/** Backlog 569: sieht der Betrachter das Feld "Halle und Termin" eines Privatspiels? Nur der Veranstalter (Captain des Heim-Teams), nur im Status lobby. Eine Quelle für die Lobby-Seite und den Knopf "Spielort ändern" der Übersicht. */
+export const privatspielPanelSichtbar = (m: { kind: string; status: string; homeId: string; adminOf: string[] }): boolean =>
+  m.kind === "private" && m.status === "lobby" && m.adminOf.includes(m.homeId);

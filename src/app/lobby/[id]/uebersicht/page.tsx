@@ -10,6 +10,7 @@ import { requireUser } from "@/server/session";
 import { CancelForm } from "../LobbyClient";
 import { AbsageNachAbbuchung } from "../AbsageNachAbbuchung";
 import { isOwner } from "@/lib/roles";
+import { privatspielPanelSichtbar } from "@/lib/spielort";
 import { db } from "@/db";
 import { hasChargeRows } from "@/server/wallet";
 import { VenueBox } from "../VenueBox";
@@ -65,7 +66,7 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
       {!cancelled && !started && <KickoffCountdown startsAtIso={match.startsAt.toISOString()} />}
 
       {/* Backlog 569: Ort ändern nach beiden Bestätigungen: nur Captains/Admins, nur mit eingetragenem (freiem) Ort, nur solange nicht abgebucht wird */}
-      {v.canManage && !abgebucht && !started && !cancelled && !match.venueName && (match.kind !== "private" || v.adminOf.includes(match.homeId)) && (
+      {v.canManage && !abgebucht && !started && !cancelled && !match.venueName && (match.kind !== "private" || privatspielPanelSichtbar({ kind: match.kind, status: match.status, homeId: match.homeId, adminOf: v.adminOf })) && (
         <section className="card space-y-2" data-testid="ort-aendern">
           <p className="text-sm text-muted">Das andere Team muss den neuen Ort bestätigen. Abgebucht wird erst danach.</p>
           <Link href={`/lobby/${match.id}?ort=1`} className="btn btn-ghost w-full">Spielort ändern</Link>

@@ -8,12 +8,12 @@ const uebersicht = src("src/app/lobby/[id]/uebersicht/page.tsx");
 
 describe("Spielort-Ansicht bei Privatspielen ohne Plattform-Halle", () => {
   it("Nicht-Veranstalter (Gast-Captain, Plattform-Admin) bekommen den Ort lesend oder einen Hinweis; das Feld fehlt nur dem, der das Panel sieht", () => {
-    expect(seite).toContain('const panelSichtbar = isPrivate && match.status === "lobby" && myFinalTeamId === match.homeId;');
+    expect(seite).toContain("const panelSichtbar = privatspielPanelSichtbar(");
     expect(seite).toContain("{!open && !match.venueName && !ortFeldOffen && !panelSichtbar && (");
     expect(seite).not.toContain("{!open && !match.venueName && !(active && v.canManage) && (");
   });
   it("Übersicht: „Spielort ändern“ bei Privatspielen nur für den Veranstalter", () => {
-    expect(uebersicht).toContain('(match.kind !== "private" || v.adminOf.includes(match.homeId))');
+    expect(uebersicht).toContain('(match.kind !== "private" || privatspielPanelSichtbar(');
   });
   it("?ort=1 fokussiert bei Privatspielen das Feld im Panel", () => {
     expect(seite).toContain("<PrivateHallSection matchId={match.id} userId={user?.id ?? null} fokus={ortAendernGewuenscht} />");
