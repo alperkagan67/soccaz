@@ -17,8 +17,8 @@ import { e2eBaseUrl } from "./base-url";
 // Mit BILDER_ZIEL=<Ordner> legt der Lauf Bilder bei 390 und 1440 ab.
 const BILDER = process.env.BILDER_ZIEL;
 /** Politur 2: Zahl der sichtbaren GEFÜLLTEN Akzentflächen (Knopf oder Link, mindestens 36 px hoch) auf der ganzen Seite inklusive Kopf und unterer Navigation. Ziel: höchstens eine je Bildschirm. */
-async function gefuellteFlaechen(page: Page): Promise<string[]> {
-  return page.evaluate(() => {
+async function gefuellteFlaechen(page: Page, imFenster = false): Promise<string[]> {
+  return page.evaluate((imFenster) => {
     const probe = document.createElement("div");
     probe.style.background = "var(--accent)";
     document.body.appendChild(probe);
@@ -26,8 +26,17 @@ async function gefuellteFlaechen(page: Page): Promise<string[]> {
     probe.remove();
     return [...document.querySelectorAll("button, a, [role='button']")]
       .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36)
+      .filter((e) => {
+        if (!imFenster) return true;
+        // im Fenster = wirklich zu sehen: mindestens ein Punkt der Fläche im Bild gehört ihr (nicht der Leiste, der Navigation oder der Kopfzeile davor); ein echter Knopf unterhalb der ersten Ansicht oder hinter der Leiste zählt nicht, einer der zwischen Leiste und Navigation hervorlugt schon
+        const r = e.getBoundingClientRect();
+        const a = Math.max(r.top, 0);
+        const b = Math.min(r.bottom, innerHeight);
+        for (let y = Math.ceil(a) + 1; y < b; y += 2) { for (const x of [r.left + 12, r.left + r.width / 2, r.right - 12]) { const el = document.elementFromPoint(x, y); if (el && e.contains(el)) return true; } }
+        return false;
+      })
       .map((e) => (e.textContent ?? "").trim().slice(0, 30));
-  });
+  }, imFenster);
 }
 const DUNKEL = 150; // Summe der Kanäle (Rasengrund 15, 25, 20 liegt weit darunter, jedes Hell weit darüber)
 
@@ -797,13 +806,16 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
     ] as [string, string, string][]) {
       await page.goto(pfad);
       await expect(page.locator(sel)).toBeVisible({ timeout: 60_000 });
+      // Die feste Leiste am Handy entscheidet erst nach der Hydration, ob sie steht (davor zeigt der Server Leiste UND echten Knopf): erst dann messen
+      const marke = page.getByTestId("lobby-leiste-marke");
+      if ((await marke.count()) > 0) await expect(marke).toHaveAttribute("data-hauptknoepfe", /^[0-9]+$/, { timeout: 60_000 });
       await imLook(page, `${name} ${breite}`);
       const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
       expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
       await kontrastMessen(page, `${name}`, breite, gemessen);
       await axeMelden(page, test.info(), `look-seiten-${name}-${breite}`);
       if (name !== "mitteilungen") {
-        const gefuellt = await gefuellteFlaechen(page);
+        const gefuellt = await gefuellteFlaechen(page, name === "lobby-uebersicht"); // Übersicht: nur was im Fenster liegt (Leiste zählt mit)
         expect(gefuellt, `${name} ${breite}: höchstens eine gefüllte Primärfläche (inkl. Kopf und Navigation): ${gefuellt.join(" | ")}`).toHaveLength(Math.min(gefuellt.length, 1));
       }
       await bild(page, `${name}-l8`, breite);

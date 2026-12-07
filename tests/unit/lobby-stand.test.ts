@@ -91,6 +91,47 @@ describe("lobbyStand: Privatspiel mit Halle (Vertrag 011 AC-16, AC-19)", () => {
   });
 });
 
+describe("lobbyStand: Bezahlung pausiert (Backlog 361)", () => {
+  it("nicht bereit: kein „bereit machen“, sondern warten, und keine Hauptaktion", () => {
+    expect(mit({ pausiert: true })).toEqual({ zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null });
+    expect(mit({ pausiert: true, cardOn: true, cardReady: false }).aktion).toBeNull();
+  });
+  it("Captain mit komplett bereitem Team: keine Letzte Bestätigung ankündigen", () => {
+    const komplett = { ready: true, finalTeam: { confirmed: false, complete: true } };
+    expect(mit(komplett).aktion).toBe("final");
+    expect(mit({ ...komplett, pausiert: true })).toEqual({ zeile: "Dein Team ist komplett bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null });
+  });
+  it("schon bereit oder nicht dabei: wie ohne Pause", () => {
+    expect(mit({ pausiert: true, ready: true })).toEqual(mit({ ready: true }));
+    expect(mit({ pausiert: true, participant: false, canJoin: true })).toEqual(mit({ participant: false, canJoin: true }));
+  });
+});
+
+describe("lobbyStand: schon bereit, wer bestätigt (Erstnutzer 361/363)", () => {
+  it("Captain: du bestätigst das Spiel", () => {
+    expect(mit({ ready: true, finalTeam: { confirmed: false, complete: false } }).zeile).toBe("Du bist bereit. Du bestätigst das Spiel, sobald dein Team komplett bereit ist (mindestens 4 Spieler).");
+  });
+  it("Spieler: dein Captain bestätigt das Spiel", () => {
+    expect(mit({ ready: true }).zeile).toBe("Du bist bereit. Dein Captain bestätigt das Spiel, sobald dein Team komplett bereit ist (mindestens 4 Spieler).");
+  });
+});
+
+describe("lobbyStand: nach der Bestätigung (Review 361)", () => {
+  const BEIDE = "Beide Captains haben bestätigt. Wir warten auf den Abschluss.";
+  it("Spieler, der eigene Captain hat schon bestätigt: nicht mehr „bestätigt das Spiel, sobald“", () => {
+    expect(mit({ ready: true, eigenesTeamBestaetigt: true }).zeile).toBe("Dein Captain hat bestätigt. Wir warten auf den Captain des anderen Teams.");
+  });
+  it("beide haben bestätigt: Spieler und Captain warten nicht mehr auf einen Captain", () => {
+    expect(mit({ ready: true, eigenesTeamBestaetigt: true, beideBestaetigt: true }).zeile).toBe(BEIDE);
+    expect(mit({ ready: true, eigenesTeamBestaetigt: true, beideBestaetigt: true, finalTeam: { confirmed: true, complete: true } }).zeile).toBe(BEIDE);
+  });
+  it("Wächter: die Seite reicht den Stand des eigenen Teams durch", () => {
+    const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+    expect(seite).toContain("eigenesTeamBestaetigt: finalTeams.some((t) => t.id === v.participant?.teamId && t.confirmed),");
+    expect(seite).toContain("beideBestaetigt: finalTeams.every((t) => t.confirmed),");
+  });
+});
+
 describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 542)", () => {
   const ohne = { halleFehlt: true, cardOn: true, cardReady: false, karteVorab: true } as const;
   it("Captain: Spielort festlegen ist der nächste Schritt, nicht die Karte; auch wenn er schon bereit ist", () => {
@@ -140,7 +181,41 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
     expect(seite).toContain("halleOffen={!match.venueName && !match.venueText}");
     expect(seite).toContain("darfOrtSetzen: v.canManage,");
     expect(seite).toContain("karteVorab: istZahlungspflichtig(cardOn, payments.priceCents),");
-    expect(seite).toContain('<a href="#spielort" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">');
-    expect(readFileSync("src/app/lobby/[id]/LobbyLook.tsx", "utf8")).toContain('aktion === "spielort" ? { label: "Spielort festlegen", href: "#spielort"');
+    expect(seite).toContain('<a href="#venue" className="btn btn-primary w-full sm:w-auto" data-testid="lobby-stand-spielort">');
+    expect(readFileSync("src/app/lobby/[id]/LobbyLook.tsx", "utf8")).toContain('aktion === "spielort" ? { label: "Spielort festlegen", href: "#venue"');
+  });
+});
+
+describe("lobbyStand: Halle fehlt und Bezahlung pausiert (Spielort hat Vorrang)", () => {
+  const ORT = { zeile: "Nächster Schritt: Spielort festlegen.", aktion: "spielort" };
+  it("wer den Ort festlegen darf: Spielort, auch vor der Letzten Bestätigung", () => {
+    const captain = { halleFehlt: true, darfOrtSetzen: true, pausiert: true, bereitGesperrt: true } as const;
+    expect(mit(captain)).toEqual(ORT);
+    expect(mit({ ...captain, ready: true, finalTeam: { confirmed: false, complete: true } })).toEqual(ORT);
+  });
+  it("ohne Ortsrecht: Captains legen fest, kein gesperrter Knopf als Hauptaktion", () => {
+    expect(mit({ halleFehlt: true, pausiert: true, bereitGesperrt: true })).toEqual({ zeile: "Die Captains legen den Spielort fest.", aktion: null });
+    expect(mit({ halleFehlt: true, bereitGesperrt: true }).aktion).toBeNull();
+  });
+});
+
+describe("lobbyStand: Vorrang des Spielorts, einzeln je Bedingung (Review 361)", () => {
+  const ORT = { zeile: "Nächster Schritt: Spielort festlegen.", aktion: "spielort" };
+  const PAUSE = { zeile: "Dein Team ist komplett bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null };
+  const komplett = { ready: true, finalTeam: { confirmed: false, complete: true } } as const;
+  it("Pause bleibt, wenn die Halle nicht fehlt oder der Betrachter sie nicht festlegen darf", () => {
+    expect(mit({ ...komplett, pausiert: true, darfOrtSetzen: true })).toEqual(PAUSE);
+    expect(mit({ ...komplett, pausiert: true, halleFehlt: true })).toEqual(PAUSE);
+  });
+  it("ohne Ortsrecht: schon die Pause allein nimmt die Hauptaktion", () => {
+    expect(mit({ halleFehlt: true, pausiert: true }).aktion).toBeNull();
+    expect(mit({ halleFehlt: true }).aktion).toBe("bereit"); // Gegenstück ohne Pause
+  });
+  it("Preis offen und Team komplett: wer den Ort festlegen darf, liest den Spielort; sonst der Preis-Grund", () => {
+    expect(mit({ ...komplett, priceOpen: true, halleFehlt: true, darfOrtSetzen: true })).toEqual(ORT);
+    for (const rest of [{ halleFehlt: true }, { darfOrtSetzen: true }]) expect(mit({ ...komplett, priceOpen: true, ...rest }).zeile).toContain("Dein Team ist komplett bereit. ");
+  });
+  it("ohne Pause und mit Preis bleibt die Letzte Bestätigung vor dem Spielort", () => {
+    expect(mit({ ...komplett, halleFehlt: true, darfOrtSetzen: true }).aktion).toBe("final");
   });
 });
