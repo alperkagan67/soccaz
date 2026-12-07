@@ -22,6 +22,7 @@ export type VenueBooking = {
   startsAt: Date;
   durationMin: number | null;
   title: string; // Teams ("A gegen B") oder Turniername; nie ein Personenname
+  teams?: [string, string]; // nur bei Spielen: Heim- und Gastteam getrennt, damit die Seite den Titel in der Sprache des Nutzers baut (title bleibt der deutsche Text)
   count: number; // Spielerzahl (Spiel) bzw. Teamzahl (Turnier)
   countLabel: "Spieler" | "Teams";
   status: string;
@@ -36,6 +37,7 @@ export type VenuePayout = {
   venueName: string;
   startsAt: Date;
   title: string;
+  teams?: [string, string]; // nur bei Spielen: Heim- und Gastteam getrennt, damit die Seite den Titel in der Sprache des Nutzers baut (title bleibt der deutsche Text)
   creditedCents: number; // Anteile der Spieler auf venue_payable
   deductedCents: number; // Provision, 10er-Bonus, Erstattungen (Belastungen von venue_payable)
   netCents: number; // vorgemerktes Durchlaufgeld
@@ -119,6 +121,7 @@ export async function listVenueBookings(userId: string | null, opts: { venueId?:
       startsAt: new Date(g.startsAt as string),
       durationMin: g.durationMin as number,
       title: `${g.home} gegen ${g.away}`,
+      teams: [String(g.home), String(g.away)],
       count: Number(g.count),
       countLabel: "Spieler",
       status: String(g.status),
@@ -171,7 +174,7 @@ export async function listVenuePayouts(userId: string | null, opts: { venueId?: 
   for (const r of res.rows as Record<string, unknown>[]) {
     const credited = Number(r.credited);
     const deducted = Number(r.deducted);
-    view.rows.push({ kind: "spiel", matchId: String(r.matchId), tournamentId: null, venueId: String(r.venueId), venueName: String(r.venueName), startsAt: new Date(r.startsAt as string), title: `${r.home} gegen ${r.away}`, creditedCents: credited, deductedCents: deducted, netCents: credited - deducted, status: "vorgemerkt" });
+    view.rows.push({ kind: "spiel", matchId: String(r.matchId), tournamentId: null, venueId: String(r.venueId), venueName: String(r.venueName), startsAt: new Date(r.startsAt as string), title: `${r.home} gegen ${r.away}`, teams: [String(r.home), String(r.away)], creditedCents: credited, deductedCents: deducted, netCents: credited - deducted, status: "vorgemerkt" });
   }
   // Turniere: Buchungen tragen tournament_id statt match_id (Abbuchung, Provision, Erstattung)
   const tres = await db.execute(sql`
