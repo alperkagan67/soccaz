@@ -132,8 +132,10 @@ async function pruefeLeiste(page: Page, url: string, aktion: string) {
       if (hinweis) {
         // Der Installationshinweis erscheint erst beim zweiten Besuch (Backlog 378): wie ein Nutzer ein zweites Mal kommen, in einem neuen Tab desselben Browsers (ohne Speicherschlüssel zu setzen)
         const zweiter = await page.context().newPage();
+        await zweiter.setViewportSize(handy); // die Leiste (und ihre Marke) gibt es nur am Handy
         await zweiter.goto(url);
-        await expect(zweiter.getByTestId("lobby-stand"), `${fall}: zweiter Besuch`).toBeVisible({ timeout: 60_000 });
+        // erst nach der Hydration zählt der Besuch (der Zähler läuft im Browser); die Marke trägt das Attribut erst dann
+        await expect(zweiter.getByTestId("lobby-leiste-marke"), `${fall}: zweiter Besuch (hydriert)`).toHaveAttribute("data-hauptknoepfe", /^[0-9]+$/, { timeout: 60_000 });
         await zweiter.close();
       }
       await page.goto(url);

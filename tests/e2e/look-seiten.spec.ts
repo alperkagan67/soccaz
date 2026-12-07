@@ -797,6 +797,9 @@ test("Mitteilungen und Lobby-Übersicht im Look (L8): Kopf und Karten bzw. Gesta
     ] as [string, string, string][]) {
       await page.goto(pfad);
       await expect(page.locator(sel)).toBeVisible({ timeout: 60_000 });
+      // Die feste Leiste am Handy entscheidet erst nach der Hydration, ob sie steht (davor zeigt der Server Leiste UND echten Knopf): erst dann messen
+      const marke = page.getByTestId("lobby-leiste-marke");
+      if ((await marke.count()) > 0) await expect(marke).toHaveAttribute("data-hauptknoepfe", /^[0-9]+$/, { timeout: 60_000 });
       await imLook(page, `${name} ${breite}`);
       const zuKlein = await page.locator(sel).evaluate((m) => [...m.querySelectorAll("p, li, label, span, a, dt, dd, summary")].filter((e) => e.getClientRects().length > 0 && e.children.length === 0 && (e.textContent ?? "").trim().length > 0 && parseFloat(getComputedStyle(e).fontSize) < 13.95).map((e) => `${(e.textContent ?? "").trim().slice(0, 30)} ${getComputedStyle(e).fontSize}`));
       expect(zuKlein, `${name}: Kleintexte mindestens 14 px`).toEqual([]);
