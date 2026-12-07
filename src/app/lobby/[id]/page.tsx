@@ -213,6 +213,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
   const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
   // 569: bei Privatspielen ändert das Feld "Halle und Termin" (PrivateHallPanel) den Ort; kein zweites Auswahlfeld
+  const panelSichtbar = isPrivate && match.status === "lobby" && myFinalTeamId === match.homeId; // der Veranstalter sieht das Feld "Halle und Termin" (PrivateHallSection)
   const ortFeldOffen = !open && !match.venueName && active && v.canManage && !isPrivate;
   const ortHallen = ortFeldOffen ? await hallenFuerAuswahl() : [];
   const ortStadt = ortFeldOffen ? await spielstadtVon(match.id) : null; // 569: Spielort nur aus der Hallenliste
@@ -380,7 +381,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         />
       )}
 
-      {isPrivate && <PrivateHallSection matchId={match.id} userId={user?.id ?? null} />}
+      {isPrivate && <PrivateHallSection matchId={match.id} userId={user?.id ?? null} fokus={ortAendernGewuenscht} />}
 
       {veto && (
         <VetoPanel
@@ -521,7 +522,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
           )}
         </section>
       )}
-      {!open && !match.venueName && !(active && v.canManage) && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" tabIndex={-1} className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
+      {!open && !match.venueName && !ortFeldOffen && !panelSichtbar && (match.venueText ? <VenueBox name={match.venueText} address={null} city={null} when={formatDateTime(match.startsAt)} lat={null} lng={null} /> : <p id="spielort" tabIndex={-1} className="card scroll-mt-20 text-muted">Spielort noch nicht festgelegt. Die Captains legen den Ort fest.</p>)}
 
       {payments.priceCents === 0 && cardOn && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">

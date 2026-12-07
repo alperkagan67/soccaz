@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { SubmitButton } from "@/components/FormBits";
 import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
 import { hallenNachStadt } from "@/lib/spielort";
@@ -25,6 +25,7 @@ export function PrivateHallPanel({
   aktuelleHalleId = null,
   frist = null,
   locale = DEFAULT_LOCALE,
+  fokus = false,
 }: {
   matchId: string;
   zustand: PrivateHallZustand;
@@ -36,8 +37,16 @@ export function PrivateHallPanel({
   /** Fertig formatierte Frist (fristText): angefragt = Antwortfrist der Halle, abgesagt = Frist für die neue Wahl. */
   frist?: string | null;
   locale?: Locale;
+  /** "Spielort ändern" aus der Übersicht (?ort=1): das Feld in den Blick holen und fokussieren */
+  fokus?: boolean;
 }) {
   const t = translator(locale);
+  useEffect(() => {
+    if (!fokus) return;
+    const feld = document.getElementById("phVenueId");
+    feld?.scrollIntoView({ block: "center" });
+    feld?.focus();
+  }, [fokus]);
   const { state, pending, onSubmit, formAction } = useFormAction(aenderePrivatspielAction.bind(null, matchId));
   const [venueId, setVenueId] = useState(aktuelleHalleId ?? "");
   const gewaehlt = hallen.find((h) => h.id === venueId);
