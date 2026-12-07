@@ -21,10 +21,10 @@ async function seite(browser: Browser, key: string, name: string, pfad: string):
 }
 
 test("Teamseite und Lobby: privates Profil für Fremde nur mit Namen, für das Team und den Inhaber vollständig", async ({ browser }) => {
-  const admin = await seedUser("pfa", `Capt ${run}`);
-  const privat = await seedUser("pfp", GEHEIM_NAME);
-  const mate = await seedUser("pfm", `Mate ${run}`);
-  await seedUser("pff", `Fremd ${run}`);
+  const admin = await seedUser("pvsa", `Capt ${run}`);
+  const privat = await seedUser("pvsp", GEHEIM_NAME);
+  const mate = await seedUser("pvsm", `Mate ${run}`);
+  await seedUser("pvsf", `Fremd ${run}`);
   const db = testDb();
   await db.query("update users set profile_public = false, is_verified_pro = true, position = 'Angriff' where id = $1", [privat]);
   const t = (await db.query("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`PF Heim ${run}`, `pf-heim-${run}`, admin])).rows[0].id;
@@ -35,16 +35,16 @@ test("Teamseite und Lobby: privates Profil für Fremde nur mit Namen, für das T
   await db.query("insert into match_participants (match_id, user_id, team_id) values ($1, $2, $3), ($1, $4, $3)", [m, admin, t, privat]);
 
   for (const pfad of [`/teams/pf-heim-${run}`, `/lobby/${m}`]) {
-    const fremd = await seite(browser, "pff", `Fremd ${run}`, pfad);
+    const fremd = await seite(browser, "pvsf", `Fremd ${run}`, pfad);
     expect(fremd, `Fremder auf ${pfad}`).toContain(GEHEIM_NAME);
     expect(fremd, `Fremder: Profil-Link auf ${pfad}`).not.toContain(`/spieler/${privat}`);
     expect(fremd, `Fremder: Position auf ${pfad}`).not.toMatch(/Angriff|Stürmer/);
     expect(fremd, `Fremder: Profi-Kennzeichen auf ${pfad}`).not.toMatch(/>Profi</);
 
-    const mitglied = await seite(browser, "pfm", `Mate ${run}`, pfad);
+    const mitglied = await seite(browser, "pvsm", `Mate ${run}`, pfad);
     expect(mitglied, `Teammitglied auf ${pfad}`).toContain(`/spieler/${privat}`);
 
-    const inhaber = await seite(browser, "pfp", GEHEIM_NAME, pfad);
+    const inhaber = await seite(browser, "pvsp", GEHEIM_NAME, pfad);
     expect(inhaber, `Inhaber auf ${pfad}`).toContain(GEHEIM_NAME);
   }
 });
