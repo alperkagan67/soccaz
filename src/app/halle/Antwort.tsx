@@ -2,7 +2,7 @@
 
 // 011 M2b (Backlog 154): Nach "Zusagen", "Halle ist frei" oder "Ablehnung senden" verschwindet die Karte; die Rückmeldung steht deshalb in einem Bereich ÜBER den Karten, der beim Neuladen der Liste erhalten bleibt.
 import Link from "next/link";
-import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { ActionButton } from "@/components/ActionButton";
 import { ConfirmDialog, type ConfirmDialogProps } from "@/components/ui/ConfirmDialog";
 import { erledigteAnfrage } from "@/lib/hall-answer-errors";
@@ -30,13 +30,24 @@ export async function beiErfolg(ergebnis: Promise<ActionState> | ActionState, me
 export type Stand = { text: string; nr: number };
 export const naechsteMeldung = (alt: Stand, text: string): Stand => ({ text, nr: alt.nr + 1 });
 
+/** Setzt den Fokus auf ein Element und holt es (nur wenn nötig, `nearest`) in den sichtbaren Bereich: der Fokus liegt nie auf BODY, wenn der geklickte Knopf mit seiner Karte verschwindet (Backlog 680 F1). */
+export function fokussiere(el: HTMLElement | null): void {
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  el.scrollIntoView({ block: "nearest" });
+}
+
 export function AntwortRahmen({ children }: { children: ReactNode }) {
   const [{ text, nr }, setStand] = useState<Stand>({ text: "", nr: 0 });
+  const zeile = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (text) fokussiere(zeile.current); // neue Meldung: Fokus und Sicht auf die Statuszeile am Listenkopf
+  }, [text, nr]);
   const melde = useCallback((neu: string) => setStand((alt) => naechsteMeldung(alt, neu)), []);
   return (
     <Meldung.Provider value={melde}>
       {/* role="status" steht immer im Dokument, damit Vorleseprogramme die neue Meldung ansagen */}
-      <div role="status" data-testid="halle-antwort">
+      <div role="status" data-testid="halle-antwort" ref={zeile} tabIndex={-1} className="outline-none focus-visible:ring-2 focus-visible:ring-accent-fg">
         {text && (
           <p key={nr} className="card font-semibold">
             <span aria-hidden>✓ </span>
@@ -73,8 +84,10 @@ export async function beiErledigt(ergebnis: Promise<ActionState> | ActionState, 
 export type ErledigtLabels = { aktualisieren: string; aktualisiert: string; irrtumVor: string; irrtumLink: string };
 
 export function ErledigtHinweis({ art, text, labels, onAktualisieren }: Erledigt & { labels: ErledigtLabels; onAktualisieren: () => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => fokussiere(box.current), []); // der geklickte Knopf ist weg: Fokus auf die Meldung der Karte
   return (
-    <div className="space-y-2" data-testid="inquiry-erledigt">
+    <div className="space-y-2 outline-none" data-testid="inquiry-erledigt" ref={box} tabIndex={-1}>
       <p role="alert" className="error flex items-start gap-2 text-sm">
         <span aria-hidden>⚠</span>
         <span>{text}</span>

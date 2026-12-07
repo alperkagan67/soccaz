@@ -267,9 +267,12 @@ test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", a
   const karte = inquiryOf(boss, "10");
   await expect(karte.getByText("Diese Anfrage ist schon beantwortet. Du musst nichts weiter tun.")).toBeVisible(); // die Meldung steht an der Karte
   await expect(karte.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe mehr
+  await expect(karte.getByTestId("inquiry-erledigt")).toBeFocused(); // F1: der Fokus liegt auf der Meldung der Karte, nicht auf BODY
   await clickReady(karte.getByRole("button", { name: "Liste aktualisieren" })); // nächster Schritt: weiche Aktualisierung
   await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // danach ist die alte Karte weg
   await expect(boss.getByText("Die Liste ist aktualisiert.")).toBeVisible();
+  await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // F1: Fokus auf die Statuszeile am Listenkopf, nie BODY
+  await expect(boss.getByTestId("halle-antwort")).toBeInViewport(); // und in Sicht (nearest)
   expect(await statusOf(matchId, venueId)).toBe("confirmed");
   expect(await query("select 1 from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId])).toHaveLength(0);
 });
@@ -284,6 +287,7 @@ test("Zugang zwischen Anzeige und Klick entzogen: nichts geändert, die Seite is
   await expect(inquiry.getByText("Für diese Halle ist dein Zugang nicht mehr gültig.")).toBeVisible();
   await expect(inquiry.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe, kein Aktualisieren-Knopf
   await expect(inquiry.getByRole("button", { name: "Liste aktualisieren" })).toHaveCount(0);
+  await expect(inquiry.getByTestId("inquiry-erledigt")).toBeFocused(); // F1: Fokus auf der Meldung, nicht auf BODY
   const kontakt = inquiry.getByRole("link", { name: "schreib uns." });
   await expect(kontakt).toHaveAttribute("href", "/kontakt");
   expect((await kontakt.boundingBox())!.height).toBeGreaterThanOrEqual(44);

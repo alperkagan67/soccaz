@@ -104,3 +104,25 @@ describe("AnfrageAntwort", () => {
     expect(form).toContain("beiErledigt(action(prev, data), onErledigt)");
   });
 });
+
+// F1 (Erstnutzer 680): der Fokus liegt nach einer Antwort nie auf BODY, die Meldung ist in Sicht.
+describe("Fokus (F1)", () => {
+  it("fokussiere: Fokus ohne Sprung, danach 'nearest' in den sichtbaren Bereich; null ist harmlos", async () => {
+    const { fokussiere } = await import("@/app/halle/Antwort");
+    const el = { focus: vi.fn(), scrollIntoView: vi.fn() };
+    fokussiere(el as unknown as HTMLElement);
+    expect(el.focus).toHaveBeenCalledWith({ preventScroll: true });
+    expect(el.scrollIntoView).toHaveBeenCalledWith({ block: "nearest" });
+    expect(() => fokussiere(null)).not.toThrow();
+  });
+  it("Verdrahtung: Statuszeile und Karten-Meldung sind fokussierbar (tabIndex -1) und werden bei Meldung/Einblenden fokussiert", async () => {
+    const { readFileSync } = await import("node:fs");
+    const q = readFileSync("src/app/halle/Antwort.tsx", "utf8");
+    expect(q).toMatch(/data-testid="halle-antwort" ref=\{zeile\} tabIndex=\{-1\}/);
+    expect(q).toMatch(/data-testid="inquiry-erledigt" ref=\{box\} tabIndex=\{-1\}/);
+    expect(q).toContain("if (text) fokussiere(zeile.current)");
+    expect(q).toContain("useEffect(() => fokussiere(box.current), [])");
+    const m = renderToStaticMarkup(createElement(ErledigtHinweis, { art: "closed" as const, text: HALL_TEXTS.notOpen, labels, onAktualisieren: () => {} }));
+    expect(m).toContain('tabindex="-1"');
+  });
+});
