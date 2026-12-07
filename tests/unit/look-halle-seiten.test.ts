@@ -17,7 +17,7 @@ describe("Halle-Seiten im Look (L6b)", () => {
       expect(s, n).toContain('{...(imLook ? { "data-halle": "" } : {})}');
     }
     expect(seiten.uebersicht).toContain('<h1 className="text-2xl font-bold">Meine Halle</h1>');
-    expect(seiten.mitarbeiter).toContain('<h1 className="text-2xl font-bold">Mitarbeiter</h1>');
+    expect(seiten.mitarbeiter).toContain('<h1 className="text-2xl font-bold">{t("halle.mitarbeiter.title")}</h1>'); // Wortlaut „Mitarbeiter“ steht in i18n-halle.ts
     expect(seiten.anfragen).toContain('<h1 className="text-2xl font-bold">{titel}</h1>');
   });
   it("Inhalte je einmal vorhanden (nicht doppelt gebildet)", () => {
