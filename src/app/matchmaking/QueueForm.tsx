@@ -4,27 +4,29 @@ import { useState } from "react";
 import { ActionForm } from "@/components/ActionForm";
 import { DateField } from "@/components/ui/DateField";
 import { TimeField } from "@/components/ui/TimeField";
-import { STRENGTH_LABELS } from "@/lib/labels";
+import { translator, type Locale } from "@/lib/i18n";
+import { staerkeLabel } from "@/lib/staerke-text";
 import { MAX_WINDOWS } from "@/lib/matchmaking";
 import { CITIES } from "@/lib/validation";
 import { joinQueueAction } from "@/server/matchmaking-actions";
 
-export function QueueForm({ teams, minDay }: { teams: { id: string; name: string; city: string }[]; minDay: string }) {
+export function QueueForm({ teams, minDay, locale }: { teams: { id: string; name: string; city: string }[]; minDay: string; locale: Locale }) {
+  const t = translator(locale);
   const [windows, setWindows] = useState(1);
   return (
-    <ActionForm action={joinQueueAction} submit="Spiel anbieten">
-      <h2 className="font-semibold">Neue Lobby für dein Team</h2>
+    <ActionForm action={joinQueueAction} submit={t("page.matchmaking.title")} pendingText={t("page.matchmaking.accept.wait")} successText={t("page.matchmaking.form.saved")}>
+      <h2 className="font-semibold">{t("page.matchmaking.form.heading")}</h2>
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <label className="label" htmlFor="q-team">Team</label>
+          <label className="label" htmlFor="q-team">{t("page.matchmaking.form.team")}</label>
           <select id="q-team" name="teamId" className="field">
-            {teams.map((t) => (
-              <option key={t.id} value={t.id}>{t.name}</option>
+            {teams.map((tm) => (
+              <option key={tm.id} value={tm.id}>{tm.name}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="q-city">Stadt</label>
+          <label className="label" htmlFor="q-city">{t("page.matchmaking.city")}</label>
           <select id="q-city" name="city" defaultValue={teams[0]?.city} className="field">
             {CITIES.map((c) => (
               <option key={c}>{c}</option>
@@ -32,52 +34,52 @@ export function QueueForm({ teams, minDay }: { teams: { id: string; name: string
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="q-dur">Dauer</label>
+          <label className="label" htmlFor="q-dur">{t("page.matchmaking.duration")}</label>
           <select id="q-dur" name="durationMin" defaultValue="60" className="field">
-            <option value="60">60 Min</option>
-            <option value="90">90 Min</option>
+            <option value="60">{t("page.matchmaking.min", { n: 60 })}</option>
+            <option value="90">{t("page.matchmaking.min", { n: 90 })}</option>
           </select>
         </div>
       </div>
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label className="label" htmlFor="q-wmin">Gesuchte Stärke des Gegners von</label>
+          <label className="label" htmlFor="q-wmin">{t("page.matchmaking.form.wantFrom")}</label>
           <select id="q-wmin" name="wantMin" defaultValue="" className="field">
-            <option value="">egal</option>
-            {Object.entries(STRENGTH_LABELS).map(([v, l]) => (
-              <option key={v} value={v}>{v} – {l}</option>
+            <option value="">{t("page.matchmaking.form.any")}</option>
+            {[1, 2, 3, 4, 5].map((v) => (
+              <option key={v} value={v}>{v} – {staerkeLabel(t, v)}</option>
             ))}
           </select>
         </div>
         <div>
-          <label className="label" htmlFor="q-wmax">bis</label>
+          <label className="label" htmlFor="q-wmax">{t("page.matchmaking.form.wantTo")}</label>
           <select id="q-wmax" name="wantMax" defaultValue="" className="field">
-            <option value="">egal</option>
-            {Object.entries(STRENGTH_LABELS).map(([v, l]) => (
-              <option key={v} value={v}>{v} – {l}</option>
+            <option value="">{t("page.matchmaking.form.any")}</option>
+            {[1, 2, 3, 4, 5].map((v) => (
+              <option key={v} value={v}>{v} – {staerkeLabel(t, v)}</option>
             ))}
           </select>
         </div>
       </div>
       <div>
-        <label className="label" htmlFor="q-note">Hinweis für andere Teams (optional)</label>
-        <input id="q-note" name="note" maxLength={200} className="field" placeholder="z. B. Mixed-Team, wir spielen locker, Revanche erwünscht" />
+        <label className="label" htmlFor="q-note">{t("page.matchmaking.form.note")}</label>
+        <input id="q-note" name="note" maxLength={200} className="field" placeholder={t("page.matchmaking.form.notePlaceholder")} />
       </div>
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold">Zeitfenster für die Terminfindung</h3>
-        <p className="text-sm text-muted" data-testid="windows-hint">Ein Zeitfenster ist ein Tag mit einem Zeitraum (von/bis), in dem euer Team spielen kann. Das ist kein Turnier. Wenn ein Team antritt, einigen sich die Captains auf die genaue Uhrzeit in einem dieser Zeitfenster.</p>
+        <h3 className="text-sm font-semibold">{t("page.matchmaking.form.windowsTitle")}</h3>
+        <p className="text-sm text-muted" data-testid="windows-hint">{t("page.matchmaking.form.windowsHint")}</p>
       </div>
       {Array.from({ length: MAX_WINDOWS }, (_, k) => k + 1).filter((i) => i <= windows).map((i) => (
         <div key={i} className="grid grid-cols-3 gap-2">
           {/* drei Felder nebeneinander (390 px): der Hinweis zum Zeitfenster steht schon oben (windows-hint), darum hier ohne Hinweiszeile je Feld */}
-          <DateField name={`day${i}`} label={i === 1 ? "Zeitfenster 1" : `Zeitfenster ${i} (optional)`} min={minDay} required={i === 1} ohneHinweis />
-          <TimeField name={`from${i}`} label="Von" required={i === 1} ohneHinweis />
-          <TimeField name={`to${i}`} label="Bis" required={i === 1} ohneHinweis />
+          <DateField name={`day${i}`} label={i === 1 ? t("page.matchmaking.form.window1") : t("page.matchmaking.form.windowN", { n: i })} min={minDay} required={i === 1} ohneHinweis />
+          <TimeField name={`from${i}`} label={t("page.matchmaking.form.from")} required={i === 1} ohneHinweis />
+          <TimeField name={`to${i}`} label={t("page.matchmaking.form.to")} required={i === 1} ohneHinweis />
         </div>
       ))}
       {windows < MAX_WINDOWS && (
         <button type="button" className="text-sm text-accent-fg underline" onClick={() => setWindows((w) => Math.min(w + 1, MAX_WINDOWS))}>
-          + Weiteres Zeitfenster anbieten (falls ihr zu mehreren Zeiten könnt)
+          {t("page.matchmaking.form.addWindow")}
         </button>
       )}
     </ActionForm>

@@ -41,16 +41,21 @@ export function berlinDayRange(day: string): { from: Date; to: Date } | null {
   return to ? { from, to } : null;
 }
 
-export function formatDateTime(date: Date): string {
-  return date.toLocaleString("de-DE", { timeZone: TZ, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
+/** Sprache der Anzeige (Standard Deutsch: alle bisherigen Aufrufer bleiben unverändert). Die Zeitzone bleibt Berlin. */
+export type AnzeigeSprache = "de" | "en";
+const BCP: Record<AnzeigeSprache, string> = { de: "de-DE", en: "en-GB" };
+
+export function formatDateTime(date: Date, locale: AnzeigeSprache = "de"): string {
+  return date.toLocaleString(BCP[locale], { timeZone: TZ, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
 export function formatDate(date: Date): string {
   return date.toLocaleDateString("de-DE", { timeZone: TZ, weekday: "long", day: "2-digit", month: "long", year: "numeric" });
 }
 
-export function formatTime(date: Date): string {
-  return date.toLocaleTimeString("de-DE", { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
+/** Uhrzeit (Berlin), z. B. "20:00"; Sprache optional (Standard Deutsch). */
+export function formatTime(date: Date, locale: AnzeigeSprache = "de"): string {
+  return date.toLocaleTimeString(BCP[locale], { timeZone: TZ, hour: "2-digit", minute: "2-digit" });
 }
 
 /** Wert für <input type="datetime-local"> (Berliner Ortszeit). */

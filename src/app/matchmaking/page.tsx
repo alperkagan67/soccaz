@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
-import { formatDateTime } from "@/lib/time";
+import { formatDateTime, formatTime } from "@/lib/time";
+import { RichText } from "@/components/RichText";
+import { getT } from "@/server/locale";
 import { leaveQueueAction } from "@/server/matchmaking-actions";
 import { CITIES } from "@/lib/validation";
 import { OpenSearches } from "@/components/OpenSearches";
@@ -13,9 +15,13 @@ import { matchmakingZiel } from "@/lib/suche-einstieg";
 import { sucheAssistentAn } from "@/server/suche-assistent";
 import { QueueForm } from "./QueueForm";
 
-export const metadata: Metadata = { title: "Spiel anbieten" };
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getT();
+  return { title: t("page.matchmaking.title") };
+}
 
 export default async function MatchmakingPage({ searchParams }: PageProps<"/matchmaking">) {
+  const { locale, t } = await getT();
   const sp = await searchParams;
   // Backlog 422 Schritt 2: Ist der Assistent AN (Schalter suche_assistent_enabled), führt diese Seite dorthin bzw. auf die Liste (vorläufig 307, nicht 308: der Schalter kann zurückgenommen werden;
   // dauerhaft 308 erst mit dem Entfernen der Seite in Schritt 3). AUS: die Seite bleibt wie heute.
@@ -32,77 +38,75 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
   return (
     <div className="space-y-5">
       <header className="space-y-1">
-        <h1 className="text-3xl font-bold">Spiel anbieten</h1>
-        <p className="text-muted">
-          Du bist Captain und willst mit deinem Team spielen? Sag uns Tag und Zeitfenster, dann steht euer Spiel für alle sichtbar auf der Seite „Offene Spiele“. Ein anderes Team tritt an, danach geht es Schritt für Schritt weiter.
-        </p>
+        <h1 className="text-3xl font-bold">{t("page.matchmaking.title")}</h1>
+        <p className="text-muted">{t("page.matchmaking.lead")}</p>
       </header>
 
       <ol className="card space-y-1 text-sm text-muted">
-        <li><strong className="text-ink">1.</strong> Tag und Zeitfenster eintragen: Eure Lobby ist offen.</li>
-        <li><strong className="text-ink">2.</strong> Ein anderes Team tritt an. Beide Teams sehen Spieler und Spielstärke des Gegners.</li>
-        <li><strong className="text-ink">3.</strong> Die beiden Captains einigen sich auf die <strong className="text-ink">Uhrzeit</strong> (der Tag steht schon).</li>
-        <li><strong className="text-ink">4.</strong> Dann bestätigen die Hallen, ob sie frei sind, und die <strong className="text-ink">Hallenwahl</strong> beginnt: Abwechselnd streicht jedes Team eine Halle, die es nicht spielen will. Die letzte Halle wird gespielt.</li>
+        <li><strong className="text-ink">1.</strong> {t("page.matchmaking.step1")}</li>
+        <li><strong className="text-ink">2.</strong> {t("page.matchmaking.step2")}</li>
+        <li><strong className="text-ink">3.</strong> <RichText text={t("page.matchmaking.step3")} /></li>
+        <li><strong className="text-ink">4.</strong> <RichText text={t("page.matchmaking.step4")} /></li>
       </ol>
 
       {waiting.length > 0 && (
         <p className="text-sm text-muted" data-testid="waiting">
-          Gerade warten: {waiting.map((w) => `${w.city} ${w.n} ${w.n === 1 ? "Team" : "Teams"}`).join(", ")}.
+          {t("page.matchmaking.waiting", { list: waiting.map((w) => `${w.city} ${w.n} ${w.n === 1 ? t("page.matchmaking.waitingTeam") : t("page.matchmaking.waitingTeams")}`).join(", ") })}
         </p>
       )}
 
       <section className="space-y-3" aria-labelledby="open-h" id="offen">
         <div className="flex flex-wrap items-end justify-between gap-2">
-          <h2 id="open-h" className="text-xl font-bold">Offene Spiele ({searches.length})</h2>
-          <form className="flex min-w-0 max-w-full gap-2" role="search" aria-label="Offene Spiele filtern">
-            <select name="city" defaultValue={city ?? ""} aria-label="Stadt" className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
-              <option value="">Alle Städte</option>
+          <h2 id="open-h" className="text-xl font-bold">{t("page.matchmaking.open", { n: searches.length })}</h2>
+          <form className="flex min-w-0 max-w-full gap-2" role="search" aria-label={t("page.matchmaking.filterLabel")}>
+            <select name="city" defaultValue={city ?? ""} aria-label={t("page.matchmaking.city")} className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
+              <option value="">{t("page.matchmaking.allCities")}</option>
               {CITIES.map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
-            <select name="dauer" defaultValue={durationMin ? String(durationMin) : ""} aria-label="Dauer" className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
-              <option value="">Alle Dauern</option>
-              <option value="60">60 Min</option>
-              <option value="90">90 Min</option>
+            <select name="dauer" defaultValue={durationMin ? String(durationMin) : ""} aria-label={t("page.matchmaking.duration")} className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
+              <option value="">{t("page.matchmaking.allDurations")}</option>
+              <option value="60">{t("page.matchmaking.min", { n: 60 })}</option>
+              <option value="90">{t("page.matchmaking.min", { n: 90 })}</option>
             </select>
-            <button className="btn btn-ghost !min-h-9 !px-3 text-sm">Filtern</button>
+            <button className="btn btn-ghost !min-h-9 !px-3 text-sm">{t("page.matchmaking.filter")}</button>
           </form>
         </div>
-        <p className="text-sm text-muted">Diese Teams haben eine Lobby geöffnet und suchen einen Gegner. Passt eine Lobby zu euch, tretet ihr mit einem Klick an.</p>
-        <OpenSearches searches={searches} mine={mineForAccept} myWaitingTeamIds={[...waitingIds]} />
+        <p className="text-sm text-muted">{t("page.matchmaking.openLead")}</p>
+        <OpenSearches searches={searches} mine={mineForAccept} myWaitingTeamIds={[...waitingIds]} locale={locale} />
       </section>
 
       {mine.map((m) => (
         <section key={m.id} className="card space-y-2" data-testid="my-queue">
           <div className="flex items-center justify-between gap-2">
             <span className="font-semibold">{m.teamName}</span>
-            {m.status === "waiting" ? <span className="text-sm text-ink">Eure Lobby ist offen: wartet auf einen Gegner</span> : <span className="text-sm text-accent-fg">Gegner gefunden</span>}
+            {m.status === "waiting" ? <span className="text-sm text-ink">{t("page.matchmaking.mineOpen")}</span> : <span className="text-sm text-accent-fg">{t("page.matchmaking.mineFound")}</span>}
           </div>
           <p className="text-sm text-muted">
-            {m.city} · {m.durationMin} Min · seit {formatDateTime(m.createdAt)} Uhr
+            {t("page.matchmaking.mineSince", { city: m.city, min: m.durationMin, when: formatDateTime(m.createdAt, locale) })}
           </p>
           <ul className="text-xs text-muted">
             {m.windows.map((w) => (
               <li key={w.from}>
-                {formatDateTime(new Date(w.from))} bis {new Date(w.to).toLocaleTimeString("de-DE", { timeZone: "Europe/Berlin", hour: "2-digit", minute: "2-digit" })} Uhr
+                {t("page.matchmaking.window", { from: formatDateTime(new Date(w.from), locale), to: formatTime(new Date(w.to), locale) })}
               </li>
             ))}
           </ul>
           {m.status === "waiting" ? (
-            <ActionButton action={leaveQueueAction.bind(null, m.teamId)} label="Suche abbrechen" />
+            <ActionButton action={leaveQueueAction.bind(null, m.teamId)} label={t("page.matchmaking.cancel")} pendingText={t("page.matchmaking.accept.wait")} />
           ) : (
-            m.matchId && <Link href={`/lobby/${m.matchId}`} className="btn btn-primary">Zur Lobby</Link>
+            m.matchId && <Link href={`/lobby/${m.matchId}`} className="btn btn-primary">{t("page.matchmaking.toLobby")}</Link>
           )}
         </section>
       ))}
 
       {!user ? (
-        <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">Anmelden und Spiel anbieten</Link>
+        <Link href="/anmelden?next=/matchmaking" className="btn btn-primary w-full">{t("page.matchmaking.signIn")}</Link>
       ) : adminTeams.length === 0 ? (
-        <p className="card text-sm text-muted">Nur Captains können nach Gegnern suchen. <Link href="/app/teams/neu" className="text-accent-fg underline">Team gründen</Link></p>
+        <p className="card text-sm text-muted">{t("page.matchmaking.captainsOnly")} <Link href="/app/teams/neu" className="text-accent-fg underline">{t("page.matchmaking.createTeam")}</Link></p>
       ) : free.length > 0 ? (
-        <QueueForm teams={free.map((t) => ({ id: t.id, name: t.name, city: t.city }))} minDay={minDay} />
+        <QueueForm teams={free.map((tm) => ({ id: tm.id, name: tm.name, city: tm.city }))} minDay={minDay} locale={locale} />
       ) : null}
     </div>
   );
