@@ -56,6 +56,20 @@ describe("Admin-Liste", () => {
     expect(t).toContain("/admin/finanzen/turnier/00000000-0000-4000-8000-000000000003");
     expect(t).toContain("Turnier Winter-Cup");
     expect(t).toContain("das Turnier stehen lassen");
+    expect(t).not.toContain("/admin/finanzen/spiel/");
+    expect(t).not.toContain("das Spiel");
+  });
+  it("Turnier-Finanzseite: Hinweis spricht vom Turnier, nie vom Spiel", () => {
+    const t = renderToStaticMarkup(createElement(ZahlstandSpielHinweis, { eintrag: { ...eintrag("3", nach, "go"), entity: "tournament" }, jetzt }));
+    expect(t).toContain("das Turnier stehen lassen");
+    expect(t).not.toContain("das Spiel");
+  });
+  it("Eintrag ohne Anstoßzeit (startsAt null): ungeklärt, ohne Datum am Namen, mit Hinweis wie vor dem Start", () => {
+    const t = renderToStaticMarkup(createElement(ZahlstandListe, { eintraege: [{ ...eintrag("4", nach, "open"), entity: "tournament", titel: "Ohne-Zeit-Cup", startsAt: null, fensterEnde: null }], jetzt }));
+    expect(t).toContain("Turnier Ohne-Zeit-Cup</a>");
+    expect(t).not.toContain("Stand geklärt");
+    expect(t).toContain("fragt weiter automatisch nach");
+    expect(t).not.toContain("Nachzahlfrist bis");
   });
   it("Spielseite: Hinweis ungeklärt bzw. geklärt, sonst nichts", () => {
     const hinweis = (e: ReturnType<typeof eintrag> | undefined) => renderToStaticMarkup(createElement(ZahlstandSpielHinweis, { eintrag: e, jetzt }));
