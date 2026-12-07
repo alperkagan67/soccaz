@@ -32,6 +32,8 @@ describe("Torjäger der Teamseite bei privaten Profilen", () => {
     const p = liste.find((s) => s.id === privat.id);
     expect(p?.name).toBe(privat.name);
     expect(p?.profilOffen).toBe(false);
+    // nur Kennung, Name, Offen-Flag und Tore: keine Stadt, Position, Wertung, kein Profi-Kennzeichen (Orchestrator 07.12.)
+    for (const e of liste) expect(Object.keys(e).sort()).toEqual(["goals", "id", "name", "profilOffen"]);
   });
 });
 
@@ -125,7 +127,7 @@ describe("F2: Kader in Suche und Board", () => {
     const voll = (await teamRoster(home.id)).find((m) => m.userId === u.id)!;
     expect(voll).toMatchObject({ position: "Abwehr", isVerifiedPro: true, elo: 1450, matches: 5 });
     const fremd = await teamRosterFuer(home.id, { id: adminB.id, plattformAdmin: false });
-    expect(fremd.find((m) => m.userId === u.id)).toMatchObject({ name: u.name, position: null, isVerifiedPro: false, elo: null });
+    expect(fremd.find((m) => m.userId === u.id)).toMatchObject({ name: u.name, position: null, isVerifiedPro: false, elo: null, matches: 0 });
     expect(fremd.find((m) => m.userId === adminA.id)?.name).toBe(adminA.name); // offene Profile bleiben
     const gast = await teamRosterFuer(home.id, { id: null, plattformAdmin: false });
     expect(gast.find((m) => m.userId === u.id)?.position).toBeNull();

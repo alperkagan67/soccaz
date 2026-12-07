@@ -49,9 +49,9 @@ test("Teamseite und Lobby: privates Profil für Fremde nur mit Namen, für das T
     expect(fremd, `Fremder: Profi-Kennzeichen auf ${pfad}`).not.toMatch(PROFI);
 
     const mitglied = await seite(browser, "pvsm", `Mate ${run}`, pfad);
-    // Teamseite: Profil-Link; Lobby: die Teilnehmerzeile hat keinen Link, dort zeigt das Profi-Kennzeichen, dass die Felder frei sind
+    // Teamseite: Felder frei (Position, Wertung), aber KEIN Profil-Link, solange das Profil privat ist (Entscheid C: Link nur bei offenem Profil); Lobby: die Teilnehmerzeile hat keinen Link, dort zeigt das Profi-Kennzeichen, dass die Felder frei sind
     if (pfad.startsWith("/teams/")) {
-      expect(mitglied, `Teammitglied auf ${pfad}`).toContain(`/spieler/${privat}`);
+      expect(mitglied, `Teammitglied: kein Link auf ${pfad}`).not.toContain(`/spieler/${privat}`);
       expect(mitglied, `Teammitglied: Position auf ${pfad}`).toMatch(POSITION);
       expect(mitglied, `Teammitglied: Wertung auf ${pfad}`).toMatch(WERTUNG);
     }
