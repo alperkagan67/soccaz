@@ -28,7 +28,7 @@ async function turnierspiel(isPrivate: boolean) {
   const m = await makeMatch({ hoursAhead: 48 });
   await db.update(matches).set({ kind: "tournament", visibility: "private" }).where(eq(matches.id, m.match.id));
   const org = await makeUser("ts-org");
-  const [v] = await db.insert(venues).values({ name: `Sicht-Halle ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual" }).returning({ id: venues.id });
+  const [v] = await db.insert(venues).values({ name: `E2E Sicht-Halle ${Math.random().toString(36).slice(2, 8)}`, city: "Essen", source: "manual" }).returning({ id: venues.id });
   const [t] = await db
     .insert(tournaments)
     .values({

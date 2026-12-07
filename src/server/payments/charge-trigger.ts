@@ -159,11 +159,11 @@ export async function runCardCharges(now: Date = new Date()): Promise<number> {
       console.error("runCardCharges: Wiederabbuchen", error instanceof Error ? error.name : "Fehler");
     }
   }
-  // Fensterende: Platz frei und Nachruecker von der Warteliste (M3c-2a), nur bei eingeschaltetem Kartenmodell
+  // Fensterende einer gescheiterten Abbuchung: automatische Absage mit Erstattung (kein Nachruecken), nur bei eingeschaltetem Kartenmodell
   if (await cardPaymentsEnabled()) {
     try {
       const r = await runSubstitutes({ now });
-      touched += r.filled;
+      touched += r.exhausted.length;
     } catch (error) {
       console.error("runCardCharges: Nachruecker", error instanceof Error ? error.name : "Fehler");
     }

@@ -185,7 +185,7 @@ export async function applyChargeInTx(tx: Tx, r: ChargeReport): Promise<ApplyRes
     return { status: "applied" };
   }
 
-  // Nicht erfolgreich: nur der Status und das Audit (Nachzahlfenster, Nachrücker und Absage sind M3). Eine zweite gleiche Meldung ändert nichts.
+  // Nicht erfolgreich: nur der Status und das Audit (Nachzahlfenster und Absage sind M3; Nachrücker gibt es seit Warteliste-Umbau B nicht mehr). Eine zweite gleiche Meldung ändert nichts.
   if (row.status === r.outcome && row.failureCode === cleanCode(r.failureCode)) return { status: "already" };
   const firstProblem = row.status !== "failed" && row.status !== "requires_action";
   const now = new Date();
