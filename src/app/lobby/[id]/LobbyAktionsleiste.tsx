@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leeresPflichtfeld, leisteZeigen, scrollWeg, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leeresPflichtfeld, leisteZeigen, scrollWeg, vonKopfzeileGeschnitten, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
 
 const FOKUSSIERBAR = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])";
 
@@ -46,7 +46,9 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
       setHref(knoepfe[0]?.getAttribute("href") ?? null);
       // nie unter dem Fokus wegnehmen: wer mit der Tastatur auf der Leiste steht, muss sie auslösen können
       const fokussiert = Boolean(document.activeElement?.closest("[data-lobby-leiste]"));
-      setZeigen(leisteZeigen(knoepfe.length, ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten)), fokussiert));
+      // nie beides: auch ein von der Kopfzeile abgeschnittener echter Knopf (unten sichtbarer Teil) zählt als sichtbar; dann genügt Zurückscrollen
+      const imBild = ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten) || vonKopfzeileGeschnitten(e.getBoundingClientRect(), oben));
+      setZeigen(leisteZeigen(knoepfe.length, imBild, fokussiert));
     };
     const spaeter = () => {
       if (!bild) bild = requestAnimationFrame(pruefe);
@@ -88,7 +90,7 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
     <>
       <span ref={marke} hidden data-testid="lobby-leiste-marke" />
       {zeigen && (
-        <nav aria-label="Nächster Schritt" data-lobby-leiste data-aktion={leiste.aktion} className="!m-0 fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg px-4 py-2 sm:hidden">
+        <nav aria-label="Nächster Schritt" data-lobby-leiste data-aktion={leiste.aktion} className="!m-0 fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-bg sm:hidden">
           {/* eigene Klasse statt btn-primary oder bg-accent: Look-Regeln und Tests zählen damit weiter genau den echten Hauptknopf */}
           {leiste.alsLink && href ? (
             <Link href={href} className="btn lobby-leiste-knopf w-full">

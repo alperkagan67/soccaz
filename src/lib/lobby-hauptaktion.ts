@@ -70,3 +70,8 @@ export function ganzSichtbar(r: { top: number; bottom: number; height: number },
   if (r.height <= 0 || r.top < oben - 1) return false;
   return r.height > unten - oben ? r.top < (oben + unten) / 2 : r.bottom <= unten + 1;
 }
+
+/** Von der Kopfzeile abgeschnitten: der echte Knopf ragt nach oben ins Bild (sein unterer Teil ist unter der Kopfzeile zu sehen)? Dann keine Leiste (nie beides), es genügt zurückzuscrollen. Unten ist es anders: ein Knopf, der unten teilweise im Bild steht, liegt hinter Leiste und Streifen und ist nicht zu sehen. */
+export function vonKopfzeileGeschnitten(r: { top: number; bottom: number; height: number }, oben: number): boolean {
+  return r.height > 0 && r.top < oben - 1 && r.bottom > oben + 1;
+}

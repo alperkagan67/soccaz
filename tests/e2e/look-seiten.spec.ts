@@ -26,7 +26,15 @@ async function gefuellteFlaechen(page: Page, imFenster = false): Promise<string[
     probe.remove();
     return [...document.querySelectorAll("button, a, [role='button']")]
       .filter((e) => e.getClientRects().length > 0 && getComputedStyle(e).backgroundColor === akzent && e.getBoundingClientRect().height >= 36)
-      .filter((e) => { const r = e.getBoundingClientRect(); return !imFenster || (r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth); }) // im Fenster: die Leiste zählt mit, ein echter Knopf unterhalb der ersten Ansicht nicht (nie beides gleichzeitig zu sehen)
+      .filter((e) => {
+        if (!imFenster) return true;
+        // im Fenster = wirklich zu sehen: mindestens ein Punkt der Fläche im Bild gehört ihr (nicht der Leiste, der Navigation oder der Kopfzeile davor); ein echter Knopf unterhalb der ersten Ansicht oder hinter der Leiste zählt nicht, einer der zwischen Leiste und Navigation hervorlugt schon
+        const r = e.getBoundingClientRect();
+        const a = Math.max(r.top, 0);
+        const b = Math.min(r.bottom, innerHeight);
+        for (let y = Math.ceil(a) + 1; y < b; y += 2) { for (const x of [r.left + 12, r.left + r.width / 2, r.right - 12]) { const el = document.elementFromPoint(x, y); if (el && e.contains(el)) return true; } }
+        return false;
+      })
       .map((e) => (e.textContent ?? "").trim().slice(0, 30));
   }, imFenster);
 }

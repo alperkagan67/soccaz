@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { LobbyAktionsleiste } from "@/app/lobby/[id]/LobbyAktionsleiste";
-import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leeresPflichtfeld, leisteZeigen, lobbyLeiste, scrollWeg } from "@/lib/lobby-hauptaktion";
+import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leeresPflichtfeld, leisteZeigen, lobbyLeiste, scrollWeg, vonKopfzeileGeschnitten } from "@/lib/lobby-hauptaktion";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 
 // Feste Aktionsleiste der Lobby am Handy: eine Funktion je Zustand, die Leiste führt nur hin.
@@ -136,5 +136,20 @@ describe("Leiste", () => {
     const css = lesen("src/app/globals.css");
     const block = css.slice(css.indexOf(".lobby-leiste-knopf"));
     expect(block).toContain('@media (max-width: 639.98px) {\n  body[data-lobbyleiste] footer { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }\n  body[data-lobbyleiste] aside[aria-label="App installieren"] { display: none; }');
+  });
+});
+
+describe("vonKopfzeileGeschnitten (PR1, CI L8: echter Knopf lugt unter der Kopfzeile hervor)", () => {
+  const r = (top: number, bottom: number) => ({ top, bottom, height: bottom - top });
+  it("Knopf 48 bis 92 bei Kopfzeile bis 80: nach oben abgeschnitten, unten sichtbar (keine Leiste, nie beides)", () => {
+    expect(vonKopfzeileGeschnitten(r(48, 92), 80)).toBe(true);
+  });
+  it("Knopf ganz über der Kopfzeile, ganz im freien Bereich oder unten im Bild: nicht (Leiste darf stehen, unten deckt sie den Knopf)", () => {
+    expect(vonKopfzeileGeschnitten(r(20, 60), 80)).toBe(false);
+    expect(vonKopfzeileGeschnitten(r(200, 244), 80)).toBe(false);
+    expect(vonKopfzeileGeschnitten(r(765, 810), 80)).toBe(false);
+  });
+  it("Maß 0 zählt nie", () => {
+    expect(vonKopfzeileGeschnitten(r(70, 70), 80)).toBe(false);
   });
 });
