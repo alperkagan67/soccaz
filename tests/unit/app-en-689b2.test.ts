@@ -38,9 +38,9 @@ const DE_ALT: Record<string, string> = {
   "color.white": "Weiß",
   "color.black": "Schwarz"
 };
-// Text in beiden Sprachen gleich (Name der Farbe) oder bewusst leer (Englisch braucht kein Schlusswort)
+// Text in beiden Sprachen gleich (Name der Farbe)
 const GLEICH_ERLAUBT = new Set(["color.pink"]);
-const LEER_ERLAUBT = new Set(["chal.end"]);
+const LEER_ERLAUBT = new Set<string>();
 const lies = (p: string) => readFileSync(p, "utf8");
 const de = translator("de");
 const en = translator("en");

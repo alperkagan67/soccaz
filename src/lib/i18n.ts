@@ -547,7 +547,7 @@ const en: Record<MessageKey, string> = {
   "chal.incoming": "Challenges to your team ({n})",
   "chal.outgoing": "Your challenges ({n})",
   "chal.mid": " challenges ",
-  "chal.end": "",
+  "chal.end": " to a game",
   "chal.replyBy": "Reply by {when}",
   "chal.meta": "{when} · {min} min · {city}",
   "chal.metaShort": "{when} · {min} min",
