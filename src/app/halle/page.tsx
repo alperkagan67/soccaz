@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { HALL_DECLINE_FINAL_NOTE, HALL_DECLINE_NEXT } from "@/lib/hall-decline";
+import { karteKey } from "@/lib/halle-karte";
 import { replyWindow } from "@/lib/hall-reply-view";
 import { formatDateTime } from "@/lib/time";
 import { getCurrentUser } from "@/server/session";
@@ -93,7 +94,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                 const uid = `${q.matchId}-${q.venueId}`;
                 const window = replyWindow(q.deadline, now);
                 return (
-                  <li key={uid} className="card space-y-2" data-testid="inquiry">
+                  <li key={karteKey(q.matchId, q.venueId, q.round)} className="card space-y-2" data-testid="inquiry">
                     <h2 className="font-semibold">{q.venueName}</h2>
                     <p className="text-sm">
                       <time dateTime={q.startsAt.toISOString()}>{formatDateTime(q.startsAt)} Uhr</time> · {q.durationMin} Minuten
