@@ -421,3 +421,46 @@ test("Leiste, Spielort: steht das Ortsfeld frei unter der Kopfzeile, ist die Lei
   expect(lage.feld, "Aufbau des Falls: das Feld steht frei darunter").toBeGreaterThanOrEqual(0);
   await expect(leiste).toHaveCount(0);
 });
+
+// Gescrollter Stand (Delta-Review PR1): unter der Kopfzeile abgeschnittene Ziele. Das Spielort-Feld ist kein Knopf: ragt nur sein Innenabstand ins Bild, steht die Leiste und führt hin.
+// Ein echter Hauptknopf, der halb unter der Kopfzeile steht, ist zu sehen und zu bedienen: dann keine Leiste (nie beides).
+test("Leiste, gescrollt: Spielort-Karte halb unter der Kopfzeile = Leiste; Hauptknopf halb unter der Kopfzeile = keine Leiste", async ({ browser }) => {
+  test.setTimeout(600_000);
+  await setPlatformSetting("payments_enabled", false);
+  const { a, matchId } = await setupLobby(browser, "llg");
+  const url = `/lobby/${matchId}`;
+  await query("update matches set kind = 'private' where id = $1", [matchId]);
+  await a.setViewportSize({ width: 390, height: 844 });
+  const bereit = async (aktion: string) => {
+    await a.goto(url);
+    await a.addStyleTag({ content: "nextjs-portal{display:none!important}" });
+    await expect(a.getByTestId("lobby-stand")).toHaveAttribute("data-aktion", aktion, { timeout: 60_000 });
+    await expect(a.getByTestId("lobby-leiste-marke")).toHaveAttribute("data-hauptknoepfe", "1", { timeout: 60_000 });
+  };
+  // 1) Spielort: den Abschnitt so scrollen, dass nur sein unterer Innenabstand unter der Kopfzeile zu sehen ist
+  await bereit("spielort");
+  const feld = await a.evaluate(() => {
+    const kopf = document.querySelector("body header.sticky")!.getBoundingClientRect().bottom;
+    const abschnitt = document.querySelector("#spielort")!;
+    window.scrollBy({ top: abschnitt.getBoundingClientRect().bottom - kopf - 6, behavior: "instant" });
+    const r = abschnitt.getBoundingClientRect();
+    const i = document.querySelector("#spielort input")!.getBoundingClientRect();
+    return { kopf, abschnittUnten: r.bottom, abschnittOben: r.top, feldUnten: i.bottom };
+  });
+  expect(feld.abschnittOben, "Aufbau: der Abschnitt beginnt über der Kopfzeile").toBeLessThan(feld.kopf);
+  expect(feld.feldUnten, "Aufbau: das Feld selbst liegt schon unter der Kopfzeile verschwunden").toBeLessThanOrEqual(feld.kopf + 1);
+  await expect(a.locator("[data-lobby-leiste]"), "Spielort halb unter der Kopfzeile: die Leiste steht").toHaveCount(1);
+  // 2) Hauptknopf: nach dem Setzen der Halle ist „Bereit machen“ der echte Hauptknopf; halb unter der Kopfzeile = keine Leiste
+  await halleSetzen(matchId);
+  await bereit("bereit");
+  const knopf = await a.evaluate(() => {
+    const kopf = document.querySelector("body header.sticky")!.getBoundingClientRect().bottom;
+    const k = [...document.querySelectorAll<HTMLElement>("main .lk-btn-haupt, main .btn-primary")].find((e) => !e.closest("[data-lobby-leiste]") && e.checkVisibility())!;
+    window.scrollBy({ top: k.getBoundingClientRect().top - kopf + k.getBoundingClientRect().height / 2, behavior: "instant" });
+    const r = k.getBoundingClientRect();
+    return { kopf, oben: r.top, unten: r.bottom };
+  });
+  expect(knopf.oben, "Aufbau: der Knopf beginnt über der Kopfzeile").toBeLessThan(knopf.kopf);
+  expect(knopf.unten, "Aufbau: sein unterer Teil ist zu sehen").toBeGreaterThan(knopf.kopf + 4);
+  await expect(a.locator("[data-lobby-leiste]"), "Hauptknopf halb unter der Kopfzeile: keine Leiste").toHaveCount(0);
+});
