@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { SubmitButton } from "@/components/FormBits";
 import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
+import { hallenNachStadt } from "@/lib/spielort";
 import { useFormAction } from "@/components/useFormAction";
 import { aenderePrivatspielAction } from "@/server/privategame-actions";
 
@@ -40,14 +41,23 @@ export function PrivateHallPanel({
   const { state, pending, onSubmit, formAction } = useFormAction(aenderePrivatspielAction.bind(null, matchId));
   const [venueId, setVenueId] = useState(aktuelleHalleId ?? "");
   const gewaehlt = hallen.find((h) => h.id === venueId);
+  const spielstadt = hallen.find((h) => h.id === aktuelleHalleId)?.city ?? null;
+  const gruppen = hallenNachStadt(hallen, spielstadt);
   const formular = (
     <form action={formAction} onSubmit={onSubmit} id="halle-termin" className="space-y-3" data-testid="private-hall-form">
-      <div>
+      <div id="spielort" className="scroll-mt-20">
         <label className="label" htmlFor="phVenueId">{t("spielort.labelHalle")}</label>
         <select id="phVenueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
           <option value="" disabled={!halleName}>{halleName ? t("spielort.bleibt", { name: halleName }) : t("spielort.halleWaehlen")}</option>
-          {hallen.map((h) => (
-            <option key={h.id} value={h.id}>{h.name} ({h.city})</option>
+          {gruppen.eigene.length > 0 && (
+            <optgroup label={t("spielort.eigeneStadt", { stadt: spielstadt ?? "" })}>
+              {gruppen.eigene.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
+          )}
+          {gruppen.andere.map((g) => (
+            <optgroup key={g.city} label={gruppen.eigene.length > 0 ? `${t("spielort.andereStaedte")}: ${g.city}` : g.city}>
+              {g.hallen.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
           ))}
         </select>
         {gewaehlt?.mitZugang && (

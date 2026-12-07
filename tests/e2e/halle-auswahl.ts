@@ -12,7 +12,7 @@ export async function halleWaehlen(page: Page, stadt?: string): Promise<string> 
 
 /** Lobby (Spielort festlegen): wählt die Testhalle der Stadt und speichert. */
 export async function ortWaehlenLobby(page: Page, stadt = "Essen") {
-  await page.getByLabel("Halle", { exact: true }).selectOption({ label: `${testHalleName(stadt)} (${stadt})` });
+  await page.getByLabel("Halle", { exact: true }).selectOption({ label: testHalleName(stadt) });
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Gespeichert.")).toBeVisible({ timeout: 3000 });
 }

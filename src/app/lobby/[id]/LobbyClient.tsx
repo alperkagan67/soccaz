@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useHydrated } from "@/components/useHydrated";
 import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
+import { hallenNachStadt } from "@/lib/spielort";
 import {
   assignSubstituteAction,
   unassignParticipantAction,
@@ -44,7 +45,8 @@ function ErrorText({ message }: { message?: string }) {
   return message ? <p className="error" role="alert">{message}</p> : null;
 }
 
-export function Countdown({ startsAtIso }: { startsAtIso: string }) {
+/** `trenner`: der Trenner " · " gehört zum Text und erscheint nur, wenn es einen gibt (sonst bliebe er allein am Zeilenende stehen). */
+export function Countdown({ startsAtIso, trenner = false }: { startsAtIso: string; trenner?: boolean }) {
   const [text, setText] = useState<string>();
   useEffect(() => {
     const update = () => setText(countdownText(new Date(startsAtIso).getTime() - Date.now()));
@@ -52,7 +54,8 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
     const timer = setInterval(update, 30_000);
     return () => clearInterval(timer);
   }, [startsAtIso]);
-  return <span suppressHydrationWarning>{text ?? ""}</span>;
+  if (!text) return null;
+  return <span suppressHydrationWarning>{trenner ? " · " : ""}<span className="text-ink">{text}</span></span>;
 }
 
 type MyActionsProps = {
@@ -216,7 +219,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
   );
 }
 
-export function VenueForm({ matchId, venue, hallen, fokus = false, locale = DEFAULT_LOCALE }: { matchId: string; venue: string; hallen: { id: string; name: string; city: string }[]; fokus?: boolean; locale?: Locale }) {
+export function VenueForm({ matchId, venue, hallen, spielstadt = null, fokus = false, locale = DEFAULT_LOCALE }: { matchId: string; venue: string; hallen: { id: string; name: string; city: string }[]; spielstadt?: string | null; fokus?: boolean; locale?: Locale }) {
   const t = translator(locale);
   const { error, pending, run } = useRun();
   // Backlog 569: „Spielort ändern“ (?ort=1) landet im Ortsfeld, wie der Link „Spielort festlegen"
@@ -228,6 +231,7 @@ export function VenueForm({ matchId, venue, hallen, fokus = false, locale = DEFA
   }, [fokus]);
   const hydrated = useHydrated(); // Klick vor der Hydration wäre ein GET mit dem Feld in der Adresse
   // 569: der Spielort ist eine Halle aus der Liste; ein alter Freitext-Ort bleibt lesbar ("Bisher"), ist aber keine Auswahl
+  const gruppen = hallenNachStadt(hallen, spielstadt);
   const idZu = (name: string) => hallen.find((h) => h.name === name)?.id ?? "";
   const [value, setValue] = useState(idZu(venue));
   const [dirty, setDirty] = useState(false);
@@ -262,8 +266,15 @@ export function VenueForm({ matchId, venue, hallen, fokus = false, locale = DEFA
       <div className="flex gap-2">
         <select id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} className="field scroll-mt-36" data-testid="venue-select">
           <option value="" disabled>{venue && !idZu(venue) ? t("spielort.bisher", { name: venue }) : t("spielort.halleWaehlen")}</option>
-          {hallen.map((h) => (
-            <option key={h.id} value={h.id}>{h.name} ({h.city})</option>
+          {gruppen.eigene.length > 0 && (
+            <optgroup label={t("spielort.eigeneStadt", { stadt: spielstadt ?? "" })}>
+              {gruppen.eigene.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
+          )}
+          {gruppen.andere.map((g) => (
+            <optgroup key={g.city} label={gruppen.eigene.length > 0 ? `${t("spielort.andereStaedte")}: ${g.city}` : g.city}>
+              {g.hallen.map((h) => <option key={h.id} value={h.id}>{h.name}</option>)}
+            </optgroup>
           ))}
         </select>
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>

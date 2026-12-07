@@ -27,10 +27,10 @@ describe("Spielort nur aus der Hallenliste", () => {
     const a = src("src/server/privategame-actions.ts");
     expect(a).not.toContain('str(f, "venueText")');
     expect(a.match(/waehleHalle\(/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(src("src/server/actions.ts")).toMatch(/setVenueAction\(matchId: string, venueId: string\)[\s\S]*waehleHalle\(venueId\)/);
+    expect(src("src/server/actions.ts")).toMatch(/setVenueAction\(matchId: string, venueId: string\)[\s\S]*waehleHalle\(venueId, /);
   });
   it("Terminwechsel bei altem Freitext-Ort braucht keine Halle (nur ein Ortswechsel verlangt eine)", () => {
     expect(src("src/server/privategame-aendern.ts")).toContain("m.venueText");
-    expect(src("src/server/privategame-aendern.ts")).toContain("HALLE_WAEHLEN");
+    expect(src("src/server/privategame-aendern.ts")).toContain("spielort.waehleHalle");
   });
 });

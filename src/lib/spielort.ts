@@ -25,3 +25,12 @@ export const hatBuchbareHalle = (v: { active: boolean; approvalStatus: string })
 export const SPIELORT_FEHLT = "Erst muss der Spielort feststehen.";
 export const SPIELORT_UNSICHTBAR = "Bitte einen Ort mit sichtbaren Zeichen eintragen.";
 export const SPIELORT_NICHT_LEER = "Nach einer Bestätigung kann der Spielort nur geändert, nicht mehr geleert werden.";
+
+/** Backlog 569: Hallenauswahl: Hallen der Spielstadt zuerst, die übrigen Städte danach gruppiert (Städte und Hallen alphabetisch); jede Halle genau einmal. */
+export function hallenNachStadt<T extends { name: string; city: string }>(hallen: T[], spielstadt: string | null): { eigene: T[]; andere: { city: string; hallen: T[] }[] } {
+  const nachName = (a: T, b: T) => a.name.localeCompare(b.name, "de");
+  const eigene = hallen.filter((h) => spielstadt !== null && h.city === spielstadt).sort(nachName);
+  const rest = hallen.filter((h) => spielstadt === null || h.city !== spielstadt);
+  const staedte = [...new Set(rest.map((h) => h.city))].sort((a, b) => a.localeCompare(b, "de"));
+  return { eigene, andere: staedte.map((city) => ({ city, hallen: rest.filter((h) => h.city === city).sort(nachName) })) };
+}

@@ -14,8 +14,9 @@ describe("Lobby: Sprungziel Spielort", () => {
   });
   it("„zum Spielort“ in den Schritten: ins Feld, wenn es eines gibt, sonst zum Hinweis", () => {
     expect(lesen("src/app/lobby/[id]/Steps.tsx")).toContain('href={ortFeld ? "#venue" : "#spielort"}');
-    expect(seite).toContain("ortFeld={!open && !match.venueName && active && v.canManage}");
-    expect(seite).toContain("{!open && !match.venueName && active && v.canManage && (");
+    expect(seite).toContain("ortFeld={ortFeldOffen}");
+    expect(seite).toContain("const ortFeldOffen = !open && !match.venueName && active && v.canManage && !isPrivate;");
+    expect(seite).toContain("{ortFeldOffen && (");
   });
   it("nur der Hinweis ohne Feld nimmt selbst den Fokus an", () => {
     const ziele = [...seite.matchAll(/<(\w+) id="spielort"([^>]*)>/g)];

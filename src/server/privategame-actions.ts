@@ -6,6 +6,7 @@ import type { ActionState } from "@/lib/validation";
 import { parseBerlinLocal } from "@/lib/time";
 import { aenderePrivatspiel } from "./privategame-aendern";
 import { INVITE_FORBIDDEN, acceptPrivateInvite, createPrivateGame, isUuid, parseRentFuerSchalter, privatspielTeamWaehlen, regenerateGameInvite, revokeGameInvite } from "./privategame";
+import { getT } from "./locale";
 import { waehleHalle } from "./venues";
 import { zahlungenAus } from "./zahlungen-aus";
 import { requireUser } from "./session";
@@ -27,12 +28,14 @@ export async function createPrivateGameAction(_prev: ActionState, f: FormData): 
     // Zahlungen AUS: immer kostenlos, die Formularangabe (auch ein manipulierter Betrag) wird ignoriert; bei AN wie bisher
     const rent = parseRentFuerSchalter(await zahlungenAus(), str(f, "rentMode"), str(f, "rent"));
     const teamId = await privatspielTeamWaehlen(user.id, isUuid(str(f, "teamId")) ? str(f, "teamId") : null); // genau ein Captain-Team: das; mehrere: das gewählte (Formular, PR 3b)
-    const hall = await waehleHalle(str(f, "venueId")); // 569: nur eine Halle aus der Liste; ein Freitext-Feld im Formular wird nie gelesen
+    const { locale } = await getT();
+    const hall = await waehleHalle(str(f, "venueId"), locale); // 569: nur eine Halle aus der Liste; ein Freitext-Feld im Formular wird nie gelesen
     const { match } = await createPrivateGame(user.id, {
       teamId,
       city: str(f, "city"),
       venueText: hall.name,
       venueId: hall.id,
+      locale,
       startsAt,
       durationMin: Number(str(f, "durationMin")),
       maxPlayers: Number(str(f, "maxPlayers") || 10),
@@ -70,8 +73,9 @@ export async function aenderePrivatspielAction(matchId: string, _prev: ActionSta
   const venueId = str(f, "venueId");
   try {
     // 569: eine neue Halle nur aus der Liste; ohne Auswahl bleibt der Ort wie er ist (reiner Terminwechsel auch bei altem Freitext-Ort), ein Freitext-Feld wird nie gelesen
-    const hall = venueId ? await waehleHalle(venueId) : null;
-    await aenderePrivatspiel(user.id, matchId, { startsAt: startsAt ?? undefined, ...(hall ? { venueId: hall.id } : {}) });
+    const { locale } = await getT();
+    const hall = venueId ? await waehleHalle(venueId, locale) : null;
+    await aenderePrivatspiel(user.id, matchId, { startsAt: startsAt ?? undefined, locale, ...(hall ? { venueId: hall.id } : {}) });
   } catch (error) {
     if (error instanceof DomainError) return { error: error.message };
     throw error;

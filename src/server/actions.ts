@@ -28,6 +28,7 @@ import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { safeInternalPath } from "@/lib/safe-path";
 import { erlaubtePushAdresse } from "@/lib/push-adresse";
 import { assertBereichOffen, assertSpielOffen, bereichGesperrt } from "./turnier-only";
+import { getT } from "./locale";
 import { waehleHalle } from "./venues";
 import { KOMMT_BALD_TEXT } from "@/lib/turnier-only";
 
@@ -213,7 +214,7 @@ export async function unassignParticipantAction(matchId: string, targetUserId: s
 /** 569: der Spielort ist die gewählte Halle aus der Liste (Kennung), nie ein Freitext; leer oder unbekannt: "Wähle eine Halle." */
 export async function setVenueAction(matchId: string, venueId: string) {
   return lobbyAction(matchId, async (id) => {
-    const hall = await waehleHalle(venueId);
+    const hall = await waehleHalle(venueId, (await getT()).locale);
     return lobby.setVenue(id, matchId, hall.name);
   });
 }

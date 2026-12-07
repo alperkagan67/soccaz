@@ -20,6 +20,10 @@ describe("waehleHalle", () => {
   it("lehnt Text, leere und unbekannte Kennungen ab", async () => {
     for (const v of ["", null, undefined, "Soccerhalle Buer, Hauptstr. 1", "00000000-0000-4000-8000-000000000000"]) await expect(waehleHalle(v as never)).rejects.toThrow(HALLE_WAEHLEN);
   });
+  it("Fehlertext folgt der Sprache (Englisch), Standard Deutsch", async () => {
+    await expect(waehleHalle("", "en")).rejects.toThrow("Choose a hall.");
+    await expect(waehleHalle("")).rejects.toThrow(HALLE_WAEHLEN);
+  });
   it("lehnt eine inaktive oder nicht freigegebene Halle ab, nimmt eine aktive freigegebene", async () => {
     const ok = await halle("Auswahl OK", { active: true, approvalStatus: "approved" });
     const aus = await halle("Auswahl inaktiv", { active: false, approvalStatus: "approved" });

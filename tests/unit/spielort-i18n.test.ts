@@ -46,3 +46,22 @@ describe("spielort.* in beiden Sprachen", () => {
     expect(form("en")).toContain("There is no hall in Essen in the list yet.");
   });
 });
+
+describe("Lobby-Kopf und Privatspiel (Erstnutzer 569)", () => {
+  it("der Trenner vor dem Countdown steht nur mit Text (Server: kein Text, also auch kein Trenner)", async () => {
+    const client = readFileSync("src/app/lobby/[id]/LobbyClient.tsx", "utf8");
+    expect(client).toContain("if (!text) return null;");
+    expect(client).toContain('<span suppressHydrationWarning>{trenner ? " · " : ""}');
+    const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+    expect(seite).not.toContain("<> · <span className=\"text-ink\"><Countdown");
+  });
+  it("bei Privatspielen gibt es nur eine Hallenauswahl: das Feld im Panel, nicht der Spielort-Block", () => {
+    const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");
+    expect(seite).toContain("v.canManage && !isPrivate;");
+    expect(readFileSync("src/app/lobby/[id]/PrivateHallPanel.tsx", "utf8")).toContain('id="spielort"');
+  });
+  it("Serverfehler: Aktionen reichen die Sprache an die Hallenprüfung", () => {
+    for (const d of ["src/server/privategame-actions.ts", "src/server/actions.ts"]) expect(readFileSync(d, "utf8"), d).toMatch(/waehleHalle\(.*locale/);
+    expect(readFileSync("src/server/privategame-aendern.ts", "utf8")).not.toContain("HALLE_WAEHLEN");
+  });
+});

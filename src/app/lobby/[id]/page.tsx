@@ -40,7 +40,7 @@ import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
 import { bereitStand, bestaetigungsStand, canViewLobby, getLobby, ortEingetragenVon, ortNeuBestaetigen } from "@/server/lobby";
 import { getT } from "@/server/locale";
-import { hallenFuerAuswahl } from "@/server/venues";
+import { hallenFuerAuswahl, spielstadtVon } from "@/server/venues";
 import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
@@ -212,7 +212,10 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
   const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
-  const ortHallen = !open && !match.venueName && active && v.canManage ? await hallenFuerAuswahl() : []; // 569: Spielort nur aus der Hallenliste
+  // 569: bei Privatspielen ändert das Feld "Halle und Termin" (PrivateHallPanel) den Ort; kein zweites Auswahlfeld
+  const ortFeldOffen = !open && !match.venueName && active && v.canManage && !isPrivate;
+  const ortHallen = ortFeldOffen ? await hallenFuerAuswahl() : [];
+  const ortStadt = ortFeldOffen ? await spielstadtVon(match.id) : null; // 569: Spielort nur aus der Hallenliste
   const ortVon = !open && !match.venueName && hatSpielort(match) ? await ortEingetragenVon(match.id) : null; // 569: wer den Ort eingetragen hat
   const ortGeaendert = active && !open && myFinalTeamId ? await ortNeuBestaetigen(match.id, myFinalTeamId) : null; // 569-Nachtrag
   const finalTeams = [
@@ -307,7 +310,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
             erklaerung={erklaerung}
             heim={match.homeName}
             gast={match.awayName}
-            meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}</>}
+            meta={<>{scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}{active && !open && <Countdown startsAtIso={match.startsAt.toISOString()} trenner />}</>}
             status={kopfWort}
             statusTon={STATUS_TON_LOBBY[view.phase] ?? "info"}
             chance={!isPrivate ? `Spielstärke: ${match.homeName} Elo ${strength[match.homeId].elo}, ${match.awayName} Elo ${strength[match.awayId].elo} · Siegchance ${winChanceHome} % zu ${100 - winChanceHome} %` : undefined}
@@ -334,7 +337,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         </h1>
         <p className="text-muted">
           {scheduling ? `${match.durationMin} Minuten · ${challengePending ? "Wartet auf Annahme" : "Termin wird noch gewählt"}` : `${formatDateTime(match.startsAt)} Uhr · ${match.durationMin} Minuten${match.vetoStatus === "halls" ? " · Hallen werden angefragt" : match.vetoStatus === "running" ? " · Hallenwahl läuft" : ""}`}
-          {active && !open && <> · <span className="text-ink"><Countdown startsAtIso={match.startsAt.toISOString()} /></span></>}
+          {active && !open && <Countdown startsAtIso={match.startsAt.toISOString()} trenner />}
         </p>
         <p className={`text-sm font-semibold ${status.tone}`} data-testid="match-status">{kopfWort}</p>
         {!isPrivate && <p className="text-sm text-muted" data-testid="win-chance">
@@ -478,7 +481,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
 
       {altPrivat && v.canManage && active && <PrivateTools matchId={match.id} waiting={pendingStrangers.length} assigned={participants.filter((p) => p.teamId).length} />}
 
-      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!hatSpielort(match)} captainsOffen={!finalDone} ortFeld={!open && !match.venueName && active && v.canManage} />}
+      {step && <Steps current={step} decisions={decisions} title={decisionTitle} aus={zahlungenAusSeite || ohnePreis} halleOffen={!hatSpielort(match)} captainsOffen={!finalDone} ortFeld={ortFeldOffen} />}
 
       {hallCheck && (
         <section className="card space-y-2" aria-label="Hallen-Anfrage" data-testid="hall-check">
@@ -509,10 +512,10 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         <p className="card text-sm text-ink" data-testid="spielort-eingetragen">Spielort: {match.venueText} (eingetragen von {ortVon})</p>
       )}
       {!open && match.venueName && <VenueBox name={match.venueName} address={match.venueAddress} city={match.venueCity} when={formatDateTime(match.startsAt)} lat={match.venueLat} lng={match.venueLng} />}
-      {!open && !match.venueName && active && v.canManage && (
+      {ortFeldOffen && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
-          <VenueForm matchId={match.id} venue={match.venueText ?? ""} hallen={ortHallen} fokus={ortAendernGewuenscht} locale={(await getT()).locale} />
+          <VenueForm matchId={match.id} venue={match.venueText ?? ""} hallen={ortHallen} spielstadt={ortStadt} fokus={ortAendernGewuenscht} locale={(await getT()).locale} />
           {(match.homeFinalAt || match.awayFinalAt) && (
             <p className="text-sm text-muted" data-testid="spielort-aenderung-hinweis">Ändert ihr den Ort nach einer Bestätigung, muss das andere Team neu bestätigen; abgebucht wird erst danach.</p>
           )}
