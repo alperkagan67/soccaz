@@ -1,10 +1,13 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 // Backlog 641 (Teil): Die Turnierseite hat keine Schrift unter 14 px (text-sm statt text-xs).
 // Ganze Seite: keine 12-px-Schrift (text-xs) mehr in der Turnierseite und im Link-Block; Legende, Teamzeilen, Spielplan eingeschlossen.
 const seite = readFileSync("src/app/turniere/[id]/page.tsx", "utf8");
 const kopie = readFileSync("src/app/turniere/[id]/CopyLink.tsx", "utf8");
+const WURZEL = "src/app/turniere/[id]";
+const dateien = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(path.join(dir, e.name)) : /.(ts|tsx)$/.test(e.name) ? [path.join(dir, e.name)] : []));
 const zeileMit = (quelle: string, muster: string): string => quelle.split("\n").find((z) => z.includes(muster)) ?? "";
 const klein = (z: string): boolean => /\btext-xs\b/.test(z);
 
@@ -25,11 +28,16 @@ describe("Hinweise der Turnierseite sind 14 px", () => {
       expect(z, name).toContain("text-sm");
     });
   }
-  it("keine Zeile der Turnierseite und des Link-Blocks enthält text-xs", () => {
-    for (const [datei, quelle] of [["page.tsx", seite], ["CopyLink.tsx", kopie]] as const) {
-      const treffer = quelle.split("\n").map((z, i) => [i + 1, z] as const).filter(([, z]) => klein(z)).map(([n]) => `${datei}:${n}`);
-      expect(treffer).toEqual([]);
-    }
+  it("keine Datei unter src/app/turniere/[id]/ (Seite, Kindkomponenten, Druckansicht) hat text-xs oder eine feste Schrift unter 14 px", () => {
+    const feste = /text-\[(?:[0-9]|1[0-3])px\]/;
+    const treffer = dateien(WURZEL).flatMap((d) =>
+      readFileSync(d, "utf8").split("\n").map((z, i) => [i + 1, z] as const).filter(([, z]) => klein(z) || feste.test(z)).map(([n]) => `${path.relative(WURZEL, d)}:${n}`),
+    );
+    expect(treffer).toEqual([]);
+  });
+  it("jeder ActionButton der Turnierseite bekommt eine eigene className (der Standard des Bausteins ist text-xs, 12 px); ohne text-xs", () => {
+    const ohne = seite.split("\n").map((z, i) => [i + 1, z] as const).filter(([, z]) => z.includes("<ActionButton ") && !/className="/.test(z)).map(([n]) => n);
+    expect(ohne).toEqual([]);
   });
   it("Gegenprobe: text-xs wird erkannt", () => {
     expect(klein('<p className="text-xs text-muted">')).toBe(true);

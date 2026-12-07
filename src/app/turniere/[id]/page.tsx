@@ -389,7 +389,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                         </span>
                         <span className="flex items-center gap-2">
                           {team.showLights && <PlayerLight light={lightOf(team.ready, p.paid || (free && inPayment))} paymentsOn={!noMoney} labels={ampelWorte} />}
-                          {inRegistration && !p.isCaptain && (mine || manage) && <ActionButton action={leavePlayerAction.bind(null, t.id, p.userId)} label="Entfernen" confirm="Spieler aus dem Kader nehmen?" />}
+                          {inRegistration && !p.isCaptain && (mine || manage) && <ActionButton action={leavePlayerAction.bind(null, t.id, p.userId)} label="Entfernen" confirm="Spieler aus dem Kader nehmen?" className="btn btn-ghost !min-h-11 !px-3 text-sm" />}
                         </span>
                       </li>
                     ))}
@@ -415,7 +415,7 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                     </div>
                   )}
                   {inRegistration && (mine || manage) && (
-                    <ActionButton action={withdrawTeamAction.bind(null, t.id, team.teamId)} label={manage && !mine ? "Team entfernen" : "Team abmelden"} confirm="Team aus dem Turnier nehmen?" />
+                    <ActionButton action={withdrawTeamAction.bind(null, t.id, team.teamId)} label={manage && !mine ? "Team entfernen" : "Team abmelden"} confirm="Team aus dem Turnier nehmen?" className="btn btn-ghost !min-h-11 !px-3 text-sm" />
                   )}
                 </section>
               );

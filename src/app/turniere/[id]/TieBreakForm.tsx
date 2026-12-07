@@ -33,7 +33,7 @@ export function TieBreakForm({ tournamentId, tournamentMatchId, teamA, teamB, na
   return (
     <div className="space-y-2 text-left" data-testid="tiebreak-form">
       <fieldset className="space-y-1">
-        <legend className={`font-semibold ${compact ? "text-xs" : "text-sm"}`}>{TIEBREAK_FORM_TITEL}</legend>
+        <legend className={`font-semibold ${compact ? "text-sm" : "text-sm"}`}>{TIEBREAK_FORM_TITEL}</legend>
         {tieOptionen(nameA, nameB).map((o) => (
           <label key={o.key} className="flex min-h-11 cursor-pointer items-center gap-2 text-sm" htmlFor={`${gruppe}-${o.key}`}>
             <input id={`${gruppe}-${o.key}`} type="radio" name={gruppe} value={o.key} checked={key === o.key} onChange={() => setKey(o.key)} className="size-5 accent-accent" />
@@ -43,7 +43,7 @@ export function TieBreakForm({ tournamentId, tournamentMatchId, teamA, teamB, na
       </fieldset>
       {option?.kind === "9m" && (
         <fieldset className="space-y-1">
-          <legend className="text-xs text-muted">{TIEBREAK_ZAEHLER_HINWEIS}</legend>
+          <legend className="text-sm text-muted">{TIEBREAK_ZAEHLER_HINWEIS}</legend>
           <div className="flex items-center gap-2">
             <label className="sr-only" htmlFor={`${gruppe}-ta`}>Treffer {nameA}</label>
             <input id={`${gruppe}-ta`} inputMode="numeric" className="field !w-16 text-center" value={a} onChange={(e) => setA(e.target.value)} placeholder="–" />
@@ -52,7 +52,7 @@ export function TieBreakForm({ tournamentId, tournamentMatchId, teamA, teamB, na
             <input id={`${gruppe}-tb`} inputMode="numeric" className="field !w-16 text-center" value={b} onChange={(e) => setB(e.target.value)} placeholder="–" />
           </div>
           {!treffer.ok && (
-            <p className="text-xs" role="alert" data-testid="tiebreak-zaehler-fehler">
+            <p className="text-sm" role="alert" data-testid="tiebreak-zaehler-fehler">
               {treffer.error}
             </p>
           )}
@@ -81,7 +81,7 @@ export function TieBreakForm({ tournamentId, tournamentMatchId, teamA, teamB, na
             Entscheidung eintragen
           </button>
           {!option && (
-            <p className="text-xs text-muted" data-testid="tiebreak-pflicht">
+            <p className="text-sm text-muted" data-testid="tiebreak-pflicht">
               {TIEBREAK_PFLICHT}
             </p>
           )}
