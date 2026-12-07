@@ -59,6 +59,8 @@ const DE_ALT: Record<string, string> = {
   "app.invite.error": "Das ist kein Einladungslink dieser Seite. Füge den ganzen Link ein, so wie du ihn bekommen hast.",
   "app.invite.go": "Zur Einladung"
 };
+// Schlüssel, deren Text in beiden Sprachen gleich ist (Name, Platzhalter allein)
+const GLEICH_ERLAUBT = new Set(["app.greeting", "app.role.captain", "app.firstSteps.s3"]);
 const lies = (p: string) => readFileSync(p, "utf8");
 const DATEIEN = ["src/app/app/page.tsx", "src/app/app/MeineSpieleLook.tsx", "src/app/app/TurnierDashboard.tsx", "src/app/app/TurnierDashboardLook.tsx", "src/app/app/EinladungslinkFeld.tsx"];
 
@@ -71,6 +73,7 @@ describe("Schlüssel app.*", () => {
       expect(de, k).toBe(alt);
       expect(en?.trim().length, k).toBeGreaterThan(0);
       expect(en, k).not.toMatch(/[äöüß]/);
+      if (!GLEICH_ERLAUBT.has(k)) expect(en, `${k}: Englisch ist noch der deutsche Text`).not.toBe(de);
       expect(vars(en), k).toEqual(vars(de));
     }
   });

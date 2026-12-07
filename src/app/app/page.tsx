@@ -17,7 +17,7 @@ import { myChallenges } from "@/server/requests";
 import { requireUser } from "@/server/session";
 import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { zahlungenAus } from "@/server/zahlungen-aus";
-import { EINSTIEG_ALT, sucheEinstieg } from "@/lib/suche-einstieg";
+import { einstiegText, sucheEinstieg } from "@/lib/suche-einstieg";
 import { sucheAssistentAn } from "@/server/suche-assistent";
 import { getT } from "@/server/locale";
 import { TurnierDashboard } from "./TurnierDashboard";
@@ -93,7 +93,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
           <ol className="space-y-2 text-sm text-muted">
             <li><strong className="text-ink">{t("app.firstSteps.s1")}</strong>{t("app.firstSteps.s1rest")}</li>
             <li><strong className="text-ink">{t("app.firstSteps.s2")}</strong>{t("app.firstSteps.s2rest")}</li>
-            <li><strong className="text-ink">{t("app.firstSteps.s3", { action: t(einstieg.label === EINSTIEG_ALT.label ? "footer.matchmaking" : "nav.findGame") })}</strong>{t("app.firstSteps.s3rest")}</li>
+            <li><strong className="text-ink">{t("app.firstSteps.s3", { action: einstiegText(einstieg, t) })}</strong>{t("app.firstSteps.s3rest")}</li>
           </ol>
           <LinkButton href="/hilfe">{t("app.howItWorks")}</LinkButton>
         </section>
