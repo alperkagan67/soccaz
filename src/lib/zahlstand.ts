@@ -15,6 +15,17 @@ export const ABGLEICH_TEXT: Record<Abgleich, string> = {
 /** Beim Anbieter nachgesehen und nichts Bezahltes gefunden. */
 export const nichtBezahlt = (ergebnis: Abgleich | undefined) => ergebnis === "go" || ergebnis === "open";
 
+/** Ab dem Anstoß und nicht bezahlt: nichts mehr zu klären, der Admin entscheidet. */
+export const istGeklaert = (startsAt: Date, now: Date, ergebnis: Abgleich | undefined) => startsAt.getTime() <= now.getTime() && nichtBezahlt(ergebnis);
+
+/** Meldung nach dem Knopf. `offen`: der Eintrag steht danach noch in der Liste. Unbekannte Werte (Adresszeile) ergeben null. */
+export function abgleichMeldung(ergebnis: string, offen: boolean): string | null {
+  if (ergebnis === "booked") return "Bezahlt: Die Zahlung ist verbucht.";
+  if (ergebnis === "go" || ergebnis === "open") return offen ? "Nicht bezahlt: Bitte entscheide unten." : "Nicht bezahlt: Das System ist wieder zuständig.";
+  if (ergebnis === "unknown" || ergebnis === "skip") return "Weiter unbekannt: Der Zahlungsdienst gibt noch keine sichere Antwort.";
+  return ergebnis === "abweichung" ? ABGLEICH_TEXT.abweichung : null;
+}
+
 export function zahlstandHinweis(startsAt: Date, now: Date, ergebnis?: Abgleich): string {
   if (startsAt.getTime() <= now.getTime() && nichtBezahlt(ergebnis)) return "Stand geklärt: nicht bezahlt – Admin entscheidet.";
   return startsAt.getTime() > now.getTime()

@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import { safeInternalPath } from "@/lib/safe-path";
 import Link from "next/link";
-import { ActionForm } from "@/components/ActionForm";
-import { ABGLEICH_TEXT, zahlstandHinweis } from "@/lib/zahlstand";
-import { recheckZahlstandAction } from "@/server/admin-finance-actions";
+import { abgleichMeldung } from "@/lib/zahlstand";
+import { ZahlstandListe } from "./ZahlstandListe";
 import { listZahlstandUnbekannt } from "@/server/payments/state-unknown-admin";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
@@ -23,6 +22,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
   const [o, alerts, matchRows, venueRows, turnierErstattungen] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period), listTournamentsWithFailedRefunds()]);
   const ungeklaert = await listZahlstandUnbekannt();
   const jetzt = new Date(); // nach requirePermission und getAlerts (connection): dynamisch
+  const meldung = typeof sp.abgleich === "string" ? abgleichMeldung(sp.abgleich, sp.offen === "1") : null;
   const cards: [string, number, string?][] = [
     ["Einnahmen (netto nach Erstattungen)", o.revenueCents],
     ["Hallenkosten", o.venueCostCents],
@@ -63,22 +63,8 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
         </section>
       )}
 
-      {ungeklaert.length > 0 && (
-        <section id="zahlstand-ungeklaert" className="card space-y-3" aria-label="Zahlstand ungeklärt" data-testid="zahlstand-ungeklaert">
-          <h2 className="text-lg font-semibold">Zahlstand ungeklärt</h2>
-          <ul className="space-y-4">
-            {ungeklaert.map((e) => (
-              <li key={e.matchId} className="space-y-2">
-                <Link href={`/admin/finanzen/spiel/${e.matchId}`} className="inline-flex min-h-11 items-center font-semibold underline">Spiel am {formatDateTime(e.startsAt)} ansehen</Link>
-                <p className="text-sm text-muted">Seit {formatDateTime(e.seit)}{e.fensterEnde ? `, Fensterende ${formatDateTime(e.fensterEnde)}` : ""}.</p>
-                <p className="text-sm">{zahlstandHinweis(e.startsAt, jetzt, e.abgleich?.ergebnis)}</p>
-                {e.abgleich && <p className="text-sm" data-testid="zahlstand-abgleich">Abgefragt am {formatDateTime(e.abgleich.at)}: {ABGLEICH_TEXT[e.abgleich.ergebnis]}</p>}
-                <ActionForm action={recheckZahlstandAction.bind(null, e.matchId)} submit="Zahlstand erneut abfragen" className="space-y-2" quiet />
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {meldung && <p className="card text-sm font-semibold" role="status" data-testid="zahlstand-meldung">{meldung}</p>}
+      <ZahlstandListe eintraege={ungeklaert} jetzt={jetzt} />
 
       <section className="space-y-2" aria-label="Alarme">
         <h2 className="text-lg font-semibold">Alarme {alerts.length > 0 && <span className="ml-1 rounded-full bg-accent px-2 py-0.5 text-xs text-accent-ink">{alerts.length}</span>}</h2>
@@ -91,7 +77,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
                 <p className="font-semibold">{a.title}</p>
                 <p className="text-sm text-muted">{a.detail}</p>
                 {turnierErstattungen.length > 0 && /refund|dispute/.test(a.code) && <Link href="#turnier-erstattungen" className="text-sm underline">Zu den Turnieren mit gescheiterter Erstattung</Link>}
-                {safeInternalPath(a.href, null) && <Link href={safeInternalPath(a.href, null)!} className="text-sm underline">Ansehen</Link>}
+                {safeInternalPath(a.href, null) && <Link href={safeInternalPath(a.href, null)!} className="inline-flex min-h-11 items-center text-sm underline">Ansehen</Link>}
               </li>
             ))}
           </ul>

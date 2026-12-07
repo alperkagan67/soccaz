@@ -1,13 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { parseEuro } from "@/lib/money";
 import type { ActionState } from "@/lib/validation";
 import { recordExpense, updateBookingJob, type BookingPatch, type BookingStatus } from "./booking";
 import { setVenueCommission } from "./commission";
 import { parseVatMode } from "@/lib/invoice";
 import { manualRefund } from "./finance";
-import { zahlstandErneutAbfragen } from "./payments/state-unknown-admin";
+import { listZahlstandUnbekannt, zahlstandErneutAbfragen } from "./payments/state-unknown-admin";
 import { adminCancelMatch, retryFailedRefund, writeOffFailedRefund } from "./payments/refund";
 import { requirePermission } from "./session";
 import { setSetting } from "./settings";
@@ -85,7 +86,14 @@ export async function cancelWithRefundAction(matchId: string, reason: string): P
 
 /** Zahlstand ungeklärt: nur beim Anbieter nachfragen (nie abbuchen, erstatten oder abbrechen); nur Admin 1 (Berechtigung "finance" und noch einmal in der Funktion). */
 export async function recheckZahlstandAction(matchId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
-  return refreshOnError(await guarded("finance", "/admin/finanzen", (actor) => zahlstandErneutAbfragen(actor, matchId).then(() => undefined)), "/admin/finanzen");
+  let ergebnis = "";
+  const antwort = await guarded("finance", "/admin/finanzen", async (actor) => {
+    ergebnis = await zahlstandErneutAbfragen(actor, matchId);
+  });
+  if (!ergebnis) return refreshOnError(antwort, "/admin/finanzen");
+  // Meldung über die Adresse: der Eintrag (und damit sein Formular) kann verschwunden sein
+  const offen = (await listZahlstandUnbekannt()).some((e) => e.matchId === matchId);
+  redirect(`/admin/finanzen?abgleich=${ergebnis}${offen ? "&offen=1" : ""}`);
 }
 
 /** Backlog 192: fehlgeschlagene Ausnahme-Erstattung neu versuchen (nur Admin 1: Berechtigung "finance" und noch einmal in der Funktion). */

@@ -6,6 +6,7 @@ import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { retryChargesInWindow } from "@/server/payments/charge-retry";
 import { runSubstitutes } from "@/server/payments/substitute";
+import { getAlerts } from "@/server/finance";
 import { listZahlstandUnbekannt, zahlstandErneutAbfragen } from "@/server/payments/state-unknown-admin";
 import { adminCancelMatch } from "@/server/payments/refund";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
@@ -53,7 +54,7 @@ const kaputt = () => vi.spyOn(provider, "retrievePaymentIntent").mockRejectedVal
 const intent = (status: string, customerId: string | null = null) => vi.spyOn(provider, "retrievePaymentIntent").mockImplementation(async (id) => ({ id, status, amountCents: 800, currency: "eur", customerId, failureCode: null }) as never);
 const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.matchId === g.match.id);
 const audits = (g: G, action: string) => db.select().from(auditLog).where(and(eq(auditLog.action, action), eq(auditLog.entityId, g.match.id)));
-const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.match.id));
+const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.home.name));
 const aufrufe = (...namen: string[]) => provider.calls.filter((c) => namen.includes(c.method));
 const geldAufrufe = () => aufrufe("createPaymentIntent", "createRefund", "cancelPaymentIntent");
 
@@ -201,6 +202,11 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     intent("requires_payment_method");
     expect(await zahlstandErneutAbfragen(boss.id, g.match.id)).toBe("open");
     expect((await eintrag(g))?.abgleich?.ergebnis).toBe("open");
+    expect((await eintrag(g))?.titel).toBe(`${g.home.name} gegen ${g.away.name}`);
+    // der Alarm zählt nur wirklich ungeklärte: dieses Spiel ist geklärt
+    const alarm = (await getAlerts()).find((a) => a.code === "card:state-unknown");
+    const offene = (await listZahlstandUnbekannt()).filter((e) => !(e.startsAt.getTime() <= Date.now() && ["go", "open"].includes(e.abgleich?.ergebnis ?? "")));
+    expect(alarm?.title ?? "Zahlstand ungeklärt (0)").toBe(`Zahlstand ungeklärt (${offene.length})`);
   });
 
   it("keine gültige ID oder ein Spiel ohne Meldung: neutrale Absage, keine Abfrage beim Anbieter", async () => {

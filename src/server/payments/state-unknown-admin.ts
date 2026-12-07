@@ -10,9 +10,9 @@ import { audit } from "../audit";
 import { DomainError } from "../teams";
 import { reconcileKnownIntents } from "./charge-retry";
 import { matchIdOf } from "./charge-context";
-import { STATE_RECHECK_ACTION, STATE_UNKNOWN_ACTION } from "./state-unknown";
+import { spielNamen, STATE_RECHECK_ACTION, STATE_UNKNOWN_ACTION } from "./state-unknown";
 
-export type ZahlstandEintrag = { matchId: string; startsAt: Date; fensterEnde: Date | null; seit: Date; abgleich: { ergebnis: Abgleich; at: Date } | null };
+export type ZahlstandEintrag = { matchId: string; titel: string; startsAt: Date; fensterEnde: Date | null; seit: Date; abgleich: { ergebnis: Abgleich; at: Date } | null };
 
 /** Offene Zeilen: gescheitert, Platz nicht vergeben, Spiel weder abgesagt (auch nicht angefordert) noch abgerechnet. */
 const offeneZeilen = (matchIds: string[]) =>
@@ -30,6 +30,7 @@ export async function listZahlstandUnbekannt(): Promise<ZahlstandEintrag[]> {
   const zeilen = await offeneZeilen(ids);
   const abgleiche = await db.select().from(auditLog).where(and(eq(auditLog.action, STATE_RECHECK_ACTION), eq(auditLog.entity, "match"), inArray(auditLog.entityId, ids))).orderBy(desc(auditLog.at));
   const [pause, jetzt] = [await resumeUntil(), Date.now()];
+  const namen = await spielNamen(db, ids);
   return gemeldet.flatMap((g) => {
     const eigene = zeilen.filter((z) => z.row.matchId === g.matchId);
     if (eigene.length === 0) return [];
@@ -41,6 +42,7 @@ export async function listZahlstandUnbekannt(): Promise<ZahlstandEintrag[]> {
     return [
       {
         matchId: g.matchId,
+        titel: namen.get(g.matchId) ?? "Spiel",
         startsAt: eigene[0].startsAt,
         fensterEnde: enden.length ? new Date(Math.min(...enden.map((d) => d.getTime()))) : null,
         seit: g.at,
