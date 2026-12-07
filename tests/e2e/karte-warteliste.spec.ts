@@ -34,7 +34,7 @@ const platz = async (matchId: string, userId: string) => (await query<{ team_id:
 
 async function karteHinterlegen(page: Page) {
   await expect(page.getByTestId("waitlist-card-hint")).toBeVisible();
-  await page.getByLabel(/Ich erlaube Soccaz/).check();
+  await page.getByLabel(/Ich erlaube Socaz/).check();
   await clickReady(page.getByTestId("card-fake"));
 }
 

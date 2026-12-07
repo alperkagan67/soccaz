@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 
 // Marke (Nutzerauftrag 4a): sichtbar heißt das Produkt "Socaz", nie "Soccaz". Technische Namen (Repo, Datenbank, Rollen, Schlüssel, Domains) bleiben
 // und enthalten "soccaz" klein oder als Teil eines Namens; geprüft wird nur die Schreibweise "Soccaz" in Quelltext OHNE Kommentare.
-// Ausnahme (Kanzlei-Frage offen, Versionierung/Beweis des Mandats): der Mandatstext der Karte in card-setup.ts steht je Einwilligung in der Datenbank (mandate_text).
-const AUSNAHME_DATEIEN = new Set(["src/server/payments/card-setup.ts"]);
+// Keine Ausnahme mehr: auch der Mandatstext der Karte (card-setup.ts) schreibt „Socaz“ (Backlog 651). Alte Einwilligungen behalten ihren gespeicherten Wortlaut (mandate_text in der Datenbank), das berührt den Quelltext nicht.
+const AUSNAHME_DATEIEN = new Set<string>();
 const AUSNAHME_ZEILEN: Array<{ datei: string; schluessel: string }> = [];
 
 function dateien(dir: string, out: string[] = []): string[] {
@@ -69,7 +69,7 @@ function funde(datei: string): string[] {
 }
 
 describe("Marke: sichtbar Socaz, nie Soccaz", () => {
-  it("kein 'Soccaz' in Quelltext außerhalb von Kommentaren (Ausnahme: Mandatstext der Karte, Kanzlei-Frage)", () => {
+  it("kein 'Soccaz' in Quelltext außerhalb von Kommentaren (keine Ausnahme)", () => {
     const alle = dateien("src").filter((d) => !AUSNAHME_DATEIEN.has(d));
     const treffer = alle.flatMap(funde);
     expect(treffer, `Schreibweise "Soccaz" in sichtbaren Texten, richtig ist "Socaz":\n${treffer.join("\n")}`).toEqual([]);

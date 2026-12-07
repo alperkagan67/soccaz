@@ -22,7 +22,7 @@ export function CopyLink({ url, title, kontoSatz }: { url: string; title: string
         <button type="button" onClick={copy} className="btn btn-ghost flex-1">{copied ? "Kopiert" : "Link kopieren"}</button>
         <a href={`https://wa.me/?text=${encodeURIComponent(`${kontoSatz ? `${kontoSatz} ` : ""}Turnier ${title} auf Socaz: ${url}`)}`} target="_blank" rel="noopener noreferrer" className="btn btn-primary flex-1">WhatsApp</a>
       </div>
-      <p className="text-xs text-muted">Nur wer diesen Link hat, findet das private Turnier. Jedes Team schickt einen Captain, die Mitspieler kommen über die Einladung ihres Teams.</p>
+      <p className="text-sm text-muted">Nur wer diesen Link hat, findet das private Turnier. Jedes Team schickt einen Captain, die Mitspieler kommen über die Einladung ihres Teams.</p>
     </section>
   );
 }

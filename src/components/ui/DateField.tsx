@@ -3,7 +3,7 @@
 // Datum (Vertrag 013 M2-3a, K15; Backlog 347 Phase 2): natives <input type="date"> in einem `Field`, einheitlich mit `DateTimeField` und `TimeField`.
 // Der Wert bleibt "YYYY-MM-DD". Unter dem Feld: das Format in Worten und, wenn gesetzt, frühester und spätester Tag in Worten.
 import type { ChangeEvent, Ref } from "react";
-import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { DEFAULT_LOCALE, translate, type Locale } from "@/lib/i18n";
 import { formatDate } from "@/lib/time";
 import { Field, FIELD_CONTROL } from "./Field";
 
@@ -25,6 +25,8 @@ export type DateFieldProps = {
   ohneHinweis?: boolean;
   onChange?: (e: ChangeEvent<HTMLInputElement>) => void;
   inputRef?: Ref<HTMLInputElement>;
+  /** Sprache der Pflichtmarke (Standard Deutsch); die Hinweise unter dem Feld bleiben deutsch, wo sie nicht übersetzt sind. */
+  locale?: Locale;
 };
 
 function when(day: string | undefined, key: "ui.dateMin" | "ui.dateMax"): string | null {
@@ -35,10 +37,10 @@ function when(day: string | undefined, key: "ui.dateMin" | "ui.dateMax"): string
 }
 
 /** Volle Breite, mindestens 44 px hoch, Schrift 16 px (kein Zoom am iPhone); der Browser zeigt den Wähler in der Sprache des Geräts. */
-export function DateField({ name, id, label, value, min, max, required, error, zusatz, ohneHinweis, onChange, inputRef }: DateFieldProps) {
+export function DateField({ name, id, label, value, min, max, required, error, zusatz, ohneHinweis, onChange, inputRef, locale = DEFAULT_LOCALE }: DateFieldProps) {
   const parts = ohneHinweis ? [] : [translate(DEFAULT_LOCALE, "ui.dateHint"), when(min, "ui.dateMin"), when(max, "ui.dateMax"), zusatz].filter(Boolean);
   return (
-    <Field name={name} label={label} required={required} error={error} hint={parts.length > 0 ? parts.join(" · ") : undefined}>
+    <Field name={name} label={label} required={required} error={error} locale={locale} hint={parts.length > 0 ? parts.join(" · ") : undefined}>
       <input id={id} type="date" defaultValue={value} min={min} max={max} onChange={onChange} ref={inputRef} className={FIELD_CONTROL} />
     </Field>
   );

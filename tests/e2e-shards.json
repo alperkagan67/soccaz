@@ -116,6 +116,7 @@
       "turnier-ablauf.spec.ts",
       "turnier-karte.spec.ts",
       "turniere-liste.spec.ts",
+      "seiten-en-layout.spec.ts",
       "uebersicht.spec.ts",
       "ui-form.spec.ts",
       "datetime-390.spec.ts",
