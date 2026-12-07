@@ -52,7 +52,7 @@ describe("Backlog 422 Schritt 2: wohin /matchmaking führt (Schalter AN)", () =>
   it("Wächter: die Weiterleitung steht in der Seite nur hinter dem Schalter; AUS bleibt die Seite wie heute (Formular, Liste, Abbrechen)", () => {
     const q = readFileSync("src/app/matchmaking/page.tsx", "utf8");
     expect(q).toContain("if (await sucheAssistentAn()) redirect(matchmakingZiel(sp, CITIES));");
-    for (const teil of ["data-testid=\"my-queue\"", "Suche abbrechen", "<QueueForm", "<OpenSearches", "id=\"offen\""]) expect(q, teil).toContain(teil);
+    for (const teil of ["data-testid=\"my-queue\"", "page.matchmaking.cancel", "<QueueForm", "<OpenSearches", "id=\"offen\""]) expect(q, teil).toContain(teil);
   });
   it("die Warteschlangen-Karten und der Anmelden-Weg zeigen auf die Liste (/suche#offen), nicht mehr auf /matchmaking#offen; die Liste hat den Anker", () => {
     for (const f of ["src/components/LobbyBoard.tsx", "src/components/OpenSearches.tsx"]) expect(readFileSync(f, "utf8"), f).not.toContain("/matchmaking#offen");
