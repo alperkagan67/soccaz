@@ -7,6 +7,7 @@ import { TimeField } from "@/components/ui/TimeField";
 import { translator, type Locale } from "@/lib/i18n";
 import { staerkeLabel } from "@/lib/staerke-text";
 import { MAX_WINDOWS } from "@/lib/matchmaking";
+import { stadtLabel } from "@/lib/stadt-text";
 import { CITIES } from "@/lib/validation";
 import { joinQueueAction } from "@/server/matchmaking-actions";
 
@@ -29,7 +30,7 @@ export function QueueForm({ teams, minDay, locale }: { teams: { id: string; name
           <label className="label" htmlFor="q-city">{t("page.matchmaking.city")}</label>
           <select id="q-city" name="city" defaultValue={teams[0]?.city} className="field">
             {CITIES.map((c) => (
-              <option key={c}>{c}</option>
+              <option key={c} value={c}>{stadtLabel(t, c)}</option>
             ))}
           </select>
         </div>
@@ -70,15 +71,17 @@ export function QueueForm({ teams, minDay, locale }: { teams: { id: string; name
         <p className="text-sm text-muted" data-testid="windows-hint">{t("page.matchmaking.form.windowsHint")}</p>
       </div>
       {Array.from({ length: MAX_WINDOWS }, (_, k) => k + 1).filter((i) => i <= windows).map((i) => (
-        <div key={i} className="grid grid-cols-3 gap-2">
-          {/* drei Felder nebeneinander (390 px): der Hinweis zum Zeitfenster steht schon oben (windows-hint), darum hier ohne Hinweiszeile je Feld */}
-          <DateField name={`day${i}`} label={i === 1 ? t("page.matchmaking.form.window1") : t("page.matchmaking.form.windowN", { n: i })} min={minDay} required={i === 1} ohneHinweis />
-          <TimeField name={`from${i}`} label={t("page.matchmaking.form.from")} required={i === 1} ohneHinweis />
-          <TimeField name={`to${i}`} label={t("page.matchmaking.form.to")} required={i === 1} ohneHinweis />
+        <div key={i} className="grid grid-cols-2 gap-2">
+          {/* Datum eigene Zeile (auf 360/390 px war das Datumsfeld in einer Dreierreihe abgeschnitten), Von und Bis darunter; der Hinweis zum Zeitfenster steht schon oben (windows-hint) */}
+          <div className="col-span-2">
+            <DateField name={`day${i}`} label={i === 1 ? t("page.matchmaking.form.window1") : t("page.matchmaking.form.windowN", { n: i })} min={minDay} required={i === 1} ohneHinweis locale={locale} />
+          </div>
+          <TimeField name={`from${i}`} label={t("page.matchmaking.form.from")} required={i === 1} ohneHinweis locale={locale} />
+          <TimeField name={`to${i}`} label={t("page.matchmaking.form.to")} required={i === 1} ohneHinweis locale={locale} />
         </div>
       ))}
       {windows < MAX_WINDOWS && (
-        <button type="button" className="text-sm text-accent-fg underline" onClick={() => setWindows((w) => Math.min(w + 1, MAX_WINDOWS))}>
+        <button type="button" className="inline-flex min-h-11 items-center text-sm text-accent-fg underline" onClick={() => setWindows((w) => Math.min(w + 1, MAX_WINDOWS))}>
           {t("page.matchmaking.form.addWindow")}
         </button>
       )}

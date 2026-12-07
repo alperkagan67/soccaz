@@ -3,7 +3,7 @@
 // Eingabefeld mit Beschriftung, Hinweis, Pflichtmarke und Fehler am Feld (Vertrag 013 M2-3a, K15).
 // Nativ plus eigene Bausteine (ADR 0002): das Eingabeelement bleibt ein normales <input>/<select>/<textarea>.
 import { cloneElement, isValidElement, useContext, type ReactElement, type ReactNode } from "react";
-import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { DEFAULT_LOCALE, translate, type Locale } from "@/lib/i18n";
 import { FormErrorsContext } from "./form-context";
 
 /** Klassen für Eingabeelemente: mindestens 44 px hoch (`.field`), Schrift 16 px (kein Zoom auf dem iPhone), sichtbarer Fokus in `--focus`. */
@@ -26,6 +26,8 @@ export type FieldProps = {
   hint?: ReactNode;
   /** Überschreibt den Fehler aus dem umgebenden `Form`. */
   error?: string;
+  /** Sprache der Pflichtmarke (Standard Deutsch). */
+  locale?: Locale;
   /** Genau ein Eingabeelement. */
   children: ReactElement<ControlProps>;
 };
@@ -34,7 +36,7 @@ export type FieldProps = {
  * Das Feld verknüpft Beschriftung (`label[for]`), Hinweis und Fehler (`aria-describedby`) mit dem Eingabeelement und setzt
  * `aria-invalid`. Ein Fehler steht UNTER dem Feld, mit Symbol und Wort, nie nur als Farbe. Pflicht: sichtbares Wort, `required`, `aria-required`.
  */
-export function Field({ name, label, required = false, hint, error, children }: FieldProps) {
+export function Field({ name, label, required = false, hint, error, locale = DEFAULT_LOCALE, children }: FieldProps) {
   const errors = useContext(FormErrorsContext);
   const message = error ?? errors[name];
   if (!isValidElement<ControlProps>(children)) throw new Error("Field braucht genau ein Eingabeelement als Kind.");
@@ -56,7 +58,7 @@ export function Field({ name, label, required = false, hint, error, children }: 
         <span>{label}</span>
         {/* Leerzeichen im Text: optisch trennt gap-x-2, aber Textinhalt und Screenreader lasen sonst "PositionPflichtfeld" */}
         {required && " "}
-        {required && <span className="text-xs font-semibold text-ink">{translate(DEFAULT_LOCALE, "ui.required")}</span>}
+        {required && <span className="text-xs font-semibold text-ink">{translate(locale, "ui.required")}</span>}
       </label>
       {control}
       {hint && (

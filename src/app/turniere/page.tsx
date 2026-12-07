@@ -3,6 +3,7 @@ import Link from "next/link";
 import { LookHuelle } from "@/components/look/LookHuelle";
 import { formatEuro } from "@/lib/money";
 import { isPlatformAdmin } from "@/lib/roles";
+import { stadtLabel } from "@/lib/stadt-text";
 import { CITIES } from "@/lib/validation";
 import { getCurrentUser } from "@/server/session";
 import { zahlungenAus } from "@/server/zahlungen-aus";
@@ -40,14 +41,14 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
           {tr("page.turniere.create")}
         </Link>
       )}
-      <form className="flex gap-2">
-        <select name="city" defaultValue={city ?? ""} aria-label={tr("page.turniere.city")} className="field !w-auto flex-1">
+      <form className="flex flex-wrap gap-2">
+        <select name="city" defaultValue={city ?? ""} aria-label={tr("page.turniere.city")} className="field !w-auto min-w-[9rem] flex-1">
           <option value="">{tr("page.turniere.allCities")}</option>
           {CITIES.map((c) => (
-            <option key={c}>{c}</option>
+            <option key={c} value={c}>{stadtLabel(tr, c)}</option>
           ))}
         </select>
-        <button className="btn btn-ghost">{tr("page.turniere.show")}</button>
+        <button className="btn btn-ghost whitespace-nowrap">{tr("page.turniere.show")}</button>
       </form>
       {list.length === 0 ? (
         <p className="card text-muted">{tr("page.turniere.empty")}</p>
@@ -63,7 +64,7 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
                     {t.isPrivate && <span className="ml-2 rounded border border-line px-2 py-0.5 text-sm font-normal text-muted">{tr("page.turniere.private")}</span>}
                   </span>
                   <span className="block text-sm text-muted">
-                    {t.city} · {t.startsOn} · {FORMAT[t.format]}
+                    {stadtLabel(tr, t.city)} · {t.startsOn} · {FORMAT[t.format]}
                   </span>
                 </Link>
                 <div className="flex flex-wrap items-center justify-between gap-2">

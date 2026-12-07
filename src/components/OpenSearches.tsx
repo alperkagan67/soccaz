@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { translator, type Locale, type Translator } from "@/lib/i18n";
 import { staerkeLabel } from "@/lib/staerke-text";
+import { stadtLabel } from "@/lib/stadt-text";
 import { formatDateTime, formatTime } from "@/lib/time";
 import type { OpenSearch } from "@/server/matchmaking";
 import { AcceptSearch } from "./AcceptSearch";
@@ -35,13 +36,13 @@ export function OpenSearches({ searches, mine, myWaitingTeamIds, loggedIn = true
           <li key={s.id} className="card space-y-3" data-testid="open-search">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <Link href={`/teams/${s.teamSlug}`} className="text-lg font-semibold hover:text-accent-fg">
+                <Link href={`/teams/${s.teamSlug}`} className="inline-flex min-h-11 items-center text-lg font-semibold hover:text-accent-fg">
                   {s.teamName}
                 </Link>
                 {s.verified && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs text-accent-fg">{t("page.matchmaking.searches.verified")}</span>}
                 {own && <span className="ml-2 rounded bg-white/10 px-1.5 py-0.5 text-xs text-muted">{t("page.matchmaking.searches.own")}</span>}
                 <p className="text-sm text-muted">
-                  {t("page.matchmaking.searches.minutes", { city: s.city, n: s.durationMin })}
+                  {t("page.matchmaking.searches.minutes", { city: stadtLabel(t, s.city), n: s.durationMin })}
                 </p>
               </div>
               <div className="text-right text-sm">

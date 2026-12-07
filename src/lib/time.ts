@@ -46,6 +46,8 @@ export type AnzeigeSprache = "de" | "en";
 const BCP: Record<AnzeigeSprache, string> = { de: "de-DE", en: "en-GB" };
 
 export function formatDateTime(date: Date, locale: AnzeigeSprache = "de"): string {
+  // Englisch mit Monatsname („Fri 11 Dec, 18:00“): „11/12“ ist für Leser außerhalb Europas mehrdeutig; Deutsch bleibt „Fr., 11.12., 18:00“
+  if (locale === "en") return date.toLocaleString(BCP.en, { timeZone: TZ, weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
   return date.toLocaleString(BCP[locale], { timeZone: TZ, weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 

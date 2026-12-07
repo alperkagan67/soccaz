@@ -5,6 +5,7 @@ import { formatDateTime, formatTime } from "@/lib/time";
 import { RichText } from "@/components/RichText";
 import { getT } from "@/server/locale";
 import { leaveQueueAction } from "@/server/matchmaking-actions";
+import { stadtLabel } from "@/lib/stadt-text";
 import { CITIES } from "@/lib/validation";
 import { OpenSearches } from "@/components/OpenSearches";
 import { listOpenSearches, queueOverview, teamElo } from "@/server/matchmaking";
@@ -51,26 +52,26 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
 
       {waiting.length > 0 && (
         <p className="text-sm text-muted" data-testid="waiting">
-          {t("page.matchmaking.waiting", { list: waiting.map((w) => `${w.city} ${w.n} ${w.n === 1 ? t("page.matchmaking.waitingTeam") : t("page.matchmaking.waitingTeams")}`).join(", ") })}
+          {t("page.matchmaking.waiting", { list: waiting.map((w) => `${stadtLabel(t, w.city)} ${w.n} ${w.n === 1 ? t("page.matchmaking.waitingTeam") : t("page.matchmaking.waitingTeams")}`).join(", ") })}
         </p>
       )}
 
       <section className="space-y-3" aria-labelledby="open-h" id="offen">
         <div className="flex flex-wrap items-end justify-between gap-2">
           <h2 id="open-h" className="text-xl font-bold">{t("page.matchmaking.open", { n: searches.length })}</h2>
-          <form className="flex min-w-0 max-w-full gap-2" role="search" aria-label={t("page.matchmaking.filterLabel")}>
-            <select name="city" defaultValue={city ?? ""} aria-label={t("page.matchmaking.city")} className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
+          <form className="flex min-w-0 max-w-full flex-wrap gap-2" role="search" aria-label={t("page.matchmaking.filterLabel")}>
+            <select name="city" defaultValue={city ?? ""} aria-label={t("page.matchmaking.city")} className="field !w-auto min-w-[9rem] flex-1 text-sm">
               <option value="">{t("page.matchmaking.allCities")}</option>
               {CITIES.map((c) => (
-                <option key={c}>{c}</option>
+                <option key={c} value={c}>{stadtLabel(t, c)}</option>
               ))}
             </select>
-            <select name="dauer" defaultValue={durationMin ? String(durationMin) : ""} aria-label={t("page.matchmaking.duration")} className="field !w-auto min-w-0 !min-h-9 !py-1 text-sm">
+            <select name="dauer" defaultValue={durationMin ? String(durationMin) : ""} aria-label={t("page.matchmaking.duration")} className="field !w-auto min-w-[9rem] flex-1 text-sm">
               <option value="">{t("page.matchmaking.allDurations")}</option>
               <option value="60">{t("page.matchmaking.min", { n: 60 })}</option>
               <option value="90">{t("page.matchmaking.min", { n: 90 })}</option>
             </select>
-            <button className="btn btn-ghost !min-h-9 !px-3 text-sm">{t("page.matchmaking.filter")}</button>
+            <button className="btn btn-ghost whitespace-nowrap !px-4 text-sm">{t("page.matchmaking.filter")}</button>
           </form>
         </div>
         <p className="text-sm text-muted">{t("page.matchmaking.openLead")}</p>
@@ -84,7 +85,7 @@ export default async function MatchmakingPage({ searchParams }: PageProps<"/matc
             {m.status === "waiting" ? <span className="text-sm text-ink">{t("page.matchmaking.mineOpen")}</span> : <span className="text-sm text-accent-fg">{t("page.matchmaking.mineFound")}</span>}
           </div>
           <p className="text-sm text-muted">
-            {t("page.matchmaking.mineSince", { city: m.city, min: m.durationMin, when: formatDateTime(m.createdAt, locale) })}
+            {t("page.matchmaking.mineSince", { city: stadtLabel(t, m.city), min: m.durationMin, when: formatDateTime(m.createdAt, locale) })}
           </p>
           <ul className="text-xs text-muted">
             {m.windows.map((w) => (
