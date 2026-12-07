@@ -30,6 +30,26 @@ describe("beiErfolg", () => {
   });
 });
 
+describe("beiErfolg: überlappende Klicks auf zwei Karten", () => {
+  it("die spätere Antwort der ersten Karte (ok) überdeckt den Fehler der zweiten nicht", async () => {
+    let angezeigt = "";
+    const melde = (t: string) => { angezeigt = t; };
+    let erste!: (r: { ok: true }) => void;
+    const ersteAntwort = new Promise<{ ok: true }>((res) => { erste = res; });
+    const p1 = beiErfolg(ersteAntwort, melde, "Danke, die Halle ist als frei gemeldet."); // Klick 1, Antwort kommt später
+    const p2 = beiErfolg({ error: "Diese Anfrage ist schon beantwortet." }, melde, "Danke, die Halle ist als frei gemeldet."); // Klick 2, Fehler zuerst
+    await p2;
+    erste({ ok: true });
+    await p1;
+    expect(angezeigt).toBe(""); // die veraltete Erfolgsmeldung wird verworfen
+  });
+  it("ohne Überlappung meldet der Erfolg wie bisher", async () => {
+    let angezeigt = "";
+    await beiErfolg({ ok: true }, (t) => { angezeigt = t; }, "Danke");
+    expect(angezeigt).toBe("Danke");
+  });
+});
+
 describe("AntwortRahmen", () => {
   it("leerer Status-Bereich vor den Karten, kein Text ohne Meldung", () => {
     const m = renderToStaticMarkup(createElement(AntwortRahmen, null, createElement("p", null, "Karten")));

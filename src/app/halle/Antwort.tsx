@@ -9,14 +9,18 @@ import type { ActionState } from "@/lib/validation";
 const Meldung = createContext<(text: string) => void>(() => {});
 export const useMeldung = () => useContext(Meldung);
 
+/** Nummer des letzten Klicks (über alle Karten): nur die Antwort auf den jüngsten Klick darf die Meldung oben setzen. */
+let letzterKlick = 0;
+
 /**
  * Meldet nur einen ERFOLG; Fehler zeigen weiter der Knopf, der Dialog oder das Formular selbst. Die Meldung einer früheren Antwort wird mit dem nächsten Klick geleert,
  * damit sie nach einem späteren Fehler an einer Karte nicht stehen bleibt und ihm widerspricht (Nutzerführung H1).
  */
 export async function beiErfolg(ergebnis: Promise<ActionState> | ActionState, melde: (text: string) => void, text: string): Promise<ActionState> {
+  const nr = ++letzterKlick;
   melde("");
   const r = await ergebnis;
-  if (r?.ok) melde(text);
+  if (r?.ok && nr === letzterKlick) melde(text); // eine überholte Antwort (spätere Klicks auf andere Karten) meldet nichts mehr: sie würde den Fehler der neueren Karte überdecken
   return r;
 }
 
