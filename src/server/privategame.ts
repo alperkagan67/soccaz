@@ -8,6 +8,7 @@ import { gameInvites } from "@/db/schema-matchmaking";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { kennung } from "@/lib/kennung";
 import { DEFAULT_PRIVATE_PLAYERS, MAX_PRIVATE_PLAYERS, MIN_PRIVATE_PLAYERS, mindestJeTeam } from "@/lib/lobby-rules";
+import { HALLE_WAEHLEN, hatBuchbareHalle } from "@/lib/spielort";
 import { parseEuro } from "@/lib/money";
 import { turnierOnlyOn } from "@/lib/turnier-only";
 import { audit } from "./audit";
@@ -99,7 +100,7 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
   if (![60, 90].includes(input.durationMin)) throw new DomainError("Ein Spiel dauert 60 oder 90 Minuten.");
   assertMinLead(input.startsAt); // zentraler Mindestvorlauf (1 Stunde)
   const venue = input.venueText.trim().slice(0, 120);
-  if (!venue && !input.venueId) throw new DomainError("Bitte gib die Halle oder den Ort an.");
+  if (!venue && !input.venueId) throw new DomainError(HALLE_WAEHLEN);
   const rent = input.rentCents;
   if (rent === null || rent === undefined) throw new DomainError(RENT_ERROR);
   if (!Number.isInteger(rent) || rent < 0 || rent > MAX_RENT_CENTS) throw new DomainError("Die Hallenmiete liegt zwischen 0 und 1.000 Euro.");
@@ -119,8 +120,9 @@ export async function createPrivateGame(userId: string, input: PrivateGameInput)
     let hall: { id: string; name: string } | null = null;
     let hallMitZugang = false;
     if (input.venueId) {
-      [hall = null] = await tx.select({ id: venues.id, name: venues.name }).from(venues).where(and(eq(venues.id, input.venueId), eq(venues.active, true), eq(venues.approvalStatus, "approved")));
-      if (!hall) throw new DomainError("Diese Halle gibt es nicht oder sie ist nicht freigegeben.");
+      const [zeile] = await tx.select({ id: venues.id, name: venues.name, active: venues.active, approvalStatus: venues.approvalStatus }).from(venues).where(eq(venues.id, input.venueId));
+      if (!zeile || !hatBuchbareHalle(zeile)) throw new DomainError("Diese Halle gibt es nicht oder sie ist nicht freigegeben.");
+      hall = { id: zeile.id, name: zeile.name };
       hallMitZugang = await venueHasActiveAccess(hall.id, tx);
       if (hallMitZugang) assertMinLeadHalle(input.startsAt);
     }

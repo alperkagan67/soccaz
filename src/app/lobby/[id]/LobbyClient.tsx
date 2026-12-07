@@ -215,7 +215,7 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
   );
 }
 
-export function VenueForm({ matchId, venue, fokus = false }: { matchId: string; venue: string; fokus?: boolean }) {
+export function VenueForm({ matchId, venue, hallen, fokus = false }: { matchId: string; venue: string; hallen: { id: string; name: string; city: string }[]; fokus?: boolean }) {
   const { error, pending, run } = useRun();
   // Backlog 569: „Spielort ändern“ (?ort=1) landet im Ortsfeld, wie der Link „Spielort festlegen"
   useEffect(() => {
@@ -225,7 +225,9 @@ export function VenueForm({ matchId, venue, fokus = false }: { matchId: string; 
     feld?.focus();
   }, [fokus]);
   const hydrated = useHydrated(); // Klick vor der Hydration wäre ein GET mit dem Feld in der Adresse
-  const [value, setValue] = useState(venue);
+  // 569: der Spielort ist eine Halle aus der Liste; ein alter Freitext-Ort bleibt lesbar ("Bisher"), ist aber keine Auswahl
+  const idZu = (name: string) => hallen.find((h) => h.name === name)?.id ?? "";
+  const [value, setValue] = useState(idZu(venue));
   const [dirty, setDirty] = useState(false);
   const [saved, setSaved] = useState<string | null>(null);
 
@@ -233,7 +235,7 @@ export function VenueForm({ matchId, venue, fokus = false }: { matchId: string; 
   const [seenVenue, setSeenVenue] = useState(venue);
   if (venue !== seenVenue) {
     setSeenVenue(venue);
-    if (!dirty) setValue(venue);
+    if (!dirty) setValue(idZu(venue));
   }
 
   return (
@@ -247,18 +249,24 @@ export function VenueForm({ matchId, venue, fokus = false }: { matchId: string; 
         run(async () => {
           const result = await setVenueAction(matchId, value);
           if (!result?.error) {
-            setSaved(value.trim() === "" ? "Spielort entfernt." : "Gespeichert.");
+            setSaved("Gespeichert.");
             setDirty(false);
           }
           return result;
         });
       }}
     >
-      <label className="label" htmlFor="venue">Ort / Halle</label>
+      <label className="label" htmlFor="venue">Halle</label>
       <div className="flex gap-2">
-        <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field scroll-mt-36" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
-        <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
+        <select id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} className="field scroll-mt-36" data-testid="venue-select">
+          <option value="" disabled>{venue && !idZu(venue) ? `Bisher: ${venue}` : "Halle wählen"}</option>
+          {hallen.map((h) => (
+            <option key={h.id} value={h.id}>{h.name} ({h.city})</option>
+          ))}
+        </select>
+        <button className="btn btn-ghost" disabled={pending || !hydrated || !value} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
+      <p className="text-sm text-muted" data-testid="halle-fehlt">Deine Halle fehlt? <a href="/hallen" className="underline">Sag der Halle, sie kann sich unter Hallen anmelden.</a></p>
       {saved && !error && <p className="text-sm text-accent-fg">{saved}</p>}
       <ErrorText message={error} />
     </form>

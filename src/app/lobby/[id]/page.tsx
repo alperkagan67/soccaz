@@ -39,6 +39,7 @@ import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
 import { bereitStand, bestaetigungsStand, canViewLobby, getLobby, ortEingetragenVon, ortNeuBestaetigen } from "@/server/lobby";
+import { hallenFuerAuswahl } from "@/server/venues";
 import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
 import { getHallCheck, getVeto } from "@/server/veto";
@@ -210,6 +211,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   // „Spiel bestätigen“ (Backlog 357/364): dieselben Prüfungen wie die Aktion finalConfirm (eine Quelle in server/lobby.ts), „komplett“ ebenso
   const { komplett: teamKomplett, sperre } = myFinalTeamId ? await bestaetigungsStand(match.id, myFinalTeamId) : { komplett: false, sperre: null };
   const sperrText = !sperre || sperre.code === "preis" ? null : sperre.code === "zuwenig" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "ort" ? `Noch nicht möglich. ${sperre.text}` : sperre.code === "team" ? `Noch nicht möglich: Es sind nicht alle in deinem Team bereit${cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""}.` : grundUnterKnopf(pausiert, sperre.code, sperre.text);
+  const ortHallen = !open && !match.venueName && active && v.canManage ? await hallenFuerAuswahl() : []; // 569: Spielort nur aus der Hallenliste
   const ortVon = !open && !match.venueName && hatSpielort(match) ? await ortEingetragenVon(match.id) : null; // 569: wer den Ort eingetragen hat
   const ortGeaendert = active && !open && myFinalTeamId ? await ortNeuBestaetigen(match.id, myFinalTeamId) : null; // 569-Nachtrag
   const finalTeams = [
@@ -509,7 +511,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       {!open && !match.venueName && active && v.canManage && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
-          <VenueForm matchId={match.id} venue={match.venueText ?? ""} fokus={ortAendernGewuenscht} />
+          <VenueForm matchId={match.id} venue={match.venueText ?? ""} hallen={ortHallen} fokus={ortAendernGewuenscht} />
           {(match.homeFinalAt || match.awayFinalAt) && (
             <p className="text-sm text-muted" data-testid="spielort-aenderung-hinweis">Ändert ihr den Ort nach einer Bestätigung, muss das andere Team neu bestätigen; abgebucht wird erst danach.</p>
           )}

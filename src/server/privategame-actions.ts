@@ -6,6 +6,7 @@ import type { ActionState } from "@/lib/validation";
 import { parseBerlinLocal } from "@/lib/time";
 import { aenderePrivatspiel } from "./privategame-aendern";
 import { INVITE_FORBIDDEN, acceptPrivateInvite, createPrivateGame, isUuid, parseRentFuerSchalter, privatspielTeamWaehlen, regenerateGameInvite, revokeGameInvite } from "./privategame";
+import { waehleHalle } from "./venues";
 import { zahlungenAus } from "./zahlungen-aus";
 import { requireUser } from "./session";
 import { zuVieleEinladungsVersuche } from "./einladung-limit";
@@ -26,11 +27,12 @@ export async function createPrivateGameAction(_prev: ActionState, f: FormData): 
     // Zahlungen AUS: immer kostenlos, die Formularangabe (auch ein manipulierter Betrag) wird ignoriert; bei AN wie bisher
     const rent = parseRentFuerSchalter(await zahlungenAus(), str(f, "rentMode"), str(f, "rent"));
     const teamId = await privatspielTeamWaehlen(user.id, isUuid(str(f, "teamId")) ? str(f, "teamId") : null); // genau ein Captain-Team: das; mehrere: das gewählte (Formular, PR 3b)
+    const hall = await waehleHalle(str(f, "venueId")); // 569: nur eine Halle aus der Liste; ein Freitext-Feld im Formular wird nie gelesen
     const { match } = await createPrivateGame(user.id, {
       teamId,
       city: str(f, "city"),
-      venueText: str(f, "venueText"),
-      venueId: isUuid(str(f, "venueId")) ? str(f, "venueId") : null,
+      venueText: hall.name,
+      venueId: hall.id,
       startsAt,
       durationMin: Number(str(f, "durationMin")),
       maxPlayers: Number(str(f, "maxPlayers") || 10),
@@ -67,7 +69,9 @@ export async function aenderePrivatspielAction(matchId: string, _prev: ActionSta
   if (raw && !startsAt) return { error: "Bitte gib Datum und Uhrzeit an." };
   const venueId = str(f, "venueId");
   try {
-    await aenderePrivatspiel(user.id, matchId, { startsAt: startsAt ?? undefined, ...(venueId ? (isUuid(venueId) ? { venueId } : {}) : { venueText: str(f, "venueText") || undefined }) });
+    // 569: eine neue Halle nur aus der Liste; ohne Auswahl bleibt der Ort wie er ist (reiner Terminwechsel auch bei altem Freitext-Ort), ein Freitext-Feld wird nie gelesen
+    const hall = venueId ? await waehleHalle(venueId) : null;
+    await aenderePrivatspiel(user.id, matchId, { startsAt: startsAt ?? undefined, ...(hall ? { venueId: hall.id } : {}) });
   } catch (error) {
     if (error instanceof DomainError) return { error: error.message };
     throw error;

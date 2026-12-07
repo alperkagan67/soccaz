@@ -12,6 +12,15 @@ export const bereinigeOrt = (text: string | null | undefined): string =>
 export const hatSpielort = (m: { venueId?: string | null; venueName?: string | null; venueText?: string | null }): boolean =>
   Boolean(m.venueId || m.venueName || bereinigeOrt(m.venueText));
 
+/** Backlog 569 (Nutzerentscheid 2026-12-06): ein Spielort ist nur die Auswahl einer Halle aus der Hallenliste, kein Freitext. */
+export const HALLE_WAEHLEN = "Wähle eine Halle.";
+
+/**
+ * Haken für D3 (Connect, AC-D3-9/-11): EINE Stelle für "diese Halle darf als Spielort gewählt werden". Heute: aktiv und freigegeben.
+ * D3 ergänzt hier genau eine Bedingung (Connect-Konto eingerichtet, sobald der Zahlungsschalter AN ist); sonst ändert sich nichts.
+ */
+export const hatBuchbareHalle = (v: { active: boolean; approvalStatus: string }): boolean => v.active && v.approvalStatus === "approved";
+
 export const SPIELORT_FEHLT = "Erst muss der Spielort feststehen.";
 export const SPIELORT_UNSICHTBAR = "Bitte einen Ort mit sichtbaren Zeichen eintragen.";
 export const SPIELORT_NICHT_LEER = "Nach einer Bestätigung kann der Spielort nur geändert, nicht mehr geleert werden.";

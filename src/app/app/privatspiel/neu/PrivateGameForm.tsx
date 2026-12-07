@@ -66,28 +66,25 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
           <input id="maxPlayers" name="maxPlayers" type="number" min={4} max={22} step={2} defaultValue={10} onChange={(e) => setMaxPlayers(Number(e.target.value) || 10)} className="field" required />
         </div>
       </div>
-      {hier.length > 0 && (
-        <div>
-          <label className="label" htmlFor="venueId">Halle aus der Liste</label>
-          <select id="venueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
-            <option value="">Keine, ich trage die Halle selbst ein</option>
-            {hier.map((h) => (
-              <option key={h.id} value={h.id}>{h.name}</option>
-            ))}
-          </select>
-          {gewaehlt?.mitZugang && (
-            <p className="mt-1 text-sm" role="note" data-testid="halle-muss-zusagen">
-              Diese Halle muss zusagen. Plane mindestens 2 Stunden bis zum Anstoß ein; bis die Halle antwortet, kann dein Team noch nicht bezahlen.
-            </p>
-          )}
-        </div>
-      )}
-      {!venueId && (
-        <div>
-          <label className="label" htmlFor="venueText">Halle und Adresse</label>
-          <input id="venueText" name="venueText" className="field" maxLength={120} required placeholder="Soccerhalle Buer, Hauptstr. 1" />
-        </div>
-      )}
+      <div>
+        <label className="label" htmlFor="venueId">Halle</label>
+        <select id="venueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field" required data-testid="halle-wahl">
+          <option value="" disabled>Halle wählen</option>
+          {hier.map((h) => (
+            <option key={h.id} value={h.id}>{h.name}</option>
+          ))}
+        </select>
+        {gewaehlt?.mitZugang && (
+          <p className="mt-1 text-sm" role="note" data-testid="halle-muss-zusagen">
+            Diese Halle muss zusagen. Plane mindestens 2 Stunden bis zum Anstoß ein; bis die Halle antwortet, kann dein Team noch nicht bezahlen.
+          </p>
+        )}
+        {/* 569: ein Spielort ist eine Halle aus der Liste; fehlt deine, kann sie sich unter Hallen anmelden */}
+        <p className="mt-1 text-sm text-muted" data-testid="halle-fehlt">
+          {hier.length === 0 ? `In ${city} ist noch keine Halle in der Liste. ` : "Deine Halle fehlt? "}
+          <a href="/hallen" className="underline">Sag der Halle, sie kann sich unter Hallen anmelden.</a>
+        </p>
+      </div>
       {aus ? (
         <div data-testid="private-free">
           <input type="hidden" name="rentMode" value="free" />

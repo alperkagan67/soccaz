@@ -41,7 +41,7 @@ export function PrivateHallPanel({
       <div>
         <label className="label" htmlFor="phVenueId">Halle</label>
         <select id="phVenueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
-          <option value="">Keine aus der Liste, ich trage die Halle selbst ein</option>
+          <option value="" disabled={!halleName}>{halleName ? `Bleibt: ${halleName}` : "Halle wählen"}</option>
           {hallen.map((h) => (
             <option key={h.id} value={h.id}>{h.name} ({h.city})</option>
           ))}
@@ -52,12 +52,7 @@ export function PrivateHallPanel({
           </p>
         )}
       </div>
-      {!venueId && (
-        <div>
-          <label className="label" htmlFor="phVenueText">Halle und Adresse</label>
-          <input id="phVenueText" name="venueText" className="field" maxLength={120} defaultValue={halleName} required />
-        </div>
-      )}
+      <p className="text-sm text-muted" data-testid="halle-fehlt">Deine Halle fehlt? <a href="/hallen" className="underline">Sag der Halle, sie kann sich unter Hallen anmelden.</a></p>
       <div>
         <label className="label" htmlFor="phStartsAt">Anstoß (Datum und Uhrzeit)</label>
         <input id="phStartsAt" name="startsAt" type="datetime-local" min={min} step={900} defaultValue={startsAtInput} className="field" required />
