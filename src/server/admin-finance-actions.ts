@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { parseEuro } from "@/lib/money";
 import type { ActionState } from "@/lib/validation";
 import { recordExpense, updateBookingJob, type BookingPatch, type BookingStatus } from "./booking";
@@ -85,7 +86,10 @@ export async function cancelWithRefundAction(matchId: string, reason: string): P
 
 /** Zahlstand ungeklärt: nur beim Anbieter nachfragen (nie abbuchen, erstatten oder abbrechen); nur Admin 1 (Berechtigung "finance" und noch einmal in der Funktion). */
 export async function recheckZahlstandAction(entity: "match" | "tournament", id: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
-  return refreshOnError(await guarded("finance", "/admin/finanzen", (actor) => zahlstandErneutAbfragen(actor, id, entity === "tournament" ? "tournament" : "match").then(() => undefined)), "/admin/finanzen");
+  const antwort = await guarded("finance", "/admin/finanzen", (actor) => zahlstandErneutAbfragen(actor, id, entity === "tournament" ? "tournament" : "match").then(() => undefined));
+  if (antwort && "error" in antwort && antwort.error) return refreshOnError(antwort, "/admin/finanzen");
+  // Der Eintrag (und damit sein Formular) kann verschwunden sein: die Seite zeigt das Ergebnis, die Adresse trägt nur die ID
+  redirect(`/admin/finanzen?abgleich=${id}`);
 }
 
 /** Backlog 192: fehlgeschlagene Ausnahme-Erstattung neu versuchen (nur Admin 1: Berechtigung "finance" und noch einmal in der Funktion). */

@@ -38,7 +38,7 @@ afterAll(async () => {
 async function gescheitert(startInMs = 5 * 86_400_000) {
   const u = await makeUser("ztz");
   const startsAt = new Date(Date.now() + startInMs);
-  const [t] = await db.insert(tournaments).values({ organizerId: org, name: "ZT Cup", city: "E2E-ZT", startsOn: startsAt.toISOString().slice(0, 10), startsAt, format: "knockout", maxTeams: 4, status: "payment" }).returning();
+  const [t] = await db.insert(tournaments).values({ organizerId: org, name: `ZT Cup ${u.id.slice(0, 8)}`, city: "E2E-ZT", startsOn: startsAt.toISOString().slice(0, 10), startsAt, format: "knockout", maxTeams: 4, status: "payment" }).returning();
   const customerId = `cus_zt_${u.id.slice(0, 8)}`;
   await db.insert(paymentProfiles).values({ userId: u.id, stripeCustomerId: customerId, paymentMethodId: "pm_zt" });
   const [row] = await db.insert(paymentCharges).values({ tournamentId: t.id, userId: u.id, amountCents: 900, status: "failed", idempotencyKey: `zt:${t.id}`, paymentIntentId: `pi_zt_${t.id.slice(0, 8)}`, graceUntil: new Date(Date.now() + 3_600_000) }).returning();
@@ -52,7 +52,7 @@ const intent = (g: G, status: string, customerId = g.customerId) =>
 const kandidat = (g: G) => ({ id: g.row.id, tournamentId: g.t.id, userId: g.u.id, attempt: 1, amountCents: 900, currentPi: g.row.paymentIntentId });
 const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.id === g.t.id);
 const audits = (g: G) => db.select().from(auditLog).where(and(eq(auditLog.action, "charge.state_unknown"), eq(auditLog.entityId, g.t.id)));
-const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.t.id));
+const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.t.name));
 const geldAufrufe = () => provider.calls.filter((c) => ["createPaymentIntent", "createRefund", "cancelPaymentIntent"].includes(c.method));
 
 describe("Turnier: Zahlstand ungeklärt", () => {

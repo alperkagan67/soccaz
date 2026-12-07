@@ -12,6 +12,8 @@ import { cancelWithRefundAction, manualRefundAction, recordExpenseAction, retryR
 import { CancelWithRefund } from "./CancelWithRefund";
 import { getCancelState, listFailedRefundsOfMatch } from "@/server/payments/refund";
 import { requirePermission } from "@/server/session";
+import { listZahlstandUnbekannt } from "@/server/payments/state-unknown-admin";
+import { ZahlstandSpielHinweis } from "../../ZahlstandListe";
 
 export const metadata: Metadata = { title: "Admin: Spiel-Finanzen" };
 
@@ -29,6 +31,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
   if (!header) notFound();
   const [players, entries, money, failedRefunds] = await Promise.all([playerFinance(id), matchEntries(id), matchMoneyOf([id]), listFailedRefundsOfMatch(id)]);
   const cancelState = await getCancelState(id);
+  const zahlstand = (await listZahlstandUnbekannt()).find((e) => e.id === id);
   const offen = header.status === "lobby" || header.status === "confirmed";
   const abgesagt = header.status === "cancelled";
   // Grund der Absage (Klartext steht allein am Spiel, nie im Protokoll); direkt gelesen, matchHeader bleibt unverändert
@@ -40,7 +43,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-sm text-muted"><Link href="/admin/finanzen" className="underline">Finanzen</Link> / Spiel</p>
+        <p className="text-sm text-muted"><Link href="/admin/finanzen" className="inline-flex min-h-11 items-center underline">Finanzen</Link> / Spiel</p>
         <h1 className="text-2xl font-bold">{header.home} gegen {header.away}</h1>
         <p className="text-muted">
           {formatDateTime(header.startsAt)} Uhr · Status {STATUS[header.status] ?? header.status}
@@ -49,6 +52,8 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
           {header.finalShareCents ? ` · Anteil ${formatEuro(header.finalShareCents)}` : " · nicht abgerechnet"}
         </p>
       </header>
+
+      <ZahlstandSpielHinweis eintrag={zahlstand} jetzt={new Date()} />
 
       {abgesagt && (
         <p className="card text-sm" role="status" data-testid="absage-ergebnis">

@@ -4,16 +4,16 @@ import { db } from "@/db";
 import { auditLog, matches, paymentCharges, users } from "@/db/schema";
 import { effectiveGraceEnd } from "@/lib/grace";
 import { isOwner } from "@/lib/roles";
-import { type Abgleich, nichtBezahlt } from "@/lib/zahlstand";
+import { type Abgleich, abgleichMeldung, nichtBezahlt } from "@/lib/zahlstand";
 import { resumeUntil, windowEndAfterResume } from "../pause-resume";
 import { audit } from "../audit";
 import { DomainError } from "../teams";
 import { reconcileKnownIntents } from "./charge-retry";
 import { matchIdOf } from "./charge-context";
-import { STATE_RECHECK_ACTION, STATE_UNKNOWN_ACTION, type ZahlstandZiel } from "./state-unknown";
+import { STATE_RECHECK_ACTION, STATE_UNKNOWN_ACTION, zielNamen, type ZahlstandZiel } from "./state-unknown";
 import { offeneTurnierZeilen, turnierAbgleich } from "./tournament-charge";
 
-export type ZahlstandEintrag = ZahlstandZiel & { startsAt: Date | null; fensterEnde: Date | null; seit: Date; abgleich: { ergebnis: Abgleich; at: Date } | null };
+export type ZahlstandEintrag = ZahlstandZiel & { titel: string; startsAt: Date | null; fensterEnde: Date | null; seit: Date; abgleich: { ergebnis: Abgleich; at: Date } | null };
 
 /** Offene Zeilen: gescheitert, Platz nicht vergeben, Spiel weder abgesagt (auch nicht angefordert) noch abgerechnet. */
 const offeneZeilen = (matchIds: string[]) =>
@@ -34,6 +34,7 @@ export async function listZahlstandUnbekannt(): Promise<ZahlstandEintrag[]> {
   ];
   const abgleiche = await db.select().from(auditLog).where(and(eq(auditLog.action, STATE_RECHECK_ACTION), inArray(auditLog.entityId, gemeldet.map((g) => g.id)))).orderBy(desc(auditLog.at));
   const [pause, jetzt] = [await resumeUntil(), Date.now()];
+  const namen = new Map([...(await zielNamen(db, "match", idsVon("match"))), ...(await zielNamen(db, "tournament", idsVon("tournament")))]);
   return gemeldet.flatMap((g) => {
     const eigene = zeilen.filter((z) => z.id === g.id);
     if (eigene.length === 0) return [];
@@ -47,6 +48,7 @@ export async function listZahlstandUnbekannt(): Promise<ZahlstandEintrag[]> {
       {
         entity: g.entity as ZahlstandZiel["entity"],
         id: g.id,
+        titel: namen.get(g.id) ?? (g.entity === "match" ? "Spiel" : "Turnier"),
         startsAt,
         fensterEnde: enden.length ? new Date(Math.min(...enden.map((d) => d.getTime()))) : null,
         seit: g.at,
@@ -60,6 +62,15 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // schlechtestes Ergebnis zuerst: eine einzige unklare Zeile hält den Eintrag unklar
 const RANG: Abgleich[] = ["abweichung", "unknown", "skip", "open", "go", "booked"];
+
+/** Meldung nach dem Knopf, aus dem Protokoll statt aus der Adresse: nur zur eigenen Abfrage der letzten zwei Minuten. */
+export async function meldungNachAbfrage(actorId: string, matchId: string, now: Date = new Date()): Promise<string | null> {
+  if (!UUID.test(matchId)) return null;
+  const [letzte] = await db.select({ actorId: auditLog.actorId, after: auditLog.after, at: auditLog.at }).from(auditLog).where(and(eq(auditLog.action, STATE_RECHECK_ACTION), inArray(auditLog.entity, ["match", "tournament"]), eq(auditLog.entityId, matchId))).orderBy(desc(auditLog.at)).limit(1);
+  if (!letzte || letzte.actorId !== actorId || now.getTime() - letzte.at.getTime() > 2 * 60_000) return null;
+  const offen = (await listZahlstandUnbekannt()).some((e) => e.id === matchId);
+  return abgleichMeldung((letzte.after as { ergebnis: Abgleich }).ergebnis, offen);
+}
 
 export async function zahlstandErneutAbfragen(actorId: string, id: string, entity: ZahlstandZiel["entity"] = "match"): Promise<Abgleich> {
   const [actor] = await db.select({ role: users.role, isOwner: users.isOwner, bannedAt: users.bannedAt }).from(users).where(eq(users.id, actorId));

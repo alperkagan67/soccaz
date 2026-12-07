@@ -6,7 +6,8 @@ import { FakeProvider } from "@/server/payments/fake";
 import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { retryChargesInWindow } from "@/server/payments/charge-retry";
 import { runSubstitutes } from "@/server/payments/substitute";
-import { listZahlstandUnbekannt, zahlstandErneutAbfragen } from "@/server/payments/state-unknown-admin";
+import { getAlerts } from "@/server/finance";
+import { listZahlstandUnbekannt, meldungNachAbfrage, zahlstandErneutAbfragen } from "@/server/payments/state-unknown-admin";
 import { adminCancelMatch } from "@/server/payments/refund";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch, makeUser, ownerUser, reloadMatch } from "./helpers";
@@ -53,7 +54,7 @@ const kaputt = () => vi.spyOn(provider, "retrievePaymentIntent").mockRejectedVal
 const intent = (status: string, customerId: string | null = null) => vi.spyOn(provider, "retrievePaymentIntent").mockImplementation(async (id) => ({ id, status, amountCents: 800, currency: "eur", customerId, failureCode: null }) as never);
 const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.id === g.match.id);
 const audits = (g: G, action: string) => db.select().from(auditLog).where(and(eq(auditLog.action, action), eq(auditLog.entityId, g.match.id)));
-const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.match.id));
+const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.home.name));
 const aufrufe = (...namen: string[]) => provider.calls.filter((c) => namen.includes(c.method));
 const geldAufrufe = () => aufrufe("createPaymentIntent", "createRefund", "cancelPaymentIntent");
 
@@ -201,6 +202,11 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     intent("requires_payment_method");
     expect(await zahlstandErneutAbfragen(boss.id, g.match.id)).toBe("open");
     expect((await eintrag(g))?.abgleich?.ergebnis).toBe("open");
+    expect((await eintrag(g))?.titel).toBe(`${g.home.name} gegen ${g.away.name}`);
+    // der Alarm zählt nur wirklich ungeklärte: dieses Spiel ist geklärt
+    const alarm = (await getAlerts()).find((a) => a.code === "card:state-unknown");
+    const offene = (await listZahlstandUnbekannt()).filter((e) => !(e.startsAt!.getTime() <= Date.now() && ["go", "open"].includes(e.abgleich?.ergebnis ?? "")));
+    expect(alarm?.title ?? "Zahlstand ungeklärt (0)").toBe(`Zahlstand ungeklärt (${offene.length})`);
   });
 
   it("keine gültige ID oder ein Spiel ohne Meldung: neutrale Absage, keine Abfrage beim Anbieter", async () => {
@@ -209,6 +215,17 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     for (const id of ["kein-uuid", ohne.match.id]) await expect(zahlstandErneutAbfragen(boss.id, id)).rejects.toThrow("nicht mehr offen");
     expect(aufrufe("retrievePaymentIntent")).toHaveLength(0);
     expect(await audits(ohne, "charge.state_recheck")).toHaveLength(0);
+  });
+
+  it("Meldung nur zu einer eigenen, frischen Abfrage; ein präparierter Link zeigt nichts", async () => {
+    const { boss, g } = await gemeldet();
+    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBeNull(); // noch nie abgefragt
+    for (const wert of ["booked", "go", "<script>", ""]) expect(await meldungNachAbfrage(boss.id, wert)).toBeNull();
+    intent("requires_payment_method");
+    await zahlstandErneutAbfragen(boss.id, g.match.id);
+    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBe("Nicht bezahlt: Das System ist wieder zuständig.");
+    expect(await meldungNachAbfrage((await makeUser("zsander")).id, g.match.id)).toBeNull();
+    expect(await meldungNachAbfrage(boss.id, g.match.id, new Date(Date.now() + 3 * 60_000))).toBeNull();
   });
 
   it("nur Admin 1; und nicht mehr, wenn die Absage schon angefordert ist", async () => {

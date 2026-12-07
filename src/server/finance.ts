@@ -1,4 +1,5 @@
 import { listZahlstandUnbekannt } from "./payments/state-unknown-admin";
+import { istGeklaert } from "@/lib/zahlstand";
 import { randomUUID } from "node:crypto";
 import { berlinMonthRange, toBerlinInputValue } from "@/lib/time";
 import { UNMATCHED_THRESHOLD, unmatchedAlertData } from "./payments/unmatched";
@@ -498,7 +499,7 @@ export async function getAlerts(): Promise<Alert[]> {
   const alerts: Alert[] = [];
   const now = new Date();
 
-  const ungeklaert = await listZahlstandUnbekannt();
+  const ungeklaert = (await listZahlstandUnbekannt()).filter((e) => !istGeklaert(e.startsAt, now, e.abgleich?.ergebnis));
   if (ungeklaert.length > 0) alerts.push({ code: "card:state-unknown", severity: "high", title: `Zahlstand ungeklärt (${ungeklaert.length})`, detail: "Beim Anbieter war der Stand einer Abbuchung nicht abfragbar. Es wird nichts abgesagt oder erstattet.", href: "/admin/finanzen#zahlstand-ungeklaert" });
 
   const tb = await trialBalance();
