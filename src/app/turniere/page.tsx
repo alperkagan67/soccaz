@@ -85,7 +85,8 @@ export default async function TournamentsPage({ searchParams }: PageProps<"/turn
       )}
       {!mayHost && (
         <p className="text-sm text-muted" data-testid="veranstalter-hinweis">
-          Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an. <Link href="/kontakt" className="text-accent-fg underline">So wirst du Veranstalter</Link>
+          Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an.<br />
+          <Link href="/kontakt" className="inline-flex min-h-11 items-center text-accent-fg underline">So wirst du Veranstalter</Link>
         </p>
       )}
     </div>
