@@ -585,7 +585,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         </section>
       )}
 
-      {canSeeLights && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis && participants.some((p) => p.paid)} />)}
+      {canSeeLights && !abgesagt && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis && participants.some((p) => p.paid)} />)}
       <div className="grid gap-3 sm:grid-cols-2">
         {teamsView.map((t) => (
           <section key={t.id} className="card space-y-2">
@@ -605,7 +605,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
                     {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
                   </span>
                   <span className="flex items-center gap-2">
-                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis && p.paid} showLabel /> : null}
+                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights && !abgesagt ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis && p.paid} showLabel /> : null}
                     {cover.canCover.includes(p.userId) && <CoverButton matchId={match.id} targetUserId={p.userId} targetName={p.name} amounts={coverAmounts} mandateText={coverMandate} />}
                     {active && p.userId !== user?.id && canAdminTeam(t.id) && (
                       <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={[]} canUnassign={altPrivat && !p.ready && !p.paid} />

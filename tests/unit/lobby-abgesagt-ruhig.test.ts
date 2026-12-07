@@ -22,6 +22,11 @@ describe("Lobby-Seite bei status cancelled", () => {
     expect(seite).toContain("absagegrundFuerBetrachter(db, match.id, user?.id ?? null)");
     expect(seite).toContain("data-testid=\"abgesagt-hinweis\"");
   });
+  it("die Ampel fällt bei abgesagten Kartenspielen nicht auf das Altmodell zurück (Legende und Spielerzeilen)", () => {
+    expect(seite).toContain("{canSeeLights && !abgesagt && (kartenAnzeige ?");
+    expect(seite).toContain(": canSeeLights && !abgesagt ? <PlayerLight");
+    expect(seite).not.toMatch(/canSeeLights (\?|&& \()/);
+  });
   it("die Bezahlt-Texte des alten Modells (paymentsOn) hängen am Roh-Schalter, nicht am abgesagten Spiel", () => {
     expect(seite).toContain("paymentsOn={payments.enabled && !cardOnRoh}");
   });

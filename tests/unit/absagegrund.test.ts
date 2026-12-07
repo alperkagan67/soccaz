@@ -1,9 +1,8 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { absagegrundFuer, SATZ_ANTEIL_ZURUECK, SATZ_NICHTS_ABGEBUCHT } from "@/lib/absagegrund";
 import { CANCEL_REASON } from "@/server/payments/substitute";
 import { RUECKBUCHUNG_ZUSATZ_DE } from "@/lib/rueckbuchung-zusatz";
-import { schreibweisen } from "@/server/payments/charge-notify";
-import { graceText } from "@/lib/grace";
 
 describe("absagegrundFuer: der Absagesatz je Betrachter", () => {
   it("wer gezahlt hat, liest den Grund unverändert (auch mit Rückbuchungs-Zusatz)", () => {
@@ -22,14 +21,14 @@ describe("absagegrundFuer: der Absagesatz je Betrachter", () => {
   });
 });
 
-describe("schreibweisen: Frist heute oder an einem anderen Tag", () => {
-  it("liefert beide Schreibweisen der Frist", () => {
-    const frist = new Date("2026-12-12T17:00:00Z");
-    const heute = graceText(frist, frist);
-    const spaeter = graceText(frist, new Date("2026-12-01T00:00:00Z"));
-    expect(heute).not.toBe(spaeter);
-    const a = schreibweisen(`Du hast ${spaeter} Zeit.`, frist);
-    expect(a).toContain(`Du hast ${heute} Zeit.`);
-    expect(a).toContain(`Du hast ${spaeter} Zeit.`);
+describe("Mitteilung bei Abbuchungsfehler: neuer Versuch", () => {
+  const q = readFileSync("src/server/payments/charge-notify.ts", "utf8").replace(/\r\n/g, "\n");
+  it("kein Dedupe mehr: ein neuer Versuch (currentAttempt > 1) bekommt einen eigenen Text für Spieler und Captain", () => {
+    expect(q).not.toContain("schonGemeldet");
+    expect(q).toContain("(row.currentAttempt ?? 1) > 1");
+    expect(q).toContain("Auch der neue Versuch hat nicht geklappt:");
+    expect(q).toContain("Du hast weiter ${graceText(grace)} Zeit.");
+    expect(q).toContain("body: neuerVersuch ? victimNeu :");
+    expect(q).toContain("body: neuerVersuch ? captainNeu :");
   });
 });
