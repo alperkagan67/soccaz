@@ -133,7 +133,7 @@ export default async function MatchOverviewPage({ params }: PageProps<"/lobby/[i
             <ul className="space-y-1 text-sm">
               {participants.filter((p) => p.teamId === t.id).map((p) => (
                 <li key={p.userId} className="flex items-center justify-between gap-2" data-testid="overview-player">
-                  <Link href={`/spieler/${p.userId}`} className="hover:text-accent-fg">{p.name}</Link>
+                  {p.felderSichtbar ? <Link href={`/spieler/${p.userId}`} className="hover:text-accent-fg">{p.name}</Link> : <span>{p.name}</span>}
                   <PlayerLight light={lightFor(p, true)} showLabel={false} />
                 </li>
               ))}
