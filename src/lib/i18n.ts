@@ -1,6 +1,7 @@
 // Mehrsprachigkeit: Deutsch ist die Hauptsprache, Englisch deckt die zentralen Seiten ab (Navigation, Start, Anmeldung, Fußzeile).
 // Die Sprache wird ausdrücklich gewählt (Cookie, bei Angemeldeten auch im Profil). Der Browser-Header entscheidet nie, damit die deutsche Oberfläche stabil bleibt.
 
+import { HALLE_DE, HALLE_EN } from "@/lib/i18n-halle";
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
 
 export const LOCALES = ["de", "en"] as const;
@@ -318,6 +319,7 @@ const de = {
   "page.turniere.captainsOnly": "Nur Captains melden Teams an",
   "page.turniere.host": "Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an.",
   "page.turniere.hostLink": "So wirst du Veranstalter",
+  ...HALLE_DE,
   // Backlog 569: Spielort nur aus der Hallenliste
   "spielort.waehleHalle": "Wähle eine Halle.",
   "spielort.halleWaehlen": "Halle wählen",
@@ -641,6 +643,7 @@ const en: Record<MessageKey, string> = {
   "page.turniere.captainsOnly": "Only captains register teams",
   "page.turniere.host": "Do you want to host a tournament? Approved organisers create tournaments.",
   "page.turniere.hostLink": "How to become an organiser",
+  ...HALLE_EN,
   "spielort.waehleHalle": "Choose a hall.",
   "spielort.halleWaehlen": "Choose a hall",
   "spielort.bisher": "Currently: {name}",

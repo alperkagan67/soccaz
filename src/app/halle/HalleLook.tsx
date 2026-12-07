@@ -6,7 +6,7 @@ export function HalleKopf({ titel, rueckweg }: { titel: string; rueckweg?: boole
   return (
     <header className="lk-kopf space-y-2" data-testid="halle-kopf">
       {rueckweg && (
-        <Link href="/halle" className="lk-textlink" data-testid="halle-rueckweg">
+        <Link href="/halle" className="lk-textlink inline-flex min-h-11 items-center" data-testid="halle-rueckweg">
           Meine Halle
         </Link>
       )}

@@ -120,4 +120,22 @@ Vorschlag für den nächsten Regel-PR (Nutzer): Eine einmal verletzte Regel beko
 - **Sperre jetzt:** nur Regeltext in den Prüfaufträgen: keine Junction auf `node_modules`, eigenes `npm ci` in der Kopie, kein `npx` mit selbsttätiger Installation.
 - **Geplante Sperre:** keine festgelegt.
 
+### Zahlungsschalter einer Worker-Datenbank ohne Akteur auf AN (2026-12-07)
+- **Ereignis:** In einer Worker-Datenbank standen die Schalter für Zahlungen und Kartenzahlung plötzlich auf AN. Im Prüfprotokoll steht kein Akteur; gesetzt wurde nicht durch den Worker, dem die Datenbank gehört.
+- **Ursache:** **Fakten fehlen** (nicht belegt). Ein Skript oder ein Test-Setup, das ohne Akteur schreibt, kommt in Frage; ein Beleg dafür liegt nicht vor.
+- **Sperre jetzt:** nur Regeltext: die Schalter werden vor jedem Browserlauf belegt geprüft (Abfrage der Zeile, nicht Erinnerung). Alte Arbeitsverzeichnisse, die auf diese Datenbank zeigten, wurden entfernt.
+- **Geplante Sperre:** Skripte und Test-Setups schreiben ihren Namen als Akteur-Hinweis ins Prüfprotokoll (Backlog 723), damit die Herkunft der nächsten Änderung belegbar ist.
+
+### Integrationstest in fremdem Arbeitsverzeichnis gegen fremde Worker-Datenbank (2026-12-07)
+- **Ereignis:** Ein Worker führte einen Integrationstest in einem Arbeitsverzeichnis aus, das einem anderen Worker gehört, und damit gegen dessen Datenbank. Das Aufräumen des Tests (`cleanupTestData` ohne Präfix) entfernt alle Testkonten (`%@test.local`) samt abhängiger Daten; Seeds oder Konten eines laufenden Laufs dort konnten verloren gehen. Der Test selbst bestand. Der Irrtum fiel auf, weil ein Prüfskript vor dem Schalter-Lesen die falsche Datenbank meldete; der Worker meldete ihn sofort.
+- **Ursache:** Der Auftrag nannte die eigene Datenbank; der Worker prüfte weder, wem der Arbeitsordner gehört, noch welche Datenbank er nutzt, und nahm den Ordner wegen des Zweignamens im Auftrag als eigenen an.
+- **Sperre jetzt:** nur Regeltext und die Lehre des Workers: vor jedem Datenbanklauf Besitz des Arbeitsordners und `current_database()` per Abbruchskript prüfen.
+- **Geplante Sperre:** Retro-Kandidat: Integrationstests brechen ab, wenn die Datenbank nicht zur Worker-Zuordnung des Arbeitsordners passt. Das berührt `tests/integration/db-guard.ts` und ist damit eine Entscheidung des Nutzers.
+
+### Abgeschnittene Ausgabe beim Sichern der Schalter vor einem Seed (2026-12-07)
+- **Ereignis:** Ein Seed setzte Schalter, nachdem ihr Vorzustand nur abgeschnitten gelesen worden war. Beim Aufräumen wurde eine Schalterzeile gelöscht, ohne belegt zu haben, ob sie vorher existierte. Das Prüfprotokoll bewies danach, dass die Zeile vorher nicht existierte; die Löschung war richtig, der Beleg fehlte aber im Moment der Handlung.
+- **Ursache:** Die Ausgabe der Vorab-Abfrage war gekürzt; der Seed sicherte den Vorzustand nicht selbst.
+- **Sperre jetzt:** Der Seed liest die betroffenen Schalterzeilen vor dem Setzen, gibt sie vollständig aus, sichert sie, und das Aufräumen stellt exakt den gesicherten Stand wieder her (fehlende Zeile = löschen). Sie wird in der Seed-Datei des Workers geführt, nicht im Repo.
+- **Geplante Sperre:** Vorlage für Seeds mit Schaltern (Vorstand lesen, ausgeben, sichern, wiederherstellen) im Regelvorschlag prüfen.
+
 Weitere Lehren ohne eigenen Eintrag stehen in `docs/retros/`.
