@@ -6,7 +6,8 @@ import { query, setPlatformSetting } from "./helpers-db";
 // Teamlos und mit Team, Look AUS und AN, Englisch und Deutsch. Der Schalter look_start_enabled wird am Ende auf den Stand davor zurückgesetzt.
 // Nicht Teil (689b): Stand-Zeilen, Badge- und Gruppenwörter aus my-games.ts, Herausforderungen, Phase aus mygame.ts, Profil-Meta.
 
-const DEUTSCH = ["Meine Spiele", "Meine Teams", "So startest du", "Schnellzugriff", "Mein Profil", "Rangliste", "Einstellungen", "Noch keine Spiele", "Du bist noch in keinem Team", "Wie funktioniert das?", "Einladungslink einfügen", "Ich habe einen Einladungslink"];
+// „Du bist noch in keinem Team“ (stand.line aus my-games.ts) ist erst in 689b1 übersetzt und kommt dann hier wieder hinein.
+const DEUTSCH = ["Meine Spiele", "Meine Teams", "So startest du", "Schnellzugriff", "Mein Profil", "Rangliste", "Einstellungen", "Noch keine Spiele", "Wie funktioniert das?", "Einladungslink einfügen", "Ich habe einen Einladungslink"];
 
 async function oeffneApp(page: Page, sprache: "de" | "en", baseURL: string, look: boolean): Promise<string> {
   await page.context().addCookies([{ name: "socaz_locale", value: sprache, url: baseURL }]);

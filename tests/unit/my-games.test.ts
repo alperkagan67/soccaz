@@ -177,6 +177,7 @@ describe("Stilregel /app (AC-30): höchstens eine Hauptaktion, kein Guthaben, Te
   });
   it("kein Guthaben, keine Schnellzugriff-Kachel „Spiel anbieten“ mehr (die Spielarten stehen in GameModes)", () => {
     expect(page).not.toMatch(/Guthaben|Aufladen/);
+    expect(page).not.toMatch(/matchmaking/); // altes Wort: der Einstiegstext kommt über einstiegText()
     const navStart = page.indexOf('<nav aria-label={t("app.quick.label")}'); // Backlog 689a: Beschriftung über den Schlüssel (DE: Schnellzugriff)
     const nav = navStart < 0 ? "" : page.slice(navStart, page.indexOf("</nav>", navStart));
     expect(nav).not.toBe("");
