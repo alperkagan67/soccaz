@@ -29,6 +29,8 @@ describe("FinalConfirm", () => {
       expect(knopf(m)).toContain('disabled=""');
       expect(knopf(m)).toContain('aria-describedby="final-confirm-grund"');
       expect(knopf(m)).not.toContain("btn-primary");
+      for (const klasse of ["disabled:!bg-transparent", "disabled:!text-muted", "disabled:!border-dashed", "disabled:!cursor-not-allowed"]) expect(knopf(m)).toContain(klasse); // sieht gesperrt aus, nicht nur blasser
+      expect(knopf(m)).not.toContain("opacity");
       expect(m).toContain(`id="final-confirm-grund" class="text-sm text-muted">${grund}<`);
       expect(m.match(/final-confirm-grund"/g)).toHaveLength(2); // aria-describedby und die eine Zeile
     }
@@ -44,7 +46,7 @@ describe("FinalConfirm", () => {
     expect(seite).not.toContain("ready === list.length && (cardOn");
     expect(seite.match(/sperre=\{sperrText\}/g)).toHaveLength(2);
     expect(seite.match(/lobbyPause\(/g)).toHaveLength(1);
-    expect(seite, "im Kartenmodell wird die fehlende Karte genannt wie in der Aktion").toContain('cardOn && match.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""');
+    expect(seite, "im Kartenmodell wird die fehlende Karte genannt wie in der Aktion").toContain('cardOn && payments.priceCents !== 0 ? " oder es fehlt noch eine hinterlegte Karte" : ""');
     expect(seite).not.toContain('" und bezahlt" : ""}.`');
   });
 });
@@ -73,7 +75,21 @@ describe("Befunde Erstnutzer-Test 357", () => {
     expect(seite).toContain("fristText(frist.frist, match.startsAt)");
     // Der Text nennt, was der Job wirklich verlangt: Halle, im Kartenmodell auch die Karte
     expect(seite).toContain('frist.art === "halle" ? "muss eine Halle zugesagt haben"');
-    expect(seite).toContain('cardOn && match.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben"');
+    expect(seite).toContain('cardOn && payments.priceCents !== 0 ? "müssen alle bereit sein und eine Karte hinterlegt haben und beide Captains bestätigt haben"');
     expect(readFileSync("src/server/scheduled.ts", "utf8"), "eine Uhr: die der Datenbank").toContain("dbJetzt: sql<string>`now()`");
+  });
+});
+
+describe("FinalConfirm: nach der eigenen Bestätigung (Review 361)", () => {
+  const WARTET = "Du hast bestätigt. Wir warten auf den Captain des anderen Teams.";
+  const BEIDE = "Beide Captains haben bestätigt. Wir warten auf den Abschluss.";
+  const stand = (andere: boolean) => html({ teams: [{ ...team("a", true), confirmed: true }, { ...team("b", true), confirmed: andere }] }, true);
+  it("nur ich: warten auf den anderen Captain", () => {
+    expect(stand(false)).toContain(WARTET);
+    expect(stand(false)).not.toContain(BEIDE);
+  });
+  it("beide: warten nur noch auf den Abschluss", () => {
+    expect(stand(true)).toContain(BEIDE);
+    expect(stand(true)).not.toContain(WARTET);
   });
 });

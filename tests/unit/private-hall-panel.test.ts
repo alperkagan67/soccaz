@@ -19,6 +19,14 @@ const panel = (over: Record<string, unknown> = {}) =>
   renderToStaticMarkup(createElement(PrivateHallPanel, { matchId: "m1", zustand: "abgesagt", halleName: "Halle Mit", startsAtInput: "2026-12-10T19:00", min: "2026-12-02T10:00", hallen, aktuelleHalleId: "h1", ...over }));
 
 describe("PrivateHallPanel", () => {
+  it("Speichern ist nur nach der Absage der Hauptknopf; sonst ruhig, damit die Lobby genau eine Hauptaktion hat", () => {
+    const knopf = (zustand: string) => panel({ zustand }).match(/<button type="submit"[^>]*class="([^"]*)"/)![1];
+    expect(knopf("abgesagt")).toContain("btn-primary");
+    for (const zustand of ["steht", "angefragt"]) {
+      expect(knopf(zustand), zustand).toContain("btn-ghost");
+      expect(knopf(zustand), zustand).not.toContain("btn-primary");
+    }
+  });
   it("abgesagt: klarer Hinweis mit nächstem Schritt in Du-Anrede, Formular offen, Halle vorbelegt, Zugang-Hinweis, keine Sackgasse", () => {
     const m = panel();
     expect(m).toContain('data-zustand="abgesagt"');

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { signOut } from "@/auth";
+import { abmelden } from "./abmelden";
 import type { ActionState } from "@/lib/validation";
 import { deleteAccount, setzeGastProfil, updateProfile } from "./account";
 import { requireUser } from "./session";
@@ -62,6 +62,6 @@ export async function deleteAccountAction(_prev: ActionState, formData: FormData
     if (error instanceof DomainError) return { error: error.message };
     throw error;
   }
-  await signOut({ redirectTo: "/?konto=geloescht" });
+  await abmelden("/?konto=geloescht");
   redirect("/");
 }

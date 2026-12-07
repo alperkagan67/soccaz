@@ -225,6 +225,13 @@ h1, h2, h3 {
 .btn:active { transform: translateY(1px); }
 .btn-primary { background: var(--accent); color: var(--accent-ink); }
 .btn-primary:hover { filter: brightness(1.08); }
+/* Feste Aktionsleiste der Lobby am Handy (nur während sie zu sehen sein kann: LobbyAktionsleiste setzt body[data-lobbyleiste]): Platz am Seitenende (unter der Fußzeile, sonst verdeckt die Leiste deren Links), und der Installationshinweis tritt zurück */
+.lobby-leiste-knopf { background: var(--accent); color: var(--accent-ink); }
+@media (max-width: 639.98px) {
+  body[data-lobbyleiste] footer { padding-bottom: calc(11rem + env(safe-area-inset-bottom)); }
+  body[data-lobbyleiste] aside[aria-label="App installieren"] { display: none; }
+  html:has(body[data-lobbyleiste]) { scroll-padding-bottom: calc(9.5rem + env(safe-area-inset-bottom)); }
+}
 .btn-ghost { background: transparent; border-color: var(--control-line); color: var(--ink); }
 .btn-ghost:hover { border-color: var(--accent); }
 .btn-danger { background: transparent; border: 2px solid var(--ink); color: var(--ink); }

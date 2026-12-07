@@ -70,7 +70,7 @@ export async function lobbyFrist(matchId: string, jetzt?: Date): Promise<LobbyFr
     const frist = lobbyDeadline(m.startsAt, m.createdAt);
     return frist > now && frist < m.startsAt ? { art: "spiel", frist, beitrittEndet: false, austrittBis: null } : null;
   }
-  if (m.settledAt || (payOn && !(await cardPaymentsEnabled()))) return null; // abgerechnet oder Bezahlung pausiert
+  if (m.settledAt) return null; // abgerechnet. Bei pausierter Bezahlung bleibt die Frist sichtbar (Erstnutzer-Test PR1): sie läuft weiter, resumeFloor schiebt sie nach der Pause nach hinten
   // Termin oder Veto laufen: abgesagt wird nur, solange die Hallenanfrage offen ist und keine Halle zugesagt hat (wie closeLobbiesAtDeadline)
   const halle = !payAndReadyPossible(m);
   if (halle && !(await hallenOhneZusage(db, m))) return null;

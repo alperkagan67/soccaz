@@ -39,6 +39,19 @@ describe("angezeigte Frist und Absage-Job", () => {
   }
 });
 
+describe("Bezahlung pausiert (Erstnutzer-Test PR1)", () => {
+  it("Zahlungen AN, Kartenzahlung pausiert: die Frist bleibt sichtbar (gleich wie ohne Pause)", async () => {
+    await zahlungen(true);
+    const g = await makeMatch({ hoursAhead: 120, priceCents: 8000, costCents: 8000 });
+    const vorher = await lobbyFrist(g.match.id);
+    expect(vorher).not.toBeNull();
+    await setSetting(null, "card_payments_enabled", false);
+    const pausiert = await lobbyFrist(g.match.id);
+    expect(pausiert?.frist).toEqual(vorher?.frist);
+    expect(pausiert?.art).toBe(vorher?.art);
+  });
+});
+
 describe("zu wenige Spieler in der Lobby", () => {
   it("eigener Grund „Erst X von Y Spielern“, die Aktion nennt denselben Text", async () => {
     await zahlungen(false);
