@@ -67,7 +67,7 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
         </div>
       </div>
       <div>
-        <label className="label" htmlFor="venueId">Halle</label>
+        <label className="label" htmlFor="venueId">Halle aus der Liste</label>
         <select id="venueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field" required data-testid="halle-wahl">
           <option value="" disabled>Halle wählen</option>
           {hier.map((h) => (

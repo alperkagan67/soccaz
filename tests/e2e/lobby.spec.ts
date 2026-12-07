@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { clickWhenReady, setupLobby } from "./flows";
+import { ortWaehlenLobby, testHalleName } from "./halle-auswahl";
 import {
   addParticipant,
   addTeamMember,
@@ -44,11 +45,9 @@ test("Lobby: Ort live, Bereit, automatische Bestätigung, Rücknahme, Absage", a
 
   // Ort setzen: B sieht es live, ohne neu zu laden
   await expect(async () => {
-    await a.getByLabel("Ort / Halle").fill("Soccerhalle Buer");
-    await a.getByRole("button", { name: "Speichern" }).click();
-    await expect(a.getByText("Gespeichert.")).toBeVisible({ timeout: 3000 });
+    await ortWaehlenLobby(a);
   }).toPass({ timeout: 20_000 });
-  await expect(b.getByLabel("Ort / Halle")).toHaveValue("Soccerhalle Buer", { timeout: 15_000 });
+  await expect(b.locator("#venue option:checked")).toContainText(testHalleName("Essen"), { timeout: 15_000 });
 
   // A wird bereit: 4/4 Heim, 3/4 Gast, noch nicht bestätigt
   await clickWhenReady(a, "Ich bin bereit");

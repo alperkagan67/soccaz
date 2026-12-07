@@ -264,7 +264,7 @@ export function VenueForm({ matchId, venue, hallen, fokus = false }: { matchId: 
             <option key={h.id} value={h.id}>{h.name} ({h.city})</option>
           ))}
         </select>
-        <button className="btn btn-ghost" disabled={pending || !hydrated || !value} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
+        <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
       <p className="text-sm text-muted" data-testid="halle-fehlt">Deine Halle fehlt? <a href="/hallen" className="underline">Sag der Halle, sie kann sich unter Hallen anmelden.</a></p>
       {saved && !error && <p className="text-sm text-accent-fg">{saved}</p>}
