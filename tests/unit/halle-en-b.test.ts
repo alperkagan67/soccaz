@@ -111,6 +111,13 @@ describe("Nachbesserung nach dem Erstnutzer-Lauf", () => {
     expect(mitTeams("en")).not.toContain("gegen");
     expect(mitTeams("de")).toContain("Rot gegen Blau");
   });
+  const durchlauf = (locale: "de" | "en") =>
+    renderToStaticMarkup(createElement(HalleUebersichtAnsicht, { buchungen: { ...(kopf as object), rows: [] } as never, auszahlungen: { rows: [{ matchId: "m", tournamentId: null, title: "Rot gegen Blau", teams: ["Rot", "Blau"], startsAt: new Date("2026-10-05T17:00:00Z"), venueName: "Halle A", creditedCents: 20000, deductedCents: 7700, netCents: 12300 }], totalNetCents: 12300 } as never, locale }));
+  it("(1) Durchlaufgeld-Liste: Titel in der Sprache (Englisch 'vs', Deutsch 'gegen')", () => {
+    expect(durchlauf("en")).toContain("Rot vs Blau");
+    expect(durchlauf("en")).not.toContain("gegen");
+    expect(durchlauf("de")).toContain("Rot gegen Blau");
+  });
   it("(1) Turniertitel und Zeile ohne Teams bleiben unverändert", () => {
     expect(render("en")).toContain(">T<");
   });
@@ -131,7 +138,7 @@ describe("Nachbesserung nach dem Erstnutzer-Lauf", () => {
     const { HalleKopf } = await import("@/app/halle/HalleLook");
     expect(renderToStaticMarkup(createElement(HalleKopf, { titel: "x", rueckweg: true }))).toMatch(/class="lk-textlink[^"]*min-h-11/);
     const seite = readFileSync("src/app/halle/page.tsx", "utf8");
-    for (const id of ["kalender-link", "mitarbeiter-link", "zeiten-link"]) expect(seite, id).toMatch(new RegExp(`className="[^"]*min-h-11[^"]*" data-testid="${id}"`));
+    for (const id of ["kalender-link", "mitarbeiter-link", "zeiten-link", "venue-resubmit"]) expect(seite, id).toMatch(new RegExp(`className="[^"]*min-h-11[^"]*" data-testid="${id}"`));
     const ma = readFileSync("src/app/halle/mitarbeiter/page.tsx", "utf8");
     expect(ma.match(/<Link href="\/halle" className="[^"]*min-h-11/g)?.length).toBe(1);
     expect(ma.match(/<Link href="\/kontakt" className="[^"]*min-h-11/g)?.length).toBe(1);
