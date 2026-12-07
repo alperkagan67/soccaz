@@ -184,7 +184,8 @@ describe("leisteSichtbar: die ganze Entscheidung aus Maßen (PR1, Delta-Review)"
     const q = lesen("src/app/lobby/[id]/LobbyAktionsleiste.tsx");
     const aufrufe = q.match(/setZeigen[(]/g) ?? [];
     expect(aufrufe.length, "genau ein setZeigen-Aufruf").toBe(1);
-    expect(q).toContain("setZeigen(leisteSichtbar(");
+    // die GANZE Anweisung, nicht nur der Anfang: sonst bliebe „setZeigen(leisteSichtbar(…) || knoepfe.length === 0)“ grün
+    expect(q).toContain("setZeigen(leisteSichtbar(knoepfe.map((e) => e.getBoundingClientRect()), ziele.map((e) => e.getBoundingClientRect()), oben, unten, fokussiert));");
     for (const eigene of ["ganzSichtbar", "vonKopfzeileGeschnitten", "leisteZeigen"]) expect(q, eigene + " nur in lobby-hauptaktion.ts").not.toContain(eigene);
   });
 });
