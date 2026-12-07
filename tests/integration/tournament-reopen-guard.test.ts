@@ -23,7 +23,7 @@ beforeAll(async () => {
   owner = await makeUser("adm1", "owner"); // Admin 1: nach der ersten Abbuchung sagt nur er ab
   await setSetting(null, "payments_enabled", true);
   await setSetting(null, "card_payments_enabled", true);
-  const [v] = await db.insert(venues).values({ name: `RG Halle ${Date.now()}`, city: "Essen", isPartner: true, active: true }).returning();
+  const [v] = await db.insert(venues).values({ name: `E2E RG Halle ${Date.now()}`, city: "Essen", isPartner: true, active: true }).returning();
   hall = v.id;
 });
 beforeEach(() => {

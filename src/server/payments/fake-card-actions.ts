@@ -10,10 +10,19 @@ import { assertNoFakeInProduction, getPaymentProvider } from "./provider";
 import { cardModeActive } from "../wallet";
 import { assertCardRegistrationAllowed } from "./card-gate";
 import { fakeCardAllowed } from "./mode";
+import { retryChargesInWindow } from "./charge-retry";
 import { fakeAuthorizeCore, fakeAuthorizeTournamentCore } from "./fake-authorize";
 import { assertBereichOffen, assertSpielOffen } from "../turnier-only";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Testkarte: Zahlungsprofil mit Zahlungsmittel pm_fake_<id> (Karte „visa 4242“), ohne Stripe. NUR von den Fake-Aktionen dieser Datei gerufen, jeweils hinter deren Sperren; nicht exportiert. */
+async function fakeProfilAnlegen(userId: string): Promise<void> {
+  await db
+    .insert(paymentProfiles)
+    .values({ userId, stripeCustomerId: `cus_fake_${userId}`, paymentMethodId: `pm_fake_${userId}`, cardBrand: "visa", cardLast4: "4242", mandateText: "fake", mandateAcceptedAt: new Date() })
+    .onConflictDoUpdate({ target: paymentProfiles.userId, set: { paymentMethodId: `pm_fake_${userId}`, cardBrand: "visa", cardLast4: "4242", updatedAt: new Date() } });
+}
 
 /**
  * NUR TESTS und CI: setzt den eigenen Platz direkt auf card_ready, ohne Stripe. Mehrfach abgesichert: PAYMENTS_FAKE=1 (in Produktion ein harter Fehler),
@@ -39,7 +48,11 @@ export async function fakeCardReadyAction(matchId: string): Promise<{ error?: st
       .where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, user.id), inArray(matchParticipants.matchId, open)))
       .returning({ userId: matchParticipants.userId });
     if (updated.length === 0) throw new DomainError("Du bist in diesem Spiel nicht angemeldet.");
+    // Backlog 734: wie bei einer echten Karte entsteht ein Zahlungsprofil mit Zahlungsmittel (sonst fehlt es der späteren Abbuchung), und ein fehlgeschlagener Platz im
+    // Nachzahlfenster wird sofort abgebucht, wie nach dem Webhook setup_intent.succeeded (webhook.ts). Beides nur hier, hinter allen Sperren oben (Fake-Modus, nie Produktion).
+    await fakeProfilAnlegen(user.id);
     revalidatePath(`/lobby/${matchId}`);
+    await retryChargesInWindow({ userId: user.id, matchId });
     return {};
   } catch (error) {
     if (error instanceof DomainError) return { error: error.message };
@@ -90,9 +103,6 @@ export async function fakeTournamentCardAction(): Promise<{ error?: string }> {
   const provider = await getPaymentProvider();
   if (provider.name !== "fake") return { error: "Nicht verfügbar." };
   const user = await requireUser("/app");
-  await db
-    .insert(paymentProfiles)
-    .values({ userId: user.id, stripeCustomerId: `cus_fake_${user.id}`, paymentMethodId: `pm_fake_${user.id}`, cardBrand: "visa", cardLast4: "4242", mandateText: "fake", mandateAcceptedAt: new Date() })
-    .onConflictDoUpdate({ target: paymentProfiles.userId, set: { paymentMethodId: `pm_fake_${user.id}`, cardBrand: "visa", cardLast4: "4242", updatedAt: new Date() } });
+  await fakeProfilAnlegen(user.id);
   return {};
 }
