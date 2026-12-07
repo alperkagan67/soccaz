@@ -54,7 +54,7 @@ export function PrivateHallPanel({
   useEffect(() => {
     if (!hallenFehler) return;
     document.getElementById("phVenueId")?.focus();
-  }, [hallenFehler]);
+  }, [state, hallenFehler]);
   const [venueId, setVenueId] = useState(aktuelleHalleId ?? "");
   const gewaehlt = hallen.find((h) => h.id === venueId);
   const spielstadt = hallen.find((h) => h.id === aktuelleHalleId)?.city ?? null;

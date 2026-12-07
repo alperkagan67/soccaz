@@ -17,6 +17,8 @@ describe("Spielort-Feld: Fehler und Rückmeldung", () => {
   });
   it("Panel: gleiche Regel für den Fehler „Wähle eine Halle.“", () => {
     expect(panel).toMatch(/useEffect\(\(\) => \{\s*if \(!hallenFehler\) return;[\s\S]*?\.focus\(\)/);
+    // jedes Ergebnis der Aktion ist ein neues Objekt: derselbe Fehler zweimal holt den Fokus erneut zurück
+    expect(panel).toContain("}, [state, hallenFehler]);");
     expect(panel).toContain("aria-invalid={hallenFehler ? true : undefined}");
     expect(panel).toContain('aria-describedby={hallenFehler ? "phVenueFehler" : undefined}');
   });
