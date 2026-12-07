@@ -72,8 +72,11 @@ describe("zweimal derselbe Wortlaut", () => {
 describe("Verdrahtung", () => {
   it("jede Antwort der Halle auf /halle meldet ihren Erfolg", () => {
     const seite = lies("src/app/halle/page.tsx");
-    expect(seite.match(/erfolg=/g)).toHaveLength(4);
-    expect(seite).not.toMatch(/<ActionButton|<ConfirmDialog/);
+    const huelle = lies("src/app/halle/AnfrageAntwort.tsx");
+    expect(seite.match(/erfolg=/g)).toHaveLength(2); // Turnier: Zusage und Ablehnung
+    expect(huelle.match(/erfolg=/g)).toHaveLength(2); // Spiel: frei und belegt
+    expect(seite).toContain("<AnfrageAntwort");
+    expect(seite + huelle).not.toMatch(/<ActionButton|<ConfirmDialog/);
     expect(seite).toContain("<AntwortRahmen>");
   });
   it("das Ablehnen-Formular behält vor der Hydration die Server-Aktion selbst (Absenden ohne JavaScript)", () => {

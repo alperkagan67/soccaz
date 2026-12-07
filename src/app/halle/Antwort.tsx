@@ -1,9 +1,11 @@
 "use client";
 
 // 011 M2b (Backlog 154): Nach "Zusagen", "Halle ist frei" oder "Ablehnung senden" verschwindet die Karte; die Rückmeldung steht deshalb in einem Bereich ÜBER den Karten, der beim Neuladen der Liste erhalten bleibt.
+import Link from "next/link";
 import { createContext, useCallback, useContext, useState, type ReactNode } from "react";
 import { ActionButton } from "@/components/ActionButton";
 import { ConfirmDialog, type ConfirmDialogProps } from "@/components/ui/ConfirmDialog";
+import { erledigteAnfrage } from "@/lib/hall-answer-errors";
 import type { ActionState } from "@/lib/validation";
 
 const Meldung = createContext<(text: string) => void>(() => {});
@@ -55,4 +57,40 @@ export function FreiKnopf({ action, erfolg, label, className }: { action: () => 
 export function ZusageDialog({ action, erfolg, ...dialog }: Omit<ConfirmDialogProps, "onConfirmAction"> & { action: () => Promise<ActionState>; erfolg: string }) {
   const melde = useMeldung();
   return <ConfirmDialog {...dialog} onConfirmAction={() => beiErfolg(action(), melde, erfolg)} />;
+}
+
+/** Erledigte Anfrage (Backlog 680): beantwortet, nicht mehr offen oder Zugang weg. Die Karte zeigt dann nur noch die Meldung mit dem nächsten Schritt. */
+export type Erledigt = { art: "closed" | "no-access"; text: string };
+
+/** Merkt sich, wenn die Antwort sagt, dass die Anfrage erledigt ist; das Ergebnis geht unverändert weiter. */
+export async function beiErledigt(ergebnis: Promise<ActionState> | ActionState, setze: (e: Erledigt) => void): Promise<ActionState> {
+  const r = await ergebnis;
+  const art = erledigteAnfrage(r?.error);
+  if (art && r?.error) setze({ art, text: r.error });
+  return r;
+}
+
+export type ErledigtLabels = { aktualisieren: string; aktualisiert: string; irrtumVor: string; irrtumLink: string };
+
+export function ErledigtHinweis({ art, text, labels, onAktualisieren }: Erledigt & { labels: ErledigtLabels; onAktualisieren: () => void }) {
+  return (
+    <div className="space-y-2" data-testid="inquiry-erledigt">
+      <p role="alert" className="error flex items-start gap-2 text-sm">
+        <span aria-hidden>⚠</span>
+        <span>{text}</span>
+      </p>
+      {art === "closed" ? (
+        <button type="button" className="btn btn-primary !min-h-11 !px-4 text-sm" onClick={onAktualisieren} data-testid="liste-aktualisieren">
+          {labels.aktualisieren}
+        </button>
+      ) : (
+        <p className="text-sm">
+          {labels.irrtumVor}{" "}
+          <Link href="/kontakt" className="ui-focus inline-flex min-h-11 items-center underline">
+            {labels.irrtumLink}
+          </Link>
+        </p>
+      )}
+    </div>
+  );
 }

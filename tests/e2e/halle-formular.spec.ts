@@ -239,6 +239,8 @@ test("Veraltete Anfrage (neuer Termin): die alte Seite ändert nichts, die neue 
   await query("insert into match_hall_requests (match_id, venue_id, position, status) values ($1, $2, 0, 'pending')", [matchId, venueId]);
   await clickReady(inquiry.getByRole("button", { name: "Halle ist frei" }));
   await expect(boss.getByText("Diese Anfrage hat sich geändert").first()).toBeVisible();
+  await expect(boss.getByText("Bitte lade die Seite neu")).toHaveCount(0); // Backlog 680 a: die Liste ist schon aktualisiert, keine Bitte um Neuladen
+  await expect(boss.getByText("Die Liste ist jetzt aktualisiert").first()).toBeVisible();
   expect(await statusOf(matchId, venueId)).toBe("pending");
 });
 
@@ -262,9 +264,12 @@ test("Schon beantwortet (zweites Fenster): die zweite Antwort ändert nichts", a
   await clickReady(inquiryOf(boss, "10").getByText("Halle ist belegt (Grund angeben)"));
   await inquiryOf(boss, "10").getByRole("radio", { name: "Belegt" }).check();
   await clickReady(inquiryOf(boss, "10").getByRole("button", { name: "Ablehnung senden" }));
-  await expect(inquiryOf(boss, "10").getByText("Diese Anfrage ist schon beantwortet.").first()).toBeVisible(); // die Meldung steht an der Karte
-  await boss.reload();
-  await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // nach dem Neuladen ist die alte Karte weg
+  const karte = inquiryOf(boss, "10");
+  await expect(karte.getByText("Diese Anfrage ist schon beantwortet. Du musst nichts weiter tun.")).toBeVisible(); // die Meldung steht an der Karte
+  await expect(karte.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe mehr
+  await karte.getByRole("button", { name: "Liste aktualisieren" }).click(); // nächster Schritt: weiche Aktualisierung
+  await expect(boss.getByText("Keine offenen Anfragen.")).toBeVisible(); // danach ist die alte Karte weg
+  await expect(boss.getByText("Die Liste ist aktualisiert.")).toBeVisible();
   expect(await statusOf(matchId, venueId)).toBe("confirmed");
   expect(await query("select 1 from booking_evidence where match_id = $1 and venue_id = $2 and kind = 'declined'", [matchId, venueId])).toHaveLength(0);
 });
@@ -277,7 +282,13 @@ test("Zugang zwischen Anzeige und Klick entzogen: nichts geändert, die Seite is
   await query("update venue_access set status = 'revoked', revoked_at = now() where venue_id = $1", [venueId]);
   await clickReady(inquiry.getByRole("button", { name: "Halle ist frei" }));
   await expect(inquiry.getByText("Für diese Halle ist dein Zugang nicht mehr gültig.")).toBeVisible();
+  await expect(inquiry.getByRole("button", { name: "Halle ist frei" })).toHaveCount(0); // Backlog 680 b: keine Antwortknöpfe, kein Aktualisieren-Knopf
+  await expect(inquiry.getByRole("button", { name: "Liste aktualisieren" })).toHaveCount(0);
+  const kontakt = inquiry.getByRole("link", { name: "schreib uns." });
+  await expect(kontakt).toHaveAttribute("href", "/kontakt");
+  expect((await kontakt.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   expect(await statusOf(matchId, venueId)).toBe("pending");
   await boss.reload();
   await expect(boss.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible(); // ohne weitere Halle gibt es /halle nicht mehr
+  await expect(boss).toHaveTitle(/^Seite nicht gefunden/); // Backlog 680 c: nicht „Meine Halle“
 });

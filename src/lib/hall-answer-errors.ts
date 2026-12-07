@@ -4,12 +4,19 @@
 
 export const HALL_TEXTS = {
   late: "Die Antwortfrist ist abgelaufen. Die Anfrage gilt als nicht beantwortet.",
-  stale: "Diese Anfrage hat sich geändert, zum Beispiel durch einen neuen Termin. Bitte lade die Seite neu.",
-  alreadyAnswered: "Diese Anfrage ist schon beantwortet.",
-  notOpen: "Diese Anfrage ist nicht mehr offen.",
+  stale: "Diese Anfrage hat sich geändert, zum Beispiel durch einen neuen Termin. Die Liste ist jetzt aktualisiert: bitte antworte auf die neue Anfrage.",
+  alreadyAnswered: "Diese Anfrage ist schon beantwortet. Du musst nichts weiter tun.",
+  notOpen: "Diese Anfrage ist nicht mehr offen. Du musst nichts weiter tun.",
   noAccess: "Für diese Halle ist dein Zugang nicht mehr gültig.",
   technical: "Das hat nicht geklappt. Bitte versuche es noch einmal.",
 } as const;
+
+/** Ist die Anfrage für diesen Betreiber erledigt? "closed" = beantwortet oder nicht mehr offen, "no-access" = Zugang weg (Backlog 680); sonst null. */
+export function erledigteAnfrage(text: string | undefined): "closed" | "no-access" | null {
+  if (text === HALL_TEXTS.alreadyAnswered || text === HALL_TEXTS.notOpen) return "closed";
+  if (text === HALL_TEXTS.noAccess) return "no-access";
+  return null;
+}
 
 export type HallFailureKind = "late" | "form" | "no-access" | "technical";
 export type HallFailure = { kind: HallFailureKind; text: string };
