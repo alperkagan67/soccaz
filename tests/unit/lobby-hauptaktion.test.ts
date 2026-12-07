@@ -38,7 +38,7 @@ describe("lobbyLeiste: je Zustand", () => {
       expect(l.alsLink, aktion).toBe(aktion === "anmelden" || aktion === "spielseite");
       if (aktion !== "spielort") expect(l).toMatchObject({ ziel: HAUPTKNOPF, sichtbar: HAUPTKNOPF });
     }
-    expect(lobbyLeiste("spielort")).toMatchObject({ ziel: "#spielort", sichtbar: `${HAUPTKNOPF}, #spielort, #spielort input` });
+    expect(lobbyLeiste("spielort")).toMatchObject({ ziel: "#spielort", sichtbar: `${HAUPTKNOPF}, #spielort, #spielort select` });
   });
 });
 
