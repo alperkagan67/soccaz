@@ -53,6 +53,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
   return (
     <div className="space-y-6">
       <LookKopf
+        standLabel={t("app.yourStatus")}
         titel={t("app.greeting", { name: firstName })}
         meta={profilMeta(user.position, user.city, t)}
         aktion={neuling ? undefined : { ...stand.action, label: t(stand.action.key, stand.action.vars) }}

@@ -25,6 +25,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
   return (
     <PageShell width="narrow">
       <PageHeader
+        standLabel={tr("app.yourStatus")}
         title={tr("app.greeting", { name: firstName })}
         meta={[positionText(user.position, tr), user.city].filter(Boolean).join(" · ")}
         stand={

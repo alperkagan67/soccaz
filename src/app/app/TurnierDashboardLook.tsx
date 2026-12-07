@@ -28,6 +28,7 @@ export async function TurnierDashboardLook({ user }: { user: { id: string; name:
   return (
     <div className="space-y-6">
       <LookKopf
+        standLabel={tr("app.yourStatus")}
         titel={tr("app.greeting", { name: firstName })}
         meta={[positionText(user.position, tr), user.city].filter(Boolean).join(" · ")}
         aktion={{ label: tr("app.toTournaments"), href: "/turniere" }}

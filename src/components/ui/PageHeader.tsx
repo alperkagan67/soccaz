@@ -11,6 +11,8 @@ export type PageHeaderProps = {
   title: string;
   /** „Dein Stand“: kurzer Block über der Aktion, z. B. „Du bist bereit, Karte hinterlegt“. */
   stand?: ReactNode;
+  /** Vorlese-Name des Stand-Blocks in der gewählten Sprache. */
+  standLabel?: string;
   /** Die eine Hauptaktion der Seite (kein Array: mehr als eine ist nicht vorgesehen). */
   action?: PageAction;
   /** Zusatzangaben unter dem Titel (Datum, Halle …). */
@@ -28,7 +30,7 @@ function ActionButton({ action }: { action: PageAction }) {
  * Handy (unter 640 px): die Aktion steht als feste Leiste unten, über der BottomNav und der Safe-Area; ein Platzhalter
  * wird vom `PageShell` unten freigehalten (er erkennt `data-page-action`). Ab 640 px steht sie rechts im Kopf. Die Aktion wird nur einmal gerendert.
  */
-export function PageHeader({ title, stand, action, meta }: PageHeaderProps) {
+export function PageHeader({ title, stand, action, meta, standLabel = "Dein Stand" }: PageHeaderProps) {
   return (
     <header className="space-y-3">
       <div className="sm:flex sm:items-start sm:justify-between sm:gap-4">
@@ -49,7 +51,7 @@ export function PageHeader({ title, stand, action, meta }: PageHeaderProps) {
         ) : null}
       </div>
       {stand ? (
-        <section aria-label="Dein Stand" data-testid="page-stand" className="card text-sm">
+        <section aria-label={standLabel} data-testid="page-stand" className="card text-sm">
           {stand}
         </section>
       ) : null}

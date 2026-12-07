@@ -56,6 +56,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
     <PageShell width="narrow">
       {hinweis}
       <PageHeader
+        standLabel={t("app.yourStatus")}
         title={t("app.greeting", { name: firstName })}
         meta={profilMeta(user.position, user.city, t)}
         stand={
