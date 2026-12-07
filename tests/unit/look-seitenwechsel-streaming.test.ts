@@ -16,6 +16,15 @@ describe("look-seitenwechsel wartet auf das Ende des Streamings", () => {
     expect(spec).toContain("expect.poll(() => lesen(page)");
     expect(spec).not.toMatch(/await stand\(frisch\)|expect\.poll\(\(\) => stand\(/);
   });
+  it("lesen() ruft streamingFertig VOR der ersten Lesung und vor jeder weiteren (genau zwei Aufrufe, Reihenfolge fest)", () => {
+    const rumpf = spec.slice(spec.indexOf("async function lesen(page: Page) {"), spec.indexOf("async function geladen("));
+    const lesungen = (rumpf.match(/await stand\(page\)/g) ?? []).length;
+    expect(rumpf.match(/await streamingFertig\(page\);/g)?.length).toBe(2);
+    expect(lesungen).toBe(2);
+    // erste Lesung: unmittelbar davor das Warten; weitere Lesung: nach der Pause, ebenfalls unmittelbar davor
+    expect(rumpf).toMatch(/\{\s*await streamingFertig\(page\);\s*let letzter = JSON\.stringify\(await stand\(page\)\);/);
+    expect(rumpf).toMatch(/waitForTimeout\(150\);\s*await streamingFertig\(page\);\s*const jetzt = JSON\.stringify\(await stand\(page\)\);/);
+  });
   it("zwei gleiche Lesungen hintereinander, die Erwartung bleibt toEqual(soll)", () => {
     expect(spec).toContain("if (jetzt === letzter) return");
     expect(spec).toContain(".toEqual(soll)");
