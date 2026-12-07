@@ -4,6 +4,8 @@ import { matchParticipants, matches, teamMembers, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { gameInvites, matchHallRequests, matchVetoHalls } from "@/db/schema-matchmaking";
 import { audit } from "./audit";
+import { DEFAULT_LOCALE, translate, type Locale } from "@/lib/i18n";
+import { hatBuchbareHalle } from "@/lib/spielort";
 import { geldGebunden } from "./geld-gebunden";
 import { assertMinLead, assertMinLeadHalle } from "./min-lead";
 import { matchParticipantIds, notifyUsers } from "./notifications";
@@ -16,7 +18,7 @@ export const AENDERN_GELD = "Es ist schon Geld gebunden: Halle und Termin lassen
 const INVITE_DAYS_AFTER_START = 1;
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
-export type PrivateChange = { venueId?: string | null; venueText?: string; startsAt?: Date };
+export type PrivateChange = { venueId?: string | null; venueText?: string; startsAt?: Date; locale?: Locale };
 
 /**
  * Der Veranstalter ändert Halle und/oder Termin seines Privatspiels in EINER Aktion (Vertrag 011 AC-16, Entscheid des Orchestrators: eigener Weg, kein Abstimmen).
@@ -39,17 +41,18 @@ export async function aenderePrivatspiel(userId: string, matchId: string, change
     if (await geldGebunden(tx, m)) throw new DomainError(AENDERN_GELD);
 
     // Wartet das Spiel nach einer Absage auf die Neuwahl, muss die Halle ausdrücklich genannt werden (sonst würde aus der Halle mit Zugang stillschweigend Freitext ohne Anfrage)
-    if (m.schedulingOpen && change.venueId === undefined && change.venueText === undefined) throw new DomainError("Bitte wähle die Halle noch einmal aus oder gib einen Ort an, damit die Halle gefragt werden kann.");
+    if (m.schedulingOpen && change.venueId === undefined && change.venueText === undefined) throw new DomainError(translate(change.locale ?? DEFAULT_LOCALE, "spielort.nochmal"));
     const startsAt = change.startsAt ?? m.startsAt;
     let hall: { id: string; name: string } | null = null;
     if (change.venueId) {
-      [hall = null] = await tx.select({ id: venues.id, name: venues.name }).from(venues).where(and(eq(venues.id, change.venueId), eq(venues.active, true), eq(venues.approvalStatus, "approved")));
-      if (!hall) throw new DomainError("Diese Halle gibt es nicht oder sie ist nicht freigegeben.");
+      const [zeile] = await tx.select({ id: venues.id, name: venues.name, active: venues.active, approvalStatus: venues.approvalStatus }).from(venues).where(eq(venues.id, change.venueId));
+      if (!zeile || !hatBuchbareHalle(zeile)) throw new DomainError("Diese Halle gibt es nicht oder sie ist nicht freigegeben.");
+      hall = { id: zeile.id, name: zeile.name };
     } else if (change.venueId === undefined && m.venueId) {
       [hall = null] = await tx.select({ id: venues.id, name: venues.name }).from(venues).where(eq(venues.id, m.venueId));
     }
     const text = hall ? hall.name : (change.venueText ?? (change.venueId === null ? "" : m.venueText ?? "")).trim().slice(0, 120);
-    if (!hall && !text) throw new DomainError("Bitte gib die Halle oder den Ort an.");
+    if (!hall && !text) throw new DomainError(translate(change.locale ?? DEFAULT_LOCALE, "spielort.waehleHalle"));
     const mitZugang = hall ? await venueHasActiveAccess(hall.id, tx) : false;
     if (mitZugang) assertMinLeadHalle(startsAt);
     else assertMinLead(startsAt);

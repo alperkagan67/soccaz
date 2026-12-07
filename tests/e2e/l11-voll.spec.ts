@@ -44,7 +44,7 @@ async function ausschreiben(browser: Browser, f: (typeof L11_FENSTER)[number], k
 
 const zeile = (page: Page, gastgeber: string) => page.locator('[data-kind="search"]').filter({ hasText: gastgeber }).locator('a[href^="/suche/"]').first();
 const NAMENSLINK = /^Spieler .*: \d+x21$/;
-const ORT_HALLE = "Ort / Halle: 13.6px";
+const ORT_HALLE = "Halle: 13.6px"; // 569: das Feld heißt „Halle“ (Auswahl statt Freitext), gleiche Label-Größe
 /** Der Teilen-Link der Lobby-Zeilen in „Offene Spiele“ (steht nur da, wenn es Lobbys gibt). */
 const TEILEN = /^Teilen: \d+x44$/;
 
@@ -112,7 +112,7 @@ for (const f of L11_FENSTER) {
       expect(m.angebot.zuKlein.filter((x) => NAMENSLINK.test(x))).toEqual([]);
     });
 
-    test(`Backlog 482 „Ort / Halle“ in der Lobby mindestens 14 px (${f.name})`, () => {
+    test(`Backlog 482 „Halle“ (Spielort) in der Lobby mindestens 14 px (${f.name})`, () => {
       test.fail(true, "Backlog 482");
       expect(m.lobby.kleintexte).not.toContain(ORT_HALLE);
     });

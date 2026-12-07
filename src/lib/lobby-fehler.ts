@@ -12,6 +12,7 @@ export function lobbyFehlerFall(f: { expired: boolean; authorize?: boolean }): L
 // Abbuchung sichtbar ist (die eigene, oder für Captain/Veranstalter die der Mitspieler; was sichtbar ist, entscheidet card-visibility.ts), bleibt die Lobby.
 // Ebenso für Wartende ohne Karte: Nur mit Karte können sie nachrücken (AC-8), und hinterlegt wird sie hier.
 // Ebenso: eine offene Freigabe für einen übernommenen Anteil (AC-7) und solange jemand einen Anteil übernehmen kann (AC-13, bis der Countdown abläuft).
-export function lobbyBleibtOffen(s: { vorAnstoss: boolean; eigenerFehler: boolean; sichtbareFehler: number; wartetOhneKarte: boolean; freigabeOffen: boolean; kannUebernehmen: boolean }): boolean {
-  return s.vorAnstoss && (s.eigenerFehler || s.sichtbareFehler > 0 || s.wartetOhneKarte || s.freigabeOffen || s.kannUebernehmen);
+export function lobbyBleibtOffen(s: { vorAnstoss: boolean; eigenerFehler: boolean; sichtbareFehler: number; wartetOhneKarte: boolean; freigabeOffen: boolean; kannUebernehmen: boolean; ortAendern?: boolean }): boolean {
+  // ortAendern (Backlog 569): „Spielort ändern“ in der Übersicht öffnet die Lobby mit ?ort=1 (nur Captains/Admins, solange nicht abgebucht wird)
+  return s.vorAnstoss && (s.eigenerFehler || s.sichtbareFehler > 0 || s.wartetOhneKarte || s.freigabeOffen || s.kannUebernehmen || s.ortAendern === true);
 }

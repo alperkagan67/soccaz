@@ -322,6 +322,19 @@ const de = {
   "page.turniere.hostLink": "So wirst du Veranstalter",
   ...HALLE_ONB_DE,
   ...HALLE_DE,
+  // Backlog 569: Spielort nur aus der Hallenliste
+  "spielort.waehleHalle": "Wähle eine Halle.",
+  "spielort.halleWaehlen": "Halle wählen",
+  "spielort.bisher": "Bisher: {name}",
+  "spielort.bleibt": "Bleibt: {name}",
+  "spielort.fehlt": "Deine Halle fehlt?",
+  "spielort.fehltLink": "Sag der Halle, sie kann sich unter Hallen anmelden.",
+  "spielort.keineInStadt": "In {stadt} ist noch keine Halle in der Liste.",
+  "spielort.labelListe": "Halle aus der Liste",
+  "spielort.labelHalle": "Halle",
+  "spielort.nochmal": "Bitte wähle die Halle noch einmal aus, damit die Halle gefragt werden kann.",
+  "spielort.eigeneStadt": "Hallen in {stadt}",
+  "spielort.andereStaedte": "Hallen in anderen Städten",
 } as const;
 
 export type MessageKey = keyof typeof de;
@@ -634,6 +647,18 @@ const en: Record<MessageKey, string> = {
   "page.turniere.hostLink": "How to become an organiser",
   ...HALLE_ONB_EN,
   ...HALLE_EN,
+  "spielort.waehleHalle": "Choose a hall.",
+  "spielort.halleWaehlen": "Choose a hall",
+  "spielort.bisher": "Currently: {name}",
+  "spielort.bleibt": "Stays: {name}",
+  "spielort.fehlt": "Your hall is missing?",
+  "spielort.fehltLink": "Tell the hall it can sign up under Halls.",
+  "spielort.keineInStadt": "There is no hall in {stadt} in the list yet.",
+  "spielort.labelListe": "Hall from the list",
+  "spielort.labelHalle": "Hall",
+  "spielort.nochmal": "Please choose the hall again so the hall can be asked.",
+  "spielort.eigeneStadt": "Halls in {stadt}",
+  "spielort.andereStaedte": "Halls in other cities",
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { de, en };
