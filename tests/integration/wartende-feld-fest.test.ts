@@ -9,6 +9,7 @@ import { setPaymentProviderForTests } from "@/server/payments/provider";
 import { runSubstitutes } from "@/server/payments/substitute";
 import { resumeUntil, windowEndAfterResume } from "@/server/pause-resume";
 import { resumeCycle } from "./pause-helpers";
+import { drainBackgroundCharges } from "@/server/payments/charge-trigger";
 import { cardPaymentsEnabled, paymentsEnabled, setSetting } from "@/server/settings";
 import { addPlayer, cleanup, makeMatch, reloadMatch } from "./helpers";
 
@@ -35,7 +36,8 @@ afterAll(async () => {
 });
 
 /** Kartenspiel, 10 Eingeteilte mit Karte und bereit, beide Captains bestätigt; dazu `wartende` Personen OHNE Team und OHNE Karte. */
-async function spiel(wartende: number) {
+/** ablehnen: die Karte dieses Platzes (Index in `alle`) wird beim Abbuchen wirklich abgelehnt. */
+async function spiel(wartende: number, ablehnen?: number) {
   const m = await makeMatch({ hoursAhead: 72, priceCents: 6000, costCents: 6000 });
   const alle = [m.adminA, m.adminB];
   while (alle.length < 10) alle.push(await addPlayer(m.match.id, alle.length % 2 === 0 ? m.home.id : m.away.id));
@@ -48,6 +50,7 @@ async function spiel(wartende: number) {
     await db.update(matchParticipants).set({ teamId: null, cardStatus: "none", joinedAt: new Date(Date.now() - 3_600_000 + i * 1000) }).where(and(eq(matchParticipants.matchId, m.match.id), eq(matchParticipants.userId, w.id)));
     warten.push(w);
   }
+  if (ablehnen !== undefined) provider.setChargeOutcome(alle[ablehnen].id, "declined"); // VOR dem Bestätigen: die Abbuchung startet sofort im Hintergrund
   await finalConfirm(m.adminA.id, m.match.id);
   await finalConfirm(m.adminB.id, m.match.id);
   return { ...m, alle, warten };
@@ -71,13 +74,18 @@ async function abgelaufenesEnde(vorMs: number) {
   throw new Error(`Kein pausenfreies Fensterende gefunden: ${JSON.stringify(info)}`);
 }
 
-/** Nach der Abbuchung: die Zeile eines Spielers ist abgelehnt (wie nach dem Webhook payment_failed), Fensterende in `fensterMs` ab jetzt. */
+/**
+ * Nach der Abbuchung ist die Zeile des Spielers abgelehnt (spiel(.., 3)): echter Fehlschlag, damit das Spiel nie als gebucht (settledAt) gilt. Früher wurde eine erfolgreiche Zeile
+ * nachträglich auf 'failed' gesetzt: war die Hintergrund-Abbuchung schon fertig, war das Spiel abgerechnet und wurde zu Recht nicht abgesagt (Test wackelte). Fensterende in `fensterMs` ab jetzt.
+ */
 async function abgelehnt(g: Awaited<ReturnType<typeof spiel>>, fensterMs: number) {
   await abbuchen(g.match.id);
+  await drainBackgroundCharges();
   const [row] = await db.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, g.match.id), eq(paymentCharges.userId, g.alle[3].id)));
-  await db.update(paymentCharges).set({ status: "failed", failureCode: "card_declined", graceUntil: fensterMs < 0 ? await abgelaufenesEnde(fensterMs) : new Date(Date.now() + fensterMs), paymentIntentId: nid("pi_wfk") }).where(eq(paymentCharges.id, row.id));
-  await db.update(matchParticipants).set({ cardStatus: "failed" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, g.alle[3].id)));
-  return { ...row, status: "failed" as const };
+  expect(row.status, "die Abbuchung wurde abgelehnt").toBe("failed");
+  expect((await reloadMatch(g.match.id)).settledAt, "ein Spiel mit offener Zahlung ist nicht abgerechnet").toBeNull();
+  await db.update(paymentCharges).set({ graceUntil: fensterMs < 0 ? await abgelaufenesEnde(fensterMs) : new Date(Date.now() + fensterMs) }).where(eq(paymentCharges.id, row.id));
+  return row;
 }
 const feldMeldungen = (userId: string) => db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "lobby.field")));
 const platz = async (matchId: string, userId: string) => (await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, matchId), eq(matchParticipants.userId, userId))))[0];
@@ -108,21 +116,18 @@ describe("Wartende: das Feld steht mit der Abbuchung fest", () => {
   });
 
   it("scheitert eine Abbuchung und das Fenster läuft ab: der Wartende rückt NICHT nach, das Spiel wird abgesagt", async () => {
-    const g = await spiel(1);
+    const g = await spiel(1, 3);
     const fail = await abgelehnt(g, -60_000); // Fenster ist abgelaufen
     const res = await runSubstitutes({ matchId: g.match.id });
     expect(res).toMatchObject({ released: 0, filled: 0 });
     expect((await platz(g.match.id, g.warten[0].id)).teamId).toBeNull();
     expect(await db.select().from(paymentCharges).where(and(eq(paymentCharges.matchId, g.match.id), eq(paymentCharges.userId, g.warten[0].id)))).toHaveLength(0);
-    // Diagnose (einmal rot im Volllauf, allein grün): warum wurde nicht abgesagt?
-    const spielJetzt = (await db.select().from(matches).where(eq(matches.id, g.match.id)))[0];
-    const diagnose = JSON.stringify({ res, status: spielJetzt.status, karte: await cardPaymentsEnabled(), zahlungen: await paymentsEnabled(), pause: await resumeUntil(), zeile: (await db.select().from(paymentCharges).where(eq(paymentCharges.id, fail.id)))[0] });
-    expect(spielJetzt.cancelRequestedAt, diagnose).not.toBeNull();
+    expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].cancelRequestedAt).not.toBeNull();
   });
 
   it("auch mit einer fremden Pause über der Gegenwart im audit_log bleibt der Test eindeutig: das Fensterende liegt davor und es wird abgesagt", async () => {
     await resumeCycle(new Date(Date.now() + 3_600_000), new Date(Date.now() - 3_600_000));
-    const g = await spiel(1);
+    const g = await spiel(1, 3);
     const fail = await abgelehnt(g, -60_000);
     const info = await resumeUntil();
     const [m] = await db.select().from(matches).where(eq(matches.id, g.match.id));
@@ -133,7 +138,7 @@ describe("Wartende: das Feld steht mit der Abbuchung fest", () => {
   });
 
   it("solange das Fenster läuft: keine Absage und kein Nachrücken", async () => {
-    const g = await spiel(1);
+    const g = await spiel(1, 3);
     await abgelehnt(g, 3_600_000); // Fenster läuft noch eine Stunde
     await runSubstitutes({ matchId: g.match.id });
     expect((await platz(g.match.id, g.warten[0].id)).teamId).toBeNull();
