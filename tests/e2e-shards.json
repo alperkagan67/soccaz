@@ -99,7 +99,7 @@
       "look-seiten.spec.ts",
       "l11-halle.spec.ts",
       "l11-admin.spec.ts",
-      "app-en-684.spec.ts"
+      "app-en-684.spec.ts", "app-en-689.spec.ts"
     ],
     "5": [
       "anmelden-handy.spec.ts",
