@@ -31,6 +31,10 @@ export type LobbyStandInput = {
   /** Kartenmodell und Preis unbekannt (preisZustand = offen, src/lib/zahlungspflicht.ts): die Letzte Bestätigung ist noch nicht möglich, Dein Stand nennt den Grund statt einer Hauptaktion (Backlog 233, R-T409). */
   priceOpen?: boolean;
   cardReady: boolean;
+  /** Kartenzahlung pausiert (lobbyPause): Bereit machen und die Letzte Bestätigung gehen nicht. */
+  pausiert?: boolean;
+  /** Der Server würde „Bereit“ gerade ablehnen (server/lobby.ts, bereitStand): keine Hauptaktion, den Grund nennt der gesperrte Knopf (Backlog 363). */
+  bereitGesperrt?: boolean;
   /** Uhrzeit steht, aber weder Halle noch Ortstext: dieselbe Regel wie der offene Hallenschritt der Schrittanzeige (Backlog 542). */
   halleFehlt?: boolean;
   /** Der Betrachter sieht das Spielort-Feld (Captain bzw. Veranstalter). */
@@ -41,6 +45,10 @@ export type LobbyStandInput = {
   minReady: number;
   /** Team, für das der Betrachter die Letzte Bestätigung geben darf (Captain), sonst null. */
   finalTeam: { confirmed: boolean; complete: boolean } | null;
+  /** Der Captain des EIGENEN Teams hat die Letzte Bestätigung gegeben (auch für Spieler). */
+  eigenesTeamBestaetigt?: boolean;
+  /** Beide Captains haben bestätigt; die Lobby bleibt nur noch offen, bis der Rest erledigt ist (lobbyBleibtOffen). */
+  beideBestaetigt?: boolean;
 };
 
 /**
@@ -84,7 +92,9 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
     return { zeile: s.participant ? "Die Captains wählen Uhrzeit und Halle. Bereit machen kannst du danach." : "Die Captains wählen Uhrzeit und Halle.", aktion: null };
   }
   // Captain mit komplett bereitem Team bestätigt, auch ohne selbst in der Lobby zu stehen (complete verlangt, dass alle Eingeteilten bereit sind)
-  if (s.finalTeam && !s.finalTeam.confirmed && s.finalTeam.complete) {
+  // Spielort hat Vorrang, solange bestätigen ohnehin nicht geht (Bezahlpause oder Preis offen): den Ort festlegen geht schon
+  if (s.finalTeam && !s.finalTeam.confirmed && s.finalTeam.complete && !(s.halleFehlt && s.darfOrtSetzen && (s.pausiert || s.priceOpen))) {
+    if (s.pausiert) return { zeile: "Dein Team ist komplett bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null };
     if (s.priceOpen) return { zeile: `Dein Team ist komplett bereit. ${ZP.finalPriceOpen}`, aktion: null }; // keine Hauptaktion, solange der Server die Bestätigung abweist
     return { zeile: "Dein Team ist komplett bereit. Nächster Schritt: die Letzte Bestätigung.", aktion: "final" };
   }
@@ -103,16 +113,20 @@ export function lobbyStand(s: LobbyStandInput): LobbyStand {
   // Fehlt die Halle, folgt „Dein Stand“ der Schrittanzeige: alle ohne Ortsrecht erfahren, wer ihn festlegt
   if (s.halleFehlt) {
     const zeile = s.karteVorab && !s.cardReady ? "Die Captains legen den Spielort fest. Du kannst schon deine Karte hinterlegen." : "Die Captains legen den Spielort fest.";
-    return { zeile, aktion: s.ready ? null : s.cardOn && !s.cardReady ? "karte" : "bereit" };
+    return { zeile, aktion: s.ready || s.pausiert || s.bereitGesperrt ? null : s.cardOn && !s.cardReady ? "karte" : "bereit" }; // nie ein gesperrter Knopf als Hauptaktion
   }
   if (!s.ready) {
+    if (s.pausiert) return { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: warten, bis die Bezahlung wieder läuft.", aktion: null };
+    if (s.bereitGesperrt) return { zeile: "Du bist dabei, aber noch nicht bereit. Bereit machen geht gerade nicht.", aktion: null };
     return s.cardOn && !s.cardReady
       ? { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: Karte hinterlegen.", aktion: "karte" }
       : { zeile: "Du bist dabei, aber noch nicht bereit. Nächster Schritt: bereit machen.", aktion: "bereit" };
   }
+  if (s.beideBestaetigt) return { zeile: "Beide Captains haben bestätigt. Wir warten auf den Abschluss.", aktion: null };
   if (s.finalTeam && !s.finalTeam.confirmed) {
-    return { zeile: `Du bist bereit. Die Letzte Bestätigung geht, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null };
+    return { zeile: `Du bist bereit. Du bestätigst das Spiel, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null }; // dieser Zweig sieht nur der Captain
   }
   if (s.finalTeam?.confirmed) return { zeile: "Deine Bestätigung liegt vor. Wir warten auf den Captain des anderen Teams.", aktion: null };
-  return { zeile: "Du bist bereit. Wir warten auf die anderen.", aktion: null };
+  if (s.eigenesTeamBestaetigt) return { zeile: "Dein Captain hat bestätigt. Wir warten auf den Captain des anderen Teams.", aktion: null };
+  return { zeile: `Du bist bereit. Dein Captain bestätigt das Spiel, sobald dein Team komplett bereit ist (mindestens ${s.minReady} Spieler).`, aktion: null };
 }

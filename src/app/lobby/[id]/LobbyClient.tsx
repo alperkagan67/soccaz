@@ -21,6 +21,7 @@ import { AuthorizeButton } from "./AuthorizeButton";
 import { CardForm } from "./CardForm";
 import type { LobbyAktion } from "@/lib/lobby-stand";
 import { lobbyFehlerFall } from "@/lib/lobby-fehler";
+import { GESPERRT_KLASSEN } from "@/lib/gesperrt-klassen";
 
 type Result = { error?: string; needsTopupCents?: number } | undefined;
 
@@ -56,6 +57,12 @@ export function Countdown({ startsAtIso }: { startsAtIso: string }) {
 type MyActionsProps = {
   /** Zahlungen AUS: kein Kartenhinweis beim Beitreten */
   aus?: boolean;
+  /** Grund, aus dem „Bereit“ abgelehnt würde (server/lobby.ts, bereitStand). Sperrt nur das Bereit-Werden, nie das Zurücknehmen. */
+  sperre?: string | null;
+  /** Verlangt der Server vor „Bereit“ eine Karte? (bereitStand; bei Preis 0 nicht). */
+  karteNoetig?: boolean;
+  /** Kartenzahlung pausiert (lobbyPause): Wer zurücknimmt, kann erst danach wieder bereit werden. */
+  pausiert?: boolean;
   /** Noch keine Halle: die Karte ist dann nicht der nächste Schritt, nur schon möglich. */
   halleFehlt?: boolean;
   matchId: string;
@@ -70,13 +77,18 @@ type MyActionsProps = {
   card?: { ready: boolean; mandateText: string; fake: boolean; priceCents: number | null; estimateCents: number | null; estimateFixed: boolean; stored: { brand: string | null; last4: string } | null; waitlist?: boolean; canLeave?: boolean; gedeckt?: boolean; freigabeNoetig?: boolean; failure?: { text: string; until: string | null; expired: boolean; authorize?: boolean } | null } | null;
 };
 
+// Gesperrt sieht gesperrt aus: ohne Füllung, gedämpfte Schrift, gestrichelter Rand (Schrift ≥ 4,5:1; reine Deckkraft reichte dafür nicht). Gleiche Klassen in CardForm.
+const GESPERRT = GESPERRT_KLASSEN;
+
 /** ENTWURF, Rechtsprüfung (Anwalt): was beim Nachrücken passiert. Der Mandatstext selbst ist unverändert. */
 const nachrueckHinweis = (cents: number | null) =>
   `Dann wird dein Anteil${cents != null ? ` (zurzeit ${formatEuro(cents)})` : ""} sofort und ohne weitere Bestätigung von deiner Karte abgebucht, auch kurz vor Anstoß. Ist die Teilnehmerliste gesperrt oder läuft die Abbuchung für dieses Spiel, kannst du dich nicht mehr abmelden.`;
 
-export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, halleFehlt = false }: MyActionsProps) {
+export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, aus = false, halleFehlt = false, sperre = null, karteNoetig = true, pausiert = false }: MyActionsProps) {
   const { error, pending, run } = useRun();
   const busy = pending ? "opacity-60" : "";
+  // Backlog 363: Knopf gesperrt, ruhig, mit genau einem Grund (Serverregel; fehlt nur die Karte, der Verweis auf das Formular darüber)
+  const grund = ready ? null : (sperre ?? (karteNoetig && card && !card.ready ? "Erst Karte hinterlegen, siehe oben." : null));
   const fall = card?.failure ? lobbyFehlerFall(card.failure) : null;
   const payable = Boolean(card) && card?.priceCents != null && card.priceCents > 0; // Zahlungspflicht nur im Kartenmodell UND bei einem Preis > 0: kostenlos (0) und noch kein Preis (null) bekommen den schlichten Text, nie die Formel
 
@@ -144,12 +156,15 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
               {!card?.failure && (
                 <>
                 <button
-                  className={`btn w-full ${!ready && main === "bereit" ? "btn-primary" : "btn-ghost"} ${busy}`}
-                  disabled={pending || (!ready && Boolean(card && !card.ready))}
+                  className={`btn w-full ${!ready && !grund && main === "bereit" ? "btn-primary" : "btn-ghost"} ${grund ? GESPERRT : ""} ${busy}`}
+                  disabled={pending || Boolean(grund)}
+                  aria-describedby={grund ? "bereit-grund" : ready && pausiert ? "ruecknahme-hinweis" : undefined}
                   onClick={() => run(() => setReadyAction(matchId, !ready))}
                 >
                   {ready ? ZP.gameNotReady : payable ? ZP.gameReady : ZP.gameReadyFree}
                 </button>
+                {grund && <p id="bereit-grund" className="text-sm text-muted" data-testid="bereit-grund">{grund}</p>}
+                {ready && pausiert && <p id="ruecknahme-hinweis" className="text-sm text-muted" data-testid="ruecknahme-hinweis">Wenn du zurücknimmst, kannst du erst wieder bereit werden, wenn die Bezahlung wieder läuft.</p>}
                 {!ready && payable && <p className="text-sm text-muted" data-testid="ready-amount">{betragszeile(card?.estimateCents != null ? formatEuro(card.estimateCents) : null, Boolean(card?.estimateFixed))}</p>}
                 </>
               )}
@@ -234,7 +249,7 @@ export function VenueForm({ matchId, venue }: { matchId: string; venue: string }
     >
       <label className="label" htmlFor="venue">Ort / Halle</label>
       <div className="flex gap-2">
-        <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
+        <input id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} maxLength={120} className="field scroll-mt-36" placeholder="z. B. Soccerhalle Buer, Hauptstr. 1" />
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
       {saved && !error && <p className="text-sm text-accent-fg">Gespeichert.</p>}
