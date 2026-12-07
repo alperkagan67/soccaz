@@ -67,6 +67,8 @@ test("Offene Spiele: öffentlich mit Nummer, Ampel pro Spieler, Stärke und Hera
   // Genug Spieler bereit (Status confirmed), aber die Captains haben noch nicht bestätigt: weder „Bestätigt“ noch Grün (Backlog 728)
   await testDb().query("update matches set status = 'confirmed' where id = $1", [matchId]);
   await member.reload();
+  await expect(memberCard).toBeVisible(); // erst gerendert, sonst wären die Verneinungen darunter leer-grün
+  await expect(memberCard.getByTestId("board-player").first()).toBeVisible();
   await expect(memberCard).not.toContainText("Bestätigt");
   await expect(memberCard.locator('[data-testid=board-player][data-light="green"]')).toHaveCount(0);
 
