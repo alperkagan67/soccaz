@@ -93,6 +93,29 @@ describe("Aktionen des Stands tragen einen Schlüssel (DE wortgleich)", () => {
     expect(de(c.key)).toBe(c.label);
     expect(en(c.key)).toBe("Go to lobby");
   });
+  it("Tabelle: JEDE Aktion aus dashboardStand hat den richtigen Schlüssel (de(key) = label, en(key) = Zieltext)", () => {
+    const spiel = { id: "g1", number: 7, home: "Heim", away: "Gast", startsAt: new Date(Date.now() + 5 * 3_600_000), timeOpen: false, phase: "Bereit" };
+    const ch = (id: string, h = 48) => ({ id, fromTeam: "A", toTeam: "B", startsAt: new Date(Date.now() + h * 3_600_000), href: `/lobby/${id}`, deadline: new Date(Date.now() + h * 3_600_000) });
+    const fall: [string, Parameters<typeof dashboardStand>[0], string, string, string][] = [
+      ["nächstes Spiel", { games: [spiel], open: [], teamCount: 1 }, "stand.act.lobby", "Zur Lobby", "Go to lobby"],
+      ["offene Lobby", { games: [], open: [{ id: "o", number: 3, team: "T" }], teamCount: 1 }, "stand.act.lobby", "Zur Lobby", "Go to lobby"],
+      ["teamlos", { games: [], open: [], teamCount: 0 }, "home.createTeam", "Team gründen", "Create a team"],
+      ["mit Team ohne Spiel", { games: [], open: [], teamCount: 2 }, "nav.findGame", "Spiel suchen", "Find a game"],
+      ["eine Herausforderung", { games: [], open: [], teamCount: 1, incoming: [ch("x")] }, "stand.act.challenge", "Herausforderung ansehen", "View challenge"],
+      ["zwei Herausforderungen", { games: [], open: [], teamCount: 1, incoming: [ch("x"), ch("y", 60)] }, "stand.act.challenges", "Herausforderungen ansehen (2)", "View challenges (2)"],
+    ];
+    for (const [name, eingabe, key, de0, en0] of fall) {
+      const a = stand(eingabe).action;
+      expect(a.key, name).toBe(key);
+      expect(de(a.key, a.vars), name).toBe(de0);
+      expect(a.label, name).toBe(de0);
+      expect(en(a.key, a.vars), name).toBe(en0);
+    }
+    // zweite Zeile (Spiel und Herausforderung gleichzeitig): beide Schlüssel stimmen
+    const beide = stand({ games: [spiel], open: [], teamCount: 1, incoming: [ch("x", 72)] });
+    expect(beide.action.key).toBe("stand.act.lobby");
+    expect(beide.second?.action.key).toBe("stand.act.challenge");
+  });
   it("Herausforderung (Einzahl, Mehrzahl mit Zahl)", () => {
     const ch = (id: string) => ({ id, fromTeam: "A", toTeam: "B", startsAt: new Date(Date.now() + 5 * 3_600_000) });
     const eins = stand({ games: [], open: [], teamCount: 1, incoming: [ch("x")] }).action;
