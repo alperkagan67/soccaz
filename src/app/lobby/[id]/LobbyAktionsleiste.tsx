@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ganzSichtbar, HAUPTKNOPF, istSichtbar, leeresPflichtfeld, leisteZeigen, scrollWeg, vonKopfzeileGeschnitten, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
+import { HAUPTKNOPF, istSichtbar, leeresPflichtfeld, scrollWeg, leisteSichtbar, type LobbyLeiste } from "@/lib/lobby-hauptaktion";
 
 const FOKUSSIERBAR = "a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled])";
 
@@ -46,9 +46,8 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
       setHref(knoepfe[0]?.getAttribute("href") ?? null);
       // nie unter dem Fokus wegnehmen: wer mit der Tastatur auf der Leiste steht, muss sie auslösen können
       const fokussiert = Boolean(document.activeElement?.closest("[data-lobby-leiste]"));
-      // nie beides: auch ein von der Kopfzeile abgeschnittener echter Knopf (unten sichtbarer Teil) zählt als sichtbar; dann genügt Zurückscrollen
-      const imBild = ziele.some((e) => ganzSichtbar(e.getBoundingClientRect(), oben, unten) || vonKopfzeileGeschnitten(e.getBoundingClientRect(), oben));
-      setZeigen(leisteZeigen(knoepfe.length, imBild, fokussiert));
+      // nie beides (auch ein von der Kopfzeile abgeschnittener Hauptknopf zählt als sichtbar): die Entscheidung steht als reine Funktion in lobby-hauptaktion.ts und ist dort unit-geprüft
+      setZeigen(leisteSichtbar(knoepfe.map((e) => e.getBoundingClientRect()), ziele.map((e) => e.getBoundingClientRect()), oben, unten, fokussiert));
     };
     const spaeter = () => {
       if (!bild) bild = requestAnimationFrame(pruefe);

@@ -71,7 +71,18 @@ export function ganzSichtbar(r: { top: number; bottom: number; height: number },
   return r.height > unten - oben ? r.top < (oben + unten) / 2 : r.bottom <= unten + 1;
 }
 
-/** Von der Kopfzeile abgeschnitten: der echte Knopf ragt nach oben ins Bild (sein unterer Teil ist unter der Kopfzeile zu sehen)? Dann keine Leiste (nie beides), es genügt zurückzuscrollen. Unten ist es anders: ein Knopf, der unten teilweise im Bild steht, liegt hinter Leiste und Streifen und ist nicht zu sehen. */
+/** Von der Kopfzeile abgeschnitten: der echte Knopf ragt nach oben ins Bild (sein unterer Teil ist unter der Kopfzeile zu sehen)? Dann keine Leiste (nie beides), es genügt zurückzuscrollen. Bewusst schon ab 2 px sichtbarem Rest (wie L8, das jeden sichtbaren Rest zählt): lieber keine Leiste als beides. Unten ist es anders: ein Knopf, der unten teilweise im Bild steht, liegt hinter Leiste und Streifen und ist nicht zu sehen. */
 export function vonKopfzeileGeschnitten(r: { top: number; bottom: number; height: number }, oben: number): boolean {
   return r.height > 0 && r.top < oben - 1 && r.bottom > oben + 1;
+}
+
+type Rechteck = { top: number; bottom: number; height: number };
+
+/**
+ * Die ganze Entscheidung der Leiste aus Maßen: Zeigen nur bei genau einem Hauptknopf, wenn weder ein Ziel ganz frei zu sehen ist noch ein HAUPTKNOPF von der Kopfzeile abgeschnitten wird
+ * (nie beides). Die Abschneide-Regel gilt nur für Knöpfe, nicht für das Spielort-Feld: dort steht unter der Kopfzeile nur Innenabstand, nichts Bedienbares. Hat die Leiste den Fokus, bleibt sie.
+ */
+export function leisteSichtbar(knoepfe: Rechteck[], ziele: Rechteck[], oben: number, unten: number, fokussiert = false): boolean {
+  const imBild = ziele.some((r) => ganzSichtbar(r, oben, unten)) || knoepfe.some((r) => vonKopfzeileGeschnitten(r, oben));
+  return leisteZeigen(knoepfe.length, imBild, fokussiert);
 }
