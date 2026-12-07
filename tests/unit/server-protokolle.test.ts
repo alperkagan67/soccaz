@@ -35,6 +35,12 @@ describe.each(["Caddyfile", "Caddyfile.staging"])("%s", (datei) => {
     expect(global).toMatch(/log default \{\s*format filter \{\s*wrap json\s*fields \{/);
     for (const feld of ["request>uri delete", "request>headers delete", "resp_headers delete"]) expect(global).toContain(feld);
   });
+  it("Fehlerprotokoll ohne Adresse des Absenders: remote_ip, remote_port, client_ip werden gelöscht, nicht nur gekürzt (Projektregel: keine IP-Speicherung)", () => {
+    for (const feld of ["request>remote_ip delete", "request>remote_port delete", "request>client_ip delete"]) expect(global).toContain(feld);
+    // Gegenprobe: jedes dieser Felder steht NUR mit delete im Filter (kein ip_mask, keine andere Behandlung)
+    for (const feld of ["remote_ip", "remote_port", "client_ip"]) expect([...global.matchAll(new RegExp(`request>${feld}\\s+(\\S+)`, "g"))].map((m) => m[1])).toEqual(["delete"]);
+    expect(global).not.toContain("ip_mask");
+  });
   it("kein Zugriffsprotokoll (im Seitenblock keine log-Anweisung) und keine Zugangsdaten im Protokoll", () => {
     expect(c.slice(global.length)).not.toMatch(/^\s*(log|log_append)\b/m);
     expect(c).not.toContain("log_credentials");
