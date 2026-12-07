@@ -8,7 +8,8 @@ import { getRequest, myAdminTeams } from "@/server/requests";
 import { db } from "@/db";
 import { matches, teams } from "@/db/schema";
 import { eq } from "drizzle-orm";
-import { teamRoster, teamStrength } from "@/server/roster";
+import { isPlatformAdmin } from "@/lib/roles";
+import { teamRosterFuer, teamStrength } from "@/server/roster";
 import { guestRosterView } from "@/lib/guest-roster";
 import { AcceptForm } from "./AcceptForm";
 import { CancelButton } from "./CancelButton";
@@ -37,7 +38,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
     : null;
   const acceptTeams = adminTeams.filter((t) => t.id !== request.teamId && (!challenge || t.id === challenge.id));
 
-  const [roster, strength] = await Promise.all([teamRoster(request.teamId), teamStrength(request.teamId)]);
+  const [roster, strength] = await Promise.all([teamRosterFuer(request.teamId, { id: user?.id ?? null, plattformAdmin: isPlatformAdmin(user) }), teamStrength(request.teamId)]);
 
   const closedText =
     request.status === "matched"
@@ -82,7 +83,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
           <ul className="space-y-1 text-sm">
             {roster.map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-2">
-                <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link>
+                {m.felderSichtbar ? <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link> : <span>{m.name}</span>}
                 <span className="text-xs text-muted">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
