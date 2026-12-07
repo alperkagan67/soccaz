@@ -453,14 +453,24 @@ test("Leiste, gescrollt: Spielort-Karte halb unter der Kopfzeile = Leiste; Haupt
   // 2) Hauptknopf: nach dem Setzen der Halle ist „Bereit machen“ der echte Hauptknopf; halb unter der Kopfzeile = keine Leiste
   await halleSetzen(matchId);
   await bereit("bereit");
-  const knopf = await a.evaluate(() => {
+  const zweiBilder = () => a.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // die Leiste prüft je Bild
+  const knopfLage = () => a.evaluate(() => {
     const kopf = document.querySelector("body header.sticky")!.getBoundingClientRect().bottom;
     const k = [...document.querySelectorAll<HTMLElement>("main .lk-btn-haupt, main .btn-primary")].find((e) => !e.closest("[data-lobby-leiste]") && e.checkVisibility())!;
-    window.scrollBy({ top: k.getBoundingClientRect().top - kopf + k.getBoundingClientRect().height / 2, behavior: "instant" });
     const r = k.getBoundingClientRect();
-    return { kopf, oben: r.top, unten: r.bottom };
+    return { kopf, oben: r.top, unten: r.bottom, hoehe: r.height };
   });
-  expect(knopf.oben, "Aufbau: der Knopf beginnt über der Kopfzeile").toBeLessThan(knopf.kopf);
-  expect(knopf.unten, "Aufbau: sein unterer Teil ist zu sehen").toBeGreaterThan(knopf.kopf + 4);
+  // erst ganz über die Kopfzeile hinaus scrollen: der Knopf ist nicht zu sehen, die Leiste STEHT (Ausgangslage, sonst bewiese „keine Leiste“ nichts)
+  let l = await knopfLage();
+  await a.evaluate((d) => window.scrollBy({ top: d, behavior: "instant" }), l.unten - l.kopf + 40);
+  await zweiBilder();
+  await expect(a.locator("[data-lobby-leiste]"), "Ausgangslage: Knopf über der Kopfzeile, die Leiste steht").toHaveCount(1);
+  // dann zurück, bis der Knopf halb unter der Kopfzeile steht
+  l = await knopfLage();
+  await a.evaluate((d) => window.scrollBy({ top: d, behavior: "instant" }), l.oben - l.kopf + l.hoehe / 2);
+  await zweiBilder();
+  l = await knopfLage();
+  expect(l.oben, "Aufbau: der Knopf beginnt über der Kopfzeile").toBeLessThan(l.kopf);
+  expect(l.unten, "Aufbau: sein unterer Teil ist zu sehen").toBeGreaterThan(l.kopf + 4);
   await expect(a.locator("[data-lobby-leiste]"), "Hauptknopf halb unter der Kopfzeile: keine Leiste").toHaveCount(0);
 });

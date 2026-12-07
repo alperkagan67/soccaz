@@ -180,4 +180,11 @@ describe("leisteSichtbar: die ganze Entscheidung aus Maßen (PR1, Delta-Review)"
     expect(leisteSichtbar([r(300, 344), r(400, 444)], [], OBEN, UNTEN)).toBe(false);
     expect(leisteSichtbar([r(300, 344)], [r(300, 344)], OBEN, UNTEN, true)).toBe(true);
   });
+  it("die Komponente ruft die Entscheidung nur über leisteSichtbar auf: jedes setZeigen( ist setZeigen(leisteSichtbar( und es steht keine eigene Logik daneben", () => {
+    const q = lesen("src/app/lobby/[id]/LobbyAktionsleiste.tsx");
+    const aufrufe = q.match(/setZeigen[(]/g) ?? [];
+    expect(aufrufe.length, "genau ein setZeigen-Aufruf").toBe(1);
+    expect(q).toContain("setZeigen(leisteSichtbar(");
+    for (const eigene of ["ganzSichtbar", "vonKopfzeileGeschnitten", "leisteZeigen"]) expect(q, eigene + " nur in lobby-hauptaktion.ts").not.toContain(eigene);
+  });
 });
