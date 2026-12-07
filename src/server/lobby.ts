@@ -30,6 +30,8 @@ import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
 import { lobbyPhase, phaseAktiv } from "@/lib/lobby-phase";
 import { secureRandom, shuffle } from "@/lib/tournament";
+import { maskiereGruppe } from "@/lib/profil-felder";
+import { isPlatformAdmin as istPlattformAdmin } from "@/lib/roles";
 import { teamRoster, teamStrength, type RosterMember } from "./roster";
 import { walletBalance } from "./ledger";
 import { kennung } from "@/lib/kennung";
@@ -96,6 +98,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       userId: users.id,
       name: sql<string>`coalesce(${users.nickname}, ${users.name})`, // Spitzname, sonst Name
       isVerifiedPro: users.isVerifiedPro,
+      profilOffen: users.profilePublic,
       teamId: matchParticipants.teamId,
       fromOutside: matchParticipants.isSubstitute,
       readyAt: matchParticipants.readyAt,
@@ -107,7 +110,8 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
     .orderBy(asc(matchParticipants.joinedAt), asc(users.name));
 
   const rankInTeam = new Map<string, number>();
-  const participants = rows.map((p) => {
+  const feldBetrachter = { id: viewer?.id ?? null, plattformAdmin: istPlattformAdmin(viewer) }; // Profilsicht: Position/Wertung/Profi/Link privater Profile nur für die Gruppe
+  const participants = maskiereGruppe(rows, feldBetrachter).map((p) => {
     const rank = p.teamId ? (rankInTeam.get(p.teamId) ?? 0) : 0;
     if (p.teamId) rankInTeam.set(p.teamId, rank + 1);
     return { ...p, isSubstitute: isSubstituteByRank(rank, p.fromOutside), ready: p.readyAt !== null, paid: p.paidCents > 0 };
@@ -133,9 +137,9 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   const active = phaseAktiv(phase);
   const pendingStrangers = participants.filter((p) => p.teamId === null);
 
-  const roster: Record<string, RosterMember[]> = {
-    [match.homeId]: await teamRoster(match.homeId),
-    [match.awayId]: await teamRoster(match.awayId),
+  const roster: Record<string, (RosterMember & { felderSichtbar: boolean })[]> = {
+    [match.homeId]: maskiereGruppe(await teamRoster(match.homeId), feldBetrachter),
+    [match.awayId]: maskiereGruppe(await teamRoster(match.awayId), feldBetrachter),
   };
   const strength = { [match.homeId]: await teamStrength(match.homeId), [match.awayId]: await teamStrength(match.awayId) };
 

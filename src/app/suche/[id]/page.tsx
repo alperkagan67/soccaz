@@ -8,6 +8,8 @@ import { getRequest, myAdminTeams } from "@/server/requests";
 import { db } from "@/db";
 import { matches, teams } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { maskiereGruppe } from "@/lib/profil-felder";
+import { isPlatformAdmin } from "@/lib/roles";
 import { teamRoster, teamStrength } from "@/server/roster";
 import { guestRosterView } from "@/lib/guest-roster";
 import { AcceptForm } from "./AcceptForm";
@@ -80,9 +82,9 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
         </div>
         {user ? (
           <ul className="space-y-1 text-sm">
-            {roster.map((m) => (
+            {maskiereGruppe(roster, { id: user.id, plattformAdmin: isPlatformAdmin(user) }).map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-2">
-                <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link>
+                {m.felderSichtbar ? <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link> : <span>{m.name}</span>}
                 <span className="text-xs text-muted">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
               </li>
             ))}

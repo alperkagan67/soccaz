@@ -5,9 +5,9 @@ import { playerStats } from "@/db/schema-community";
 import { initialTeamElo } from "@/lib/elo";
 import { teamStats } from "@/db/schema-community";
 
-export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number };
+export type RosterMember = { userId: string; name: string; position: string | null; isVerifiedPro: boolean; isAdmin: boolean; elo: number | null; matches: number; profilOffen: boolean };
 
-/** Alle Mitglieder eines Teams mit Position und Spielstärke, Admins zuerst. Öffentlich sichtbar wie die Teamseite. */
+/** Alle Mitglieder eines Teams mit Position und Spielstärke, Admins zuerst. ROH: Aufrufer müssen mit `maskiereGruppe` (profil-felder.ts) maskieren, bevor sie etwas anzeigen. */
 export async function teamRoster(teamId: string): Promise<RosterMember[]> {
   const rows = await db
     .select({ userId: users.id, name: users.name, position: users.position, isVerifiedPro: users.isVerifiedPro, role: teamMembers.role, elo: playerStats.elo, matches: playerStats.matches, profilePublic: users.profilePublic })
@@ -16,7 +16,7 @@ export async function teamRoster(teamId: string): Promise<RosterMember[]> {
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
     .where(eq(teamMembers.teamId, teamId))
     .orderBy(asc(teamMembers.role), asc(users.name));
-  return rows.map((r) => ({ userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0 }));
+  return rows.map((r) => ({ userId: r.userId, name: r.name, position: r.position, isVerifiedPro: r.isVerifiedPro, isAdmin: r.role === "admin", elo: r.matches ? r.elo : null, matches: r.matches ?? 0, profilOffen: r.profilePublic }));
 }
 
 export async function teamStrength(teamId: string): Promise<{ elo: number; matches: number }> {
