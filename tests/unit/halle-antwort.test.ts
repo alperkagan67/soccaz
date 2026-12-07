@@ -14,17 +14,46 @@ describe("beiErfolg", () => {
     for (const r of [undefined, { error: "Diese Anfrage ist schon beantwortet." }, { fieldErrors: { reason: "x" } }]) {
       expect(await beiErfolg(r, melde, "Danke")).toBe(r);
     }
-    expect(melde).not.toHaveBeenCalled();
+    expect(melde.mock.calls.every(([t]) => t === "")).toBe(true); // nie ein Text, nur das Leeren
+    melde.mockClear();
     const ok = { ok: true };
     expect(await beiErfolg(Promise.resolve(ok), melde, "Danke")).toBe(ok);
-    expect(melde).toHaveBeenCalledExactlyOnceWith("Danke");
+    expect(melde.mock.calls.map(([t]) => t)).toEqual(["", "Danke"]);
+  });
+  it("leert eine frühere Erfolgsmeldung beim nächsten Klick, auch wenn dieser mit einem Fehler endet (H1)", async () => {
+    let angezeigt = "";
+    const melde = (t: string) => { angezeigt = t; };
+    await beiErfolg({ ok: true }, melde, "Danke, die Halle ist als frei gemeldet.");
+    expect(angezeigt).toBe("Danke, die Halle ist als frei gemeldet.");
+    await beiErfolg({ error: "Diese Anfrage ist schon beantwortet." }, melde, "Danke, die Halle ist als frei gemeldet.");
+    expect(angezeigt).toBe(""); // die Meldung widerspricht dem Fehler an der Karte nicht mehr
+  });
+});
+
+describe("beiErfolg: überlappende Klicks auf zwei Karten", () => {
+  it("die spätere Antwort der ersten Karte (ok) überdeckt den Fehler der zweiten nicht", async () => {
+    let angezeigt = "";
+    const melde = (t: string) => { angezeigt = t; };
+    let erste!: (r: { ok: true }) => void;
+    const ersteAntwort = new Promise<{ ok: true }>((res) => { erste = res; });
+    const p1 = beiErfolg(ersteAntwort, melde, "Danke, die Halle ist als frei gemeldet."); // Klick 1, Antwort kommt später
+    const p2 = beiErfolg({ error: "Diese Anfrage ist schon beantwortet." }, melde, "Danke, die Halle ist als frei gemeldet."); // Klick 2, Fehler zuerst
+    await p2;
+    erste({ ok: true });
+    await p1;
+    expect(angezeigt).toBe(""); // die veraltete Erfolgsmeldung wird verworfen
+  });
+  it("ohne Überlappung meldet der Erfolg wie bisher", async () => {
+    let angezeigt = "";
+    await beiErfolg({ ok: true }, (t) => { angezeigt = t; }, "Danke");
+    expect(angezeigt).toBe("Danke");
   });
 });
 
 describe("AntwortRahmen", () => {
   it("leerer Status-Bereich vor den Karten, kein Text ohne Meldung", () => {
     const m = renderToStaticMarkup(createElement(AntwortRahmen, null, createElement("p", null, "Karten")));
-    expect(m).toBe('<div role="status" data-testid="halle-antwort"></div><p>Karten</p>');
+    expect(m).toBe('<div role="status" data-testid="halle-antwort" tabindex="-1" class="scroll-mt-20 outline-none focus-visible:ring-2 focus-visible:ring-accent-fg"></div><p>Karten</p>');
   });
 });
 
@@ -35,16 +64,19 @@ describe("zweimal derselbe Wortlaut", () => {
     expect(zwei.text).toBe(eins.text);
     expect(zwei.nr).toBe(eins.nr + 1);
     const f = lies("src/app/halle/Antwort.tsx");
-    expect(f).toContain("<p key={nr} ");
-    expect(f).toContain("setStand((alt) => naechsteMeldung(alt, neu))");
+    expect(f).toContain("<p key={nr} className=");
+    expect(f).toContain("setStand((alt) => naechsteMeldung(alt, neu, a))");
   });
 });
 
 describe("Verdrahtung", () => {
   it("jede Antwort der Halle auf /halle meldet ihren Erfolg", () => {
     const seite = lies("src/app/halle/page.tsx");
-    expect(seite.match(/erfolg=/g)).toHaveLength(4);
-    expect(seite).not.toMatch(/<ActionButton|<ConfirmDialog/);
+    const huelle = lies("src/app/halle/AnfrageAntwort.tsx");
+    expect(seite.match(/erfolg=/g)).toHaveLength(2); // Turnier: Zusage und Ablehnung
+    expect(huelle.match(/erfolg=/g)).toHaveLength(2); // Spiel: frei und belegt
+    expect(seite).toContain("<AnfrageAntwort");
+    expect(seite + huelle).not.toMatch(/<ActionButton|<ConfirmDialog/);
     expect(seite).toContain("<AntwortRahmen>");
   });
   it("das Ablehnen-Formular behält vor der Hydration die Server-Aktion selbst (Absenden ohne JavaScript)", () => {

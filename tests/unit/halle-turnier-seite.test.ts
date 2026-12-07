@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // /halle bei TURNIER_ONLY: keine Spielanfragen und kein Onboarding-Link (die Aktionen wären gesperrt: Sackgasse), die Zusage zu Turnieren bleibt.
 const stand = vi.hoisted(() => ({ gesperrt: false, zusagen: 1, anfragenGelesen: 0, aufAnfrage: false }));
 vi.mock("next/server", () => ({ connection: async () => {} }));
+vi.mock("@/server/locale", async () => { const { translator } = await import("@/lib/i18n"); return { getT: async () => ({ locale: "de", t: translator("de") }) }; });
+vi.mock("@/server/session", () => ({ getCurrentUser: async () => ({ id: "b1" }) })); // Titel der Seite (Backlog 680 c)
+vi.mock("@/server/venue-access-rules", () => ({ isVenueManager: async () => true }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push() {}, refresh() {} }), usePathname: () => "/halle", redirect: () => {}, notFound: () => {} }));
 vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Paket L6b: die Seite fragt den Look-Schalter; hier gilt die bisherige Darstellung
 vi.mock("@/server/zahlungen-aus", () => ({ zahlungenAus: async () => true })); // Backlog 434

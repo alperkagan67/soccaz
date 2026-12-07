@@ -48,7 +48,7 @@ test("Zahlungen AUS: ungebundenes Spiel ohne Kartenformular, abrechnungsgebunden
   await query("update matches set final_share_cents = 1000 where id = $1", [matchId]); // Abrechnung hat begonnen
   await a.goto(`/lobby/${matchId}`);
   await expect(a.getByTestId("card-form")).toBeVisible();
-  await a.getByLabel(/Ich erlaube Soccaz/).check();
+  await a.getByLabel(/Ich erlaube Socaz/).check();
   await clickReady(a.getByTestId("card-fake"));
   await expect(a.getByTestId("card-ready-text")).toBeVisible({ timeout: 15_000 });
 });
@@ -58,7 +58,7 @@ test("Kurzlauf: Schalter bei offener Seite umlegen, Klick auf Karte hinterlegen:
   const { a, matchId } = await setupLobby(browser, "kzc");
   await a.goto(`/lobby/${matchId}`);
   await expect(a.getByTestId("card-form")).toBeVisible();
-  await a.getByLabel(/Ich erlaube Soccaz/).check();
+  await a.getByLabel(/Ich erlaube Socaz/).check();
 
   await setPlatformSetting("payments_enabled", false); // bei offener Seite
   await clickReady(a.getByTestId("card-fake"));

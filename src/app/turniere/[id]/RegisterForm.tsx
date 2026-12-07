@@ -34,7 +34,7 @@ export function RegisterForm({ tournamentId, teams, mindest, aus = false, noMone
           <p className="text-sm text-muted">Dein Team: {teams[0].name} ({teams[0].spieler} Spieler)</p>
         </>
       )}
-      <p className="text-xs text-muted" data-testid="paymode-info">Du meldest dein Team an. Deine Spieler treten danach auf der Turnierseite selbst bei.{noMoney ? "" : " Bezahlen kann jeder Spieler für sich, oder du als Captain für das ganze Team oder für einzelne Spieler."}</p>
+      <p className="text-sm text-muted" data-testid="paymode-info">Du meldest dein Team an. Deine Spieler treten danach auf der Turnierseite selbst bei.{noMoney ? "" : " Bezahlen kann jeder Spieler für sich, oder du als Captain für das ganze Team oder für einzelne Spieler."}</p>
       {zuKlein ? (
         <div className="card space-y-2" data-testid="team-zu-klein" role="status">
           <p className="font-semibold">Dein Team hat erst {team.spieler} von {mindest} Spielern.</p>
@@ -46,7 +46,7 @@ export function RegisterForm({ tournamentId, teams, mindest, aus = false, noMone
       ) : (
         <SubmitButton pending={pending}>Team anmelden</SubmitButton>
       )}
-      <p className="text-xs text-muted" data-testid="register-hint">{aus ? ZAHLUNGEN_AUS_HINWEIS : noMoney ? "" : ZP.hintLater}</p>
+      <p className="text-sm text-muted" data-testid="register-hint">{aus ? ZAHLUNGEN_AUS_HINWEIS : noMoney ? "" : ZP.hintLater}</p>
       {state?.error && <FieldError message={state.error} />}
     </form>
   );
