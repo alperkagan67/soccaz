@@ -27,6 +27,14 @@
 //     --force-with-lease, --force-if-includes oder +refspec; ausserdem
 //     --mirror und --all.
 //  4. Push auf main/master (Ziel main, HEAD:main, refs/heads/main).
+//     EINZIGE Ausnahme: das private Backup-Repo des Wissensordners
+//     (<Herdr-Ordner>), erkannt nur an der echten Remote-URL (get-url und
+//     get-url --push, alle Eintraege), nie an einem Pfad. Erlaubt ist dann nur
+//     eine einfache Kette (nur &&; cd, git add/commit/status) mit EINEM
+//     abschliessenden "git push", "git push origin main", "git push -u origin
+//     main" oder "git push origin HEAD:main". Beruehrt ein Befehl mit push das
+//     Backup-Repo und passt nicht genau dazu, wird er blockiert (fail-closed).
+//     Die Deny-Regeln in settings.json gelten unabhaengig davon weiter.
 //  5. drizzle-kit push / prisma db push / db:push gegen fremde DBs: blockiert,
 //     wenn der Befehl eine Datenbank-URL mit anderem Host als localhost /
 //     127.0.0.1 enthaelt oder prod/production nennt.
@@ -56,7 +64,9 @@
 //  - Ein reines "git push" ohne Ziel wird nicht blockiert (der aktuelle Branch
 //    ist dem Hook nicht bekannt); dafuer sorgt Branch Protection auf main.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 
 const MAX_DEPTH = 5;
 const MAX_PARSE_DEPTH = 100;
@@ -228,10 +238,125 @@ function checkPush(rest) {
   for (const a of rest) {
     if (a.startsWith("-")) continue;
     if (/^(\+?[^:\s]*:)?(refs\/heads\/)?(main|master)$/.test(a)) {
-      return "Push auf main/master ist gesperrt (nur per PR).";
+      return MAIN_GESPERRT;
     }
   }
   return null;
+}
+
+// ------------------------------------------------- Ausnahme: Backup-Repo Wissen
+
+const MAIN_GESPERRT = "Push auf main/master ist gesperrt (nur per PR).";
+const WISSEN_GESPERRT = "Im Backup-Repo des Wissensordners ist nur der einfache push auf origin/main erlaubt.";
+const WISSEN_URL = /^(https:\/\/github\.com\/|git@github\.com:)alperkagan67\/aga-os-wissen(\.git)?$/;
+const PUSH_FORMEN = new Set(["", "origin main", "-u origin main", "origin HEAD:main"]);
+
+// Beim Pruefen gesammelt: kam ein git push vor, und welche Ordner (cd, git -C) nennt der Befehl?
+const gesehen = { push: false, ordner: [] };
+
+/** Ordner wie die Bash ihn meint; null, wenn das nicht sicher ist. */
+function ordnerPfad(basis, ziel) {
+  if (!ziel || /^[-~]|[$`*?[{]/.test(ziel)) return null;
+  let z = ziel;
+  if (process.platform === "win32" && z.startsWith("/")) {
+    const m = /^\/([a-zA-Z])(\/.*)?$/.exec(z); // Git Bash: /c/... ; /tmp u. a. sind nicht sicher abbildbar
+    if (!m) return null;
+    z = `${m[1]}:${m[2] ?? "/"}`;
+  }
+  if (resolve(z) === z || /^[a-zA-Z]:/.test(z)) return resolve(z);
+  return basis ? resolve(basis, z) : null;
+}
+
+/** Alle Fetch- und Push-URLs von origin (inkl. pushurl und insteadOf); leer bei jedem Fehler. */
+function originUrls(dir) {
+  const lesen = (extra) =>
+    execFileSync("git", ["-C", dir, "remote", "get-url", ...extra, "--all", "origin"], { encoding: "utf8", timeout: 5000, stdio: ["ignore", "pipe", "ignore"] })
+      .split("\n")
+      .map((z) => z.trim())
+      .filter(Boolean);
+  try {
+    return [...lesen([]), ...lesen(["--push"])];
+  } catch {
+    return [];
+  }
+}
+
+function beruehrtWissen(cwd) {
+  let hier = cwd;
+  const kandidaten = new Set(cwd ? [cwd] : []);
+  for (const { art, ziel } of gesehen.ordner) {
+    const dir = ordnerPfad(hier, ziel);
+    if (!dir) continue;
+    kandidaten.add(dir);
+    if (art === "cd") hier = dir;
+  }
+  return [...kandidaten].some((d) => originUrls(d).some((u) => WISSEN_URL.test(u)));
+}
+
+/** Strenger Zerleger: nur Woerter, Anfuehrungszeichen und &&. Alles andere: null. */
+function einfacheKette(text) {
+  const teil = /[ \t]+|(&&)|'([^'\r\n]*)'|"((?:[^"$`\\\r\n]|\\(?![$`"\\\r\n]))*)"|([\p{L}\p{N}_./:=+@,-]+)/uy;
+  const kette = [[]];
+  let wort = null;
+  const ende = () => {
+    if (wort !== null) kette.at(-1).push(wort);
+    wort = null;
+  };
+  const s = text.trim();
+  while (teil.lastIndex < s.length) {
+    const m = teil.exec(s);
+    if (!m) return null;
+    const inhalt = m[2] ?? m[3] ?? m[4];
+    if (inhalt !== undefined) wort = (wort ?? "") + inhalt;
+    else {
+      ende();
+      if (m[1]) kette.push([]);
+    }
+  }
+  ende();
+  return kette;
+}
+
+function commitHarmlos(args) {
+  for (let k = 0; k < args.length; k++) {
+    if (args[k] === "-m" || args[k] === "-am") k++;
+    else if (args[k] !== "-a" && args[k] !== "-q") return false;
+  }
+  return true;
+}
+
+/** true nur, wenn der ganze Befehl eindeutig ein erlaubter Push in das Backup-Repo ist. */
+function wissenPushErlaubt(command, cwd) {
+  const kette = einfacheKette(command);
+  if (!kette || !cwd) return false;
+  let hier = cwd;
+  const gitOrdner = new Set();
+  for (let n = 0; n < kette.length; n++) {
+    const [name, ...args] = kette[n];
+    const letzter = n === kette.length - 1;
+    if (name === "cd" && args.length === 1 && !letzter) {
+      hier = ordnerPfad(hier, args[0]);
+      if (!hier) return false;
+      continue;
+    }
+    if (name !== "git") return false;
+    let dir = hier;
+    if (args[0] === "-C") {
+      dir = ordnerPfad(hier, args[1]);
+      args.splice(0, 2);
+    }
+    if (!dir) return false;
+    gitOrdner.add(dir);
+    const [sub, ...rest] = args;
+    if (letzter) {
+      if (sub !== "push" || !PUSH_FORMEN.has(rest.join(" ")) || gitOrdner.size !== 1) return false;
+      const urls = originUrls(dir);
+      return urls.length > 0 && urls.every((u) => WISSEN_URL.test(u));
+    }
+    const harmlos = sub === "add" || sub === "status" || (sub === "commit" && commitHarmlos(rest));
+    if (!harmlos) return false;
+  }
+  return false;
 }
 
 function checkDbPush(words) {
@@ -285,9 +410,16 @@ function checkCommand(cmd, depth) {
     if (args.some((a) => /^-r(e(c(u(r(s(e)?)?)?)?)?)?$/i.test(a))) return "Remove-Item -Recurse ist gesperrt.";
   } else if (name === "rd" || name === "rmdir") {
     if (args.some((a) => a.toLowerCase() === "/s")) return "rd/rmdir /s (rekursives Loeschen) ist gesperrt.";
+  } else if (name === "cd" || name === "pushd") {
+    gesehen.ordner.push({ art: "cd", ziel: args[0] });
   } else if (name === "git") {
+    const c = args.indexOf("-C");
+    if (c >= 0) gesehen.ordner.push({ art: "-C", ziel: args[c + 1] });
     const { sub, rest } = gitSubcommand(args);
-    if (sub === "push") return checkPush(rest);
+    if (sub === "push") {
+      gesehen.push = true;
+      return checkPush(rest);
+    }
   } else if (SHELLS.has(name)) {
     for (let a = 0; a < args.length; a++) {
       if (/^-[a-zA-Z]*c[a-zA-Z]*$/.test(args[a]) && args[a + 1] !== undefined) {
@@ -332,10 +464,13 @@ function evaluate(text, depth = 0) {
 
 function main() {
   let command = "";
+  let cwd = null;
   try {
     const raw = readFileSync(0, "utf8");
     if (!raw.trim()) return 0;
-    command = JSON.parse(raw)?.tool_input?.command ?? "";
+    const input = JSON.parse(raw);
+    command = input?.tool_input?.command ?? "";
+    if (typeof input?.cwd === "string" && input.cwd) cwd = input.cwd;
   } catch {
     return 0;
   }
@@ -344,6 +479,10 @@ function main() {
   let reason;
   try {
     reason = evaluate(command);
+    // Bestehende Verbote (Force, mirror, rm, DB) zuerst; nur "Push auf main" kennt die Ausnahme.
+    if ((!reason && gesehen.push && beruehrtWissen(cwd)) || reason === MAIN_GESPERRT) {
+      reason = wissenPushErlaubt(command, cwd) ? null : (reason ?? WISSEN_GESPERRT);
+    }
   } catch (e) {
     reason =
       e instanceof DepthError
