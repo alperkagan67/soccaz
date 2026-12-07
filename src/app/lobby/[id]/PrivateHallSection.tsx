@@ -6,6 +6,7 @@ import { nextQuarterHourInput, toBerlinInputValue } from "@/lib/time";
 import { accessHolders } from "@/server/venue-access-rules";
 import { listPublicVenues } from "@/server/venues";
 import { PrivateHallPanel, type PrivateHallOption, type PrivateHallZustand } from "./PrivateHallPanel";
+import { getT } from "@/server/locale";
 
 type MatchRow = typeof matches.$inferSelect;
 
@@ -47,6 +48,7 @@ export async function PrivateHallSection({ matchId, userId }: { matchId: string;
       hallen={hallen}
       aktuelleHalleId={aktuell}
       frist={frist ? fristText(frist, match.startsAt) : null}
+      locale={(await getT()).locale}
     />
   );
 }

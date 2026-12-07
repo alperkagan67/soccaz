@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { SubmitButton } from "@/components/FormBits";
+import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
 import { useFormAction } from "@/components/useFormAction";
 import { aenderePrivatspielAction } from "@/server/privategame-actions";
 
@@ -22,6 +23,7 @@ export function PrivateHallPanel({
   hallen,
   aktuelleHalleId = null,
   frist = null,
+  locale = DEFAULT_LOCALE,
 }: {
   matchId: string;
   zustand: PrivateHallZustand;
@@ -32,16 +34,18 @@ export function PrivateHallPanel({
   aktuelleHalleId?: string | null;
   /** Fertig formatierte Frist (fristText): angefragt = Antwortfrist der Halle, abgesagt = Frist für die neue Wahl. */
   frist?: string | null;
+  locale?: Locale;
 }) {
+  const t = translator(locale);
   const { state, pending, onSubmit, formAction } = useFormAction(aenderePrivatspielAction.bind(null, matchId));
   const [venueId, setVenueId] = useState(aktuelleHalleId ?? "");
   const gewaehlt = hallen.find((h) => h.id === venueId);
   const formular = (
     <form action={formAction} onSubmit={onSubmit} id="halle-termin" className="space-y-3" data-testid="private-hall-form">
       <div>
-        <label className="label" htmlFor="phVenueId">Halle</label>
+        <label className="label" htmlFor="phVenueId">{t("spielort.labelHalle")}</label>
         <select id="phVenueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
-          <option value="" disabled={!halleName}>{halleName ? `Bleibt: ${halleName}` : "Halle wählen"}</option>
+          <option value="" disabled={!halleName}>{halleName ? t("spielort.bleibt", { name: halleName }) : t("spielort.halleWaehlen")}</option>
           {hallen.map((h) => (
             <option key={h.id} value={h.id}>{h.name} ({h.city})</option>
           ))}
@@ -52,7 +56,7 @@ export function PrivateHallPanel({
           </p>
         )}
       </div>
-      <p className="text-sm text-muted" data-testid="halle-fehlt">Deine Halle fehlt? <a href="/hallen" className="underline">Sag der Halle, sie kann sich unter Hallen anmelden.</a></p>
+      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <a href="/hallen" className="underline">{t("spielort.fehltLink")}</a></p>
       <div>
         <label className="label" htmlFor="phStartsAt">Anstoß (Datum und Uhrzeit)</label>
         <input id="phStartsAt" name="startsAt" type="datetime-local" min={min} step={900} defaultValue={startsAtInput} className="field" required />

@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, translate } from "./i18n";
 /**
  * Backlog 569: Ein Spielort steht fest, wenn eine Plattform-Halle hängt ODER ein Ort eingetragen ist. Ohne beides keine Bestätigung und keine Abbuchung.
  * Unsichtbare Zeichen (Formatzeichen Cf: Zero-Width, Bidi, U+2060, U+FEFF, Soft-Hyphen; dazu Braille-Leerzeichen U+2800, Hangul-Füller U+3164, U+115F, U+1160, U+FFA0) zählen nicht als Inhalt, Steuerzeichen werden zu Leerzeichen: ein „leer“ aussehender Ort ist kein Ort.
@@ -13,7 +14,7 @@ export const hatSpielort = (m: { venueId?: string | null; venueName?: string | n
   Boolean(m.venueId || m.venueName || bereinigeOrt(m.venueText));
 
 /** Backlog 569 (Nutzerentscheid 2026-12-06): ein Spielort ist nur die Auswahl einer Halle aus der Hallenliste, kein Freitext. */
-export const HALLE_WAEHLEN = "Wähle eine Halle.";
+export const HALLE_WAEHLEN = translate(DEFAULT_LOCALE, "spielort.waehleHalle"); // Fehlertexte des Servers sind wie bei den anderen Aktionen Deutsch (DEFAULT_LOCALE)
 
 /**
  * Haken für D3 (Connect, AC-D3-9/-11): EINE Stelle für "diese Halle darf als Spielort gewählt werden". Heute: aktiv und freigegeben.

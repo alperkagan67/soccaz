@@ -296,6 +296,16 @@ const de = {
   "page.turniere.captainsOnly": "Nur Captains melden Teams an",
   "page.turniere.host": "Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an.",
   "page.turniere.hostLink": "So wirst du Veranstalter",
+  // Backlog 569: Spielort nur aus der Hallenliste
+  "spielort.waehleHalle": "Wähle eine Halle.",
+  "spielort.halleWaehlen": "Halle wählen",
+  "spielort.bisher": "Bisher: {name}",
+  "spielort.bleibt": "Bleibt: {name}",
+  "spielort.fehlt": "Deine Halle fehlt?",
+  "spielort.fehltLink": "Sag der Halle, sie kann sich unter Hallen anmelden.",
+  "spielort.keineInStadt": "In {stadt} ist noch keine Halle in der Liste.",
+  "spielort.labelListe": "Halle aus der Liste",
+  "spielort.labelHalle": "Halle",
 } as const;
 
 export type MessageKey = keyof typeof de;
@@ -584,6 +594,15 @@ const en: Record<MessageKey, string> = {
   "page.turniere.captainsOnly": "Only captains register teams",
   "page.turniere.host": "Do you want to host a tournament? Approved organisers create tournaments.",
   "page.turniere.hostLink": "How to become an organiser",
+  "spielort.waehleHalle": "Choose a hall.",
+  "spielort.halleWaehlen": "Choose a hall",
+  "spielort.bisher": "Currently: {name}",
+  "spielort.bleibt": "Stays: {name}",
+  "spielort.fehlt": "Your hall is missing?",
+  "spielort.fehltLink": "Tell the hall it can sign up under Halls.",
+  "spielort.keineInStadt": "There is no hall in {stadt} in the list yet.",
+  "spielort.labelListe": "Hall from the list",
+  "spielort.labelHalle": "Hall",
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { de, en };

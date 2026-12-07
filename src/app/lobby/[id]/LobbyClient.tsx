@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { useHydrated } from "@/components/useHydrated";
+import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
 import {
   assignSubstituteAction,
   unassignParticipantAction,
@@ -215,7 +216,8 @@ export function MyActions({ matchId, mode, ready, hasTeam, main = null, card, au
   );
 }
 
-export function VenueForm({ matchId, venue, hallen, fokus = false }: { matchId: string; venue: string; hallen: { id: string; name: string; city: string }[]; fokus?: boolean }) {
+export function VenueForm({ matchId, venue, hallen, fokus = false, locale = DEFAULT_LOCALE }: { matchId: string; venue: string; hallen: { id: string; name: string; city: string }[]; fokus?: boolean; locale?: Locale }) {
+  const t = translator(locale);
   const { error, pending, run } = useRun();
   // Backlog 569: „Spielort ändern“ (?ort=1) landet im Ortsfeld, wie der Link „Spielort festlegen"
   useEffect(() => {
@@ -256,17 +258,17 @@ export function VenueForm({ matchId, venue, hallen, fokus = false }: { matchId: 
         });
       }}
     >
-      <label className="label" htmlFor="venue">Halle</label>
+      <label className="label" htmlFor="venue">{t("spielort.labelHalle")}</label>
       <div className="flex gap-2">
         <select id="venue" value={value} onChange={(e) => { setValue(e.target.value); setDirty(true); }} className="field scroll-mt-36" data-testid="venue-select">
-          <option value="" disabled>{venue && !idZu(venue) ? `Bisher: ${venue}` : "Halle wählen"}</option>
+          <option value="" disabled>{venue && !idZu(venue) ? t("spielort.bisher", { name: venue }) : t("spielort.halleWaehlen")}</option>
           {hallen.map((h) => (
             <option key={h.id} value={h.id}>{h.name} ({h.city})</option>
           ))}
         </select>
         <button className="btn btn-ghost" disabled={pending || !hydrated} data-testid="venue-save">{pending ? "…" : "Speichern"}</button>
       </div>
-      <p className="text-sm text-muted" data-testid="halle-fehlt">Deine Halle fehlt? <a href="/hallen" className="underline">Sag der Halle, sie kann sich unter Hallen anmelden.</a></p>
+      <p className="text-sm text-muted" data-testid="halle-fehlt">{t("spielort.fehlt")} <a href="/hallen" className="underline">{t("spielort.fehltLink")}</a></p>
       {saved && !error && <p className="text-sm text-accent-fg">{saved}</p>}
       <ErrorText message={error} />
     </form>

@@ -39,6 +39,7 @@ import { isVenueManager } from "@/server/venue-access-rules";
 import { MANDATE_TEXT } from "@/server/payments/card-setup";
 import { expectedScore } from "@/lib/elo";
 import { bereitStand, bestaetigungsStand, canViewLobby, getLobby, ortEingetragenVon, ortNeuBestaetigen } from "@/server/lobby";
+import { getT } from "@/server/locale";
 import { hallenFuerAuswahl } from "@/server/venues";
 import { KeinZugang } from "./KeinZugang";
 import { getScheduling } from "@/server/scheduling";
@@ -511,7 +512,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       {!open && !match.venueName && active && v.canManage && (
         <section id="spielort" className="scroll-mt-20 card space-y-2">
           <h2 className="font-semibold">Spielort</h2>
-          <VenueForm matchId={match.id} venue={match.venueText ?? ""} hallen={ortHallen} fokus={ortAendernGewuenscht} />
+          <VenueForm matchId={match.id} venue={match.venueText ?? ""} hallen={ortHallen} fokus={ortAendernGewuenscht} locale={(await getT()).locale} />
           {(match.homeFinalAt || match.awayFinalAt) && (
             <p className="text-sm text-muted" data-testid="spielort-aenderung-hinweis">Ändert ihr den Ort nach einer Bestätigung, muss das andere Team neu bestätigen; abgebucht wird erst danach.</p>
           )}
