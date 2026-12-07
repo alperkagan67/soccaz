@@ -5,6 +5,7 @@ import { matchParticipants, matchRequests, matches, teams, users } from "@/db/sc
 import { teamStats } from "@/db/schema-community";
 import { initialTeamElo, expectedScore } from "@/lib/elo";
 import { lightFor, type Light } from "@/components/PlayerLight";
+import { spielFest } from "@/lib/spieler-licht";
 import { isSubstituteByRank } from "@/lib/lobby-rules";
 import { berlinDayRange } from "@/lib/time";
 import { listOpenSearches } from "./matchmaking";
@@ -114,7 +115,7 @@ export async function listBoard(filter: BoardFilter = {}): Promise<BoardEntry[]>
       const away = info.get(m.awayTeamId)!;
       if (filter.city && home.city !== filter.city && away.city !== filter.city) continue;
       if (day && !(m.startsAt >= day.from && m.startsAt < day.to)) continue;
-      const confirmed = m.status === "confirmed";
+      const confirmed = spielFest(m);
       const players = (teamId: string): BoardPlayer[] => {
         let rank = 0;
         return parts
