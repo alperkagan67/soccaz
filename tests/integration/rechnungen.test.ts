@@ -30,7 +30,7 @@ vi.mock("@/server/providers/email", () => ({
 import { createInvoicesForMonth, deliverInvoices, invoiceHooks, loadInvoiceData } from "@/server/invoices";
 import { GET as invoicePdf } from "@/app/api/rechnungen/[id]/route";
 
-const PREFIX = "E2E Rech Halle";
+const PREFIX = "Rech Halle";
 const env = { OPERATOR_NAME: "Soccaz Test GmbH", OPERATOR_ADDRESS: "Teststr. 1, 45127 Essen", OPERATOR_EMAIL: "kontakt@test.invalid", OPERATOR_TAX_ID: "DE000000000" };
 let seq = 0;
 const nid = () => `${Date.now().toString(36)}${++seq}`;

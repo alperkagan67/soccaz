@@ -4,8 +4,8 @@ import { describe, expect, it } from "vitest";
 // Wächter: Das Aufräumen der Integrationstests (tests/cleanup.ts) löscht nur Hallen, deren Name mit "E2E " beginnt. Hallen mit anderen Namen sammeln sich in den Test-Datenbanken an
 // (zuletzt weit über 1000; dadurch wurde ein Sitemap-Test rot). Geprüft werden wörtliche Namen und Namens-Konstanten an den Stellen, die Hallen anlegen.
 const ORDNER = "tests/integration";
-/** Legen absichtlich Hallen ohne Präfix an und löschen sie selbst. */
-const AUSNAHMEN = new Set(["cleanup-venues.test.ts", "hallen-seiten.test.ts"]);
+/** Legen absichtlich Hallen ohne Präfix an und löschen sie selbst. rechnungen: Rechnungen halten ihre Halle fest; das gemeinsame Aufräumen dürfte sie nicht löschen (es bräche komplett ab). */
+const AUSNAHMEN = new Set(["cleanup-venues.test.ts", "hallen-seiten.test.ts", "rechnungen.test.ts"]);
 const ANLAGE = /(?:insert\(venues\)\s*\.values\(|createVenue\([^,()]+,\s*|requestVenue\([^,()]+,\s*)[^\n]*?(?:\n[^\n]*?)??name:\s*([`"])((?:(?!\1).)*)\1/g;
 const KONSTANTE = /const (?:PREFIX|name|nm)\b[^=\n]*=\s*(?:\([^)]*\)\s*=>\s*)?([`"])((?:(?!\1).)*Hall(?:(?!\1).)*)\1/g;
 
