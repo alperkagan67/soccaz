@@ -57,7 +57,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
       {hinweis}
       <PageHeader
         title={t("app.greeting", { name: firstName })}
-        meta={profilMeta(user.position, user.city)}
+        meta={profilMeta(user.position, user.city, t)}
         stand={
           <>
             <p className="font-semibold">{stand.line}</p>

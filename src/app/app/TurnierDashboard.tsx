@@ -9,7 +9,7 @@ import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { turnierStatusSchluessel } from "./turnier-status";
-import { positionAnzeige } from "@/lib/position-anzeige";
+import { positionText } from "@/lib/position-anzeige";
 
 const TONE = { registration: "info", payment: "info", running: "ok", finished: "neutral", cancelled: "neutral" } as const;
 
@@ -26,7 +26,7 @@ export async function TurnierDashboard({ user }: { user: { id: string; name: str
     <PageShell width="narrow">
       <PageHeader
         title={tr("app.greeting", { name: firstName })}
-        meta={[positionAnzeige(user.position), user.city].filter(Boolean).join(" · ")}
+        meta={[positionText(user.position, tr), user.city].filter(Boolean).join(" · ")}
         stand={
           <p className="font-semibold" data-testid="turnier-stand">
             {turniere.length === 0 ? tr("app.turnierStand.none") : offen > 0 ? tr(offen === 1 ? "app.turnierStand.one" : "app.turnierStand.many", { n: offen }) : tr("app.turnierStand.done")}
