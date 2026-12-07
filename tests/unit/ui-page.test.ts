@@ -79,7 +79,8 @@ describe("PageShell (M2-2b)", () => {
   });
 
   it("hält unten Platz frei, wenn eine Aktionsleiste im Inhalt steht (nur Handy)", () => {
-    expect(html(el(PageShell, null, "x"))).toContain("max-sm:has-[[data-page-action]]:pb-24");
+    // Backlog 679: der Abstand rechnet mit dem Überstand des Mittelknopfs der Navigation (--bottomnav-over, Rückfall 1rem) statt mit festen 6rem; die Mindesthöhe bleibt 6rem
+    expect(html(el(PageShell, null, "x"))).toContain("max-sm:has-[[data-page-action]]:pb-[calc(var(--bottomnav-over,1rem)+5rem)]");
   });
 
   it("Seitenleiste: nur mit aside, ab lg zweispaltig", () => {

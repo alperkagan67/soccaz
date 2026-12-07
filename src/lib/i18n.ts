@@ -1,6 +1,7 @@
 // Mehrsprachigkeit: Deutsch ist die Hauptsprache, Englisch deckt die zentralen Seiten ab (Navigation, Start, Anmeldung, Fußzeile).
 // Die Sprache wird ausdrücklich gewählt (Cookie, bei Angemeldeten auch im Profil). Der Browser-Header entscheidet nie, damit die deutsche Oberfläche stabil bleibt.
 
+import { HALLE_DE, HALLE_EN } from "@/lib/i18n-halle";
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
 import { HALLE_ONB_DE, HALLE_ONB_EN } from "@/lib/i18n-halle-onboarding";
 
@@ -20,6 +21,9 @@ const de = {
   "nav.teamGame": "Teamspiel",
   "nav.privateGame": "Privatspiel",
   "nav.tournaments": "Turniere",
+  "nav.tournamentsBar": "Turniere",
+  "nav.teamGameBar": "Team\u00ADspiel",
+  "nav.privateGameBar": "Privat\u00ADspiel",
   "nav.profile": "Profil",
   "nav.findGame": "Spiel suchen",
   "nav.signIn": "Anmelden",
@@ -79,6 +83,25 @@ const de = {
   "modes.turnier.text": "Mehrere Teams, K.-o.-System, ein Sieger. Zu privaten Turnieren kommst du über den Einladungslink des Veranstalters.",
   "modes.turnier.view": "Turniere ansehen",
   "modes.turnier.host": "Turnier veranstalten",
+  "modes.section": "Spielarten",
+  "modes.heading": "Was möchtest du spielen?",
+  "modes.team.title": "Teamspiel",
+  "modes.team.text": "Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.",
+  "modes.team.mark": "2 Teams",
+  "modes.team.open": "Offene Spiele ansehen",
+  "modes.private.title": "Privatspiel",
+  "modes.private.text": "Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Dein Team spielt gegen ein anderes Team, die Spieler tragen sich in der Lobby ein.",
+  "modes.private.mark": "Freunde",
+  "modes.private.create": "Privatspiel anlegen",
+  "modes.all.text": "Mehrere Teams, K.-o.-System, Eintritt pro Spieler. Turniere sind privat und laufen über einen Einladungslink des Veranstalters.",
+  "modes.all.textFree": "Mehrere Teams, K.-o.-System. Turniere sind privat und laufen über einen Einladungslink des Veranstalters.",
+  "modes.all.mark": "4 bis 16 Teams",
+  "footer.operators": "Für Hallenbetreiber",
+  "footer.discover": "Entdecken",
+  "footer.helpContact": "Hilfe und Kontakt",
+  "stand.act.lobby": "Zur Lobby",
+  "stand.act.challenge": "Herausforderung ansehen",
+  "stand.act.challenges": "Herausforderungen ansehen ({n})",
   "how.t.lead": "In vier Schritten vom Team zum Turnier. Kostenlos anmelden.",
   "how.t1.title": "Team gründen",
   "how.t1.text": "Melde dich mit Google an und gründe dein Team. Schick den Einladungslink per WhatsApp an deine Mitspieler.",
@@ -298,6 +321,7 @@ const de = {
   "page.turniere.host": "Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an.",
   "page.turniere.hostLink": "So wirst du Veranstalter",
   ...HALLE_ONB_DE,
+  ...HALLE_DE,
 } as const;
 
 export type MessageKey = keyof typeof de;
@@ -310,6 +334,9 @@ const en: Record<MessageKey, string> = {
   "nav.teamGame": "Team game",
   "nav.privateGame": "Private game",
   "nav.tournaments": "Tournaments",
+  "nav.tournamentsBar": "Tour\u00ADnaments",
+  "nav.teamGameBar": "Team game",
+  "nav.privateGameBar": "Private game",
   "nav.profile": "Profile",
   "nav.findGame": "Find a game",
   "nav.signIn": "Sign in",
@@ -368,6 +395,25 @@ const en: Record<MessageKey, string> = {
   "modes.turnier.text": "Several teams, knockout, one winner. You reach private tournaments through the organiser's invite link.",
   "modes.turnier.view": "View tournaments",
   "modes.turnier.host": "Host a tournament",
+  "modes.section": "Game types",
+  "modes.heading": "What do you want to play?",
+  "modes.team.title": "Team game",
+  "modes.team.text": "Your team against another team. The captain opens a lobby that everyone can see, and another team steps up.",
+  "modes.team.mark": "2 teams",
+  "modes.team.open": "View open games",
+  "modes.private.title": "Private game",
+  "modes.private.text": "For your group of friends: not public, by invite link only, no ranking. Your team plays another team, and the players sign up in the lobby.",
+  "modes.private.mark": "Friends",
+  "modes.private.create": "Create a private game",
+  "modes.all.text": "Several teams, knockout format, entry fee per player. Tournaments are private and run through the organiser's invite link.",
+  "modes.all.textFree": "Several teams, knockout format. Tournaments are private and run through the organiser's invite link.",
+  "modes.all.mark": "4 to 16 teams",
+  "footer.operators": "For venue operators",
+  "footer.discover": "Discover",
+  "footer.helpContact": "Help and contact",
+  "stand.act.lobby": "Go to lobby",
+  "stand.act.challenge": "View challenge",
+  "stand.act.challenges": "View challenges ({n})",
   "how.t.lead": "From team to tournament in four steps. Sign up for free.",
   "how.t1.title": "Create a team",
   "how.t1.text": "Sign in with Google and create your team. Send the invite link to your mates via WhatsApp.",
@@ -587,6 +633,7 @@ const en: Record<MessageKey, string> = {
   "page.turniere.host": "Do you want to host a tournament? Approved organisers create tournaments.",
   "page.turniere.hostLink": "How to become an organiser",
   ...HALLE_ONB_EN,
+  ...HALLE_EN,
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { de, en };

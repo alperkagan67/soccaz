@@ -6,9 +6,11 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/Button";
 import { Field, FIELD_CONTROL } from "@/components/ui/Field";
 import { useFormAction } from "@/components/useFormAction";
+import { translator, type Locale } from "@/lib/i18n";
 import type { ActionState } from "@/lib/validation";
 
-export function EinladenForm({ action, uid }: { action: (prev: ActionState, formData: FormData) => Promise<ActionState>; uid: string }) {
+export function EinladenForm({ action, uid, locale = "de" }: { action: (prev: ActionState, formData: FormData) => Promise<ActionState>; uid: string; locale?: Locale }) {
+  const t = translator(locale);
   const { state, pending, onSubmit, formAction } = useFormAction(action);
   const ref = useRef<HTMLFormElement>(null);
   const fehler = !pending ? state?.error : undefined;
@@ -23,17 +25,17 @@ export function EinladenForm({ action, uid }: { action: (prev: ActionState, form
       className="space-y-4"
       data-testid="einladen-form"
     >
-      <Field name="email" label="E-Mail-Adresse (Google)" required error={fehler} hint="Es wird keine E-Mail verschickt: sag der Person Bescheid. Der Zugang gilt ab ihrer ersten Anmeldung mit Google.">
+      <Field name="email" label={t("halle.mitarbeiter.email")} locale={locale} required error={fehler} hint={t("halle.mitarbeiter.emailHinweis")}>
         <input id={`mitarbeiter-email-${uid}`} type="email" autoComplete="off" inputMode="email" maxLength={254} className={FIELD_CONTROL} />
       </Field>
       <div>
-        <Button type="submit" variant="primary" pending={pending}>
-          Einladen
+        <Button type="submit" variant="primary" pending={pending} pendingLabel={t("ui.pending")}>
+          {t("halle.mitarbeiter.einladen")}
         </Button>
       </div>
       {erfolg && (
         <p className="text-sm font-semibold" role="status">
-          Eingeladen. Sag der Person Bescheid, sie muss sich noch mit Google anmelden.
+          {t("halle.mitarbeiter.eingeladenOk")}
         </p>
       )}
     </form>

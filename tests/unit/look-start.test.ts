@@ -77,7 +77,7 @@ describe("Startseite im Look: Test-IDs, Wortlaut, eine Hauptaktion, kein Foto", 
     expect(lesen("src/app/StartLook.tsx")).toContain("<MyGames userId={user.id} />"); // my-games, my-game
   });
   it("Linktexte der Spielarten bleiben", () => {
-    for (const t of ["einstieg.label", "Privatspiel anlegen", "Turniere ansehen", "Turnier veranstalten"]) expect(alles, t).toContain(t);
+    for (const t of ["einstiegText", "modes.private.create", "modes.turnier.view", "modes.turnier.host"]) expect(alles, t).toContain(t); // Backlog 684: Texte über Schlüssel
     expect(lesen("src/lib/suche-einstieg.ts"), "der bisherige Linktext steht im Helfer (Schalter AUS)").toContain("Spiel anbieten");
     expect(lesen("src/components/look/LookSpielarten.tsx"), "„Offene Spiele ansehen“ steht schon im Kopf, nicht doppelt in der Karte").not.toContain("Offene Spiele ansehen");
     for (const k of ["home.start", "home.continue", "home.toTournaments", "home.viewRequests"]) expect(alles, k).toContain(k); // „Team gründen“ steht auf Meine Spiele und in den Schritten, im Kopf nur EIN Textlink
@@ -217,7 +217,7 @@ describe("Startseite im Look: Nachbesserung nach Prüfer v3", () => {
   });
   it("Spielarten: Marke mit Wort neben dem Symbol, Turnier breiter, Privatspiel versetzt; kein erfundener Zahlenwert (nur die Teamzahlen des Assistenten 4 bis 16)", () => {
     const sp = lesen("src/components/look/LookSpielarten.tsx");
-    for (const m of ['marke="2 Teams"', 'marke="Freunde"', 'marke="4 bis 16 Teams"', "lk-spielart-breit"]) expect(sp, m).toContain(m);
+    for (const m of ['marke={t("modes.team.mark")}', 'marke={t("modes.private.mark")}', 'marke={t("modes.all.mark")}', "lk-spielart-breit"]) expect(sp, m).toContain(m);
     expect(sp).not.toContain("lk-spielart-versetzt"); // kein Versatz ohne Grund: gemeinsamer Boden
     expect(css).toMatch(/\.lk-raster-3 \{ grid-template-columns: repeat\(3, 1fr\); \}/); // bei 1440 gleich breite Karten
     expect(css).toMatch(/\.lk-spielart \.lk-reihe \{ margin-top: auto;/); // Wege unten bündig, Karten gleich hoch
@@ -249,7 +249,7 @@ describe("Startseite im Look: Politur v7", () => {
     for (const h of hrefsAlt) expect(neu, h).toContain(`"${h}"`);
     expect(neu).toContain("hallenHref"); // Für Hallenbetreiber wie bisher
     expect(neu).toContain("pfadGesperrt"); // Turnier-Betrieb: gesperrte Bereiche entfallen wie bisher
-    for (const g of ["Entdecken", "Hilfe", "Rechtliches"]) expect(neu, g).toContain(g);
+    for (const g of ["footer.discover", "footer.help", "footer.legal"]) expect(neu, g).toContain(g); // Backlog 684: Überschriften über Schlüssel (Deutsch wortgleich)
     expect(neu, "Fußzeile ohne Umschalter: die Sprache wählt man nur auf /hilfe").not.toContain("LanguageSwitch");
     expect(css).toContain('body:has([data-look]:not([data-look-ende]):not([style*="display: none"]) [data-look-fuss]:not([style*="display: none"]):not([style*="display: none"] *)) > footer { display: none; }');
     expect(lesen("src/app/StartLook.tsx")).toContain("<LookFuss />");

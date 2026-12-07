@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { connection } from "next/server";
 import { HALL_DECLINE_FINAL_NOTE, HALL_DECLINE_NEXT } from "@/lib/hall-decline";
+import { karteKey } from "@/lib/halle-karte";
 import { replyWindow } from "@/lib/hall-reply-view";
 import { formatDateTime } from "@/lib/time";
 import { getCurrentUser } from "@/server/session";
@@ -55,17 +56,17 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
     <section className="mx-auto mt-4 max-w-2xl space-y-4" {...(imLook ? { "data-halle": "" } : {})}>
       {imLook ? <HalleKopf titel="Meine Halle" /> : <h1 className="text-2xl font-bold">Meine Halle</h1>}
       <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <Link href="/halle/kalender" className="underline" data-testid="kalender-link">
+        <Link href="/halle/kalender" className="underline inline-flex min-h-11 items-center" data-testid="kalender-link">
           Öffnungszeiten und Sperrzeiten
         </Link>
-        <Link href="/halle/mitarbeiter" className="underline" data-testid="mitarbeiter-link">
+        <Link href="/halle/mitarbeiter" className="underline inline-flex min-h-11 items-center" data-testid="mitarbeiter-link">
           Mitarbeiter
         </Link>
       </p>
       {ohneZeiten.length > 0 && (
         <p className="card text-sm" data-testid="zeiten-aufforderung">
           <strong>Nächster Schritt:</strong> Trage die Öffnungszeiten {ohneZeiten.length === 1 ? `von ${ohneZeiten[0].name}` : "deiner Hallen"} ein. Ohne Zeiten können Spieler die Halle nicht zu festen Zeiten wählen (Zeiten auf Anfrage).{" "}
-          <Link href="/halle/kalender" className="underline" data-testid="zeiten-link">
+          <Link href="/halle/kalender" className="underline inline-flex min-h-11 items-center" data-testid="zeiten-link">
             Öffnungszeiten eintragen
           </Link>
         </p>
@@ -77,7 +78,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
           {v.status === "rejected" && !ohneSpiele && (
             <>
               {" "}
-              <Link href={`/halle/anfragen?erneut=${v.id}`} className="underline" data-testid="venue-resubmit">Erneut anfragen</Link>
+              <Link href={`/halle/anfragen?erneut=${v.id}`} className="underline inline-flex min-h-11 items-center" data-testid="venue-resubmit">Erneut anfragen</Link>
             </>
           )}
         </p>
@@ -93,7 +94,7 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
                 const uid = `${q.matchId}-${q.venueId}`;
                 const window = replyWindow(q.deadline, now);
                 return (
-                  <li key={uid} className="card space-y-2" data-testid="inquiry">
+                  <li key={karteKey(q.matchId, q.venueId, q.round)} className="card space-y-2" data-testid="inquiry">
                     <h2 className="font-semibold">{q.venueName}</h2>
                     <p className="text-sm">
                       <time dateTime={q.startsAt.toISOString()}>{formatDateTime(q.startsAt)} Uhr</time> · {q.durationMin} Minuten

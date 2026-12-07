@@ -62,7 +62,8 @@ export function PrivateHallPanel({
         <label className="label" htmlFor="phStartsAt">Anstoß (Datum und Uhrzeit)</label>
         <input id="phStartsAt" name="startsAt" type="datetime-local" min={min} step={900} defaultValue={startsAtInput} className="field" required />
       </div>
-      <SubmitButton pending={pending}>Halle und Termin speichern</SubmitButton>
+      {/* Hauptknopf nur nach der Absage (dann ist die neue Wahl der nächste Schritt); sonst ist das Ändern freiwillig und steht neben der eigentlichen Hauptaktion (AC-30) */}
+      <SubmitButton pending={pending} className={zustand === "abgesagt" ? "btn btn-primary w-full" : "btn btn-ghost w-full"}>Halle und Termin speichern</SubmitButton>
       {state?.error && <p className="error" role="alert">{state.error}</p>}
       {state?.ok && !state.error && <p className="text-sm" role="status">Gespeichert. Danach macht sich dein Team wieder bereit.</p>}
     </form>
