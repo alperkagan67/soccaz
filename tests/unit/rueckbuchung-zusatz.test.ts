@@ -26,12 +26,12 @@ describe("Rückbuchungs-Zusatz an jeder Stelle mit Erstattungsversprechen", () =
     expect(zeilen).toHaveLength(2);
     for (const z of zeilen) expect(z, z).toContain("RUECKBUCHUNG_ZUSATZ_DE");
   });
-  it("Lobby: Fenster abgelaufen (LobbyClient) und Captain-Leiste nennen die kurze Fassung", () => {
+  it("Lobby: Fenster abgelaufen (LobbyClient) und Captain-Leiste nennen den genauen Satz", () => {
     for (const [datei, anker] of [["src/app/lobby/[id]/LobbyClient.tsx", "charge-failed-expired"], ["src/app/lobby/[id]/LobbyCaptainBar.tsx", "alle bekommen ihr Geld zurück"]] as const) {
       const q = lesen(datei);
       const zeile = q.split("\n").find((l) => l.includes(anker))!;
       expect(zeile, datei).toBeTruthy();
-      expect(zeile, datei).toContain("RUECKBUCHUNG_ZUSATZ_KURZ_DE");
+      expect(zeile, datei).toContain("RUECKBUCHUNG_ZUSATZ_DE");
     }
   });
   it("Absagegrund CANCEL_REASON (Fensterende) nennt den Zusatz", async () => {
