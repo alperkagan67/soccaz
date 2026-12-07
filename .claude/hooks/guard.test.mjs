@@ -289,6 +289,17 @@ gesperrt.push(
   [wissen, "git push --all"],
 );
 
+const lose = repo("loser-head", WISSEN_URL);
+for (const a of [["-c", "user.name=t", "-c", "user.email=t@example.invalid", "commit", "-q", "--allow-empty", "-m", "x"], ["checkout", "-q", "--detach"]]) {
+  assert.equal(spawnSync("git", ["-C", lose, ...a]).status, 0, a.join(" "));
+}
+erlaubt.push([mitConfig("default-simple", "push.default", "simple"), "git push"]);
+gesperrt.push(
+  [lose, "git push"],
+  [mitConfig("default-matching", "push.default", "matching"), "git push"],
+  [mitConfig("default-nothing", "push.default", "nothing"), "git push"],
+);
+
 for (const [cwd, cmd] of erlaubt) {
   test(`Wissen erlaubt: ${cmd.replaceAll(tmp, "<tmp>")} [${cwd.slice(tmp.length + 1)}]`, () => {
     assert.equal(runIn(cwd, cmd).code, 0);

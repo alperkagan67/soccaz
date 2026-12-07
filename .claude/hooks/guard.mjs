@@ -309,7 +309,9 @@ function zielloserPushSicher(dir) {
   };
   const config = (key, ...extra) => lesen(["config", ...extra, "--get-all", key]);
   const branch = lesen(["symbolic-ref", "-q", "--short", "HEAD"]);
-  if (branch && (config(`branch.${branch}.pushRemote`) || !["", "origin"].includes(config(`branch.${branch}.remote`)))) return false;
+  if (!branch) return false; // loser HEAD: Ziel nicht eindeutig
+  if (config(`branch.${branch}.pushRemote`) || !["", "origin"].includes(config(`branch.${branch}.remote`))) return false;
+  if (!["", "simple", "current", "upstream"].includes(config("push.default"))) return false; // matching, nothing u. a.
   return !config("remote.pushDefault") && !config("remote.origin.push") && !config("remote.origin.mirror", "--type=bool").includes("true");
 }
 
