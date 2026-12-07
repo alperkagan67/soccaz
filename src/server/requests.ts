@@ -15,7 +15,7 @@ import { zeitInStadt } from "./venue-availability";
 import { DomainError } from "./teams";
 import { kennung } from "@/lib/kennung";
 
-export const MIN_LEAD_HOURS = 24; // Spiele müssen mindestens 24 Stunden vorher angesetzt werden
+export const REQUEST_MIN_LEAD_HOURS = 24; // Spiele müssen mindestens 24 Stunden vorher angesetzt werden
 export const MAX_OPEN_REQUESTS_PER_TEAM = 5;
 const OVERLAP_MINUTES = 90; // zwei Spiele eines Teams dürfen nicht näher als 90 Minuten beieinander liegen
 
@@ -23,7 +23,7 @@ const OVERLAP_MINUTES = 90; // zwei Spiele eines Teams dürfen nicht näher als 
 export function earliestStartInput(): string {
   // auf die nächste Viertelstunde aufrunden, damit das 15-Minuten-Raster des Eingabefelds auf :00/:15/:30/:45 liegt
   const quarter = 15 * 60_000;
-  const earliest = Math.ceil((Date.now() + MIN_LEAD_HOURS * 3_600_000) / quarter) * quarter;
+  const earliest = Math.ceil((Date.now() + REQUEST_MIN_LEAD_HOURS * 3_600_000) / quarter) * quarter;
   return toBerlinInputValue(new Date(earliest));
 }
 
@@ -82,8 +82,8 @@ export async function createRequest(userId: string, eingabe: RequestInput) {
   const targetTeamId = eingabe.targetTeamId ? kennung(eingabe.targetTeamId) : null;
   if (!teamId || (eingabe.targetTeamId && !targetTeamId)) throw new DomainError("Team nicht gefunden.");
   const input = { ...eingabe, teamId, targetTeamId };
-  if (input.startsAt.getTime() < Date.now() + MIN_LEAD_HOURS * 3_600_000) {
-    throw new DomainError(`Das Spiel muss mindestens ${MIN_LEAD_HOURS} Stunden in der Zukunft liegen.`);
+  if (input.startsAt.getTime() < Date.now() + REQUEST_MIN_LEAD_HOURS * 3_600_000) {
+    throw new DomainError(`Das Spiel muss mindestens ${REQUEST_MIN_LEAD_HOURS} Stunden in der Zukunft liegen.`);
   }
   assertMinLead(input.startsAt); // zentrale Untergrenze (1 Stunde)
   return db.transaction(async (tx) => {
@@ -106,7 +106,7 @@ export async function createRequest(userId: string, eingabe: RequestInput) {
 
     // Hallen-Kalender (011 AC-12, Option A): eine Zeit, zu der in der Stadt keine Halle frei ist, ist nicht wählbar; die Meldung nennt die nächste freie Zeit
     for (const date of dates) {
-      const z = await zeitInStadt(input.city, date, input.durationMin, { ab: new Date(Date.now() + MIN_LEAD_HOURS * 3_600_000), exec: tx });
+      const z = await zeitInStadt(input.city, date, input.durationMin, { ab: new Date(Date.now() + REQUEST_MIN_LEAD_HOURS * 3_600_000), exec: tx });
       if (z.art === "keine-halle-frei") throw new DomainError(keineHalleMeldung(input.city, z.naechste, weeks > 1 ? date : undefined));
     }
 
@@ -245,7 +245,7 @@ export async function acceptRequest(userId: string, eingabeRequestId: string, ei
     const [request] = await tx.select().from(matchRequests).where(eq(matchRequests.id, requestId)).for("update");
     if (!request) throw new DomainError("Spielsuche nicht gefunden.");
     if (request.status !== "open") throw new DomainError("Diese Spielsuche ist nicht mehr offen. Jemand war schneller.");
-    if (request.startsAt.getTime() < Date.now() + MIN_LEAD_HOURS * 3_600_000) {
+    if (request.startsAt.getTime() < Date.now() + REQUEST_MIN_LEAD_HOURS * 3_600_000) {
       throw new DomainError("Diese Spielsuche liegt zu nah am Anstoß und kann nicht mehr angenommen werden.");
     }
     assertMinLead(request.startsAt); // zentrale Untergrenze (1 Stunde)

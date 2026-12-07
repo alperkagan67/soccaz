@@ -43,7 +43,7 @@ export default async function TournamentRefundsPage({ params }: PageProps<"/admi
   return (
     <div className="space-y-6">
       <header>
-        <p className="text-sm text-muted"><Link href="/admin/finanzen" className="underline">Finanzen</Link> / Turnier</p>
+        <p className="text-sm text-muted"><Link href="/admin/finanzen" className="inline-flex min-h-11 items-center underline">Finanzen</Link> / Turnier</p>
         <h1 className="text-2xl font-bold">{t.name}</h1>
       </header>
       {handled.length > 0 && (
