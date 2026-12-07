@@ -53,7 +53,7 @@ describe("Fehlerzustand in MyActions: genau EIN Primary je Fall", () => {
     expect(primaries(out)).toBe(1);
     expect(out).not.toContain("authorize-fake");
     expect(out).not.toContain("charge-failed-other-card");
-    expect(out).not.toMatch(/bbereitb/); // Wortgrenze: „bereits“ im Rückbuchungs-Zusatz zählt nicht
+    expect(out).not.toMatch(/bereit(?!s)/); // Wortgrenze: „bereits“ im Rückbuchungs-Zusatz zählt nicht
   });
   it("abgelaufen: kein Primary und kein Schritt, nur der Grund und der Satz „Platz wird neu vergeben“", async () => {
     const out = await actions(abgelaufen, null);
