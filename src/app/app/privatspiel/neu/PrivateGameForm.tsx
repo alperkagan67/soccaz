@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { FieldError, SubmitButton } from "@/components/FormBits";
 import { DateTimeField } from "@/components/ui/DateTimeField";
 import { useFormAction } from "@/components/useFormAction";
+import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
 import { mindestJeTeam } from "@/lib/lobby-rules";
 import { CITIES } from "@/lib/validation";
 import { createPrivateGameAction } from "@/server/privategame-actions";
@@ -14,7 +16,8 @@ export type HalleOption = { id: string; name: string; city: string; mitZugang: b
 
 export type TeamOption = { id: string; name: string; mitglieder: number };
 
-export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], teams = [] }: { min: string; defaultCity: string | null; aus?: boolean; hallen?: HalleOption[]; teams?: TeamOption[] }) {
+export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], teams = [], locale = DEFAULT_LOCALE }: { min: string; defaultCity: string | null; aus?: boolean; hallen?: HalleOption[]; teams?: TeamOption[]; locale?: Locale }) {
+  const t = translator(locale);
   const { state, pending, onSubmit, formAction } = useFormAction(createPrivateGameAction);
   const [rentMode, setRentMode] = useState<"" | "amount" | "free">(""); // bewusst keine Vorauswahl: Miete oder "kostenlos" muss gewählt werden
   const [city, setCity] = useState<string>(defaultCity ?? CITIES[0]);
@@ -66,28 +69,25 @@ export function PrivateGameForm({ min, defaultCity, aus = false, hallen = [], te
           <input id="maxPlayers" name="maxPlayers" type="number" min={4} max={22} step={2} defaultValue={10} onChange={(e) => setMaxPlayers(Number(e.target.value) || 10)} className="field" required />
         </div>
       </div>
-      {hier.length > 0 && (
-        <div>
-          <label className="label" htmlFor="venueId">Halle aus der Liste</label>
-          <select id="venueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field">
-            <option value="">Keine, ich trage die Halle selbst ein</option>
-            {hier.map((h) => (
-              <option key={h.id} value={h.id}>{h.name}</option>
-            ))}
-          </select>
-          {gewaehlt?.mitZugang && (
-            <p className="mt-1 text-sm" role="note" data-testid="halle-muss-zusagen">
-              Diese Halle muss zusagen. Plane mindestens 2 Stunden bis zum Anstoß ein; bis die Halle antwortet, kann dein Team noch nicht bezahlen.
-            </p>
-          )}
-        </div>
-      )}
-      {!venueId && (
-        <div>
-          <label className="label" htmlFor="venueText">Halle und Adresse</label>
-          <input id="venueText" name="venueText" className="field" maxLength={120} required placeholder="Soccerhalle Buer, Hauptstr. 1" />
-        </div>
-      )}
+      <div>
+        <label className="label" htmlFor="venueId">{t("spielort.labelListe")}</label>
+        <select id="venueId" name="venueId" value={venueId} onChange={(e) => setVenueId(e.target.value)} className="field" required data-testid="halle-wahl">
+          <option value="" disabled>{t("spielort.halleWaehlen")}</option>
+          {hier.map((h) => (
+            <option key={h.id} value={h.id}>{h.name}</option>
+          ))}
+        </select>
+        {gewaehlt?.mitZugang && (
+          <p className="mt-1 text-sm" role="note" data-testid="halle-muss-zusagen">
+            Diese Halle muss zusagen. Plane mindestens 2 Stunden bis zum Anstoß ein; bis die Halle antwortet, kann dein Team noch nicht bezahlen.
+          </p>
+        )}
+        {/* 569: ein Spielort ist eine Halle aus der Liste; fehlt deine, kann sie sich unter Hallen anmelden */}
+        <p className="mt-1 text-sm text-muted" data-testid="halle-fehlt">
+          {hier.length === 0 ? `${t("spielort.keineInStadt", { stadt: city })} ` : `${t("spielort.fehlt")} `}
+          <Link href="/hallen" className="inline-flex min-h-11 items-center underline">{t("spielort.fehltLink")}</Link>
+        </p>
+      </div>
       {aus ? (
         <div data-testid="private-free">
           <input type="hidden" name="rentMode" value="free" />

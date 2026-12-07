@@ -110,7 +110,7 @@ const lage = (page: Page, spielort: boolean) =>
       return r.top >= oben - 1 && r.bottom <= unten + 1 && trifft(el, r.top + r.height / 2) && trifft(el, r.bottom - 4);
     };
     const knoepfe = da("main .lk-btn-haupt, main .btn-primary").filter((e) => !e.closest('aside[aria-label="App installieren"]'));
-    const ziele = ort ? [...knoepfe, ...da("#spielort, #spielort input")] : knoepfe;
+    const ziele = ort ? [...knoepfe, ...da("#spielort, #spielort select")] : knoepfe;
     const leiste = document.querySelector("[data-lobby-leiste] > *");
     const r = leiste?.getBoundingClientRect();
     return {
@@ -414,8 +414,8 @@ test("Leiste, Spielort: steht das Ortsfeld frei unter der Kopfzeile, ist die Lei
   await expect(leiste).toHaveCount(1);
   const lage = await a.evaluate(() => {
     const kopf = document.querySelector("body header.sticky")!.getBoundingClientRect().bottom;
-    window.scrollBy({ top: document.querySelector("#spielort input")!.getBoundingClientRect().top - kopf - 4, behavior: "instant" });
-    return { abschnitt: document.querySelector("#spielort")!.getBoundingClientRect().top - kopf, feld: document.querySelector("#spielort input")!.getBoundingClientRect().top - kopf };
+    window.scrollBy({ top: document.querySelector("#spielort select")!.getBoundingClientRect().top - kopf - 4, behavior: "instant" });
+    return { abschnitt: document.querySelector("#spielort")!.getBoundingClientRect().top - kopf, feld: document.querySelector("#spielort select")!.getBoundingClientRect().top - kopf };
   });
   expect(lage.abschnitt, "Aufbau des Falls: der Abschnitt beginnt über der Kopfzeile").toBeLessThan(0);
   expect(lage.feld, "Aufbau des Falls: das Feld steht frei darunter").toBeGreaterThanOrEqual(0);
@@ -429,7 +429,6 @@ test("Leiste, gescrollt: Spielort-Karte halb unter der Kopfzeile = Leiste; Haupt
   await setPlatformSetting("payments_enabled", false);
   const { a, matchId } = await setupLobby(browser, "llg");
   const url = `/lobby/${matchId}`;
-  await query("update matches set kind = 'private' where id = $1", [matchId]);
   await a.setViewportSize({ width: 390, height: 844 });
   const bereit = async (aktion: string) => {
     await a.goto(url);
@@ -444,12 +443,14 @@ test("Leiste, gescrollt: Spielort-Karte halb unter der Kopfzeile = Leiste; Haupt
     const abschnitt = document.querySelector("#spielort")!;
     window.scrollBy({ top: abschnitt.getBoundingClientRect().bottom - kopf - 6, behavior: "instant" });
     const r = abschnitt.getBoundingClientRect();
-    const i = document.querySelector("#spielort input")!.getBoundingClientRect();
+    const i = document.querySelector("#spielort select")!.getBoundingClientRect();
     return { kopf, abschnittUnten: r.bottom, abschnittOben: r.top, feldUnten: i.bottom };
   });
   expect(feld.abschnittOben, "Aufbau: der Abschnitt beginnt über der Kopfzeile").toBeLessThan(feld.kopf);
   expect(feld.feldUnten, "Aufbau: das Feld selbst liegt schon unter der Kopfzeile verschwunden").toBeLessThanOrEqual(feld.kopf + 1);
   await expect(a.locator("[data-lobby-leiste]"), "Spielort halb unter der Kopfzeile: die Leiste steht").toHaveCount(1);
+  // ab hier als Privatspiel (der Hauptknopf-Fall bleibt unverändert); das Privatspiel ohne Halle prüft der Test „Leiste, Privatspiel des Veranstalters“ weiter oben (dort ist das Feld im Panel eingeklappt; mit abgesagter Halle gibt es keine Hauptaktion und damit keine Leiste)
+  await query("update matches set kind = 'private' where id = $1", [matchId]);
   // 2) Hauptknopf: nach dem Setzen der Halle ist „Bereit machen“ der echte Hauptknopf; halb unter der Kopfzeile = keine Leiste
   await halleSetzen(matchId);
   await bereit("bereit");

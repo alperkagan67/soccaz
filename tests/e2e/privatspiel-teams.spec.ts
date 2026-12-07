@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, futureLocal, newUser, run } from "./helpers";
+import { halleWaehlen } from "./halle-auswahl";
 import { clickReady } from "./flows";
 import { query } from "./helpers-db";
 import { vollesTeamAnlegen } from "./helpers-team";
@@ -21,7 +22,7 @@ test("Captain legt an, Gegner-Captain nimmt an, die Lobby zeigt beide echten Tea
   await a.goto("/app/privatspiel/neu");
   await expect(a.getByTestId("team-stand")).toContainText("kann das Spiel anlegen");
   await a.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "19:00"));
-  await a.getByLabel("Halle und Adresse").fill(`E2E Teamhalle ${run}, Hauptstr. 3`);
+  await halleWaehlen(a);
   await a.getByRole("button", { name: "Privatspiel anlegen" }).click();
   await expect(a).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const matchId = a.url().split("/").pop()!;
@@ -71,7 +72,7 @@ test("Ohne Team: weicher Block mit Weg zum Team, beim Anlegen und beim Annehmen 
   await vollesTeamAnlegen(a, "ptC", run);
   await a.goto("/app/privatspiel/neu");
   await a.getByLabel("Anstoß (Datum und Uhrzeit)").fill(futureLocal(6, "20:00"));
-  await a.getByLabel("Halle und Adresse").fill(`E2E Teamhalle2 ${run}, Hauptstr. 4`);
+  await halleWaehlen(a);
   await a.getByRole("button", { name: "Privatspiel anlegen" }).click();
   await expect(a).toHaveURL(/\/lobby\/[0-9a-f-]{36}$/, { timeout: 40_000 });
   const link = await a.getByTestId("game-invite").getByRole("textbox").inputValue();

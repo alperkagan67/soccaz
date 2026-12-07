@@ -30,7 +30,7 @@ export default async function MitarbeiterPage() {
   return (
     <section className="mx-auto mt-4 max-w-2xl space-y-6" {...(imLook ? { "data-halle": "" } : {})}>
       {imLook ? (
-        <HalleKopf titel={t("halle.mitarbeiter.title")} rueckweg />
+        <HalleKopf titel={t("halle.mitarbeiter.title")} rueckweg locale={locale} />
       ) : (
         <>
           <p>
