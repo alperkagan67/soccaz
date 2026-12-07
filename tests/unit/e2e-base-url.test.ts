@@ -13,6 +13,11 @@ function tsDateien(ordner: string): string[] {
   });
 }
 
+// Backlog 721d: Baum EINMAL auf Modulebene lesen. Im Fall zählt das Lesen gegen das Zeitlimit und kippt im Volllauf unter Last.
+const E2E_DATEIEN = tsDateien(join(root, "tests", "e2e"))
+  .filter((p) => !p.endsWith(join("e2e", "base-url.ts")))
+  .map((p) => ({ p, text: readFileSync(p, "utf8") }));
+
 describe("Playwright-Adresse: E2E_BASE_URL ist Pflicht, nie ein Standard, Port 3100 nur in der CI", () => {
   it("mit gesetzter Adresse: gibt sie unverändert (ohne Leerraum am Rand) zurück", () => {
     expect(e2eBaseUrl({ E2E_BASE_URL: "http://127.0.0.1:3102" })).toBe("http://127.0.0.1:3102");
@@ -45,11 +50,10 @@ describe("Playwright-Adresse: E2E_BASE_URL ist Pflicht, nie ein Standard, Port 3
     const cfg = readFileSync(join(root, "playwright.config.ts"), "utf8");
     expect(cfg).toContain("e2eBaseUrl()");
     expect(cfg).not.toMatch(/3100/);
-    const dateien = tsDateien(join(root, "tests", "e2e")).filter((p) => !p.endsWith(join("e2e", "base-url.ts")));
+    const dateien = E2E_DATEIEN.map((d) => d.p);
     expect(dateien.length).toBeGreaterThan(50); // Gegenprobe: die Suche findet die Dateien wirklich
     expect(dateien.some((p) => p.includes(join("e2e", "messung")) || p.includes(join("e2e", "kontrast")))).toBe(true); // auch in Unterordnern
-    for (const p of dateien) {
-      const text = readFileSync(p, "utf8");
+    for (const { p, text } of E2E_DATEIEN) {
       expect(text, p).not.toMatch(/127\.0\.0\.1:3100|localhost:3100/);
       expect(text, p).not.toMatch(/E2E_BASE_URL\s*\?\?/);
     }
