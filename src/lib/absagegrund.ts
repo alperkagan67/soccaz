@@ -19,10 +19,13 @@ const ohneZahlerSaetze = (grund: string, ersatz: string) =>
     .replace(` ${RUECKBUCHUNG_ZUSATZ_DE}`, "") // der Zusatz zur Rückbuchung betrifft nur, wer gezahlt hat
     .trim();
 
+// Admin-Gründe sind frei eingegeben: vor dem angehängten Satz steht immer eine Satzgrenze
+const alsSatz = (s: string) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
+
 /** hatGezahlt: es gab für diese Person je eine erfolgreiche Abbuchung zu diesem Spiel (auch wenn sie inzwischen erstattet oder angefochten ist). lage: für Betrag und Übernahme. */
 export function absagegrundFuer(grund: string, hatGezahlt: boolean, lage?: Zahlungslage): string {
-  if (lage && lage.cents > 0) return `${grund.replace(` ${RUECKBUCHUNG_ZUSATZ_DE}`, "")} Du hast ${formatEuro(lage.cents)} gezahlt. ${SATZ_DIESELBE_KARTE} ${RUECKBUCHUNG_ZUSATZ_DE}`; // Zusatz genau einmal, direkt beim Erstattungsversprechen (Geldregel 06.12.)
-  if (lage?.uebernommen) return grund.includes(SATZ_ANTEIL_ZURUECK) ? ohneZahlerSaetze(grund, SATZ_UEBERNOMMEN) : `${grund} ${SATZ_UEBERNOMMEN}`;
+  if (lage && lage.cents > 0) return `${alsSatz(grund.replace(` ${RUECKBUCHUNG_ZUSATZ_DE}`, ""))} Du hast ${formatEuro(lage.cents)} gezahlt. ${SATZ_DIESELBE_KARTE} ${RUECKBUCHUNG_ZUSATZ_DE}`; // Zusatz genau einmal, direkt beim Erstattungsversprechen (Geldregel 06.12.)
+  if (lage?.uebernommen) return grund.includes(SATZ_ANTEIL_ZURUECK) ? ohneZahlerSaetze(grund, SATZ_UEBERNOMMEN) : `${alsSatz(grund)} ${SATZ_UEBERNOMMEN}`;
   if (hatGezahlt) return grund;
   return ohneZahlerSaetze(grund, SATZ_NICHTS_ABGEBUCHT);
 }

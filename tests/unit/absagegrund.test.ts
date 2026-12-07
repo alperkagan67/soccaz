@@ -62,3 +62,14 @@ describe("Erstattungssatz und Betrag je Rolle", () => {
     expect(t).not.toMatch(/dieselbe Karte|gezahlt\./);
   });
 });
+
+describe("Satzgrenze nach einem frei eingegebenen Grund", () => {
+  it.each([
+    ["Zahler", true, { cents: 600, uebernommen: false }, "Du hast"],
+    ["Platzinhaber nach Übernahme", true, { cents: 0, uebernommen: true }, "Dein Anteil wurde übernommen."],
+  ] as const)("%s: ohne Satzzeichen wird ein Punkt ergänzt, vorhandene bleiben", (_rolle, gezahlt, lage, beginn) => {
+    expect(absagegrundFuer("Halle gesperrt", gezahlt, lage).startsWith(`Halle gesperrt. ${beginn}`)).toBe(true);
+    expect(absagegrundFuer("Halle gesperrt  ", gezahlt, lage).startsWith(`Halle gesperrt. ${beginn}`)).toBe(true);
+    for (const zeichen of [".", "!", "?"]) expect(absagegrundFuer(`Halle gesperrt${zeichen}`, gezahlt, lage).startsWith(`Halle gesperrt${zeichen} ${beginn}`)).toBe(true);
+  });
+});

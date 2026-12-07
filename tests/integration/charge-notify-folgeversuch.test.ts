@@ -10,7 +10,7 @@ import { setSetting } from "@/server/settings";
 import { notifyChargeProblem } from "@/server/payments/charge-notify";
 import { addPlayer, cleanup, makeMatch } from "./helpers";
 
-// Lobby abgesagt ruhig: (1) ein neuer Versuch nach Kartenwechsel meldet wieder, mit eigenem Text (kein Dedupe), (2) "hat gezahlt" = je erfolgreich abgebucht.
+// Lobby abgesagt ruhig: ein neuer Versuch nach Kartenwechsel meldet wieder, mit eigenem Text (kein Dedupe).
 let provider: FakeProvider;
 beforeAll(async () => {
   await db.delete(stripeEvents).where(like(stripeEvents.eventId, "evt_fv_%"));
