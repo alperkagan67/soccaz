@@ -1,4 +1,5 @@
 import { expect, test, type Browser } from "@playwright/test";
+import { ratingFromElo } from "../../src/lib/rating";
 import { closeContexts, devLogin, run, seedUser, testDb } from "./helpers";
 
 // Profilsicht: Fremde sehen bei privatem Profil nur den Namen. Geprüft wird die ausgelieferte Seite (HTML UND RSC-Daten), nicht nur das Sichtbare.
@@ -10,6 +11,8 @@ test.afterEach(async ({ browser }) => {
 
 // Profi-Kennzeichen im HTML (>Profi<) oder in der RSC-Nutzlast ("children":"Profi")
 const PROFI = /(>|"children":")Profi(<|")/;
+const POSITION = /Sturm|Angriff/;
+const WERTUNG = new RegExp(`(>|"rating":)${ratingFromElo(1337)}(<|[,}])`);
 const GEHEIM_NAME = `Geheimname${run}`;
 
 async function seite(browser: Browser, key: string, name: string, pfad: string): Promise<string> {
@@ -29,6 +32,7 @@ test("Teamseite und Lobby: privates Profil für Fremde nur mit Namen, für das T
   await seedUser("pvsf", `Fremd ${run}`);
   const db = testDb();
   await db.query("update users set profile_public = false, is_verified_pro = true, position = 'Angriff' where id = $1", [privat]);
+  await db.query("insert into player_stats (user_id, matches, wins, goals, elo) values ($1, 5, 3, 2, 1337) on conflict (user_id) do update set matches = 5, elo = 1337", [privat]);
   const t = (await db.query("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`PF Heim ${run}`, `pf-heim-${run}`, admin])).rows[0].id;
   const g = (await db.query("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`PF Gast ${run}`, `pf-gast-${run}`, admin])).rows[0].id;
   for (const [u, r] of [[admin, "admin"], [privat, "player"], [mate, "player"]] as const) await db.query("insert into team_members (team_id, user_id, role) values ($1, $2, $3)", [t, u, r]);
@@ -40,12 +44,17 @@ test("Teamseite und Lobby: privates Profil für Fremde nur mit Namen, für das T
     const fremd = await seite(browser, "pvsf", `Fremd ${run}`, pfad);
     expect(fremd, `Fremder auf ${pfad}`).toContain(GEHEIM_NAME);
     expect(fremd, `Fremder: Profil-Link auf ${pfad}`).not.toContain(`/spieler/${privat}`);
-    expect(fremd, `Fremder: Position auf ${pfad}`).not.toMatch(/Angriff|Stürmer/);
+    expect(fremd, `Fremder: Position auf ${pfad}`).not.toMatch(POSITION); // angezeigt wird „Sturm“ (position-anzeige.ts), gespeichert „Angriff“
+    expect(fremd, `Fremder: Wertung auf ${pfad}`).not.toMatch(WERTUNG);
     expect(fremd, `Fremder: Profi-Kennzeichen auf ${pfad}`).not.toMatch(PROFI);
 
     const mitglied = await seite(browser, "pvsm", `Mate ${run}`, pfad);
     // Teamseite: Profil-Link; Lobby: die Teilnehmerzeile hat keinen Link, dort zeigt das Profi-Kennzeichen, dass die Felder frei sind
-    if (pfad.startsWith("/teams/")) expect(mitglied, `Teammitglied auf ${pfad}`).toContain(`/spieler/${privat}`);
+    if (pfad.startsWith("/teams/")) {
+      expect(mitglied, `Teammitglied auf ${pfad}`).toContain(`/spieler/${privat}`);
+      expect(mitglied, `Teammitglied: Position auf ${pfad}`).toMatch(POSITION);
+      expect(mitglied, `Teammitglied: Wertung auf ${pfad}`).toMatch(WERTUNG);
+    }
     else expect(mitglied, `Teammitglied auf ${pfad}`).toMatch(PROFI);
 
     const inhaber = await seite(browser, "pvsp", GEHEIM_NAME, pfad);

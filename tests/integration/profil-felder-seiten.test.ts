@@ -32,6 +32,7 @@ const zugriffe = (s: S) => [
   ["Fremder", { id: s.fremder.id, plattformAdmin: false }, false],
   ["Wartender ohne Team", { id: s.wartender.id, plattformAdmin: false }, false],
   ["Gast", { id: null, plattformAdmin: false }, false],
+  ["Gegnerseite (Teilnehmer des Auswärtsteams)", { id: s.adminB.id, plattformAdmin: false }, false],
   ["Teammitglied", { id: s.mitglied.id, plattformAdmin: false }, true],
   ["Inhaber", { id: s.privat.id, plattformAdmin: false }, true],
   ["Plattform-Admin", { id: s.admin.id, plattformAdmin: true }, true],
@@ -39,7 +40,7 @@ const zugriffe = (s: S) => [
 const rolle = (v: { id: string | null; plattformAdmin: boolean }) => (v.id === null ? null : { id: v.id, role: v.plattformAdmin ? ("admin" as const) : ("player" as const) });
 
 describe("Teamseite: getTeamRosterView (Position, Profi, Wertung)", () => {
-  it.each([0, 1, 3, 4, 5])("Zugriff %i", async (i) => {
+  it.each([0, 1, 3, 4, 5, 6])("Zugriff %i", async (i) => {
     const s = await aufbau();
     const [name, v, sieht] = zugriffe(s)[i];
     if (v.id === null) return; // Gäste bekommen von dieser Funktion nie einen Kader (eigener Test unten)
@@ -57,7 +58,7 @@ describe("Teamseite: getTeamRosterView (Position, Profi, Wertung)", () => {
 });
 
 describe("Lobby: getLobby (Teilnehmer und Kader)", () => {
-  it.each([0, 1, 2, 3, 4, 5])("Zugriff %i", async (i) => {
+  it.each([0, 1, 2, 3, 4, 5, 6])("Zugriff %i", async (i) => {
     const s = await aufbau();
     const [name, v, sieht] = zugriffe(s)[i];
     const view = (await getLobby(s.match.id, rolle(v)))!;
@@ -73,7 +74,7 @@ describe("Lobby: getLobby (Teilnehmer und Kader)", () => {
 });
 
 describe("Suche-Detail: teamRosterFuer", () => {
-  it.each([0, 1, 2, 3, 4, 5])("Zugriff %i", async (i) => {
+  it.each([0, 1, 2, 3, 4, 5, 6])("Zugriff %i", async (i) => {
     const s = await aufbau();
     const [name, v, sieht] = zugriffe(s)[i];
     const k = (await teamRosterFuer(s.home.id, v)).find((x) => x.userId === s.privat.id)!;
@@ -85,7 +86,7 @@ describe("Suche-Detail: teamRosterFuer", () => {
 });
 
 describe("Board: boardFuerAngemeldete", () => {
-  it.each([0, 1, 3, 4, 5])("Zugriff %i", async (i) => {
+  it.each([0, 1, 3, 4, 5, 6])("Zugriff %i", async (i) => {
     const s = await aufbau();
     const [name, v, sieht] = zugriffe(s)[i];
     const board = boardFuerAngemeldete(await listBoard({}), v);
