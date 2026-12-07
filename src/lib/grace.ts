@@ -1,7 +1,7 @@
 /**
  * Nachzahlfenster nach einer fehlgeschlagenen Abbuchung (Vertrag 012, AC-6): min(2 Stunden ab dem Fehler, Anstoß minus 1 Stunde).
- * Bleibt bis zum Anstoß höchstens 1 Stunde, gibt es kein Fenster: dann ist das Ende der Fehlzeitpunkt selbst (sofort abgelaufen), und es geht direkt zum
- * Nachrücker oder zur Absage. `grace_until` ist deshalb nach jedem Kartenproblem GESETZT; NULL heißt "nie ein Kartenproblem" bzw. Altzeile (vor Migration 0039).
+ * Bleibt bis zum Anstoß höchstens 1 Stunde, gibt es kein Fenster: dann ist das Ende der Fehlzeitpunkt selbst (sofort abgelaufen), und es geht direkt zur
+ * Absage. `grace_until` ist deshalb nach jedem Kartenproblem GESETZT; NULL heißt "nie ein Kartenproblem" bzw. Altzeile (vor Migration 0039).
  * Alle Werte sind absolute Zeitpunkte (UTC-Instants); nur die Anzeige rechnet in Berliner Zeit.
  */
 export const GRACE_MS = 2 * 3_600_000;

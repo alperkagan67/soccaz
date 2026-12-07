@@ -435,7 +435,7 @@ describe("R-T176: Ersatz beendet die Uebernahme, rotateAttempt direkt, mergeTeam
     return g;
   }
 
-  it("Zahler B wird nach Fensterende durch einen Nachruecker ersetzt: die Uebernahme von A's Platz endet (kein Eintrag, kein Zahler mehr zugeordnet)", async () => {
+  it("Zahler B scheitert und das Fenster endet: kein Nachruecker (Warteliste-Umbau B), das Spiel wird abgesagt und erstattet; die Uebernahme bleibt bis dahin unveraendert", async () => {
     const g = await failedPayer();
     expect((await rowOf(g, g.a)).status).toBe("succeeded");
     expect((await seatOf(g, g.a)).coveredByUserId).toBe(g.b.id);
@@ -443,9 +443,9 @@ describe("R-T176: Ersatz beendet die Uebernahme, rotateAttempt direkt, mergeTeam
     await db.update(matchParticipants).set({ teamId: null, cardStatus: "card_ready" }).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, sub.id)));
     await db.insert(paymentProfiles).values({ userId: sub.id, stripeCustomerId: nid("cus_cvsub"), paymentMethodId: nid("pm_cvsub") });
     await runSubstitutes({ matchId: g.match.id, now: new Date(Date.now() + 3 * 3_600_000) });
-    expect((await rowOf(g, g.b)).resolution).toBe("replaced");
-    expect((await seatOf(g, g.a)).coveredByUserId).toBeNull();
-    expect((await seatOf(g, g.a)).coverAcceptedAt).toBeNull();
+    expect((await rowOf(g, g.b)).resolution).toBeNull(); // niemand ersetzt B
+    expect((await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, sub.id))))[0].teamId).toBeNull(); // der Wartende rueckt nicht nach
+    expect((await db.select().from(matches).where(eq(matches.id, g.match.id)))[0].cancelRequestedAt).not.toBeNull();
   });
 
   it("gescheiterter Nachruecker (failSubstitute) loescht Uebernahmen, an denen er beteiligt ist", async () => {
