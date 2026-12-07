@@ -709,3 +709,4 @@ Status: offen / in Arbeit / fertig.
 | 704 | **Meldung „aus dem Spiel entfernt“:** Weg mit Test belegen, Text mit Spiel und Datum, Ziel auf das Spiel, Sprache des Empfängers. Größe S. Quelle: Erstnutzer Einspringer (2026-12-07). | offen |
 | 705 | **Abmelden-Dialog nennt nicht, dass die Teammitgliedschaft auf Zeit endet** (Einspringer). Größe S bis M, nach den Änderungen an der Lobby-Seite. Quelle: Erstnutzer Einspringer (2026-12-07). | offen |
 | 706 | **Profil-Links auf Listen-Seiten vereinheitlichen.** Quelle: Erstnutzer (2026-12-07). | offen |
+| 707 | **Profilsicht auf Team-, Lobby- und Suchseiten vereinheitlichen.** Quelle: Erstnutzer (2026-12-07). | offen |
