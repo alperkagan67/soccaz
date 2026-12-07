@@ -59,6 +59,7 @@
     ],
     "3": [
       "profil-privat.spec.ts",
+      "lobby-leiste-679.spec.ts",
       "admin-hallen-anfragen.spec.ts",
       "admin-zahlungsstreit.spec.ts",
       "karte-lobby.spec.ts",
@@ -101,7 +102,8 @@
       "willkommen-onboarding.spec.ts",
       "zahlungen-aus-b1.spec.ts",
       "l11-halle.spec.ts",
-      "l11-admin.spec.ts"
+      "l11-admin.spec.ts",
+      "app-en-684.spec.ts"
     ],
     "5": [
       "anmelden-handy.spec.ts",

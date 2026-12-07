@@ -11,7 +11,7 @@
 import { useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, useTransition, type ChangeEvent, type ReactNode, type SyntheticEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
+import { DEFAULT_LOCALE, translate, type Locale } from "@/lib/i18n";
 import type { ActionState } from "@/lib/validation";
 import {
   fortschritt,
@@ -61,6 +61,8 @@ export type AssistentProps = {
   anfangswerte?: Werte;
   /** Beschriftung der Abschluss-Handlung im letzten Schritt, z. B. „Anfrage senden“. */
   abschlussLabel: string;
+  /** Sprache des Rahmens („Weiter“, „Zurück“, „Schritt n von m“ …). Standard Deutsch; Inhalt und Beschriftungen liefern die Aufrufer selbst. */
+  locale?: Locale;
   /** Server-Aktion des Abschlusses (Name endet auf Action, wie Next es für Server-Aktionen als Prop verlangt). */
   abschlussAction: (prev: ActionState, formData: FormData) => Promise<ActionState>;
   /** Inhalt nach erfolgreichem Abschluss (Standard: „Gespeichert.“). */
@@ -77,7 +79,6 @@ export type AssistentProps = {
   seite?: (p: SchrittProps) => ReactNode;
 };
 
-const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(DEFAULT_LOCALE, key, vars);
 
 /** Next wirft für `redirect()` einen Fehler mit diesem Digest; er muss weiterlaufen. */
 const istWeiterleitung = (e: unknown): boolean => typeof e === "object" && e !== null && String((e as { digest?: unknown }).digest ?? "").startsWith("NEXT_REDIRECT");
@@ -90,7 +91,8 @@ function alleFehler(schritte: readonly AssistentSchritt[], werte: Werte): Fehler
 
 const keinAbo = () => () => {};
 
-export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false, look = false, abbrechenHref, klasse = "", seite }: AssistentProps) {
+export function Assistent({ id, titel, schritte, anfangswerte, abschlussLabel, abschlussAction, erfolg, browserZurueck = false, look = false, abbrechenHref, klasse = "", seite, locale = DEFAULT_LOCALE }: AssistentProps) {
+  const t = (key: Parameters<typeof translate>[1], vars?: Record<string, string | number>) => translate(locale, key, vars);
   const uid = useId();
   const [z, setZ] = useState<Zustand>(() => startZustand(anfangswerte ?? {}));
   const bereit = useSyncExternalStore(keinAbo, () => true, () => false); // erst wenn der Baustein im Browser aktiv ist (nach der Hydration), nimmt das Formular Eingaben an (Klick vor der Hydration, Backlog 224)

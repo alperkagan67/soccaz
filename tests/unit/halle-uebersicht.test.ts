@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs";
 import { createElement, type ComponentProps, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { HalleUebersicht, monatsName } from "@/app/halle/HalleUebersicht";
+import { HalleUebersichtAnsicht as HalleUebersicht, monatsName } from "@/app/halle/HalleUebersicht";
 
 // 011 AC-5 (M3): Anzeige der Buchungen und des Durchlaufgelds. Die Mandantentrennung selbst prüft tests/integration/venue-reporting.test.ts; hier: Anzeige, Leerzustände, Monatswahl, Verdrahtung der Seite.
 const stand = vi.hoisted(() => ({ aufrufe: [] as unknown[][], aus: false }));
 vi.mock("@/server/zahlungen-aus", () => ({ zahlungenAus: async () => stand.aus }));
+vi.mock("@/app/halle/HalleUebersicht", async (orig) => { const m = await orig<typeof import("@/app/halle/HalleUebersicht")>(); return { ...m, HalleUebersicht: m.HalleUebersichtAnsicht }; }); // die Seite ruft den async Rahmen; renderToStaticMarkup braucht die Ansicht
 vi.mock("next/server", () => ({ connection: async () => {} }));
 vi.mock("@/server/locale", async () => { const { translator } = await import("@/lib/i18n"); return { getT: async () => ({ locale: "de", t: translator("de") }) }; });
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => ({ id: "b1" }) })); // Titel der Seite (Backlog 680 c)

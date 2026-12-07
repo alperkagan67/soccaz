@@ -28,6 +28,8 @@ import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { safeInternalPath } from "@/lib/safe-path";
 import { erlaubtePushAdresse } from "@/lib/push-adresse";
 import { assertBereichOffen, assertSpielOffen, bereichGesperrt } from "./turnier-only";
+import { getT } from "./locale";
+import { waehleHalle } from "./venues";
 import { KOMMT_BALD_TEXT } from "@/lib/turnier-only";
 
 export async function completeOnboardingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -212,8 +214,12 @@ export async function randomSplitAction(matchId: string, reshuffle: boolean) {
 export async function unassignParticipantAction(matchId: string, targetUserId: string) {
   return lobbyAction(matchId, (id) => lobby.unassignParticipant(id, matchId, targetUserId));
 }
-export async function setVenueAction(matchId: string, venue: string) {
-  return lobbyAction(matchId, (id) => lobby.setVenue(id, matchId, venue));
+/** 569: der Spielort ist die gewählte Halle aus der Liste (Kennung), nie ein Freitext; leer oder unbekannt: "Wähle eine Halle." */
+export async function setVenueAction(matchId: string, venueId: string) {
+  return lobbyAction(matchId, async (id) => {
+    const hall = await waehleHalle(venueId, (await getT()).locale);
+    return lobby.setVenue(id, matchId, hall.name);
+  });
 }
 export async function joinAsSubstituteAction(matchId: string) {
   return lobbyAction(matchId, (id) => lobby.joinAsSubstitute(id, matchId));

@@ -1,11 +1,11 @@
-import { and, asc, count, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
-import { matchParticipants, matches, paymentCharges, teamMembers, teams, users } from "@/db/schema";
+import { auditLog, matchParticipants, matches, notifications, paymentCharges, teamMembers, teams, users } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { EINSPRINGER_MIN_MITGLIEDER, MIN_READY_PER_TEAM, hasFreeSlot, mindestJeTeam, teamCapacity, isConfirmable, isSubstituteByRank, MAX_PENDING_STRANGERS } from "@/lib/lobby-rules";
 import type { Role } from "@/lib/roles";
@@ -27,6 +27,7 @@ import { chargeAmount } from "./payments/charge-run";
 import { ALTGELD_ABSAGE_HINWEIS, legacyMoney, BEZAHLUNG_NICHT_MOEGLICH, CHARGES_LOCKED, displayPriceCents, legacyMoneyBlocked, LEGACY_STILLGELEGT, cardModeActive, fixShare, hasChargeRows, isDeadlineModel, joinClosed, leaveClosed, onParticipantLeaves, privateShareNow, recalcShares, seatedCount, shareToCharge, usesFixedShareModel } from "./wallet";
 import { preisZustand } from "@/lib/zahlungspflicht";
 import { pauseOderNeutral } from "@/lib/lobby-pause";
+import { bereinigeOrt, hatSpielort, SPIELORT_FEHLT, SPIELORT_NICHT_LEER, SPIELORT_UNSICHTBAR } from "@/lib/spielort";
 import { ZP } from "@/lib/zahlungspflicht-texte";
 import { minPaidPlayers } from "./settings";
 import { shareCents, shareFor } from "@/lib/money";
@@ -153,22 +154,24 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
   const payEnabled = await paymentsEnabled();
   const minPaid = await minPaidPlayers();
   const priceCents = await displayPriceCents(db, match);
+  // Backlog 635: Solange die Teams die Halle wählen, ist eine 0 aus der Standardregel nicht „kostenlos“, sondern noch offen
+  const anzeigePreis = priceCents === 0 && match.priceCents === null && hallenwahlOffen(match) ? null : priceCents;
   // Privatspiel und neues Teamspiel: Anteil = Preis ÷ eingeteilte Spieler (bzw. der feste Anteil); Altspiel: Reservierung mit Mindestzahl
   const newModel = usesFixedShareModel(match);
-  const privateShare = match.kind === "private" && priceCents ? await privateShareNow(db, match, priceCents) : null;
-  const currentShare = priceCents ? await shareToCharge(db, match, priceCents) : null;
+  const privateShare = match.kind === "private" && anzeigePreis ? await privateShareNow(db, match, anzeigePreis) : null;
+  const currentShare = anzeigePreis ? await shareToCharge(db, match, anzeigePreis) : null;
   const payments = {
     enabled: payEnabled,
-    priceCents,
+    priceCents: anzeigePreis,
     minPaid,
     reservationCents: currentShare,
-    lowestShareCents: priceCents ? (privateShare ?? (newModel ? shareCents(priceCents, teamCapacity(match) * 2) : shareFor(priceCents, 12))) : null,
+    lowestShareCents: anzeigePreis ? (privateShare ?? (newModel ? shareCents(anzeigePreis, teamCapacity(match) * 2) : shareFor(anzeigePreis, 12))) : null,
     finalShareCents: match.finalShareCents,
     // Kartenmodell: Betrag, der tatsächlich abgebucht wird (Anteil, mindestens 0,50 EUR; kostenlos: null) und ob er wegen des Mindestbetrags angehoben wurde. Nur Zahlen, keine Personendaten.
-    chargeCents: chargeAmount(priceCents, match.finalShareCents ?? currentShare),
+    chargeCents: chargeAmount(anzeigePreis, match.finalShareCents ?? currentShare),
     minChargeApplied: (() => {
       const base = match.finalShareCents ?? currentShare;
-      const c = chargeAmount(priceCents, base);
+      const c = chargeAmount(anzeigePreis, base);
       return c !== null && base !== null && c > base;
     })(),
     // Privatspiel und neues Teamspiel: so viel muss die angemeldete Person noch zahlen (Anteil gestiegen oder noch nichts gezahlt)
@@ -273,7 +276,14 @@ async function evaluateConfirmation(tx: Tx, match: MatchRow, actorId: string) {
       // ENTWURF, Rechtsprüfung (Rechtsliste, Button-Lösung § 312j BGB): Wortlaut der Mitteilung
       await notifyUsers(
         await matchParticipantIds(tx, match.id),
-        { type: "match.confirmed", title: "Spiel ist angesetzt, Halle wird gebucht", body: `Das Spiel ${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} ist angesetzt, die Halle wird gebucht. Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab und es wird nichts berechnet.`, url: `/lobby/${match.id}` },
+        {
+          type: "match.confirmed",
+          // 569: Nur bei einer Plattform-Halle bucht Socaz; bei einem frei eingetragenen Ort (venueText) gibt es keine Buchung und der Text sagt das nicht
+          ...(match.venueId
+            ? { title: "Spiel ist angesetzt, Halle wird gebucht", body: `Das Spiel ${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} ist angesetzt, die Halle wird gebucht. Klappt das nicht, sagen wir es rechtzeitig vor dem Anstoß automatisch ab und es wird nichts berechnet.` }
+            : { title: "Spiel ist angesetzt", body: `Das Spiel ${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} ist angesetzt. Die Captains bestätigen noch.` }),
+          url: `/lobby/${match.id}`,
+        },
         tx,
       );
     }
@@ -349,12 +359,13 @@ export async function revalidateFinal(tx: Tx, matchId: string) {
 }
 
 /** Warum die letzte Bestätigung gerade nicht geht; `text` ist die Meldung der Aktion. Eine Quelle für Aktion UND Seite (Backlog 357/364). */
-export type BestaetigungsSperre = { code: "planung" | "altgeld" | "preis" | "bezahlung" | "zuwenig" | "team"; text: string };
+export type BestaetigungsSperre = { code: "planung" | "altgeld" | "ort" | "preis" | "bezahlung" | "zuwenig" | "team"; text: string };
 
-/** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel. */
+/** Sperren, die am Spiel hängen (unabhängig davon, wer bestätigt): Uhrzeit/Halle offen, Altspiel, kein Spielort (569). */
 export async function spielSperre(tx: Tx, match: MatchRow): Promise<BestaetigungsSperre | null> {
   if (match.schedulingOpen || match.vetoStatus === "halls" || match.vetoStatus === "running") return { code: "planung", text: HALLE_OFFEN_TEXT };
   if (await legacyMoneyBlocked(tx, match)) return { code: "altgeld", text: LEGACY_STILLGELEGT }; // Altspiel: kann nicht bestaetigen/fixieren (stillgelegt)
+  if (!hatSpielort(match)) return { code: "ort", text: SPIELORT_FEHLT };
   return null;
 }
 
@@ -553,15 +564,101 @@ export function setReady(userId: string, matchId: string, ready: boolean) {
   });
 }
 
+/**
+ * 569-Nachtrag: Hat das andere Team den Ort nach der Bestätigung geändert (Eintrag "lobby.venue_reconfirm" für dieses Team) und dieses Team noch nicht neu bestätigt, nennt das den Ort
+ * für den Hinweis in der Lobby. Sonst null. Nur lesend; die Bestätigung selbst ist matches.homeFinalAt/awayFinalAt.
+ */
+const ORT_MELDUNG_PAUSE_MS = 15 * 60_000;
+
+export async function ortNeuBestaetigen(matchId: string, eingabeTeamId: string): Promise<string | null> {
+  const teamId = kennung(eingabeTeamId); // Backlog 461
+  const [m] = await db.select({ home: matches.homeTeamId, homeFinalAt: matches.homeFinalAt, awayFinalAt: matches.awayFinalAt, venueText: matches.venueText }).from(matches).where(eq(matches.id, matchId));
+  if (!m || !m.venueText) return null;
+  if ((teamId === m.home ? m.homeFinalAt : m.awayFinalAt) !== null) return null;
+  const [letzter] = await db
+    .select({ after: auditLog.after, at: auditLog.at })
+    .from(auditLog)
+    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.venue_reconfirm"), sql`${auditLog.after}->>'teamId' = ${teamId}`))
+    .orderBy(desc(auditLog.at))
+    .limit(1);
+  if ((letzter?.after as { teamId?: string } | null)?.teamId !== teamId) return null;
+  const letzterAt = letzter!.at;
+  // Hat dieses Team seitdem bestätigt, ist die Bestätigung aus anderem Grund entfallen (z. B. revalidateFinal): kein Hinweis auf den Ort
+  const [bestaetigt] = await db
+    .select({ id: auditLog.id })
+    .from(auditLog)
+    .where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.final"), sql`${auditLog.after}->>'teamId' = ${teamId}`, gte(auditLog.at, letzterAt)))
+    .limit(1);
+  return bestaetigt ? null : m.venueText;
+}
+
+/** Backlog 569: Wer hat den eingetragenen Ort zuletzt gesetzt? Name des Teams, dessen Captain es war; kein eindeutiges Team (beide oder keins): „Die Plattform“ nur bei Plattform-Admin ohne Teamrolle, sonst null. Nur lesend. */
+export async function ortEingetragenVon(matchId: string): Promise<string | null> {
+  const [row] = await db.select({ actorId: auditLog.actorId }).from(auditLog).where(and(eq(auditLog.entity, "match"), eq(auditLog.entityId, matchId), eq(auditLog.action, "lobby.venue"))).orderBy(desc(auditLog.at)).limit(1);
+  if (!row?.actorId) return null;
+  const [m] = await db.select({ home: matches.homeTeamId, away: matches.awayTeamId }).from(matches).where(eq(matches.id, matchId));
+  if (!m) return null;
+  const istHome = await isAdminOf(db as unknown as Tx, row.actorId, m.home);
+  const istAway = await isAdminOf(db as unknown as Tx, row.actorId, m.away);
+  if (istHome === istAway) return null;
+  return teamName(db, istHome ? m.home : m.away);
+}
+
 export function setVenue(userId: string, matchId: string, venue: string) {
-  const text = venue.trim();
+  const text = bereinigeOrt(venue);
   if (text.length > 120) throw new DomainError("Der Ort darf höchstens 120 Zeichen lang sein.");
   return mutateLobby(userId, matchId, async (tx, match) => {
     await assertNoCharges(tx, matchId); // die Spieler zahlen für die ursprüngliche Halle: nach der Abbuchung ändert niemand den Ort
     if (match.schedulingOpen) throw new DomainError("Termin und Ort wählen die Teams gemeinsam (Vorschläge unten).");
     if (!(await canManageMatch(tx, userId, match))) throw new DomainError("Nur Captains können den Ort festlegen.");
+    const geaendert = (text || null) !== (match.venueText ?? null);
+    const bestaetigt = Boolean(match.homeFinalAt || match.awayFinalAt);
+    // 569: Wer bestätigt hat, hat einem Ort zugesagt: danach nur ändern, nicht mehr leeren (ohne Ort gäbe es nichts zu bestätigen).
+    if (bestaetigt && !text && hatSpielort(match)) throw new DomainError(SPIELORT_NICHT_LEER);
+    // Vor der Bestätigung: ein „leerer“ Ort (nur Leerzeichen oder unsichtbare Zeichen) ist ein Fehler, wenn vorher kein Ort da war (statt „Gespeichert.“); war einer da, ist es ehrlich ein Entfernen
+    if (!bestaetigt && !text && !hatSpielort(match)) throw new DomainError(SPIELORT_UNSICHTBAR);
+    if (!bestaetigt && !text && venue.trim() !== "") throw new DomainError(SPIELORT_UNSICHTBAR); // war ein Ort da: nur echtes Leeren (nichts getippt) ist erlaubt, unsichtbare Zeichen nicht
     await tx.update(matches).set({ venueText: text || null }).where(eq(matches.id, matchId));
     await audit(userId, "lobby.venue", "match", matchId, { before: { venue: match.venueText }, after: { venue: text || null } }, tx);
+    // 569-Nachtrag: Wird der Ort nach einer Bestätigung eingetragen oder geändert, gilt die Bestätigung jedes Teams nicht mehr, dessen Captain nicht selbst geändert hat. Abgebucht
+    // wird erst, wenn beide den Ort bestätigt haben (die Abbuchung verlangt beide Bestätigungen). Wer beide Teams führt (Veranstalter), bestätigt selbst und löst nichts aus; ändert ein
+    // Plattform-Admin ohne Teamrolle, entfallen BEIDE Bestätigungen. Abbuchungszeilen gibt es hier nie (assertNoCharges oben).
+    const adminHome = text && geaendert ? await isAdminOf(tx, userId, match.homeTeamId) : false;
+    const adminAway = text && geaendert ? await isAdminOf(tx, userId, match.awayTeamId) : false;
+    if (text && geaendert && !bestaetigt && !(adminHome && adminAway)) {
+      // Noch niemand hat bestätigt: das andere Team erfährt trotzdem vom neuen Ort (höchstens einmal in 15 Minuten je Team)
+      const seit = new Date(Date.now() - ORT_MELDUNG_PAUSE_MS);
+      const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
+      for (const teamId of [match.homeTeamId, match.awayTeamId].filter((id) => !(id === match.homeTeamId ? adminHome : adminAway))) {
+        const empfaenger = await teamAdminIds(tx, teamId);
+        const [juengste] = empfaenger.length
+          ? await tx.select({ id: notifications.id }).from(notifications).where(and(inArray(notifications.userId, empfaenger), eq(notifications.title, "Spielort eingetragen"), eq(notifications.url, `/lobby/${matchId}`), gt(notifications.createdAt, seit))).limit(1)
+          : [];
+        if (juengste) continue;
+        await notifyUsers(empfaenger, { type: "match.found", title: "Spielort eingetragen", body: "Der Spielort wurde geändert. Prüft ihn in der Lobby.", url: `/lobby/${matchId}` }, tx, userId);
+      }
+    }
+    if (text && geaendert && bestaetigt) {
+      if (!(adminHome && adminAway)) {
+        const betroffen = [
+          { teamId: match.homeTeamId, selbst: adminHome, final: match.homeFinalAt, zuruecksetzen: { homeFinalAt: null } },
+          { teamId: match.awayTeamId, selbst: adminAway, final: match.awayFinalAt, zuruecksetzen: { awayFinalAt: null } },
+        ].filter((x) => !x.selbst && x.final);
+        const seit = new Date(Date.now() - ORT_MELDUNG_PAUSE_MS);
+        for (const team of betroffen) {
+          await tx.update(matches).set(team.zuruecksetzen).where(eq(matches.id, matchId));
+          await audit(userId, "lobby.venue_reconfirm", "match", matchId, { after: { teamId: team.teamId } }, tx);
+          const empfaenger = await teamAdminIds(tx, team.teamId);
+          // Spam-Schutz: Das Zurücksetzen geschieht immer, die Mitteilung je Team und Spiel höchstens einmal in 15 Minuten
+          const [juengste] = empfaenger.length
+            ? await tx.select({ id: notifications.id }).from(notifications).where(and(inArray(notifications.userId, empfaenger), eq(notifications.title, "Ort bestätigen"), eq(notifications.url, `/lobby/${matchId}`), gt(notifications.createdAt, seit))).limit(1)
+            : [];
+          if (juengste) continue;
+          const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
+          await notifyUsers(empfaenger, { type: "match.found", title: "Ort bestätigen", body: "Der Spielort wurde geändert. Prüft ihn in der Lobby und bestätigt noch einmal.", url: `/lobby/${matchId}` }, tx, userId);
+        }
+      }
+    }
   });
 }
 

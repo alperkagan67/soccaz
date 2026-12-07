@@ -19,6 +19,7 @@ import { gesperrtFuerNutzer } from "@/lib/turnier-only";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { sucheEinstieg } from "@/lib/suche-einstieg";
 import { sucheAssistentAn } from "@/server/suche-assistent";
+import { getT } from "@/server/locale";
 import { TurnierDashboard } from "./TurnierDashboard";
 import { LookSeite } from "@/components/look/LookSeite";
 import { lookAn } from "@/server/look-schalter";
@@ -40,6 +41,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
   if (await lookAn()) return <LookSeite>{hinweis}{gesperrtFuerNutzer(user) ? <TurnierDashboardLook user={user} /> : <MeineSpieleLook user={user} />}</LookSeite>;
   if (gesperrtFuerNutzer(user)) return <TurnierDashboard user={user} />; // TURNIER_ONLY: nur Meine Turniere und Meine Teams, keine Spiele/Herausforderungen
   const [myTeams, games, challenges, current, failures] = await Promise.all([listMyTeams(user.id), myMatches(user.id), myChallenges(user.id), myCurrent(user.id), myChargeFailures(user.id)]);
+  const { t } = await getT();
   const einstieg = sucheEinstieg(await sucheAssistentAn(), true);
   const aus = await zahlungenAus(); // Zahlungen AUS: keine Zahlungsaussage auf /app (auch nicht zu alten Abbuchungen)
   const now = new Date();
@@ -60,12 +62,12 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
             {stand.second && (
               <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2" data-testid="stand-second">
                 <p className="text-muted">Außerdem: {stand.second.line}</p>
-                <LinkButton href={stand.second.action.href} size="sm">{stand.second.action.label}</LinkButton>
+                <LinkButton href={stand.second.action.href} size="sm">{t(stand.second.action.key, stand.second.action.vars)}</LinkButton>
               </div>
             )}
           </>
         }
-        action={stand.action}
+        action={{ ...stand.action, label: t(stand.action.key, stand.action.vars) }}
       />
 
       {!aus && failures.length > 0 && (
@@ -115,7 +117,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
           </div>
         )}
         {groups.length === 0 && current.open.length === 0 ? (
-          <StateMessage kind="empty" title="Noch keine Spiele" reason="Such einen Gegner oder nimm eine Spielsuche an." action={{ label: "Spiel suchen", href: "/suche" }} />
+          <StateMessage kind="empty" title="Noch keine Spiele" reason="Such einen Gegner oder nimm eine Spielsuche an." action={{ label: t("nav.findGame"), href: "/suche" }} />
         ) : (
           groups.map((group) => (
             <div key={group.kind} className="space-y-2" data-testid={`my-matches-${group.kind}`}>
@@ -144,20 +146,20 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
       <section className="space-y-3">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold">Meine Teams</h2>
-          <LinkButton href="/app/teams/neu" size="sm">Team gründen</LinkButton>
+          <LinkButton href="/app/teams/neu" size="sm">{t("home.createTeam")}</LinkButton>
         </div>
         {myTeams.length === 0 ? (
           <p className="card text-muted">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>
         ) : (
           <ul className="space-y-2">
-            {myTeams.map((t) => (
-              <li key={t.id}>
-                <Link href={`/teams/${t.slug}`} className="card flex min-h-11 items-center justify-between hover:border-accent">
+            {myTeams.map((team) => (
+              <li key={team.id}>
+                <Link href={`/teams/${team.slug}`} className="card flex min-h-11 items-center justify-between hover:border-accent">
                   <span>
-                    <span className="font-semibold"><TeamColorDot color={t.color} slug={t.slug} className="mr-2" />{t.name}</span>
-                    <span className="block text-sm text-muted">{t.city}</span>
+                    <span className="font-semibold"><TeamColorDot color={team.color} slug={team.slug} className="mr-2" />{team.name}</span>
+                    <span className="block text-sm text-muted">{team.city}</span>
                   </span>
-                  <span className="text-sm text-muted">{t.role === "admin" ? "Captain" : "Spieler"}</span>
+                  <span className="text-sm text-muted">{team.role === "admin" ? "Captain" : "Spieler"}</span>
                 </Link>
               </li>
             ))}
@@ -165,7 +167,7 @@ export default async function DashboardPage({ searchParams }: PageProps<"/app">)
         )}
       </section>
 
-      <GameModes signedIn quiet aus={aus} einstieg={einstieg} />
+      <GameModes signedIn quiet aus={aus} einstieg={einstieg} t={t} />
 
       <nav aria-label="Schnellzugriff" className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
         <Link href={`/spieler/${user.id}`} className="card flex min-h-11 items-center justify-center text-center hover:border-accent">Mein Profil</Link>

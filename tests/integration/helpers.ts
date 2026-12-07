@@ -58,7 +58,7 @@ export async function makeTeam(adminId: string, name: string) {
 }
 
 /** Zwei Teams und ein Spiel in der Lobby (in `hoursAhead` Stunden), optional mit festem Preis. */
-export async function makeMatch(opts: { ledgerModel?: "legacy" | "commission"; legacy?: boolean; hoursAhead?: number; durationMin?: number; priceCents?: number | null; costCents?: number | null } = {}) {
+export async function makeMatch(opts: { ledgerModel?: "legacy" | "commission"; legacy?: boolean; hoursAhead?: number; durationMin?: number; priceCents?: number | null; costCents?: number | null; venueText?: string | null } = {}) {
   const adminA = await makeUser("ha");
   const adminB = await makeUser("ga");
   const home = await makeTeam(adminA.id, "Heim");
@@ -74,6 +74,7 @@ export async function makeMatch(opts: { ledgerModel?: "legacy" | "commission"; l
     .insert(matches)
     .values({
       venueId,
+      venueText: opts.venueText === undefined ? "E2E Testhalle" : opts.venueText, // Backlog 569: ohne Spielort bestätigt niemand und nichts wird abgebucht
       homeTeamId: home.id,
       awayTeamId: away.id,
       startsAt: new Date(Date.now() + (opts.hoursAhead ?? 72) * 3_600_000),
