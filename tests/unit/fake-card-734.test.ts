@@ -20,7 +20,7 @@ describe("Sperren (Verhalten)", () => {
     vi.stubEnv("PAYMENTS_FAKE", "1");
     vi.stubEnv("NODE_ENV", "production");
     const { fakeCardReadyAction } = await import("@/server/payments/fake-card-actions");
-    await expect(fakeCardReadyAction("0f6c2c1e-1111-2222-3333-444455556666")).rejects.toThrow();
+    await expect(fakeCardReadyAction("0f6c2c1e-1111-2222-3333-444455556666")).rejects.toThrow("PAYMENTS_FAKE=1 ist in Produktion verboten");
   });
 });
 
