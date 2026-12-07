@@ -254,6 +254,9 @@ test("Veraltete Anfrage (neuer Termin): die alte Seite ändert nichts, die neue 
   await expect(boss.getByTestId("halle-antwort")).toBeFocused(); // F3: veraltete Seite: Fokus auf der Statuszeile mit der Meldung, nie BODY
   await expect(boss.getByTestId("halle-antwort")).toContainText("Diese Anfrage hat sich geändert");
   await meldungSichtbar(boss, boss.getByTestId("halle-antwort"));
+  // Backlog 687: die neue Karte (neue Runde) ist frisch aufgebaut: die Meldung steht genau einmal da (Statuszeile), kein zweiter Alarm in der Karte
+  await expect(inquiry.getByRole("alert")).toHaveCount(0);
+  await expect(boss.getByText("Diese Anfrage hat sich geändert")).toHaveCount(1);
   expect(await statusOf(matchId, venueId)).toBe("pending");
 });
 
