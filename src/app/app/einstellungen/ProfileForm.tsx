@@ -98,7 +98,7 @@ export function ProfileForm({ name, city, position, profilePublic, inRanglisten,
         <input type="checkbox" name="inRanglisten" checked={rang} onChange={(e) => setRang(e.target.checked)} className="mt-1" data-testid="in-ranglisten" />
         <span>
           In Ranglisten anzeigen
-          <span className="block text-xs text-muted">Dein Name steht dann in den Spieler- und Ranglisten der Plattform, bei privatem Profil ohne Link zu deinem Profil. Ausgeschaltet fehlst du dort.</span>
+          <span className="block text-xs text-muted">Dein Name steht dann mit Wertung, Spielen und Toren in den Spieler- und Ranglisten der Plattform, bei privatem Profil ohne Link zu deinem Profil. Ausgeschaltet fehlst du dort.</span>
         </span>
       </label>
       {rangBraucht18 && (
