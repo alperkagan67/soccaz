@@ -37,7 +37,7 @@ test("Kartenmodell: ohne Karte rot mit Wort, Testkarte hinterlegen, grün mit Wo
   await expect(a.getByTestId("card-hint")).not.toContainText("Schritt 1");
   await expect(a.getByTestId("card-costs")).toContainText(/Preis für \d+ Minuten/);
   await expect(a.getByTestId("card-costs")).not.toContainText(/Halle \d+ Minuten/);
-  await expect(a.getByTestId("card-mandate")).toContainText("Ich erlaube Soccaz");
+  await expect(a.getByTestId("card-mandate")).toContainText("Ich erlaube Socaz");
   await expect(a.getByTestId("card-min-hint")).toContainText("auf 0,50 EUR angehoben"); // Backlog 43: Anzeige-Hinweis, nicht Teil des Mandats
   await expect(a.getByTestId("card-light-legend")).toContainText("Keine Karte");
   await expect(a.getByTestId("card-light-legend")).toContainText("Karte hinterlegt");
@@ -51,7 +51,7 @@ test("Kartenmodell: ohne Karte rot mit Wort, Testkarte hinterlegen, grün mit Wo
   // Testkarte (Fake-Pfad): erst nach Zustimmung zum Mandat
   const fake = a.getByTestId("card-fake");
   await expect(fake).toBeDisabled();
-  await a.getByLabel(/Ich erlaube Soccaz/).check();
+  await a.getByLabel(/Ich erlaube Socaz/).check();
   await fake.click();
 
   // danach grün mit Wort, Bereit möglich
@@ -100,10 +100,10 @@ test("Gespeicherte Karte: Mandat sichtbar vor dem Klick, ein Klick, grün, Manda
   const stored = a.getByTestId("card-stored");
   await expect(stored).toContainText("4242");
   await expect(a.getByTestId("card-mandate")).toBeVisible();
-  await expect(a.getByTestId("card-mandate")).toContainText("Ich erlaube Soccaz");
+  await expect(a.getByTestId("card-mandate")).toContainText("Ich erlaube Socaz");
   const use = a.getByTestId("card-use-stored");
   await expect(use).toBeDisabled(); // ohne ausdrückliche Zustimmung kein Klick
-  await a.getByLabel(/Ich erlaube Soccaz/).check();
+  await a.getByLabel(/Ich erlaube Socaz/).check();
   await use.click();
 
   await expect(a.getByTestId("card-ready-text")).toBeVisible({ timeout: 15_000 });
@@ -111,7 +111,7 @@ test("Gespeicherte Karte: Mandat sichtbar vor dem Klick, ein Klick, grün, Manda
   const rows = await query<{ mandate_text: string; status: string }>("select mandate_text, status from payment_setup_intents where user_id = $1 and match_id = $2", [userId, matchId]);
   expect(rows).toHaveLength(1);
   expect(rows[0].status).toBe("succeeded");
-  expect(rows[0].mandate_text).toContain("Ich erlaube Soccaz");
+  expect(rows[0].mandate_text).toContain("Ich erlaube Socaz");
   const [seat] = await query<{ card_status: string }>("select card_status from match_participants where match_id = $1 and user_id = $2", [matchId, userId]);
   expect(seat.card_status).toBe("card_ready");
 });
@@ -122,14 +122,14 @@ test("Gespeicherte Karte ungültig (needsNewCard): die Lobby bietet das Formular
   await a.goto(`/lobby/${matchId}`);
   await expect(a.getByTestId("card-stored")).toBeVisible();
   await query("update payment_profiles set payment_method_id = null where user_id = $1", [userId]); // Karte ist inzwischen weg
-  await a.getByLabel(/Ich erlaube Soccaz/).check();
+  await a.getByLabel(/Ich erlaube Socaz/).check();
   await a.getByTestId("card-use-stored").click();
   await expect(a.getByTestId("card-error")).toContainText("Karte");
   await expect(a.getByTestId("card-form")).toBeVisible();
   // Zustimmung gilt je Schritt: im neuen Formular ist der Haken NICHT mehr gesetzt, der Knopf gesperrt, bis neu angehakt wird
-  await expect(a.getByLabel(/Ich erlaube Soccaz/)).not.toBeChecked();
+  await expect(a.getByLabel(/Ich erlaube Socaz/)).not.toBeChecked();
   await expect(a.getByTestId("card-fake")).toBeDisabled();
-  await a.getByLabel(/Ich erlaube Soccaz/).check();
+  await a.getByLabel(/Ich erlaube Socaz/).check();
   await expect(a.getByTestId("card-fake")).toBeEnabled();
 });
 
@@ -137,10 +137,10 @@ test("Gespeicherte Karte: 'Andere Karte hinterlegen' setzt die Zustimmung zurüc
   const { a, matchId } = await setupLobby(browser, "ku");
   await seedStoredCard(`kua-${run}@test.local`, `alt${run}`);
   await a.goto(`/lobby/${matchId}`);
-  await a.getByLabel(/Ich erlaube Soccaz/).check();
+  await a.getByLabel(/Ich erlaube Socaz/).check();
   await clickWhenReady(a, "Andere Karte hinterlegen");
   await expect(a.getByTestId("card-form")).toBeVisible();
-  await expect(a.getByLabel(/Ich erlaube Soccaz/)).not.toBeChecked();
+  await expect(a.getByLabel(/Ich erlaube Socaz/)).not.toBeChecked();
   await expect(a.getByTestId("card-fake")).toBeDisabled();
 });
 
