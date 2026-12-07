@@ -15,3 +15,10 @@ describe("Mindestvorlauf: eindeutige Namen, Werte unverändert", () => {
     expect(requests).not.toMatch(/\bMIN_LEAD_HOURS\b/);
   });
 });
+
+describe("Mindestvorlauf: die Namen werden nicht vertauscht", () => {
+  it("Anfragen nutzen nicht den Spiel-Vorlauf, die Fristen nicht den Anfrage-Vorlauf", () => {
+    expect(requests).not.toContain("GAME_MIN_LEAD_HOURS");
+    expect(readFileSync("src/lib/deadlines.ts", "utf8")).not.toContain("REQUEST_");
+  });
+});
