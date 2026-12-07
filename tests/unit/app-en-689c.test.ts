@@ -17,10 +17,11 @@ describe("689c: Vorlese-Namen folgen der Sprache", () => {
     expect([en["nav.home"], en["app.yourStatus"]]).toEqual(["Socaz home page", "Your status"]);
   });
 
-  it("PageHeader und LookKopf nehmen die Beschriftung an, ohne Angabe bleibt „Dein Stand“", () => {
+  it("PageHeader und LookKopf nehmen die Beschriftung an; es gibt keinen deutschen Standardwert", () => {
     expect(renderToStaticMarkup(createElement(PageHeader, { title: "x", stand: "s", standLabel: "Your status" }))).toContain('aria-label="Your status"');
     expect(renderToStaticMarkup(createElement(LookKopf, { titel: "x", stand: "s", standLabel: "Your status" }))).toContain('aria-label="Your status"');
-    expect(renderToStaticMarkup(createElement(LookKopf, { titel: "x", stand: "s" }))).toContain('aria-label="Dein Stand"');
+    for (const f of ["src/components/ui/PageHeader.tsx", "src/components/look/LookBausteine.tsx"]) expect(quelle(f), f).not.toContain('standLabel = "Dein Stand"');
+    expect(quelle("src/components/look/LookBausteine.tsx")).toContain("standLabel: string; aktion?:");
   });
 
   it.each(["src/app/app/page.tsx", "src/app/app/MeineSpieleLook.tsx", "src/app/app/TurnierDashboard.tsx", "src/app/app/TurnierDashboardLook.tsx"])("%s reicht die Beschriftung durch", (pfad) => {

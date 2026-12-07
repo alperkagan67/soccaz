@@ -6,13 +6,15 @@ import { PageTitle } from "./PageTitle";
 /** Genau eine Hauptaktion: Link (`href`), Handler (`onClick`, nur aus einer Client-Komponente) oder Absenden eines Formulars (`form` = id). */
 export type PageAction = { label: string } & ({ href: string } | { onClick: () => void } | { form: string });
 
-export type PageHeaderProps = {
+/** Mit Stand-Block ist sein Vorlese-Name Pflicht (kein deutscher Standardwert, sonst bleibt ein neuer Aufrufer unbemerkt deutsch). */
+type StandProps =
+  | { stand?: undefined; standLabel?: string }
+  /** „Dein Stand“: kurzer Block über der Aktion, z. B. „Du bist bereit, Karte hinterlegt“. */
+  | { stand: ReactNode; standLabel: string };
+
+export type PageHeaderProps = StandProps & {
   /** Text der einzigen h1 der Seite. */
   title: string;
-  /** „Dein Stand“: kurzer Block über der Aktion, z. B. „Du bist bereit, Karte hinterlegt“. */
-  stand?: ReactNode;
-  /** Vorlese-Name des Stand-Blocks in der gewählten Sprache. */
-  standLabel?: string;
   /** Die eine Hauptaktion der Seite (kein Array: mehr als eine ist nicht vorgesehen). */
   action?: PageAction;
   /** Zusatzangaben unter dem Titel (Datum, Halle …). */
@@ -30,7 +32,7 @@ function ActionButton({ action }: { action: PageAction }) {
  * Handy (unter 640 px): die Aktion steht als feste Leiste unten, über der BottomNav und der Safe-Area; ein Platzhalter
  * wird vom `PageShell` unten freigehalten (er erkennt `data-page-action`). Ab 640 px steht sie rechts im Kopf. Die Aktion wird nur einmal gerendert.
  */
-export function PageHeader({ title, stand, action, meta, standLabel = "Dein Stand" }: PageHeaderProps) {
+export function PageHeader({ title, stand, action, meta, standLabel }: PageHeaderProps) {
   return (
     <header className="space-y-3">
       <div className="sm:flex sm:items-start sm:justify-between sm:gap-4">
