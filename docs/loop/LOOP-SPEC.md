@@ -42,7 +42,7 @@
 
 **Kontext-Regeln:**
 - Liest pro Auftrag nur: Vertrag, ADRs, Abschlussmeldung des Task Managers
-- Bei ~60 % Kontextauslastung: `/compact Behalte: offene Aufträge, freigegebene Verträge, Entscheidungen, Nutzerpräferenzen`
+- Kontextpflege: siehe CLAUDE.md, Abschnitt Autonomie und Backlog.
 - Recherche im Code nur über Subagents („Nutze einen Subagent, um X zu untersuchen")
 
 ### 1.2 Task Manager (`role=task-manager`)
@@ -68,7 +68,7 @@
 
 **Macht NICHT:** Nichts löschen/verschieben/überschreiben außerhalb des Tasks. Nicht in `SoccaV2` selbst arbeiten. Kein Push auf `main`.
 
-**Kontext-Regeln:** Nach jedem abgeschlossenen Task `/clear`, damit der nächste Task mit frischem Kontext startet.
+**Kontext-Regeln:** Kontextpflege: siehe CLAUDE.md, Abschnitt Autonomie und Backlog.
 
 ### 1.4 Nutzer
 - **G1:** Vertrag mit echten Produktentscheidungen freigeben
@@ -397,9 +397,9 @@ Mehrere Schichten, weil jede einzelne Lücken hat:
 
 | Maßnahme | Regel |
 |---|---|
-| Orchestrator | `/compact` mit Anweisung bei ~60 %, Recherche nur per Subagent |
-| Task Manager | `/compact` nach jedem abgeschlossenen Auftrag |
-| Worker | `/clear` nach jedem Task |
+| Orchestrator | Kontextpflege: siehe CLAUDE.md, Abschnitt Autonomie und Backlog. Recherche nur per Subagent |
+| Task Manager | Kontextpflege: siehe CLAUDE.md, Abschnitt Autonomie und Backlog. |
+| Worker | Kontextpflege: siehe CLAUDE.md, Abschnitt Autonomie und Backlog. |
 | Parallelität | Bis zu 4 Writer gleichzeitig. Bedingungen: Migrationen NIE parallel (eine Warteschlange, ein Besitzer zur Zeit); Bereiche OHNE gemeinsame Dateien (Dateiliste je Auftrag VORAB, Überschneidung = nacheinander); Review durch frische Prüfer, nie der Ersteller; CI-Grenze (2 Code-PRs) und Speicherregel (2 Dev-Server) unverändert. |
 | Goals | immer mit Rundenobergrenze |
 | Reviews | nur korrektheitsrelevante Funde |
