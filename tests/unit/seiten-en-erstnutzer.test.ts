@@ -38,6 +38,14 @@ describe("(2) Stadtliste: 'Andere (NRW)' ist übersetzt, der Wert bleibt", () =>
   it("beide Seiten und die Suchliste benutzen stadtLabel; der Wert (value) bleibt der deutsche Eintrag", () => {
     for (const f of ["src/app/matchmaking/page.tsx", "src/app/turniere/page.tsx", "src/app/matchmaking/QueueForm.tsx"]) expect(lies(f)).toMatch(/<option key=\{c\} value=\{c\}>\{stadtLabel\(/);
     expect(lies("src/components/OpenSearches.tsx")).toContain("city: stadtLabel(t, s.city)");
+    // alle Anzeigestellen: Turnierliste, Warteliste, „Meine Suche seit“
+    expect(lies("src/app/turniere/page.tsx")).toContain("{stadtLabel(tr, t.city)} · {t.startsOn}");
+    const mm = lies("src/app/matchmaking/page.tsx");
+    expect(mm).toContain("`${stadtLabel(t, w.city)} ${w.n}");
+    expect(mm).toContain("city: stadtLabel(t, m.city), min: m.durationMin");
+    // keine Anzeige mit der rohen Stadt: kein `${w.city}`, kein `city: m.city`, kein `{t.city}`
+    expect(mm).not.toMatch(/${w.city}|city: m.city/);
+    expect(lies("src/app/turniere/page.tsx")).not.toContain("{t.city} ·");
   });
 });
 

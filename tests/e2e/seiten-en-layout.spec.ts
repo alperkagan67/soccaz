@@ -39,7 +39,7 @@ test("/turniere EN, 360 px: Filter 44 px, nichts abgeschnitten, kein seitliches 
   await expect(auswahl).toBeVisible();
   expect(await hoehe(auswahl)).toBeGreaterThanOrEqual(43.5);
   expect(await abgeschnitten(auswahl)).toBe(false);
-  const knopf = page.locator("form").filter({ has: auswahl }).getByRole("button");
+  const knopf = page.locator("form").filter({ has: page.locator("select") }).first().getByRole("button");
   expect(await hoehe(knopf)).toBeGreaterThanOrEqual(43.5);
   expect(await abgeschnitten(knopf)).toBe(false);
   await expect(auswahl.locator("option", { hasText: "Other (NRW)" })).toHaveCount(1);
