@@ -34,7 +34,7 @@ export default async function MitarbeiterPage() {
       ) : (
         <>
           <p>
-            <Link href="/halle" className="underline">
+            <Link href="/halle" className="underline inline-flex min-h-11 items-center">
               {t("halle.mitarbeiter.zurueck")}
             </Link>
           </p>
@@ -64,7 +64,7 @@ export default async function MitarbeiterPage() {
                 {letzte ? (
                   <span className="basis-full text-sm text-muted" data-testid="mitarbeiter-letzte">
                     {t("halle.mitarbeiter.einzige")}{" "}
-                    <Link href="/kontakt" className="underline">
+                    <Link href="/kontakt" className="underline inline-flex min-h-11 items-center">
                       {t("halle.mitarbeiter.kontakt")}
                     </Link>
                   </span>

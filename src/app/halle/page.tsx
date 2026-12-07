@@ -57,17 +57,17 @@ export default async function HallInquiriesPage({ searchParams }: PageProps<"/ha
     <section className="mx-auto mt-4 max-w-2xl space-y-4" {...(imLook ? { "data-halle": "" } : {})}>
       {imLook ? <HalleKopf titel={t("halle.anfr.title")} /> : <h1 className="text-2xl font-bold">{t("halle.anfr.title")}</h1>}
       <p className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <Link href="/halle/kalender" className="underline" data-testid="kalender-link">
+        <Link href="/halle/kalender" className="underline inline-flex min-h-11 items-center" data-testid="kalender-link">
           {t("halle.anfr.kalenderLink")}
         </Link>
-        <Link href="/halle/mitarbeiter" className="underline" data-testid="mitarbeiter-link">
+        <Link href="/halle/mitarbeiter" className="underline inline-flex min-h-11 items-center" data-testid="mitarbeiter-link">
           {t("halle.mitarbeiter.title")}
         </Link>
       </p>
       {ohneZeiten.length > 0 && (
         <p className="card text-sm" data-testid="zeiten-aufforderung">
           <strong>{t("halle.anfr.zeiten.schritt")}</strong> {t("halle.anfr.zeiten.text", { wer: ohneZeiten.length === 1 ? t("halle.anfr.zeiten.von", { name: ohneZeiten[0].name }) : t("halle.anfr.zeiten.deiner") })}{" "}
-          <Link href="/halle/kalender" className="underline" data-testid="zeiten-link">
+          <Link href="/halle/kalender" className="underline inline-flex min-h-11 items-center" data-testid="zeiten-link">
             {t("halle.anfr.zeiten.link")}
           </Link>
         </p>
