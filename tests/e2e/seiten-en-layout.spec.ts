@@ -10,16 +10,16 @@ test.afterEach(async ({ browser }) => {
   await closeContexts(browser);
 });
 
-const englisch = async (page: Page) => {
-  await page.context().addCookies([{ name: "socaz_locale", value: "en", url: new URL(page.url() === "about:blank" ? process.env.E2E_BASE_URL ?? "http://127.0.0.1:3103" : page.url()).origin }]);
+const englisch = async (page: Page, baseURL: string | undefined) => {
+  await page.context().addCookies([{ name: "socaz_locale", value: "en", url: baseURL! }]);
 };
 
 const hoehe = async (l: Locator) => (await l.boundingBox())?.height ?? 0;
 const abgeschnitten = (l: Locator) => l.evaluate((el) => el.scrollWidth > el.clientWidth + 1);
 const keinSeitwaerts = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 
-test("/matchmaking EN, 360 px: Filter 44 px, nichts abgeschnitten, kein seitliches Scrollen", async ({ page }) => {
-  await englisch(page);
+test("/matchmaking EN, 360 px: Filter 44 px, nichts abgeschnitten, kein seitliches Scrollen", async ({ page, baseURL }) => {
+  await englisch(page, baseURL);
   await page.goto("/matchmaking");
   const filter = page.getByRole("search");
   await expect(filter).toBeVisible();
@@ -32,8 +32,8 @@ test("/matchmaking EN, 360 px: Filter 44 px, nichts abgeschnitten, kein seitlich
   expect(await keinSeitwaerts(page)).toBe(true);
 });
 
-test("/turniere EN, 360 px: Filter 44 px, nichts abgeschnitten, kein seitliches Scrollen", async ({ page }) => {
-  await englisch(page);
+test("/turniere EN, 360 px: Filter 44 px, nichts abgeschnitten, kein seitliches Scrollen", async ({ page, baseURL }) => {
+  await englisch(page, baseURL);
   await page.goto("/turniere");
   const auswahl = page.locator("form select").first();
   await expect(auswahl).toBeVisible();
@@ -46,10 +46,10 @@ test("/turniere EN, 360 px: Filter 44 px, nichts abgeschnitten, kein seitliches 
   expect(await keinSeitwaerts(page)).toBe(true);
 });
 
-test("/matchmaking EN, Captain, 360 px: Zeitfenster, Datum eigene Zeile und nicht abgeschnitten, Pflichtmarke englisch", async ({ page }) => {
+test("/matchmaking EN, Captain, 360 px: Zeitfenster, Datum eigene Zeile und nicht abgeschnitten, Pflichtmarke englisch", async ({ page, baseURL }) => {
   await newUser(page, `enl${run}`.slice(0, 12));
   await createTeam(page, `EN Layout ${run}`);
-  await englisch(page);
+  await englisch(page, baseURL);
   await page.goto("/matchmaking");
   const tag = page.locator('input[type="date"]').first();
   await expect(tag).toBeVisible();
