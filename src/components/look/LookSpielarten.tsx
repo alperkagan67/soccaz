@@ -45,17 +45,18 @@ function Spielart({ testId, bild, zeichen, marke, titel, text, children, klasse 
 }
 
 /** Die Spielarten im Look. Die Hauptaktion der Seite steht im Kopf; hier sind alle Wege ruhig. Wortlaut und Test-IDs wie in GameModes (der Weg zu den offenen Lobbys steht schon im Kopf und wird hier nicht wiederholt). */
-export function LookSpielarten({ signedIn, aus, nurTurnier = false, t, einstieg = EINSTIEG_ALT }: { signedIn: boolean; aus: boolean; nurTurnier?: boolean; t?: Translator; einstieg?: SucheEinstieg }) {
+export function LookSpielarten({ signedIn, aus, nurTurnier = false, t, einstieg = EINSTIEG_ALT }: { signedIn: boolean; aus: boolean; nurTurnier?: boolean; t: Translator; einstieg?: SucheEinstieg }) {
+  const einstiegText = einstieg.label === EINSTIEG_ALT.label ? t("footer.matchmaking") : t("nav.findGame"); // Spiel anbieten (Schalter AUS) bzw. Spiel suchen (AN)
   const turnier =
-    nurTurnier && t
+    nurTurnier
       ? { section: t("modes.turnier.heading"), heading: t("modes.turnier.heading"), title: t("modes.turnier.title"), text: t("modes.turnier.text"), view: t("modes.turnier.view"), host: t("modes.turnier.host") }
       : {
-          section: "Spielarten",
-          heading: "Was möchtest du spielen?",
-          title: "Turnier",
-          text: `Mehrere Teams, K.-o.-System${aus ? "" : ", Eintritt pro Spieler"}. Turniere sind privat und laufen über einen Einladungslink des Veranstalters.`,
-          view: "Turniere ansehen",
-          host: "Turnier veranstalten",
+          section: t("modes.section"),
+          heading: t("modes.heading"),
+          title: t("modes.turnier.title"),
+          text: t(aus ? "modes.all.textFree" : "modes.all.text"),
+          view: t("modes.turnier.view"),
+          host: t("modes.turnier.host"),
         };
   return (
     <section className="space-y-3" aria-label={turnier.section} data-testid="game-modes">
@@ -63,15 +64,15 @@ export function LookSpielarten({ signedIn, aus, nurTurnier = false, t, einstieg 
       <div className={nurTurnier ? "lk-raster" : "lk-raster lk-raster-3"}>
         {!nurTurnier && (
           <>
-            <Spielart testId="mode-team" bild={<IconTeam />} zeichen="2" marke="2 Teams" titel="Teamspiel" text="Dein Team gegen ein anderes Team. Der Captain öffnet eine Lobby, die für alle sichtbar ist, ein anderes Team tritt an.">
-              <Link href={einstieg.href} className="lk-btn lk-btn-leise lk-btn-klein">{einstieg.label}</Link>
+            <Spielart testId="mode-team" bild={<IconTeam />} zeichen="2" marke={t("modes.team.mark")} titel={t("modes.team.title")} text={t("modes.team.text")}>
+              <Link href={einstieg.href} className="lk-btn lk-btn-leise lk-btn-klein">{einstiegText}</Link>
             </Spielart>
-            <Spielart testId="mode-private" bild={<IconPrivat />} zeichen="VS" marke="Freunde" titel="Privatspiel" text="Für deine Freundesgruppe: nicht öffentlich, nur per Einladungslink, ohne Rangliste. Dein Team spielt gegen ein anderes Team, die Spieler tragen sich in der Lobby ein.">
-              <Link href={signedIn ? "/app/privatspiel/neu" : "/anmelden?next=/app/privatspiel/neu"} className="lk-btn lk-btn-leise lk-btn-klein">Privatspiel anlegen</Link>
+            <Spielart testId="mode-private" bild={<IconPrivat />} zeichen="VS" marke={t("modes.private.mark")} titel={t("modes.private.title")} text={t("modes.private.text")}>
+              <Link href={signedIn ? "/app/privatspiel/neu" : "/anmelden?next=/app/privatspiel/neu"} className="lk-btn lk-btn-leise lk-btn-klein">{t("modes.private.create")}</Link>
             </Spielart>
           </>
         )}
-        <Spielart testId="mode-tournament" bild={<IconPokal />} zeichen="8" marke="4 bis 16 Teams" klasse="lk-spielart-breit" titel={turnier.title} text={turnier.text}>
+        <Spielart testId="mode-tournament" bild={<IconPokal />} zeichen="8" marke={t("modes.all.mark")} klasse="lk-spielart-breit" titel={turnier.title} text={turnier.text}>
           <Link href="/turniere" className="lk-btn lk-btn-leise lk-btn-klein">{turnier.view}</Link>
           <Link href={signedIn ? "/app/turniere/neu" : "/anmelden?next=/app/turniere/neu"} className="lk-btn lk-btn-leise lk-btn-klein">{turnier.host}</Link>
         </Spielart>

@@ -60,7 +60,7 @@ describe("dashboardStand: Dein Stand und die eine Hauptaktion", () => {
     const s = dashboardStand({ games: [game], open: [], teamCount: 1 }, fmt);
     expect(s.line).toContain("#7 Heim gegen Gast");
     expect(s.detail).toContain("10.01. 18:00 Uhr");
-    expect(s.action).toEqual({ label: "Zur Lobby", href: "/lobby/g1" });
+    expect(s.action).toMatchObject({ label: "Zur Lobby", href: "/lobby/g1" });
   });
   describe("Dringlichkeit (Entscheid t2q 2026-11-24): früherer Stichtag gewinnt, Spiel innerhalb 24 h und Gleichstand: Spiel", () => {
     const NOW = new Date("2026-12-01T12:00:00Z");
@@ -80,11 +80,11 @@ describe("dashboardStand: Dein Stand und die eine Hauptaktion", () => {
           it(`Spiel in ${spielH} h, Herausforderung ${frist === null ? "ohne Frist" : `Frist in ${frist} h`}, ${n} Herausforderung(en) -> ${erwartetSpiel ? "Spiel" : "Herausforderung"} ist die Hauptaktion`, () => {
             const label = n > 1 ? `Herausforderungen ansehen (${n})` : "Herausforderung ansehen";
             if (erwartetSpiel) {
-              expect(stand.action).toEqual({ label: "Zur Lobby", href: "/lobby/g1" });
+              expect(stand.action).toMatchObject({ label: "Zur Lobby", href: "/lobby/g1" });
               expect(stand.second?.action.label).toBe(label); // die Herausforderung bleibt sichtbar (nie verdeckt)
             } else {
               expect(stand.action.label).toBe(label);
-              expect(stand.second?.action).toEqual({ label: "Zur Lobby", href: "/lobby/g1" }); // das Spiel bleibt sichtbar
+              expect(stand.second?.action).toMatchObject({ label: "Zur Lobby", href: "/lobby/g1" }); // das Spiel bleibt sichtbar
             }
           });
         }
@@ -106,7 +106,7 @@ describe("dashboardStand: Dein Stand und die eine Hauptaktion", () => {
     it("Ziele: eine Herausforderung führt direkt hin, mehrere zur Liste auf /app", () => {
       expect(st([], [ch(48)]).action.href).toBe("/lobby/r1");
       expect(st([], [ch(null)]).action.href).toBe("/suche/r1");
-      expect(st([], [ch(48), ch(60, "r2")]).action).toEqual({ label: "Herausforderungen ansehen (2)", href: "/app#herausforderungen" });
+      expect(st([], [ch(48), ch(60, "r2")]).action).toMatchObject({ label: "Herausforderungen ansehen (2)", href: "/app#herausforderungen" });
     });
     it("Gleichstand der Stichtage: das Spiel; Uhrzeit des Spiels offen: die Herausforderung mit Frist, ohne Frist das Spiel", () => {
       expect(st([g(72)], [ch(72)]).action.label).toBe("Zur Lobby");
@@ -130,11 +130,11 @@ describe("dashboardStand: Dein Stand und die eine Hauptaktion", () => {
   });
   it("ohne Spiel mit offener Lobby: Zur Lobby (offen)", () => {
     const s = dashboardStand({ games: [], open: [{ id: "o1", number: 3, team: "Heim" }], teamCount: 1 }, fmt);
-    expect(s.action).toEqual({ label: "Zur Lobby", href: "/lobby/offen/o1" });
+    expect(s.action).toMatchObject({ label: "Zur Lobby", href: "/lobby/offen/o1" });
   });
   it("ohne Team: Team gründen; mit Team aber ohne Spiel: Spiel suchen", () => {
-    expect(dashboardStand({ games: [], open: [], teamCount: 0 }, fmt).action).toEqual({ label: "Team gründen", href: "/app/teams/neu" });
-    expect(dashboardStand({ games: [], open: [], teamCount: 2 }, fmt).action).toEqual({ label: "Spiel suchen", href: "/suche" });
+    expect(dashboardStand({ games: [], open: [], teamCount: 0 }, fmt).action).toMatchObject({ label: "Team gründen", href: "/app/teams/neu" });
+    expect(dashboardStand({ games: [], open: [], teamCount: 2 }, fmt).action).toMatchObject({ label: "Spiel suchen", href: "/suche" });
   });
   it("nie ein Guthaben im Stand", () => {
     const s = dashboardStand({ games: [game], open: [], teamCount: 1 }, fmt);
@@ -151,7 +151,7 @@ describe("Stilregel /app (AC-30): höchstens eine Hauptaktion, kein Guthaben, Te
       expect(code).not.toMatch(/btn-primary/);
       expect(code).not.toMatch(/variant="primary"/);
     }
-    expect(page).toMatch(/<GameModes signedIn quiet aus=\{aus\} einstieg=\{einstieg\} \/>/); // GameModes ruhig: kein oranger Knopf neben der Hauptaktion
+    expect(page).toMatch(/<GameModes signedIn quiet aus=\{aus\} einstieg=\{einstieg\} t=\{t\} \/>/); // GameModes ruhig: kein oranger Knopf neben der Hauptaktion
     expect(src("src/components/GameModes.tsx")).toMatch(/quiet \? "btn btn-ghost !py-2" : "btn btn-primary !py-2"/);
   });
   it("Distill: /app rendert MyGames nicht mehr (das Spiel stünde viermal: Stand, Kasten, Liste, Knöpfe); offene Lobbys stehen in der Liste", () => {
@@ -169,7 +169,7 @@ describe("Stilregel /app (AC-30): höchstens eine Hauptaktion, kein Guthaben, Te
   });
   it("die Hauptaktion steht im Seitenkopf (PageHeader action), genau einmal", () => {
     expect((page.match(/<PageHeader\b/g) ?? []).length).toBe(1);
-    expect(page).toMatch(/action=\{stand\.action\}/);
+    expect(page).toMatch(/action=\{\{ \.\.\.stand\.action, label: t\(stand\.action\.key, stand\.action\.vars\) \}\}/); // Backlog 684: Label über den Schlüssel
   });
   it("kein Guthaben, keine Schnellzugriff-Kachel „Spiel anbieten“ mehr (die Spielarten stehen in GameModes)", () => {
     expect(page).not.toMatch(/Guthaben|Aufladen/);

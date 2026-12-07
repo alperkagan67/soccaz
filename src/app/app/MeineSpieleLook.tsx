@@ -16,6 +16,7 @@ import { myTournamentsAsPlayerOrOrganizer } from "@/server/tournaments";
 import { listMyTeams } from "@/server/teams";
 import { zahlungenAus } from "@/server/zahlungen-aus";
 import { sucheEinstieg } from "@/lib/suche-einstieg";
+import { getT } from "@/server/locale";
 import { sucheAssistentAn } from "@/server/suche-assistent";
 import { EinladungslinkFeld } from "./EinladungslinkFeld";
 
@@ -44,13 +45,14 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
   const groups = groupByKind(games, now);
   const firstName = user.name.split(" ")[0];
   const neuling = myTeams.length === 0 && games.length === 0;
+  const { t } = await getT();
 
   return (
     <div className="space-y-6">
       <LookKopf
         titel={`Hey ${firstName}`}
         meta={profilMeta(user.position, user.city)}
-        aktion={neuling ? undefined : stand.action}
+        aktion={neuling ? undefined : { ...stand.action, label: t(stand.action.key, stand.action.vars) }}
         stand={neuling ? undefined : (
           <>
             <p className="lk-stand-zeile">{stand.line}</p>
@@ -58,7 +60,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
             {stand.second && (
               <div className="lk-stand-zweite" data-testid="stand-second">
                 <p className="lk-text">Außerdem: {stand.second.line}</p>
-                <Link href={stand.second.action.href} className="lk-btn lk-btn-leise lk-btn-klein">{stand.second.action.label}</Link>
+                <Link href={stand.second.action.href} className="lk-btn lk-btn-leise lk-btn-klein">{t(stand.second.action.key, stand.second.action.vars)}</Link>
               </div>
             )}
           </>
@@ -96,11 +98,11 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
           <p className="lk-text">Spiele und Turniere gibt es mit einem Team. Such dir einen Weg aus.</p>
           <div className="lk-raster lk-raster-2">
             <div className="lk-karte lk-wegkarte" data-testid="weg-team-gruenden">
-              <h3 className="lk-titel">Team gründen</h3>
+              <h3 className="lk-titel">{t("home.createTeam")}</h3>
               <p className="lk-text">Du gründest das Team und lädst deine Mitspieler per Link ein.</p>
               <p className="lk-text">Danach legst du Spiele an oder meldest das Team zu Turnieren an.</p>
               <div className="lk-reihe lk-wegkarte-unten">
-                <Link href="/app/teams/neu" className="lk-btn lk-btn-haupt">Team gründen</Link>
+                <Link href="/app/teams/neu" className="lk-btn lk-btn-haupt">{t("home.createTeam")}</Link>
               </div>
             </div>
             <div className="lk-karte lk-wegkarte" data-testid="weg-einladungslink">
@@ -167,7 +169,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
       <section className="space-y-3">
         <div className="lk-abschnitt-zeile">
           <h2 className="lk-abschnitt">Meine Teams</h2>
-          <Link href="/app/teams/neu" className="lk-btn lk-btn-leise lk-btn-klein">Team gründen</Link>
+          <Link href="/app/teams/neu" className="lk-btn lk-btn-leise lk-btn-klein">{t("home.createTeam")}</Link>
         </div>
         {myTeams.length === 0 ? (
           <p className="lk-karte lk-text">Du bist noch in keinem Team. Gründe eins oder öffne einen Einladungslink, den dir dein Captain schickt.</p>
@@ -188,7 +190,7 @@ export async function MeineSpieleLook({ user }: { user: Nutzer }) {
       </section>
       )}
 
-      <LookSpielarten signedIn aus={aus} einstieg={einstieg} />
+      <LookSpielarten signedIn aus={aus} einstieg={einstieg} t={t} />
       {/* Erstnutzer B4 Befund 1: am Handy gab es auf /app keinen Weg zur Liste der offenen Spiele; nur bei eingeschaltetem „Spiel suchen“ (sonst wie bisher) */}
       {assistentAn && (
         <p className="lk-textlinks">
