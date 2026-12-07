@@ -1,14 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { DEFAULT_LOCALE, translator, type Locale } from "@/lib/i18n";
 
 // Paket L6 (Halle, Kalender): Öffnungszeiten und Sperrzeiten im neuen Look (Schalter look_start_enabled, Standard AUS). Reine Darstellung: Texte, Formulare und Server-Aktionen kommen unverändert aus der Seite
 // und werden hier nur gerahmt. Hier wird nichts geladen und nichts entschieden.
 
-export function KalenderKopf() {
+export function KalenderKopf({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
+  const tr = translator(locale);
   return (
     <header className="lk-kopf space-y-2" data-testid="kalender-kopf">
-      <Link href="/halle" className="lk-textlink" data-testid="kalender-rueckweg">Meine Halle</Link>
-      <h1 className="lk-seitentitel lk-anzeige">Öffnungszeiten und Sperrzeiten</h1>
+      <Link href="/halle" className="lk-textlink" data-testid="kalender-rueckweg">{tr("halle.kal.zurueck")}</Link>
+      <h1 className="lk-seitentitel lk-anzeige">{tr("halle.kal.titel")}</h1>
     </header>
   );
 }

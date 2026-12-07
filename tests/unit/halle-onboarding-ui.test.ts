@@ -138,9 +138,13 @@ describe("Wortlaut Halle anmelden (Backlog 383, 386)", () => {
     expect(kurz).toEqual(["Halle", "Plätze", "Zeiten", "Preise", "Prüfen", "Senden"]);
     const fs = await import("node:fs");
     const seite = fs.readFileSync("src/app/halle/anfragen/page.tsx", "utf8");
-    expect(seite).toContain('title: "Halle anmelden"');
-    expect(seite).toContain("Halle erneut anmelden:");
+    const { translator } = await import("@/lib/i18n");
+    const de = translator("de");
+    expect(seite).toContain('tr("halle.onb.seite.titel")'); // Wortlaut über den Schlüssel, deutscher Text unten
+    expect(de("halle.onb.seite.titel")).toBe("Halle anmelden");
+    expect(de("halle.onb.seite.titelErneut", { name: "X" })).toBe("Halle erneut anmelden: X");
     expect(seite).not.toMatch(/Halle anfragen|Erneut anfragen/);
-    expect(fs.readFileSync("src/app/halle/anfragen/HalleOnboarding.tsx", "utf8")).toContain('titel="Anmeldung der Halle"');
+    expect(fs.readFileSync("src/app/halle/anfragen/HalleOnboarding.tsx", "utf8")).toContain('titel={tr("halle.onb.titel")}');
+    expect(de("halle.onb.titel")).toBe("Anmeldung der Halle");
   });
 });

@@ -2,6 +2,7 @@
 // Die Sprache wird ausdrücklich gewählt (Cookie, bei Angemeldeten auch im Profil). Der Browser-Header entscheidet nie, damit die deutsche Oberfläche stabil bleibt.
 
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
+import { HALLE_ONB_DE, HALLE_ONB_EN } from "@/lib/i18n-halle-onboarding";
 
 export const LOCALES = ["de", "en"] as const;
 export type Locale = (typeof LOCALES)[number];
@@ -296,6 +297,7 @@ const de = {
   "page.turniere.captainsOnly": "Nur Captains melden Teams an",
   "page.turniere.host": "Du möchtest ein Turnier veranstalten? Turniere legen freigeschaltete Veranstalter an.",
   "page.turniere.hostLink": "So wirst du Veranstalter",
+  ...HALLE_ONB_DE,
 } as const;
 
 export type MessageKey = keyof typeof de;
@@ -584,6 +586,7 @@ const en: Record<MessageKey, string> = {
   "page.turniere.captainsOnly": "Only captains register teams",
   "page.turniere.host": "Do you want to host a tournament? Approved organisers create tournaments.",
   "page.turniere.hostLink": "How to become an organiser",
+  ...HALLE_ONB_EN,
 };
 
 export const MESSAGES: Record<Locale, Record<MessageKey, string>> = { de, en };

@@ -5,9 +5,11 @@ export const MIN_TOPUP_CENTS = 500;
 export const MAX_TOPUP_CENTS = 20_000;
 
 const euro = new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" });
+const euroEn = new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR" });
 
-export function formatEuro(cents: number): string {
-  return euro.format(cents / 100);
+/** Betrag als Text. Standard Deutsch ("50,00 €"); `locale` "en" gibt "€50.00". Aufrufer ohne zweites Argument bleiben unverändert. */
+export function formatEuro(cents: number, locale: "de" | "en" = "de"): string {
+  return (locale === "en" ? euroEn : euro).format(cents / 100);
 }
 
 /** "12,50", "12.5", "12" -> 1250. Gibt null bei ungültiger Eingabe (negativ, mehr als 2 Nachkommastellen, kein Betrag). */
