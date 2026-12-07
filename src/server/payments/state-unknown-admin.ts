@@ -66,10 +66,12 @@ const RANG: Abgleich[] = ["abweichung", "unknown", "skip", "open", "go", "booked
 /** Meldung nach dem Knopf, aus dem Protokoll statt aus der Adresse: nur zur eigenen Abfrage der letzten zwei Minuten. */
 export async function meldungNachAbfrage(actorId: string, matchId: string, now: Date = new Date()): Promise<string | null> {
   if (!UUID.test(matchId)) return null;
-  const [letzte] = await db.select({ actorId: auditLog.actorId, after: auditLog.after, at: auditLog.at }).from(auditLog).where(and(eq(auditLog.action, STATE_RECHECK_ACTION), inArray(auditLog.entity, ["match", "tournament"]), eq(auditLog.entityId, matchId))).orderBy(desc(auditLog.at)).limit(1);
+  const [letzte] = await db.select({ actorId: auditLog.actorId, after: auditLog.after, at: auditLog.at, entity: auditLog.entity }).from(auditLog).where(and(eq(auditLog.action, STATE_RECHECK_ACTION), inArray(auditLog.entity, ["match", "tournament"]), eq(auditLog.entityId, matchId))).orderBy(desc(auditLog.at)).limit(1);
   if (!letzte || letzte.actorId !== actorId || now.getTime() - letzte.at.getTime() > 2 * 60_000) return null;
   const offen = (await listZahlstandUnbekannt()).some((e) => e.id === matchId);
-  return abgleichMeldung((letzte.after as { ergebnis: Abgleich }).ergebnis, offen);
+  const entity = letzte.entity === "tournament" ? "tournament" : "match";
+  const name = (await zielNamen(db, entity, [matchId])).get(matchId) ?? (entity === "match" ? "Spiel" : "Turnier");
+  return abgleichMeldung(name, (letzte.after as { ergebnis: Abgleich }).ergebnis, offen);
 }
 
 export async function zahlstandErneutAbfragen(actorId: string, id: string, entity: ZahlstandZiel["entity"] = "match"): Promise<Abgleich> {

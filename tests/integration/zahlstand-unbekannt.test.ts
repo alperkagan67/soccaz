@@ -223,7 +223,7 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     for (const wert of ["booked", "go", "<script>", ""]) expect(await meldungNachAbfrage(boss.id, wert)).toBeNull();
     intent("requires_payment_method");
     await zahlstandErneutAbfragen(boss.id, g.match.id);
-    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBe("Nicht bezahlt: Das System ist wieder zuständig.");
+    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBe(`${g.home.name} gegen ${g.away.name}: nicht bezahlt – das System kümmert sich wieder selbst und sagt zum Fristende ab, wenn bis dahin nicht gezahlt ist.`);
     expect(await meldungNachAbfrage((await makeUser("zsander")).id, g.match.id)).toBeNull();
     expect(await meldungNachAbfrage(boss.id, g.match.id, new Date(Date.now() + 3 * 60_000))).toBeNull();
   });

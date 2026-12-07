@@ -53,7 +53,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         </p>
       </header>
 
-      <ZahlstandSpielHinweis eintrag={zahlstand} jetzt={new Date()} />
+      <ZahlstandSpielHinweis eintrag={zahlstand} jetzt={new Date()} absagbar={offen} />
 
       {abgesagt && (
         <p className="card text-sm" role="status" data-testid="absage-ergebnis">

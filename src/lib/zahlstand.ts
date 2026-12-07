@@ -19,17 +19,17 @@ export const nichtBezahlt = (ergebnis: Abgleich | undefined) => ergebnis === "go
 export const istGeklaert = (startsAt: Date | null, now: Date, ergebnis: Abgleich | undefined) => startsAt !== null && startsAt.getTime() <= now.getTime() && nichtBezahlt(ergebnis);
 
 /** Meldung nach dem Knopf. `offen`: der Eintrag steht danach noch in der Liste. Unbekannte Werte (Adresszeile) ergeben null. */
-export function abgleichMeldung(ergebnis: string, offen: boolean): string | null {
-  if (ergebnis === "booked") return "Bezahlt: Die Zahlung ist verbucht.";
-  if (ergebnis === "go" || ergebnis === "open") return offen ? "Nicht bezahlt: Bitte entscheide unten." : "Nicht bezahlt: Das System ist wieder zuständig.";
-  if (ergebnis === "unknown" || ergebnis === "skip") return "Weiter unbekannt: Der Zahlungsdienst gibt noch keine sichere Antwort.";
-  return ergebnis === "abweichung" ? ABGLEICH_TEXT.abweichung : null;
+export function abgleichMeldung(name: string, ergebnis: string, offen: boolean): string | null {
+  if (ergebnis === "booked") return `${name}: bezahlt – die Zahlung ist verbucht.`;
+  if (ergebnis === "go" || ergebnis === "open") return offen ? `${name}: nicht bezahlt – bitte entscheide unten.` : `${name}: nicht bezahlt – das System kümmert sich wieder selbst und sagt zum Fristende ab, wenn bis dahin nicht gezahlt ist.`;
+  if (ergebnis === "unknown" || ergebnis === "skip") return `${name}: weiter unbekannt – der Zahlungsdienst gibt noch keine sichere Antwort.`;
+  return ergebnis === "abweichung" ? `${name}: ${ABGLEICH_TEXT.abweichung}` : null;
 }
 
-export function zahlstandHinweis(startsAt: Date | null, now: Date, ergebnis?: Abgleich): string {
+export function zahlstandHinweis(startsAt: Date | null, now: Date, ergebnis?: Abgleich, entity: "match" | "tournament" = "match"): string {
   const vorAnstoss = !startsAt || startsAt.getTime() > now.getTime();
   if (!vorAnstoss && nichtBezahlt(ergebnis)) return "Stand geklärt: nicht bezahlt – Admin entscheidet.";
   return vorAnstoss
     ? "Das System fragt weiter automatisch nach. Solange der Stand unbekannt ist, wird nichts abgesagt oder erstattet."
-    : "Wird nicht mehr automatisch geprüft. Bitte den Zahlstand erneut abfragen oder im Spiel bzw. Turnier entscheiden.";
+    : "Wird nicht mehr automatisch geprüft. Bitte den Zahlstand erneut abfragen oder im " + (entity === "match" ? "Spiel" : "Turnier") + " entscheiden.";
 }
