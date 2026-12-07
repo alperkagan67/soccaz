@@ -7,6 +7,7 @@ import { formatEuro } from "@/lib/money";
 import { addPriceRuleAction, createVenueAction, revokeVenueAccessEntryAction, setVenueCommissionAction, setVenueManagerAction, toggleVenueAction, verifyVenueAction } from "@/server/admin-finance-actions";
 import { formatDateTime } from "@/lib/time";
 import { listVenueAccess } from "@/server/venue-access";
+import { INVITE_VALID_DAYS } from "@/server/venue-access-rules";
 import { hallenMitOeffnungszeiten } from "@/server/venue-calendar";
 import { canUser } from "@/lib/roles";
 import { requirePermission } from "@/server/session";
@@ -176,7 +177,7 @@ export default async function VenuesPage() {
                           <p className="text-xs text-muted">
                             {acc.status === "active"
                               ? `Zugang aktiv${acc.name ? ` (${acc.name})` : ""} seit ${formatDateTime(acc.assignedAt ?? acc.invitedAt)} Uhr`
-                              : `Einladung offen seit ${formatDateTime(acc.invitedAt)} Uhr (gilt 14 Tage)${acc.invitedEmail ? `: ${acc.invitedEmail}` : ""}`}
+                              : `Einladung offen seit ${formatDateTime(acc.invitedAt)} Uhr (gilt ${INVITE_VALID_DAYS} Tage)${acc.invitedEmail ? `: ${acc.invitedEmail}` : ""}`}
                             {!canAssign ? " (Zuordnung nur Admin 1)" : ""}
                           </p>
                           {canAssign && (

@@ -1,7 +1,7 @@
 // „Spiel suchen“ als Assistent (docs/ux/umbau-suche-assistent.md, Umbau Teil 3): Schritte, Prüfungen und Texte als EINE Quelle, reine Funktionen ohne React und ohne Datenbank.
 // Der Assistent sammelt die Antworten und reicht sie an die bestehenden Server-Aktionen weiter (createRequestAction beim festen Termin, joinQueueAction beim flexiblen
 // Weg); der Server prüft dort alles noch einmal. Hier steht nur, was die Oberfläche braucht: welche Schritte es gibt, wann ein Schritt weiter darf, wie die Zusammenfassung lautet.
-import { MAX_WINDOWS } from "@/lib/matchmaking";
+import { MAX_WINDOWS, MIN_LEAD_MS } from "@/lib/matchmaking";
 import type { Fehler, Werte } from "@/lib/assistent";
 import { parseBerlinLocal } from "@/lib/time";
 
@@ -42,13 +42,13 @@ export function pruefeArt(w: Werte): Fehler {
   return istArt(w.art) ? {} : { art: "Bitte wähle, ob du einen festen Termin hast oder flexibel bist." };
 }
 
-/** Zeit: fester Termin = Anstoß mindestens 24 Stunden im Voraus (Regel des Servers); flexibel = Zeitfenster 1 vollständig, jedes weitere ganz oder gar nicht, Von vor Bis. */
+/** Zeit: fester Termin = Anstoß mit dem Mindestvorlauf MIN_LEAD_MS (Regel des Servers); flexibel = Zeitfenster 1 vollständig, jedes weitere ganz oder gar nicht, Von vor Bis. */
 export function pruefeWann(w: Werte, jetzt: Date = new Date()): Fehler {
   if (w.art === "fest") {
     if (leer(w, "startsAt")) return { startsAt: "Bitte wähle Tag und Uhrzeit des Anstoßes." };
     const start = parseBerlinLocal(w.startsAt);
     if (!start) return { startsAt: "Bitte gib Tag und Uhrzeit vollständig an." };
-    if (start.getTime() < jetzt.getTime() + 24 * 3_600_000) return { startsAt: "Der Anstoß muss mindestens 24 Stunden im Voraus liegen." };
+    if (start.getTime() < jetzt.getTime() + MIN_LEAD_MS) return { startsAt: `Der Anstoß muss mindestens ${MIN_LEAD_MS / 3_600_000} Stunden im Voraus liegen.` };
     return {};
   }
   const fehler: Record<string, string> = {};
