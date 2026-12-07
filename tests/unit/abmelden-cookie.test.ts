@@ -88,3 +88,29 @@ describe("Wächter: kein direkter signOut-Aufruf außerhalb der Hilfsfunktion", 
     expect(direkterAufruf("const signOutAction = 1; labels.signOut")).toBe(false);
   });
 });
+
+/** Importiert oder exportiert die Datei signOut (auch umbenannt) bzw. alles (`* as`, `export *`) aus dem Auth-Modul? Fängt Alias, Zuweisung nach Import und Re-Export. */
+const importiertSignOut = (t: string) => {
+  const q = ohneKommentare(t);
+  return (
+    /\b(import|export)\s*(type\s*)?\{[^}]*\bsignOut\b[^}]*\}\s*from\s*["'][^"']*\/?auth["']/.test(q) ||
+    /\b(import\s*\*\s*as\s+\w+|export\s*\*(\s+as\s+\w+)?)\s*from\s*["'][^"']*\/?auth["']/.test(q)
+  );
+};
+
+describe("Wächter: signOut wird nur in der Hilfsfunktion importiert", () => {
+  it("in src/ importiert nur src/server/abmelden.ts signOut aus dem Auth-Modul (src/auth.ts definiert es)", () => {
+    const treffer = dateien("src").map((f) => f.split(path.sep).join("/")).filter((f) => f !== "src/auth.ts" && importiertSignOut(readFileSync(f, "utf8")));
+    expect(treffer).toEqual(["src/server/abmelden.ts"]);
+  });
+  it("Gegenprobe: Alias, Namensraum-Import und Re-Export werden erkannt, andere Importe und Kommentare nicht", () => {
+    expect(importiertSignOut('import { signOut } from "@/auth";')).toBe(true);
+    expect(importiertSignOut('import { auth, signOut as raus } from "@/auth";')).toBe(true);
+    expect(importiertSignOut('import * as a from "@/auth";')).toBe(true);
+    expect(importiertSignOut('export { signOut } from "@/auth";')).toBe(true);
+    expect(importiertSignOut('export * from "@/auth";')).toBe(true);
+    expect(importiertSignOut('import { auth, signIn } from "@/auth";')).toBe(false);
+    expect(importiertSignOut('// import { signOut } from "@/auth";')).toBe(false);
+    expect(importiertSignOut('const x = { signOut: 1 }; import { y } from "./other";')).toBe(false);
+  });
+});
