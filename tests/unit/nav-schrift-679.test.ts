@@ -136,9 +136,15 @@ describe("Navigation: Überstand des Mittelknopfs und freies Seitenende", () => 
   });
   it("scroll-padding-bottom rechnet mit --bottomnav-h und --bottomnav-over, mit eigener Regel für Seiten mit fester Aktionsleiste", () => {
     const regeln = css.split(NL).filter((z) => z.includes("scroll-padding-bottom"));
-    expect(regeln.length).toBe(2);
+    // genau drei: Grundregel, feste Aktionsleiste (PageHeader), feste Lobby-Leiste (LobbyAktionsleiste); jede rechnet mit der gemessenen Navigationshöhe
+    expect(regeln.length).toBe(3);
     for (const z of regeln) expect(z, z).toContain("var(--bottomnav-h");
     expect(regeln[0]).toContain("var(--bottomnav-over");
+    expect(regeln[1]).toContain("6.5rem"); // Selektor steht auf der Zeile davor: html:has([data-page-action] …) (unten geprüft)
+    expect(regeln[2]).toContain("data-lobbyleiste");
+    expect(regeln[2]).toContain("var(--bottomnav-h, calc(4.5rem + env(safe-area-inset-bottom)))");
+    // die Lobby-Leiste sitzt auf der gemessenen Navigation (bei 86 px hoher Navigation nicht darunter)
+    expect(readFileSync("src/app/lobby/[id]/LobbyAktionsleiste.tsx", "utf8")).toContain("bottom-[var(--bottomnav-h,calc(4.5rem+env(safe-area-inset-bottom)))]");
     expect(css).toContain("html:has([data-page-action]:not([style*=");
   });
   it("Footer und PageShell rechnen den Abstand am Seitenende aus den Variablen (kein festes pb-24 mehr)", () => {

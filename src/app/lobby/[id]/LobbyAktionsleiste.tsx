@@ -89,7 +89,7 @@ export function LobbyAktionsleiste({ leiste }: { leiste: LobbyLeiste }) {
     <>
       <span ref={marke} hidden data-testid="lobby-leiste-marke" />
       {zeigen && (
-        <nav aria-label="Nächster Schritt" data-lobby-leiste data-aktion={leiste.aktion} className="!m-0 fixed inset-x-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-bg sm:hidden">
+        <nav aria-label="Nächster Schritt" data-lobby-leiste data-aktion={leiste.aktion} className="!m-0 fixed inset-x-0 bottom-[var(--bottomnav-h,calc(4.5rem+env(safe-area-inset-bottom)))] z-20 border-t border-line bg-bg px-4 py-2 after:absolute after:inset-x-0 after:top-full after:h-6 after:bg-bg sm:hidden">
           {/* eigene Klasse statt btn-primary oder bg-accent: Look-Regeln und Tests zählen damit weiter genau den echten Hauptknopf */}
           {leiste.alsLink && href ? (
             <Link href={href} className="btn lobby-leiste-knopf w-full">
