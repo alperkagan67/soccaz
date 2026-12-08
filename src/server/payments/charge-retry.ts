@@ -63,7 +63,7 @@ async function verbuchen(c: Candidate, f: FoundIntent): Promise<"booked" | "abwe
   if (jetzt?.status === "succeeded") return "booked";
   const grund = new Error();
   grund.name = "VerbuchungAbgelehnt";
-  await meldeZahlstandUnbekannt(c.matchId, c.id, grund);
+  await meldeZahlstandUnbekannt({ entity: "match", id: c.matchId }, c.id, grund);
   return "abweichung";
 }
 
@@ -254,7 +254,7 @@ export async function reconcileKnownIntents(c: Candidate, currentPi: string | nu
       if (res.status === "other") return "skip";
     }
   } catch (error) {
-    await meldeZahlstandUnbekannt(c.matchId, c.id, error);
+    await meldeZahlstandUnbekannt({ entity: "match", id: c.matchId }, c.id, error);
     return "unknown"; // diese Runde auslassen, nie blind neu senden
   }
   return offen ? "open" : "go";
