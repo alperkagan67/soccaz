@@ -79,7 +79,7 @@ test("Kommentare: schreiben, melden, automatisch ausblenden, Moderation stellt w
 
   // normale Spieler kommen nicht in die Moderation
   await reporter.goto("/admin/moderation");
-  await expect(reporter).toHaveURL(/\/app$/);
+  await expect(reporter).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
 });
 
 test("Einstellungen: Profil, privates Profil, Profilbild, Datenexport, Konto löschen", async ({ browser }) => {

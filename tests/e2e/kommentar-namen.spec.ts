@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run, seedUser, testDb } from "./helpers";
-import { query, seedAdmin, userIdByEmail } from "./helpers-db";
+import { query, seedAdmin, userIdByEmail, profilFuerMitglieder } from "./helpers-db";
 
 // AC-17 (Entscheid t2q 2026-11-24): Autor im Kommentar: Angemeldete Name und Link, Gäste und reine Hallenbetreiber Initialen ohne Link. Geprüft am ausgelieferten HTML UND an der RSC-Nutzlast (Anfrage mit Header RSC: 1).
 test.describe.configure({ mode: "serial" });
@@ -24,6 +24,7 @@ async function rohdaten(page: Page, url: string) {
 
 test("Kommentar-Autor je Rolle: Gast und Betreiber Initialen ohne Link, Spieler und Plattform-Admin Name mit Link; Name und Kennung nie im HTML/RSC der Gast- und Betreiber-Sicht", async ({ browser }) => {
   const authorId = await seedUser("knau", NAME);
+  await profilFuerMitglieder(authorId); // neue Konten sind privat (0068): der Link wird nur für freigegebene Profile geprüft
   const owner = await seedUser("know");
   const slug = `e2e-kn-${run}`;
   const { rows } = await testDb().query("insert into teams (name, slug, city, strength, created_by) values ($1, $2, 'Essen', 3, $3) returning id", [`Kommentar-Namen ${run}`, slug, owner]);

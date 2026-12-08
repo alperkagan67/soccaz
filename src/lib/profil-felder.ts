@@ -12,15 +12,16 @@ export function zeigtFelder(person: { userId: string; profilOffen: boolean }, be
   return gruppe.includes(betrachter.id);
 }
 
-type Maskierbar = { userId: string; profilOffen: boolean; position?: string | null; elo?: number | null; isVerifiedPro?: boolean; isPro?: boolean };
+type Maskierbar = { userId: string; profilOffen: boolean; position?: string | null; elo?: number | null; matches?: number | null; isVerifiedPro?: boolean; isPro?: boolean };
 
-/** Maskiert eine Liste einer Gruppe: wer die Felder nicht sehen darf, behält Kennung und Name, aber keine Position, Wertung, kein Profi-Kennzeichen. `felderSichtbar` sagt der Seite, ob ein Link erlaubt ist. */
+/** Maskiert eine Liste einer Gruppe: wer die Felder nicht sehen darf, behält Kennung und Name, aber keine Position, Wertung, Spielzahl, kein Profi-Kennzeichen. `felderSichtbar` sagt der Seite, ob ein Link erlaubt ist. */
 export function maskiereGruppe<T extends Maskierbar>(liste: readonly T[], betrachter: FeldBetrachter, gruppe: readonly string[] = liste.map((p) => p.userId)): (T & { felderSichtbar: boolean })[] {
   return liste.map((p) => {
     if (zeigtFelder(p, betrachter, gruppe)) return { ...p, felderSichtbar: true };
     const m: T & { felderSichtbar: boolean } = { ...p, felderSichtbar: false };
     if ("position" in m) (m as { position: string | null }).position = null;
     if ("elo" in m) (m as { elo: number | null }).elo = null;
+    if ("matches" in m) (m as { matches: number | null }).matches = 0;
     if ("isVerifiedPro" in m) (m as { isVerifiedPro: boolean }).isVerifiedPro = false;
     if ("isPro" in m) (m as { isPro: boolean }).isPro = false;
     return m;

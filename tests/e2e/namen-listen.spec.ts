@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run, seedUser, testDb } from "./helpers";
-import { query, seedAdmin, userIdByEmail } from "./helpers-db";
+import { profilFuerMitglieder, query, seedAdmin, userIdByEmail } from "./helpers-db";
 
 // AC-17 (Entscheid t2q 2026-11-24), PR B: Rangliste, Spielerliste und Mitspieler gesucht: Angemeldete sehen Name und Link, Gäste und reine Hallenbetreiber Initialen und Zahlen ohne Link und ohne Position.
 // Geprüft am ausgelieferten HTML UND an der RSC-Nutzlast (Header RSC: 1). Die Namenssuche der Spielerliste gilt nur angemeldet (q wird für alle anderen auch in der Adresse ignoriert).
@@ -14,11 +14,21 @@ test.afterAll(async () => {
   await closeTestDb();
 });
 
-const NAME = `Zorro Vollname${run}`;
+const NAME = `Zorro Vollname${run}x`; // eindeutig gegenüber gast-sicht-gesamt.spec (gleicher Worker, gleiche run-Kennung): "x" am Ende, damit der Namensfilter nur diese Person trifft
 const NOTIZ = `Notiz Listen ${run}`;
 const SEITEN = ["/rangliste", "/spieler", "/mitspieler"];
 
-async function rohdaten(page: Page, url: string) {
+/** Gäste und Betreiber sehen Profile ohne Gäste-Freigabe zuletzt und alphabetisch (Sortierung ohne verborgene Zahlen) und können nicht nach Namen suchen: die Spielerliste Seite für Seite durchgehen, bis die Initialen des Seeds vorkommen. */
+async function spielerSeite(page: Page): Promise<string> {
+  for (let n = 1; n <= 80; n++) {
+    const url = `/spieler?page=${n}`;
+    if ((await (await page.request.get(url)).text()).includes(">ZV<")) return url;
+  }
+  return "/spieler";
+}
+
+async function rohdaten(page: Page, seite: string) {
+  const url = seite === "/spieler" ? await spielerSeite(page) : seite;
   const html = await (await page.request.get(url)).text();
   const rsc = await (await page.request.get(url, { headers: { RSC: "1" } })).text();
   return { html, rsc };
@@ -26,6 +36,7 @@ async function rohdaten(page: Page, url: string) {
 
 test("Spielernamen in Listen je Rolle: Gast und Betreiber Initialen ohne Link, Spieler und Admin Name mit Link; nie Name oder Kennung im HTML/RSC der Gast- und Betreiber-Sicht", async ({ browser }) => {
   const id = await seedUser("knlist", NAME);
+  await profilFuerMitglieder(id); // neue Konten sind privat (0068); hier zählt die Sicht auf ein offenes Profil
   await testDb().query("insert into player_stats (user_id, matches, goals, elo) values ($1, 12, 5, 1150) on conflict (user_id) do update set matches = 12, goals = 5, elo = 1150", [id]);
   const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
   await testDb().query("insert into free_player_posts (user_id, city, day, note) values ($1, 'Gelsenkirchen', $2, $3)", [id, tomorrow, NOTIZ]);
@@ -112,6 +123,7 @@ test("Turnier (öffentlich): Veranstalter, Captain und Spieler je Rolle; Captain
   const org = await seedUser("kntorg", NAME);
   const cap = await seedUser("kntcap", NAME_CAP);
   const mate = await seedUser("kntmate", NAME_MATE);
+  await profilFuerMitglieder(cap, mate); // neue Konten sind privat (0068): der Link in der Turnierliste setzt ein freigegebenes Profil voraus
   const [team] = await query<{ id: string }>("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [`Turnier-Namen ${run}`, `e2e-knt-${run}`, cap]);
   const [t] = await query<{ id: string }>(
     `insert into tournaments (organizer_id, name, city, starts_on, format, max_teams, total_cents, hourly_cents, duration_min, final_share_cents, status, registration_deadline, starts_at, is_private, price_round, venue_access_required_snapshot, commission_percent_snapshot)

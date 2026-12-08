@@ -16,7 +16,7 @@ describe("Aufrufstellen der Profilsicht-Maske", () => {
     expect(src(datei)).toMatch(muster);
   });
   it("maskierte Zeilen bekommen in den Seiten keinen Profil-Link (felderSichtbar)", () => {
-    for (const d of ["src/app/lobby/[id]/LobbyRoster.tsx", "src/app/lobby/[id]/uebersicht/page.tsx", "src/app/suche/[id]/page.tsx", "src/components/LobbyBoard.tsx"]) expect(src(d), d).toContain("felderSichtbar");
+    for (const d of ["src/app/lobby/[id]/LobbyRoster.tsx", "src/app/lobby/[id]/uebersicht/page.tsx", "src/app/suche/[id]/page.tsx", "src/components/LobbyBoard.tsx"]) expect(src(d), d).toMatch(/felderSichtbar|profilOffen/); // Link: nur bei offenem Profil (Entscheid C, strenger als die Feldsicht: offen => felderSichtbar)
     expect(src("src/app/teams/[slug]/page.tsx")).toContain("!m.felderSichtbar");
   });
 });

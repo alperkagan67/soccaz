@@ -210,7 +210,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/sp
 
       {page.mvp && (
         <p className="card text-sm" data-testid="mvp-winner">
-          Spieler des Spiels: <PersonName person={personRef(sicht, page.mvp.id, page.mvp.name, 0)} className="font-semibold text-accent-fg" linkClass="" />
+          Spieler des Spiels: <PersonName person={personRef(sicht, page.mvp.id, page.mvp.name, 0, page.mvp.gastSichtbar, page.mvp.profilOffen)} className="font-semibold text-accent-fg" linkClass="" />
         </p>
       )}
       {page.voting.canVote && (
@@ -242,7 +242,7 @@ export default async function MatchPage({ params, searchParams }: PageProps<"/sp
                 <span className="w-9 text-right tabular-nums text-muted">{e.minute !== null && e.minute !== undefined ? `${e.minute}'` : ""}</span>
                 <span className={`size-2.5 rounded-full ${EVENT_TONE[e.type]}`} aria-hidden />
                 <span>
-                  <strong>{EVENT_LABEL[e.type]}</strong> {e.userId && e.scorer ? <PersonName person={personRef(sicht, e.userId, e.scorer, i)} /> : (e.scorer ? autorLabel(e.scorer, sicht) : null)} <span className="text-muted">({teamName(e.teamId)})</span>
+                  <strong>{EVENT_LABEL[e.type]}</strong> {e.userId && e.scorer ? <PersonName person={personRef(sicht, e.userId, e.scorer, i, e.gastSichtbar, e.profilOffen)} /> : (e.scorer ? autorLabel(e.scorer, sicht) : null)} <span className="text-muted">({teamName(e.teamId)})</span>
                 </span>
               </li>
             ))}

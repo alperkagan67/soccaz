@@ -79,7 +79,7 @@ export async function postComment(userId: string, input: { targetType: CommentTa
 export async function listComments(targetType: CommentTarget, targetId: string, viewerId?: string | null) {
   await connection();
   const rows = await db
-    .select({ id: comments.id, body: comments.body, rating: comments.rating, createdAt: comments.createdAt, authorId: users.id, authorName: users.name })
+    .select({ id: comments.id, body: comments.body, rating: comments.rating, createdAt: comments.createdAt, authorId: users.id, authorName: users.name, profilOffen: users.profilePublic })
     .from(comments)
     .innerJoin(users, eq(users.id, comments.authorId))
     .where(and(eq(comments.targetType, targetType), eq(comments.targetId, targetId), eq(comments.status, "visible")))

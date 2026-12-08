@@ -63,7 +63,7 @@ test("Admin 2 sieht die Seite nicht (Weiterleitung nach /app, kein Navigationsei
   const page = await login(browser, "bw3", false, "/admin");
   await expect(page.getByRole("navigation", { name: "Admin-Bereich" }).getByRole("link", { name: "Beweise", exact: true })).toHaveCount(0);
   await page.goto("/admin/beweis");
-  await expect(page).toHaveURL(/\/app$/);
+  await expect(page).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   for (const url of ["/api/beweis/kette", "/api/beweis/00000000-0000-4000-8000-000000000000", "/api/beweis/kein-uuid"]) {
     expect((await page.request.get(url)).status(), url).toBe(404);
   }

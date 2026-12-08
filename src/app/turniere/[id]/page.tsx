@@ -380,9 +380,9 @@ export default async function TournamentPage({ params, searchParams }: PageProps
                   {data.cardMode && !noMoney && team.cardsComplete !== null && <p className="text-sm text-muted" data-testid="team-cards-state">{team.cardsComplete ? "Karten komplett" : "Karten unvollständig"}</p>}
                   <ul className="space-y-1.5 text-sm">
                     {team.players.map((p, pi) => (
-                      <li key={personRef(sicht, p.userId, p.name, pi).key} className="flex items-center justify-between gap-2" data-testid="tournament-player" data-paid={p.paid}>
+                      <li key={personRef(sicht, p.userId, p.name, pi, p.gastSichtbar, p.profilOffen).key} className="flex items-center justify-between gap-2" data-testid="tournament-player" data-paid={p.paid}>
                         <span>
-                          <PersonName person={personRef(sicht, p.userId, p.name, pi)} />
+                          <PersonName person={personRef(sicht, p.userId, p.name, pi, p.gastSichtbar, p.profilOffen)} />
                           {p.isCaptain && <span className="ml-2 text-sm text-muted">Captain</span>}
                           {p.paidByOther && !noMoney && <span className="ml-2 text-sm text-muted">vom Captain bezahlt</span>}
                           {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
