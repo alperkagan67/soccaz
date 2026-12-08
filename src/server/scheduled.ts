@@ -1,9 +1,10 @@
 import { and, eq, inArray, isNotNull, isNull, lt, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { invites, matchRequests, matchResults, matches, notifications, remindersSent } from "@/db/schema";
-import { abortDeadline, dueReminders, dueWithGrace, fixDeadline, hasLongLead, lobbyDeadline, REMINDER_TEXT } from "@/lib/deadlines";
+import { ABORT_BEFORE_START_HOURS, abortDeadline, dueReminders, dueWithGrace, FIX_DEADLINE_HOURS, fixDeadline, hasLongLead, lobbyDeadline, REMINDER_TEXT } from "@/lib/deadlines";
 import { users } from "@/db/schema";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
+import { CONFIRM_WINDOW_HOURS, REMINDER_AFTER_HOURS } from "@/lib/result-rules";
 import { matchHallRequests } from "@/db/schema-matchmaking";
 import { payments, settings } from "@/db/schema-finance";
 import { getAlerts } from "./finance";
@@ -147,7 +148,7 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
           // läuft die Hallenanfrage noch (nur Hallen mit Zugang, keine hat zugesagt, keine ohne Zugang im Rennen), fällt das Spiel zur Frist aus. Nur zusätzlich: jeder andere Fall bleibt wie bisher.
           if (!(await hallenOhneZusage(tx, m))) return;
           if (await hasChargeRows(tx, m.id)) return; // Abbuchung angelaufen: der Job storniert nie (wie unten)
-          await cancelMatchTx(tx, m, null, hasLongLead(m.startsAt, await leadStart(tx, m)) ? "Zur Frist 48 Stunden vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht." : "Bis 1 Stunde vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.");
+          await cancelMatchTx(tx, m, null, hasLongLead(m.startsAt, await leadStart(tx, m)) ? `Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.` : `Bis ${ABORT_BEFORE_START_HOURS} ${ABORT_BEFORE_START_HOURS === 1 ? "Stunde" : "Stunden"} vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.`);
           await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
           cancelled += 1;
           return;
@@ -162,7 +163,7 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
           await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
           return;
         }
-        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? "Zur Frist 48 Stunden vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht." : "Eine Stunde vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.";
+        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? `Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.` : `${ABORT_BEFORE_START_HOURS === 1 ? "Eine Stunde" : `${ABORT_BEFORE_START_HOURS} Stunden`} vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.`;
         await cancelMatchTx(tx, m, null, reason);
         await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
         cancelled += 1;
@@ -199,9 +200,9 @@ export async function expireOldRequests(now: Date = new Date()): Promise<number>
   return rows.length;
 }
 
-/** Erinnert das andere Team nach 24 Stunden, ein gemeldetes Ergebnis zu bestätigen. */
+/** Erinnert das andere Team nach REMINDER_AFTER_HOURS Stunden, ein gemeldetes Ergebnis zu bestätigen. */
 export async function sendResultReminders(now: Date = new Date()): Promise<number> {
-  const cutoff = new Date(now.getTime() - 24 * 3_600_000);
+  const cutoff = new Date(now.getTime() - REMINDER_AFTER_HOURS * 3_600_000);
   const pending = await db
     .select({ result: matchResults, match: matches })
     .from(matchResults)
@@ -225,7 +226,7 @@ export async function sendResultReminders(now: Date = new Date()): Promise<numbe
       const otherTeam = submitterHome ? match.awayTeamId : match.homeTeamId;
       await notifyUsers(
         await teamAdminIds(tx, otherTeam),
-        { type: "result.reminder", title: "Erinnerung: Ergebnis bestätigen", body: "Das gemeldete Ergebnis wartet auf deine Bestätigung. Nach 48 Stunden gilt es automatisch.", url: `/spiele/${match.id}` },
+        { type: "result.reminder", title: "Erinnerung: Ergebnis bestätigen", body: `Das gemeldete Ergebnis wartet auf deine Bestätigung. Nach ${CONFIRM_WINDOW_HOURS} Stunden gilt es automatisch.`, url: `/spiele/${match.id}` },
         tx,
       );
       sent += 1;
@@ -256,12 +257,14 @@ export async function cleanup(now: Date = new Date()): Promise<{ invites: number
   return { invites: oldInvites.length, notifications: oldNotes.length, pauseMarkers: oldGameMarkers.length + oldTournamentMarkers.length };
 }
 
-/** Offene Zahlungen, die nach 24 Stunden nicht abgeschlossen wurden, gelten als abgebrochen. */
+const STALE_PAYMENT_HOURS = 24;
+
+/** Offene Zahlungen, die nach STALE_PAYMENT_HOURS Stunden nicht abgeschlossen wurden, gelten als abgebrochen. */
 export async function expireStalePayments(now: Date = new Date()): Promise<number> {
-  const cutoff = new Date(now.getTime() - 24 * 3_600_000);
+  const cutoff = new Date(now.getTime() - STALE_PAYMENT_HOURS * 3_600_000);
   const rows = await db
     .update(payments)
-    .set({ status: "canceled", failureReason: "Nicht abgeschlossen (24 Stunden)", completedAt: now })
+    .set({ status: "canceled", failureReason: `Nicht abgeschlossen (${STALE_PAYMENT_HOURS} Stunden)`, completedAt: now })
     .where(and(eq(payments.status, "pending"), lt(payments.createdAt, cutoff)))
     .returning({ id: payments.id });
   return rows.length;

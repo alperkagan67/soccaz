@@ -1,5 +1,6 @@
 "use client";
 
+import { CONFIRM_WINDOW_HOURS } from "@/lib/result-rules";
 import { useRef, useState, useTransition } from "react";
 import { submitScoreAction } from "@/server/actions";
 
@@ -79,7 +80,7 @@ export function ScoreDialog({ matchId, home, away, players, existing, quiet = fa
               ))}
             </ul>
           )}
-          <p className="text-xs text-muted">Der Captain des anderen Teams bestätigt das Ergebnis. Erst wenn beide Captains einverstanden sind, zählt es. Antwortet er 48 Stunden nicht, gilt es automatisch.</p>
+          <p className="text-xs text-muted">Der Captain des anderen Teams bestätigt das Ergebnis. Erst wenn beide Captains einverstanden sind, zählt es. Antwortet er {CONFIRM_WINDOW_HOURS} Stunden nicht, gilt es automatisch.</p>
           {error && <p className="error" role="alert">{error}</p>}
           <button type="button" className="btn btn-primary w-full disabled:opacity-60" disabled={pending} onClick={submit}>{pending ? "Bitte warten…" : "Ergebnis melden"}</button>
         </div>

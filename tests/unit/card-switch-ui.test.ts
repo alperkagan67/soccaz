@@ -20,7 +20,8 @@ describe("/admin/einstellungen: Notabschaltung Kartenzahlung", () => {
     expect(page).toContain("können beitreten, aber nicht „Bereit“ melden");
     expect(page).toContain("nichts wird kostenlos");
     expect(page).toContain("Zahlungen sind gerade pausiert");
-    expect(page).toContain("Alarm nach 6 Stunden");
+    expect(page).toContain("Alarm nach {FROZEN_FIRST_HOURS} Stunden"); // 746a: Zahl aus der Konstante
+    expect(readFileSync(path.join(__dirname, "../../src/server/tournaments.ts"), "utf8")).toContain("export const FROZEN_FIRST_HOURS = 6;");
     expect(page).toContain('data-testid="card-switch-consequence-on"');
   });
 

@@ -8,7 +8,7 @@ import { MVP_WINDOW_HOURS, NO_SHOW_WINDOW_DAYS } from "./stats";
 import { EIGENSPIEL_TEXT } from "@/lib/eigenspiel";
 import { matchEvents, matchParticipants, matchResults, matches, teamMembers, teams, users } from "@/db/schema";
 import { tournamentMatches, tournaments } from "@/db/schema-league";
-import { confirmDeadline, isValidScore, minuteAt, phaseOf, scoreFromGoals } from "@/lib/result-rules";
+import { CONFIRM_WINDOW_HOURS, confirmDeadline, isValidScore, minuteAt, phaseOf, scoreFromGoals } from "@/lib/result-rules";
 import type { Role } from "@/lib/roles";
 import { audit } from "./audit";
 import "./finalizers"; // registriert Statistik, Elo und alles, was nach dem Spiel berechnet wird
@@ -407,7 +407,7 @@ async function submitResultIn(tx: Tx, userId: string, matchId: string, match: Ma
     const [home, away] = [await teamName(tx, match.homeTeamId), await teamName(tx, match.awayTeamId)];
     await notifyUsers(
       await teamAdminIds(tx, otherTeamId),
-      { type: "result.confirm", title: "Bitte Ergebnis bestätigen", body: `Gemeldet: ${home} ${homeScore} : ${awayScore} ${away}. Ohne Antwort gilt es nach 48 Stunden automatisch.`, url: `/spiele/${matchId}` },
+      { type: "result.confirm", title: "Bitte Ergebnis bestätigen", body: `Gemeldet: ${home} ${homeScore} : ${awayScore} ${away}. Ohne Antwort gilt es nach ${CONFIRM_WINDOW_HOURS} Stunden automatisch.`, url: `/spiele/${matchId}` },
       tx,
     );
   }

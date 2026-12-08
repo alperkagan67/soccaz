@@ -7,7 +7,7 @@ import "./assistent-look.css";
 import { useMemo, useState, type ReactNode } from "react";
 import { anzeige } from "./anzeige-font";
 import { Assistent, type AssistentSchritt, type SchrittProps } from "@/components/ui/Assistent";
-import { anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
+import { ANMELDESCHLUSS_VORLAUF_TAGE, anmeldeschlussVorschlag } from "@/lib/anmeldeschluss";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime, parseBerlinLocal } from "@/lib/time";
 import { planFits } from "@/lib/tournament";
@@ -395,7 +395,7 @@ function AnmeldeSchluss({ p, a, vorschlag }: { p: SchrittProps; a: TurnierAssist
         </button>
       </div>
       <p className="ak-hilfe">
-        Bis dahin können sich Teams anmelden. {vorschlag ? "Vorschlag: 4 Tage vor Beginn, änderbar." : "Der Beginn ist zu nah für den Vorschlag von 4 Tagen davor: bitte Tag und Uhrzeit selbst wählen."}
+        Bis dahin können sich Teams anmelden. {vorschlag ? `Vorschlag: ${ANMELDESCHLUSS_VORLAUF_TAGE} Tage vor Beginn, änderbar.` : `Der Beginn ist zu nah für den Vorschlag von ${ANMELDESCHLUSS_VORLAUF_TAGE} Tagen davor: bitte Tag und Uhrzeit selbst wählen.`}
       </p>
       {fehler && (
         <Fehlerzeile id="field-registrationDeadline-error" name="registrationDeadline">

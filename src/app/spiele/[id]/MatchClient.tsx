@@ -1,5 +1,7 @@
 "use client";
 
+import { NO_SHOW_WINDOW_DAYS } from "@/lib/fristen";
+import { CONFIRM_WINDOW_HOURS } from "@/lib/result-rules";
 import { useState, useTransition } from "react";
 import { useHydrated } from "@/components/useHydrated";
 import { TIEBREAK_ABPFIFF_HINWEIS, TIEBREAK_KEINE_TORE } from "@/lib/tiebreak-regeln";
@@ -154,7 +156,7 @@ export function SubmitResultForm({ matchId, home, away, homeScore, awayScore, fi
         </>
       ) : (
         <>
-          <p className="text-sm text-muted">Das andere Team bestätigt das Ergebnis. Antwortet es 48 Stunden nicht, gilt es automatisch.</p>
+          <p className="text-sm text-muted">Das andere Team bestätigt das Ergebnis. Antwortet es {CONFIRM_WINDOW_HOURS} Stunden nicht, gilt es automatisch.</p>
           <button className={`btn ${quiet ? "btn-ghost" : "btn-primary"} w-full ${pending ? "disabled:opacity-60" : ""}`} disabled={pending || !hydrated} data-testid="result-submit">{pending ? "Bitte warten…" : "Ergebnis melden"}</button>
         </>
       )}
@@ -283,7 +285,7 @@ export function NoShowList({ matchId, players, selfId }: { matchId: string; play
   return (
     <details className="card space-y-2">
       <summary className="flex min-h-11 cursor-pointer items-center font-semibold">Nicht erschienen markieren</summary>
-      <p className="mt-2 text-sm text-muted">Nur sichtbar für Captains. Das fließt in die private Zuverlässigkeit ein und lässt sich innerhalb von 7 Tagen zurücknehmen.</p>
+      <p className="mt-2 text-sm text-muted">Nur sichtbar für Captains. Das fließt in die private Zuverlässigkeit ein und lässt sich innerhalb von {NO_SHOW_WINDOW_DAYS} Tagen zurücknehmen.</p>
       <ul className="space-y-2">
         {players.filter((p) => p.userId !== selfId).map((p) => (
           <li key={p.userId} className="flex items-center justify-between gap-2 text-sm">

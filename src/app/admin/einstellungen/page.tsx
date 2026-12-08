@@ -1,3 +1,4 @@
+import { FROZEN_FIRST_HOURS } from "@/server/tournaments";
 import { ActionForm } from "@/components/ActionForm";
 import { activeProvider } from "@/server/payments";
 import { adminMetadata } from "@/server/admin-titel";
@@ -53,7 +54,7 @@ export default async function SettingsAdminPage() {
         {cardSwitch.enabled ? (
           <ActionForm action={setCardSwitchAction.bind(null, false)} submit="Kartenzahlung ausschalten (Notabschaltung)" danger successText="Kartenzahlung ausgeschaltet." keepOnSuccess>
             <p className="text-sm text-muted" data-testid="card-switch-consequence-off">
-              Folgen (bei eingeschalteten Zahlungen): Neue Bezahlungen werden pausiert. Neue Spieler können beitreten, aber nicht „Bereit“ melden oder bestätigen (Meldung: „Bezahlung ist gerade nicht möglich“), nichts wird kostenlos. Turniere zeigen „Zahlungen sind gerade pausiert“, frieren ein, Alarm nach 6 Stunden. Bestehende bezahlte Plätze bleiben unverändert, fällige Abbuchungen warten.
+              Folgen (bei eingeschalteten Zahlungen): Neue Bezahlungen werden pausiert. Neue Spieler können beitreten, aber nicht „Bereit“ melden oder bestätigen (Meldung: „Bezahlung ist gerade nicht möglich“), nichts wird kostenlos. Turniere zeigen „Zahlungen sind gerade pausiert“, frieren ein, Alarm nach {FROZEN_FIRST_HOURS} Stunden. Bestehende bezahlte Plätze bleiben unverändert, fällige Abbuchungen warten.
             </p>
             <div>
               <label className="label" htmlFor="card-off-reason">Grund (3 bis 200 Zeichen, wird protokolliert)</label>

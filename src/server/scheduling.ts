@@ -4,7 +4,7 @@ import { db } from "@/db";
 import { matches, teamMembers, teams } from "@/db/schema";
 import { venues } from "@/db/schema-finance";
 import { matchOptions, matchOptionVotes } from "@/db/schema-matchmaking";
-import { agreedOption, optionStillValid, windowSlots } from "@/lib/matchmaking";
+import { agreedOption, MIN_LEAD_MS, optionStillValid, windowSlots } from "@/lib/matchmaking";
 import { audit } from "./audit";
 import { cancelMatchTx } from "./lobby";
 import { teamName } from "./names";
@@ -57,14 +57,14 @@ export async function proposeOption(userId: string, matchId: string, input: { st
   await db.transaction(async (tx) => {
     const match = await lockOpenMatch(tx, matchId);
     const teamId = await adminTeam(tx, userId, match);
-    if (!optionStillValid(input.startsAt, new Date())) throw new DomainError("Der Termin muss mindestens 24 Stunden in der Zukunft liegen.");
+    if (!optionStillValid(input.startsAt, new Date())) throw new DomainError(`Der Termin muss mindestens ${MIN_LEAD_MS / 3_600_000} Stunden in der Zukunft liegen.`);
     assertMinLead(input.startsAt); // zentraler Mindestvorlauf (1 Stunde) als Untergrenze, falls die 24-h-Regel der Terminwahl einmal gelockert wird
     if (match.timeWindows?.length && !inWindows(input.startsAt, match.durationMin, match.timeWindows)) throw new DomainError("Die Uhrzeit muss im vereinbarten Zeitfenster liegen.");
     // Hallen-Kalender (011 AC-12, Option A): Zeit, zu der in der Stadt des Heimteams keine Halle frei ist, ist nicht wählbar; die Meldung nennt die nächste freie Zeit
     const [heim] = await tx.select({ city: teams.city }).from(teams).where(eq(teams.id, match.homeTeamId));
     const stadt = heim?.city ?? "Andere (NRW)";
     const kandidaten = match.timeWindows?.length ? windowSlots(match.timeWindows, match.durationMin, new Date()) : undefined; // bei vereinbartem Zeitfenster nur Zeiten daraus vorschlagen
-    const z = await zeitInStadt(stadt, input.startsAt, match.durationMin, { ab: new Date(Date.now() + 24 * 3_600_000), exec: tx, ohne: { spielId: matchId }, kandidaten });
+    const z = await zeitInStadt(stadt, input.startsAt, match.durationMin, { ab: new Date(Date.now() + MIN_LEAD_MS), exec: tx, ohne: { spielId: matchId }, kandidaten });
     if (z.art === "keine-halle-frei") throw new DomainError(keineHalleMeldung(stadt, z.naechste));
     const [{ n }] = await tx.select({ n: count() }).from(matchOptions).where(and(eq(matchOptions.matchId, matchId), eq(matchOptions.proposedByTeam, teamId)));
     if (n >= MAX_OPTIONS_PER_TEAM) throw new DomainError(`Ihr könnt höchstens ${MAX_OPTIONS_PER_TEAM} Vorschläge machen.`);
