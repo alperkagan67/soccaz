@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDateTime } from "@/lib/time";
 import { moderationQueue } from "@/server/content";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { lookAn } from "@/server/look-schalter";
 import { ModerationZeileLook } from "../AdminListenLook";
 import { ModerationButtons } from "./ModerationButtons";
 
-export const metadata: Metadata = { title: "Moderation" };
+export const generateMetadata = adminMetadata("moderation", "Moderation");
 
 const TARGET_HREF = (type: string, id: string) => (type === "team" ? null : type === "player" ? `/spieler/${id}` : `/hallen/${id}`);
 

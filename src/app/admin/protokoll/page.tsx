@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { Pager } from "@/components/Pager";
 import { formatDateTime } from "@/lib/time";
 import { listAudit } from "@/server/admin";
 import { lookAn } from "@/server/look-schalter";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { ProtokollZeileLook } from "../AdminListenLook";
 
-export const metadata: Metadata = { title: "Admin: Protokoll" };
+export const generateMetadata = adminMetadata("admin", "Admin: Protokoll");
 
 const ENTITIES = ["user", "team", "match", "match_request"];
 
