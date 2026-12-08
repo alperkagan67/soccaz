@@ -2,6 +2,7 @@
 import { and, asc, desc, eq, inArray, lte } from "drizzle-orm";
 import { db } from "@/db";
 import { priceRules, venues } from "@/db/schema-finance";
+import { toBerlinInputValue } from "@/lib/time";
 import { ordneHallen, type Ausgeblendet, type HalleKarte } from "@/lib/turnier-assistent";
 import { getSetting } from "./settings";
 
@@ -19,7 +20,7 @@ export async function hallenFuerAssistent(): Promise<{ hallen: HalleKarte[]; aus
     .where(and(eq(venues.active, true), eq(venues.approvalStatus, "approved"), eq(venues.isPartner, true)))
     .orderBy(asc(venues.city), asc(venues.name));
   if (zeilen.length === 0) return { hallen: [], ausgeblendet: [] };
-  const heute = new Date().toISOString().slice(0, 10); // derselbe Tag wie priceFor
+  const heute = toBerlinInputValue(new Date()).slice(0, 10); // derselbe Tag wie priceFor: Kalendertag in Europe/Berlin
   const regeln = await db
     .select({ venueId: priceRules.venueId, durationMin: priceRules.durationMin, priceCents: priceRules.priceCents })
     .from(priceRules)
