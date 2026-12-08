@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, closeTestDb, newUser, run, seedUser } from "./helpers";
+import { profilFuerMitglieder } from "./helpers-db";
 
 // AC-17 (Entscheid t2q 2026-11-24), PR D: Spielerprofil /spieler/[id]: Gäste werden zur Anmeldung geleitet (mit Rücksprung), im Head, im HTML und in der RSC-Nutzlast steht kein Name; nie indexierbar; nicht in der Sitemap.
 test.describe.configure({ mode: "serial" });
@@ -14,6 +15,7 @@ const NAME = `Zorro Vollname${run}`;
 
 test("Profil für Gäste: Weiterleitung zur Anmeldung ohne Namen im Text; Angemeldete sehen Name im Titel; noindex, robots und Sitemap", async ({ browser }) => {
   const id = await seedUser("kpg", NAME);
+  await profilFuerMitglieder(id); // neue Konten sind privat (0068)
   const url = `/spieler/${id}`;
   const gast = await (await browser.newContext()).newPage();
 

@@ -55,10 +55,52 @@ describe("Mitspieler-Einträge", () => {
   });
 });
 
+describe("Spielerliste: Felder für Gäste nur bei Gäste-Freigabe (Review C-Fixes F5)", () => {
+  it("Gast-Sicht: Stadt, Position und Zahlen privater und nur mitgliedersichtbarer Profile fehlen, der Stadtfilter findet sie nicht; Mitglieder-Sicht (Gegenprobe) und Gäste-Freigabe zeigen sie", async () => {
+    const [mitglied, frei] = [await makeUser("slf1"), await makeUser("slf2")];
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: false, city: "Essen", position: "Angriff" }).where(eq(users.id, mitglied.id));
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: true, city: "Essen", position: "Tor" }).where(eq(users.id, frei.id));
+    const gast = (await listPlayers({ q: "slf" }, true)).rows;
+    const g1 = gast.find((p) => p.id === mitglied.id);
+    expect(g1).toBeDefined();
+    expect([g1?.city, g1?.position, g1?.matches]).toEqual([null, null, null]);
+    expect(gast.find((p) => p.id === frei.id)?.city).toBe("Essen");
+    expect((await listPlayers({ q: "slf", city: "Essen" }, true)).rows.some((p) => p.id === mitglied.id)).toBe(false);
+    expect((await listPlayers({ q: "slf", city: "Essen" }, false)).rows.some((p) => p.id === mitglied.id)).toBe(true);
+    expect((await listPlayers({ q: "slf" }, false)).rows.find((p) => p.id === mitglied.id)?.city).toBe("Essen");
+  });
+});
+
+describe("Mitspieler gesucht: Stadt für Gäste (Erstnutzer C, 2026-12-06)", () => {
+  it("Gast-Sicht: bei privatem Profil keine Stadt und kein Treffer im Stadtfilter; mit Gäste-Freigabe wie bisher; Mitglieder sehen die Stadt immer (Gegenprobe)", async () => {
+    const [privat, frei] = [await makeUser("slg1"), await makeUser("slg2")];
+    for (const u of [privat, frei]) await createPost(u.id, { city: "Essen", day: tag(5, 12).toISOString().slice(0, 10) });
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: false }).where(eq(users.id, privat.id));
+    await db.update(users).set({ profilePublic: true, profileGuestVisible: true }).where(eq(users.id, frei.id));
+    const gast = await listPosts({ city: "Essen" }, true);
+    expect(gast.some((p) => p.userId === privat.id)).toBe(false); // der Stadtfilter verriete sonst die Stadt
+    expect((await listPosts({}, true)).find((p) => p.userId === privat.id)?.city).toBeNull(); // ungefiltert: Name ja, Stadt nein
+    expect(gast.find((p) => p.userId === frei.id)?.city).toBe("Essen");
+    const mitglied = await listPosts({ city: "Essen" }, false);
+    expect(mitglied.find((p) => p.userId === privat.id)?.city).toBe("Essen");
+  });
+});
+
 describe("Anfragbar ist nur, wer in der Liste steht", () => {
+  it("privates Profil: der Eintrag bleibt in der Liste (Name ohne Link, profilOffen false) und ist anfragbar (Nutzerentscheid 2026-12-04)", async () => {
+    const [spieler, captain] = [await makeUser("slp"), await makeUser("slq")];
+    const team = await makeTeam(captain.id, "SL Privat");
+    await createPost(spieler.id, { city: "Essen", day: tag(6, 12).toISOString().slice(0, 10) });
+    await db.update(users).set({ profilePublic: false }).where(eq(users.id, spieler.id));
+    const eintrag = (await listPosts({ city: "Essen" })).find((p) => p.userId === spieler.id);
+    expect(eintrag?.profilOffen).toBe(false);
+    await requestPlayer(captain.id, eintrag!.id, team.id);
+    expect((await db.select().from(notifications).where(eq(notifications.userId, spieler.id))).length).toBeGreaterThan(0);
+  });
+
   it.each([
-    ["privat", { profilePublic: false }],
     ["nicht eingerichtet", { onboardedAt: null }],
+    ["gesperrt", { bannedAt: new Date() }],
   ] as const)("%s: nicht gelistet, Anfrage mit derselben neutralen Meldung, keine Mitteilung", async (_name, aenderung) => {
     const [spieler, captain] = [await makeUser("sln"), await makeUser("slm")];
     const team = await makeTeam(captain.id, "SL Nur Liste");
@@ -72,15 +114,19 @@ describe("Anfragbar ist nur, wer in der Liste steht", () => {
 });
 
 describe("Spielerliste", () => {
-  it("zeigt eingerichtete öffentliche Konten, aber keine gesperrten, privaten oder nicht eingerichteten", async () => {
-    const [sichtbar, gesperrt, privat, offen] = [await makeUser("slls"), await makeUser("sllg"), await makeUser("sllp"), await makeUser("sllo")];
+  it("zeigt eingerichtete Konten (private mit Namen, ohne Profil-Link), aber keine gesperrten, nicht eingerichteten oder aus den Ranglisten abgewählten", async () => {
+    const [sichtbar, gesperrt, privat, offen, abgewaehlt] = [await makeUser("slls"), await makeUser("sllg"), await makeUser("sllp"), await makeUser("sllo"), await makeUser("slla")];
+    await db.update(users).set({ rankingsVisible: false }).where(eq(users.id, abgewaehlt.id));
     const stadt = "Essen";
     await sperren(gesperrt.id);
     await db.update(users).set({ profilePublic: false }).where(eq(users.id, privat.id));
     await db.update(users).set({ onboardedAt: null }).where(eq(users.id, offen.id));
     const finde = async (u: { id: string; name: string }) => (await listPlayers({ city: stadt, q: u.name })).rows.some((r) => r.id === u.id);
     expect(await finde(sichtbar)).toBe(true);
-    for (const u of [gesperrt, privat, offen]) expect(await finde(u)).toBe(false);
+    expect(await finde(privat)).toBe(false); // mit Stadtfilter treffen nur freigegebene Profile (Security C: der Filter verriete sonst die Stadt)
+    expect((await listPlayers({ q: privat.name })).rows.find((r) => r.id === privat.id)?.profilOffen).toBe(false); // ohne Filter steht der private Name in der Liste
+    expect((await listPlayers({ city: stadt, q: sichtbar.name })).rows.find((r) => r.id === sichtbar.id)?.profilOffen).toBe(true);
+    for (const u of [gesperrt, offen, abgewaehlt]) expect(await finde(u)).toBe(false);
   });
 });
 

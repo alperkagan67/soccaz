@@ -28,9 +28,15 @@ export function autorLabel(name: string, sicht: LobbySicht): string {
 /** Eine Person in einer öffentlichen Liste (AC-17): Name und Link nur für Angemeldete; sonst Initialen, kein Link und ein Listenschlüssel ohne Kennung (React-Schlüssel stehen in der RSC-Nutzlast). */
 export type PersonRef = { key: string; label: string; href: string | null };
 
-/** `gastSichtbar`: die Person hat ihr Profil für Gäste sichtbar gemacht (Entscheid t2q): dann Name und Link für jede Sicht; sonst wie bisher. Nur Listen mit eigener Abfrage dieses Flags geben ihn an, Lobby/Spiel/Turnier lassen ihn weg. */
-export function personRef(sicht: LobbySicht, id: string, name: string, index: number, gastSichtbar = false): PersonRef {
-  return sicht === "member" || gastSichtbar ? { key: id, label: name, href: `/spieler/${id}` } : { key: `p${index}`, label: initialsOf(name), href: null };
+/** EINE Regel für jede Liste: `gastSichtbar` und `profilOffen` sind Pflichtargumente (kein Standardwert), damit keine Liste die Freigabe der Person vergessen kann (Nutzerentscheid C, Erstnutzer-Fund 2026-12-06). `gastSichtbar`: die Person hat ihr Profil für Gäste sichtbar gemacht (Entscheid t2q): dann Name und Link für jede Sicht; sonst wie bisher. Nur Listen mit eigener Abfrage dieses Flags geben ihn an, Lobby/Spiel/Turnier lassen ihn weg. */
+/** Eine Regel für Name und Link: Mitglied = Name (Link nur bei offenem Profil); Gast = Name und Link nur bei Gäste-Freigabe, sonst Initialen; reiner Hallenbetreiber NIE Name (Datenschutz-Zusage, auch nicht bei Gäste-Freigabe). Position/Stadt/Zahlen folgen `zeigtProfilfelder`. */
+export function zeigtProfilfelder(sicht: LobbySicht, gastSichtbar: boolean, profilOffen: boolean): boolean {
+  return sicht === "member" ? profilOffen : sicht === "guest" && gastSichtbar;
+}
+
+export function personRef(sicht: LobbySicht, id: string, name: string, index: number, gastSichtbar: boolean, profilOffen: boolean): PersonRef {
+  // `profilOffen` false: das Profil ist privat, der Name steht in der Liste (Nutzerentscheid 2026-12-04), aber ohne Link
+  return sicht === "member" || (sicht === "guest" && gastSichtbar) ? { key: id, label: name, href: sicht === "member" ? (profilOffen ? `/spieler/${id}` : null) : `/spieler/${id}` } : { key: `p${index}`, label: initialsOf(name), href: null };
 }
 
 /**

@@ -10,7 +10,7 @@ import { mvpVotes, playerStats, userBadges, userReliability } from "@/db/schema-
 import { matchmakingQueue } from "@/db/schema-matchmaking";
 import { CITIES } from "@/lib/validation";
 import { ACCENTS, FEET } from "@/lib/profile-options";
-import { entscheideGastProfil, gastWahlAus } from "@/lib/profil-gast";
+import { RANG_ALTER_FEHLER, entscheideGastProfil, gastWahlAus } from "@/lib/profil-gast";
 import { audit } from "./audit";
 import { walletBalance } from "./ledger";
 import { DomainError } from "./teams";
@@ -31,7 +31,7 @@ const cleanLine = (v: string | undefined, max: number, label: string) => {
   return t || null;
 };
 
-export type ProfileInput = { name: string; city: string; position: string; profilePublic: boolean; /** Wahl "Profil für Gäste sichtbar": "ja", "nein" oder leer (keine Änderung, bei Bestandskonten weiter ohne Wahl). */ gastProfil?: string; /** Selbstauskunft "ich bin mindestens 18" (Kästchen, wird NICHT gespeichert); Pflicht beim Einschalten der Gäste-Sichtbarkeit. */ ueber18?: boolean; bio?: string; nickname?: string; accentColor?: string; shirtNumber?: string | number | null; favoriteClub?: string; strongFoot?: string };
+export type ProfileInput = { name: string; city: string; position: string; profilePublic: boolean; /** "In Ranglisten anzeigen" (undefined = keine Änderung); beim Wieder-Einschalten Pflicht: Selbstauskunft ueber18 (nicht gespeichert). */ rankingsVisible?: boolean; /** Wahl "Profil für Gäste sichtbar": "ja", "nein" oder leer (keine Änderung, bei Bestandskonten weiter ohne Wahl). */ gastProfil?: string; /** Selbstauskunft "ich bin mindestens 18" (Kästchen, wird NICHT gespeichert); Pflicht beim Einschalten der Gäste-Sichtbarkeit. */ ueber18?: boolean; bio?: string; nickname?: string; accentColor?: string; shirtNumber?: string | number | null; favoriteClub?: string; strongFoot?: string };
 
 export async function updateProfile(userId: string, input: ProfileInput) {
   const bio = cleanBio(input.bio);
@@ -47,17 +47,26 @@ export async function updateProfile(userId: string, input: ProfileInput) {
   if (!POSITIONS.includes(input.position)) throw new DomainError("Bitte wähle eine Position.");
   // Profil für Gäste (Entscheid t2q, Variante B): eigene Wahl, nur zusammen mit "für Mitglieder sichtbar"; Einschalten nur mit der Selbstauskunft "mindestens 18" (nicht gespeichert, kein Alter in der Datenbank)
   await db.transaction(async (tx) => {
-  const [vorher] = await tx.select({ gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt }).from(users).where(eq(users.id, userId)).for("update"); // Vorzustand unter Zeilensperre (wie setzeGastProfil)
+  const [vorher] = await tx.select({ gast: users.profileGuestVisible, entschieden: users.profileGuestDecidedAt, rang: users.rankingsVisible }).from(users).where(eq(users.id, userId)).for("update"); // Vorzustand unter Zeilensperre (wie setzeGastProfil)
+  const rang = input.rankingsVisible ?? vorher?.rang ?? true;
+  // Das Alter steht nirgends in der Datenbank: wer sich wieder in die Ranglisten aufnehmen lässt, bestätigt "mindestens 18" (nicht gespeichert, wie bei der Gäste-Sichtbarkeit)
+  if (rang && vorher && !vorher.rang && input.ueber18 !== true) throw new DomainError(RANG_ALTER_FEHLER);
   const e = entscheideGastProfil({ vorherGast: vorher?.gast ?? false, vorherEntschieden: Boolean(vorher?.entschieden), wahl: gastWahlAus(input.gastProfil), profilePublic: input.profilePublic, ueber18: input.ueber18 === true });
   if ("fehler" in e) throw new DomainError(e.fehler);
   const gastSichtbar = e.gast;
   const entschieden = e.entschieden ?? undefined; // erste ausdrückliche Wahl: der Hinweis "Profil für Gäste sichtbar machen?" verschwindet
   await tx
     .update(users)
-    .set({ name, city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar, ...(entschieden ? { profileGuestDecidedAt: entschieden } : {}), bio, nickname, accentColor, shirtNumber: rawNumber, favoriteClub, strongFoot })
+    .set({ name, city: input.city, position: input.position, profilePublic: input.profilePublic, rankingsVisible: rang, profileGuestVisible: gastSichtbar, ...(entschieden ? { profileGuestDecidedAt: entschieden } : {}), bio, nickname, accentColor, shirtNumber: rawNumber, favoriteClub, strongFoot })
     .where(eq(users.id, userId));
-  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic, profileGuestVisible: gastSichtbar } }, tx);
+  await audit(userId, "profile.update", "user", userId, { after: { city: input.city, position: input.position, profilePublic: input.profilePublic, rankingsVisible: rang, profileGuestVisible: gastSichtbar } }, tx);
   });
+}
+
+/** Nur "für angemeldete Mitglieder sichtbar" einschalten (Angebot auf "Mitspieler gesucht"); die Gäste-Sichtbarkeit bleibt eine eigene Wahl mit der Bestätigung "mindestens 18". */
+export async function gibProfilFuerMitgliederFrei(userId: string) {
+  const frei = await db.update(users).set({ profilePublic: true }).where(and(eq(users.id, userId), eq(users.profilePublic, false))).returning({ id: users.id });
+  if (frei.length > 0) await audit(userId, "profile.update", "user", userId, { after: { profilePublic: true } });
 }
 
 /**

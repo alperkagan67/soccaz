@@ -55,9 +55,9 @@ export default async function OpenLobbyPage({ params }: PageProps<"/lobby/offen/
         </div>
         <ul className="space-y-2 text-sm">
           {joined.map((m, i) => (
-            <li key={personRef(sicht, m.userId, m.name, i).key} className="flex items-center justify-between gap-2" data-testid="open-lobby-player">
+            <li key={personRef(sicht, m.userId, m.name, i, m.gastSichtbar, m.profilOffen).key} className="flex items-center justify-between gap-2" data-testid="open-lobby-player">
               <span>
-                <PersonName person={personRef(sicht, m.userId, m.name, i)} />
+                <PersonName person={personRef(sicht, m.userId, m.name, i, m.gastSichtbar, m.profilOffen)} />
                 {m.isAdmin && <span className="ml-2 text-xs text-muted">Captain</span>}
                 {m.userId === user?.id && <span className="ml-2 text-xs text-muted">(du)</span>}
               </span>

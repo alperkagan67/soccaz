@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, futureLocal, newUser, run } from "./helpers";
 import { acceptChallenge, clickWhenReady, clickReady } from "./flows";
-import { query } from "./helpers-db";
+import { query, profilFuerMitglieder } from "./helpers-db";
 
 test.describe.configure({ mode: "serial" });
 test.setTimeout(180_000);
@@ -187,6 +187,7 @@ test("Spielsuche zeigt den Kader des suchenden Teams, Lobby auch den Rest des ge
   const teamId = (await query<{ id: string }>("select id from teams where name = $1", [teamA]))[0].id;
   const cId = (await query<{ id: string }>("select id from users where email = $1", [`rkc-${run}@test.local`]))[0].id;
   await query("insert into team_members (team_id, user_id, role) values ($1, $2, 'player')", [teamId, cId]);
+  await profilFuerMitglieder(cId); // neue Konten sind privat (0068), der Test öffnet das Profil über den Link
 
   await a.goto("/app/suche/neu");
   await a.getByLabel(/Anstoß/).fill(futureLocal(9));

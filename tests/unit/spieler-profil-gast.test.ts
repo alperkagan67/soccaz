@@ -5,11 +5,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 // AC-17 (Entscheid t2q 2026-11-24), PR D, seit Variante B (Profil für Gäste sichtbar): Das Spielerprofil ist für Gäste nur sichtbar, wenn die Person es gewählt hat; sonst Weiterleitung zur Anmeldung mit Rücksprung, kein Name im Head.
 // Suchmaschinen: standardmäßig nie; nur mit dem Schalter profile_index_enabled UND gast-sichtbarem Profil.
 const NAME = "Zorro Vollname";
-const sess = vi.hoisted(() => ({ user: null as null | { id: string; role: "player" | "admin" } }));
+const sess = vi.hoisted(() => ({ user: null as null | { id: string; role: "player" | "admin" }, sicht: undefined as undefined | "hall" | "member" | "guest" }));
 const prof = vi.hoisted(() => ({ calls: [] as unknown[], value: null as unknown, schedule: [] as boolean[] }));
 const nav = vi.hoisted(() => ({ redirected: null as null | string }));
 vi.mock("@/server/look-schalter", () => ({ lookAn: async () => false })); // Paket L7b: die Seite fragt den Look-Schalter; hier gilt die bisherige Darstellung
 vi.mock("@/server/session", () => ({ getCurrentUser: async () => sess.user }));
+vi.mock("@/server/viewer-sicht", () => ({ getViewerSicht: async () => ({ user: sess.user, sicht: sess.sicht ?? "member" }) })); // Betreiber-Sicht: eigene Tests unten; sonst wie ein angemeldetes Mitglied
 vi.mock("@/server/profiles", () => ({
   getPlayerProfile: async (...args: unknown[]) => {
     prof.calls.push(args);
@@ -45,15 +46,28 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 const params = (id: string) => ({ params: Promise.resolve({ id }), searchParams: Promise.resolve({}) }) as never;
 
 beforeEach(() => {
+  sess.sicht = undefined;
   sess.user = null;
   prof.calls = [];
   prof.schedule = [];
-  prof.value = { hidden: false, user: { name: NAME, profileGuestVisible: false, profilePublic: true } };
+  prof.value = { hidden: false, user: { name: NAME, gastSichtbar: false, profilePublic: true } };
   nav.redirected = null;
   idx.an = false;
 });
 
 describe("generateMetadata des Profils", () => {
+  it("reiner Hallenbetreiber: Titel Spielerprofil, noindex, kein Name, das Profil wird nicht geladen (Security-Delta C, H3); das eigene Profil läuft den normalen Pfad", async () => {
+    sess.user = { id: "h1", role: "player" };
+    sess.sicht = "hall";
+    const { generateMetadata } = await import("@/app/spieler/[id]/page");
+    const md = await generateMetadata(params("u1"));
+    expect(md.title).toBe("Spielerprofil");
+    expect(md.robots).toMatchObject({ index: false, follow: false });
+    expect(JSON.stringify(md)).not.toContain("Zorro");
+    expect(prof.calls).toEqual([]);
+    await generateMetadata(params("h1"));
+    expect(prof.calls).toEqual([["h1", { id: "h1", role: "player" }]]);
+  });
   it("Gast, Profil nicht für Gäste sichtbar (der Server liefert null): allgemeiner Titel, noindex/nofollow, kein Name im Head", async () => {
     prof.value = null;
     const { generateMetadata } = await import("@/app/spieler/[id]/page");
@@ -64,14 +78,14 @@ describe("generateMetadata des Profils", () => {
     expect(prof.calls).toEqual([["u1", null]]); // als Gast gefragt: der Server entscheidet
   });
   it("Gast, gast-sichtbares Profil: Name im Titel, aber noindex, solange die Indexierung nicht eingeschaltet ist; mit Schalter index", async () => {
-    prof.value = { hidden: false, user: { name: NAME, profileGuestVisible: true, profilePublic: true } };
+    prof.value = { hidden: false, user: { name: NAME, gastSichtbar: true, profilePublic: true } };
     const { generateMetadata } = await import("@/app/spieler/[id]/page");
     const md = await generateMetadata(params("u1"));
     expect(md.title).toBe(NAME);
     expect(md.robots).toMatchObject({ index: false, follow: false });
     idx.an = true;
     expect((await generateMetadata(params("u1"))).robots).toMatchObject({ index: true });
-    prof.value = { hidden: false, user: { name: NAME, profileGuestVisible: false, profilePublic: true } }; // nur für Mitglieder sichtbar: auch mit Schalter nie index
+    prof.value = { hidden: false, user: { name: NAME, gastSichtbar: false, profilePublic: true } }; // nur für Mitglieder sichtbar: auch mit Schalter nie index
     expect((await generateMetadata(params("u1"))).robots).toMatchObject({ index: false });
   });
   it("Angemeldet: der Name steht im Titel, die Seite bleibt noindex; ein verstecktes Profil bekommt den allgemeinen Titel", async () => {
@@ -100,6 +114,21 @@ describe("Seite: Gäste werden zur Anmeldung geleitet", () => {
     await expect(PlayerPage(params("u1"))).rejects.toThrow("NOT_FOUND");
     expect(nav.redirected).toBeNull();
     expect(prof.calls).toEqual([["u1", { id: "v1", role: "player" }]]);
+  });
+  it("reiner Hallenbetreiber: kein Name, keine Daten, das Profil wird gar nicht erst geladen; das eigene Profil bleibt erreichbar (Security-Delta C)", async () => {
+    sess.user = { id: "h1", role: "player" };
+    sess.sicht = "hall";
+    prof.value = null;
+    const { default: PlayerPage } = await import("@/app/spieler/[id]/page");
+    const { renderToStaticMarkup } = await import("react-dom/server");
+    const html = renderToStaticMarkup((await PlayerPage(params("u1"))) as never);
+    expect(html).toContain("Dieses Profil ist nicht sichtbar");
+    expect(prof.calls).toEqual([]);
+    expect(html).not.toContain("u1");
+    prof.value = null;
+    await expect(PlayerPage(params("h1"))).rejects.toThrow("NOT_FOUND"); // eigenes Profil: normaler Pfad
+    expect(prof.calls).toEqual([["h1", { id: "h1", role: "player" }]]);
+    sess.sicht = undefined;
   });
 });
 

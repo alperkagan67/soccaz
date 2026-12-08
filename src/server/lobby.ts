@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
@@ -102,6 +103,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       name: sql<string>`coalesce(${users.nickname}, ${users.name})`, // Spitzname, sonst Name
       isVerifiedPro: users.isVerifiedPro,
       profilOffen: users.profilePublic,
+      gastSichtbar: gastSichtbarSpalte(), // Gäste-Freigabe nur für offene, eingerichtete, nicht gesperrte Profile (istGastSichtbar)
       teamId: matchParticipants.teamId,
       fromOutside: matchParticipants.isSubstitute,
       readyAt: matchParticipants.readyAt,

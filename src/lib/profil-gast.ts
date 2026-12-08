@@ -4,6 +4,8 @@
 /** Was Gäste bei einem gast-sichtbaren Profil sehen (Wahl im Willkommen, in den Einstellungen und im Hinweis; die Profilseite zeigt Gästen genau das, Test: tests/unit/spieler-profil-gast.test.ts). */
 export const GAST_SICHT_TEXT = "Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore, Rang in der Stadt), Spielstärke (Elo), Abzeichen (auch das Profi-Kennzeichen) und Teams";
 
+/** Wer sich wieder in die Spieler- und Ranglisten aufnehmen lässt, bestätigt "mindestens 18" (das Alter steht nirgends in der Datenbank; Nutzerentscheid 2026-12-04). */
+export const RANG_ALTER_FEHLER = "Zum Einschalten von \"In Ranglisten anzeigen\" bestätige bitte, dass du mindestens 18 bist.";
 export const GAST_FEHLER_OEFFENTLICH = "Für Gäste sichtbar geht nur, wenn dein Profil auch für angemeldete Mitglieder sichtbar ist.";
 export const GAST_FEHLER_18 = "Bitte bestätige mit dem Häkchen, dass du mindestens 18 Jahre alt bist.";
 

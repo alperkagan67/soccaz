@@ -327,10 +327,10 @@ test("Willkommen im Look: echte Tastenanschläge filtern die Städte, Pfeil runt
   await clickReady(form.getByRole("radio", { name: "Sturm", exact: true }));
   await clickReady(weiter);
   await expect(page.getByTestId("error-gastProfil")).toBeVisible();
-  await expect(form.getByRole("radio", { name: /^Ja/ })).toBeFocused();
+  await expect(form.getByRole("radio", { name: /^Nein, nur ich/ })).toBeFocused();
   // Layout: die Gäste-Knöpfe sind ganze Zeilen mit Innenabstand, das Häkchen überdeckt keinen Text, zwischen den Gruppen liegt Luft
-  const ja = form.locator("label.ak-pos", { has: page.getByRole("radio", { name: /^Ja/ }) });
-  await clickReady(form.getByRole("radio", { name: /^Ja/ }));
+  const ja = form.locator("label.ak-pos", { has: page.getByRole("radio", { name: /^Auch Gäste/ }) });
+  await clickReady(form.getByRole("radio", { name: /^Auch Gäste/ }));
   const box = await ja.boundingBox();
   expect(box?.width ?? 0, "ganze Zeile").toBeGreaterThan(300);
   const pad = await ja.evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft));
