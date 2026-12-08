@@ -9,6 +9,7 @@ import { GAST_SICHT_TEXT } from "./profil-gast";
 import type { HilfeBereich } from "./hilfe-sichtbar";
 import { ZAHLUNGEN_AUS_HINWEIS } from "./zahlungen-aus";
 import { FIX_DEADLINE_HOURS } from "./deadlines";
+import { CONFIRM_WINDOW_HOURS } from "./result-rules";
 
 export type Variante = string | { an: string; aus: string };
 export type Absatz = { text: Variante; klein?: boolean };
@@ -91,7 +92,7 @@ export const HILFE_DE: HilfeTexte = {
         { id: "wartebereich", bereich: "/lobby", q: "Ich stehe im Wartebereich. Wie geht es weiter?", absaetze: [p("Ein Captain kann dich einem Team zuweisen. Bis das Feld feststeht, kannst du dich abmelden. Steht das Feld fest, bekommst du Bescheid, und es rückt niemand mehr nach.")] },
         { id: "einspringen", bereich: "/lobby", q: "Ich springe für ein Team ein. Was passiert?", absaetze: [p("Du wirst Spieler des Teams und siehst, was die Spieler des Teams sehen. Die anderen Spieler sehen dich auch. Der Captain kann dich später wieder aus dem Team nehmen, du kannst auch selbst gehen. Ein Team hat höchstens 20 Spieler, und du kannst nicht beliebig oft einspringen.")] },
         { id: "privatspiel", bereich: "/lobby", q: "Wie funktioniert ein Privatspiel?", absaetze: [p("Ein Privatspiel läuft zwischen zwei Teams und ist nicht öffentlich. Der Captain legt es für sein vollständiges Team an (mindestens 4 Spieler, bei kleineren Formaten weniger) und schickt den Einladungslink an den Captain des anderen Teams. Der nimmt das Spiel mit seinem Team an. Danach tragen sich die Spieler beider Teams in der Lobby ein.")] },
-        { id: "ergebnis", bereich: "offen", q: "Wie wird das Ergebnis eingetragen?", absaetze: [p("Ein Captain erfasst Tore und Karten direkt am Spielfeldrand auf dem Handy. Der Captain des Gegners bestätigt das Ergebnis. Widerspricht er, entscheidet die Plattform. Kommt keine Antwort, gilt das Ergebnis nach 48 Stunden.")] },
+        { id: "ergebnis", bereich: "offen", q: "Wie wird das Ergebnis eingetragen?", absaetze: [p(`Ein Captain erfasst Tore und Karten direkt am Spielfeldrand auf dem Handy. Der Captain des Gegners bestätigt das Ergebnis. Widerspricht er, entscheidet die Plattform. Kommt keine Antwort, gilt das Ergebnis nach ${CONFIRM_WINDOW_HOURS} Stunden.`)] },
       ],
     },
     {
@@ -202,7 +203,7 @@ export const HILFE_EN: HilfeTexte = {
         { id: "wartebereich", bereich: "/lobby", q: "I am in the waiting area. What happens next?", absaetze: [p("A Captain can assign you to a team. You can withdraw until the field is fixed. Once it is fixed you are notified, and nobody moves up.")] },
         { id: "einspringen", bereich: "/lobby", q: "I am jumping in for a team. What happens?", absaetze: [p("You become a player of the team and see what the team's players see. The other players see you as well. The Captain can remove you from the team later, and you can leave yourself. A team has at most 20 players, and you cannot jump in as often as you like.")] },
         { id: "privatspiel", bereich: "/lobby", q: "How does a private game work?", absaetze: [p("A private game is played between two teams and is not public. The Captain creates it for their complete team (at least 4 players, fewer for smaller formats) and sends the invitation link to the Captain of the other team. That Captain accepts the game with their team. After that, the players of both teams sign up in the lobby.")] },
-        { id: "ergebnis", bereich: "offen", q: "How is the result entered?", absaetze: [p("A Captain records goals and cards right at the pitch side on their phone. The opposing Captain confirms the result. If they disagree, the platform decides. If there is no answer, the result stands after 48 hours.")] },
+        { id: "ergebnis", bereich: "offen", q: "How is the result entered?", absaetze: [p(`A Captain records goals and cards right at the pitch side on their phone. The opposing Captain confirms the result. If they disagree, the platform decides. If there is no answer, the result stands after ${CONFIRM_WINDOW_HOURS} hours.`)] },
       ],
     },
     {

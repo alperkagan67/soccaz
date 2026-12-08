@@ -1,0 +1,37 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { ABORT_BEFORE_START_HOURS } from "@/lib/deadlines";
+import { HILFE_DE, HILFE_EN, type HilfeTexte } from "@/lib/hilfe-texte";
+import { CONFIRM_WINDOW_HOURS } from "@/lib/result-rules";
+
+// Rest aus dem Review zu 746: Fristzahlen aus der Konstante, die im Code auch wirklich gilt; sichtbarer Wortlaut bei heutigen Werten gleich.
+const hilfe = readFileSync("src/lib/hilfe-texte.ts", "utf8");
+const jobs = readFileSync("src/server/scheduled.ts", "utf8");
+const antwort = (t: HilfeTexte) => JSON.stringify(t.gruppen.flatMap((g) => g.fragen).find((f) => f.id === "ergebnis"));
+
+describe("Hilfe: bis ein Ergebnis gilt (CONFIRM_WINDOW_HOURS)", () => {
+  it("die Zahl kommt aus der Konstante, nicht aus dem Text", () => {
+    expect(hilfe).toContain("gilt das Ergebnis nach ${CONFIRM_WINDOW_HOURS} Stunden.");
+    expect(hilfe).toContain("the result stands after ${CONFIRM_WINDOW_HOURS} hours.");
+    expect(hilfe).not.toMatch(/Ergebnis nach [0-9]+ Stunden|stands after [0-9]+ hours/);
+  });
+  it("Wortlaut unverändert", () => {
+    expect(CONFIRM_WINDOW_HOURS).toBe(48);
+    expect(antwort(HILFE_DE)).toContain("Kommt keine Antwort, gilt das Ergebnis nach 48 Stunden.");
+    expect(antwort(HILFE_EN)).toContain("If there is no answer, the result stands after 48 hours.");
+  });
+});
+
+describe("Jobs: Absagegrund und verfallene Zahlung", () => {
+  it("Absage bei kurzem Vorlauf nennt ABORT_BEFORE_START_HOURS", () => {
+    expect(ABORT_BEFORE_START_HOURS).toBe(1);
+    expect(jobs).toContain('${ABORT_BEFORE_START_HOURS === 1 ? "Eine Stunde" : `${ABORT_BEFORE_START_HOURS} Stunden`} vor Anstoß war das Spiel nicht vollständig');
+    expect(jobs).not.toContain('"Eine Stunde vor Anstoß war');
+  });
+  it("verfallene Zahlung: Grenze und Grund aus derselben Konstante (24)", () => {
+    expect(jobs).toContain("const STALE_PAYMENT_HOURS = 24;");
+    expect(jobs).toContain("now.getTime() - STALE_PAYMENT_HOURS * 3_600_000");
+    expect(jobs).toContain("`Nicht abgeschlossen (${STALE_PAYMENT_HOURS} Stunden)`");
+    expect(jobs).not.toMatch(/Nicht abgeschlossen \([0-9]+ Stunden\)/);
+  });
+});

@@ -163,7 +163,7 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
           await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
           return;
         }
-        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? `Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.` : "Eine Stunde vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.";
+        const reason = floored.capped ? PAUSE_CANCEL_REASON : hasLongLead(m.startsAt, await leadStart(tx, m)) ? `Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.` : `${ABORT_BEFORE_START_HOURS === 1 ? "Eine Stunde" : `${ABORT_BEFORE_START_HOURS} Stunden`} vor Anstoß war das Spiel nicht vollständig (Karten hinterlegt und beide Captains bereit). Von den Karten wurde nichts abgebucht.`;
         await cancelMatchTx(tx, m, null, reason);
         await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
         cancelled += 1;
@@ -257,12 +257,14 @@ export async function cleanup(now: Date = new Date()): Promise<{ invites: number
   return { invites: oldInvites.length, notifications: oldNotes.length, pauseMarkers: oldGameMarkers.length + oldTournamentMarkers.length };
 }
 
-/** Offene Zahlungen, die nach 24 Stunden nicht abgeschlossen wurden, gelten als abgebrochen. */
+const STALE_PAYMENT_HOURS = 24;
+
+/** Offene Zahlungen, die nach STALE_PAYMENT_HOURS Stunden nicht abgeschlossen wurden, gelten als abgebrochen. */
 export async function expireStalePayments(now: Date = new Date()): Promise<number> {
-  const cutoff = new Date(now.getTime() - 24 * 3_600_000);
+  const cutoff = new Date(now.getTime() - STALE_PAYMENT_HOURS * 3_600_000);
   const rows = await db
     .update(payments)
-    .set({ status: "canceled", failureReason: "Nicht abgeschlossen (24 Stunden)", completedAt: now })
+    .set({ status: "canceled", failureReason: `Nicht abgeschlossen (${STALE_PAYMENT_HOURS} Stunden)`, completedAt: now })
     .where(and(eq(payments.status, "pending"), lt(payments.createdAt, cutoff)))
     .returning({ id: payments.id });
   return rows.length;
