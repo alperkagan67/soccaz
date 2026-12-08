@@ -8,6 +8,8 @@
 import { useEffect, useId, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { datumInWorten, isoAusTeilen, pruefeTeile, teileAusIso, unterSechzehn, verteileDatum, ziffern, type TeilFeld, type Teile } from "@/lib/date-parts";
 import { FIELD_CONTROL } from "./Field";
+import { wk } from "@/lib/i18n-willkommen";
+import type { Locale } from "@/lib/i18n";
 
 export type DatePartsProps = {
   /** Aktueller Wert als "JJJJ-MM-TT" (leer, solange etwas fehlt). */
@@ -16,12 +18,14 @@ export type DatePartsProps = {
   /** Fehler vom Assistenten (nach "Weiter"): dann stehen die Klartext-Fehler und der Fokus-Marker am ersten fehlerhaften Feld. */
   error?: string;
   hint?: string;
+  /** Sprache (Standard Deutsch); `hint` und `error` liefert der Aufrufer schon in dieser Sprache. */
+  locale?: Locale;
 };
 
 const REIHE: TeilFeld[] = ["tag", "monat", "jahr"];
 const LAENGE: Record<TeilFeld, number> = { tag: 2, monat: 2, jahr: 4 };
 
-export function DateParts({ value, onChangeAction, error, hint }: DatePartsProps) {
+export function DateParts({ value, onChangeAction, error, hint, locale = "de" }: DatePartsProps) {
   const id = useId();
   const [teile, setTeile] = useState<Teile>(() => teileAusIso(value));
   const refs = { tag: useRef<HTMLInputElement>(null), monat: useRef<HTMLInputElement>(null), jahr: useRef<HTMLInputElement>(null) };
@@ -58,8 +62,9 @@ export function DateParts({ value, onChangeAction, error, hint }: DatePartsProps
   };
 
   const fehler = error ? pruefeTeile(teile) : null;
-  const meldung = error ? (fehler?.text ?? error) : null;
-  const worte = fehler === null && isoAusTeilen(teile) !== "" ? datumInWorten(teile) : null;
+  const meldung = error ? wk(locale, fehler?.text ?? error) : null;
+  const deutsch = fehler === null && isoAusTeilen(teile) !== "" ? datumInWorten(teile) : null;
+  const worte = deutsch !== null && locale === "en" ? new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${isoAusTeilen(teile)}T00:00:00Z`)) : deutsch;
   const zuJung = worte !== null && unterSechzehn(teile);
   const zeigeHinweis = zuJung && meldung === null; // mit Fehlermeldung (Weiter geblockt) steht der Grund schon dort, nicht doppelt
   const fehlerFeld: TeilFeld | null = meldung === null ? null : fehler ? fehler.feld : zuJung ? "jahr" : "tag";
@@ -77,7 +82,7 @@ export function DateParts({ value, onChangeAction, error, hint }: DatePartsProps
   const eingabe = (feld: TeilFeld, beschriftung: string, platzhalter: string, name?: string) => (
     <div>
       <label htmlFor={`${id}-${feld}`} className="text-sm text-muted">
-        {beschriftung}
+        {wk(locale, beschriftung)}
       </label>
       <input
         ref={refs[feld]}
@@ -86,10 +91,10 @@ export function DateParts({ value, onChangeAction, error, hint }: DatePartsProps
         inputMode="numeric"
         pattern="[0-9]*"
         autoComplete={feld === "tag" ? "bday-day" : feld === "monat" ? "bday-month" : "bday-year"}
-        aria-label={name}
+        aria-label={name ? wk(locale, name) : undefined}
         aria-invalid={fehlerFeld === feld ? true : undefined}
         aria-describedby={beschreibung}
-        placeholder={platzhalter}
+        placeholder={wk(locale, platzhalter)}
         className={`${FIELD_CONTROL} text-center aria-invalid:!border-2 aria-invalid:!border-ink`}
         value={teile[feld]}
         onChange={(e) => aendern(feld, e.target.value)}
@@ -103,8 +108,8 @@ export function DateParts({ value, onChangeAction, error, hint }: DatePartsProps
     <fieldset className="scroll-mb-24 space-y-1" data-field="birthDate">
       <input type="hidden" name="birthDate" value={isoAusTeilen(teile)} />
       <legend className="label !mb-1">
-        Geburtsdatum{" "}
-        <span className="ml-1 text-xs font-semibold text-ink">Pflichtfeld</span>
+        {wk(locale, "Geburtsdatum")}{" "}
+        <span className="ml-1 text-xs font-semibold text-ink">{wk(locale, "Pflichtfeld")}</span>
       </legend>
       <div className="grid grid-cols-[1fr_1fr_1.6fr] gap-2">
         {eingabe("tag", "Tag", "TT", "Geburtsdatum, Tag")}
@@ -124,12 +129,12 @@ export function DateParts({ value, onChangeAction, error, hint }: DatePartsProps
       )}
       {worte && (
         <p id={statusId} role="status" className="pb-2 pt-2 text-sm font-semibold" data-testid="datum-in-worten">
-          Geboren am {worte}
+          {wk(locale, "Geboren am {datum}", { datum: worte })}
         </p>
       )}
       {zeigeHinweis && (
         <p ref={hinweisRef} className="scroll-mb-24 pb-2 text-sm text-ink" role="note" data-testid="unter-16-hinweis">
-          Socaz ist ab 16. Mit diesem Datum kannst du kein Konto anlegen. Bitte prüfe, ob Tag, Monat und Jahr stimmen.
+          {wk(locale, "Socaz ist ab 16. Mit diesem Datum kannst du kein Konto anlegen. Bitte prüfe, ob Tag, Monat und Jahr stimmen.")}
         </p>
       )}
     </fieldset>
