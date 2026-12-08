@@ -18,7 +18,7 @@ async function notBanned(tx: Tx, ids: string[]): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-export async function notifyChargeProblem(tx: Tx, row: { matchId: string; userId: string; payerUserId?: string | null; amountCents: number }, code: string | null, grace: Date | null = null): Promise<void> {
+export async function notifyChargeProblem(tx: Tx, row: { matchId: string; userId: string; payerUserId?: string | null; amountCents: number; currentAttempt?: number }, code: string | null, grace: Date | null = null): Promise<void> {
   // Betroffener = der ZAHLER (Variante B: bei einer Uebernahme der Spieler, dessen Karte belastet wird), sonst der Spieler des Platzes. Der Platzhalter A bekommt nichts.
   const who = row.payerUserId ?? row.userId;
   const [game] = await tx.select({ home: matches.homeTeamId, away: matches.awayTeamId }).from(matches).where(eq(matches.id, row.matchId));
@@ -33,16 +33,21 @@ export async function notifyChargeProblem(tx: Tx, row: { matchId: string; userId
   const bank = needsBankConfirmation(code);
   const amount = formatEuro(row.amountCents);
   const url = `/lobby/${row.matchId}`;
+  const neuerVersuch = (row.currentAttempt ?? 1) > 1; // nach einem Kartenwechsel läuft ein neuer Versuch mit gleicher Frist: eigener Text, damit es nicht wie eine Doppelung aussieht
   const label = `${home} gegen ${away}`;
   const forVictim = grace ? ` Du hast ${graceText(grace)} Zeit. Klappt das nicht, wird das Spiel abgesagt und allen alles erstattet. ${RUECKBUCHUNG_ZUSATZ_DE}` : ""; // Warteliste-Umbau B: kein Nachrücken, nach dem Fenster Absage
   const forCaptain = grace ? ` Der Spieler hat ${graceText(grace)} Zeit. Sonst wird das Spiel abgesagt und allen alles erstattet. ${RUECKBUCHUNG_ZUSATZ_DE}` : "";
 
+  const frist = grace ? ` Du hast weiter ${graceText(grace)} Zeit. Klappt das nicht, wird das Spiel abgesagt und allen alles erstattet. ${RUECKBUCHUNG_ZUSATZ_DE}` : "";
+  const fristCaptain = grace ? ` Der Spieler hat weiter ${graceText(grace)} Zeit. Sonst wird das Spiel abgesagt und allen alles erstattet. ${RUECKBUCHUNG_ZUSATZ_DE}` : "";
+  const victimNeu = `${label}: Auch der neue Versuch hat nicht geklappt: Die Abbuchung von ${amount} ist nicht durchgegangen. ${reason} Öffne die Lobby und prüfe deine Karte.${frist}`;
+  const captainNeu = `${label}: Auch der neue Versuch bei ${victim?.nickname ?? victim?.name ?? "einem Spieler"} hat nicht geklappt: Die Abbuchung von ${amount} ist nicht durchgegangen. ${reason}${fristCaptain}`;
   await notifyUsers(
     victimActive ? [victimActive] : [],
     {
       type: "payment",
       title: bank ? "Freigabe deiner Zahlung nötig" : "Abbuchung fehlgeschlagen",
-      body: `${label}: Die Abbuchung von ${amount} ist nicht durchgegangen. ${reason} Öffne die Lobby und ändere deine Karte (Karte ändern), damit du dabei bleibst.${forVictim}`,
+      body: neuerVersuch ? victimNeu : `${label}: Die Abbuchung von ${amount} ist nicht durchgegangen. ${reason} Öffne die Lobby und ändere deine Karte (Karte ändern), damit du dabei bleibst.${forVictim}`,
       url,
     },
     tx,
@@ -52,7 +57,7 @@ export async function notifyChargeProblem(tx: Tx, row: { matchId: string; userId
     {
       type: "payment",
       title: bank ? "Zahlung braucht Freigabe" : "Abbuchung fehlgeschlagen",
-      body: `${label}: Bei ${victim?.nickname ?? victim?.name ?? "einem Spieler"} ist die Abbuchung von ${amount} nicht durchgegangen. ${reason} Der Spieler kann in der Lobby seine Karte ändern.${forCaptain}`,
+      body: neuerVersuch ? captainNeu : `${label}: Bei ${victim?.nickname ?? victim?.name ?? "einem Spieler"} ist die Abbuchung von ${amount} nicht durchgegangen. ${reason} Der Spieler kann in der Lobby seine Karte ändern.${forCaptain}`,
       url,
     },
     tx,

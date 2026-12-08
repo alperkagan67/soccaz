@@ -23,9 +23,9 @@ test("Admin: Zugriff nur mit Berechtigung", async ({ browser }) => {
   const player = await (await browser.newContext()).newPage();
   await newUser(player, "ad1p");
   await player.goto("/admin");
-  await expect(player).toHaveURL(/\/app$/);
+  await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   await player.goto("/admin/nutzer");
-  await expect(player).toHaveURL(/\/app$/);
+  await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   await expect(player.getByRole("link", { name: "Admin", exact: true })).toHaveCount(0);
 
   // Admin 2 (role admin ohne is_owner): Übersicht, Nutzer, Protokoll, Moderation; KEINE Finanzen, Einstellungen (Vertrag 009 AC-1)
@@ -37,7 +37,7 @@ test("Admin: Zugriff nur mit Berechtigung", async ({ browser }) => {
   for (const name of ["Finanzen", "Einstellungen"]) await expect(nav(admin).getByRole("link", { name })).toHaveCount(0);
   for (const url of ["/admin/finanzen", "/admin/einstellungen"]) {
     await admin.goto(url);
-    await expect(admin).toHaveURL(/\/app$/);
+    await expect(admin).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   }
 
   // Admin 1 (role admin mit is_owner): zusätzlich Finanzen, Einstellungen

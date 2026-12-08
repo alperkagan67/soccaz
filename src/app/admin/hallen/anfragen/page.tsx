@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDateTime } from "@/lib/time";
 import { approveVenueAction, rejectVenueAction } from "@/server/admin-finance-actions";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { listRejectedVenues, listVenueRequests } from "@/server/venue-approval";
 import { VenueRequestList } from "./VenueRequestList";
 
-export const metadata: Metadata = { title: "Admin: Hallen-Anfragen" };
+export const generateMetadata = adminMetadata("booking", "Admin: Hallen-Anfragen");
 
 // Vertrag 013 v3, AC-31: Freischalten oder Ablehnen (mit Grund) durch Admin 1 und Admin 2 (Permission booking). Die Anfragenden erscheinen nur als Zugangsstatus, nie mit E-Mail-Adresse.
 export default async function VenueRequestsPage({ searchParams }: PageProps<"/admin/hallen/anfragen">) {

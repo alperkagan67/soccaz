@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { DateField } from "@/components/ui/DateField";
@@ -10,11 +9,12 @@ import { listVenueAccess } from "@/server/venue-access";
 import { INVITE_VALID_DAYS } from "@/server/venue-access-rules";
 import { hallenMitOeffnungszeiten } from "@/server/venue-calendar";
 import { canUser } from "@/lib/roles";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { countVenueRequests } from "@/server/venue-approval";
 import { listPriceRules, listVenues } from "@/server/venues";
 
-export const metadata: Metadata = { title: "Admin: Hallen und Preise" };
+export const generateMetadata = adminMetadata("booking", "Admin: Hallen und Preise");
 
 function PriceForm({ venueId, canEdit }: { venueId: string | null; canEdit: boolean }) {
   if (!canEdit) return null;

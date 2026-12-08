@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
 import { Pager } from "@/components/Pager";
 import { formatDateTime } from "@/lib/time";
 import { ASSIGNABLE_ROLES, ROLE_LABEL, isOwner } from "@/lib/roles";
 import Link from "next/link";
 import { listUsers } from "@/server/admin";
 import { disputeMarks } from "@/server/payments/dispute-admin";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { ActionButton } from "@/components/ActionButton";
 import { setOrganizerAction } from "@/server/tournament-actions";
@@ -12,7 +12,7 @@ import { lookAn } from "@/server/look-schalter";
 import { NutzerZeileLook } from "../AdminListenLook";
 import { UserActions } from "./UserActions";
 
-export const metadata: Metadata = { title: "Admin: Nutzer" };
+export const generateMetadata = adminMetadata("admin", "Admin: Nutzer");
 
 export default async function AdminUsers({ searchParams }: PageProps<"/admin/nutzer">) {
   const me = await requirePermission("admin", "/admin/nutzer");

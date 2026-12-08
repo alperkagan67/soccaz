@@ -1,12 +1,12 @@
-import type { Metadata } from "next";
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
 import { DateField } from "@/components/ui/DateField";
 import { assignJerseyAction, createSponsorAction, toggleSponsorAction } from "@/server/league-actions";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { listSponsors } from "@/server/sponsors";
 
-export const metadata: Metadata = { title: "Admin: Sponsoren" };
+export const generateMetadata = adminMetadata("admin", "Admin: Sponsoren");
 
 export default async function AdminSponsorsPage() {
   await requirePermission("admin", "/admin/sponsoren");
