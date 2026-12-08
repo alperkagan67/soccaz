@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { formatDateTime } from "@/lib/time";
 import { canUser } from "@/lib/roles";
 import { getOverview, listDisputed, listStaleMatches } from "@/server/admin";
 import { listTournamentsWithFailedRefunds } from "@/server/payments/refund";
 import { lookAn } from "@/server/look-schalter";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { AdminUebersichtLook } from "./AdminUebersichtLook";
 
-export const metadata: Metadata = { title: "Admin" };
+export const generateMetadata = adminMetadata("dashboard", "Admin");
 
 export default async function AdminHome() {
   const user = await requirePermission("dashboard");

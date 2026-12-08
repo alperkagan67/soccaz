@@ -74,7 +74,7 @@ test("Spieler und Admin 2: Rechte unverändert, auch mit eingeschaltetem Look", 
   await newUser(spieler, "ladsp");
   await setPlatformSetting("look_start_enabled", true);
   await spieler.goto("/admin");
-  await expect(spieler).toHaveURL(/\/app$/);
+  await expect(spieler).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
 
   const admin2 = await konto(browser, "lada2", "admin");
   await admin2.setViewportSize({ width: 1440, height: 900 });
@@ -84,7 +84,7 @@ test("Spieler und Admin 2: Rechte unverändert, auch mit eingeschaltetem Look", 
   await expect(nav.getByRole("link", { name: "Einstellungen" })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Beweise" })).toHaveCount(0);
   await admin2.goto("/admin/einstellungen");
-  await expect(admin2).toHaveURL(/\/app$/);
+  await expect(admin2).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
 });
 
 test("Desktop 1440: Seitenleiste links, aktiver Punkt, dunkel, kein seitliches Scrollen, Kontrast", async ({ browser }) => {

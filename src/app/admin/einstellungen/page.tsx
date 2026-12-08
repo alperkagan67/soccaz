@@ -1,6 +1,6 @@
-import type { Metadata } from "next";
 import { ActionForm } from "@/components/ActionForm";
 import { activeProvider } from "@/server/payments";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { saveInvoiceSettingsAction, savePlatformSettingsAction, setCardSwitchAction } from "@/server/admin-finance-actions";
 import { formatDateTime } from "@/lib/time";
@@ -10,7 +10,7 @@ import { setLookSchalterAction } from "@/server/look-schalter-actions";
 import { LookSchalter } from "./LookSchalter";
 import { getSetting, minPaidPlayers, paymentsEnabled } from "@/server/settings";
 
-export const metadata: Metadata = { title: "Admin: Einstellungen" };
+export const generateMetadata = adminMetadata("owner", "Admin: Einstellungen");
 
 export default async function SettingsAdminPage() {
   await requirePermission("owner", "/admin/einstellungen");

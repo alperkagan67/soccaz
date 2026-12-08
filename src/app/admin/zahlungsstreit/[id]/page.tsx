@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { DISPUTE_STATUS_LABEL } from "@/lib/dispute-labels";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { getDispute } from "@/server/payments/dispute-admin";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Zahlungsstreit" };
+export const generateMetadata = adminMetadata("admin", "Admin: Zahlungsstreit");
 
 const KIND = { withdrawal: "Abzug durch Stripe", reversal: "Rückbuchung durch Stripe" } as const;
 const ENTRY_STATUS = { booked: "gebucht", parked: "wartet auf den Abzug", rejected: "nicht gebucht" } as const;

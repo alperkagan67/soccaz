@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Pager } from "@/components/Pager";
 import { formatDateTime } from "@/lib/time";
 import { listAllMatches } from "@/server/admin";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { canUser } from "@/lib/roles";
 import { formatEuro } from "@/lib/money";
 
-export const metadata: Metadata = { title: "Admin: Spiele" };
+export const generateMetadata = adminMetadata("admin", "Admin: Spiele");
 
 const STATUS: Record<string, string> = { lobby: "Lobby", confirmed: "Bestätigt", played: "Gespielt", disputed: "Strittig", cancelled: "Abgesagt" };
 

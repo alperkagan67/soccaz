@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import { formatDateTime } from "@/lib/time";
 import { cachedEvidenceReport } from "@/server/evidence";
 import { listEvidenceMatches } from "@/server/evidence-export";
 import { getEvidenceSwitchState } from "@/server/evidence-admin";
 import { switchEvidenceAction } from "@/server/evidence-admin-actions";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { EvidenceSwitchForm } from "./EvidenceSwitchForm";
 
-export const metadata: Metadata = { title: "Admin: Beweisprotokoll" };
+export const generateMetadata = adminMetadata("owner", "Admin: Beweisprotokoll");
 
 const EXPORT_URL = "/api/beweis/kette"; // Dateidownload (Route-Handler), kein Seitenwechsel: darum kein Link-Element
 
