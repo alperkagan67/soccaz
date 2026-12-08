@@ -5,7 +5,11 @@ import { useRouter } from "next/navigation";
 import { useHydrated } from "@/components/useHydrated";
 import { einladungsPfad } from "@/lib/einladungslink";
 
+export type EinladungslinkTexte = { label: string; hint: string; error: string; go: string };
+
 export type EinladungslinkFeldProps = {
+  /** Beschriftung, Hinweis, Fehler und Knopf in der gewählten Sprache (der Server reicht sie durch). */
+  texte: EinladungslinkTexte;
   /** Zweite erlaubte Herkunft neben der Adresse dieser Seite (z. B. APP_URL: Einladungslinks aus Worker-Apps zeigen auf den Haupt-Port). */
   appUrl?: string | null;
   /** Klassen von außen; ohne Angabe gelten die globalen Klassen der App. Das Feld selbst kennt keine Look-Klassen. */
@@ -22,7 +26,7 @@ export type EinladungslinkFeldProps = {
  * nie auf ein anderes Ziel); ob der Link gilt, prüft die Einladungsseite auf dem Server wie heute. Nichts wird gespeichert oder gesendet.
  * Zustände: leer (Knopf gesperrt), keine gültige Adresse (Hinweis am Feld mit Beispiel). Beschriftung, Hinweis und Fehler hängen am Feld (Screenreader), Enter sendet.
  */
-export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassName = "field", knopfClassName = "btn btn-ghost", hinweisClassName = "text-sm text-muted", fehlerClassName = "text-sm font-semibold text-danger", labelClassName = "label" }: EinladungslinkFeldProps) {
+export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassName = "field", knopfClassName = "btn btn-ghost", hinweisClassName = "text-sm text-muted", fehlerClassName = "text-sm font-semibold text-danger", labelClassName = "label", texte }: EinladungslinkFeldProps) {
   const id = useId();
   const router = useRouter();
   const hydriert = useHydrated(); // Klick vor der Hydration wäre ein nativer Versand mit dem Feld in der Adresse (Backlog 224): der Knopf ist bis dahin gesperrt
@@ -40,7 +44,7 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
     if (leer) return;
     const pfad = einladungsPfad(wert, [window.location.origin, appUrl]);
     if (!pfad) {
-      setFehler("Das ist kein Einladungslink dieser Seite. Füge den ganzen Link ein, so wie du ihn bekommen hast.");
+      setFehler(texte.error);
       return;
     }
     setFehler(null);
@@ -49,7 +53,7 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
 
   return (
     <form method="post" onSubmit={senden} className={className} noValidate data-testid="einladungslink-feld">
-      <label htmlFor={`${id}-link`} className={labelClassName}>Einladungslink einfügen</label>
+      <label htmlFor={`${id}-link`} className={labelClassName}>{texte.label}</label>
       <input
         id={`${id}-link`}
         name="einladungslink"
@@ -68,14 +72,14 @@ export function EinladungslinkFeld({ appUrl, className = "space-y-2", feldClassN
         aria-describedby={`${id}-hilfe${fehler ? ` ${id}-fehler` : ""}`}
         data-testid="einladungslink-eingabe"
       />
-      <p id={`${id}-hilfe`} className={hinweisClassName}>Den Link schickt dir dein Captain, zum Beispiel per WhatsApp.</p>
+      <p id={`${id}-hilfe`} className={hinweisClassName}>{texte.hint}</p>
       {fehler && (
         <p id={`${id}-fehler`} role="alert" className={fehlerClassName} data-testid="einladungslink-fehler">
           {fehler}
         </p>
       )}
       <button ref={knopf} type="submit" className={knopfClassName} disabled={leer || !hydriert} data-testid="einladungslink-weiter">
-        Zur Einladung
+        {texte.go}
       </button>
     </form>
   );
