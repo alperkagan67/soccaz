@@ -43,12 +43,15 @@ export function collisions(sources: readonly Source[], shards: Shards): string[]
   return out;
 }
 
+// Backlog 721d: Baum EINMAL auf Modulebene lesen. Im Fall zählt das Lesen gegen das Zeitlimit und kippt im Volllauf unter Last.
+const SPEC_QUELLEN: Source[] = readdirSync(dir)
+  .filter((f) => f.endsWith(".spec.ts"))
+  .map((name) => ({ name, text: readFileSync(path.join(dir, name), "utf8") }));
+
 describe("E2E-Nutzerschlüssel: keine Kollision zwischen Specs desselben Shards", () => {
   it("die Specs im Repository: nach tests/e2e-shards.json keine doppelten Schlüssel je Shard", () => {
     const shards = (JSON.parse(readFileSync(path.join(root, "tests/e2e-shards.json"), "utf8")) as { shards: Shards }).shards;
-    const sources: Source[] = readdirSync(dir)
-      .filter((f) => f.endsWith(".spec.ts"))
-      .map((name) => ({ name, text: readFileSync(path.join(dir, name), "utf8") }));
+    const sources = SPEC_QUELLEN;
     expect(sources.length).toBeGreaterThan(40); // der Scan sieht die Specs wirklich
     expect(sources.flatMap((s) => userKeysOf(s.text)).length).toBeGreaterThan(100); // und findet Schlüssel
     expect(collisions(sources, shards)).toEqual([]);

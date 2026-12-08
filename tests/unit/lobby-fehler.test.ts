@@ -1,15 +1,17 @@
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { lobbyBleibtOffen, lobbyFehlerFall } from "@/lib/lobby-fehler";
 import { lobbyStand } from "@/lib/lobby-stand";
 import { LobbyCaptainBar } from "../../src/app/lobby/[id]/LobbyCaptainBar";
+// Backlog 721g: der große Client-Baum wird beim Laden der Datei importiert (kein Zeitlimit je Test oder Hook); die Mocks unten werden davor gehoben.
+import { MyActions } from "../../src/app/lobby/[id]/LobbyClient";
 
 // 013 M3 PR 5b: Fehlerzustand "Abbuchung fehlgeschlagen" mit EINEM nächsten Schritt (AC-30, Impeccable-Befund 3) und die Captain-Leiste.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/auth", () => ({ auth: async () => null, signIn: async () => undefined, signOut: async () => undefined, handlers: {} }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
-const noop = async () => undefined;
+const { noop } = vi.hoisted(() => ({ noop: async () => undefined }));
 vi.mock("@/server/actions", () => Object.fromEntries(["assignSubstituteAction", "unassignParticipantAction", "cancelMatchAction", "joinAsSubstituteAction", "joinLobbyAction", "leaveLobbyAction", "removeParticipantAction", "setReadyAction", "setVenueAction", "finalConfirmAction", "randomSplitAction"].map((n) => [n, noop])));
 vi.mock("@/server/payments/authorize-actions", () => ({ createAuthorizationAction: noop, createTournamentAuthorizationAction: noop }));
 vi.mock("@/server/payments/fake-card-actions", () => ({ fakeAuthorizeAction: noop, fakeAuthorizeTournamentAction: noop, fakeCardReadyAction: noop, fakeTournamentCardAction: noop }));
@@ -17,11 +19,6 @@ vi.mock("@/server/payments/fake-card-actions", () => ({ fakeAuthorizeAction: noo
 const primaries = (html: string) => html.match(/\bbtn-primary\b/g)?.length ?? 0;
 type Failure = { text: string; until: string | null; expired: boolean; authorize?: boolean };
 const card = (failure: Failure | null, o: Record<string, unknown> = {}) => ({ ready: true, mandateText: "Mandat", fake: true, priceCents: 6000, estimateCents: 1500, estimateFixed: false, stored: null, failure, ...o });
-// Kaltimport EINMAL vor den Tests und mit eigenem Zeitlimit (60 s): im ersten Test gezählt, überschritt die Transformation des großen Client-Baums unter Last die 5 s des Standards (Backlog, Berichte w1 und w2 2026-11-24)
-let MyActions: typeof import("../../src/app/lobby/[id]/LobbyClient").MyActions;
-beforeAll(async () => {
-  ({ MyActions } = await import("../../src/app/lobby/[id]/LobbyClient"));
-}, 60_000);
 async function actions(failure: Failure | null, main: string | null, c?: Record<string, unknown> | null) {
   return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: true, hasTeam: true, main: main as never, card: (c === undefined ? card(failure) : c) as never }));
 }
@@ -133,7 +130,6 @@ describe("nach der Bestätigung beider Captains: Lobby bleibt, solange eine gesc
 
 describe("Warteliste (Entscheid 04.12.): Wartende brauchen keine Karte, nach der Abbuchung steht das Feld fest", () => {
   const html = async (c: Record<string, unknown> | null) => {
-    const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
     return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: false, card: (c && { waitlist: true, ...c }) as never }));
   };
   it("vor der Abbuchung: Hinweis ohne Kartenformular und ohne Nachrücken", async () => {
@@ -168,7 +164,6 @@ describe("Warteliste (Entscheid 04.12.): Wartende brauchen keine Karte, nach der
 describe("Anteil übernehmen (AC-7, AC-13): Lobby bleibt, MyActions bietet Freigabe und Bereit", () => {
   const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, freigabeOffen: false, kannUebernehmen: false, wartend: false };
   const html = async (c: Record<string, unknown>) => {
-    const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
     return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode: "participant", ready: false, hasTeam: true, card: c as never }));
   };
   it("offene Freigabe für einen übernommenen Anteil oder die Möglichkeit zu übernehmen halten die Lobby offen", () => {
