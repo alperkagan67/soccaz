@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams, users } from "@/db/schema";
@@ -303,7 +304,7 @@ export type OpenLobbyView = {
   durationMin: number;
   windows: { from: string; to: string }[];
   note: string | null;
-  members: { userId: string; name: string; isAdmin: boolean; joined: boolean }[];
+  members: { userId: string; name: string; isAdmin: boolean; joined: boolean; profilOffen: boolean; gastSichtbar: boolean }[];
   slots: number; // so viele Plätze hat das Team (Startspieler plus Ersatz)
   joinedCount: number; // Anzahl beigetretener Spieler; für alle sichtbar, auch ohne Namen
   viewer: { isMember: boolean; isAdmin: boolean; joined: boolean };
@@ -319,7 +320,7 @@ export async function getOpenLobby(entryId: string, viewerId: string | null): Pr
     .where(eq(matchmakingQueue.id, entryId));
   if (!e) return null;
   const rows = await db
-    .select({ userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, role: teamMembers.role })
+    .select({ userId: users.id, name: sql<string>`coalesce(${users.nickname}, ${users.name})`, role: teamMembers.role, profilOffen: users.profilePublic, gastSichtbar: gastSichtbarSpalte() })
     .from(teamMembers)
     .innerJoin(users, eq(users.id, teamMembers.userId))
     .where(eq(teamMembers.teamId, e.teamId))
@@ -337,7 +338,7 @@ export async function getOpenLobby(entryId: string, viewerId: string | null): Pr
     windows: e.windows,
     note: e.note,
     // Datenschutz (AC-5): Namen und IDs der Spieler nur für Teammitglieder; alle anderen sehen nur die Anzahl.
-    members: mine ? rows.map((r) => ({ userId: r.userId, name: r.name, isAdmin: r.role === "admin", joined: joined.has(r.userId) })) : [],
+    members: mine ? rows.map((r) => ({ userId: r.userId, name: r.name, isAdmin: r.role === "admin", joined: joined.has(r.userId), profilOffen: r.profilOffen, gastSichtbar: r.gastSichtbar })) : [],
     slots: MAX_PER_TEAM,
     joinedCount: rows.filter((r) => joined.has(r.userId)).length,
     viewer: { isMember: Boolean(mine), isAdmin: mine?.role === "admin", joined: viewerId ? joined.has(viewerId) : false },

@@ -59,6 +59,8 @@ describe("Streutext-Sperre: die Zahlungsknoepfe nutzen NUR die Konstanten", () =
     }
     return out;
   };
+  // Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+  const QUELLEN = [...walk("src/app"), ...walk("src/components"), ...walk("src/server"), ...walk("src/lib")].map((f) => [f, read(f)] as const);
   const code = (t: string) => t.split("\n").filter((l) => !/^\s*(\/\/|\/\*|\*)/.test(l)).join("\n"); // Kommentarzeilen zaehlen nicht
   // alte Beschriftungen als Literal (mit Anfuehrungszeichen bzw. als Attributwert): ausser in der Konstanten-Datei darf keines mehr stehen
   // Zeichenketten in jeder Anfuehrungsart (" ' `) und JSX-Attributwerte: die Formel oder die Beschriftungen der Zahlungsknoepfe dort sind verboten (ausser in der Konstanten-Datei, Kommentare zaehlen nicht)
@@ -69,10 +71,10 @@ describe("Streutext-Sperre: die Zahlungsknoepfe nutzen NUR die Konstanten", () =
   const ALLOWED_STATUS_WORDS = ["src/components/PlayerLight.tsx", "src/server/tournaments.ts"]; // Statusworte (Ampel "Bereit", Anzeige), keine Zahlungsknoepfe
   it("kein Streutext in src: keine Zeichenkette (alle Anfuehrungsarten) mit Formel oder Knopf-Beschriftung ausser in der Konstanten-Datei", () => {
     const hits: string[] = [];
-    for (const f of [...walk("src/app"), ...walk("src/components"), ...walk("src/server"), ...walk("src/lib")]) {
+    for (const [f, roh] of QUELLEN) {
       if (ALLOWED_STATUS_WORDS.includes(f)) continue; // "Bereit" als Statuswort einer Ampel/Anzeige, kein Knopf
       if (f.startsWith("src/app/dev/") || f === "src/lib/zahlungspflicht-texte.ts" || f === "src/lib/i18n.ts") continue; // Entwickler-Vorschau, Konstanten-Datei, Uebersetzungstabelle (eigener Rechtsentwurf, cover.mandate)
-      const text = code(read(f));
+      const text = code(roh);
       for (const m of text.matchAll(LITERAL)) if (VERBOTEN.some((r) => r.test(m[2]))) hits.push(`${f}: ${m[0].slice(0, 60)}`);
       for (const m of text.matchAll(JSX_KIND)) hits.push(`${f}: JSX-Text ${m[1].slice(0, 60)}`);
     }

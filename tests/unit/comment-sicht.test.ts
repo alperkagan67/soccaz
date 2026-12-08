@@ -16,7 +16,7 @@ vi.mock("@/server/content-actions", () => ({ postCommentAction: async () => unde
 
 const NAME = "Zorro Vollname";
 const AUTHOR_ID = "11111111-2222-3333-4444-555555555555";
-const rows: CommentRowIn[] = [{ id: "c1", body: "Tolles Team", rating: null, createdAt: new Date("2026-11-20T10:00:00Z"), authorId: AUTHOR_ID, authorName: NAME, mine: false }];
+const rows: CommentRowIn[] = [{ id: "c1", body: "Tolles Team", rating: null, createdAt: new Date("2026-11-20T10:00:00Z"), authorId: AUTHOR_ID, authorName: NAME, profilOffen: true, mine: false }];
 
 const ROLLEN = [
   { rolle: "Gast", user: null, manager: false, erwartet: "guest" },

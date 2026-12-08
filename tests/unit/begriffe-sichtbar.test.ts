@@ -31,6 +31,9 @@ function ohneKommentare(quelle: string): string {
     .join("\n");
 }
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const ALLE_QUELLEN = ["src/app", "src/components", "src/lib", "src/server"].flatMap(dateien).map((rel) => ({ rel, text: readFileSync(path.join(root, rel), "utf8") }));
+
 describe("Oberfläche sagt Captain, nicht Team-Admin", () => {
   const treffer = ["src/app", "src/components", "src/lib"]
     .flatMap(dateien)
@@ -82,8 +85,7 @@ describe("Weitere Wortentscheide der Oberfläche", () => {
   });
 
   it("Hallenwahl: „Halle streichen“ statt „Bannen“ und „Hallenwahl“ statt „Hallen-Veto“ im sichtbaren Text (Lobby, Wörterbuch, Meldungen)", () => {
-    const quellen = ["src/app", "src/components", "src/lib", "src/server"].flatMap(dateien);
-    const treffer = quellen.filter((rel) => /Hallen-Veto|Halle bannen|\bbannt\b|\bBanne\b|\bBannen\b|Bann \{|gebannt/.test(ohneKommentare(readFileSync(path.join(root, rel), "utf8"))));
+    const treffer = ALLE_QUELLEN.filter((q) => /Hallen-Veto|Halle bannen|\bbannt\b|\bBanne\b|\bBannen\b|Bann \{|gebannt/.test(ohneKommentare(q.text))).map((q) => q.rel);
     expect(treffer).toEqual([]);
     const panel = lesen("src/app/lobby/[id]/VetoPanel.tsx");
     expect(panel).toContain('label="Halle streichen"');
@@ -92,9 +94,8 @@ describe("Weitere Wortentscheide der Oberfläche", () => {
   });
 
   it("Hallenwahl ist weiblich: „die“, „der“, „eine“ (nie „das Hallenwahl“, auch nicht vor einem Auszeichnungs-Tag)", () => {
-    const quellen = ["src/app", "src/components", "src/lib", "src/server"].flatMap(dateien);
     const falsch = /\b(das|ein|dem|des|dieses|diesem|jedes|kein|einem)\s+(<[^>]*>\s*)*Hallenwahl/i;
-    const treffer = quellen.filter((rel) => falsch.test(ohneKommentare(readFileSync(path.join(root, rel), "utf8"))));
+    const treffer = ALLE_QUELLEN.filter((q) => falsch.test(ohneKommentare(q.text))).map((q) => q.rel);
     expect(treffer).toEqual([]);
   });
 

@@ -10,7 +10,7 @@ import { matches, teams } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { isPlatformAdmin } from "@/lib/roles";
 import { teamRosterFuer, teamStrength } from "@/server/roster";
-import { guestRosterView } from "@/lib/guest-roster";
+import { guestRosterZeilen, type GastZeile } from "@/lib/guest-roster";
 import { AcceptForm } from "./AcceptForm";
 import { CancelButton } from "./CancelButton";
 import { lookAn } from "@/server/look-schalter";
@@ -83,13 +83,13 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
           <ul className="space-y-1 text-sm">
             {roster.map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-2">
-                {m.felderSichtbar ? <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link> : <span>{m.name}</span>}
+                {!m.profilOffen ? <span>{m.name}</span> : <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link>}
                 <span className="text-xs text-muted">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
               </li>
             ))}
           </ul>
         ) : (
-          <GuestRoster view={guestRosterView(roster)} />
+          <GuestRoster zeilen={guestRosterZeilen(roster)} />
         )}
       </section>
 
@@ -115,14 +115,14 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
   );
 }
 
-/** Gäste sehen nur Anzahl und Initialen; Namen, Positionen und Elo gibt es erst nach der Anmeldung. */
-function GuestRoster({ view }: { view: { count: number; initials: string[] } }) {
+/** Gäste sehen Anzahl und Initialen; Namen nur bei Profilen mit Gäste-Freigabe. Positionen und Elo gibt es erst nach der Anmeldung. */
+function GuestRoster({ zeilen }: { zeilen: GastZeile[] }) {
   return (
     <div className="space-y-2 text-sm" data-testid="request-roster-guest">
-      <p className="text-muted">{view.count} Spieler. Namen siehst du nach der Anmeldung.</p>
+      <p className="text-muted">{zeilen.length} Spieler.{zeilen.some((z) => !z.frei) ? ` ${zeilen.some((z) => z.frei) ? "Weitere Namen" : "Namen"} siehst du nach der Anmeldung.` : ""}</p>
       <ul className="flex flex-wrap gap-2" aria-label="Initialen der Spieler">
-        {view.initials.map((i, n) => (
-          <li key={n} className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{i}</li>
+        {zeilen.map((z, n) => (
+          <li key={n} className="rounded-full bg-accent px-2 py-0.5 text-xs font-semibold text-accent-ink">{z.text}</li>
         ))}
       </ul>
     </div>

@@ -29,6 +29,12 @@ const basis: LobbyStandInput = {
 };
 const mit = (o: Partial<LobbyStandInput>) => lobbyStand({ ...basis, ...o });
 
+// Backlog 721f: Kaltimport auf oberster Ebene (zählt nicht gegen Test- oder Hook-Zeitlimit); die Mocks sind per vi.mock vorgezogen.
+const { Steps } = await import("../../src/app/lobby/[id]/Steps");
+const { FinalConfirm } = await import("../../src/app/lobby/[id]/FinalConfirm");
+const { SchedulingPanel } = await import("../../src/app/lobby/[id]/SchedulingPanel");
+const { VetoPanel } = await import("../../src/app/lobby/[id]/VetoPanel");
+
 describe("mainTermOption: welche Option trägt 'Dafür stimmen' als Hauptaktion", () => {
   const o = (id: string, votes: string[] = []) => ({ id, votedTeamIds: votes });
   it("zuerst die Option, für die das ANDERE Team schon gestimmt hat, sonst die früheste; nach der eigenen Stimme oder ohne Option keine", () => {
@@ -74,7 +80,6 @@ describe("P1-4: Captain in der Planung sieht den Schritt in Dein Stand", () => {
 describe("P1-1: Karte in Karte aufgelöst (gerendertes HTML je Baustein)", () => {
   const decisions = [{ teamId: "a", teamName: "Heim", text: "Captain hat noch nicht gewählt", done: false, active: true }, { teamId: "b", teamName: "Gast", text: "Captain wählt 20:00 Uhr", done: true }];
   it("Steps: die Team-Zeilen haben keinen Rahmen (nur die drei Schritt-Chips), eine einzige Karte", async () => {
-    const { Steps } = await import("../../src/app/lobby/[id]/Steps");
     for (const current of [1, 2, 3, 4] as const) {
       const out = renderToStaticMarkup(createElement(Steps, { current, decisions, title: "Die Captains stimmen ab." }));
       expect(framed(out), `Schritt ${current}`).toBe(3); // nur die Chips Uhrzeit, Halle, Bezahlen
@@ -83,7 +88,6 @@ describe("P1-1: Karte in Karte aufgelöst (gerendertes HTML je Baustein)", () =>
     }
   });
   it("FinalConfirm: Team-Zeilen ohne Rahmen, Test-IDs bleiben", async () => {
-    const { FinalConfirm } = await import("../../src/app/lobby/[id]/FinalConfirm");
     const team = (id: string, confirmed: boolean) => ({ id, name: id, confirmed, ready: 5, paid: 5, total: 5, complete: true });
     const out = renderToStaticMarkup(createElement(FinalConfirm, { matchId: "m", teams: [team("a", false), team("b", true)], myTeamId: "a", paymentsOn: false, minPlayers: 4, payable: true, amountText: "15,00 €", primary: true }));
     expect(framed(out)).toBe(0);
@@ -92,8 +96,6 @@ describe("P1-1: Karte in Karte aufgelöst (gerendertes HTML je Baustein)", () =>
     expect(out).toContain('data-confirmed="true"');
   });
   it("Terminwahl und Veto: Optionen und Hallen als Zeilen ohne Rahmen (Lücke aus Lauf 2: Veto-Phase)", async () => {
-    const { SchedulingPanel } = await import("../../src/app/lobby/[id]/SchedulingPanel");
-    const { VetoPanel } = await import("../../src/app/lobby/[id]/VetoPanel");
     const teams = [{ id: "a", name: "Heim" }, { id: "b", name: "Gast" }];
     const options = [{ id: "o1", label: "Sa 20:00 Uhr", proposedBy: "system" as const, proposedByTeamId: null, votedTeamIds: ["a"] }, { id: "o2", label: "Sa 21:00 Uhr", proposedBy: "Heim", proposedByTeamId: "a", votedTeamIds: [] }];
     const sched = (main: boolean) => renderToStaticMarkup(createElement(SchedulingPanel, { matchId: "m", options, teams, myTeamId: "a", deadlineText: "morgen", minStart: "2026-12-01T18:00", slots: [], dayText: null, main }));
@@ -108,7 +110,6 @@ describe("P1-1: Karte in Karte aufgelöst (gerendertes HTML je Baustein)", () =>
     expect(primaries(veto)).toBe(0); // Streichen ist je Halle ruhig (danger), keine orange Hauptaktion
   });
   it("Terminwahl: genau EIN Primary: 'Dafür stimmen' der Hauptoption (abstimmen) ODER 'Vorschlag machen' (vorschlagen), alle anderen ruhig", async () => {
-    const { SchedulingPanel } = await import("../../src/app/lobby/[id]/SchedulingPanel");
     const teams = [{ id: "a", name: "Heim" }, { id: "b", name: "Gast" }];
     const options = [{ id: "o1", label: "Sa 20:00 Uhr", proposedBy: "system" as const, proposedByTeamId: null, votedTeamIds: [] }];
     const render = (main: boolean | undefined, myTeamId: string | null) => renderToStaticMarkup(createElement(SchedulingPanel, { matchId: "m", options, teams, myTeamId, deadlineText: "morgen", minStart: "2026-12-01T18:00", slots: [], dayText: null, ...(main === undefined ? {} : { main }) }));

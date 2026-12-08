@@ -19,11 +19,11 @@ const rollen = {
   betreiberUndPlattformAdmin: lobbySicht({ userId: "u7", hallOperator: true, participant: false, teamAdmin: false, platformAdmin: true }),
 };
 const members = [
-  { userId: "m1", name: "Zorro Quasimodo", position: "Angriff", elo: 1236, isAdmin: true, felderSichtbar: true },
-  { userId: "m2", name: "Berta Beispiel", position: "Tor", elo: null, isAdmin: false, felderSichtbar: true },
+  { userId: "m1", name: "Zorro Quasimodo", position: "Angriff", elo: 1236, isAdmin: true, profilOffen: true, felderSichtbar: true },
+  { userId: "m2", name: "Berta Beispiel", position: "Tor", elo: null, isAdmin: false, profilOffen: true, felderSichtbar: true },
 ];
 const roster = (s: LobbySicht) => renderToStaticMarkup(createElement(LobbyRoster, { teamSlug: "die-wilden", members, sicht: s }));
-const name = (s: LobbySicht) => renderToStaticMarkup(createElement(ParticipantName, { name: "Zorro Quasimodo", sicht: s, index: 2 }));
+const name = (s: LobbySicht) => renderToStaticMarkup(createElement(ParticipantName, { name: "Zorro Quasimodo", sicht: s, index: 2, gastSichtbar: false }));
 const src = (p: string) => readFileSync(path.join(process.cwd(), p), "utf8");
 
 describe("Sicht je Rolle", () => {
@@ -92,7 +92,7 @@ import { RATING, cardViewerFor, playerCardFor } from "@/lib/player-card";
 import { TopScorers } from "../../src/app/teams/[slug]/TopScorers";
 
 describe("Teamseite je Rolle: Torjäger und Kader-Zeilen", () => {
-  const scorers = [{ id: "s1", name: "Torben Treffer", goals: 7 }, { id: "s2", name: "Gerda Gut", goals: 4 }];
+  const scorers = [{ id: "s1", name: "Torben Treffer", profilOffen: true, goals: 7 }, { id: "s2", name: "Gerda Gut", profilOffen: true, goals: 4 }];
   const viewerOf = (hallOperator: boolean, userId: string | null = "u9") => cardViewerFor({ userId, hallOperator, ...none });
   const scorerHtml = (v: ReturnType<typeof viewerOf>) => renderToStaticMarkup(createElement(TopScorers, { scorers, viewer: v }));
   it("Mitglied (angemeldet): Namen, Tore und Profil-Links", () => {

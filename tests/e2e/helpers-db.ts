@@ -47,6 +47,11 @@ export async function query<T = Record<string, unknown>>(sql: string, params: un
   return (await testDb().query(sql, params)).rows as T[];
 }
 
+/** Neue Konten sind privat (Migration 0068, Nutzerentscheid 2026-12-04): Specs, in denen andere ein Profil öffnen, geben die Test-Nutzer (E-Mail-Schlüssel mit "-<run>@test.local" oder Kennung) für Mitglieder frei. */
+export async function profilFuerMitglieder(...ziele: string[]) {
+  for (const z of ziele) await testDb().query(z.includes("@") ? "update users set profile_public = true where email = $1" : "update users set profile_public = true where id = $1", [z]);
+}
+
 /** Verschiebt Anstoß und Erstellzeit eines Spiels relativ zu jetzt (in Stunden). */
 export async function setMatchTimes(matchId: string, startsInHours: number, createdHoursAgo = 1) {
   await testDb().query(

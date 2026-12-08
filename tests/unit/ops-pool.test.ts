@@ -34,17 +34,15 @@ describe("isOpsUnreachable", () => {
   });
 });
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+function tsUnter(dir: string): string[] {
+  return readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? tsUnter(`${dir}/${e.name}`) : /\.(ts|tsx)$/.test(e.name) ? [`${dir}/${e.name}`] : []));
+}
+const SRC = tsUnter("src").map((rel) => [rel, read(rel)] as const);
+
 describe("Importeure und Sperre", () => {
   it("nur evidence-admin.ts und veto.ts importieren den Ops-Pool", () => {
-    const hits: string[] = [];
-    const walk = (dir: string) => {
-      for (const e of readdirSync(path.join(root, dir), { withFileTypes: true })) {
-        const rel = `${dir}/${e.name}`;
-        if (e.isDirectory()) walk(rel);
-        else if (/\.(ts|tsx)$/.test(e.name) && /from\s+["'][^"']*db\/ops["']|import\(["'][^"']*db\/ops["']\)/.test(read(rel))) hits.push(rel);
-      }
-    };
-    walk("src");
+    const hits = SRC.filter(([, text]) => /from\s+["'][^"']*db\/ops["']|import\(["'][^"']*db\/ops["']\)/.test(text)).map(([rel]) => rel);
     expect(hits.sort()).toEqual(["src/server/evidence-admin.ts", "src/server/veto.ts"]);
   });
 

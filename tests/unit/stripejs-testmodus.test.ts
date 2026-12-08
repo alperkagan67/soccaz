@@ -90,6 +90,9 @@ describe("Wächter", () => {
   // Der Teil bis "from" überspringt kein weiteres "import" (sonst verbände sich ein Wort "export" im Kommentar mit dem nächsten Typ-Import).
   const muster = /\b(import|export)(?!\s+type\b)(\s*|(?:(?!\bimport\b)[^;"'()])*?\bfrom\s*)["']@stripe\/stripe-js(?!\/pure["'])(\/[^"']*)?["']|\b(import|require)\s*\(\s*(\/\*[\s\S]*?\*\/\s*)?["'`]@stripe\/stripe-js(?!\/pure["'`])(\/[^"'`]*)?["'`]/;
 
+  // Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+  const SRC = quellen("src").map((f) => [f, readFileSync(f, "utf8")] as const);
+
   it("das Muster erkennt jede Art von Wert-Import", () => {
     for (const treffer of [
       'import { loadStripe } from "@stripe/stripe-js";',
@@ -119,8 +122,8 @@ describe("Wächter", () => {
   });
 
   it("in src gibt es keinen Wert-Import aus @stripe/stripe-js ohne /pure (der lädt js.stripe.com schon beim Import)", () => {
-    const dateien = quellen("src");
+    const dateien = SRC.map(([f]) => f);
     expect(dateien.length).toBeGreaterThan(100);
-    expect(dateien.filter((f) => muster.test(readFileSync(f, "utf8")))).toEqual([]);
+    expect(SRC.filter(([, text]) => muster.test(text)).map(([f]) => f)).toEqual([]);
   });
 });

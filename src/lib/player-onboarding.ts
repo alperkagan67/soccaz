@@ -33,12 +33,14 @@ export const PLAYER_ONBOARDING_STEPS: readonly (SchrittInfo & { id: PlayerStepId
 export const MIN_BIRTH_YEAR = 1900;
 export const BIRTH_DATE_MISSING = "Bitte gib dein Geburtsdatum an.";
 /**
- * Feldname der Wahl "Profil für Gäste (ohne Anmeldung) sichtbar" (Entscheid t2q, Variante B). Die Wahl gehört in den Schritt, den die Oberfläche dafür vorsieht (Paket 4c: Schritt "Dein Start"): dessen `felder` nennen
- * GAST_PROFIL_FELD und dessen `pruefe` ruft `validateGastProfil`. Die Regeln stehen hier und am Server (parsePlayerOnboarding, EINE Quelle): ab 18 Pflichtwahl "ja" oder "nein", nichts vorausgewählt; unter 18 gibt es
- * keine Wahl und ein gesendeter Wert wird ignoriert (Gäste-Sichtbarkeit fest aus). Das Alter wird nie gespeichert.
+ * Feldname der Wahl "Wer darf dein Profil sehen?" (Nutzerentscheid 2026-12-04; der Name stammt aus der früheren reinen Gäste-Wahl und bleibt, damit Entwürfe, Tests und Formularfelder zusammenpassen). Die Wahl gehört in den Schritt "Dein Start":
+ * dessen `felder` nennen GAST_PROFIL_FELD und dessen `pruefe` ruft `validateGastProfil`. Die Regeln stehen hier und am Server (parsePlayerOnboarding, EINE Quelle): Pflichtwahl für alle, nichts vorausgewählt: "privat" (nur ich),
+ * "mitglieder" (angemeldete Mitglieder) oder, nur ab 18, "gast" (auch Gäste ohne Anmeldung). Unter 18 ist "gast" ungültig. Das Alter wird nie gespeichert; es entscheidet nur über "gast" und darüber, ob die Person in den Ranglisten erscheint (unter 18 aus).
  */
+export const PROFIL_SICHTEN = ["privat", "mitglieder", "gast"] as const;
+export type ProfilSicht = (typeof PROFIL_SICHTEN)[number];
 export const GAST_PROFIL_FELD = "gastProfil";
-export const GAST_PROFIL_FEHLER = "Bitte wähle, ob dein Profil auch für Gäste (ohne Anmeldung) sichtbar sein soll.";
+export const GAST_PROFIL_FEHLER = "Bitte wähle, wer dein Profil sehen darf.";
 export const BIRTH_DATE_INVALID = "Bitte gib ein gültiges Geburtsdatum an (nicht in der Zukunft).";
 
 /**
@@ -61,7 +63,7 @@ export function birthDateError(value: string, today: Date = new Date()): string 
 
 const text = (w: Werte, k: string) => (w[k] ?? "").trim();
 
-/** Prüfung nur der Gäste-Wahl für den Schritt, der sie anbietet (`pruefe`): leer = in Ordnung; ab 18 Pflicht, darunter nie ein Fehler. */
+/** Prüfung nur der Sichtbarkeits-Wahl für den Schritt, der sie anbietet (`pruefe`): leer = in Ordnung; Pflicht für alle, "gast" nur ab 18. */
 export function validateGastProfil(w: Werte, today: Date = new Date()): Fehler {
   const e = allErrors(w, today);
   return e.gastProfil ? { gastProfil: e.gastProfil } : {};
@@ -79,8 +81,11 @@ function allErrors(w: Werte, today: Date): Record<string, string> {
   }
   const birth = birthDateError(w.birthDate ?? "", today);
   if (birth) errors.birthDate = birth; // die strengere Prüfung gilt (Schema erkennt nur "nicht parsbar")
-  // Wahl "Profil für Gäste sichtbar": Pflicht NUR ab 18 und nie vorausgewählt; darunter wird ein gesendeter Wert ignoriert (keine Wahl)
-  if (!birth && istVolljaehrig(w.birthDate, today) && !["ja", "nein"].includes(text(w, "gastProfil"))) errors.gastProfil = GAST_PROFIL_FEHLER;
+  // Wahl "Wer darf dein Profil sehen?": Pflicht für alle und nie vorausgewählt; "gast" gibt es nur ab 18 (ein gesendetes "gast" unter 18 ist ungültig)
+  if (!birth) {
+    const erlaubt: readonly string[] = istVolljaehrig(w.birthDate, today) ? PROFIL_SICHTEN : PROFIL_SICHTEN.filter((s) => s !== "gast");
+    if (!erlaubt.includes(text(w, "gastProfil"))) errors.gastProfil = GAST_PROFIL_FEHLER;
+  }
   return errors;
 }
 
@@ -104,8 +109,10 @@ export type PlayerOnboardingInput = {
   birthDate: string;
   /** Interner Rücksprungpfad (`safeInternalPath`), sonst "/app". */
   next: string;
-  /** Profil für Gäste sichtbar: nur wahr, wenn die Person mindestens 18 ist UND ausdrücklich "ja" gewählt hat; unter 18 immer falsch (die Wahl wird ignoriert). Das Alter selbst wird nie gespeichert. */
-  gastSichtbar: boolean;
+  /** Wer das Profil sehen darf: "privat", "mitglieder" oder (nur ab 18, ausdrücklich gewählt) "gast". */
+  profilSicht: ProfilSicht;
+  /** In den Spieler- und Ranglisten anzeigen: ab 18 an, unter 18 aus (Nutzerentscheid 2026-12-04). Das Alter selbst wird nie gespeichert. */
+  inRanglisten: boolean;
 };
 
 /** Prüft alles und liefert das Eingabeobjekt. Der Server ruft NUR diese Funktion auf (keine eigene Feldprüfung in der Aktion). */
@@ -120,7 +127,8 @@ export function parsePlayerOnboarding(w: Werte, today: Date = new Date()): { ok:
       position: text(w, "position") as PlayerOnboardingInput["position"],
       birthDate: text(w, "birthDate"),
       next: safeInternalPath(w.next),
-      gastSichtbar: istVolljaehrig(w.birthDate, today) && text(w, "gastProfil") === "ja",
+      profilSicht: text(w, "gastProfil") as ProfilSicht,
+      inRanglisten: istVolljaehrig(w.birthDate, today),
     },
   };
 }

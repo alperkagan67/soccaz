@@ -49,8 +49,8 @@ const weiter = (page: Page) => page.getByTestId("assistent-weiter");
 const schritt = (page: Page, n: number) => expect(form(page)).toHaveAttribute("data-schritt", String(n));
 const userRow = async (email: string) =>
   (
-    await query<{ id: string; onboarded_at: Date | null; city: string | null; position: string | null; profile_guest_visible: boolean; profile_guest_decided_at: Date | null }>(
-      "select id, onboarded_at, city, position, profile_guest_visible, profile_guest_decided_at from users where email = $1",
+    await query<{ id: string; onboarded_at: Date | null; city: string | null; position: string | null; profile_public: boolean; rankings_visible: boolean; profile_guest_visible: boolean; profile_guest_decided_at: Date | null }>(
+      "select id, onboarded_at, city, position, profile_public, rankings_visible, profile_guest_visible, profile_guest_decided_at from users where email = $1",
       [email],
     )
   )[0];
@@ -190,41 +190,58 @@ test("Rücksprungziel: ?next= wird nach dem Einrichten benutzt (Weg „Erst mal 
   await other.page.waitForURL(/\/app$/, { timeout: 90_000 });
 });
 
-test("Profil für Gäste: ab 18 Pflichtwahl (nichts vorausgewählt, „Ja“ wird gespeichert), unter 18 keine Wahl und fest aus", async ({ browser }) => {
+test("Wer darf dein Profil sehen: Pflichtwahl für alle (nichts vorausgewählt), neue Profile privat, Gäste nur ab 18, Ranglisten unter 18 aus", async ({ browser }) => {
+  // ab 18, „Auch Gäste“: Mitglieder und Gäste, in den Ranglisten
   const { page, email } = await freshUser(browser, "wk8");
   await bisDeinSpiel(page);
-  await expect(form(page).getByRole("radio", { name: /^Ja/ })).not.toBeChecked();
-  await expect(form(page).getByRole("radio", { name: /^Nein/ })).not.toBeChecked();
-  await expect(form(page).getByText("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore, Rang in der Stadt), Spielstärke (Elo), Abzeichen (auch das Profi-Kennzeichen) und Teams")).toBeVisible();
+  for (const name of [/^Nein, nur ich/, /^Angemeldete Mitglieder/, /^Auch Gäste/]) await expect(form(page).getByRole("radio", { name })).not.toBeChecked();
+  await expect(form(page).getByText("Name, Profilbild, Stadt, Position, Statistik (Spiele, Siege, Unentschieden, Niederlagen, Tore, Rang in der Stadt), Spielstärke (Elo), Abzeichen (auch das Profi-Kennzeichen)", { exact: false })).toBeVisible();
   await form(page).getByLabel(/^Position/).selectOption("Mittelfeld");
   await form(page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
   await clickReady(weiter(page));
-  await expect(page.getByTestId("error-gastProfil")).toContainText("Bitte wähle, ob dein Profil auch für Gäste");
-  await form(page).getByRole("radio", { name: /^Ja/ }).check();
+  await expect(page.getByTestId("error-gastProfil")).toContainText("Bitte wähle, wer dein Profil sehen darf");
+  await form(page).getByRole("radio", { name: /^Auch Gäste/ }).check();
   await clickReady(weiter(page));
   await schritt(page, 4);
   await form(page).getByRole("checkbox").check();
   await clickReady(page.getByTestId("assistent-abschluss"));
   await page.waitForURL(/\/app$/, { timeout: 90_000 });
   const row = await userRow(email);
-  expect(row.profile_guest_visible).toBe(true);
+  expect([row.profile_public, row.profile_guest_visible, row.rankings_visible]).toEqual([true, true, true]);
   expect(row.profile_guest_decided_at).not.toBeNull();
 
-  // unter 18 (aber ab 16): keine Wahl, nur der Hinweis ohne Altersangabe; gespeichert wird „nicht sichtbar“ ohne Wahl
+  // ab 18, „Nein, nur ich“: privat, nicht für Gäste, aber in den Ranglisten (mit Namen)
+  const privat = await freshUser(browser, "wk13");
+  await bisDeinSpiel(privat.page);
+  await form(privat.page).getByLabel(/^Position/).selectOption("Abwehr");
+  await form(privat.page).getByRole("radio", { name: /^Nein, nur ich/ }).check();
+  await form(privat.page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
+  await clickReady(weiter(privat.page));
+  await schritt(privat.page, 4);
+  await form(privat.page).getByRole("checkbox").check();
+  await clickReady(privat.page.getByTestId("assistent-abschluss"));
+  await privat.page.waitForURL(/\/app$/, { timeout: 90_000 });
+  const rowPrivat = await userRow(privat.email);
+  expect([rowPrivat.profile_public, rowPrivat.profile_guest_visible, rowPrivat.rankings_visible]).toEqual([false, false, true]);
+
+  // unter 18 (aber ab 16): keine Gäste-Freigabe angeboten, auch hier Pflichtwahl; in den Ranglisten aus
   const jung = await freshUser(browser, "wk9");
   const jahr = new Date().getUTCFullYear() - 17;
   await bisDeinSpiel(jung.page, `${jahr}-01-01`);
-  await expect(jung.page.getByTestId("gast-profil-fest-aus")).toBeVisible();
-  await expect(form(jung.page).getByRole("radio", { name: /^Ja/ })).toHaveCount(0);
+  await expect(form(jung.page).getByRole("radio", { name: /^Auch Gäste/ })).toHaveCount(0);
+  await expect(form(jung.page).getByRole("radio", { name: /^Angemeldete Mitglieder/ })).not.toBeChecked();
   await form(jung.page).getByLabel(/^Position/).selectOption("Abwehr");
   await form(jung.page).getByRole("radio", { name: /Erst mal umschauen/ }).check();
+  await clickReady(weiter(jung.page));
+  await expect(jung.page.getByTestId("error-gastProfil")).toBeVisible();
+  await form(jung.page).getByRole("radio", { name: /^Angemeldete Mitglieder/ }).check();
   await clickReady(weiter(jung.page));
   await schritt(jung.page, 4);
   await form(jung.page).getByRole("checkbox").check();
   await clickReady(jung.page.getByTestId("assistent-abschluss"));
   await jung.page.waitForURL(/\/app$/, { timeout: 90_000 });
   const rowJung = await userRow(jung.email);
-  expect(rowJung.profile_guest_visible).toBe(false);
+  expect([rowJung.profile_public, rowJung.profile_guest_visible, rowJung.rankings_visible]).toEqual([true, false, false]);
   expect(rowJung.profile_guest_decided_at).not.toBeNull();
 });
 
