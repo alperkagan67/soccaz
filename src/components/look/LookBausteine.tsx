@@ -15,7 +15,7 @@ export function LookStatus({ ton, label }: { ton: LookStatusTon; label: string }
 }
 
 /** Seitenkopf: Titel (h1), Zusatzangabe, „Dein Stand“ als Spielerkarte mit der EINEN Hauptaktion darin (nie als feste Leiste: sie würde Inhalt verdecken). */
-export function LookKopf({ titel, meta, stand, aktion }: { titel: string; meta?: string; stand?: ReactNode; aktion?: { label: string; href: string } }) {
+export function LookKopf({ titel, meta, stand, aktion, standLabel }: { titel: string; meta?: string; stand?: ReactNode; standLabel: string; aktion?: { label: string; href: string } }) {
   return (
     <header className="lk-kopf space-y-3">
       <div className="space-y-1">
@@ -23,7 +23,7 @@ export function LookKopf({ titel, meta, stand, aktion }: { titel: string; meta?:
         {meta ? <p className="lk-text">{meta}</p> : null}
       </div>
       {stand || aktion ? (
-        <section aria-label="Dein Stand" data-testid="page-stand" className={aktion ? "lk-karte lk-stand lk-stand-haupt space-y-3" : "lk-karte lk-stand space-y-3"}>
+        <section aria-label={standLabel} data-testid="page-stand" className={aktion ? "lk-karte lk-stand lk-stand-haupt space-y-3" : "lk-karte lk-stand space-y-3"}>
           {stand}
           {aktion ? (
             <div data-testid="page-action">

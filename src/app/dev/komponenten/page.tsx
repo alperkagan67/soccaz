@@ -33,6 +33,7 @@ export default function KomponentenPage() {
           }
         >
           <PageHeader
+            standLabel="Dein Stand"
             title="Komponenten (Entwicklung)"
             meta="Nur außerhalb der Produktion"
             stand="Du bist bereit, Karte hinterlegt."

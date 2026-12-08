@@ -19,7 +19,7 @@ export async function Header() {
   return (
     <header className="sticky top-0 z-20 border-b border-accent/15 bg-bg/80 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4 sm:px-6">
-        <Link href="/" className="flex min-h-11 items-center gap-2" aria-label="Socaz Startseite">
+        <Link href="/" className="flex min-h-11 items-center gap-2" aria-label={t("nav.home")}>
           <Image src="/brand/socca-logo.jpeg" alt="" width={36} height={36} className="rounded-md" priority />
           <span className="font-heading text-lg font-bold tracking-tight">SOCAZ</span>
         </Link>

@@ -5,9 +5,9 @@
 //  D  (Tx, Turniersperre)  sind ALLE Zeilen erfolgreich: Turnier gebucht (settled_at), Beleg je Zahler, Provision, danach entsteht das Bracket.
 // Alles-oder-nichts: ein Fehlschlag bucht nichts zurueck; erfolgreiche Zahlungen bleiben, das Turnier wartet (Nachzahlfenster, Absage und Erstattung: M5-5).
 // Dieses Modul schreibt tournament_id (Zeilen, Erstattungen); die Teamspiel-Pfade nie.
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { paymentChargeAttempts, paymentCharges, paymentProfiles } from "@/db/schema";
+import { auditLog, paymentChargeAttempts, paymentCharges, paymentProfiles } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
 import { tournamentPlayers, tournamentTeams, tournaments } from "@/db/schema-league";
 import { audit } from "../audit";
@@ -26,6 +26,8 @@ import { seatsOf, tournamentCardMode } from "../tournament-card";
 import { hallZusageOkLive } from "../tournament-venue";
 import { validCoversOf } from "./cover";
 import { tournamentPaymentsActive } from "../settings";
+import type { Abgleich } from "@/lib/zahlstand";
+import { meldeZahlstandUnbekannt, offeneMeldung, STATE_RECHECK_ACTION, STATE_UNKNOWN_ACTION } from "./state-unknown";
 import { getPaymentProvider, PaymentIdempotencyError } from "./provider";
 import { type ApplyResult, type ChargeOutcome, type ChargeReport, bookChargeFee, ensureRefundRow } from "./charge";
 import { ATTEMPT_MAX_AGE_MS, CLAIM_LEASE_MS, MIN_CHARGE_CENTS, UNKNOWN_OUTCOME, AFTER_START } from "./charge-run";
@@ -407,38 +409,84 @@ export async function bookTournamentCommission(tx: Tx, t: T): Promise<boolean> {
 type RetryCandidate = { id: string; tournamentId: string; userId: string; attempt: number; amountCents: number; currentPi: string | null };
 
 /** Prueft ALLE bekannten PaymentIntents einer Turnier-Zeile (laufender + Historie) per retrieve: succeeded => verbuchen ("booked"); processing/Netzfehler => "skip"; offene werden abgebrochen; sonst "go". Netz, nie in einer Transaktion. */
-export async function reconcileTournamentIntents(c: RetryCandidate): Promise<"booked" | "skip" | "go"> {
-  const provider = await getPaymentProvider();
-  const book = async (f: { id: string; amountCents: number | null; currency: string | null; customerId: string | null }) => {
+export async function reconcileTournamentIntents(c: RetryCandidate, opts: { abbrechen?: boolean } = {}): Promise<Abgleich> {
+  let offen = false;
+  // wie bei Spielen (charge-retry.ts): ein abgelehnter Erfolg ist ein ungeklärter Zahlstand, nie "booked"
+  const book = async (f: { id: string; amountCents: number | null; currency: string | null; customerId: string | null }): Promise<Abgleich> => {
     await db.transaction((tx) => applyTournamentCharge(tx, { outcome: "succeeded", paymentIntentId: f.id, amountCents: f.amountCents, currency: f.currency, customerId: f.customerId, metadata: { matchId: null, tournamentId: c.tournamentId, userId: c.userId }, failureCode: null }));
     try {
       await bookChargeFee(f.id);
     } catch {
       /* der Nachholer bucht die Gebuehr spaeter */
     }
+    const [jetzt] = await db.select({ status: paymentCharges.status }).from(paymentCharges).where(eq(paymentCharges.id, c.id));
+    if (jetzt?.status === "succeeded") return "booked";
+    const grund = new Error();
+    grund.name = "VerbuchungAbgelehnt";
+    await meldeZahlstandUnbekannt({ entity: "tournament", id: c.tournamentId }, c.id, grund);
+    return "abweichung";
   };
   try {
+    const provider = await getPaymentProvider();
     const hist = await db.select({ pi: paymentChargeAttempts.paymentIntentId }).from(paymentChargeAttempts).where(eq(paymentChargeAttempts.chargeId, c.id));
     const known = [...new Set([c.currentPi, ...hist.map((h) => h.pi)].filter((x): x is string => typeof x === "string"))];
     for (const id of known) {
       const f = await provider.retrievePaymentIntent(id);
       if (f === null) continue;
       if (f.status === "succeeded") {
-        await book(f);
-        return "booked";
+        return await book(f);
       }
       if (f.status === "processing") return "skip";
-      const res = await provider.cancelPaymentIntent(f.id);
-      if (res.status === "succeeded") {
-        await book({ ...f });
-        return "booked";
+      if (opts.abbrechen === false) {
+        offen = true; // nur ansehen: nichts abbrechen
+        continue;
       }
+      const res = await provider.cancelPaymentIntent(f.id);
+      if (res.status === "succeeded") return await book({ ...f });
       if (res.status === "other") return "skip";
     }
-  } catch {
-    return "skip"; // Netzfehler: diese Runde auslassen, nie blind neu senden
+  } catch (error) {
+    await meldeZahlstandUnbekannt({ entity: "tournament", id: c.tournamentId }, c.id, error);
+    return "unknown"; // diese Runde auslassen, nie blind neu senden
   }
-  return "go";
+  return offen ? "open" : "go";
+}
+
+/** Gescheiterte Zeilen in Turnieren, die weder abgesagt noch abgerechnet sind; `id` ist die des Turniers. */
+export const offeneTurnierZeilen = (ids: string[]) =>
+  db
+    .select({ row: paymentCharges, startsAt: tournaments.startsAt, id: tournaments.id })
+    .from(paymentCharges)
+    .innerJoin(tournaments, eq(tournaments.id, paymentCharges.tournamentId))
+    .where(and(inArray(tournaments.id, ids), inArray(paymentCharges.status, ["failed", "requires_action"]), ne(tournaments.status, "cancelled"), isNull(tournaments.settledAt)));
+
+/** Abgleich ohne Abbrechen (Admin-Knopf, Neuabfrage, Prüfung vor der Absage). */
+export const turnierAbgleich = (id: string, row: typeof paymentCharges.$inferSelect): Promise<Abgleich> =>
+  reconcileTournamentIntents({ id: row.id, tournamentId: id, userId: row.userId, attempt: row.currentAttempt, amountCents: row.amountCents, currentPi: row.paymentIntentId }, { abbrechen: false });
+
+/**
+ * Fragt alle offenen Zeilen eines Turniers ab (Netz, nie in einer Transaktion). false = Zahlstand nicht sicher: nicht absagen. Ist er jetzt klar, wird eine offene Meldung damit abgeschlossen.
+ */
+export async function klaereTurnierZahlstand(id: string): Promise<boolean> {
+  const ergebnisse: Abgleich[] = [];
+  for (const { row } of await offeneTurnierZeilen([id])) ergebnisse.push(await turnierAbgleich(id, row));
+  if (ergebnisse.some((e) => e === "unknown" || e === "abweichung" || e === "skip")) return false;
+  if (await offeneMeldung(db, { entity: "tournament", id })) await audit(null, STATE_RECHECK_ACTION, "tournament", id, { after: { ergebnis: ergebnisse.includes("open") ? "open" : "go", zeilen: ergebnisse.length } });
+  return true;
+}
+
+/** Job: gemeldete Turniere bis zum Start erneut abfragen. */
+export async function fragGemeldeteTurniereNach(now: Date = new Date()): Promise<void> {
+  const gemeldet = await db.select({ id: auditLog.entityId }).from(auditLog).where(and(eq(auditLog.action, STATE_UNKNOWN_ACTION), eq(auditLog.entity, "tournament")));
+  if (gemeldet.length === 0) return;
+  const zeilen = await offeneTurnierZeilen(gemeldet.map((g) => g.id));
+  for (const id of new Set(zeilen.filter((z) => z.startsAt && z.startsAt.getTime() > now.getTime()).map((z) => z.id))) {
+    try {
+      if (await offeneMeldung(db, { entity: "tournament", id })) await klaereTurnierZahlstand(id);
+    } catch (error) {
+      console.error("fragGemeldeteTurniereNach: Fehler bei Turnier", id, error instanceof Error ? error.name : "Fehler");
+    }
+  }
 }
 
 /** Phase 2 (Tx): schliesst den Versuch in der Historie ab und setzt die Zeile auf einen frischen pending-Versuch (Compare-and-set auf current_attempt, alle Bedingungen unter der Sperre neu geprueft). */

@@ -133,7 +133,7 @@ export function Torjaeger({ scorers, sichtbar }: { scorers: { id: string; name: 
                 <span className="lk-kader-name">{s.name}</span>
               </span>
             )}
-            <span className="lk-kader-wert">{s.goals} Tore</span>
+            <span className="lk-kader-wert">{s.goals} {s.goals === 1 ? "Tor" : "Tore"}</span>
           </li>
         ))}
       </ol>

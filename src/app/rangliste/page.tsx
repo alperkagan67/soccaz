@@ -84,7 +84,7 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
                   <tr key={t.id} className="border-t border-line">
                     <td className="p-2">{i + 1}</td>
                     <td>
-                      <Link href={`/teams/${t.slug}`} className="font-semibold hover:text-accent-fg">
+                      <Link href={`/teams/${t.slug}`} className="inline-flex min-h-11 items-center font-semibold hover:text-accent-fg">
                         {t.name}
                       </Link>
                       <span className="block text-xs text-muted">{t.city}</span>
@@ -119,7 +119,7 @@ export default async function RankingPage({ searchParams }: PageProps<"/ranglist
               <li key={t.id} className="card flex items-center justify-between">
                 <span>
                   <span className="mr-2 text-muted">{i + 1}.</span>
-                  <Link href={`/teams/${t.slug}`} className="font-semibold hover:text-accent-fg">
+                  <Link href={`/teams/${t.slug}`} className="inline-flex min-h-11 items-center font-semibold hover:text-accent-fg">
                     {t.name}
                   </Link>{" "}
                   <span className="text-xs text-muted">{t.city}</span>

@@ -21,14 +21,14 @@ describe("PageTitle / PageHeader (M2-2b)", () => {
   });
 
   it("PageHeader rendert genau eine h1 und keine weitere Überschrift", () => {
-    const m = html(el(PageHeader, { title: "Spiel suchen", meta: "Berlin", stand: "Du bist bereit.", action: { label: "Los", href: "/x" } }));
+    const m = html(el(PageHeader, { title: "Spiel suchen", meta: "Berlin", stand: "Du bist bereit.", standLabel: "Dein Stand", action: { label: "Los", href: "/x" } }));
     expect(count(m, "<h1")).toBe(1);
     expect(m).not.toMatch(/<h[2-6]/);
   });
 
   it("Stand-Block steht nur mit stand, mit Beschriftung „Dein Stand“", () => {
     expect(html(el(PageHeader, { title: "T" }))).not.toContain("page-stand");
-    const m = html(el(PageHeader, { title: "T", stand: "Karte hinterlegt" }));
+    const m = html(el(PageHeader, { title: "T", stand: "Karte hinterlegt", standLabel: "Dein Stand" }));
     expect(m).toContain('aria-label="Dein Stand"');
     expect(m).toContain("Karte hinterlegt");
   });

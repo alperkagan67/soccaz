@@ -37,7 +37,7 @@ describe("Befund 1: Offene Spiele am Handy auf /app", () => {
   it("der Textlink steht im Look der Seite nur hinter dem Schalter (assistentAn), sonst unverändert", () => {
     const q = lies("src/app/app/MeineSpieleLook.tsx");
     expect(q).toContain("{assistentAn && (");
-    expect(q).toMatch(/href="\/suche" className="lk-textlink" data-testid="offene-spiele-link">Offene Spiele ansehen</);
+    expect(q).toContain('href="/suche" className="lk-textlink" data-testid="offene-spiele-link">{t("home.viewRequests")}</Link>'); // Backlog 689a: Text über den Schlüssel (DE: Offene Spiele ansehen)
     expect(q).toContain("const einstieg = sucheEinstieg(assistentAn, true);");
   });
 });
