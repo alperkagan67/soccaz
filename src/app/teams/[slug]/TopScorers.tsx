@@ -12,7 +12,7 @@ export function TopScorers({ scorers, viewer }: { scorers: { id: string; name: s
       <h2 className="text-lg font-semibold">Torjäger</h2>
       <ol className="space-y-1 text-sm">
         {scorers.map((s, i) => (
-          <li key={s.id} className="flex justify-between">
+          <li key={s.id} className="flex items-center justify-between">
             <span><span className="mr-2 text-muted">{i + 1}.</span>{s.profilOffen ? <Link href={`/spieler/${s.id}`} className="inline-flex min-h-11 items-center hover:text-accent-fg">{s.name}</Link> : <span data-testid="scorer-ohne-link">{s.name}</span>}</span>
             <span className="font-semibold">{s.goals} Tore</span>
           </li>
