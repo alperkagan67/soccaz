@@ -30,11 +30,11 @@ test("nur Admin 1 erreicht den Schalter", async ({ browser }) => {
   const spieler = await (await browser.newContext()).newPage();
   await newUser(spieler, "lsp");
   await spieler.goto("/admin/einstellungen");
-  await expect(spieler).toHaveURL(/\/app$/);
+  await expect(spieler).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
 
   const admin2 = await konto(browser, "lsa2", "admin");
   await admin2.goto("/admin/einstellungen");
-  await expect(admin2).toHaveURL(/\/app$/);
+  await expect(admin2).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   await expect(admin2.getByTestId("look-switch")).toHaveCount(0);
 });
 

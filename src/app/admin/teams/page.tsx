@@ -1,11 +1,11 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Pager } from "@/components/Pager";
 import { listAdminTeams } from "@/server/admin";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { TeamActions } from "./TeamActions";
 
-export const metadata: Metadata = { title: "Admin: Teams" };
+export const generateMetadata = adminMetadata("admin", "Admin: Teams");
 
 export default async function AdminTeams({ searchParams }: PageProps<"/admin/teams">) {
   await requirePermission("admin", "/admin/teams");

@@ -1,10 +1,10 @@
-import type { Metadata } from "next";
 import { formatEuro } from "@/lib/money";
 import { formatDate } from "@/lib/time";
 import { listInvoices } from "@/server/invoices";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Rechnungen" };
+export const generateMetadata = adminMetadata("finance", "Admin: Rechnungen");
 
 /** Monatsrechnungen über die Provision an die Hallen (Vertrag 009 M2). Nur Admin 1. */
 export default async function InvoicesPage() {

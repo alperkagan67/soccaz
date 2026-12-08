@@ -49,7 +49,7 @@ test("Berechtigungen im Geldbereich", async ({ browser }) => {
   await expect(admin2.getByRole("button", { name: "Preisregel hinzufügen" })).toHaveCount(0);
   for (const url of ["/admin/finanzen", "/admin/einstellungen"]) {
     await admin2.goto(url);
-    await expect(admin2).toHaveURL(/\/app$/);
+    await expect(admin2).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
   }
 
   await expect(owner.getByRole("heading", { name: "Finanzen" })).toBeVisible();
@@ -64,7 +64,7 @@ test("Berechtigungen im Geldbereich", async ({ browser }) => {
   expect((await player.request.get("/admin/finanzen/export")).status()).toBe(403);
   expect((await owner.request.get("/admin/finanzen/export?monat=quatsch")).status()).toBe(400);
   await player.goto("/admin/finanzen");
-  await expect(player).toHaveURL(/\/app$/);
+  await expect(player).toHaveURL(/\/app\?hinweis=keine-berechtigung$/);
 });
 
 test("Einstellungen: Zahlungen aus macht Spiele kostenlos", async ({ browser }) => {
