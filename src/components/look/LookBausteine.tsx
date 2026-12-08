@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 export type LookStatusTon = "ok" | "warn" | "danger" | "info" | "neutral";
-const SYMBOL: Record<LookStatusTon, string> = { ok: "✓", warn: "▲", danger: "✕", info: "i", neutral: "•" };
+const SYMBOL: Record<LookStatusTon, string> = { ok: "✓", warn: "▲", danger: "!", info: "i", neutral: "•" };
 
 /** Zustand als Symbol plus Wort plus Farbe (nie nur Farbe), wie StatusBadge, im Look. */
 export function LookStatus({ ton, label }: { ton: LookStatusTon; label: string }) {
