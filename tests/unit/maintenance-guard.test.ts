@@ -33,13 +33,17 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const alsQuelle = (p: string) => ({ rel: relative(ROOT, p).replace(/\\/g, "/"), text: readFileSync(p, "utf8") });
+const CODE = [...walk(join(ROOT, "src")), ...walk(join(ROOT, "scripts"))].map(alsQuelle);
+const KONFIG = readdirSync(ROOT).filter((n) => ROOT_CONFIG.test(n)).map((n) => alsQuelle(join(ROOT, n)));
+
 describe("Wartungsausnahme und Zählerschutz der Trigger (Präfix socaz.)", () => {
   it("der Präfix socaz. kommt in src/, scripts/ und den Konfigurationsdateien im Wurzelverzeichnis außerhalb von Kommentaren nirgends vor (Allowlist leer)", () => {
-    const rootFiles = readdirSync(ROOT).filter((n) => ROOT_CONFIG.test(n)).map((n) => join(ROOT, n));
-    const offenders = [...walk(join(ROOT, "src")), ...walk(join(ROOT, "scripts")), ...rootFiles]
-      .map((p) => relative(ROOT, p).replace(/\\/g, "/"))
-      .filter((rel) => !ALLOW.includes(rel))
-      .filter((rel) => mentionsSocazSetting(readFileSync(join(ROOT, rel), "utf8")));
+    const offenders = [...CODE, ...KONFIG]
+      .filter((q) => !ALLOW.includes(q.rel))
+      .filter((q) => mentionsSocazSetting(q.text))
+      .map((q) => q.rel);
     expect(offenders, `Präfix socaz. im Code: ${offenders.join(", ")}`).toEqual([]);
   });
 
@@ -79,10 +83,9 @@ export const usesBypass = (text: string) => BYPASS.test(stripComments(text));
 
 describe("Umgehungswege der Trigger (SET CONSTRAINTS, session_replication_role, DISABLE TRIGGER)", () => {
   it("kommen in src/ und scripts/ außerhalb von Kommentaren nirgends vor (Allowlist leer)", () => {
-    const offenders = [...walk(join(ROOT, "src")), ...walk(join(ROOT, "scripts"))]
-      .map((p) => relative(ROOT, p).replace(/\\/g, "/"))
-      .filter((rel) => !ALLOW.includes(rel))
-      .filter((rel) => usesBypass(readFileSync(join(ROOT, rel), "utf8")));
+    const offenders = CODE.filter((q) => !ALLOW.includes(q.rel))
+      .filter((q) => usesBypass(q.text))
+      .map((q) => q.rel);
     expect(offenders, `Umgehungsweg in: ${offenders.join(", ")}`).toEqual([]);
   });
 

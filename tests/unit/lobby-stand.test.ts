@@ -43,7 +43,7 @@ describe("lobbyStand: Hauptaktion je Rolle", () => {
   it("Abgesagt: keine Aktion; vorbei: Zur Spielseite; eigener Abbuchungsfehler: EIN Schritt je Fall (5b)", () => {
     expect(mit({ status: "cancelled", active: false }).aktion).toBeNull();
     expect(mit({ status: "played", active: false }).aktion).toBe("spielseite");
-    expect(mit({ cardOn: true, chargeFailure: "abgelaufen" }).aktion).toBeNull(); // nichts zu tun, der Platz wird neu vergeben
+    expect(mit({ cardOn: true, chargeFailure: "abgelaufen" }).aktion).toBeNull(); // nichts zu tun, das Spiel wird abgesagt
     expect(mit({ cardOn: true, chargeFailure: "freigabe" }).aktion).toBe("freigeben");
     expect(mit({ cardOn: true, chargeFailure: "karte" }).aktion).toBe("karte");
   });
@@ -168,6 +168,14 @@ describe("lobbyStand: Halle fehlt, Dein Stand folgt der Schrittanzeige (Backlog 
   it("Ohne Ortsrecht bleiben Beitreten und Zuweisung wie bisher", () => {
     expect(mit({ ...ohne, participant: false, canJoin: true }).aktion).toBe("beitreten");
     expect(mit({ ...ohne, hasTeam: false }).zeile).toBe("Du bist in der Lobby und wartest auf die Zuweisung durch einen Captain.");
+  });
+  it("Erstnutzer B1: Wartender nach der Abbuchung liest NICHT zugleich Zuweisung und Feld steht fest", () => {
+    const fest = mit({ ...ohne, hasTeam: false, feldFest: true });
+    expect(fest.zeile).not.toContain("wartest auf die Zuweisung");
+    expect(fest.zeile).toContain("Das Feld steht fest");
+    expect(fest.aktion).toBeNull();
+    expect(mit({ ...ohne, hasTeam: false, feldFest: false }).zeile).toContain("wartest auf die Zuweisung"); // Gegenprobe: vor der Abbuchung bleibt der Satz
+    expect(readFileSync("src/app/lobby/[id]/page.tsx", "utf8")).toContain("feldFest,"); // die Seite reicht den Zustand an lobbyStand
   });
   it("Seite: ohne Halle behaupten Preiszeile und Ansetz-Hinweis keine Halle, das Kartenfeld erfährt davon", () => {
     const seite = readFileSync("src/app/lobby/[id]/page.tsx", "utf8");

@@ -6,7 +6,7 @@ import { Steps } from "@/app/lobby/[id]/Steps";
 import { lobbyBleibtOffen } from "@/lib/lobby-fehler";
 
 // Backlog 569, Erstnutzer-Funde 1 und 2: Ortsänderung nach beiden Bestätigungen ist über die Oberfläche erreichbar; „Bezahlen“ ist erst nach beiden Captain-Bestätigungen erledigt.
-const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, wartetOhneKarte: false, freigabeOffen: false, kannUebernehmen: false };
+const basis = { vorAnstoss: true, eigenerFehler: false, sichtbareFehler: 0, freigabeOffen: false, kannUebernehmen: false, wartend: false };
 const schritte = (captainsOffen: boolean) => {
   const html = renderToStaticMarkup(createElement(Steps, { current: 4, decisions: [], title: "", captainsOffen }));
   return [...html.matchAll(/<li data-state="(\w+)"/g)].map((m) => m[1]);

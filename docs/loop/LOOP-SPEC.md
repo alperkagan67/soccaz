@@ -146,6 +146,7 @@
   5. `npm run typecheck`, `npm run lint`, `npm test`, betroffene E2E-Tests
 - **Wichtig:** Nur Funde melden, die Korrektheit, Sicherheit oder Vertragskriterien betreffen. Stilfragen sind optional. Sonst entsteht Über-Engineering.
 - **Ergebnis:** `REVIEW-OK` oder `REVIEW-CHANGES` mit konkreter Liste → zurück an Writer (max. 2 Runden, danach Eskalation an Orchestrator)
+- **Definition of Done:** CLAUDE.md, Abschnitt Konventionen.
 
 #### Erstnutzer-Test (Pflicht je Ablauf)
 - **Wann:** Für jeden neuen oder geänderten Ablauf mit Oberfläche, vor dem Merge. Gilt ab dem Merge dieser Regel; Altabläufe werden im Umbau nachgeholt und blockieren nicht rückwirkend. Ein Auftrag ohne Vertrag (Fix, Härtung) nennt das Kriterium direkt im Task.
@@ -479,6 +480,7 @@ Jede Etappe = eigener Task mit eigenem Check. Writer und Reviewer verschieden.
 - **Lockfile nur Zielpakete (21):** Ein Abhängigkeits-PR ändert im Lockfile nur die Zielpakete und ihre eigenen Abhängigkeiten; Versionen und Integritäten werden vorher gegen den Dependabot-Stand oder `origin/main` verglichen, Plattformfelder (`libc`, `cpu`, `os`) und unbeteiligte Einträge bleiben wie auf `origin/main`; der PR-Text nennt die Zahl der geänderten Einträge. Anlass: Ein unter Windows erzeugtes Lockfile wich vom Linux-Lockfile ab.
 - **Dependabot (19):** Regeln in CLAUDE.md, Merge-Regel.
 - **Keine Installation durch Agenten:** Skills, Plugins, MCP-Server und Pakete installiert kein Agent selbst; Vorschläge mit Quelle, Version, Dateiliste und Risiko gehen an den Nutzer (globale Regel).
+- **Skills von Einzelpersonen (Entscheid Nutzer 2026-12-07):** erlaubt, wenn sie kostenlos, sehr gut bewertet, viel genutzt und geprüft sind; installiert weiterhin nur der Nutzer.
 - **Node-Mindestversion:** CLAUDE.md, Konventionen.
 
 ---

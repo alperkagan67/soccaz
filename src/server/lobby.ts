@@ -626,7 +626,6 @@ export function setVenue(userId: string, matchId: string, venue: string) {
     if (text && geaendert && !bestaetigt && !(adminHome && adminAway)) {
       // Noch niemand hat bestätigt: das andere Team erfährt trotzdem vom neuen Ort (höchstens einmal in 15 Minuten je Team)
       const seit = new Date(Date.now() - ORT_MELDUNG_PAUSE_MS);
-      const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
       for (const teamId of [match.homeTeamId, match.awayTeamId].filter((id) => !(id === match.homeTeamId ? adminHome : adminAway))) {
         const empfaenger = await teamAdminIds(tx, teamId);
         const [juengste] = empfaenger.length
@@ -652,7 +651,6 @@ export function setVenue(userId: string, matchId: string, venue: string) {
             ? await tx.select({ id: notifications.id }).from(notifications).where(and(inArray(notifications.userId, empfaenger), eq(notifications.title, "Ort bestätigen"), eq(notifications.url, `/lobby/${matchId}`), gt(notifications.createdAt, seit))).limit(1)
             : [];
           if (juengste) continue;
-          const wer = adminHome ? await teamName(tx, match.homeTeamId) : adminAway ? await teamName(tx, match.awayTeamId) : "Die Plattform";
           await notifyUsers(empfaenger, { type: "match.found", title: "Ort bestätigen", body: "Der Spielort wurde geändert. Prüft ihn in der Lobby und bestätigt noch einmal.", url: `/lobby/${matchId}` }, tx, userId);
         }
       }

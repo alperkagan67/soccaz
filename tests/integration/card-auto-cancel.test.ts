@@ -1,7 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
-import { eq, inArray, like } from "drizzle-orm";
+import { and, eq, inArray, like } from "drizzle-orm";
 import { db } from "@/db";
-import { auditLog, matches, notifications, paymentRefunds, stripeEvents } from "@/db/schema";
+import { auditLog, matchParticipants, matches, notifications, paymentCharges, paymentRefunds, stripeEvents } from "@/db/schema";
 import { ledgerEntries } from "@/db/schema-finance";
 import { trialBalance } from "@/server/ledger";
 import { FakeProvider } from "@/server/payments/fake";
@@ -10,9 +10,9 @@ import { runRefunds } from "@/server/payments/refund";
 import { runSubstitutes } from "@/server/payments/substitute";
 import { setSetting } from "@/server/settings";
 import { cleanup } from "./helpers";
-import { slotGame } from "./slot-helpers";
+import { childrenOf, slotGame } from "./slot-helpers";
 
-// Vertrag 012, M3c-2b (AC-9): Fenster abgelaufen und kein Nachruecker (keine Warteliste oder 3 Fehlschlaege) => Spiel automatisch abgesagt (System-Absage ohne Akteur und ohne
+// Vertrag 012, AC-9 (Warteliste-Umbau B, Entscheid 04.12.): Fenster abgelaufen (keine Zahlung) => Spiel automatisch abgesagt; Wartende ruecken NICHT nach (System-Absage ohne Akteur und ohne
 // Rollenpruefung), alle bereits Abgebuchten per Stripe-Refund voll auf die Karte erstattet, kein Plattform-Ueberschuss, Hauptbuch ausgeglichen.
 
 let provider: FakeProvider;
@@ -47,7 +47,8 @@ describe("AC-9: automatische Absage", () => {
     expect(res.exhausted).toContain(g.rootRow.id);
     const requested = await stateOf(g.match.id);
     expect(requested.cancelRequestedAt).not.toBeNull();
-    expect(requested.cancelReason).toMatch(/Nachrücker/);
+    expect(requested.cancelReason).toMatch(/nicht für alle Plätze zustande gekommen/);
+    expect(requested.cancelReason).not.toMatch(/Nachrücker/);
 
     await runRefunds();
     const after = await stateOf(g.match.id);
@@ -66,31 +67,40 @@ describe("AC-9: automatische Absage", () => {
     expect(req!.actorId ?? null).toBeNull();
   });
 
-  it("drei gescheiterte Nachruecker: Auto-Absage mit Erstattung", async () => {
-    const g = await slotGame(provider, { waitlist: 4, realPaid: true });
-    for (const w of g.waiters) provider.setChargeOutcome(w.id, "declined");
-    await runSubstitutes({ matchId: g.match.id });
+  it("auch mit Warteliste (Karte hinterlegt): niemand rückt nach, kein neuer Platz, kein neuer Versuch; das Spiel wird abgesagt und erstattet", async () => {
+    const g = await slotGame(provider, { waitlist: 3, realPaid: true });
+    const res = await runSubstitutes({ matchId: g.match.id });
+    expect(res).toMatchObject({ released: 0, filled: 0 });
+    expect(await childrenOf(g)).toHaveLength(0); // keine Nachrücker-Zeile
+    expect((await db.select().from(paymentCharges).where(eq(paymentCharges.id, g.rootRow.id)))[0].resolution).toBeNull(); // der Platz wird nicht freigegeben
+    for (const w of g.waiters) expect((await db.select().from(matchParticipants).where(and(eq(matchParticipants.matchId, g.match.id), eq(matchParticipants.userId, w.id))))[0].teamId).toBeNull();
+    expect(provider.calls.filter((c) => c.method === "createPaymentIntent")).toHaveLength(0); // niemand wird neu abgebucht
     await runRefunds();
     expect((await stateOf(g.match.id)).status).toBe("cancelled");
     expect((await refundsOf(g.match.id)).filter((r) => r.status === "succeeded")).toHaveLength(3);
-    expect(provider.calls.filter((c) => c.method === "createPaymentIntent")).toHaveLength(3); // kein vierter Versuch
   });
 
-  it("Nachruecker erfolgreich: KEINE Absage", async () => {
-    const g = await slotGame(provider, { waitlist: 2, realPaid: true });
+  it("Altbestand: Ursprungszeile 'replaced', deren Folgezeile gescheitert ist (match_closed, resolution leer), zählt als offen: nach dem Fensterende wird abgesagt und erstattet (Review B1, sichere Richtung)", async () => {
+    const g = await slotGame(provider, { waitlist: 1, realPaid: true });
+    await db.update(paymentCharges).set({ resolution: "replaced", slotTeamId: g.home.id }).where(eq(paymentCharges.id, g.rootRow.id));
+    await db.insert(paymentCharges).values({ matchId: g.match.id, userId: g.waiters[0].id, amountCents: 800, status: "failed", failureCode: "match_closed", resolution: null, slotOf: g.rootRow.id, slotTeamId: g.home.id, idempotencyKey: `alt-mc:${g.rootRow.id}`, currentAttempt: 1 });
     await runSubstitutes({ matchId: g.match.id });
-    expect((await stateOf(g.match.id)).cancelRequestedAt).toBeNull();
-    expect(refundCalls()).toHaveLength(0);
+    await runRefunds();
+    expect((await stateOf(g.match.id)).status).toBe("cancelled");
+    const erstattet = (await refundsOf(g.match.id)).filter((r) => r.status === "succeeded");
+    expect(erstattet.length).toBeGreaterThan(0);
+    // zweiter Lauf: nichts wird doppelt erstattet
+    await runSubstitutes({ matchId: g.match.id });
+    await runRefunds();
+    expect((await refundsOf(g.match.id)).filter((r) => r.status === "succeeded")).toHaveLength(erstattet.length);
+    expect(refundCalls()).toHaveLength(erstattet.length);
   });
 
-  it("solange ein Nachruecker unterwegs ist (pending) oder das Fenster laeuft: KEINE Absage", async () => {
-    const pending = await slotGame(provider, { waitlist: 1, realPaid: true });
-    provider.setChargeOutcome(pending.waiters[0].id, "error");
-    await runSubstitutes({ matchId: pending.match.id });
-    expect((await stateOf(pending.match.id)).cancelRequestedAt).toBeNull();
-    const running = await slotGame(provider, { waitlist: 0, windowMs: 60 * 60_000, realPaid: true });
+  it("solange das Fenster läuft: KEINE Absage und kein Nachrücken", async () => {
+    const running = await slotGame(provider, { waitlist: 1, windowMs: 60 * 60_000, realPaid: true });
     await runSubstitutes({ matchId: running.match.id });
     expect((await stateOf(running.match.id)).cancelRequestedAt).toBeNull();
+    expect(await childrenOf(running)).toHaveLength(0);
   });
 
   it("idempotent: ein zweiter Lauf aendert nichts (eine Anforderung, keine doppelten Erstattungen)", async () => {

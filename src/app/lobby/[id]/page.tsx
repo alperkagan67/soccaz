@@ -24,7 +24,7 @@ import { cardModeActive, hasChargeRows, isDeadlineModel } from "@/server/wallet"
 import { cardPaymentsEnabled } from "@/server/settings";
 import { cardView, karteGefragt } from "@/lib/card-view";
 import { getCardDisplays, getStoredCardDisplay, getTeamCardsReady } from "@/server/payments/card-status";
-import { canMoveUp, waitingMayLeave } from "@/server/payments/substitute";
+import { waitingMayLeave } from "@/server/payments/substitute";
 import { hasOpenAuthorization } from "@/server/payments/authorize";
 import { audienceFor, canSeeAnyStatus } from "@/lib/card-visibility";
 import { chargeFailureText } from "@/lib/charge-failure-text";
@@ -134,16 +134,15 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   const coverAmounts = coverPost !== null ? { own: formatEuro(coverPost), target: formatEuro(coverPost), total: formatEuro(coverPost * 2), estimated: !finalDone } : null;
   const coverMandate = translate(DEFAULT_LOCALE, "cover.mandate.v1.entwurf"); // Entwurf, Rechtstext durch Anwalt
   const seatName = (id: string) => participants.find((p) => p.userId === id)?.name ?? "Mitspieler";
-  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist oder ein Wartender noch keine Karte hat
+  // Haben beide Captains bestätigt, ist die Spielübersicht die Hauptseite für alle Beteiligten, außer solange hier noch eine gescheiterte Abbuchung offen ist
   const zurUebersicht = finalDone && match.status !== "cancelled" && Boolean(user && (v.participant || v.membershipTeamId || v.platformAdmin));
-  // Wartende (Platz ohne Team): Karte nur erbitten, solange Nachrücken noch möglich ist; Abmelden nur anbieten, wenn es geht
+  // Wartende (Platz ohne Team): keine Karte nötig, nach der Abbuchung steht das Feld fest (kein Nachrücken); Abmelden nur anbieten, wenn es geht
   const wartend = cardOn && Boolean(user && v.participant && !v.participant.teamId);
-  const nachrueckbar = wartend && user ? await canMoveUp(match.id, user.id) : false;
+  const feldFest = wartend ? await hasChargeRows(db, match.id) : false;
   const wartendDarfGehen = wartend ? await waitingMayLeave(match.id, nowForWindow) : true;
   // Offene Freigabe (3-D-Secure) für einen ÜBERNOMMENEN Anteil: nur der Zahler, nur Ja/Nein (nie Daten des Übernommenen); die eigene steht im Fehlerblock
   const payerFreigabe = cardOn && Boolean(user) && !myFailure?.authorize && user ? await hasOpenAuthorization(user.id, match.id) : false;
-  const wartetOhneKarte = nachrueckbar && (payments.priceCents ?? 0) > 0 && !hasCard(user?.id ?? "");
-  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, wartetOhneKarte, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht })) redirect(`/lobby/${match.id}/uebersicht`);
+  if (zurUebersicht && !lobbyBleibtOffen({ vorAnstoss: active, eigenerFehler: myFailure !== null, sichtbareFehler: failedForManager.length, freigabeOffen: payerFreigabe, kannUebernehmen: cover.canCover.length > 0, wartend, ortAendern: ortAendernGewuenscht && v.canManage && !abgebucht, wartendeZuweisen: v.canManage && !abgebucht && pendingStrangers.length > 0 })) redirect(`/lobby/${match.id}/uebersicht`);
   const winChanceHome = Math.round(expectedScore(strength[match.homeId].elo, strength[match.awayId].elo) * 100);
   // Backlog 430: Kopf und Dein Stand aus derselben Phase. 569: „Bestätigt“ heißt im Rohstatus nur „genug Spieler bereit“; vor der Bestätigung beider Captains sagt der Kopf „Teams bereit“
   const status = PHASE_LABEL[view.phase];
@@ -247,6 +246,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
     challengeRole: v.adminOf.includes(match.awayId) ? "target" : v.adminOf.includes(match.homeId) ? "challenger" : "viewer",
     participant: Boolean(v.participant),
     hasTeam: Boolean(v.participant?.teamId),
+    feldFest,
     ready: v.participant?.ready ?? false,
     canJoin: v.canJoin,
     canJoinAsSubstitute: v.canJoinAsSubstitute,
@@ -445,7 +445,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
           sperre={bereitGrund}
           pausiert={pausiert}
           karteNoetig={bereit ? bereit.karteFehlt : true}
-          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: nachrueckbar, canLeave: wartendDarfGehen } : null}
+          card={kartenAnzeige && mode === "participant" ? { ready: hasCard(user?.id ?? "") || cover.covered, gedeckt: cover.covered, freigabeNoetig: payerFreigabe, mandateText: MANDATE_TEXT, fake: fakeCardAllowed(), priceCents: payments.priceCents ?? null, estimateCents, estimateFixed, stored: storedCard, failure: myFailure, waitlist: wartend, feldFest, canLeave: wartendDarfGehen } : null}
         />
       )}
 
@@ -538,7 +538,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
           </p>
           <p className="text-muted">
             {v.participant?.teamId && estimateCents !== null ? <>{estimateFixed ? "Dein Anteil" : "Dein Anteil aktuell"}: <strong className="text-ink">{formatEuro(estimateCents)}</strong> (Miete geteilt durch die eingeteilten Spieler, mindestens {formatEuro(MIN_CHARGE_CENTS)} je Abbuchung). </> : null}
-            Ändert sich die Spielerzahl, ändert sich der Anteil.{v.participant?.teamId ? " Dein Anteil wird zur Frist von deiner Karte abgebucht; bis dahin wird nichts abgebucht." : null}{/* Wartende: ihr Hinweis steht beim Kartenformular (sofortige Abbuchung beim Nachrücken, nicht zur Frist) */}
+            Ändert sich die Spielerzahl, ändert sich der Anteil.{v.participant?.teamId ? " Dein Anteil wird zur Frist von deiner Karte abgebucht; bis dahin wird nichts abgebucht." : null}{/* Wartende: ihr Hinweis steht im Wartebereich (keine Karte, kein Nachrücken) */}
           </p>
         </section>
       )}
@@ -627,6 +627,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       {pendingStrangers.length > 0 && (
         <section className="card space-y-2">
           <h2 className="font-semibold">{isPrivate ? "Spieler warten auf ihr Team" : "Ersatzspieler warten auf Zuweisung"}</h2>
+          {v.canManage && finalTeams.some((ft) => ft.confirmed) && <p className="text-sm text-muted" data-testid="zuweisung-setzt-zurueck">Weist du jemanden zu, müssen beide Captains neu bestätigen.</p>}
           <ul className="space-y-2 text-sm">
             {pendingStrangers.map((p, i) => (
               <li key={personRef(sicht, p.userId, p.name, i).key} className="flex items-center justify-between gap-2">

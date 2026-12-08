@@ -98,7 +98,7 @@ export const PAUSE_CANCEL_REASON_TOURNAMENT = "Die Bezahlung war pausiert, das T
 // --- Nachzahlfenster (AC-9) ---
 // Ein Fenster, das in einer Pause ablief, gäbe den Platz sofort nach dem Wiedereinschalten frei (trifft dieselben Spieler). Deshalb gilt dieselbe Untergrenze: Wiedereinschalten + 2 Stunden, aber nur, wenn das
 // Fensterende in diese Pause fiel und die Karenz vor dem Deckel des Fensters (Anstoß minus 1 Stunde) endet; sonst bleibt das Fenster, wie es ist (bestehende Regel). GRENZE: Endet die Karenz erst nach dem Deckel
-// (Wiedereinschalten + 2 Stunden >= Anstoß minus 1 Stunde), gibt der Nachrücker-Lauf den Platz direkt nach dem Wiedereinschalten frei (kein Aufschub über den Deckel hinaus; in BETRIEB benannt).
+// (Wiedereinschalten + 2 Stunden >= Anstoß minus 1 Stunde), sagt der Fensterende-Lauf (runSubstitutes) das Spiel direkt nach dem Wiedereinschalten ab (kein Aufschub über den Deckel hinaus; in BETRIEB benannt).
 
 const WINDOW_CAP_MS = 3_600_000; // Fenster enden nie nach Anstoß minus 1 Stunde (lib/grace)
 
