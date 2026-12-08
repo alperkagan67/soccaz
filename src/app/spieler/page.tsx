@@ -50,7 +50,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
                 </span>
                 {zeigtProfilfelder(sicht, p.gastSichtbar, p.profilOffen) ? (
                   <span className="text-right text-sm text-muted">
-                    {p.matches ?? 0} Spiele · {p.goals ?? 0} Tore
+                    {p.matches ?? 0} {p.matches === 1 ? "Spiel" : "Spiele"} · {p.goals ?? 0} {p.goals === 1 ? "Tor" : "Tore"}
                   </span>
                 ) : null}
               </>
