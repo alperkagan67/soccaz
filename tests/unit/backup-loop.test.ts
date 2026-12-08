@@ -3,12 +3,16 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, s
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // scripts/backup-loop.sh: ein gescheiterter oder unvollständiger Dump darf NIE wie eine Sicherung aussehen (sonst spiegelt der Offsite-Lauf ihn und die Rotation räumt die guten weg).
 // Das echte Skript läuft mit sh; pg_dump und psql sind Attrappen im PATH.
 const SCRIPT = path.resolve("scripts/backup-loop.sh");
 const hatSh = !spawnSync("sh", ["-c", "exit 0"]).error;
+// Zeitgrenzen nur dieser Datei (Backlog 721): jeder Fall startet Dutzende Prozesse, und unter Last kostet unter Windows ein Prozessstart ein Vielfaches (gemessen: sh 25 ms, unter Last 1,5 s).
+// Die 15 s aus vitest.config reichen dann nicht. Ein echter Hänger fällt weiter auf: das Skript wird nach LAUF_GRENZE_MS beendet (Exit null, Test rot). Die Zusicherungen bleiben unverändert.
+const LAUF_GRENZE_MS = 90_000;
+vi.setConfig({ testTimeout: 2 * LAUF_GRENZE_MS + 10_000 }); // ein Fall ruft das Skript bis zu zweimal auf
 const dirs: string[] = [];
 afterEach(() => {
   for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
@@ -41,15 +45,20 @@ function lauf(pgDump: string, env: Record<string, string> = {}, vorher: (backups
   vorher(backups, zwischen);
   // fremder, noch laufender Sicherungslauf: ein echter Prozess, dessen Nummer in seinen Zwischendateien steht
   const fremd = extra.lebt
-    ? `/bin/sleep 8 >/dev/null 2>&1 & p=$!; : > "$DUMP_TMP/.socaz-${extra.lebt}-$p.sql.part"; : > "$BACKUP_DIR/.socaz-${extra.lebt}-$p.sql.gz.part"; : > "$BACKUP_DIR/socaz-${extra.lebt}.manifest.json"; `
+    ? `/bin/sleep ${LAUF_GRENZE_MS / 1000} >/dev/null 2>&1 & p=$!; : > "$DUMP_TMP/.socaz-${extra.lebt}-$p.sql.part"; : > "$BACKUP_DIR/.socaz-${extra.lebt}-$p.sql.gz.part"; : > "$BACKUP_DIR/socaz-${extra.lebt}.manifest.json"; `
     : "";
   const start = Date.now();
   // PATH erst in der Shell setzen (unter Windows wandelt cd+pwd den Pfad um)
   const r = spawnSync("sh", ["-c", 'PATH="$(cd "$1" && pwd):/usr/bin:/bin:$PATH"; export PATH; BACKUP_DIR="$(cd "$2" && pwd)"; export BACKUP_DIR; DUMP_TMP="$(cd "$4" && pwd)"; export DUMP_TMP; ' + fremd + 'exec sh "$3" $5', "x", bin, backups, SCRIPT, zwischen, modus === "once" ? "once" : ""], {
     encoding: "utf8",
     env: { ...process.env, ...env },
-    timeout: 60_000,
+    timeout: LAUF_GRENZE_MS,
   });
+  // den fremden Prozess wieder beenden (seine Nummer steht im Namen seines Rohdumps)
+  for (const f of readdirSync(zwischen)) {
+    const pid = extra.lebt && f.startsWith(`.socaz-${extra.lebt}-`) ? /-([0-9]+)[.]sql[.]part$/.exec(f)?.[1] : undefined;
+    if (pid) spawnSync("sh", ["-c", `kill ${pid} 2>/dev/null`]);
+  }
   return { code: r.status, out: `${r.stdout}${r.stderr}`, files: readdirSync(backups).sort(), backups, zwischen, rest: readdirSync(zwischen).sort(), ms: Date.now() - start };
 }
 
