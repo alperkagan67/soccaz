@@ -9,7 +9,6 @@ import { INVITE_VALID_DAYS } from "@/server/venue-access-rules";
 // Backlog 746d: wie 746a; Fristzahlen aus der Konstante, sichtbarer Wortlaut gleich.
 const STELLEN: [datei: string, satz: string][] = [
   ["src/server/scheduled.ts", "Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß hat keine Halle"],
-  ["src/server/scheduled.ts", "Bis ${ABORT_BEFORE_START_HOURS} Stunde vor Anstoß hat keine Halle"],
   ["src/server/scheduled.ts", "Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß war das Spiel"],
   ["src/server/scheduled.ts", "Nach ${CONFIRM_WINDOW_HOURS} Stunden gilt es automatisch"],
   ["src/server/scheduling.ts", "mindestens ${MIN_LEAD_MS / 3_600_000} Stunden in der Zukunft"],

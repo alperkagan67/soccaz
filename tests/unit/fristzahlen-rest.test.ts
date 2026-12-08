@@ -44,3 +44,14 @@ describe("Erinnerung an die Ergebnis-Bestätigung (REMINDER_AFTER_HOURS)", () =>
     expect(job).toContain('kind: "result-24h"');
   });
 });
+
+describe("Nachtrag: Ergebnis-Mitteilung und Absage ohne Hallenzusage", () => {
+  const ergebnis = readFileSync("src/server/results.ts", "utf8");
+  it("Ergebnis-Mitteilung nennt CONFIRM_WINDOW_HOURS (48)", () => {
+    expect(ergebnis).toContain("Ohne Antwort gilt es nach ${CONFIRM_WINDOW_HOURS} Stunden automatisch.");
+    expect(ergebnis).not.toMatch(/gilt es nach [0-9]+ Stunden/);
+  });
+  it("Absage ohne Hallenzusage: Einzahl und Mehrzahl nach ABORT_BEFORE_START_HOURS", () => {
+    expect(jobs).toContain('`Bis ${ABORT_BEFORE_START_HOURS} ${ABORT_BEFORE_START_HOURS === 1 ? "Stunde" : "Stunden"} vor Anstoß hat keine Halle zugesagt.');
+  });
+});

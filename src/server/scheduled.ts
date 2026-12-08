@@ -148,7 +148,7 @@ export async function closeLobbiesAtDeadline(now: Date = new Date()): Promise<nu
           // läuft die Hallenanfrage noch (nur Hallen mit Zugang, keine hat zugesagt, keine ohne Zugang im Rennen), fällt das Spiel zur Frist aus. Nur zusätzlich: jeder andere Fall bleibt wie bisher.
           if (!(await hallenOhneZusage(tx, m))) return;
           if (await hasChargeRows(tx, m.id)) return; // Abbuchung angelaufen: der Job storniert nie (wie unten)
-          await cancelMatchTx(tx, m, null, hasLongLead(m.startsAt, await leadStart(tx, m)) ? `Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.` : `Bis ${ABORT_BEFORE_START_HOURS} Stunde vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.`);
+          await cancelMatchTx(tx, m, null, hasLongLead(m.startsAt, await leadStart(tx, m)) ? `Zur Frist ${FIX_DEADLINE_HOURS} Stunden vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.` : `Bis ${ABORT_BEFORE_START_HOURS} ${ABORT_BEFORE_START_HOURS === 1 ? "Stunde" : "Stunden"} vor Anstoß hat keine Halle zugesagt. Das Spiel fällt aus, es wurde nichts abgebucht.`);
           await tx.execute(sql`select pg_notify('lobby', ${m.id})`);
           cancelled += 1;
           return;
