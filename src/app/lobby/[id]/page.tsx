@@ -596,9 +596,9 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
             </div>
             <ul className="space-y-2 text-sm">
               {participants.filter((p) => p.teamId === t.id).map((p, i) => (
-                <li key={personRef(sicht, p.userId, p.name, i).key} className="flex items-center justify-between gap-2">
+                <li key={personRef(sicht, p.userId, p.name, i, p.gastSichtbar, p.profilOffen).key} className="flex items-center justify-between gap-2">
                   <span>
-                    <ParticipantName name={p.name} sicht={sicht} index={i} felderSichtbar={p.felderSichtbar} />
+                    <ParticipantName name={p.name} sicht={sicht} index={i} gastSichtbar={p.gastSichtbar} felderSichtbar={p.felderSichtbar} />
                     {p.isVerifiedPro && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-sm text-accent-fg">Profi</span>}
                     {p.isSubstitute && <span className="ml-2 text-sm text-muted">Ersatz</span>}
                     {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
@@ -630,8 +630,8 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
           {v.canManage && finalTeams.some((ft) => ft.confirmed) && <p className="text-sm text-muted" data-testid="zuweisung-setzt-zurueck">Weist du jemanden zu, müssen beide Captains neu bestätigen.</p>}
           <ul className="space-y-2 text-sm">
             {pendingStrangers.map((p, i) => (
-              <li key={personRef(sicht, p.userId, p.name, i).key} className="flex items-center justify-between gap-2">
-                <span><ParticipantName name={p.name} sicht={sicht} index={i} felderSichtbar={p.felderSichtbar} />{p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}</span>
+              <li key={personRef(sicht, p.userId, p.name, i, p.gastSichtbar, p.profilOffen).key} className="flex items-center justify-between gap-2">
+                <span><ParticipantName name={p.name} sicht={sicht} index={i} gastSichtbar={p.gastSichtbar} felderSichtbar={p.felderSichtbar} />{p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}</span>
                 {active && v.canManage && p.userId !== user?.id && (
                   <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={assignTargets} />
                 )}

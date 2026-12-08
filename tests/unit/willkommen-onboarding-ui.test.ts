@@ -14,7 +14,7 @@ import { PLAYER_ONBOARDING_STEPS, validatePlayerStep } from "@/lib/player-onboar
 
 // Vertrag 013 Version 3 (AC-26), Paket 4c: Die Oberfläche des Spieler-Onboardings folgt der gemeinsamen Quelle (src/lib/player-onboarding.ts). Auflage: Geburtsdatum, Zustimmung und Rücksprungziel
 // gelangen nie in den Entwurf im Browser; das Geburtsdatum steht nie im Klartext in der Kurzzeile. Das Browserverhalten prüft tests/e2e/willkommen-onboarding.spec.ts.
-const full: Werte = { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "ja", terms: "on", next: "/lobby/abc" };
+const full: Werte = { name: "Alex", city: "Essen", position: "Angriff", birthDate: "1995-05-05", gastProfil: "mitglieder", terms: "on", next: "/lobby/abc" };
 const stepsEinladung = buildPlayerSteps(false, true); // das Ziel ist eine Einladung: ohne Einstiegsweiche (Prüfung gleich validatePlayerStep)
 const stepsWeiche = buildPlayerSteps(); // ohne Einladungslink: mit Einstiegsweiche
 const props = (werte: Werte, fehler: Record<string, string> = {}): SchrittProps => ({
@@ -70,12 +70,16 @@ describe("Inhalt der Schritte", () => {
     for (const p of ["Torwart", "Abwehr", "Mittelfeld", "Angriff", "Flexibel"]) expect(out).toContain(`>${p}</option>`);
     expect((out.match(/<option /g) ?? []).length).toBe(6);
     expect(out).toContain('name="gastProfil"');
-    expect(out).toContain("Soll dein Profil auch für Gäste sichtbar sein?");
+    expect(out).toContain("Wer darf dein Profil sehen?");
+    for (const t of ["Nein, nur ich", "Angemeldete Mitglieder", "Auch Gäste ohne Anmeldung"]) expect(out).toContain(t);
     expect(out).not.toMatch(/name="gastProfil"[^>]*checked/); // nichts vorausgewählt
     const jung = markup(stepsEinladung, 2, { ...full, birthDate: "2010-01-01", gastProfil: "" });
-    expect(jung).toContain('data-testid="gast-profil-fest-aus"');
-    expect(jung).not.toContain('name="gastProfil"');
-    expect(jung).not.toMatch(/18|Alter|Jahre/); // keine Altersangabe im Hinweis
+    expect(jung).toContain("Wer darf dein Profil sehen?");
+    expect(jung).toContain("Nein, nur ich");
+    expect(jung).toContain("Angemeldete Mitglieder");
+    expect(jung).not.toContain("Auch Gäste ohne Anmeldung"); // Gäste-Freigabe gibt es nur ab 18
+    expect(jung).not.toMatch(/name="gastProfil"[^>]*checked/);
+    expect(jung).not.toMatch(/18|Alter|Jahre/); // keine Altersangabe im Hinweis
   });
 
   it("Schritt 3: die Einstiegsweiche (drei Wege) nur ohne Einladungslink, nichts vorausgewählt, nicht am Server (kein Feld im FormData der Aktion)", () => {
