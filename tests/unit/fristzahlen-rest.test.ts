@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ABORT_BEFORE_START_HOURS } from "@/lib/deadlines";
 import { HILFE_DE, HILFE_EN, type HilfeTexte } from "@/lib/hilfe-texte";
-import { CONFIRM_WINDOW_HOURS } from "@/lib/result-rules";
+import { CONFIRM_WINDOW_HOURS, REMINDER_AFTER_HOURS } from "@/lib/result-rules";
 
 // Rest aus dem Review zu 746: Fristzahlen aus der Konstante, die im Code auch wirklich gilt; sichtbarer Wortlaut bei heutigen Werten gleich.
 const hilfe = readFileSync("src/lib/hilfe-texte.ts", "utf8");
@@ -33,5 +33,14 @@ describe("Jobs: Absagegrund und verfallene Zahlung", () => {
     expect(jobs).toContain("now.getTime() - STALE_PAYMENT_HOURS * 3_600_000");
     expect(jobs).toContain("`Nicht abgeschlossen (${STALE_PAYMENT_HOURS} Stunden)`");
     expect(jobs).not.toMatch(/Nicht abgeschlossen \([0-9]+ Stunden\)/);
+  });
+});
+
+describe("Erinnerung an die Ergebnis-Bestätigung (REMINDER_AFTER_HOURS)", () => {
+  it("die Grenze kommt aus der Konstante (24); der gespeicherte Marker bleibt", () => {
+    expect(REMINDER_AFTER_HOURS).toBe(24);
+    const job = jobs.slice(jobs.indexOf("export async function sendResultReminders"));
+    expect(job).toContain("const cutoff = new Date(now.getTime() - REMINDER_AFTER_HOURS * 3_600_000);");
+    expect(job).toContain('kind: "result-24h"');
   });
 });

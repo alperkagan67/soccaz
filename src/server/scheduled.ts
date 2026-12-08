@@ -4,7 +4,7 @@ import { invites, matchRequests, matchResults, matches, notifications, reminders
 import { ABORT_BEFORE_START_HOURS, abortDeadline, dueReminders, dueWithGrace, FIX_DEADLINE_HOURS, fixDeadline, hasLongLead, lobbyDeadline, REMINDER_TEXT } from "@/lib/deadlines";
 import { users } from "@/db/schema";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
-import { CONFIRM_WINDOW_HOURS } from "@/lib/result-rules";
+import { CONFIRM_WINDOW_HOURS, REMINDER_AFTER_HOURS } from "@/lib/result-rules";
 import { matchHallRequests } from "@/db/schema-matchmaking";
 import { payments, settings } from "@/db/schema-finance";
 import { getAlerts } from "./finance";
@@ -200,9 +200,9 @@ export async function expireOldRequests(now: Date = new Date()): Promise<number>
   return rows.length;
 }
 
-/** Erinnert das andere Team nach 24 Stunden, ein gemeldetes Ergebnis zu bestätigen. */
+/** Erinnert das andere Team nach REMINDER_AFTER_HOURS Stunden, ein gemeldetes Ergebnis zu bestätigen. */
 export async function sendResultReminders(now: Date = new Date()): Promise<number> {
-  const cutoff = new Date(now.getTime() - 24 * 3_600_000);
+  const cutoff = new Date(now.getTime() - REMINDER_AFTER_HOURS * 3_600_000);
   const pending = await db
     .select({ result: matchResults, match: matches })
     .from(matchResults)
