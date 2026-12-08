@@ -58,8 +58,8 @@ describe("Listen im Look (L7c)", () => {
     expect(zaehle(s.mitspieler, "<PostForm ")).toBe(1);
     expect(zaehle(s.mitspieler, "<RequestPlayerButton")).toBe(1);
     expect(zaehle(s.rangliste, "<PersonName")).toBe(2);
-    expect(s.rangliste).toContain("personRef(sicht, p.id, p.name, i, p.gastSichtbar)");
-    expect(s.mitspieler).toContain("personRef(sicht, p.userId, p.name, i)");
+    expect(s.rangliste).toContain("personRef(sicht, p.id, p.name, i, p.gastSichtbar, p.profilOffen)");
+    expect(s.mitspieler).toContain("personRef(sicht, p.userId, p.name, i, p.gastSichtbar, p.profilOffen)");
   });
 });
 

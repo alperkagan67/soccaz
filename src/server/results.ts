@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, inArray, isNotNull, lt, or, sql } from "drizzle-orm";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -64,6 +65,8 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
       teamId: matchEvents.teamId,
       userId: matchEvents.userId,
       scorer: users.name,
+      profilOffen: sql<boolean>`coalesce(${users.profilePublic}, false)`,
+      gastSichtbar: gastSichtbarSpalte(),
       minute: matchEvents.minute,
       createdAt: matchEvents.createdAt,
     })
@@ -114,7 +117,7 @@ export async function getMatchPage(matchId: string, viewer?: Viewer | null) {
   const votingOpen = match.status === "played" && Boolean(match.finalizedAt) && !match.mvpClosedAt && Date.now() - match.finalizedAt!.getTime() <= MVP_WINDOW_HOURS * 3_600_000;
   const iPlayed = viewer ? participants.some((p) => p.userId === viewer.id && !p.noShow) : false;
   const [myVoteRow] = viewer && votingOpen && iPlayed ? await db.select({ candidateId: mvpVotes.candidateId }).from(mvpVotes).where(and(eq(mvpVotes.matchId, matchId), eq(mvpVotes.voterId, viewer.id))) : [];
-  const [mvp] = match.mvpUserId ? await db.select({ id: users.id, name: users.name }).from(users).where(eq(users.id, match.mvpUserId)) : [];
+  const [mvp] = match.mvpUserId ? await db.select({ id: users.id, name: users.name, profilOffen: users.profilePublic, gastSichtbar: gastSichtbarSpalte() }).from(users).where(eq(users.id, match.mvpUserId)) : [];
   const noShowOpen = match.status === "played" && Date.now() - match.startsAt.getTime() <= NO_SHOW_WINDOW_DAYS * 86_400_000;
 
   return {

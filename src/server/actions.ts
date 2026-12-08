@@ -51,9 +51,10 @@ export async function completeOnboardingAction(_prev: ActionState, formData: For
   }
 
   const now = new Date();
-  // Neukonten sind für Mitglieder sichtbar (Standard); die Gäste-Wahl läuft durch dieselben Regeln wie in den Einstellungen. Die Selbstauskunft 18+ ist hier erfüllt: gastSichtbar ist nur ab 18 wahr.
-  const gastWahl = entscheideGastProfil({ vorherGast: false, vorherEntschieden: false, wahl: parsed.input.gastSichtbar ? "ja" : "nein", profilePublic: true, ueber18: parsed.input.gastSichtbar, jetzt: now });
-  if ("fehler" in gastWahl) throw new Error(gastWahl.fehler); // kann nicht eintreten (profilePublic ist wahr, ueber18 folgt der Wahl)
+  // Neukonten sind standardmäßig privat (Nutzerentscheid 2026-12-04); die Person wählt: nur ich, Mitglieder oder (ab 18) auch Gäste. Die Gäste-Wahl läuft durch dieselben Regeln wie in den Einstellungen; die Selbstauskunft 18+ ist hier erfüllt: "gast" gibt es nur ab 18.
+  const sicht = parsed.input.profilSicht;
+  const gastWahl = entscheideGastProfil({ vorherGast: false, vorherEntschieden: false, wahl: sicht === "gast" ? "ja" : "nein", profilePublic: sicht !== "privat", ueber18: sicht === "gast", jetzt: now });
+  if ("fehler" in gastWahl) throw new Error(gastWahl.fehler); // kann nicht eintreten ("gast" setzt profilePublic und ueber18)
   const updated = await db
     .update(users)
     .set({
@@ -64,6 +65,8 @@ export async function completeOnboardingAction(_prev: ActionState, formData: For
       termsAcceptedAt: now,
       onboardedAt: now,
       // Profil für Gäste: nur bei ausdrücklicher Wahl ab 18 an (parsePlayerOnboarding entscheidet), sonst aus; die Regeln stehen an EINER Stelle (entscheideGastProfil: nie für Gäste ohne "für Mitglieder sichtbar"); die Wahl-Zeit steht immer (auch unter 18, dort ohne Wahl): kein Hinweis "Profil für Gäste sichtbar machen?" bei Neukonten
+      profilePublic: sicht !== "privat",
+      rankingsVisible: parsed.input.inRanglisten,
       profileGuestVisible: gastWahl.gast,
       profileGuestDecidedAt: now,
     })

@@ -68,7 +68,9 @@ test("Hallenbetreiber sieht die Teilnehmer namenfrei, Mitspieler sehen Namen", a
   const { b, matchId } = await setupLobby(browser, "lsh");
   await b.goto(`/lobby/${matchId}`); // beide Captains sind mit der Annahme eingeteilt
   await expect(b.getByTestId("participant-name")).toHaveCount(2, { timeout: 60_000 });
-  await expect(b.getByTestId("participant-name").first()).toHaveAttribute("data-sicht", "member");
+  // Nutzerentscheid C (neue Profile privat): der Captain des anderen Teams sieht nur den Namen ("name"), keine Profilfelder; die eigene Zeile bleibt "member" (src/lib/profil-felder.ts, Gruppe je Seite)
+  await expect(b.getByTestId("participant-name").filter({ hasText: "Spieler lsha" })).toHaveAttribute("data-sicht", "name");
+  await expect(b.getByTestId("participant-name").filter({ hasText: "Spieler lshb" })).toHaveAttribute("data-sicht", "member");
 
   const boss = await (await browser.newContext()).newPage();
   await newUser(boss, "lsb");

@@ -83,12 +83,12 @@ describe("Hilfe-Texte", () => {
     expect(zahlungsWorte(turniere.split("{hinweis}").join(" ")), "kein Zahlungswort (Modus Zahlungen AUS); der Hinweissatz selbst ist erlaubt").toEqual([]);
   });
   it("Profil: privat = nur der Name; Geburtsdatum und E-Mail sehen andere nicht (Entwurf 4c Abschnitt 4)", () => {
-    expect(quelle).toContain("dann sehen andere Spieler nur deinen Namen");
+    expect(quelle).toContain("bei einem privaten Profil ohne Link zu deinem Profil");
     expect(quelle).toContain("Dein Geburtsdatum und deine E-Mail sehen andere Spieler nicht.");
     expect(quelle).not.toContain("sieht niemand");
   });
   it("Profil für Gäste: nur auf ausdrückliche Erlaubnis, der Umfang kommt aus der einen Quelle GAST_SICHT_TEXT, Gäste sehen auf dem Profil weder kommende Spiele noch Ergebnisse (öffentliche Spiele bleiben auf /spiele sichtbar)", () => {
-    expect(quelle).toContain("sehen dein Profil nur, wenn du es dafür ausdrücklich erlaubst");
+    expect(quelle).toContain("sehen dein Profil nur, wenn du es ab 18 dafür ausdrücklich erlaubst");
     expect(quelle).toContain("{gast}"); // Platzhalter; HILFE_DE.gastSicht ist GAST_SICHT_TEXT (hilfe-texte.test.ts)
     expect(quelle).toContain("Auf deinem Profil sehen Gäste keine kommenden Spiele und keine Ergebnisse");
   });
