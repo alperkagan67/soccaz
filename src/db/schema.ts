@@ -38,7 +38,10 @@ export const users = pgTable(
   city: text("city"),
   position: text("position"),
   isVerifiedPro: boolean("is_verified_pro").notNull().default(false),
-  profilePublic: boolean("profile_public").notNull().default(true), // sichtbar für angemeldete Mitglieder
+  // sichtbar für angemeldete Mitglieder; NEUE Konten sind standardmäßig privat (Nutzerentscheid 2026-12-04, Migration 0068), bestehende Konten behalten ihren Wert
+  profilePublic: boolean("profile_public").notNull().default(false),
+  // erscheint mit Namen (ohne Link, wenn das Profil privat ist) in Spieler- und Ranglisten; Bestandskonten an, im Willkommen unter 18 aus (das Alter wird nie gespeichert)
+  rankingsVisible: boolean("rankings_visible").notNull().default(true),
   // Profil für Gäste (ohne Anmeldung) sichtbar: eigene, getrennte Wahl (Entscheid t2q, Variante B). Standard AUS; nur zusammen mit profilePublic (CHECK in der Migration). Wirkt erst mit der Wahl der Person.
   profileGuestVisible: boolean("profile_guest_visible").notNull().default(false),
   // Wann die Person die Wahl getroffen hat (Willkommen oder Einstellungen); NULL = nie gefragt (Bestandskonten): steuert den Hinweis, speichert kein Alter.

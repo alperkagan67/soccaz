@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { closeContexts, createTeam, newUser, run } from "./helpers";
-import { query, setPlatformSetting } from "./helpers-db";
+import { profilFuerMitglieder, query, setPlatformSetting } from "./helpers-db";
 import { ZAHLUNGEN_AUS_HINWEIS } from "@/lib/zahlungen-aus";
 import { clickReady, clickWhenReady } from "./flows";
 
@@ -115,6 +115,7 @@ test("Profile: Steckbrief, Form, Elo-Verlauf, Direktvergleich", async ({ browser
   const b = await (await browser.newContext()).newPage();
   await newUser(a, "pfa");
   await newUser(b, "pfb");
+  await profilFuerMitglieder(`pfa-${run}@test.local`, `pfb-${run}@test.local`);
   const nameA = `Profil A ${run}`;
   const nameB = `Profil B ${run}`;
   await createTeam(a, nameA);
@@ -225,6 +226,7 @@ test("Spielerprofil wie ein Gamer-Profil: Spitzname, Nummer, Farbe, kommende und
   await a.getByText("Violett").evaluate((el) => (el.closest("label")!.querySelector("input") as HTMLInputElement).click());
   await clickWhenReady(a, "Profil speichern");
   await expect(a.getByText("Gespeichert.").first()).toBeVisible();
+  await profilFuerMitglieder(id); // neue Konten sind privat (0068); das Formular hat privat gespeichert
 
   // ein kommendes Spiel und zwölf gespielte (zwei Seiten Verlauf)
   const upcoming = (await query<{ id: string }>("insert into matches (home_team_id, away_team_id, starts_at, duration_min, status) values ($1, $2, now() + interval '3 days', 60, 'confirmed') returning id", [team, rival]))[0].id;

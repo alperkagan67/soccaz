@@ -75,9 +75,12 @@ const ohneKommentare = (t: string) => t.replace(/\/\*[\s\S]*?\*\//g, "").split("
 const dateien = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(path.join(dir, e.name)) : /\.(ts|tsx)$/.test(e.name) ? [path.join(dir, e.name)] : []));
 const direkterAufruf = (t: string) => /\bsignOut\s*\(/.test(ohneKommentare(t));
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const QUELLEN = dateien("src").map((f) => ({ f, text: readFileSync(f, "utf8") }));
+
 describe("Wächter: kein direkter signOut-Aufruf außerhalb der Hilfsfunktion", () => {
   it("in src/ ruft nur src/server/abmelden.ts signOut( auf", () => {
-    const treffer = dateien("src").filter((f) => direkterAufruf(readFileSync(f, "utf8"))).map((f) => f.split(path.sep).join("/"));
+    const treffer = QUELLEN.filter((q) => direkterAufruf(q.text)).map((q) => q.f.split(path.sep).join("/"));
     expect(treffer).toEqual(["src/server/abmelden.ts"]);
   });
   it("Gegenprobe: der Wächter erkennt einen direkten Aufruf, ignoriert Kommentare und Namensteile", () => {
@@ -100,7 +103,7 @@ const importiertSignOut = (t: string) => {
 
 describe("Wächter: signOut wird nur in der Hilfsfunktion importiert", () => {
   it("in src/ importiert nur src/server/abmelden.ts signOut aus dem Auth-Modul (src/auth.ts definiert es)", () => {
-    const treffer = dateien("src").map((f) => f.split(path.sep).join("/")).filter((f) => f !== "src/auth.ts" && importiertSignOut(readFileSync(f, "utf8")));
+    const treffer = QUELLEN.filter((q) => importiertSignOut(q.text)).map((q) => q.f.split(path.sep).join("/")).filter((f) => f !== "src/auth.ts");
     expect(treffer).toEqual(["src/server/abmelden.ts"]);
   });
   it("Gegenprobe: Alias, Namensraum-Import und Re-Export werden erkannt, andere Importe und Kommentare nicht", () => {

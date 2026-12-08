@@ -91,11 +91,12 @@ describe("Dauer-Tokens (DESIGN.md)", () => {
   });
 });
 
+// Backlog 721f: CSS EINMAL beim Laden der Datei bauen (der Tailwind-Lauf dauert unter Last länger als das Test-Zeitlimit).
+const { compile, optimize } = await import("@tailwindcss/node");
+const out = optimize((await compile(css, { base: root, onDependency() {} })).build([]), { minify: true }).code;
+
 describe("Auslieferung (Tailwind/Lightning-CSS)", () => {
   it("die drei Tokens und die Reduced-Motion-Ausnahme stehen im AUSGELIEFERTEN (optimierten) CSS; Zeiten dürfen als .12s statt 120ms erscheinen und bleiben < 150 ms bzw. 600 ms", async () => {
-    const { compile, optimize } = await import("@tailwindcss/node");
-    const built = (await compile(css, { base: root, onDependency() {} })).build([]);
-    const out = optimize(built, { minify: true }).code;
     const ms = (v: string) => {
       const m = /^\s*(-?\d*\.?\d+)(ms|s)\s*$/.exec(v);
       return m ? (m[2] === "s" ? Math.round(parseFloat(m[1]) * 1000) : parseFloat(m[1])) : Number.NaN;

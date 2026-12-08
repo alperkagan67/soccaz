@@ -13,10 +13,13 @@ const POSITIONS = ["Torwart", "Abwehr", "Mittelfeld", "Angriff", "Flexibel"];
 
 export type GamerProfile = { nickname: string | null; accentColor: string | null; shirtNumber: number | null; favoriteClub: string | null; strongFoot: string | null };
 
-export function ProfileForm({ name, city, position, profilePublic, gastSichtbar, gastEntschieden, bio, gamer }: { name: string; city: string | null; position: string | null; profilePublic: boolean; gastSichtbar: boolean; gastEntschieden: boolean; bio: string | null; gamer: GamerProfile }) {
+export function ProfileForm({ name, city, position, profilePublic, inRanglisten, gastSichtbar, gastEntschieden, bio, gamer }: { name: string; city: string | null; position: string | null; profilePublic: boolean; inRanglisten: boolean; gastSichtbar: boolean; gastEntschieden: boolean; bio: string | null; gamer: GamerProfile }) {
   const { state, pending, onSubmit, formAction } = useFormAction(updateProfileAction);
   // Wahl "für Gäste sichtbar": bei Bestandskonten ohne Wahl nichts vorausgewählt; das Häkchen "mindestens 18" erscheint nur beim Einschalten (nicht gespeichert)
   const [gast, setGast] = useState(gastEntschieden || gastSichtbar ? (gastSichtbar ? "ja" : "nein") : "");
+  // "In Ranglisten anzeigen": das Wieder-Einschalten verlangt "mindestens 18" (das Alter ist nirgends gespeichert; das Häkchen auch nicht)
+  const [rang, setRang] = useState(inRanglisten);
+  const rangBraucht18 = rang && !inRanglisten && !(gast === "ja" && !gastSichtbar); // dasselbe Häkchen bedient die Gäste-Wahl, wenn sie gerade eingeschaltet wird
   return (
     <form action={formAction} onSubmit={onSubmit} className="card space-y-3">
       <div>
@@ -90,6 +93,23 @@ export function ProfileForm({ name, city, position, profilePublic, gastSichtbar,
           <span className="block text-xs text-muted">Andere angemeldete Mitglieder sehen Name, Statistik, Abzeichen und Teams. Dein Geburtsdatum und deine E-Mail sieht niemand. Gäste sehen dein Profil nur, wenn du es unten ausdrücklich erlaubst.</span>
         </span>
       </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="hidden" name="rankingsFeld" value="1" />
+        <input type="checkbox" name="inRanglisten" checked={rang} onChange={(e) => setRang(e.target.checked)} className="mt-1" data-testid="in-ranglisten" />
+        <span>
+          In Ranglisten anzeigen
+          <span className="block text-xs text-muted">Dein Name steht dann mit Wertung, Spielen und Toren in den Spieler- und Ranglisten der Plattform, bei privatem Profil ohne Link zu deinem Profil. Ausgeschaltet fehlst du dort.</span>
+        </span>
+      </label>
+      {rangBraucht18 && (
+        <label className="flex items-start gap-2 text-sm" data-testid="rang-18">
+          <input type="checkbox" name="ueber18" className="mt-1" />
+          <span>
+            Ich bin mindestens 18 Jahre alt.
+            <span className="block text-xs text-muted">Das Häkchen wird nicht gespeichert. Es ist nötig, um dich wieder in die Ranglisten aufzunehmen.</span>
+          </span>
+        </label>
+      )}
       <fieldset className="space-y-2" id="gast-profil" data-testid="gast-profil">
         <legend className="label">Auch für Gäste sichtbar?</legend>
         <p className="text-sm text-muted">Gäste sind Besucher ohne Anmeldung. Sie sehen dann {GAST_SICHT_TEXT}. Du kannst das jederzeit ändern. Das geht nur, wenn dein Profil auch für angemeldete Mitglieder sichtbar ist.</p>

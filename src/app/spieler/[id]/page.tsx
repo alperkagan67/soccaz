@@ -14,6 +14,7 @@ import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { profilIndexierungAn } from "@/server/profil-sicht";
 import { GastProfilHinweis } from "./GastProfilHinweis";
 import { getCurrentUser } from "@/server/session";
+import { getViewerSicht } from "@/server/viewer-sicht";
 import { positionAnzeige } from "@/lib/position-anzeige";
 
 // Entscheid t2q (Variante B, ersetzt AC-17 vom 2026-11-24 für gast-sichtbare Profile): Gäste sehen NUR Profile, die die Person für Gäste sichtbar gemacht hat; alle anderen leiten zur Anmeldung (kein Name im HTML, kein Orakel). Suchmaschinen: standardmäßig nie (noindex); `index` nur mit dem Schalter profile_index_enabled UND gast-sichtbarem Profil. Der Name steht im Titel für Angemeldete und für gast-sichtbare Profile; (alt: nie im Head für Gäste oder Suchmaschinen).
@@ -21,9 +22,10 @@ export async function generateMetadata({ params }: PageProps<"/spieler/[id]">): 
   const { id } = await params;
   const viewer = await getCurrentUser();
   const nein = { index: false, follow: false };
+  if (viewer && viewer.id !== id && (await getViewerSicht()).sicht === "hall") return { title: "Spielerprofil", robots: nein }; // reiner Hallenbetreiber: nie Namen von Spielern
   const p = await getPlayerProfile(id, viewer ? { id: viewer.id, role: viewer.role } : null); // Gast: null, wenn nicht gast-sichtbar (kein Name im Head)
   if (!p || p.hidden) return { title: "Spielerprofil", robots: nein };
-  const indexierbar = p.user.profileGuestVisible && p.user.profilePublic && (await profilIndexierungAn());
+  const indexierbar = p.user.gastSichtbar && p.user.profilePublic && (await profilIndexierungAn());
   return { title: p.user.name, robots: indexierbar ? { index: true, follow: true } : nein };
 }
 
@@ -79,6 +81,15 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
   const sp = await searchParams;
   const page = Math.max(1, Number(typeof sp.seite === "string" ? sp.seite : 1) || 1);
   const viewer = await getCurrentUser();
+  // Reiner Hallenbetreiber (kein Mitgliedsbezug): nie Spielername oder -daten, serverseitig (Security-Delta C); das eigene Profil bleibt erreichbar
+  if (viewer && viewer.id !== id && (await getViewerSicht()).sicht === "hall") {
+    return (
+      <div className="space-y-2" data-testid="profil-nicht-sichtbar">
+        <h1 className="text-3xl font-bold">Spielerprofil</h1>
+        <p className="text-muted">Dieses Profil ist nicht sichtbar.</p>
+      </div>
+    );
+  }
   const p = await getPlayerProfile(id, viewer ? { id: viewer.id, role: viewer.role } : null);
   // Gäste: nur gast-sichtbare Profile; sonst (auch bei unbekannter Kennung) Anmeldung mit Rücksprung, kein Name im ausgelieferten HTML
   if (!viewer && !p) redirect(`/anmelden?next=${encodeURIComponent(`/spieler/${id}`)}`);
@@ -147,7 +158,12 @@ export default async function PlayerPage({ params, searchParams }: PageProps<"/s
           </p>
         )}
         {!gast && <FormChips form={p.form} />}
-        {p.isSelf && !user.profilePublic && <p className="text-sm text-accent-fg">Dein Profil ist privat – nur du siehst diese Seite.</p>}
+        {p.isSelf && !user.profilePublic && (
+          <p className="text-sm text-accent-fg">
+            Dein Profil ist privat – nur du siehst diese Seite. Dein Name steht trotzdem in Teams, Lobbys und Ergebnissen.{" "}
+            <Link href="/app/einstellungen/profil" className="underline">In den Einstellungen freigeben</Link>
+          </p>
+        )}
         {p.isSelf && user.profilePublic && <GastProfilHinweis entschieden={Boolean(user.profileGuestDecidedAt)} />}
         {p.isSelf && (
           <Link href="/app/einstellungen/profil" className="btn btn-ghost !px-3 text-sm">

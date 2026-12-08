@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { users } from "@/db/schema";
 import { getSetting } from "./settings";
 
@@ -13,10 +13,16 @@ export const istGastSichtbar = (u: Zeile | null | undefined): boolean => Boolean
 /** Dieselbe Bedingung für Datenbankabfragen (users). */
 export const gastSichtbarWhere = () => and(eq(users.profilePublic, true), eq(users.profileGuestVisible, true), isNull(users.bannedAt), isNotNull(users.onboardedAt));
 
+/** Dieselbe Bedingung als Spalte (boolean, nie null) für Auswahllisten: `gastSichtbar: gastSichtbarSpalte()`. */
+export const gastSichtbarSpalte = () => sql<boolean>`coalesce(${gastSichtbarWhere()}, false)`;
+
 /** Dürfen Suchmaschinen gast-sichtbare Profile aufnehmen? Einstellung `profile_index_enabled`, Standard AUS (noindex). */
 export async function profilIndexierungAn(): Promise<boolean> {
   return (await getSetting<boolean>("profile_index_enabled", false)) === true;
 }
 
-/** "Öffentlich sichtbarer Spieler" für angemeldete Betrachter: Profil öffentlich, nicht gesperrt, eingerichtet. Eine Bedingung für Listen und Anfragen. */
-export const oeffentlichSichtbarWhere = () => and(eq(users.profilePublic, true), isNull(users.bannedAt), isNotNull(users.onboardedAt));
+/** Eingerichtetes, nicht gesperrtes Konto, unabhängig von der Profil-Sichtbarkeit (Name bleibt in Teams und Anzeigen sichtbar, Nutzerentscheid 2026-12-04). */
+export const eingerichtetWhere = () => and(isNull(users.bannedAt), isNotNull(users.onboardedAt));
+
+/** Erscheint in den plattformweiten Spieler- und Ranglisten (Einstellung "In Ranglisten anzeigen"): mit Namen, aber nur mit Link, wenn das Profil öffentlich ist (profilePublic). */
+export const ranglistenWhere = () => and(eq(users.rankingsVisible, true), isNull(users.bannedAt), isNotNull(users.onboardedAt));
