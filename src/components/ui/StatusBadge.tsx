@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 export type BadgeStatus = "ok" | "warn" | "danger" | "info" | "neutral";
 
 // Symbol je Status: die Form trägt den Zustand mit, nicht nur die Farbe (Vertrag 013 AC-3, 012 AC-12)
-const ICON: Record<BadgeStatus, string> = { ok: "✓", warn: "▲", danger: "✕", info: "i", neutral: "•" };
+const ICON: Record<BadgeStatus, string> = { ok: "✓", warn: "▲", danger: "!", info: "i", neutral: "•" };
 
 // Schrift in der Status-Farbe auf der Tönung (Kontrast je Thema im Test gemessen); Orange kommt nicht vor
 const TONE: Record<BadgeStatus, string> = {
