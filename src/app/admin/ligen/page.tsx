@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
@@ -6,9 +5,10 @@ import { DateField } from "@/components/ui/DateField";
 import { CITIES } from "@/lib/validation";
 import { addLeagueTeamAction, createLeagueAction, finishLeagueAction, removeLeagueTeamAction } from "@/server/league-actions";
 import { getLeague, listLeagues } from "@/server/leagues";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Ligen" };
+export const generateMetadata = adminMetadata("admin", "Admin: Ligen");
 
 export default async function AdminLeaguesPage() {
   await requirePermission("admin", "/admin/ligen");

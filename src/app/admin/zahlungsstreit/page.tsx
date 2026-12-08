@@ -1,13 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { Pager } from "@/components/Pager";
 import { DISPUTE_STATUS_LABEL } from "@/lib/dispute-labels";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { listDisputes } from "@/server/payments/dispute-admin";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Zahlungsstreit" };
+export const generateMetadata = adminMetadata("admin", "Admin: Zahlungsstreit");
 
 export default async function DisputesPage({ searchParams }: PageProps<"/admin/zahlungsstreit">) {
   await requirePermission("admin", "/admin/zahlungsstreit");

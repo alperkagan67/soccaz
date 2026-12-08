@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { getT } from "@/server/locale";
 import { TeamColorDot } from "@/components/TeamColor";
 import { LinkButton } from "@/components/ui/LinkButton";
@@ -17,13 +18,14 @@ const TONE = { registration: "info", payment: "info", running: "ok", finished: "
  * Turnier-Variante von /app (TURNIER_ONLY): nur "Meine Turniere" und "Meine Teams", keine Spiele, Herausforderungen und Spielarten.
  * Eine Hauptaktion im Seitenkopf: zu den Turnieren.
  */
-export async function TurnierDashboard({ user }: { user: { id: string; name: string; position: string | null; city: string | null } }) {
+export async function TurnierDashboard({ user, hinweis }: { user: { id: string; name: string; position: string | null; city: string | null }; hinweis?: ReactNode }) {
   const [turniere, teams, aus] = await Promise.all([myTournamentsAsPlayerOrOrganizer(user.id), listMyTeams(user.id), zahlungenAus()]);
   const firstName = user.name.split(" ")[0];
   const { t: tr, locale } = await getT();
   const offen = turniere.filter((t) => t.status !== "finished" && t.status !== "cancelled").length;
   return (
     <PageShell width="narrow">
+      {hinweis}
       <PageHeader
         standLabel={tr("app.yourStatus")}
         title={tr("app.greeting", { name: firstName })}

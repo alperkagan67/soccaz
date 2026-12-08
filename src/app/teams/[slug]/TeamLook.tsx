@@ -114,7 +114,7 @@ export function StatKarten({ items, label, betont }: { items: { label: string; v
 }
 
 /** Torjäger: dieselbe Sichtbarkeit wie `TopScorers` (nur die Sicht „member“, sonst nichts). */
-export function Torjaeger({ scorers, sichtbar }: { scorers: { id: string; name: string; goals: number }[]; sichtbar: boolean }) {
+export function Torjaeger({ scorers, sichtbar }: { scorers: { id: string; name: string; profilOffen: boolean; goals: number }[]; sichtbar: boolean }) {
   if (!sichtbar || scorers.length === 0) return null;
   return (
     <section className="space-y-2" aria-label="Torjäger" data-testid="top-scorers">
@@ -122,10 +122,17 @@ export function Torjaeger({ scorers, sichtbar }: { scorers: { id: string; name: 
       <ol className="lk-liste">
         {scorers.map((s, i) => (
           <li key={s.id} className="lk-karte lk-kaderzeile">
-            <Link href={`/spieler/${s.id}`} className="lk-kaderlink">
-              <span className="lk-kader-nr" aria-hidden>{i + 1}.</span>
-              <span className="lk-kader-name">{s.name}</span>
-            </Link>
+            {s.profilOffen ? (
+              <Link href={`/spieler/${s.id}`} className="lk-kaderlink">
+                <span className="lk-kader-nr" aria-hidden>{i + 1}.</span>
+                <span className="lk-kader-name">{s.name}</span>
+              </Link>
+            ) : (
+              <span className="lk-kaderlink" data-testid="scorer-ohne-link">
+                <span className="lk-kader-nr" aria-hidden>{i + 1}.</span>
+                <span className="lk-kader-name">{s.name}</span>
+              </span>
+            )}
             <span className="lk-kader-wert">{s.goals} Tore</span>
           </li>
         ))}

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PersonName } from "@/components/PersonName";
-import { personRef } from "@/lib/lobby-namen";
+import { personRef, zeigtProfilfelder } from "@/lib/lobby-namen";
 import { formatDate, toBerlinInputValue } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { listPosts } from "@/server/freeplayers";
@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "Mitspieler gesucht" };
 export default async function FreePlayersPage({ searchParams }: PageProps<"/mitspieler">) {
   const sp = await searchParams;
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
-  const [{ user, sicht }, posts] = await Promise.all([getViewerSicht(), listPosts({ city })]); // AC-17: Name und Link nur für Angemeldete, Position nur für Angemeldete
+  const { user, sicht } = await getViewerSicht();
+  const posts = await listPosts({ city }, sicht !== "member"); // AC-17: Name und Link nur für Angemeldete, Position nur für Angemeldete
   const adminTeams = user?.onboardedAt ? await myAdminTeams(user.id) : [];
   const min = toBerlinInputValue(new Date()).slice(0, 10);
 
@@ -34,7 +35,7 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
       )}
 
       {user?.onboardedAt ? (
-        <PostForm defaultCity={user.city} min={min} />
+        <PostForm defaultCity={user.city} min={min} profilOeffentlich={user.profilePublic} />
       ) : (
         <p className="card text-sm text-muted">
           <Link href="/anmelden?next=/mitspieler" className="text-accent-fg underline">Melde dich an</Link>, um dich einzutragen.
@@ -59,8 +60,8 @@ export default async function FreePlayersPage({ searchParams }: PageProps<"/mits
             <li key={p.id} className="card space-y-1">
               <div className="flex items-center justify-between gap-2">
                 <span>
-                  <PersonName person={personRef(sicht, p.userId, p.name, i)} className="font-semibold" />
-                  <span className="block text-sm text-muted">{[sicht === "member" ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
+                  <PersonName person={personRef(sicht, p.userId, p.name, i, p.gastSichtbar, p.profilOffen)} className="font-semibold" />
+                  <span className="block text-sm text-muted">{[zeigtProfilfelder(sicht, p.gastSichtbar, p.profilOffen) ? positionAnzeige(p.position) : null, p.city].filter(Boolean).join(" · ")}</span>
                 </span>
                 <span className="text-right text-sm">{formatDate(new Date(`${p.day}T12:00:00Z`))}</span>
               </div>

@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -11,11 +10,12 @@ import { matchEntries, matchHeader, matchMoneyOf, playerFinance } from "@/server
 import { cancelWithRefundAction, manualRefundAction, recordExpenseAction, retryRefundAction, writeOffRefundAction } from "@/server/admin-finance-actions";
 import { CancelWithRefund } from "./CancelWithRefund";
 import { getCancelState, listFailedRefundsOfMatch } from "@/server/payments/refund";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { listZahlstandUnbekannt } from "@/server/payments/state-unknown-admin";
 import { ZahlstandSpielHinweis } from "../../ZahlstandListe";
 
-export const metadata: Metadata = { title: "Admin: Spiel-Finanzen" };
+export const generateMetadata = adminMetadata("finance", "Admin: Spiel-Finanzen");
 
 const KIND: Record<string, string> = { topup: "Aufladung", fee: "Gebühr", promo_credit: "Bonus", match_share: "Startgebühr", refund: "Erstattung", venue_cost: "Hallenkosten", adjustment: "Korrektur", chargeback: "Rückbuchung" };
 

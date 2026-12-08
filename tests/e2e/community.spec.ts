@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { addParticipant, addTeamMember, closeContexts, createTeam, newUser, run, seedUser, testDb } from "./helpers";
-import { query, userIdByEmail } from "./helpers-db";
+import { profilFuerMitglieder, query, userIdByEmail } from "./helpers-db";
 import { clickWhenReady, clickReady } from "./flows";
 
 test.describe.configure({ mode: "serial" });
@@ -92,6 +92,7 @@ test("Spielerprofil, Teamseite, Rangliste und Spieler des Spiels", async ({ brow
   const mate = await seedUser("cmate", `Mitspieler ${run}`);
   const rival = await seedUser("crival", `Gegner ${run}`);
   const hidden = await seedUser("chide", `Privat ${run}`);
+  await profilFuerMitglieder(star, mate, rival);
   await testDb().query("update users set profile_public = false where id = $1", [hidden]);
 
   // Teams und ein gespieltes, abgeschlossenes Spiel 3:1 direkt in der Datenbank
@@ -137,7 +138,9 @@ test("Spielerprofil, Teamseite, Rangliste und Spieler des Spiels", async ({ brow
   await expect(viewer.getByText("Dieses Profil ist nicht öffentlich.")).toBeVisible();
   // Spielerliste: die Namenssuche gilt nur angemeldet (AC-17, Entscheid t2q 2026-11-24); Gäste sehen Initialen ohne Link (Details: namen-listen.spec.ts)
   await viewer.goto(`/spieler?q=${encodeURIComponent(`Privat ${run}`)}`);
-  await expect(viewer.getByText("Keine Spieler gefunden.")).toBeVisible();
+  // privates Profil: Name bleibt in der Liste, aber ohne Link (Nutzerentscheid C, 2026-12-04)
+  await expect(viewer.getByTestId("person-name").filter({ hasText: `Privat ${run}` })).toBeVisible();
+  await expect(viewer.locator(`main a[href="/spieler/${hidden}"]`)).toHaveCount(0);
   await viewer.goto(`/spieler?q=${encodeURIComponent(`Torjaeger ${run}`)}`);
   await expect(viewer.getByRole("link", { name: new RegExp(`Torjaeger ${run}`) })).toBeVisible();
 
