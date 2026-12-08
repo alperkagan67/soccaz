@@ -34,7 +34,10 @@ afterAll(() => {
   else process.env.TZ = vorher;
 });
 
-describe.each(["UTC", "Europe/Berlin"])("Assistent: Preis-Stichtag = Berliner Kalendertag (Prozess-Zeitzone %s)", (zone) => {
+describe.each([
+  ["UTC", 0],
+  ["Europe/Berlin", -60],
+])("Assistent: Preis-Stichtag = Berliner Kalendertag (Prozess-Zeitzone %s)", (zone, januarVersatz) => {
   it.each([
     ["2026-12-07T22:30:00Z", "2026-12-07"], // 23:30 Winterzeit
     ["2026-12-07T23:30:00Z", "2026-12-08"], // 00:30 Winterzeit
@@ -43,6 +46,7 @@ describe.each(["UTC", "Europe/Berlin"])("Assistent: Preis-Stichtag = Berliner Ka
     ["2026-10-24T22:30:00Z", "2026-10-25"], // Nacht der Umstellung auf Winterzeit
   ])("%s → %s", async (jetzt, tag) => {
     process.env.TZ = zone;
+    expect(new Date("2026-01-15T12:00:00Z").getTimezoneOffset(), "Prozess-Zeitzone greift").toBe(januarVersatz);
     expect(await stichtag(jetzt)).toBe(tag);
   });
 });
