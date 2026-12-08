@@ -31,7 +31,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
   if (!header) notFound();
   const [players, entries, money, failedRefunds] = await Promise.all([playerFinance(id), matchEntries(id), matchMoneyOf([id]), listFailedRefundsOfMatch(id)]);
   const cancelState = await getCancelState(id);
-  const zahlstand = (await listZahlstandUnbekannt()).find((e) => e.matchId === id);
+  const zahlstand = (await listZahlstandUnbekannt()).find((e) => e.id === id);
   const offen = header.status === "lobby" || header.status === "confirmed";
   const abgesagt = header.status === "cancelled";
   // Grund der Absage (Klartext steht allein am Spiel, nie im Protokoll); direkt gelesen, matchHeader bleibt unverändert
@@ -53,7 +53,7 @@ export default async function MatchFinancePage({ params }: PageProps<"/admin/fin
         </p>
       </header>
 
-      <ZahlstandSpielHinweis eintrag={zahlstand} jetzt={new Date()} />
+      <ZahlstandSpielHinweis eintrag={zahlstand} jetzt={new Date()} absagbar={offen} />
 
       {abgesagt && (
         <p className="card text-sm" role="status" data-testid="absage-ergebnis">

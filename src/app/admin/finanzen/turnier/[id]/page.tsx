@@ -11,6 +11,8 @@ import { retryTournamentRefundAction, writeOffTournamentRefundAction } from "@/s
 import { listFailedRefundsOfTournament, listHandledRefundsOfTournament } from "@/server/payments/refund";
 import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
+import { listZahlstandUnbekannt } from "@/server/payments/state-unknown-admin";
+import { ZahlstandSpielHinweis } from "../../ZahlstandListe";
 
 export const generateMetadata = adminMetadata("finance", "Admin: Turnier-Erstattungen");
 
@@ -46,6 +48,8 @@ export default async function TournamentRefundsPage({ params }: PageProps<"/admi
         <p className="text-sm text-muted"><Link href="/admin/finanzen" className="inline-flex min-h-11 items-center underline">Finanzen</Link> / Turnier</p>
         <h1 className="text-2xl font-bold">{t.name}</h1>
       </header>
+
+      <ZahlstandSpielHinweis eintrag={(await listZahlstandUnbekannt()).find((e) => e.id === id)} jetzt={new Date()} />
       {handled.length > 0 && (
         <section className="card space-y-1" role="status" aria-label="Zuletzt bearbeitet" data-testid="handled-refunds">
           <h2 className="text-lg font-semibold">Zuletzt bearbeitet</h2>
