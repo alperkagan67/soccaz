@@ -12,6 +12,7 @@ import { PrivateTools } from "./PrivateTools";
 import { getGameInviteToken } from "@/server/privategame";
 import { headers } from "next/headers";
 import { db } from "@/db";
+import { absagegrundFuerBetrachter } from "@/server/payments/hat-gezahlt";
 import { getCurrentUser } from "@/server/session";
 import { CardLight, CardLightLegend, lightFor, LightLegend, PlayerLight } from "@/components/PlayerLight";
 import { zahlungenAus } from "@/server/zahlungen-aus";
@@ -97,7 +98,10 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
   // Kartenmodell (Vertrag 012): Schalter card_payments_enabled, Standard AUS = Spiele ohne Kartenpflicht
   const zahlungenAusSeite = await zahlungenAus(); // Zahlungen AUS: kein Bezahl-Text auf der Seite
   const cardSwitchOn = await cardPaymentsEnabled(); // Schalter der Kartenzahlung (nicht das Kartenmodell dieses Spiels), nur für den Pausen-Hinweis
-  const cardOn = await cardModeActive(db, match); // pro Spiel: Schalter EIN, Frist-Regel-Spiel und keine bezahlten Plätze aus dem Altmodell
+  const abgesagt = match.status === "cancelled";
+  const absageGrund = abgesagt ? await absagegrundFuerBetrachter(db, match.id, user?.id ?? null) : null;
+  const cardOnRoh = await cardModeActive(db, match);
+  const cardOn = cardOnRoh && !abgesagt; // abgesagt: keine Zahlungstexte, Ampel und Karten-Hinweise mehr (ruhige Lobby); pro Spiel: Schalter EIN, Frist-Regel-Spiel und keine bezahlten Plätze aus dem Altmodell
   const kartenAnzeige = karteGefragt(cardOn, payments.priceCents); // Backlog 520: bei 0 € weder Karten-Schritt noch Karten-Anzeigen
   const ohnePreis = payments.priceCents === 0;
   // Sichtbarkeit je Betrachter wird HIER auf dem Server entschieden (Vertrag 012, AC-12/AC-20): Gäste sehen keinen Status je Person, Mitspieler nur die neutrale
@@ -307,7 +311,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         <>
           <LobbyKopf
             nummer={`${isPrivate ? "Privatspiel" : "Spiel"} #${match.number} · ${isPrivate ? "nicht öffentlich, nur per Einladungslink" : "Lobby"}`}
-            live={<LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />}
+            live={abgesagt ? undefined : <LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />}
             erklaerung={erklaerung}
             heim={match.homeName}
             gast={match.awayName}
@@ -327,7 +331,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       <header className="space-y-1">
         <div className="flex items-center justify-between">
           <p className="text-sm text-muted" data-testid="game-number">{isPrivate ? "Privatspiel" : "Spiel"} #{match.number} · {isPrivate ? "nicht öffentlich, nur per Einladungslink" : "Lobby"}</p>
-          <LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />
+          {!abgesagt && <LiveIndicator eventsUrl={`/api/lobby/${match.id}/events`} />}
         </div>
         {/* Begriffsverzeichnis 7.1: Kurzsatz einmal am Ort der ersten Begegnung, einklappbar */}
         {erklaerung}
@@ -421,7 +425,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       {active && !open && stand.aktion === "final" && (
         <FinalConfirm
           matchId={match.id}
-          paymentsOn={payments.enabled && !cardOn}
+          paymentsOn={payments.enabled && !cardOnRoh}
           minPlayers={mindest}
           payable={istZahlungspflichtig(cardOn, payments.priceCents)}
           priceOpen={preisZustand(cardOn, payments.priceCents) === "offen"}
@@ -507,7 +511,11 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         </p>
       )}
 
-      {match.status === "cancelled" && <p className="card text-sm text-ink">Dieses Spiel wurde abgesagt.</p>}
+      {abgesagt && (
+        <p className="card text-sm text-ink" data-testid="abgesagt-hinweis">
+          Dieses Spiel wurde abgesagt.{absageGrund ? ` ${absageGrund}` : ""}
+        </p>
+      )}
 
       {ortVon && match.venueText && (
         <p className="card text-sm text-ink" data-testid="spielort-eingetragen">Spielort: {match.venueText} (eingetragen von {ortVon})</p>
@@ -542,7 +550,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
           </p>
         </section>
       )}
-      {!cardOn && payments.priceCents === 0 && (
+      {!cardOnRoh && payments.priceCents === 0 && (
         <section className="card space-y-1 text-sm" aria-label="Kosten" data-testid="free-game">
           <h2 className="font-semibold">Kosten</h2>
           <p>Dieses Spiel ist <strong>kostenlos</strong>. Es wird nichts bezahlt und nichts reserviert.</p>
@@ -584,7 +592,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         </section>
       )}
 
-      {canSeeLights && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis && participants.some((p) => p.paid)} />)}
+      {canSeeLights && !abgesagt && (kartenAnzeige ? <CardLightLegend /> : <LightLegend paymentsOn={payments.enabled && !ohnePreis && participants.some((p) => p.paid)} />)}
       <div className="grid gap-3 sm:grid-cols-2">
         {teamsView.map((t) => (
           <section key={t.id} className="card space-y-2">
@@ -604,7 +612,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
                     {p.userId === user?.id && <span className="ml-2 text-sm text-muted">(du)</span>}
                   </span>
                   <span className="flex items-center gap-2">
-                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis && p.paid} showLabel /> : null}
+                    {kartenAnzeige ? (cardDisplays[p.userId] ? <CardLight status={cardDisplays[p.userId].covered && !canAdminTeam(t.id) ? "covered" : cardDisplays[p.userId].status} /> : null) : canSeeLights && !abgesagt ? <PlayerLight light={lightFor(p, confirmed)} paymentsOn={payments.enabled && !ohnePreis && p.paid} showLabel /> : null}
                     {cover.canCover.includes(p.userId) && <CoverButton matchId={match.id} targetUserId={p.userId} targetName={p.name} amounts={coverAmounts} mandateText={coverMandate} />}
                     {active && p.userId !== user?.id && canAdminTeam(t.id) && (
                       <ParticipantActions matchId={match.id} userId={p.userId} canRemove assignTo={[]} canUnassign={altPrivat && !p.ready && !p.paid} />
@@ -624,7 +632,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
         ))}
       </div>
 
-      {pendingStrangers.length > 0 && (
+      {pendingStrangers.length > 0 && !abgesagt && (
         <section className="card space-y-2">
           <h2 className="font-semibold">{isPrivate ? "Spieler warten auf ihr Team" : "Ersatzspieler warten auf Zuweisung"}</h2>
           {v.canManage && finalTeams.some((ft) => ft.confirmed) && <p className="text-sm text-muted" data-testid="zuweisung-setzt-zurueck">Weist du jemanden zu, müssen beide Captains neu bestätigen.</p>}
@@ -644,7 +652,7 @@ export default async function LobbyPage({ params, searchParams }: PageProps<"/lo
       {active && !open && stand.aktion !== "final" && (
         <FinalConfirm
           matchId={match.id}
-          paymentsOn={payments.enabled && !cardOn}
+          paymentsOn={payments.enabled && !cardOnRoh}
           minPlayers={mindest}
           payable={istZahlungspflichtig(cardOn, payments.priceCents)}
           priceOpen={preisZustand(cardOn, payments.priceCents) === "offen"}
