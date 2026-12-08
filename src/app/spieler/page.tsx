@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Pager } from "@/components/Pager";
-import { personRef } from "@/lib/lobby-namen";
+import { personRef, zeigtProfilfelder } from "@/lib/lobby-namen";
 import { CITIES } from "@/lib/validation";
 import { listPlayers } from "@/server/profiles";
 import { getViewerSicht } from "@/server/viewer-sicht";
@@ -19,7 +19,7 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
   const q = member && typeof sp.q === "string" ? sp.q.trim().slice(0, 60) || undefined : undefined;
   const city = typeof sp.city === "string" && (CITIES as readonly string[]).includes(sp.city) ? sp.city : undefined;
   const page = Math.max(1, Number(typeof sp.page === "string" ? sp.page : 1) || 1);
-  const { rows, hasMore } = await listPlayers({ q, city, page });
+  const { rows, hasMore } = await listPlayers({ q, city, page }, !member);
   const imLook = await lookAn(); // Neuer Look (Paket L4c, Schalter look_start_enabled, Standard AUS): nur Kopf und Zeilen-Rahmen ändern sich
 
   return (
@@ -40,17 +40,19 @@ export default async function PlayersPage({ searchParams }: PageProps<"/spieler"
       ) : (
         <ul className="space-y-2">
           {rows.map((p, i) => {
-            const person = personRef(sicht, p.id, p.name, i, p.gastSichtbar);
+            const person = personRef(sicht, p.id, p.name, i, p.gastSichtbar, p.profilOffen);
             const inhalt = (
               <>
                 <span>
                   <span className="font-semibold" data-testid="person-name">{person.label}</span>
                   {p.isVerifiedPro && <span className="ml-2 rounded bg-accent-soft px-1.5 py-0.5 text-xs text-accent-fg">Profi</span>}
-                  <span className="block text-sm text-muted">{[p.city, member ? positionAnzeige(p.position) : null].filter(Boolean).join(" · ") || "Keine Angaben"}</span>
+                  <span className="block text-sm text-muted">{(zeigtProfilfelder(sicht, p.gastSichtbar, p.profilOffen) ? [p.city, positionAnzeige(p.position)] : []).filter(Boolean).join(" · ") || "Keine Angaben"}</span>
                 </span>
-                <span className="text-right text-sm text-muted">
-                  {p.matches ?? 0} Spiele · {p.goals ?? 0} Tore
-                </span>
+                {zeigtProfilfelder(sicht, p.gastSichtbar, p.profilOffen) ? (
+                  <span className="text-right text-sm text-muted">
+                    {p.matches ?? 0} Spiele · {p.goals ?? 0} Tore
+                  </span>
+                ) : null}
               </>
             );
             if (imLook) {

@@ -58,7 +58,7 @@ function ohneKommentare(code: string): string {
 
 /** JSX-Text kann Apostrophe enthalten (nicht Zeichenkette): dann hilft die Zeilen-Prüfung, die Zeichenketten nur grob verfolgt. */
 function funde(datei: string): string[] {
-  const roh = readFileSync(datei, "utf8");
+  const roh = INHALT.get(datei)!;
   const code = ohneKommentare(roh);
   return code
     .split("\n")
@@ -68,9 +68,12 @@ function funde(datei: string): string[] {
     .map(({ z, nr }) => `${datei}:${nr}: ${z.trim().slice(0, 110)}`);
 }
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const INHALT = new Map(dateien("src").map((d) => [d, readFileSync(d, "utf8")]));
+
 describe("Marke: sichtbar Socaz, nie Soccaz", () => {
   it("kein 'Soccaz' in Quelltext außerhalb von Kommentaren (keine Ausnahme)", () => {
-    const alle = dateien("src").filter((d) => !AUSNAHME_DATEIEN.has(d));
+    const alle = [...INHALT.keys()].filter((d) => !AUSNAHME_DATEIEN.has(d));
     const treffer = alle.flatMap(funde);
     expect(treffer, `Schreibweise "Soccaz" in sichtbaren Texten, richtig ist "Socaz":\n${treffer.join("\n")}`).toEqual([]);
   });

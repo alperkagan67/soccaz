@@ -18,6 +18,9 @@ const FALSCH = [
 // Die App-AGB sind Rechtstext und werden erst nach Entscheid geändert (offen beim Orchestrator); bis dahin ausgenommen
 const AUSNAHMEN = ["src/app/agb/page.tsx"];
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const SRC = dateien("src").map((f) => [f, readFileSync(f, "utf8")] as const);
+
 describe("Abmeldefrist in den Texten", () => {
   it("die Hilfe nennt die Frist aus dem Code, in beiden Sprachen", () => {
     expect(FIX_DEADLINE_HOURS).toBe(48);
@@ -29,9 +32,8 @@ describe("Abmeldefrist in den Texten", () => {
     expect(quelle.match(/\$\{FIX_DEADLINE_HOURS\}/g)).toHaveLength(2);
   });
   it("nirgends in src steht 24 Stunden im Zusammenhang mit der Abmeldung (außer den App-AGB, siehe Ausnahme)", () => {
-    const funde = dateien("src")
-      .filter((f) => !AUSNAHMEN.includes(f))
-      .flatMap((f) => readFileSync(f, "utf8").split("\n").flatMap((z, i) => (FALSCH.some((re) => re.test(z)) && !/^\s*(\/\/|\*|\/\*)/.test(z) ? [`${f}:${i + 1}`] : [])));
+    const funde = SRC.filter(([f]) => !AUSNAHMEN.includes(f))
+      .flatMap(([f, text]) => text.split("\n").flatMap((z, i) => (FALSCH.some((re) => re.test(z)) && !/^\s*(\/\/|\*|\/\*)/.test(z) ? [`${f}:${i + 1}`] : [])));
     expect(funde).toEqual([]);
   });
   it("Gegenprobe: der Wächter erkennt die alten Sätze", () => {

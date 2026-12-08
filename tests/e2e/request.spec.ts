@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { createTeam, futureLocal, newUser, run, closeContexts, testDb } from "./helpers";
+import { profilFuerMitglieder } from "./helpers-db";
 import { acceptChallenge, waitHydrated, clickWhenReady, clickReady } from "./flows";
 
 async function createRequest(page: Page, team: string, startsAt: string, opts: { visibility?: string; duration?: string } = {}) {
@@ -271,6 +272,7 @@ test("Gast sieht keine Namen in der Spielsuche (Payload-Ebene)", async ({ browse
   const b = await (await browser.newContext()).newPage();
   await newUser(a, "ga");
   await newUser(b, "gb");
+  await profilFuerMitglieder(`ga-${run}@test.local`); // neue Konten sind privat (0068): hier zählt die Sicht auf ein freigegebenes Profil
   const team = `Gast ${run}`;
   await createTeam(a, team);
   await createRequest(a, team, futureLocal(11));

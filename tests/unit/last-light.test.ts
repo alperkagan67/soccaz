@@ -215,15 +215,22 @@ describe("Skript (eigener Prozess)", () => {
   });
   const url = () => `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
-  it("verweigert Produktion (Exit 2, nichts angefragt), falsche Benutzung (Exit 2); sauberer Lauf gegen lokalen Server Exit 0 nur mit GET", async () => {
-    expect((await skript(["https://socaz.de"])).code).toBe(2);
-    expect((await skript(["https://www.socaz.de", "--anfragen", "5"])).code).toBe(2);
-    expect((await skript(["https://example.org", "--anfragen", "5"])).code).toBe(2); // fremdes Ziel ohne eigenes Flag
-    expect((await skript(["https://203.0.113.7", "--anfragen", "5"])).code).toBe(2);
-    expect((await skript([])).code).toBe(2);
-    expect((await skript([url(), "--gleichzeitig", "101"])).code).toBe(2);
-    expect((await skript([url(), "--quatsch"])).code).toBe(2);
+  // Backlog 721f: je Prozessstart ein eigener Fall (acht Starts in einem Fall überschritten unter Last das Zeitlimit)
+  it.each([
+    ["Produktion", () => ["https://socaz.de"]],
+    ["Produktion mit www", () => ["https://www.socaz.de", "--anfragen", "5"]],
+    ["fremdes Ziel ohne eigenes Flag", () => ["https://example.org", "--anfragen", "5"]],
+    ["fremde IP", () => ["https://203.0.113.7", "--anfragen", "5"]],
+    ["ohne Argumente", () => []],
+    ["zu viele gleichzeitig", () => [url(), "--gleichzeitig", "101"]],
+    ["unbekanntes Flag", () => [url(), "--quatsch"]],
+  ] as [string, () => string[]][])("verweigert mit Exit 2, nichts angefragt: %s", async (_name, args) => {
+    expect((await skript(args())).code).toBe(2);
     expect(hits).toHaveLength(0);
+  });
+
+  it("sauberer Lauf gegen lokalen Server: Exit 0, nur GET", async () => {
+    hits.length = 0;
     const r = await skript([url(), "--gleichzeitig", "4", "--anfragen", "30"], { SMOKE_BASIC_AUTH: "u:geheimespasswort" });
     expect(r.code).toBe(0);
     expect(r.stdout).toMatch(/Antworten: 30, Fehler: 0/);
