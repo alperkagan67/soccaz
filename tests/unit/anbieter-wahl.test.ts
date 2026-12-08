@@ -104,7 +104,9 @@ describe("Wächter: es gibt keinen zweiten Weg zum Anbieter", () => {
         })
       : [];
   const alle = [...quellen("src"), ...quellen("scripts")];
-  const mit = (muster: RegExp) => alle.filter((f) => muster.test(readFileSync(f, "utf8"))).sort();
+  // Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+  const INHALT = new Map(alle.map((f) => [f, readFileSync(f, "utf8")]));
+  const mit = (muster: RegExp) => alle.filter((f) => muster.test(INHALT.get(f)!)).sort();
 
   it("die Stripe-Bibliothek wird nur in stripe.ts geladen, StripeProvider nur in provider.ts erzeugt", () => {
     expect(alle.length).toBeGreaterThan(100);

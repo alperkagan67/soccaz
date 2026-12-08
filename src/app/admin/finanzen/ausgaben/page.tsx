@@ -20,7 +20,7 @@ export default async function ExpensesPage({ searchParams }: PageProps<"/admin/f
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-sm text-muted"><Link href="/admin/finanzen" className="underline">Finanzen</Link> / Ausgaben</p>
+        <p className="text-sm text-muted"><Link href="/admin/finanzen" className="inline-flex min-h-11 items-center underline">Finanzen</Link> / Ausgaben</p>
         <h1 className="text-2xl font-bold">Ausgaben</h1>
       </div>
 

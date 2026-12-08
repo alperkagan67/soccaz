@@ -76,9 +76,12 @@ describe("Ausrollen", () => {
   });
 });
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const APP_DATEIEN = readdirSync(join(root, "src/app"), { recursive: true, encoding: "utf8" }).map((f) => f.replace(/\\/g, "/"));
+
 describe("Token-Pfade", () => {
   it("jede Route mit Token ist bekannt (kommt eine dazu, hier eintragen und die Protokolle prüfen)", () => {
-    const dateien = readdirSync(join(root, "src/app"), { recursive: true, encoding: "utf8" }).map((f) => f.replace(/\\/g, "/"));
+    const dateien = APP_DATEIEN;
     const routen = [...new Set(dateien.filter((f) => /[.](ts|tsx)$/.test(f) && /\[[^\]]*(token|secret|code|key)[^\]]*\]/i.test(f)).map((f) => f.split("/").slice(0, -1).join("/")))].sort();
     expect(routen).toEqual(["einladung/[token]", "spiel/[token]"]);
   });

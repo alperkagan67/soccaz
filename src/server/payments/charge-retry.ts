@@ -5,6 +5,8 @@
 //  2  (Tx)    Spiel FOR SHARE, Zeile FOR UPDATE, Platz FOR UPDATE (Spiel -> Zeile -> Platz), alle Bedingungen erneut pruefen (Compare-and-set auf
 //             current_attempt), den abgeschlossenen Versuch in die Historie schreiben und die Zeile auf einen frischen pending-Versuch zuruecksetzen.
 //  3  (Netz)  den neuen Versuch sendet derselbe Weg wie der erste (runCharges: Beanspruchen mit Lease, Senden, Verbuchen ueber applyChargeInTx).
+import type { Abgleich } from "@/lib/zahlstand";
+import { meldeZahlstandUnbekannt } from "./state-unknown";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { effectiveGraceEnd, NON_CARD_CODES } from "@/lib/grace";
 import { type ResumeInfo, resumeUntil, windowEndAfterResume, windowEndSql } from "../pause-resume";
@@ -49,6 +51,20 @@ async function bookFound(c: Candidate, f: FoundIntent): Promise<void> {
   } catch {
     /* nichts loggen; der Nachholer bucht die Gebuehr spaeter */
   }
+}
+
+/**
+ * Verbucht einen beim Anbieter gefundenen Erfolg und prüft, ob er wirklich ankam: lehnt die Verbuchung ihn ab (fremder Kunde, Betrag u. a.), bleibt die Zeile stehen. Das ist ein
+ * ungeklärter Zahlstand ("abweichung": geloggt, gemeldet, Admin-Liste), nie "booked".
+ */
+async function verbuchen(c: Candidate, f: FoundIntent): Promise<"booked" | "abweichung"> {
+  await bookFound(c, f);
+  const [jetzt] = await db.select({ status: paymentCharges.status }).from(paymentCharges).where(eq(paymentCharges.id, c.id));
+  if (jetzt?.status === "succeeded") return "booked";
+  const grund = new Error();
+  grund.name = "VerbuchungAbgelehnt";
+  await meldeZahlstandUnbekannt(c.matchId, c.id, grund);
+  return "abweichung";
 }
 
 /**
@@ -201,7 +217,7 @@ const eligibleFrom = () =>
  * dann bleibt die Zeile requires_action mit abgebrochenem PaymentIntent, und der naechste Lauf klaert es (Fenster) bzw. die Zeile laeuft in M3c-2 aus.
  * Liefert "booked" (Erfolg bei Stripe gefunden und verbucht), "skip" (Runde auslassen) oder "go" (neuer Versuch darf angelegt werden).
  */
-export async function inspectKnownAttempts(c: Candidate, now: Date): Promise<"booked" | "skip" | "go"> {
+export async function inspectKnownAttempts(c: Candidate, now: Date): Promise<Abgleich> {
   const [cur] = await eligibleFrom().where(and(...eligibleFilters(now, await resumeUntil()), eq(paymentCharges.id, c.id), eq(paymentCharges.currentAttempt, c.attempt)));
   if (!cur) return "skip";
   return reconcileKnownIntents(c, cur.currentPi);
@@ -211,31 +227,37 @@ export async function inspectKnownAttempts(c: Candidate, now: Date): Promise<"bo
  * Prueft ALLE bekannten PaymentIntents einer Abbuchung (laufender + Historie) per retrieve: succeeded => verbuchen ("booked"); processing => "skip"; offene werden abgebrochen
  * (nie zwei offene Versuche, und ein ersetzter Platz laesst keinen bestaetigbaren PaymentIntent zurueck); Netzfehler => "skip". Sonst "go". Wird vom Wiederabbuchen UND vom
  * Freigeben eines Platzes (substitute.ts) benutzt. Netz, nie in einer Transaktion.
+ * Wirft die Abfrage, ist der Zahlstand "unknown": geloggt und gemeldet (state-unknown.ts), fürs Geld wie "skip". Mit `abbrechen: false` (Admin-Knopf) wird nichts abgebrochen,
+ * ein noch offener PaymentIntent ergibt "open".
  */
-export async function reconcileKnownIntents(c: Candidate, currentPi: string | null): Promise<"booked" | "skip" | "go"> {
-  const provider = await getPaymentProvider();
+export async function reconcileKnownIntents(c: Candidate, currentPi: string | null, opts: { abbrechen?: boolean } = {}): Promise<Abgleich> {
+  let offen = false;
   try {
+    const provider = await getPaymentProvider();
     const hist = await db.select({ pi: paymentChargeAttempts.paymentIntentId }).from(paymentChargeAttempts).where(eq(paymentChargeAttempts.chargeId, c.id));
     const known = [...new Set([currentPi, ...hist.map((h) => h.pi)].filter((x): x is string => typeof x === "string"))];
     for (const id of known) {
       const f = await provider.retrievePaymentIntent(id);
       if (f === null) continue; // bei Stripe nicht vorhanden
       if (f.status === "succeeded") {
-        await bookFound(c, f);
-        return "booked";
+        return await verbuchen(c, f);
       }
       if (f.status === "processing") return "skip"; // Ausgang noch offen: Runde auslassen, nie parallel einen zweiten Versuch starten
+      if (opts.abbrechen === false) {
+        offen = true; // nur ansehen: nichts abbrechen
+        continue;
+      }
       const res = await provider.cancelPaymentIntent(f.id);
       if (res.status === "succeeded") {
-        await bookFound(c, { ...f, status: "succeeded" });
-        return "booked";
+        return await verbuchen(c, { ...f, status: "succeeded" });
       }
       if (res.status === "other") return "skip";
     }
-  } catch {
-    return "skip"; // Netzfehler: diese Runde auslassen, nie blind neu senden
+  } catch (error) {
+    await meldeZahlstandUnbekannt(c.matchId, c.id, error);
+    return "unknown"; // diese Runde auslassen, nie blind neu senden
   }
-  return "go";
+  return offen ? "open" : "go";
 }
 
 /**
