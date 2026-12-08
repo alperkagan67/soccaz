@@ -41,10 +41,10 @@ afterAll(async () => {
 });
 
 describe("Migration 0065: Profil für Gäste sichtbar", () => {
-  it("Standard: bestehende und neue Konten sind für Gäste NICHT sichtbar und ohne Wahl (NULL)", async () => {
+  it("Standard (seit 0068 auch für Mitglieder privat): neue Konten sind für Gäste NICHT sichtbar und ohne Wahl (NULL)", async () => {
     await scratch.query("insert into users (email, name) values ('std@0065.test', 'S')");
     const r = (await scratch.query("select profile_public, profile_guest_visible, profile_guest_decided_at from users where email = 'std@0065.test'")).rows[0];
-    expect(r).toEqual({ profile_public: true, profile_guest_visible: false, profile_guest_decided_at: null });
+    expect(r).toEqual({ profile_public: false, profile_guest_visible: false, profile_guest_decided_at: null });
   });
   it("CHECK: für Gäste sichtbar nur zusammen mit für Mitglieder sichtbar", async () => {
     await expect(nutzer("c1@0065.test", false, true)).rejects.toThrow(/users_guest_visible_needs_public/);

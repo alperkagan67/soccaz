@@ -1,4 +1,5 @@
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { gastSichtbarSpalte } from "@/server/profil-sicht";
 import { spielLink } from "@/lib/benachrichtigungs-ziel";
 import { clearCoversInvolving } from "./payments/cover-clear";
 import { alias } from "drizzle-orm/pg-core";
@@ -12,6 +13,8 @@ import { audit } from "./audit";
 import { reverseCommission } from "./commission";
 import { teamName, userName } from "./names";
 import { einspringerGrenzenOk, meldeTeamVollstaendig, teamZeileSperrenOhneWarten } from "./team-pflicht";
+import { absagegrundFuer } from "@/lib/absagegrund";
+import { zahlungslagen } from "./payments/hat-gezahlt";
 import { matchParticipantIds, notifyUsers, teamAdminIds } from "./notifications";
 import { DEFAULT_LOCALE, translate } from "@/lib/i18n";
 import { istAltPrivatspiel } from "./privategame";
@@ -102,6 +105,7 @@ export async function getLobby(matchId: string, viewer?: Viewer | null) {
       name: sql<string>`coalesce(${users.nickname}, ${users.name})`, // Spitzname, sonst Name
       isVerifiedPro: users.isVerifiedPro,
       profilOffen: users.profilePublic,
+      gastSichtbar: gastSichtbarSpalte(), // Gäste-Freigabe nur für offene, eingerichtete, nicht gesperrte Profile (istGastSichtbar)
       teamId: matchParticipants.teamId,
       fromOutside: matchParticipants.isSubstitute,
       readyAt: matchParticipants.readyAt,
@@ -878,12 +882,16 @@ export async function cancelMatchTx(tx: Tx, match: MatchRow, actorId: string | n
   await reverseCommission(tx, match.id); // Vertrag 009 M2 (Entscheid t9 P7): Absage -> Provision ganz storniert (ein ausgeloester 10er-Bonus bleibt)
   await withdrawBookingJob(tx, match.id);
   await audit(actorId, "match.cancel", "match", match.id, { before: { status: match.status }, after: { status: "cancelled", reason } }, tx);
-  await notifyUsers(
-    [...(await matchParticipantIds(tx, match.id)), ...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))],
-    { type: "match.cancelled", title: "Spiel abgesagt", body: `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: ${reason}`, url: spielLink(match.kind, match.id) },
-    tx,
-    actorId,
-  );
+  // Wer nie etwas gezahlt hat (Wartende, Nicht-Zahler), liest den Satz für sich statt "Alle bekommen ihren Anteil zurück" (absagegrundFuer)
+  const empfaenger = [...new Set([...(await matchParticipantIds(tx, match.id)), ...(await teamAdminIds(tx, match.homeTeamId)), ...(await teamAdminIds(tx, match.awayTeamId))])];
+  const lagen = await zahlungslagen(tx, match.id);
+  const spielText = `${await teamName(tx, match.homeTeamId)} gegen ${await teamName(tx, match.awayTeamId)} wurde abgesagt. Grund: `;
+  const jeText = new Map<string, string[]>(); // gleiche Texte zusammen senden (Betrag und Rolle bestimmen den Text)
+  for (const u of empfaenger) {
+    const body = spielText + absagegrundFuer(reason, lagen.has(u), lagen.get(u));
+    jeText.set(body, [...(jeText.get(body) ?? []), u]);
+  }
+  for (const [body, ids] of jeText) await notifyUsers(ids, { type: "match.cancelled", title: "Spiel abgesagt", body, url: spielLink(match.kind, match.id) }, tx, actorId);
 }
 
 /** Spiele einer Person: als Teilnehmer oder als Mitglied eines der beiden Teams. */

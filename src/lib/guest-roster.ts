@@ -27,3 +27,11 @@ export function initialsOf(name: string): string {
 export function guestRosterView(roster: { name: string }[]): { count: number; initials: string[] } {
   return { count: roster.length, initials: roster.map((m) => initialsOf(m.name)) };
 }
+
+/** Eine Zeile der Gast-Ansicht: `frei` = das Profil ist für Gäste freigegeben (Name), sonst nur Initialen. Mehr bekommt die Seite nie (keine Kennung, keine Felder). */
+export type GastZeile = { text: string; frei: boolean };
+
+/** Gäste-Freigabe (Nutzerentscheid C): freigegebene Profile mit Namen, alle anderen nur als Initialen. */
+export function guestRosterZeilen(roster: { name: string; gastSichtbar?: boolean }[]): GastZeile[] {
+  return roster.map((m) => (m.gastSichtbar ? { text: m.name, frei: true } : { text: initialsOf(m.name), frei: false }));
+}

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, ilike, isNotNull, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, ilike, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { connection } from "next/server";
 import { db } from "@/db";
@@ -8,7 +8,7 @@ import { reliabilityPercent } from "@/lib/badges";
 import { ELO_MIN_GAMES_FOR_RANKING, ELO_START } from "@/lib/elo";
 import type { Role } from "@/lib/roles";
 import { maskiereGruppe } from "@/lib/profil-felder";
-import { gastSichtbarWhere, istGastSichtbar, oeffentlichSichtbarWhere } from "./profil-sicht";
+import { gastSichtbarSpalte, gastSichtbarWhere, istGastSichtbar, ranglistenWhere } from "./profil-sicht";
 
 /** Elo-Verlauf einer Person oder eines Teams: Startwert plus Wert nach jedem der letzten Spiele (älteste zuerst). */
 export async function eloSeries(kind: "user" | "team", subjectId: string, limit = 20): Promise<number[]> {
@@ -104,9 +104,9 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
   });
 
   let rank: number | null = null;
-  if (stats && stats.matches >= ELO_MIN_GAMES_FOR_RANKING) {
+  if (user.rankingsVisible && stats && stats.matches >= ELO_MIN_GAMES_FOR_RANKING) { // wer sich aus den Ranglisten abgewählt hat, bekommt auch keinen Stadtrang angezeigt
     const [r] = rows<{ n: number }>(
-      await db.execute(sql`select count(*)::int + 1 as n from player_stats s join users u on u.id = s.user_id where s.matches >= ${ELO_MIN_GAMES_FOR_RANKING} and s.elo > ${stats.elo} and u.profile_public and u.banned_at is null and u.city is not distinct from ${user.city}`),
+      await db.execute(sql`select count(*)::int + 1 as n from player_stats s join users u on u.id = s.user_id where s.matches >= ${ELO_MIN_GAMES_FOR_RANKING} and s.elo > ${stats.elo} and u.rankings_visible and u.banned_at is null and u.onboarded_at is not null and u.city is not distinct from ${user.city}`),
     );
     rank = r.n;
   }
@@ -129,7 +129,7 @@ export async function getPlayerProfile(userId: string, viewer: Viewer) {
     goalsPerGame: viewer && played ? Math.round(((stats?.goals ?? 0) / played) * 10) / 10 : null,
     // Gäste bekommen (Nutzerentscheid K11): Name, Bild, Stadt, Position, Spiele/Siege/Unentschieden/Niederlagen/Tore, Spielstärke, Abzeichen und Teams (Wortlaut: GAST_SICHT_TEXT); Steckbrief, Spitzname, Trikotnummer, Verein und Fuß bleiben Mitgliedern vor
     gamer: !viewer ? { nickname: null, accentColor: user.accentColor, shirtNumber: null, favoriteClub: null, strongFoot: null } : { nickname: user.nickname, accentColor: user.accentColor, shirtNumber: user.shirtNumber, favoriteClub: user.favoriteClub, strongFoot: user.strongFoot },
-    user: { id: user.id, name: user.name, city: user.city, position: user.position, avatarUrl: user.avatarUrl, isVerifiedPro: user.isVerifiedPro, createdAt: viewer ? user.createdAt : null, profilePublic: user.profilePublic, profileGuestVisible: user.profileGuestVisible, profileGuestDecidedAt: user.profileGuestDecidedAt },
+    user: { id: user.id, name: user.name, city: user.city, position: user.position, avatarUrl: user.avatarUrl, isVerifiedPro: user.isVerifiedPro, createdAt: viewer ? user.createdAt : null, profilePublic: user.profilePublic, gastSichtbar: istGastSichtbar(user), profileGuestDecidedAt: user.profileGuestDecidedAt },
     // Gäste: Spiele, Siege, Unentschieden, Niederlagen, Tore und Spielstärke; Karten, Spieler des Spiels und Serien werden nicht geliefert
     stats: !viewer ? { matches: stats?.matches ?? 0, wins: stats?.wins ?? 0, draws: stats?.draws ?? 0, losses: stats?.losses ?? 0, goals: stats?.goals ?? 0, yellowCards: 0, redCards: 0, mvps: 0, elo: stats?.elo ?? 1000, cleanStreak: 0, winStreak: 0 } : (stats ?? { matches: 0, wins: 0, draws: 0, losses: 0, goals: 0, yellowCards: 0, redCards: 0, mvps: 0, elo: 1000, cleanStreak: 0, winStreak: 0 }),
     badges,
@@ -214,15 +214,29 @@ export async function playerSchedule(userId: string, seesPrivate: boolean, page:
   return { upcoming: upcoming.map(map), past: past.slice(0, HISTORY_PAGE).map(map), hasMorePast: past.length > HISTORY_PAGE, page };
 }
 
-export async function listPlayers(filter: { q?: string; city?: string; page?: number }) {
+export async function listPlayers(filter: { q?: string; city?: string; page?: number }, ohneNamen = false) {
   await connection();
+  // `ohneNamen`: Betrachter ist kein angemeldetes Mitglied: Stadt, Position, Zahlen und Stadtfilter nur bei Gäste-Freigabe (sonst verriete die Liste verborgene Felder)
+  const frei = ohneNamen ? gastSichtbarSpalte() : users.profilePublic;
   const page = Math.max(1, filter.page ?? 1);
   const list = await db
-    .select({ id: users.id, name: users.name, city: users.city, position: users.position, isVerifiedPro: users.isVerifiedPro, matches: playerStats.matches, goals: playerStats.goals, elo: playerStats.elo, gastSichtbar: users.profileGuestVisible })
+    // Bei privatem Profil nur der Name (Nutzerentscheid F1, 2026-12-06): die übrigen Felder verlassen die Datenbank dort gar nicht erst (null), sie werden nicht nur ausgeblendet
+    .select({
+      id: users.id,
+      name: users.name,
+      city: sql<string | null>`case when ${frei} then ${users.city} end`,
+      position: sql<string | null>`case when ${frei} then ${users.position} end`,
+      isVerifiedPro: sql<boolean>`(${frei} and ${users.isVerifiedPro})`,
+      matches: sql<number | null>`case when ${frei} then ${playerStats.matches} end`,
+      goals: sql<number | null>`case when ${frei} then ${playerStats.goals} end`,
+      elo: sql<number | null>`case when ${frei} then ${playerStats.elo} end`,
+      gastSichtbar: gastSichtbarSpalte(),
+      profilOffen: users.profilePublic,
+    })
     .from(users)
     .leftJoin(playerStats, eq(playerStats.userId, users.id))
-    .where(and(oeffentlichSichtbarWhere(), filter.city ? eq(users.city, filter.city) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
-    .orderBy(desc(sql`coalesce(${playerStats.matches}, 0)`), asc(users.name))
+    .where(and(ranglistenWhere(), filter.city ? and(eq(users.city, filter.city), sql`${frei}`) : undefined, filter.q ? or(ilike(users.name, likeTerm(filter.q))) : undefined))
+    .orderBy(desc(sql`case when ${frei} then coalesce(${playerStats.matches}, 0) else -1 end`), asc(users.name)) // private Profile zuletzt und alphabetisch: die Reihenfolge verrät keine verborgene Spielzahl
     .limit(31)
     .offset((page - 1) * 30);
   return { rows: list.slice(0, 30), hasMore: list.length > 30, page };
@@ -321,12 +335,12 @@ export async function getTeamProfile(slug: string, vsTeamId?: string | null, vie
     return (gf > ga ? "W" : gf === ga ? "D" : "L") as "W" | "D" | "L";
   });
   const topScorers = viewerId
-    ? rows<{ id: string; name: string; goals: number }>(
+    ? rows<{ id: string; name: string; profilOffen: boolean; goals: number }>(
         await db.execute(sql`
-          select u.id, u.name, count(*)::int as goals
+          select u.id, u.name, u.profile_public as "profilOffen", count(*)::int as goals
           from match_events e join users u on u.id = e.user_id join matches m on m.id = e.match_id
-          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.profile_public and u.banned_at is null
-          group by u.id, u.name order by goals desc, u.name limit 3`),
+          where e.type = 'goal' and e.team_id = ${team.id} and m.status = 'played' and m.visibility = 'public' and u.banned_at is null and u.onboarded_at is not null
+          group by u.id, u.name, u.profile_public order by goals desc, u.name limit 3`),
       )
     : [];
   const played = stats?.matches ?? 0;
@@ -383,10 +397,21 @@ export async function leaderboards(filter: { city?: string; monthStart: Date; mo
     .limit(30);
 
   const playerBase = db
-    .select({ id: users.id, name: users.name, city: users.city, isVerifiedPro: users.isVerifiedPro, elo: playerStats.elo, matches: playerStats.matches, goals: playerStats.goals, gastSichtbar: users.profileGuestVisible })
+    // Rangliste (Nutzerentscheid F1, 2026-12-06): Name und Ranglistenwerte (Elo, Spiele, Tore); Stadt und Profi-Kennzeichen nur bei freigegebenem Profil, sonst null aus der Datenbank
+    .select({
+      id: users.id,
+      name: users.name,
+      city: sql<string | null>`case when ${users.profilePublic} then ${users.city} end`,
+      isVerifiedPro: sql<boolean>`(${users.profilePublic} and ${users.isVerifiedPro})`,
+      elo: playerStats.elo,
+      matches: playerStats.matches,
+      goals: playerStats.goals,
+      gastSichtbar: gastSichtbarSpalte(),
+      profilOffen: users.profilePublic,
+    })
     .from(playerStats)
     .innerJoin(users, eq(users.id, playerStats.userId));
-  const visible = and(eq(users.profilePublic, true), isNull(users.bannedAt), isNotNull(users.onboardedAt), city ? eq(users.city, city) : undefined); // wie istGastSichtbar: nur eingerichtete Konten
+  const visible = and(ranglistenWhere(), city ? and(eq(users.city, city), eq(users.profilePublic, true)) : undefined); // nur eingerichtete Konten, die in Ranglisten erscheinen wollen; private Profile mit Namen, aber ohne Link (profilOffen)
   const scorers = await playerBase.where(and(visible, gte(playerStats.goals, 1))).orderBy(desc(playerStats.goals), asc(users.name)).limit(20);
   const playerElo = await playerBase.where(and(visible, gte(playerStats.matches, ELO_MIN_GAMES_FOR_RANKING))).orderBy(desc(playerStats.elo), asc(users.name)).limit(20);
 

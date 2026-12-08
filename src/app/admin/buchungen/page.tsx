@@ -1,14 +1,14 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionForm } from "@/components/ActionForm";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { updateBookingAction } from "@/server/admin-finance-actions";
 import { canTransition, listBookingJobs, type BookingStatus } from "@/server/booking";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 import { listVenues } from "@/server/venues";
 
-export const metadata: Metadata = { title: "Admin: Buchungen" };
+export const generateMetadata = adminMetadata("booking", "Admin: Buchungen");
 
 const LABEL: Record<BookingStatus, string> = {
   open: "Offen",

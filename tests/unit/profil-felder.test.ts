@@ -26,3 +26,12 @@ describe("Profilsicht: Fremder sieht nie mehr als das Profil", () => {
     expect(b.isPro).toBe(false);
   });
 });
+
+describe("maskiereGruppe: Spielzahl", () => {
+  const p = { userId: "p", profilOffen: false, position: "Angriff", elo: 1400, matches: 7, isVerifiedPro: true };
+  it("Fremde sehen bei privatem Profil keine Spielzahl (0), Inhaber und offene Profile schon", () => {
+    expect(maskiereGruppe([p], { id: "x", plattformAdmin: false })[0]).toMatchObject({ matches: 0, elo: null, position: null, isVerifiedPro: false, felderSichtbar: false });
+    expect(maskiereGruppe([p], { id: "p", plattformAdmin: false })[0]).toMatchObject({ matches: 7, felderSichtbar: true });
+    expect(maskiereGruppe([{ ...p, profilOffen: true }], { id: null, plattformAdmin: false })[0].matches).toBe(7);
+  });
+});

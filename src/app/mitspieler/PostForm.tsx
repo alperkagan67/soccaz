@@ -5,9 +5,31 @@ import { FieldError, SubmitButton } from "@/components/FormBits";
 import { DateField } from "@/components/ui/DateField";
 import { useFormAction } from "@/components/useFormAction";
 import { CITIES } from "@/lib/validation";
+import { profilFuerMitgliederFreigebenAction } from "@/server/account-actions";
 import { closePostAction, createPostAction, requestPlayerAction } from "@/server/freeplayers-actions";
 
-export function PostForm({ defaultCity, min }: { defaultCity: string | null; min: string }) {
+/** Hinweis vor dem Eintragen: was die Liste zeigt; bei privatem Profil das Angebot, es für angemeldete Mitglieder freizugeben (Gäste-Sichtbarkeit bleibt eine eigene Wahl mit 18-Bestätigung in den Einstellungen). */
+function ProfilHinweis({ profilOeffentlich }: { profilOeffentlich: boolean }) {
+  const [pending, start] = useTransition();
+  const [frei, setFrei] = useState(false);
+  const offen = profilOeffentlich || frei;
+  return (
+    <div className="space-y-2 text-sm" data-testid="mitspieler-hinweis">
+      <p className="text-muted">
+        Angemeldete Mitglieder sehen in der Liste deinen Namen, deine Position, die Stadt und deinen Hinweis.{" "}
+        {offen ? "Ihr Klick auf deinen Namen führt zu deinem Profil." : "Dein Profil ist privat: dein Name steht ohne Link zu deinem Profil in der Liste."}
+      </p>
+      {!offen && (
+        <button type="button" className="btn btn-ghost !min-h-11 text-sm" disabled={pending} onClick={() => start(async () => void (await profilFuerMitgliederFreigebenAction().then((r) => r?.ok && setFrei(true))))}>
+          Profil für angemeldete Mitglieder freigeben
+        </button>
+      )}
+      {frei && <p className="text-accent-fg" role="status">Dein Profil ist jetzt für angemeldete Mitglieder sichtbar.</p>}
+    </div>
+  );
+}
+
+export function PostForm({ defaultCity, min, profilOeffentlich }: { defaultCity: string | null; min: string; profilOeffentlich: boolean }) {
   const { state, pending, onSubmit, formAction } = useFormAction(createPostAction);
   const ref = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -31,6 +53,7 @@ export function PostForm({ defaultCity, min }: { defaultCity: string | null; min
         <label className="label" htmlFor="note">Hinweis (optional)</label>
         <input id="note" name="note" maxLength={200} className="field" placeholder="z. B. ab 19 Uhr, spiele im Tor" />
       </div>
+      <ProfilHinweis profilOeffentlich={profilOeffentlich} />
       <SubmitButton pending={pending}>Eintragen</SubmitButton>
       {state?.error && <FieldError message={state.error} />}
     </form>

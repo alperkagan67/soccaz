@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type APIRequestContext, type BrowserContext } from "@playwright/test";
 import { closeContexts, closeTestDb, run, seedUser } from "./helpers";
-import { query } from "./helpers-db";
+import { query, profilFuerMitglieder } from "./helpers-db";
 import { ROUTEN, type Eintrag } from "./gast-sicht-routen";
 import { e2eBaseUrl } from "./base-url";
 
@@ -31,6 +31,7 @@ type Seed = { ids: Record<string, string>; secrets: string[]; avatare: string[] 
 
 async function seed(): Promise<Seed> {
   const z = await seedUser("gsz", NAME);
+  await profilFuerMitglieder(z); // freigegeben für Mitglieder (nicht für Gäste): für Gäste weiter nur Initialen; steht so vorn in der Spielerliste (private stehen zuletzt)
   const y = await seedUser("gsy", NAME_Y);
   const m = await seedUser("gsm", NAME_M);
   const rival = await seedUser("gsr", "Gegner Beispiel");
@@ -193,7 +194,17 @@ async function browserZiel(ctx: BrowserContext, url: string, ziel: (u: URL) => b
 }
 
 async function probe(ctx: BrowserContext, request: APIRequestContext, route: string, e: Eintrag, s: Seed) {
-  const url = urlFor(route, s);
+  let url = urlFor(route, s);
+  if (route === "/spieler") {
+    // Gäste sehen Profile ohne Gäste-Freigabe zuletzt und alphabetisch und können nicht nach Namen suchen: Seite für Seite, bis die Initialen des Seeds vorkommen
+    for (let n = 1; n <= 80; n++) {
+      const kandidat = `/spieler?page=${n}`;
+      if ((await (await request.get(kandidat)).text()).includes(">ZV<")) {
+        url = kandidat;
+        break;
+      }
+    }
+  }
   if (e.art === "intern" || e.art === "ausnahme") return; // keine Gast-Probe vorgesehen (Begründung in der Registry)
   if (e.art === "geprueft") {
     if (e.probe === "sse") {
