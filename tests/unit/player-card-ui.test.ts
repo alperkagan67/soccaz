@@ -172,11 +172,13 @@ describe("Stufenfarbe NUR als Chip (AC-30) und Kontrast hell", () => {
   const walk = (dir: string): string[] =>
     readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : /\.(ts|tsx|css)$/.test(e.name) ? [path.join(dir, e.name)] : []));
 
+  // Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+  const quellen = walk(path.join(root, "src")).map((file) => [file, readFileSync(file, "utf8")] as const);
+
   it("tier-style und TIER_COLOR kommen in src/ nur in tier-style.ts und der Chip-Komponente TierChip.tsx vor (PlayerCard und PlayerRow nutzen den Chip, lesen die Farbe nicht selbst); in TierChip.tsx genau einmal als backgroundColor des Chips (data-testid player-card-tier)", () => {
     const erlaubt = new Set(["src/lib/tier-style.ts", "src/components/TierChip.tsx"]);
-    for (const file of walk(path.join(root, "src"))) {
+    for (const [file, text] of quellen) {
       const rel = path.relative(root, file).split(path.sep).join("/");
-      const text = readFileSync(file, "utf8");
       if (/tier-style|TIER_COLOR/.test(text)) expect(erlaubt.has(rel), `${rel} darf die Stufenfarbe nicht lesen`).toBe(true);
     }
     const card = readFileSync(path.join(root, "src/components/TierChip.tsx"), "utf8");
