@@ -45,7 +45,7 @@ export async function requireAdmin(): Promise<CurrentUser> {
 /** Verlangt eine Berechtigung (Plattform-Admins haben alle, Teilrollen nur ihren Bereich). Sonst Weiterleitung. */
 export async function requirePermission(permission: Permission, next = "/admin"): Promise<CurrentUser> {
   const user = await requireUser(next);
-  if (!canUser(user, permission)) redirect("/app");
+  if (!canUser(user, permission)) redirect("/app?hinweis=keine-berechtigung"); // festes Ziel: nichts über Seite, ID oder Recht
   return user;
 }
 

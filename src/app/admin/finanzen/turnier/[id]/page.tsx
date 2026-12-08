@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { eq } from "drizzle-orm";
@@ -10,9 +9,10 @@ import { formatDateTime } from "@/lib/time";
 import { WriteOffDialog } from "./WriteOffDialog";
 import { retryTournamentRefundAction, writeOffTournamentRefundAction } from "@/server/admin-finance-actions";
 import { listFailedRefundsOfTournament, listHandledRefundsOfTournament } from "@/server/payments/refund";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Turnier-Erstattungen" };
+export const generateMetadata = adminMetadata("finance", "Admin: Turnier-Erstattungen");
 
 /** Klartext zum Fehlercode von Stripe (nur technische Gründe, keine Personendaten). */
 const BEARBEITET = {
