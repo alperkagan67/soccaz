@@ -13,7 +13,7 @@ export function AdminUebersichtLook({ aufgaben, stats }: { aufgaben: AdminAufgab
   const offen = disputed.length + refunds.length + stale.length;
   return (
     <div className="space-y-6" data-testid="admin-uebersicht-look">
-      <LookKopf titel="Admin" meta={offen === 0 ? undefined : `${offen} ${offen === 1 ? "Aufgabe" : "Aufgaben"} offen`} />
+      <LookKopf standLabel="Dein Stand" titel="Admin" meta={offen === 0 ? undefined : `${offen} ${offen === 1 ? "Aufgabe" : "Aufgaben"} offen`} />
 
       <section className="space-y-3" aria-label="Aufgaben">
         <h2 className="lk-abschnitt">Aufgaben</h2>

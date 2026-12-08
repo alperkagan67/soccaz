@@ -1,10 +1,15 @@
 // Einstieg „Spiel suchen“ (Backlog 422, Schritt 1, docs/ux/umbau-suche-zusammenfuehrung.md): EINE Stelle für Text und Ziel aller Einstiege ins Teamspiel-Suchen.
 // Schalter AUS (Standard): wie bisher „Spiel anbieten“ auf /matchmaking. Schalter AN (`suche_assistent_enabled`): „Spiel suchen“ führt in den Assistenten /app/suche/neu;
 // Gäste gehen über die Anmeldung und kommen dorthin zurück. Reine Funktion, ohne Datenbank; der Schalter wird vom Aufrufer gelesen (src/server/suche-assistent.ts).
+import type { Translator } from "./i18n";
+
 export type SucheEinstieg = { href: string; label: string };
 
 export const EINSTIEG_ALT: SucheEinstieg = { href: "/matchmaking", label: "Spiel anbieten" };
 export const SUCHE_ASSISTENT_PFAD = "/app/suche/neu";
+
+/** Text des Einstiegs in der Sprache des Betrachters: „Spiel anbieten“ (Schalter AUS) bzw. „Spiel suchen“ (Schalter AN). Eine Stelle, damit Seiten das Wort nicht selbst wählen. */
+export const einstiegText = (e: SucheEinstieg, t: Translator): string => (e.label === EINSTIEG_ALT.label ? t("footer.matchmaking") : t("nav.findGame"));
 
 export function sucheEinstieg(assistentAn: boolean, angemeldet: boolean = true): SucheEinstieg {
   if (!assistentAn) return EINSTIEG_ALT;

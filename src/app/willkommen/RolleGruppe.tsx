@@ -9,6 +9,8 @@ import { startTransition, useActionState, useEffect, useId, useRef, useState } f
 import type { SchrittProps } from "@/components/ui/Assistent";
 import { einladungslinkEinfuegenAction, type EinladungslinkErgebnis } from "@/server/einladung-absicht-actions";
 import { WahlGruppe, type WahlOption } from "./WahlGruppe";
+import { wk } from "@/lib/i18n-willkommen";
+import type { Locale } from "@/lib/i18n";
 
 export const ROLLE_OPTIONEN: readonly WahlOption[] = [
   ["eingeladen", "Ich wurde eingeladen"],
@@ -23,7 +25,7 @@ export function naechsterWeg(rolle: string, basis: string, einladungToken?: stri
   return basis;
 }
 
-function EinladungslinkPruefen({ p, look }: { p: SchrittProps; look: boolean }) {
+function EinladungslinkPruefen({ p, look, locale }: { p: SchrittProps; look: boolean; locale: Locale }) {
   const id = useId();
   const [text, setText] = useState("");
   const [ergebnis, aktion, laeuft] = useActionState<EinladungslinkErgebnis | null, FormData>(einladungslinkEinfuegenAction, null);
@@ -49,11 +51,12 @@ function EinladungslinkPruefen({ p, look }: { p: SchrittProps; look: boolean }) 
     daten.set("text", text);
     startTransition(() => aktion(daten));
   };
-  const fehler = (ergebnis && !ergebnis.ok ? ergebnis.error : undefined) ?? p.fehler.einladungslink;
+  const meldung = (ergebnis && !ergebnis.ok ? ergebnis.error : undefined) ?? p.fehler.einladungslink;
+  const fehler = meldung ? wk(locale, meldung) : undefined;
   return (
     <div className="space-y-2" data-testid="einladungslink-pruefen">
       <label htmlFor={`${id}-link`} className={look ? "lk-text lk-block" : "label"}>
-        Einladungslink einfügen
+        {wk(locale, "Einladungslink einfügen")}
       </label>
       <div className="flex flex-wrap gap-2">
         <input
@@ -78,12 +81,12 @@ function EinladungslinkPruefen({ p, look }: { p: SchrittProps; look: boolean }) 
           data-testid="einladungslink-eingabe-willkommen"
         />
         <button type="button" onClick={pruefen} disabled={laeuft || text.trim() === ""} className={look ? "lk-btn lk-btn-leise" : "btn btn-ghost"} data-testid="einladungslink-pruefen-knopf">
-          {laeuft ? "Prüfe…" : "Link prüfen"}
+          {wk(locale, laeuft ? "Prüfe…" : "Link prüfen")}
         </button>
       </div>
       {ergebnis?.ok ? (
         <p role="status" className="text-sm font-semibold" data-testid="einladung-vorschau">
-          Du trittst {ergebnis.teamName} ({ergebnis.city}) bei · {ergebnis.members} Spieler. Nach dem Einrichten geht es direkt dorthin.
+          {wk(locale, "Du trittst {team} ({stadt}) bei · {zahl} Spieler. Nach dem Einrichten geht es direkt dorthin.", { team: ergebnis.teamName, stadt: ergebnis.city, zahl: ergebnis.members })}
         </p>
       ) : null}
       {fehler ? (
@@ -96,7 +99,7 @@ function EinladungslinkPruefen({ p, look }: { p: SchrittProps; look: boolean }) 
   );
 }
 
-export function RolleGruppe({ p, look }: { p: SchrittProps; look: boolean }) {
+export function RolleGruppe({ p, look, locale = "de" }: { p: SchrittProps; look: boolean; locale?: Locale }) {
   const rolle = p.werte.rolle ?? "";
   const basis = p.werte.nextBasis ?? "/app";
   const waehlen = (neu: string) => {
@@ -107,16 +110,16 @@ export function RolleGruppe({ p, look }: { p: SchrittProps; look: boolean }) {
   };
   return (
     <div className="grid gap-4" data-testid="rolle-weiche">
-      <WahlGruppe name="rolle" legende="Wie möchtest du starten?" hinweis="Spiele und Turniere gibt es mit einem Team." optionen={ROLLE_OPTIONEN} wert={rolle} onWahl={waehlen} fehler={p.fehler.rolle} look={look} breit />
-      {rolle === "eingeladen" ? <EinladungslinkPruefen p={p} look={look} /> : null}
+      <WahlGruppe locale={locale} name="rolle" legende={wk(locale, "Wie möchtest du starten?")} hinweis={wk(locale, "Spiele und Turniere gibt es mit einem Team.")} optionen={ROLLE_OPTIONEN.map(([w, b]) => [w, wk(locale, b)] as const)} wert={rolle} onWahl={waehlen} fehler={p.fehler.rolle} look={look} breit />
+      {rolle === "eingeladen" ? <EinladungslinkPruefen p={p} look={look} locale={locale} /> : null}
       {rolle === "captain" ? (
         <p className="text-sm text-muted" data-testid="rolle-captain-hinweis">
-          Nach dem Einrichten gründest du dein Team und lädst deine Mitspieler per Link ein.
+          {wk(locale, "Nach dem Einrichten gründest du dein Team und lädst deine Mitspieler per Link ein.")}
         </p>
       ) : null}
       {rolle === "umschauen" ? (
         <p className="text-sm text-muted" data-testid="rolle-umschauen-hinweis">
-          Du kannst dich in Ruhe umsehen. Spiele und Turniere mit deinem Team gibt es erst, wenn du in einem Team bist; Team gründen oder einem Team beitreten kannst du jederzeit nachholen.
+          {wk(locale, "Du kannst dich in Ruhe umsehen. Spiele und Turniere mit deinem Team gibt es erst, wenn du in einem Team bist; Team gründen oder einem Team beitreten kannst du jederzeit nachholen.")}
         </p>
       ) : null}
     </div>

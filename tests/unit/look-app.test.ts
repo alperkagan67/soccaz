@@ -127,12 +127,12 @@ describe("Meine Spiele im Look: Test-IDs, Zweige, gleichwertige Wege, nichts wir
     expect(css).toContain(".lk-wegkarte-form button { scroll-margin-bottom: 7rem; }");
   });
   it("Zustände mit Wort und Symbol (nie nur Farbe), Meldungen mit Rolle (Fehler alert, leer status)", () => {
-    expect(bausteine).toContain('const SYMBOL: Record<LookStatusTon, string> = { ok: "✓", warn: "▲", danger: "✕", info: "i", neutral: "•" };');
+    expect(bausteine).toContain('const SYMBOL: Record<LookStatusTon, string> = { ok: "✓", warn: "▲", danger: "!", info: "i", neutral: "•" };');
     expect(bausteine).toContain('role={art === "error" ? "alert" : "status"}');
   });
   it("Zweige und Texte wie bisher: Zahlungen AUS ohne Abbuchungsmeldung, Turnier-Betrieb ohne Spiele, kein Guthaben", () => {
     expect(spiele).toContain("!aus && failures.length > 0");
-    expect(turnier).toContain('payment: "Bereit melden"');
+    expect(turnier).toContain("turnierStatusSchluessel(t.status, aus)"); // Backlog 689a: Zustandswort über den Schlüssel; Zahlungen AUS = Bereit melden (Test in app-en-689.test.ts)
     expect(spiele + turnier).not.toMatch(/Guthaben|Aufladen|walletBalance/);
     expect(turnier).not.toContain("LookSpielarten");
   });

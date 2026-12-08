@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
+import { LOCALE_COOKIE, isLocale } from "@/lib/i18n";
 import { and, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { users } from "@/db/schema";
@@ -31,6 +33,12 @@ import { assertBereichOffen, assertSpielOffen, bereichGesperrt } from "./turnier
 import { getT } from "./locale";
 import { waehleHalle } from "./venues";
 import { KOMMT_BALD_TEXT } from "@/lib/turnier-only";
+
+/** Sprache aus dem Cookie (wie getLocale, aber ohne `connection()`: die Aktion läuft auch in Tests ohne Request). */
+async function gezeigteSprache() {
+  const wert = (await cookies()).get(LOCALE_COOKIE)?.value;
+  return isLocale(wert) ? wert : DEFAULT_LOCALE;
+}
 
 export async function completeOnboardingAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireLoggedIn();
@@ -72,7 +80,8 @@ export async function completeOnboardingAction(_prev: ActionState, formData: For
     })
     .where(and(eq(users.id, user.id), isNull(users.onboardedAt))) // nur einmal: bei zwei gleichzeitigen Absendungen gewinnt genau eine, die zweite ueberschreibt nichts
     .returning({ id: users.id });
-  if (updated.length > 0) await audit(user.id, "user.onboarded", "user", user.id);
+  // Sprache der gezeigten Zustimmung (Backlog 724b; Englisch ist Lesehilfe, verbindlich bleibt Deutsch)
+  if (updated.length > 0) await audit(user.id, "user.onboarded", "user", user.id, { after: { sprache: await gezeigteSprache() } });
   redirect(parsed.input.next);
 }
 

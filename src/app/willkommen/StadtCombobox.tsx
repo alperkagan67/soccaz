@@ -5,8 +5,10 @@
 import { useId, useMemo, useRef, useState } from "react";
 import { genauerTreffer, sucheStaedte } from "@/lib/stadt-suche";
 import type { SchrittProps } from "@/components/ui/Assistent";
+import { wk } from "@/lib/i18n-willkommen";
+import type { Locale } from "@/lib/i18n";
 
-export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readonly string[] }) {
+export function StadtCombobox({ p, staedte, locale = "de" }: { p: SchrittProps; staedte: readonly string[]; locale?: Locale }) {
   const id = "field-city";
   const listeId = `${useId()}-liste`;
   const wert = p.werte.city ?? "";
@@ -36,14 +38,14 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
     setAktiv(wert && getippt === null ? staedte.indexOf(wert) : -1);
   };
 
-  const fehlerText = p.fehler.city ?? (ohneTreffer ? "Bitte wähle eine Stadt aus der Liste." : undefined);
+  const fehlerText = p.fehler.city ?? (ohneTreffer ? wk(locale, "Bitte wähle eine Stadt aus der Liste.") : undefined);
   const fehlerId = `${id}-error`;
   const hilfeId = `${id}-hilfe`;
 
   return (
     <div className="ak-combo" data-field="city">
       <label htmlFor={id} className="label !mb-0">
-        <span>Stadt</span> <span>Pflichtfeld</span>
+        <span>{wk(locale, "Stadt")}</span> <span>{wk(locale, "Pflichtfeld")}</span>
       </label>
       <div className="ak-combo-feld">
         <input
@@ -65,7 +67,7 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
           aria-activedescendant={offen && aktiv >= 0 ? `${listeId}-${aktiv}` : undefined}
           aria-invalid={fehlerText ? true : undefined}
           aria-describedby={[wert ? null : hilfeId, fehlerText ? fehlerId : null].filter(Boolean).join(" ") || undefined}
-          placeholder="Stadt eingeben oder wählen"
+          placeholder={wk(locale, "Stadt eingeben oder wählen")}
           onFocus={(e) => {
             oeffne();
             frischFokussiert.current = true;
@@ -121,7 +123,7 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
           }}
         />
         {offen && treffer.length > 0 && (
-          <ul id={listeId} role="listbox" aria-label="Städte" className="ak-combo-liste">
+          <ul id={listeId} role="listbox" aria-label={wk(locale, "Städte")} className="ak-combo-liste">
             {treffer.map((s, i) => (
               <li
                 key={s}
@@ -142,12 +144,12 @@ export function StadtCombobox({ p, staedte }: { p: SchrittProps; staedte: readon
         )}
       </div>
       <p className="sr-only" role="status" aria-live="polite">
-        {offen ? (treffer.length === 0 ? "Keine Stadt gefunden." : `${treffer.length} ${treffer.length === 1 ? "Stadt" : "Städte"} gefunden.`) : ""}
+        {offen ? (treffer.length === 0 ? wk(locale, "Keine Stadt gefunden.") : treffer.length === 1 ? wk(locale, "1 Stadt gefunden.") : wk(locale, "{n} Städte gefunden.", { n: treffer.length })) : ""}
       </p>
-      {offen && treffer.length === 0 && <p className="ak-combo-leer">Keine Stadt gefunden. Prüfe die Schreibweise.</p>}
+      {offen && treffer.length === 0 && <p className="ak-combo-leer">{wk(locale, "Keine Stadt gefunden. Prüfe die Schreibweise.")}</p>}
       {!wert && (
         <p id={hilfeId} className="text-sm text-muted">
-          Tippe, um zu suchen, oder wähle aus der Liste.
+          {wk(locale, "Tippe, um zu suchen, oder wähle aus der Liste.")}
         </p>
       )}
       {fehlerText && (
