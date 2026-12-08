@@ -40,6 +40,12 @@ function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === "node_modules" ? [] : walk(join(dir, e.name))) : [join(dir, e.name)]));
 }
 
+// Backlog 721d: Baum EINMAL auf Modulebene lesen. Im Fall zählt das Lesen gegen das Zeitlimit und kippt im Volllauf unter Last.
+const WURZEL = join(process.cwd(), "tests");
+const TESTDATEIEN = walk(WURZEL)
+  .filter((x) => /\.(test|spec)\.ts$/.test(x))
+  .map((f) => ({ name: relative(WURZEL, f), text: readFileSync(f, "utf8") }));
+
 describe("keine leeren describe-Bloecke in den Tests", () => {
   it("emptyDescribes erkennt einen leeren Block und laesst gefuellte, verschachtelte und it.each-Bloecke zu", () => {
     expect(emptyDescribes('describe("leer", () => {\n  const x = 1;\n});\n').empty).toEqual(['describe("leer", () => {']);
@@ -49,10 +55,10 @@ describe("keine leeren describe-Bloecke in den Tests", () => {
   });
 
   it("alle Testdateien (tests/**): kein describe ohne it/test", () => {
-    const root = join(process.cwd(), "tests");
+    expect(TESTDATEIEN.length).toBeGreaterThan(300); // die Suche läuft nicht leer
     const offenders: string[] = [];
-    for (const f of walk(root).filter((x) => /\.(test|spec)\.ts$/.test(x))) {
-      for (const title of emptyDescribes(readFileSync(f, "utf8")).empty) offenders.push(`${relative(root, f)}: ${title}`);
+    for (const { name, text } of TESTDATEIEN) {
+      for (const title of emptyDescribes(text).empty) offenders.push(`${name}: ${title}`);
     }
     expect(offenders).toEqual([]);
   });

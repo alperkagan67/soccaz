@@ -19,12 +19,18 @@ type Card = { ready: boolean; mandateText: string; fake: boolean; priceCents: nu
 const card = (o: Partial<Card> = {}): Card => ({ ready: true, mandateText: "Mandat", fake: false, priceCents: 6000, estimateCents: 1500, estimateFixed: false, stored: null, failure: null, ...o });
 const FORMEL = /zahlungspflichtig/i;
 
+// Backlog 721f: Kaltimport auf oberster Ebene (zählt nicht gegen Test- oder Hook-Zeitlimit); die Mocks sind per vi.mock vorgezogen.
+const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
+const { FinalConfirm } = await import("../../src/app/lobby/[id]/FinalConfirm");
+const { CoverButton } = await import("../../src/app/lobby/[id]/CoverShare");
+const { TournamentCard } = await import("../../src/app/turniere/[id]/TournamentCard");
+const { RegisterForm } = await import("../../src/app/turniere/[id]/RegisterForm");
+const { AcceptForm } = await import("../../src/app/suche/[id]/AcceptForm");
+
 async function lobby(mode: "participant" | "join" | "substitute" | "full" | "guest" | "none", c: Card | null, ready = false, hasTeam = true, halleFehlt = false) {
-  const { MyActions } = await import("../../src/app/lobby/[id]/LobbyClient");
   return renderToStaticMarkup(createElement(MyActions, { matchId: "m", mode, ready, hasTeam, card: c, halleFehlt }));
 }
 async function final(payable: boolean, amountText: string | null, confirmed = false) {
-  const { FinalConfirm } = await import("../../src/app/lobby/[id]/FinalConfirm");
   const team = (id: string) => ({ id, name: `Team ${id}`, confirmed, ready: 5, paid: 5, total: 5, complete: true });
   return renderToStaticMarkup(createElement(FinalConfirm, { matchId: "m", teams: [team("a"), team("b")], myTeamId: "a", paymentsOn: false, minPlayers: 4, payable, amountText }));
 }
@@ -160,7 +166,6 @@ describe("Matrix: Turnier, Bereit des Captains", () => {
 
 describe("Matrix: Anteil uebernehmen (Spiel und Turnier)", () => {
   it("Bestaetigungsknopf im Dialog traegt die Formel (Spiel); der Oeffner bleibt schlicht; Zustimmung (Mandatszusatz) ist Pflicht-Haken", async () => {
-    const { CoverButton } = await import("../../src/app/lobby/[id]/CoverShare");
     const m = renderToStaticMarkup(createElement(CoverButton, { matchId: "m", targetUserId: "u", targetName: "Alex", amounts: { own: "15,00 €", target: "15,00 €", total: "30,00 €", estimated: true }, mandateText: "Zusatz" }));
     expect(m).toContain(`>${ZP.coverTrigger}<`);
     expect(ZP.coverTrigger).not.toMatch(FORMEL); // Oeffner ohne Formel
@@ -169,7 +174,6 @@ describe("Matrix: Anteil uebernehmen (Spiel und Turnier)", () => {
   }, 60_000);
 
   it("Turnier: dieselben Konstanten (Oeffner schlicht, Bestaetigung mit Formel), Betrag nur wo vorhanden", async () => {
-    const { TournamentCard } = await import("../../src/app/turniere/[id]/TournamentCard");
     const base = { tournamentId: "t", hasOwnCard: true, mandateText: "M", coverMandateText: "Z", fake: false, teammates: [{ userId: "u", name: "Alex", hasCard: false, covered: false }], coveringName: null, canCover: true };
     const mit = renderToStaticMarkup(createElement(TournamentCard, { ...base, coverAmounts: { own: "10,00 €", target: "10,00 €", total: "20,00 €", estimated: false } }));
     const ohne = renderToStaticMarkup(createElement(TournamentCard, base));
@@ -182,7 +186,6 @@ describe("Matrix: Anteil uebernehmen (Spiel und Turnier)", () => {
   }, 60_000);
 
   it("kein Uebernehmen-Knopf fuer Gast/Dritte: ohne canCover/rote Plaetze keine Formel im Turnier", async () => {
-    const { TournamentCard } = await import("../../src/app/turniere/[id]/TournamentCard");
     const m = renderToStaticMarkup(createElement(TournamentCard, { tournamentId: "t", hasOwnCard: true, mandateText: "M", coverMandateText: "Z", fake: false, teammates: [], coveringName: null, canCover: true }));
     expect(m).not.toContain(ZP.coverConfirm);
   }, 60_000);
@@ -190,8 +193,6 @@ describe("Matrix: Anteil uebernehmen (Spiel und Turnier)", () => {
 
 describe("Matrix: mittelbare Knoepfe zeigen eine neutrale Hinweiszeile statt Knopftext", () => {
   it("Team anmelden (Turnier) und Spiel annehmen: schlichter Knopf, Hinweis, nie die Formel", async () => {
-    const { RegisterForm } = await import("../../src/app/turniere/[id]/RegisterForm");
-    const { AcceptForm } = await import("../../src/app/suche/[id]/AcceptForm");
     const teams = [{ id: "t1", name: "Team 1" }];
     const reg = renderToStaticMarkup(createElement(RegisterForm, { tournamentId: "t", teams: teams.map((t) => ({ ...t, slug: "team-1", spieler: 4 })), mindest: 4 }));
     const acc = renderToStaticMarkup(createElement(AcceptForm, { requestId: "r", teams }));
@@ -228,7 +229,6 @@ describe("Matrix: Preiszustand {Preis null, 0, > 0} x {Karte AN, Karte AUS / Pau
 describe("FinalConfirm bei offenem Preis: Hinweis statt Knopf; Seite und Server nutzen dieselbe Quelle", () => {
   const read = (rel: string) => fs.readFileSync(path.resolve(import.meta.dirname, "../..", rel), "utf8");
   async function render(payable: boolean, priceOpen: boolean) {
-    const { FinalConfirm } = await import("../../src/app/lobby/[id]/FinalConfirm");
     const team = (id: string) => ({ id, name: `Team ${id}`, confirmed: false, ready: 5, paid: 5, total: 5, complete: true });
     return renderToStaticMarkup(createElement(FinalConfirm, { matchId: "m", teams: [team("a"), team("b")], myTeamId: "a", paymentsOn: false, minPlayers: 4, payable, amountText: null, priceOpen }));
   }

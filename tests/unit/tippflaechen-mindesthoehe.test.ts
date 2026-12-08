@@ -25,6 +25,9 @@ const OFFEN: Record<string, number> = {
 const dateien = (ordner: string): string[] =>
   readdirSync(ordner, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? dateien(join(ordner, e.name)) : /\.tsx?$/.test(e.name) ? [join(ordner, e.name).replaceAll("\\", "/")] : []));
 
+// Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+const OBERFLAECHE = [...dateien("src/app"), ...dateien("src/components")].map((d) => [d, readFileSync(d, "utf8")] as const);
+
 describe("Mindesthöhe von Knöpfen und Feldern", () => {
   it("globals.css gibt .btn und .field 44 px", () => {
     const css = readFileSync("src/app/globals.css", "utf8");
@@ -38,7 +41,7 @@ describe("Mindesthöhe von Knöpfen und Feldern", () => {
     expect(treffer('<div className="min-h-0 flex-1">'), "ohne „!“ und ohne btn/field: Layout, keine Tippfläche").toBe(0);
   });
   it("keine neue Verkleinerung; je offener Datei genau die festgeschriebene Zahl", () => {
-    const funde = Object.fromEntries([...dateien("src/app"), ...dateien("src/components")].map((d) => [d, treffer(readFileSync(d, "utf8"))] as const).filter(([, n]) => n > 0));
+    const funde = Object.fromEntries(OBERFLAECHE.map(([d, text]) => [d, treffer(text)] as const).filter(([, n]) => n > 0));
     expect(funde).toEqual(OFFEN);
   });
 });
