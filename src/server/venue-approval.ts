@@ -38,8 +38,8 @@ function assertPriceExtras(x: VenueRequestExtras): void {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /**
- * Preisregeln der Halle fuer 60 und 90 Minuten (Preis = Kosten, Marge 0; Admin 1 stellt die Kosten spaeter), ab heute. Der Tag ist der UTC-Tag, GENAU wie bei addPriceRule und priceFor
- * (sonst laege die Regel zwischen 00:00 und 01:00/02:00 Berlin "in der Zukunft" und priceFor fuende sie nicht). ERSETZT vorhandene Regeln der Halle (Wiederanfrage: kein Verdoppeln; auch
+ * Preisregeln der Halle fuer 60 und 90 Minuten (Preis = Kosten, Marge 0; Admin 1 stellt die Kosten spaeter), ab heute. Gespeichert wird wie bei addPriceRule der UTC-Tag; priceFor vergleicht mit dem Berliner Tag,
+ * der nie davor liegt, die Regel gilt also sofort. ERSETZT vorhandene Regeln der Halle (Wiederanfrage: kein Verdoppeln; auch
  * Regeln, die Admin 1 an einer abgelehnten Halle angelegt hat). In der Transaktion des Aufrufers.
  */
 async function replacePriceRules(tx: Tx, venueId: string, x: VenueRequestExtras): Promise<void> {
