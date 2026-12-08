@@ -52,7 +52,7 @@ async function gescheitert(fensterMs: number) {
 type G = Awaited<ReturnType<typeof gescheitert>>;
 const kaputt = () => vi.spyOn(provider, "retrievePaymentIntent").mockRejectedValue(new TypeError("geheim pm_4242 sk_test_x"));
 const intent = (status: string, customerId: string | null = null) => vi.spyOn(provider, "retrievePaymentIntent").mockImplementation(async (id) => ({ id, status, amountCents: 800, currency: "eur", customerId, failureCode: null }) as never);
-const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.matchId === g.match.id);
+const eintrag = async (g: G) => (await listZahlstandUnbekannt()).find((e) => e.id === g.match.id);
 const audits = (g: G, action: string) => db.select().from(auditLog).where(and(eq(auditLog.action, action), eq(auditLog.entityId, g.match.id)));
 const mitteilungen = async (userId: string, g: G) => (await db.select().from(notifications).where(and(eq(notifications.userId, userId), eq(notifications.type, "system.critical")))).filter((n) => n.body.includes(g.home.name));
 const aufrufe = (...namen: string[]) => provider.calls.filter((c) => namen.includes(c.method));
@@ -205,7 +205,7 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     expect((await eintrag(g))?.titel).toBe(`${g.home.name} gegen ${g.away.name}`);
     // der Alarm zählt nur wirklich ungeklärte: dieses Spiel ist geklärt
     const alarm = (await getAlerts()).find((a) => a.code === "card:state-unknown");
-    const offene = (await listZahlstandUnbekannt()).filter((e) => !(e.startsAt.getTime() <= Date.now() && ["go", "open"].includes(e.abgleich?.ergebnis ?? "")));
+    const offene = (await listZahlstandUnbekannt()).filter((e) => !(e.startsAt!.getTime() <= Date.now() && ["go", "open"].includes(e.abgleich?.ergebnis ?? "")));
     expect(alarm?.title ?? "Zahlstand ungeklärt (0)").toBe(`Zahlstand ungeklärt (${offene.length})`);
   });
 
@@ -223,7 +223,7 @@ describe("Knopf: Zahlstand erneut abfragen", () => {
     for (const wert of ["booked", "go", "<script>", ""]) expect(await meldungNachAbfrage(boss.id, wert)).toBeNull();
     intent("requires_payment_method");
     await zahlstandErneutAbfragen(boss.id, g.match.id);
-    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBe("Nicht bezahlt: Das System ist wieder zuständig.");
+    expect(await meldungNachAbfrage(boss.id, g.match.id)).toBe(`${g.home.name} gegen ${g.away.name}: nicht bezahlt – das System kümmert sich wieder selbst und sagt zum Fristende ab, wenn bis dahin nicht gezahlt ist.`);
     expect(await meldungNachAbfrage((await makeUser("zsander")).id, g.match.id)).toBeNull();
     expect(await meldungNachAbfrage(boss.id, g.match.id, new Date(Date.now() + 3 * 60_000))).toBeNull();
   });

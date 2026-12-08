@@ -55,7 +55,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
           {challenge ? "Herausforderung" : request.visibility === "private" ? "Private Spielsuche (nur über Link)" : "Öffentliche Spielsuche"}
         </p>
         <h1 className="text-2xl font-bold">
-          <Link href={`/teams/${request.teamSlug}`} className="hover:text-accent-fg">{request.teamName}</Link>{" "}
+          <Link href={`/teams/${request.teamSlug}`} className="inline-flex min-h-11 items-center hover:text-accent-fg">{request.teamName}</Link>{" "}
           {challenge ? (
             <>
               fordert <Link href={`/teams/${challenge.slug}`} className="hover:text-accent-fg">{challenge.name}</Link> heraus
@@ -83,7 +83,7 @@ export default async function RequestPage({ params }: PageProps<"/suche/[id]">) 
           <ul className="space-y-1 text-sm">
             {roster.map((m) => (
               <li key={m.userId} className="flex items-center justify-between gap-2">
-                {!m.profilOffen ? <span>{m.name}</span> : <Link href={`/spieler/${m.userId}`} className="hover:text-accent-fg">{m.name}</Link>}
+                {!m.profilOffen ? <span>{m.name}</span> : <Link href={`/spieler/${m.userId}`} className="inline-flex min-h-11 items-center hover:text-accent-fg">{m.name}</Link>}
                 <span className="text-xs text-muted">{[positionAnzeige(m.position), m.elo ? `Elo ${m.elo}` : null, m.isAdmin ? "Admin" : null].filter(Boolean).join(" · ")}</span>
               </li>
             ))}

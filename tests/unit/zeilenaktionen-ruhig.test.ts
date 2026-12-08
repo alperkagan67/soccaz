@@ -8,6 +8,8 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 // die eine Hauptaktion je Seite bleibt Hero bzw. "Spiel anbieten". Quelltext + gerenderte Bausteine.
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("next/cache", () => ({ revalidatePath: () => undefined, revalidateTag: () => undefined }));
+// Challenges ist eine Server-Komponente mit getT (Backlog 689b2): Deutsch, Wortlaut unverändert
+vi.mock("@/server/locale", async () => { const { translator } = await import("@/lib/i18n"); return { getT: async () => ({ locale: "de", t: translator("de") }) }; });
 const noop = async () => undefined;
 vi.mock("@/server/matchmaking-actions", () => ({ challengeTeamAction: noop, acceptSearchAction: noop }));
 
@@ -62,9 +64,9 @@ describe("gerendert: Zeilen ruhig, Team-Seite behält ihren Knopf", () => {
     expect(primaries(render(true))).toBe(0);
     expect(primaries(render())).toBe(1);
   });
-  it("Challenges: 'Ansehen und annehmen' ist ruhig und ohne Höhenüberschreibung", () => {
+  it("Challenges: 'Ansehen und annehmen' ist ruhig und ohne Höhenüberschreibung", async () => {
     const row = { id: "c1", fromTeam: "A", fromSlug: "a", toTeam: "B", startsAt: new Date("2026-12-01T18:00:00Z"), durationMin: 60, city: "Essen", note: null, href: null } as never;
-    const out = renderToStaticMarkup(createElement(Challenges, { incoming: [row], outgoing: [] }));
+    const out = renderToStaticMarkup(await Challenges({ incoming: [row], outgoing: [] }));
     expect(out).toContain("Ansehen und annehmen");
     expect(primaries(out)).toBe(0);
     expect(out).not.toContain("!min-h");

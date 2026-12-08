@@ -30,9 +30,9 @@ export async function requireUser(next?: string): Promise<CurrentUser> {
 }
 
 /** Für das Onboarding selbst: eingeloggt, aber noch nicht eingerichtet. */
-export async function requireLoggedIn(): Promise<CurrentUser> {
+export async function requireLoggedIn(next?: string): Promise<CurrentUser> {
   const user = await getCurrentUser();
-  if (!user) redirect("/anmelden");
+  if (!user) redirect(next ? `/anmelden?next=${encodeURIComponent(next)}` : "/anmelden"); // wie requireUser: nach der Anmeldung zurück zum Ziel
   return user;
 }
 
