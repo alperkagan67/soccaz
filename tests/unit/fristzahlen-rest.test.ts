@@ -42,6 +42,9 @@ describe("Erinnerung an die Ergebnis-Bestätigung (REMINDER_AFTER_HOURS)", () =>
     const job = jobs.slice(jobs.indexOf("export async function sendResultReminders"));
     expect(job).toContain("const cutoff = new Date(now.getTime() - REMINDER_AFTER_HOURS * 3_600_000);");
     expect(job).toContain('kind: "result-24h"');
+    // nur dieser Job: an anderen Stellen der Datei sind 24 Stunden eine andere Frist
+    const rumpf = job.slice(0, job.indexOf("export async function", 10));
+    expect(rumpf).not.toContain("24 * 3_600_000");
   });
 });
 
@@ -53,5 +56,10 @@ describe("Nachtrag: Ergebnis-Mitteilung und Absage ohne Hallenzusage", () => {
   });
   it("Absage ohne Hallenzusage: Einzahl und Mehrzahl nach ABORT_BEFORE_START_HOURS", () => {
     expect(jobs).toContain('`Bis ${ABORT_BEFORE_START_HOURS} ${ABORT_BEFORE_START_HOURS === 1 ? "Stunde" : "Stunden"} vor Anstoß hat keine Halle zugesagt.');
+    const festeZahl = /Bis [0-9]+ Stunden? vor Anstoß hat keine Halle/;
+    expect(jobs).not.toMatch(festeZahl);
+    // Gegenprobe: eine fest eingetragene Zahl schlägt an
+    expect("`Bis 1 Stunde vor Anstoß hat keine Halle zugesagt.`").toMatch(festeZahl);
+    expect("`Bis 2 Stunden vor Anstoß hat keine Halle zugesagt.`").toMatch(festeZahl);
   });
 });
