@@ -1,4 +1,3 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ActionButton } from "@/components/ActionButton";
 import { ActionForm } from "@/components/ActionForm";
@@ -7,9 +6,10 @@ import { formatDateTime } from "@/lib/time";
 import { CITIES } from "@/lib/validation";
 import { cancelProEventAction, createProEventAction, drawProEventAction } from "@/server/league-actions";
 import { listProEvents } from "@/server/pro-events";
+import { adminMetadata } from "@/server/admin-titel";
 import { requirePermission } from "@/server/session";
 
-export const metadata: Metadata = { title: "Admin: Profi-Tag" };
+export const generateMetadata = adminMetadata("admin", "Admin: Profi-Tag");
 
 export default async function AdminProDayPage() {
   await requirePermission("admin", "/admin/profitag");
