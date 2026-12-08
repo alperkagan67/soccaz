@@ -22,7 +22,7 @@ export default async function LookVorschauPage() {
   return (
     <Look>
       <PageShell width="narrow">
-        <PageHeader title="Look-Vorschau" meta="Standard-Gerüst im dunklen Rasengrün" stand={<p className="font-semibold">Kopf, Navigation und Fußzeile nehmen die Werte des Looks an.</p>} action={{ label: "Zurück zu Meine Spiele", href: "/app" }} />
+        <PageHeader standLabel="Dein Stand" title="Look-Vorschau" meta="Standard-Gerüst im dunklen Rasengrün" stand={<p className="font-semibold">Kopf, Navigation und Fußzeile nehmen die Werte des Looks an.</p>} action={{ label: "Zurück zu Meine Spiele", href: "/app" }} />
         <section className="card space-y-3" aria-label="Bausteine" data-testid="look-bausteine">
           <h2 className="lk-anzeige text-2xl">Bausteine</h2>
           <p className="text-muted">Karte, Knöpfe und Status stammen aus den bisherigen Klassen und lesen die Variablen des Looks.</p>

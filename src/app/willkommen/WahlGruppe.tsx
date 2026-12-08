@@ -3,6 +3,8 @@
 // Auswahl in einer Gruppe echter Radio-Eingaben (Pfeiltasten, Screenreader „Gruppe, Option, 1 von n“), nichts vorausgewählt, ein Klick, Pflichtfeld: eine Quelle für „Profil für Gäste“ und „Einstieg“
 // im Schritt „Dein Start“. Im Look (Fokus-Layout des Assistenten) als Knöpfe (ak-pos), sonst als einfache Liste mit mindestens 44 px Tippfläche.
 import type { ReactNode } from "react";
+import { wk } from "@/lib/i18n-willkommen";
+import type { Locale } from "@/lib/i18n";
 
 export type WahlOption = readonly [wert: string, beschriftung: string];
 
@@ -16,7 +18,9 @@ export function WahlGruppe({
   fehler,
   look,
   breit = false,
+  locale = "de",
 }: {
+  locale?: Locale;
   name: string;
   legende: ReactNode;
   hinweis?: ReactNode;
@@ -39,7 +43,7 @@ export function WahlGruppe({
       aria-describedby={fehler ? fehlerId : undefined}
     >
       <legend className="label">
-        {legende} <span>Pflichtfeld</span>
+        {legende} <span>{wk(locale, "Pflichtfeld")}</span>
       </legend>
       {hinweis ? <p className="mb-2 text-sm text-muted">{hinweis}</p> : null}
       <div className={look ? (breit ? "ak-pos-raster ak-pos-breit" : "ak-pos-raster") : "space-y-2"}>

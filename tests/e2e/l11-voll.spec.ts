@@ -82,7 +82,7 @@ for (const f of L11_FENSTER) {
     const b2 = aktionsZaehler("B2", 5);
     await b2.tu("Spiel öffnen", () => clickReady(zeile(b, gastgeber)));
     await expect(b).toHaveURL(/\/suche\/[0-9a-f-]{36}$/, { timeout: 60_000 });
-    await pruefeSeite(b, `Offenes Spiel ${f.name}`, { fehlendeHauptaktion: "Backlog 480", zuKlein: [NAMENSLINK] }); // Backlog 481
+    await pruefeSeite(b, `Offenes Spiel ${f.name}`, { fehlendeHauptaktion: "Backlog 480" });
     const annehmen = b.getByRole("button", { name: "Spiel annehmen" });
     await waitHydrated(annehmen, 60_000);
     await b2.tu("Spiel annehmen", () => clickReady(annehmen));
@@ -109,7 +109,6 @@ for (const f of L11_FENSTER) {
     });
 
     test(`Backlog 481 Namenslink im offenen Spiel mindestens 44 px (${f.name})`, () => {
-      test.fail(true, "Backlog 481");
       expect(m.angebot.zuKlein.filter((x) => NAMENSLINK.test(x))).toEqual([]);
     });
 

@@ -86,14 +86,14 @@ describe("Teamkontext auf der Anmeldeseite (Server)", () => {
 describe("Willkommen im Look: Quelltext", () => {
   it("nur mit look: PlayerOnboarding hat je Oberfläche und je „mit/ohne Einladung“ eine Schrittliste (Auswahlfelder bleiben), die Look-Listen nutzen Combobox und Knopfgruppe", () => {
     const s = lesen("src/app/willkommen/PlayerOnboarding.tsx");
-    expect(s).toContain("buildPlayerSteps(look = false, hatEinladung = false)");
+    expect(s).toContain('buildPlayerSteps(look = false, hatEinladung = false, locale: Locale = "de")');
     expect(s).toContain("const STEPS = buildPlayerSteps();");
     expect(s).toContain("const STEPS_EINLADUNG = buildPlayerSteps(false, true);");
     expect(s).toContain("const STEPS_LOOK = buildPlayerSteps(true);");
     expect(s).toContain("const STEPS_LOOK_EINLADUNG = buildPlayerSteps(true, true);");
-    expect(s).toContain("const schritte = look ? (hatEinladung ? STEPS_LOOK_EINLADUNG : STEPS_LOOK) : hatEinladung ? STEPS_EINLADUNG : STEPS;");
-    expect(s).toContain("<StadtCombobox p={p} staedte={CITIES} />");
-    expect(s).toContain("<PositionGruppe p={p} />");
+    expect(s).toContain("const schritte = locale === \"en\" ? STEPS_EN[Number(look)][Number(hatEinladung)] : look ? (hatEinladung ? STEPS_LOOK_EINLADUNG : STEPS_LOOK) : hatEinladung ? STEPS_EINLADUNG : STEPS;");
+    expect(s).toContain("<StadtCombobox p={p} staedte={CITIES} locale={locale} />");
+    expect(s).toContain("<PositionGruppe p={p} locale={locale} />");
     expect(s).toContain('<select className={FIELD_CONTROL} {...p.feld("city")}>'); // bisheriger Pfad bleibt
     expect(s).toContain('<select className={FIELD_CONTROL} {...p.feld("position")}>');
   });
@@ -152,8 +152,8 @@ describe("Willkommen 4b, Prüfer-Nachlauf", () => {
     const g = lesen("src/app/willkommen/PositionGruppe.tsx");
     expect(g).toContain("export const positionBeschriftung");
     const o = lesen("src/app/willkommen/PlayerOnboarding.tsx");
-    expect(o).toContain('w.position ? positionBeschriftung(w.position) : ""');
-    expect(o).toContain("<Kurzzeile p={p} />");
+    expect(o).toContain('w.position ? wk(locale, positionBeschriftung(w.position)) : ""');
+    expect(o).toContain("<Kurzzeile p={p} locale={locale} />");
     expect(g).toContain('p.setze("position", wert)'); // der Wert, nicht die Beschriftung, wird gespeichert
   });
   it("Combobox: Tippen ersetzt die gewählte Stadt (Text beim Fokus markiert), ohne Treffer kein leerer Streifen, Hinweis nach der Wahl weg", () => {

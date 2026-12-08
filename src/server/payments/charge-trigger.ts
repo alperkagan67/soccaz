@@ -10,7 +10,7 @@ import { cardPaymentsEnabled, tournamentPaymentsActive } from "../settings";
 import { fakeCardAllowed } from "./mode";
 import { bookOpenFees } from "./charge";
 import { runErasureTasks } from "./erasure";
-import { retryTournamentChargesInWindow, runTournamentChargesDue } from "./tournament-charge";
+import { fragGemeldeteTurniereNach, retryTournamentChargesInWindow, runTournamentChargesDue } from "./tournament-charge";
 import { notifyHallConfirmReminders } from "../tournament-confirm";
 import { cancelTournamentsAfterWindow, notifyFrozenTournaments, notifyMissingCardReminders } from "../tournaments";
 import { retryChargesInWindow } from "./charge-retry";
@@ -124,6 +124,7 @@ export async function runCardCharges(now: Date = new Date()): Promise<number> {
     try {
       touched += (await runTournamentChargesDue(now)).turniere;
       touched += await retryTournamentChargesInWindow({ now }); // neue Karte im Nachzahlfenster: erneut abbuchen (M5-5)
+      await fragGemeldeteTurniereNach(now); // ungeklärte Zahlstände bis zum Start erneut abfragen
       touched += await cancelTournamentsAfterWindow(now); // Alles-oder-nichts: abgelaufenes Nachzahlfenster -> Absage + Erstattung (M5-5)
       touched += await notifyMissingCardReminders(now); // Vorwarnung 24 h und 6 h vor der Frist: Karte fehlt (M5-5)
     } catch (error) {

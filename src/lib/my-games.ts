@@ -1,5 +1,5 @@
-import type { MessageKey } from "./i18n";
-import { phaseOf, PHASE_LABEL, type MatchPhase } from "./result-rules";
+import { translator, type MessageKey, type Translator } from "./i18n";
+import { phaseOf, type MatchPhase } from "./result-rules";
 
 // 013 M3 PR 4 (/app, „Meine Spiele“): Gruppierung nach Spielart und Zustandswort je Spiel (rein rechnend, testbar ohne Datenbank).
 // Gruppen nach Vertrag 007 AC-3: Teamspiele, Privatspiele, Turniere; leere Gruppen entfallen. Zustandswörter nach docs/design/begriffe.md.
@@ -10,6 +10,8 @@ export type MatchStatus = "lobby" | "confirmed" | "played" | "disputed" | "cance
 export type MyMatchRow = { id: string; kind: MatchKind; startsAt: Date; status: MatchStatus; durationMin: number; homeName: string; awayName: string };
 
 export const KIND_LABEL: Record<MatchKind, string> = { team: "Teamspiele", private: "Privatspiele", tournament: "Turniere" };
+const KIND_KEY: Record<MatchKind, MessageKey> = { team: "kind.team", private: "kind.private", tournament: "kind.tournament" }; // Backlog 689b1: gleicher deutscher Wortlaut wie KIND_LABEL
+const DE = translator("de");
 const KIND_ORDER: MatchKind[] = ["team", "private", "tournament"];
 
 export type MatchGroup<T extends { kind: MatchKind }> = { kind: MatchKind; label: string; rows: T[] };
@@ -18,36 +20,36 @@ export type MatchGroup<T extends { kind: MatchKind }> = { kind: MatchKind; label
  * Gruppen in fester Reihenfolge (Teamspiele, Privatspiele, Turniere), leere entfallen. Innerhalb einer Gruppe stehen die kommenden Spiele zuerst
  * (nächster Anstoß zuerst), danach die vergangenen (jüngstes zuerst).
  */
-export function groupByKind<T extends { kind: MatchKind; startsAt: Date }>(rows: readonly T[], now: Date = new Date()): MatchGroup<T>[] {
-  const t = now.getTime();
+export function groupByKind<T extends { kind: MatchKind; startsAt: Date }>(rows: readonly T[], now: Date = new Date(), t: Translator = DE): MatchGroup<T>[] {
+  const jetzt = now.getTime();
   const ordered = (list: T[]) => {
-    const upcoming = list.filter((r) => r.startsAt.getTime() > t).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
-    const past = list.filter((r) => r.startsAt.getTime() <= t).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
+    const upcoming = list.filter((r) => r.startsAt.getTime() > jetzt).sort((a, b) => a.startsAt.getTime() - b.startsAt.getTime());
+    const past = list.filter((r) => r.startsAt.getTime() <= jetzt).sort((a, b) => b.startsAt.getTime() - a.startsAt.getTime());
     return [...upcoming, ...past];
   };
-  return KIND_ORDER.map((kind) => ({ kind, label: KIND_LABEL[kind], rows: ordered(rows.filter((r) => r.kind === kind)) })).filter((g) => g.rows.length > 0);
+  return KIND_ORDER.map((kind) => ({ kind, label: t(KIND_KEY[kind]), rows: ordered(rows.filter((r) => r.kind === kind)) })).filter((g) => g.rows.length > 0);
 }
 
 export type BadgeTone = "ok" | "warn" | "danger" | "info" | "neutral";
 export type MatchBadge = { tone: BadgeTone; label: string };
 
 /** Zustandswort je Spiel: immer Wort (nie nur Farbe). „Spiel ist angesetzt“ = bestätigt (je Team mindestens 4 bereit; Wortlaut wie `mygame.ts`, PR 1), „Wartet auf Spieler“ = Lobby vor dem Anstoß. */
-export function matchBadge(row: { status: MatchStatus; startsAt: Date }, now: Date = new Date()): MatchBadge {
+export function matchBadge(row: { status: MatchStatus; startsAt: Date }, now: Date = new Date(), t: Translator = DE): MatchBadge {
   // Bewusst hasPendingResult false: die Liste kennt keine Ergebnis-Zeilen (myMatches liefert sie nicht). Der Zweig "pending" ("Ergebnis offen") ist hier unerreichbar; ein begonnenes Spiel ohne Endstand heisst "Laeuft", ein gespieltes "Gespielt". Beim Anschluss der Ergebnisdaten hier hasPendingResult uebergeben.
   const phase: MatchPhase = phaseOf({ status: row.status, startsAt: row.startsAt, hasPendingResult: false, now });
   switch (phase) {
     case "upcoming":
-      return row.status === "confirmed" ? { tone: "ok", label: "Spiel ist angesetzt" } : { tone: "warn", label: "Wartet auf Spieler" };
+      return row.status === "confirmed" ? { tone: "ok", label: t("badge.scheduled") } : { tone: "warn", label: t("badge.waiting") };
     case "live":
-      return { tone: "info", label: PHASE_LABEL.live };
+      return { tone: "info", label: t("badge.live") };
     case "pending":
-      return { tone: "warn", label: "Ergebnis offen" };
+      return { tone: "warn", label: t("badge.pending") };
     case "finished":
-      return { tone: "neutral", label: "Gespielt" };
+      return { tone: "neutral", label: t("badge.played") };
     case "disputed":
-      return { tone: "danger", label: PHASE_LABEL.disputed };
+      return { tone: "danger", label: t("badge.disputed") };
     case "cancelled":
-      return { tone: "neutral", label: PHASE_LABEL.cancelled };
+      return { tone: "neutral", label: t("badge.cancelled") };
     default:
       return phase satisfies never;
   }
@@ -59,7 +61,7 @@ export function matchHref(row: { id: string; status: MatchStatus; startsAt: Date
   return upcoming && (row.status === "lobby" || row.status === "confirmed") && row.kind !== "tournament" ? `/lobby/${row.id}` : `/spiele/${row.id}`; // Turnierspiele haben keine Lobby
 }
 
-export type StandGame = { id: string; number: number; home: string; away: string; startsAt: Date; timeOpen: boolean; phase: string };
+export type StandGame = { id: string; number: number; home: string; away: string; startsAt: Date; timeOpen: boolean; phase: string; /** Schlüssel der Phase (i18n); ohne ihn gilt der deutsche Satz `phase` */ phaseKey?: MessageKey };
 export type StandOpen = { id: string; number: number; team: string };
 /** deadline: Ablauffrist der Herausforderung (Antwort bis); leer = ohne Frist (zählt nicht für die Dringlichkeit). */
 export type StandChallenge = { id: string; fromTeam: string; toTeam: string; startsAt: Date; href?: string; deadline?: Date | null };
@@ -70,13 +72,13 @@ export type Stand = { line: string; detail?: string; action: StandAction; second
 const DAY_MS = 24 * 3_600_000;
 export const CHALLENGES_ANCHOR = "/app#herausforderungen";
 
-function challengeEntry(incoming: readonly StandChallenge[], formatDate: (d: Date) => string): { line: string; detail: string; action: StandAction } {
+function challengeEntry(incoming: readonly StandChallenge[], formatDate: (d: Date) => string, t: Translator): { line: string; detail: string; action: StandAction } {
   const sorted = [...incoming].sort((x, y) => (x.deadline?.getTime() ?? Infinity) - (y.deadline?.getTime() ?? Infinity)); // früheste Frist zuerst
   const c = sorted[0];
   const n = sorted.length;
   return {
-    line: `Dein Team ist herausgefordert: ${c.fromTeam} gegen ${c.toTeam}`,
-    detail: n > 1 ? `${n} Herausforderungen warten auf eure Antwort.` : c.href ? `Antwort bis ${formatDate(c.startsAt)} Uhr` : `${formatDate(c.startsAt)} Uhr`,
+    line: t("stand.line.challenged", { from: c.fromTeam, to: c.toTeam }),
+    detail: n > 1 ? t("stand.detail.challengesMany", { n }) : c.href ? t("stand.detail.answerBy", { when: formatDate(c.startsAt) }) : t("stand.detail.at", { when: formatDate(c.startsAt) }),
     action: n > 1 ? { label: `Herausforderungen ansehen (${n})`, href: CHALLENGES_ANCHOR, key: "stand.act.challenges" as const, vars: { n } } : { label: "Herausforderung ansehen", href: c.href ?? `/suche/${c.id}`, key: "stand.act.challenge" as const },
   };
 }
@@ -87,17 +89,17 @@ function challengeEntry(incoming: readonly StandChallenge[], formatDate: (d: Dat
  * Gleichstand, Spiel innerhalb von 24 Stunden, Spiel ohne bekannte Uhrzeit-Konkurrenz oder Herausforderung ohne Frist: das SPIEL gewinnt ("Zur Lobby"); eine Spiel-Uhrzeit, die noch offen ist, hat keinen Stichtag.
  * Der andere Eintrag bleibt als zweite Zeile mit ruhigem Knopf sichtbar. Mehrere Herausforderungen: Plural mit Zahl. Dann: eigene offene Lobby, sonst ohne Team „Team gründen“, sonst „Spiel suchen“. Nie ein Guthaben, nie der Zahlstatus eines anderen.
  */
-export function dashboardStand(input: { games: readonly StandGame[]; open: readonly StandOpen[]; teamCount: number; incoming?: readonly StandChallenge[]; now?: Date }, formatDate: (d: Date) => string): Stand {
+export function dashboardStand(input: { games: readonly StandGame[]; open: readonly StandOpen[]; teamCount: number; incoming?: readonly StandChallenge[]; now?: Date }, formatDate: (d: Date) => string, t: Translator = DE): Stand {
   // Die Lobby, in der die Herausforderung selbst wartet (href), ist kein eigenes Spiel: sie steht nicht zusätzlich als "Nächstes Spiel" da
   const next = input.games.find((g) => !input.incoming?.some((c) => c.href === `/lobby/${g.id}`));
   // Abgelaufene Fristen (deadline <= jetzt) zählen nicht: sie wären sonst die dringendste Hauptaktion für etwas, das nicht mehr beantwortet werden kann
   const nowMs = (input.now ?? new Date()).getTime();
   const live = input.incoming?.filter((c) => !c.deadline || c.deadline.getTime() > nowMs) ?? [];
-  const ch = live.length > 0 ? challengeEntry(live, formatDate) : null;
+  const ch = live.length > 0 ? challengeEntry(live, formatDate, t) : null;
   const gameEntry = next
     ? {
-        line: `Nächstes Spiel: #${next.number} ${next.home} gegen ${next.away}`,
-        detail: `${next.timeOpen ? "Uhrzeit noch offen" : `${formatDate(next.startsAt)} Uhr`} · ${next.phase}`,
+        line: t("stand.line.nextGame", { number: next.number, home: next.home, away: next.away }),
+        detail: t("stand.detail.game", { when: next.timeOpen ? t("stand.timeOpen") : t("stand.detail.at", { when: formatDate(next.startsAt) }), phase: next.phaseKey ? t(next.phaseKey) : next.phase }),
         action: { label: "Zur Lobby", href: `/lobby/${next.id}`, key: "stand.act.lobby" as const },
       }
     : null;
@@ -113,10 +115,10 @@ export function dashboardStand(input: { games: readonly StandGame[]; open: reado
   if (gameEntry) return gameEntry;
   const open = input.open[0];
   if (open) {
-    return { line: `Eure Lobby #${open.number} (${open.team}) ist offen`, detail: "Sie wartet auf einen Gegner.", action: { label: "Zur Lobby", href: `/lobby/offen/${open.id}`, key: "stand.act.lobby" as const } };
+    return { line: t("stand.line.openLobby", { number: open.number, team: open.team }), detail: t("stand.detail.openLobby"), action: { label: "Zur Lobby", href: `/lobby/offen/${open.id}`, key: "stand.act.lobby" as const } };
   }
   if (input.teamCount === 0) {
-    return { line: "Du bist noch in keinem Team.", detail: "Gründe eins oder öffne den Einladungslink deines Teams.", action: { label: "Team gründen", href: "/app/teams/neu", key: "home.createTeam" as const } };
+    return { line: t("stand.line.noTeam"), detail: t("stand.detail.noTeam"), action: { label: "Team gründen", href: "/app/teams/neu", key: "home.createTeam" as const } };
   }
-  return { line: "Du hast gerade kein Spiel.", detail: "Such einen Gegner oder nimm eine Spielsuche an.", action: { label: "Spiel suchen", href: "/suche", key: "nav.findGame" as const } };
+  return { line: t("stand.line.noGame"), detail: t("stand.detail.noGame"), action: { label: "Spiel suchen", href: "/suche", key: "nav.findGame" as const } };
 }

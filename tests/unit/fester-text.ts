@@ -9,7 +9,7 @@ import ts from "typescript";
  *  3. sichtbare Textattribute (aria-label, title, placeholder, alt, label, ...) mit Buchstaben als Zeichenkette.
  * Schlüssel (`page.x.y`), Namen und Kennungen kleingeschrieben ohne Wortlistentreffer bleiben erlaubt.
  */
-const ERLAUBTE_LITERALE = new Set(["Europe/Berlin"]);
+const ERLAUBTE_LITERALE = new Set(["Europe/Berlin", "keine-berechtigung"]); // zweiter Eintrag: fester Adresswert (?hinweis=) aus session.ts, kein Anzeigetext
 const ERLAUBTE_WOERTER = new Set(["Elo"]); // in beiden Sprachen derselbe Name
 // Kleingeschriebene deutsche Wörter, die als Anzeigetext vorkommen könnten (Großbuchstaben und Umlaute erkennt die Regel ohnehin)
 const WORTLISTE = new Set(["gegner", "gefunden", "spiel", "spiele", "halle", "hallen", "liste", "nicht", "und", "oder", "bis", "von", "mit", "egal", "alle", "keine", "noch", "euer", "eure", "dein", "deine", "suche", "zeitfenster", "uhrzeit", "dauer", "stadt", "turnier", "turniere", "anmelden", "abbrechen", "filtern", "verifiziert"]);

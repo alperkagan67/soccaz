@@ -4,7 +4,11 @@ import { connection } from "next/server";
 import { db } from "@/db";
 import { matchParticipants, matches, teamMembers, teams } from "@/db/schema";
 import { matchmakingQueue } from "@/db/schema-matchmaking";
+import { translator, type MessageKey } from "@/lib/i18n";
+import { spielPhaseKey } from "@/lib/spiel-phase";
 import { effectiveColorKey } from "@/lib/team-color";
+
+const DE = translator("de");
 import { zahlungenAus } from "./zahlungen-aus";
 
 export type MyGame = {
@@ -17,7 +21,8 @@ export type MyGame = {
   awayColor: string | null;
   startsAt: Date;
   timeOpen: boolean;
-  phase: string; // kurzer Satz: Was ist gerade dran?
+  phase: string; // kurzer Satz: Was ist gerade dran? (deutsch)
+  phaseKey: MessageKey; // derselbe Satz als Schlüssel (i18n)
   captain: boolean; // der Betrachter ist Captain eines der Teams
   confirmed: boolean;
 };
@@ -50,21 +55,9 @@ export async function myCurrent(userId: string): Promise<{ games: MyGame[]; open
   const aus = await zahlungenAus();
   const games: MyGame[] = rows.map((m) => {
     const captain = adminOf.has(m.homeId) || adminOf.has(m.awayId);
-    const phase =
-      m.challengeStatus === "pending"
-        ? adminOf.has(m.awayId) ? "Ihr wurdet herausgefordert: annehmen oder ablehnen" : "Wartet auf die Antwort des herausgeforderten Teams"
-        : m.kind === "private" && m.schedulingOpen
-          ? captain ? "Halle nicht frei: Halle oder Termin neu wählen" : "Die Halle hat nicht zugesagt"
-          : m.kind === "private" && m.vetoStatus === "halls"
-            ? "Die Halle muss noch zusagen"
-        : m.schedulingOpen
-          ? captain ? "Uhrzeit wählen: Der Captain stimmt ab" : "Die Captains wählen die Uhrzeit"
-          : m.vetoStatus === "halls"
-            ? "Die Hallen werden angefragt"
-            : m.vetoStatus === "running"
-              ? captain ? "Hallenwahl läuft: Der Captain streicht" : "Hallenwahl läuft"
-              : m.status === "confirmed" ? "Spiel ist angesetzt, Halle wird gebucht" : aus ? "Bereit machen" : "Bereit machen und bezahlen"; // Zahlungen AUS: kein Bezahl-Text (Gesamt-Wortscan)
-    return { kind: "game", id: m.id, number: m.number, home: m.homeName, away: m.awayName, homeColor: m.homeKind === "team" ? effectiveColorKey(m.homeColor, m.homeSlug) : null, awayColor: m.awayKind === "team" ? effectiveColorKey(m.awayColor, m.awaySlug) : null, startsAt: m.startsAt, timeOpen: m.schedulingOpen, phase, captain, confirmed: m.status === "confirmed" };
+    const phaseKey = spielPhaseKey({ challengeStatus: m.challengeStatus, awayAdmin: adminOf.has(m.awayId), kind: m.kind, schedulingOpen: m.schedulingOpen, vetoStatus: m.vetoStatus, status: m.status, captain }, aus); // Backlog 689b1: Schlüssel; `phase` bleibt der deutsche Satz
+    const phase = DE(phaseKey);
+    return { kind: "game", id: m.id, number: m.number, home: m.homeName, away: m.awayName, homeColor: m.homeKind === "team" ? effectiveColorKey(m.homeColor, m.homeSlug) : null, awayColor: m.awayKind === "team" ? effectiveColorKey(m.awayColor, m.awaySlug) : null, startsAt: m.startsAt, timeOpen: m.schedulingOpen, phase, phaseKey, captain, confirmed: m.status === "confirmed" };
   });
   const open = await db
     .select({ id: matchmakingQueue.id, number: matchmakingQueue.number, team: teams.name, teamId: teams.id, windows: matchmakingQueue.windows, durationMin: matchmakingQueue.durationMin })

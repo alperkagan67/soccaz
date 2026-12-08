@@ -75,7 +75,7 @@ describe("StateMessage (M2-2c)", () => {
 
 describe("StatusBadge (M2-2c)", () => {
   it("jeder Status liefert Symbol und Wort", () => {
-    const icons = { ok: "✓", warn: "▲", danger: "✕", info: "i", neutral: "•" } as const;
+    const icons = { ok: "✓", warn: "▲", danger: "!", info: "i", neutral: "•" } as const;
     for (const status of Object.keys(icons) as (keyof typeof icons)[]) {
       const m = html(el(StatusBadge, { status, label: "Wort" }));
       expect(m, status).toContain(icons[status]);

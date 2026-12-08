@@ -162,7 +162,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
         <FormChips form={profile.form} />
         <TeamCard data={teamCard} className="mt-3" />
         {!nurTurnier && !admin && !canChallenge && user === null && (
-          <Link href={`/anmelden?next=${encodeURIComponent(`/app/suche/neu?gegner=${team.slug}`)}`} className="text-sm text-accent-fg underline">
+          <Link href={`/anmelden?next=${encodeURIComponent(`/app/suche/neu?gegner=${team.slug}`)}`} className="inline-flex min-h-11 items-center text-sm text-accent-fg underline">
             Anmelden, um dieses Team herauszufordern
           </Link>
         )}
@@ -188,7 +188,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           {jerseys.map((j, i) => (
             <span key={j.id}>
               {i > 0 && ", "}
-              <a href={`/api/sponsor/${j.id}`} rel="sponsored noopener" target="_blank" className="font-semibold text-ink hover:text-accent-fg">{j.name}</a>
+              <a href={`/api/sponsor/${j.id}`} rel="sponsored noopener" target="_blank" className="inline-flex min-h-11 items-center font-semibold text-ink hover:text-accent-fg">{j.name}</a>
             </span>
           ))}
         </p>
@@ -222,7 +222,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           <ul className="flex flex-wrap gap-2">
             {leagues.map((l) => (
               <li key={l.id}>
-                <Link href={`/ligen/${l.id}`} className="rounded-full border border-line px-3 py-1 text-sm hover:border-accent/50">
+                <Link href={`/ligen/${l.id}`} className="inline-flex min-h-11 items-center rounded-full border border-line px-3 py-1 text-sm hover:border-accent/50">
                   {l.name}{l.champion === team.id ? " 🏆" : ""}
                 </Link>
               </li>
@@ -304,7 +304,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
         {user === null && (
           <p className={imLook ? "lk-karte lk-text" : "card text-sm text-muted"} data-testid="roster-guest">
             {roster.count} Spieler. Die Namen sehen angemeldete Nutzer.{" "}
-            <Link href={`/anmelden?next=${encodeURIComponent(`/teams/${team.slug}`)}`} className="text-accent-fg underline">Anmelden</Link>
+            <Link href={`/anmelden?next=${encodeURIComponent(`/teams/${team.slug}`)}`} className="inline-flex min-h-11 items-center text-accent-fg underline">Anmelden</Link>
           </p>
         )}
         {roster.offeneMitglieder.length > 0 && (
@@ -312,7 +312,7 @@ export default async function TeamPage({ params, searchParams }: PageProps<"/tea
           <ul className={imLook ? "lk-karte lk-offene" : "card space-y-2"} data-testid="roster-offen">
             {roster.offeneMitglieder.map((m) => (
               <li key={m.userId}>
-                <Link href={`/spieler/${m.userId}`} className="font-semibold hover:text-accent-fg">{m.name}</Link>
+                <Link href={`/spieler/${m.userId}`} className="inline-flex min-h-11 items-center font-semibold hover:text-accent-fg">{m.name}</Link>
               </li>
             ))}
           </ul>
