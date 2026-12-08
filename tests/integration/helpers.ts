@@ -35,6 +35,7 @@ export async function makeUser(tag = "u", role: "player" | "admin" | "owner" = "
       isOwner: role === "owner",
       city: "Essen",
       position: "Flexibel",
+      profilePublic: true, // neue Konten sind privat (Migration 0068); die Test-Nutzer stehen wie Bestandskonten für Mitglieder sichtbar, einzelne Fälle setzen es selbst
       onboardedAt: new Date(),
       ageConfirmedAt: new Date(),
       termsAcceptedAt: new Date(),

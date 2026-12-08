@@ -10,11 +10,11 @@ const NAME = "Zorro Vollname";
 
 describe("personRef", () => {
   it("Angemeldete: Name, Link auf das Profil, Kennung als Schlüssel", () => {
-    expect(personRef("member", ID, NAME, 3)).toEqual({ key: ID, label: NAME, href: `/spieler/${ID}` });
+    expect(personRef("member", ID, NAME, 3, false, true)).toEqual({ key: ID, label: NAME, href: `/spieler/${ID}` });
   });
   for (const sicht of ["guest", "hall"] as const satisfies readonly LobbySicht[]) {
     it(`${sicht}: Initialen, kein Link, Schlüssel nach Position (ohne Kennung)`, () => {
-      const p = personRef(sicht, ID, NAME, 3);
+      const p = personRef(sicht, ID, NAME, 3, false, true);
       expect(p).toEqual({ key: "p3", label: "ZV", href: null });
       expect(JSON.stringify(p)).not.toContain(ID);
       expect(JSON.stringify(p)).not.toContain("Zorro");
@@ -23,7 +23,7 @@ describe("personRef", () => {
 });
 
 describe("PersonName im HTML", () => {
-  const html = (sicht: LobbySicht) => renderToStaticMarkup(createElement(PersonName, { person: personRef(sicht, ID, NAME, 0), className: "font-semibold" }));
+  const html = (sicht: LobbySicht) => renderToStaticMarkup(createElement(PersonName, { person: personRef(sicht, ID, NAME, 0, false, true), className: "font-semibold" }));
   it("Gast und Betreiber: nur die Initialen, weder Name noch Kennung noch /spieler", () => {
     for (const s of ["guest", "hall"] as const) {
       const h = html(s);
