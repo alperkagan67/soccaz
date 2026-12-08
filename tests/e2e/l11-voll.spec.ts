@@ -2,7 +2,7 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 import { clickReady, waitHydrated } from "./flows";
 import { newUserLook } from "./helpers-look";
 import { closeContexts, closeTestDb, createTeam, futureLocal, run } from "./helpers";
-import { setPlatformSetting } from "./helpers-db";
+import { setPlatformSetting, profilFuerMitglieder } from "./helpers-db";
 import { aktionsZaehler, L11_FENSTER, messeFertig, messeSeite, pruefeSeite, sammleFehler } from "./l11-pruefpunkte";
 
 // L11 Reihe 4 (Captain, voller Betrieb TURNIER_ONLY=0), Look AN: B2 offenes Spiel annehmen. Höchstzahl aus docs/ux/erstnutzer-ziele.md.
@@ -34,6 +34,7 @@ async function captain(browser: Browser, f: (typeof L11_FENSTER)[number], key: s
 async function ausschreiben(browser: Browser, f: (typeof L11_FENSTER)[number], key: string): Promise<string> {
   const gastgeber = `L11 ${key} ${run}`;
   const a = await captain(browser, f, `l11a${key}`, gastgeber);
+  await profilFuerMitglieder(`l11a${key}-${run}@test.local`.toLowerCase()); // ohne Freigabe (0068) gäbe es keinen Namenslink und Backlog 481 sähe nur scheinbar behoben aus
   await a.goto("/app/suche/neu");
   await a.getByLabel("Team", { exact: true }).selectOption({ label: gastgeber });
   await a.getByLabel(/Anstoß/).fill(futureLocal(10));

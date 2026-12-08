@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { closeContexts, closeTestDb, devLogin, newUser, run, seedUser, testDb } from "./helpers";
-import { query, seedAdmin, userIdByEmail } from "./helpers-db";
+import { query, seedAdmin, userIdByEmail, profilFuerMitglieder } from "./helpers-db";
 import { e2eBaseUrl } from "./base-url";
 
 // AC-17 (Entscheid t2q 2026-11-24), PR C: Spielbericht (/spiele/[id]): Torschütze im Spielverlauf und "Spieler des Spiels" nur für Angemeldete mit Name und Link, Gäste und reine Hallenbetreiber Initialen ohne Link.
@@ -36,6 +36,7 @@ async function sseAnfang(url: string): Promise<string> {
 
 test("Spielbericht je Rolle: Torschütze und Spieler des Spiels als Initialen für Gast und Betreiber, Name mit Link für Angemeldete; JSON, SSE und Overlay ohne Namen", async ({ browser }) => {
   const star = await seedUser("kbstar", NAME);
+  await profilFuerMitglieder(star); // neue Konten sind privat (0068): der Link wird nur für freigegebene Profile geprüft
   const rival = await seedUser("kbrival", "Gegner Beispiel");
   const mk = async (name: string, admin: string) => {
     const { rows } = await testDb().query("insert into teams (name, slug, city, created_by) values ($1, $2, 'Essen', $3) returning id", [name, `e2e-${name.replace(/\W+/g, "-").toLowerCase()}`, admin]);

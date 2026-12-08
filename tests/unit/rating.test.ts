@@ -161,19 +161,21 @@ describe("Strukturtest: Schwellen und Berechnung stehen nur in src/lib/rating.ts
       return statSync(p).isDirectory() ? files(p) : /\.(ts|tsx|mjs|css)$/.test(n) ? [p] : [];
     });
   }
-  const andere = () => files("src").filter((f) => !f.replaceAll("\\", "/").endsWith("src/lib/rating.ts"));
+  // Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+  const INHALT = new Map(files("src").map((f) => [f, readFileSync(f, "utf8")]));
+  const andere = () => [...INHALT.keys()].filter((f) => !f.replaceAll("\\", "/").endsWith("src/lib/rating.ts"));
 
   it("keine Elo-Grenze als Zahl und keine Stufen-Wertung (from: N) woanders im Quellcode", () => {
     const eloGrenzen = RATING_TIERS.slice(1).map((t) => String([...Array(3001).keys()].find((e) => tierFromElo(e) === t.tier)));
     const fromWerte = RATING_TIERS.slice(1).map((t) => `from:\\s*${t.from}\\b`);
     const re = new RegExp(`(?<![\\d.])(?:${eloGrenzen.join("|")})(?![\\d])|${fromWerte.join("|")}`);
     // Zeilen mit Pixelbreiten (z. B. 1040 px Seitenbreite) sind keine Elo-Grenzen
-    const istTreffer = (f: string) => readFileSync(f, "utf8").split(/\r?\n/).some((z) => re.test(z) && !/px|--w-/.test(z));
+    const istTreffer = (f: string) => INHALT.get(f)!.split(/\r?\n/).some((z) => re.test(z) && !/px|--w-/.test(z));
     expect(andere().filter(istTreffer)).toEqual([]);
   });
 
   it("ratingFromElo/tierFromElo werden nicht nachgebaut", () => {
     const re = /function\s+(ratingFromElo|tierFromElo|tierFromRating)\b|const\s+(ratingFromElo|tierFromElo)\s*=/;
-    expect(andere().filter((f) => re.test(readFileSync(f, "utf8")))).toEqual([]);
+    expect(andere().filter((f) => re.test(INHALT.get(f)!))).toEqual([]);
   });
 });

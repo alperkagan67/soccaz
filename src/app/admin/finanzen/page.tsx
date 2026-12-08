@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { safeInternalPath } from "@/lib/safe-path";
 import Link from "next/link";
+import { ZahlstandListe } from "./ZahlstandListe";
+import { listZahlstandUnbekannt, meldungNachAbfrage } from "@/server/payments/state-unknown-admin";
 import { formatEuro } from "@/lib/money";
 import { formatDateTime } from "@/lib/time";
 import { currentMonth, getAlerts, listMatchFinance, monthPeriod, overview, venueCommissionOverview } from "@/server/finance";
@@ -10,13 +12,16 @@ import { requirePermission } from "@/server/session";
 export const metadata: Metadata = { title: "Admin: Finanzen" };
 
 export default async function FinancePage({ searchParams }: PageProps<"/admin/finanzen">) {
-  await requirePermission("finance", "/admin/finanzen");
+  const admin = await requirePermission("finance", "/admin/finanzen");
   const sp = await searchParams;
   const raw = Array.isArray(sp.monat) ? sp.monat[0] : sp.monat;
   const month = raw && monthPeriod(raw) ? raw : currentMonth();
   const period = monthPeriod(month)!;
 
   const [o, alerts, matchRows, venueRows, turnierErstattungen] = await Promise.all([overview(period), getAlerts(), listMatchFinance(period), venueCommissionOverview(period), listTournamentsWithFailedRefunds()]);
+  const ungeklaert = await listZahlstandUnbekannt();
+  const jetzt = new Date(); // nach requirePermission und getAlerts (connection): dynamisch
+  const meldung = typeof sp.abgleich === "string" ? await meldungNachAbfrage(admin.id, sp.abgleich) : null;
   const cards: [string, number, string?][] = [
     ["Einnahmen (netto nach Erstattungen)", o.revenueCents],
     ["Hallenkosten", o.venueCostCents],
@@ -57,6 +62,9 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
         </section>
       )}
 
+      {meldung && <p className="card text-sm font-semibold" role="status" data-testid="zahlstand-meldung">{meldung}</p>}
+      <ZahlstandListe eintraege={ungeklaert} jetzt={jetzt} />
+
       <section className="space-y-2" aria-label="Alarme">
         <h2 className="text-lg font-semibold">Alarme {alerts.length > 0 && <span className="ml-1 rounded-full bg-accent px-2 py-0.5 text-xs text-accent-ink">{alerts.length}</span>}</h2>
         {alerts.length === 0 ? (
@@ -68,7 +76,7 @@ export default async function FinancePage({ searchParams }: PageProps<"/admin/fi
                 <p className="font-semibold">{a.title}</p>
                 <p className="text-sm text-muted">{a.detail}</p>
                 {turnierErstattungen.length > 0 && /refund|dispute/.test(a.code) && <Link href="#turnier-erstattungen" className="text-sm underline">Zu den Turnieren mit gescheiterter Erstattung</Link>}
-                {safeInternalPath(a.href, null) && <Link href={safeInternalPath(a.href, null)!} className="text-sm underline">Ansehen</Link>}
+                {safeInternalPath(a.href, null) && <Link href={safeInternalPath(a.href, null)!} className="inline-flex min-h-11 items-center text-sm underline">Ansehen</Link>}
               </li>
             ))}
           </ul>

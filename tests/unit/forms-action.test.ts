@@ -110,8 +110,11 @@ describe("useFormAction bekommt nie eine Inline-Closure", () => {
       return statSync(p).isDirectory() ? alle(p) : /\.tsx?$/.test(p) ? [p] : [];
     });
 
+  // Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+  const quellen = alle(root).map((f) => ({ f, text: readFileSync(f, "utf8") }));
+
   it("kein Aufruf in src mit Pfeilfunktion oder function", () => {
-    const treffer = alle(root).filter((f) => INLINE_CLOSURE.test(readFileSync(f, "utf8"))).map((f) => relative(root, f).split("\\").join("/"));
+    const treffer = quellen.filter((q) => INLINE_CLOSURE.test(q.text)).map((q) => relative(root, q.f).split("\\").join("/"));
     expect(treffer).toEqual([]);
   });
 
@@ -140,25 +143,25 @@ describe("ActionForm, Form und ihre Wrapper bekommen keine Inline-Closure als ac
     });
   const rel = (f: string) => relative(root, f).split("\\").join("/");
 
+  // Backlog 721e: Quellen EINMAL beim Laden der Datei lesen; im Testfall zählt das Lesen gegen das Zeitlimit und kippt unter Last.
+  const quellen = alle(root).map((f) => ({ f, text: readFileSync(f, "utf8") }));
+
   it("kein Aufrufer in src übergibt eine Pfeilfunktion oder function als action", () => {
-    const treffer = alle(root)
-      .filter((f) => formTags(readFileSync(f, "utf8"), ACTION_TAGS).some((tag) => CLOSURE_PROP.test(tag)))
-      .map(rel);
+    const treffer = quellen
+      .filter((q) => formTags(q.text, ACTION_TAGS).some((tag) => CLOSURE_PROP.test(tag)))
+      .map((q) => rel(q.f));
     expect(treffer).toEqual([]);
   });
 
   it("keine lokale Funktion namens action in Dateien mit ActionForm oder Form", () => {
-    const treffer = alle(root)
-      .filter((f) => {
-        const s = readFileSync(f, "utf8");
-        return formTags(s, ACTION_TAGS).length > 0 && LOCAL_ACTION_FUNCTION.test(s);
-      })
-      .map(rel);
+    const treffer = quellen
+      .filter(({ text }) => formTags(text, ACTION_TAGS).length > 0 && LOCAL_ACTION_FUNCTION.test(text))
+      .map((q) => rel(q.f));
     expect(treffer).toEqual([]);
   });
 
   it("die drei Wrapper (EvidenceSwitchForm, HallDeclineForm, ApplyForm) werden mit bind oder Referenz aufgerufen", () => {
-    const aufrufe = alle(root).flatMap((f) => formTags(readFileSync(f, "utf8"), "EvidenceSwitchForm|HallDeclineForm|ApplyForm"));
+    const aufrufe = quellen.flatMap((q) => formTags(q.text, "EvidenceSwitchForm|HallDeclineForm|ApplyForm"));
     expect(aufrufe.length).toBeGreaterThanOrEqual(3);
     for (const tag of aufrufe) expect(tag).toMatch(/(?<![-\w])action=\{\s*[A-Za-z_][\w.]*(\.bind\(|\})/);
   });
